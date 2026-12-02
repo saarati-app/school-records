@@ -1,2 +1,2 @@
-// Public Firebase client configuration ONLY. Never put passwords or private keys here.
-export const config = null;
+// Public client values only.
+window.SCHOOL_CLOUD={url:'https://wzxoyxyinczprkiswiqv.supabase.co',key:'sb_publishable_QwMTpig6uhKHRhiLTIJVug_9a98Btu1'};

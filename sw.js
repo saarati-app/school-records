@@ -1,7 +1,7 @@
-const VERSION='4.9.1', CACHE='school-web-4.9.1';
+const VERSION='4.9.2', CACHE='school-web-4.9.2';
 const root=new URL(self.registration.scope);
 const url=p=>new URL(p,root).href;
-const required=['index.html','workspace37.html','teacher.html','portal-config.js','records-bridge27.js?v=49','settings39.js?v=49','signatures37.js?v=49','workflow44.js?v=49','portal.js?v=49','manifest.webmanifest','weekly32.png','weekly32.pdf','pako49.js?v=49','ui49.js?v=49','storage50.js?v=491'];
+const required=['index.html','workspace37.html','teacher.html','portal-config.js','records-bridge27.js?v=492','settings39.js?v=492','signatures37.js?v=492','workflow44.js?v=492','portal.js?v=492','manifest.webmanifest','weekly32.png','weekly32.pdf','pako49.js?v=492','ui49.js?v=492','storage50.js?v=492','durable492.js?v=492','boot492.js?v=492'];
 const optional=['icon.png','supervisor.html','supervisor-qr.png','evidence.js?v=24-preview-delete'];
 async function prepare(){const c=await caches.open(CACHE);await c.addAll(required.map(p=>new Request(url(p),{cache:'reload'})));await Promise.allSettled(optional.map(p=>c.add(new Request(url(p),{cache:'reload'}))));}
 self.addEventListener('install',e=>e.waitUntil((async()=>{try{await prepare();await self.skipWaiting()}catch(err){await caches.delete(CACHE);throw err}})()));

@@ -3,6 +3,9 @@ let cover=document.createElement('div');cover.style.cssText='position:fixed;inse
 let bootError=null;const watch=e=>{bootError=e.error||Error(e.message||'خطأ في بدء البرنامج')};window.addEventListener('error',watch);
 try{
  await window.schoolStorage492.start();
+ const ctx=window.SchoolFoundation.context(await window.schoolStorage492.foundationScope());
+ window.schoolDataContext=ctx;
+ window.schoolDataRepository=window.SchoolFoundation.repository(window.schoolStorage492,ctx);
  for(let old of document.querySelectorAll('script[data-school-boot]')){
   let s=document.createElement('script');if(old.dataset.src){await new Promise((res,rej)=>{s.src=old.dataset.src;s.onload=res;s.onerror=()=>rej(Error('تعذر تحميل '+old.dataset.src));document.head.append(s)})}else{s.text=old.textContent;document.head.append(s)}
   if(bootError)throw bootError;

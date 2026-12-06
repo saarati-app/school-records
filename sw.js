@@ -1,7 +1,7 @@
-const VERSION='4.9.3.1a', CACHE='school-web-4.9.3.1a';
+const VERSION='4.9.3.1c', CACHE='school-web-4.9.3.1c';
 const root=new URL(self.registration.scope);
 const url=p=>new URL(p,root).href;
-const required=['index.html','workspace37.html','teacher.html','portal-config.js','records-bridge27.js?v=4931a','settings39.js?v=4931a','signatures37.js?v=4931a','workflow44.js?v=4931a','portal.js?v=4931a','manifest.webmanifest','weekly32.png','weekly32.pdf','pako49.js?v=4931a','ui49.js?v=4931a','storage50.js?v=4931a','durable492.js?v=4931a','boot492.js?v=4931a','foundation.js?v=4931a'];
+const required=['index.html','workspace37.html','teacher.html','portal-config.js','records-bridge27.js?v=4931c','settings39.js?v=4931c','signatures37.js?v=4931c','workflow44.js?v=4931c','portal.js?v=4931c','manifest.webmanifest','weekly32.png','weekly32.pdf','pako49.js?v=4931c','ui49.js?v=4931c','storage50.js?v=4931c','durable492.js?v=4931c','boot492.js?v=4931c','foundation.js?v=4931c'];
 const optional=['icon.png','supervisor.html','supervisor-qr.png','evidence.js?v=24-preview-delete'];
 async function prepare(){const c=await caches.open(CACHE);await c.addAll(required.map(p=>new Request(url(p),{cache:'reload'})));await Promise.allSettled(optional.map(p=>c.add(new Request(url(p),{cache:'reload'}))));}
 self.addEventListener('install',e=>e.waitUntil((async()=>{try{await prepare();await self.skipWaiting()}catch(err){await caches.delete(CACHE);throw err}})()));

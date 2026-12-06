@@ -68,5 +68,5 @@ function accountResult(name,login,password){app.innerHTML=`<article><h2>تم ح�
 if(!cfg.url||!cfg.key){notice('لم يتم ربط قاعدة البيانات بعد. يلزم إعداد المشروع ثم تعبئة portal-config.js.');}else if(embedded44){renew().then(enter).catch(()=>{session=null;member=null;notice('تعذر استعادة جلسة المدير. ارجع إلى سجلاتي وسجل الدخول.')})}else if(localStorage.getItem(sessionKey)){remember=true;renew().then(enter).catch(()=>{session=null;member=null;localStorage.removeItem(sessionKey);login();notice('سجل الدخول مجددًا')})}else login();
 
 // Refresh the active list when returning from the manager device.
-function refreshOnReturn4931c(){if(!member||busy||document.hidden||app.querySelector("form")||app.querySelector("dialog[open]"))return;run(async()=>{await refresh()})}
-window.addEventListener("focus",refreshOnReturn4931c);window.addEventListener("online",refreshOnReturn4931c);document.addEventListener("visibilitychange",refreshOnReturn4931c);
+function refreshOnReturn4931d(){if(!member||busy||document.hidden||app.querySelector("form")||app.querySelector("dialog[open]"))return;run(async()=>{await refresh()})}
+window.addEventListener("focus",refreshOnReturn4931d);window.addEventListener("online",refreshOnReturn4931d);document.addEventListener("visibilitychange",refreshOnReturn4931d);

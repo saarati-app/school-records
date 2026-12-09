@@ -1,7 +1,7 @@
-const VERSION='4.9.7.7', CACHE='school-web-4.9.7.7';
+const VERSION='4.9.7.8', CACHE='school-web-4.9.7.8';
 const root=new URL(self.registration.scope);
 const url=p=>new URL(p,root).href;
-const required=['index.html','workspace37.html','teacher.html','portal-config.js','records-bridge27.js?v=4976','settings39.js?v=4976','signatures37.js?v=4976','workflow44.js?v=4976','portal.js?v=4976','manifest.webmanifest','weekly32.png','weekly32.pdf','pako49.js?v=4976','ui49.js?v=4976','storage50.js?v=4976','durable492.js?v=4976','boot492.js?v=4976','foundation.js?v=4976','records494.js?v=4976','builder496.js?v=4976','ink496.js?v=4976','registry497.js?v=4976','template-writing494.png','moe-header494.png','moe-logo4955.png'];
+const required=['index.html','workspace37.html','teacher.html','portal-config.js','records-bridge27.js?v=4978','settings39.js?v=4978','signatures37.js?v=4978','workflow44.js?v=4978','portal.js?v=4978','manifest.webmanifest','weekly32.png','weekly32.pdf','pako49.js?v=4978','ui49.js?v=4978','storage50.js?v=4978','durable492.js?v=4978','boot492.js?v=4978','foundation.js?v=4978','records494.js?v=4978','builder496.js?v=4978','ink496.js?v=4978','registry497.js?v=4978','template-writing494.png','moe-header494.png','moe-logo4955.png'];
 const optional=['icon.png','supervisor.html','supervisor-qr.png','evidence.js?v=24-preview-delete'];
 async function prepare(){const c=await caches.open(CACHE);await c.addAll(required.map(p=>new Request(url(p),{cache:'reload'})));await Promise.allSettled(optional.map(p=>c.add(new Request(url(p),{cache:'reload'}))));}
 self.addEventListener('install',e=>e.waitUntil((async()=>{try{await prepare();await self.skipWaiting()}catch(err){await caches.delete(CACHE);throw err}})()));

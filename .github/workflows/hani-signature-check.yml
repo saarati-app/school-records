@@ -39,7 +39,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/hani-tests"
           cd "$RUNNER_TEMP/hani-tests"
           npm init -y
-          npm install --save-exact @playwright/test@1.58.2 pdfjs-dist@3.11.174 pg@8.13.1
+          npm install --save-exact @playwright/test@1.58.2 pdfjs-dist@3.11.174 pg@8.13.1 pdf-lib@1.17.1
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-server-store.test.cjs"
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-server-http.test.cjs"
           npx playwright install --with-deps chromium webkit

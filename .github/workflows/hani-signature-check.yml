@@ -14,6 +14,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify migrated PDF catalog
+        run: |
+          node --check pdf4984.js
+          node --check catalog4990.js
+          node --check sw.js
+          node tests/hani-library-check.cjs
       - name: Install test tools outside application
         run: |
           mkdir -p "$RUNNER_TEMP/hani-tests"

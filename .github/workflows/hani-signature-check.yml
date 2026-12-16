@@ -20,6 +20,7 @@ jobs:
           node --check catalog4990.js
           node --check sw.js
           node tests/hani-library-check.cjs
+          node --test tests/hani-server-policy.test.cjs
       - name: Install test tools outside application
         run: |
           mkdir -p "$RUNNER_TEMP/hani-tests"

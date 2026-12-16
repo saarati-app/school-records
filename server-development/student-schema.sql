@@ -1,0 +1,5 @@
+-- Isolated development migration; apply only after sequential account schema.
+CREATE TABLE IF NOT EXISTS hani_student_days(school text NOT NULL,student text NOT NULL REFERENCES hani_sign_accounts(id),day date NOT NULL,version integer NOT NULL DEFAULT 1 CHECK(version>0),state jsonb NOT NULL,PRIMARY KEY(school,student,day));
+CREATE TABLE IF NOT EXISTS hani_student_events(school text NOT NULL,student text NOT NULL,day date NOT NULL,event_key text NOT NULL,kind text NOT NULL,payload jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(school,event_key),FOREIGN KEY(school,student,day) REFERENCES hani_student_days(school,student,day));
+CREATE TABLE IF NOT EXISTS hani_student_audit(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,school text NOT NULL,student text NOT NULL,day date NOT NULL,actor text NOT NULL,action text NOT NULL,version integer NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),FOREIGN KEY(school,student,day) REFERENCES hani_student_days(school,student,day));
+REVOKE ALL ON hani_student_days,hani_student_events,hani_student_audit FROM PUBLIC;

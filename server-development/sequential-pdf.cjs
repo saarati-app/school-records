@@ -4,11 +4,13 @@
 const policy=require('./sequential-policy.cjs');
 const {PDFDocument,StandardFonts,rgb}=require('pdf-lib');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
+async function validateSource(source){try{const raw=Buffer.from(source.pdf,'base64');if(raw.subarray(0,5).toString()!=='%PDF-')throw Error('header');const doc=await PDFDocument.load(raw,{updateMetadata:false});if(doc.getPageCount()>100||source.positions.some(p=>p.page>doc.getPageCount()||doc.getPage(p.page-1).getRotation().angle!==0))throw Error('page');return doc;}catch{fail(400,'Invalid or unsupported source PDF');}}
+function drawInk(page,slot,x,y,width,height){const scale=slot.size||1,blue=rgb(25/255,77/255,166/255),px=q=>x+width*(1-scale)/2+q[0]*width*scale,py=q=>y+height*(1-scale)/2+(1-q[1])*height*scale;for(const stroke of slot.ink.strokes){const radius=stroke.width*width*scale/2;for(let j=0;j<stroke.points.length;j++){const q=stroke.points[j];page.drawCircle({x:px(q),y:py(q),size:radius,color:blue});if(j){const a=stroke.points[j-1];page.drawLine({start:{x:px(a),y:py(a)},end:{x:px(q),y:py(q)},thickness:radius*2,color:blue});}}}}
 async function exportApproved(record,version){
  const candidates=[record,...(record.history||[]).map(h=>h.snapshot)];
  const r=version===undefined?record:candidates.find(x=>x.version===version);
  if(!r||!policy.verify(r))fail(409,'Approved snapshot required');
- const pdf=await PDFDocument.create({updateMetadata:false});
+ const pdf=r.source?await validateSource(r.source):await PDFDocument.create({updateMetadata:false});if(r.source){for(const pos of r.source.positions){const page=pdf.getPage(pos.page-1),box=page.getCropBox();drawInk(page,r.slots.find(s=>s.id===pos.slot),box.x+pos.x*box.width,box.y+(1-pos.y-pos.h)*box.height,pos.w*box.width,pos.h*box.height);}}
  pdf.setTitle('Approved signing appendix');pdf.setCreator('Hani development');
  const date=new Date(r.approval.at);pdf.setCreationDate(date);pdf.setModificationDate(date);
  const font=await pdf.embedFont(StandardFonts.Helvetica);
@@ -42,4 +44,4 @@ async function exportApproved(record,version){
  }
  return Buffer.from(await pdf.save({useObjectStreams:false}));
 }
-module.exports={exportApproved};
+module.exports={exportApproved,validateSource};

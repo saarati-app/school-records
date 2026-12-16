@@ -25,7 +25,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/hani-tests"
           cd "$RUNNER_TEMP/hani-tests"
           npm init -y
-          npm install --save-exact @playwright/test@1.58.2
+          npm install --save-exact @playwright/test@1.58.2 pdfjs-dist@3.11.174
           npx playwright install --with-deps chromium webkit
       - name: Isolated browser tests (no school database)
         run: |
@@ -134,4 +134,5 @@ jobs:
           });
           EOF
           cp "$GITHUB_WORKSPACE/tests/hani-library-browser.spec.cjs" library.spec.js
-          npx playwright test signature.spec.js library.spec.js --reporter=list
+          cp "$GITHUB_WORKSPACE/tests/hani-pdf-editor.spec.cjs" editor.spec.js
+          npx playwright test signature.spec.js library.spec.js editor.spec.js --reporter=list

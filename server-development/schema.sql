@@ -7,3 +7,6 @@ REVOKE ALL ON hani_sign_accounts,hani_sign_records,hani_sign_audit FROM PUBLIC;
 CREATE TABLE hani_sign_parent_links(parent text NOT NULL REFERENCES hani_sign_accounts(id) ON DELETE CASCADE,student text NOT NULL REFERENCES hani_sign_accounts(id) ON DELETE CASCADE,school text NOT NULL,approved_by text NOT NULL REFERENCES hani_sign_accounts(id) ON DELETE CASCADE,PRIMARY KEY(parent,student));
 CREATE TABLE hani_sign_receipts(record text NOT NULL REFERENCES hani_sign_records(id) ON DELETE CASCADE,actor text NOT NULL REFERENCES hani_sign_accounts(id) ON DELETE CASCADE,version integer NOT NULL,viewed_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(record,actor,version));
 REVOKE ALL ON hani_sign_parent_links,hani_sign_receipts FROM PUBLIC;
+
+CREATE TABLE hani_sign_pdf_archive(record text NOT NULL REFERENCES hani_sign_records(id),version integer NOT NULL CHECK(version>0),approval_digest text NOT NULL,byte_digest text NOT NULL,pdf bytea NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(record,version),CHECK(octet_length(pdf)>0));
+REVOKE ALL ON hani_sign_pdf_archive FROM PUBLIC;

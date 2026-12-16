@@ -161,4 +161,5 @@ jobs:
           cp "$GITHUB_WORKSPACE/tests/hani-absence-batch.spec.cjs" absence-batch.spec.js
           cp "$GITHUB_WORKSPACE/tests/hani-waiting.spec.cjs" waiting.spec.js
           cp "$GITHUB_WORKSPACE/tests/hani-teacher-record.spec.cjs" teacher-record.spec.js
-          NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test npx playwright test signature.spec.js library.spec.js editor.spec.js sequential.spec.js bridge-lock.spec.js sequential-ui.spec.js absence-batch.spec.js waiting.spec.js teacher-record.spec.js --reporter=list
+          cp "$GITHUB_WORKSPACE/tests/hani-principal-schedule.spec.cjs" principal-schedule.spec.js
+          NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test npx playwright test signature.spec.js library.spec.js editor.spec.js sequential.spec.js bridge-lock.spec.js sequential-ui.spec.js absence-batch.spec.js waiting.spec.js teacher-record.spec.js principal-schedule.spec.js --reporter=list

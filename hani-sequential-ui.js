@@ -8,7 +8,6 @@ async function run(fn){if(busy)return;busy=true;for(const b of document.querySel
 $('#open').onclick=()=>run(async()=>{token=$('#token').value.trim();record=$('#record').value.trim();actor=await request('/me');await refresh();$('#connection').hidden=true;$('#token').value='';status('تم فتح المستند');});
 $('#refresh').onclick=()=>run(async()=>{await refresh();status('تم التحديث');});
 $('#clear').onclick=()=>pad?.clear();
-$('#width').oninput=()=>{if(pad?.setWidth)pad.setWidth(Number($('#width').value));};
 async function change(action,input){current=await request('/records/'+encodeURIComponent(record)+'/'+action,'POST',{version:current.version,...input});render();}
 $('#sign').onclick=()=>run(async()=>{const ink=pad?.vector();if(!ink?.strokes?.length||ink.legacy)return status('ارسم توقيعاً صالحاً أولاً');const next=current.slots.find(s=>!s.ink);await change('sign',{slot:next.id,ink});status('تم حفظ التوقيع في الخادم');});
 $('#approve').onclick=()=>run(async()=>{await change('approve',{});status('تم الاعتماد النهائي');});

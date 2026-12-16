@@ -153,4 +153,5 @@ jobs:
           cp "$GITHUB_WORKSPACE/tests/hani-pdf-editor.spec.cjs" editor.spec.js
           cp "$GITHUB_WORKSPACE/tests/hani-sequential.spec.cjs" sequential.spec.js
           cp "$GITHUB_WORKSPACE/tests/hani-bridge-lock.spec.cjs" bridge-lock.spec.js
-          npx playwright test signature.spec.js library.spec.js editor.spec.js sequential.spec.js bridge-lock.spec.js --reporter=list
+          cp "$GITHUB_WORKSPACE/tests/hani-sequential-ui.spec.cjs" sequential-ui.spec.js
+          HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test npx playwright test signature.spec.js library.spec.js editor.spec.js sequential.spec.js bridge-lock.spec.js sequential-ui.spec.js --reporter=list

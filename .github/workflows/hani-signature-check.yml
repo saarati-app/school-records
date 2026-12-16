@@ -9,6 +9,19 @@ jobs:
   signature:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: isolated_ci_only
+          POSTGRES_DB: hani_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,7 +39,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/hani-tests"
           cd "$RUNNER_TEMP/hani-tests"
           npm init -y
-          npm install --save-exact @playwright/test@1.58.2 pdfjs-dist@3.11.174
+          npm install --save-exact @playwright/test@1.58.2 pdfjs-dist@3.11.174 pg@8.13.1
+          NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-server-store.test.cjs"
           npx playwright install --with-deps chromium webkit
       - name: Isolated browser tests (no school database)
         run: |

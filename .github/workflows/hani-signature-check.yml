@@ -63,5 +63,38 @@ jobs:
               } finally { await browser.close(); }
             });
           }
+          for (const [name, engine, profile] of [['chromium', chromium,'Desktop Chrome'],['webkit-ipad',webkit,'iPad Mini'],['webkit-iphone',webkit,'iPhone 13']]) {
+            test(name + ': shared V5 capture compatibility', async () => {
+              const browser=await engine.launch();
+              try {
+                const page=await browser.newPage({...devices[profile]});
+                const errors=[];
+                page.on('pageerror',e=>errors.push(e.message));
+                await page.route(/^https?:/,r=>r.abort());
+                await page.setContent('<meta name="viewport" content="width=device-width, initial-scale=1"><canvas id="pad" style="width:280px;height:160px;display:block"></canvas>');
+                await page.addScriptTag({path:path.join(process.env.GITHUB_WORKSPACE,'ink496.js')});
+                await page.evaluate(()=>{window.events=[];window.capture=SchoolInk496.pad(document.querySelector('#pad'),null,v=>events.push(v));});
+                expect(await page.evaluate(()=>capture.get())).toBe('');
+                const b=await page.locator('#pad').boundingBox();
+                await page.mouse.move(b.x+20,b.y+20);
+                await page.mouse.down();
+                await page.mouse.move(b.x+150,b.y+80,{steps:10});
+                await page.mouse.up();
+                const result=await page.evaluate(()=>({png:capture.image(),vector:capture.vector(),events:events.length}));
+                expect(result.png).toMatch(/^data:image\/png;base64,/);
+                expect(result.vector.strokes).toHaveLength(1);
+                expect(result.vector.strokes[0].points.length).toBeGreaterThan(2);
+                expect(result.vector.strokes[0].points.every(p=>p.every(n=>Number.isFinite(n)&&n>=0&&n<=1))).toBe(true);
+                expect(result.events).toBe(1);
+                await page.evaluate(()=>capture.clear());
+                expect(await page.evaluate(()=>capture.vector().strokes)).toEqual([]);
+                expect(await page.evaluate(()=>capture.image())).toBeNull();
+                await page.evaluate(png=>{const c=document.createElement('canvas');c.style.cssText='width:280px;height:160px;display:block';document.body.append(c);window.oldCapture=SchoolInk496.pad(c,png);},result.png);
+                await expect.poll(()=>page.evaluate(()=>oldCapture.vector().legacy)).toBe(true);
+                expect(await page.evaluate(()=>oldCapture.image())).toMatch(/^data:image\/png;base64,/);
+                expect(errors).toEqual([]);
+              } finally {await browser.close();}
+            });
+          }
           EOF
           npx playwright test signature.spec.js --reporter=list

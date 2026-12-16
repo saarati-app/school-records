@@ -41,6 +41,7 @@ jobs:
           npm init -y
           npm install --save-exact @playwright/test@1.58.2 pdfjs-dist@3.11.174 pg@8.13.1
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-server-store.test.cjs"
+          NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-server-http.test.cjs"
           npx playwright install --with-deps chromium webkit
       - name: Isolated browser tests (no school database)
         run: |

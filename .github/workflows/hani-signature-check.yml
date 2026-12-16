@@ -48,6 +48,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-student-waiting.test.cjs"
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-student-messages.test.cjs"
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-message-attachments.test.cjs"
+          NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-absence-replies.test.cjs"
           npx playwright install --with-deps chromium webkit
       - name: Verify isolated PostgreSQL backup and restore
         env:

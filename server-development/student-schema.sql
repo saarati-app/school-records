@@ -15,3 +15,9 @@ REVOKE ALL ON hani_message_attachments FROM PUBLIC;
 CREATE TABLE IF NOT EXISTS hani_absence_replies(school text NOT NULL,student text NOT NULL,day date NOT NULL,parent text NOT NULL REFERENCES hani_sign_accounts(id),seen_at timestamptz NOT NULL DEFAULT now(),body text,submitted_at timestamptz,status text NOT NULL DEFAULT 'seen' CHECK(status IN ('seen','pending','approved','rejected')),decided_by text REFERENCES hani_sign_accounts(id),decided_at timestamptz,decision_reason text,PRIMARY KEY(school,student,day,parent),FOREIGN KEY(school,student,day) REFERENCES hani_student_days(school,student,day));
 CREATE TABLE IF NOT EXISTS hani_absence_reply_files(id uuid PRIMARY KEY,school text NOT NULL,student text NOT NULL,day date NOT NULL,parent text NOT NULL,name text NOT NULL,mime text NOT NULL,content bytea NOT NULL,sha256 text NOT NULL,FOREIGN KEY(school,student,day,parent) REFERENCES hani_absence_replies(school,student,day,parent));
 REVOKE ALL ON hani_absence_replies,hani_absence_reply_files FROM PUBLIC;
+
+-- Date-range dashboards and batched guardian reads.
+CREATE INDEX IF NOT EXISTS hani_student_days_school_day_idx ON hani_student_days(school,day,student);
+CREATE INDEX IF NOT EXISTS hani_student_events_day_student_idx ON hani_student_events(school,day,student,created_at,event_key);
+CREATE INDEX IF NOT EXISTS hani_absence_replies_parent_day_idx ON hani_absence_replies(school,parent,day,student);
+CREATE INDEX IF NOT EXISTS hani_absence_reply_files_scope_idx ON hani_absence_reply_files(school,student,day,parent);

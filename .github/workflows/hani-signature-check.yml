@@ -23,6 +23,8 @@ jobs:
           npx playwright install --with-deps chromium webkit
       - name: Isolated browser tests (no school database)
         run: |
+          node --check "$GITHUB_WORKSPACE/signatures37.js"
+          node --check "$GITHUB_WORKSPACE/workflow44.js"
           cd "$RUNNER_TEMP/hani-tests"
           cat > signature.spec.js <<'EOF'
           const { test, expect, chromium, webkit, devices } = require('@playwright/test');
@@ -96,5 +98,33 @@ jobs:
               } finally {await browser.close();}
             });
           }
+          test('initial signature transaction retains vector and rejects invalid metadata', async () => {
+            const browser=await chromium.launch();
+            try {
+              const page=await browser.newPage();
+              await page.route(/^https?:/,r=>r.abort());
+              await page.setContent('<main id="app"></main>');
+              await page.evaluate(()=>{
+                window.bridgeItems27=()=>[];window.submit=async()=>{};window.draw=()=>{};window.officialImage14=async()=>{};
+                window.hij=()=> '1-1-1448';window.today=()=> '2026-12-16';
+              });
+              await page.addScriptTag({path:path.join(process.env.GITHUB_WORKSPACE,'signatures37.js')});
+              const r=await page.evaluate(()=>{
+                const png='data:image/png;base64,AAAA';
+                const vector={version:1,legacy:false,strokes:[{width:.02,points:[[.1,.2],[.3,.4]]}]};
+                const make=()=>({id:'test-only',date:'2026-12-16',absent:'teacher-test',rows:[]});
+                const a=make(),b=make(),c=make();
+                attachSignature46(a,png,'in-person','1-1-1448',vector);
+                attachSignature46(b,png,'saved-confirmed','1-1-1448');
+                attachSignature46(c,png,'in-person','1-1-1448',{...vector,strokes:[{width:2,points:[[0,0]]}]});
+                return {a:JSON.parse(JSON.stringify(a)),b,c};
+              });
+              expect(r.a.sign37.initial43.vector.strokes[0].points).toEqual([[.1,.2],[.3,.4]]);
+              expect(r.a.sign37.initial43.image).toBe('data:image/png;base64,AAAA');
+              expect(r.a.sign37.initial43.signer).toBe('principal');
+              expect(r.b.sign37.initial43.vector).toBeUndefined();
+              expect(r.c.sign37.initial43.vector).toBeUndefined();
+            } finally {await browser.close();}
+          });
           EOF
           npx playwright test signature.spec.js --reporter=list

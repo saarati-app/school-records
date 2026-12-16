@@ -133,4 +133,5 @@ jobs:
             } finally {await browser.close();}
           });
           EOF
-          npx playwright test signature.spec.js --reporter=list
+          cp "$GITHUB_WORKSPACE/tests/hani-library-browser.spec.cjs" library.spec.js
+          npx playwright test signature.spec.js library.spec.js --reporter=list

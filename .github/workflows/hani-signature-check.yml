@@ -135,4 +135,5 @@ jobs:
           EOF
           cp "$GITHUB_WORKSPACE/tests/hani-library-browser.spec.cjs" library.spec.js
           cp "$GITHUB_WORKSPACE/tests/hani-pdf-editor.spec.cjs" editor.spec.js
-          npx playwright test signature.spec.js library.spec.js editor.spec.js --reporter=list
+          cp "$GITHUB_WORKSPACE/tests/hani-sequential.spec.cjs" sequential.spec.js
+          npx playwright test signature.spec.js library.spec.js editor.spec.js sequential.spec.js --reporter=list

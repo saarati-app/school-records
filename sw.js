@@ -1,4 +1,4 @@
-const VERSION='4.9.9.9', CACHE='school-web-hani-v6-library-1';
+const VERSION='4.9.9.9', CACHE='school-web-hani-v6-library-2';
 const root=new URL(self.registration.scope);
 const url=p=>new URL(p,root).href;
 const required=['index.html','workspace37.html','teacher.html','portal-config.js','records-bridge27.js?v=4999','settings39.js?v=4999','signatures37.js?v=4999','workflow44.js?v=4999','portal.js?v=4999','manifest.webmanifest','weekly32.png','weekly32.pdf','pako49.js?v=4999','ui49.js?v=4999','storage50.js?v=4999','durable492.js?v=4999','boot492.js?v=4999','foundation.js?v=4999','records494.js?v=4999','builder496.js?v=4999','catalog4990.js?v=4999','pdf4984.js?v=4999','sync4986.js?v=4999','layout4987.js?v=4999','operations4991.js?v=4999','daily4992.js?v=4999','review4993.js?v=4999','repair4995.js?v=4999','resume4996.js?v=4999','fix4997.js?v=4999','ready4998.js?v=4999','ink496.js?v=4999','registry497.js?v=4999','template-writing494.png','moe-header494.png','moe-logo4955.png'];

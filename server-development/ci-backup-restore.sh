@@ -14,7 +14,7 @@ sha256sum "$tmp/backup.dump" > "$tmp/backup.sha256"
 sha256sum -c "$tmp/backup.sha256"
 pg createdb -U hani_test hani_restore_test
 pg pg_restore -U hani_test --exit-on-error --no-owner --no-acl -d hani_restore_test < "$tmp/backup.dump"
-for table in hani_sign_accounts hani_sign_records hani_sign_audit hani_sign_parent_links hani_sign_receipts hani_sign_pdf_archive hani_sign_credentials hani_student_days hani_student_events hani_student_audit hani_student_profiles hani_class_timetable; do
+for table in hani_sign_accounts hani_sign_records hani_sign_audit hani_sign_parent_links hani_sign_receipts hani_sign_pdf_archive hani_sign_credentials hani_student_days hani_student_events hani_student_audit hani_student_profiles hani_class_timetable hani_student_messages; do
   for db in hani_test hani_restore_test; do
     pg psql -X -v ON_ERROR_STOP=1 -U hani_test -d "$db" -Atc "SELECT row_to_json(t)::text FROM $table t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$tmp/$db.$table"
   done

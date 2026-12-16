@@ -1,0 +1,67 @@
+name: Hani isolated signature checks
+on:
+  push:
+    branches: [hani-v5-6-development]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signature:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install test tools outside application
+        run: |
+          mkdir -p "$RUNNER_TEMP/hani-tests"
+          cd "$RUNNER_TEMP/hani-tests"
+          npm init -y
+          npm install --save-exact @playwright/test@1.58.2
+          npx playwright install --with-deps chromium webkit
+      - name: Isolated browser tests (no school database)
+        run: |
+          cd "$RUNNER_TEMP/hani-tests"
+          cat > signature.spec.js <<'EOF'
+          const { test, expect, chromium, webkit, devices } = require('@playwright/test');
+          const { pathToFileURL } = require('node:url');
+          const path = require('node:path');
+          const url = pathToFileURL(path.join(process.env.GITHUB_WORKSPACE,'hani-signature-lab.html')).href;
+          for (const [name, engine, profile] of [['chromium', chromium,'Desktop Chrome'],['webkit-ipad',webkit,'iPad Mini'],['webkit-iphone',webkit,'iPhone 13']]) {
+            test(name + ': vector drawing, preview, thickness, scaling, undo and clear', async () => {
+              const browser = await engine.launch();
+              try {
+                const page = await browser.newPage({...devices[profile]});
+                const errors=[];
+                page.on('pageerror', e => errors.push(e.message));
+                await page.route(/^https?:/, route => route.abort());
+                await page.goto(url);
+                const pad=page.locator('#pad'), preview=page.locator('#preview');
+                await page.locator('#save').click();
+                await expect(page.locator('#status')).toHaveText('ارسم توقيعاً صالحاً أولاً');
+                const b=await pad.boundingBox();
+                await page.mouse.move(b.x+b.width*.2,b.y+b.height*.3);
+                await page.mouse.down();
+                await page.mouse.move(b.x+b.width*.65,b.y+b.height*.6,{steps:12});
+                await page.mouse.up();
+                await expect(pad.locator('path')).toHaveCount(1);
+                await expect(pad.locator('path')).toHaveAttribute('stroke','#194da6');
+                await page.locator('#width').evaluate(el=>{el.value='8';el.dispatchEvent(new Event('input'))});
+                await expect(pad.locator('path')).toHaveAttribute('stroke-width','8');
+                await page.locator('#save').click();
+                await expect(preview.locator('path')).toHaveCount(1);
+                await expect(preview.locator('path')).toHaveAttribute('stroke-width','8');
+                await page.locator('#scale').evaluate(el=>{el.value='50';el.dispatchEvent(new Event('input'))});
+                await expect(preview).toHaveAttribute('style','width: 50%;');
+                await page.locator('#undo').click();
+                await expect(pad.locator('path')).toHaveCount(0);
+                await page.locator('#clear').click();
+                await expect(preview.locator('path')).toHaveCount(0);
+                expect(errors).toEqual([]);
+              } finally { await browser.close(); }
+            });
+          }
+          EOF
+          npx playwright test signature.spec.js --reporter=list

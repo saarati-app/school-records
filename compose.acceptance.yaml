@@ -9,6 +9,8 @@ services:
       NODE_ENV: production
       PORT: "8443"
       HANI_DATABASE_URL: ${HANI_DATABASE_URL:?Dedicated acceptance database required}
+      HANI_MANAGED_DATABASE: ${HANI_MANAGED_DATABASE:-0}
+      HANI_DATABASE_CA: ${HANI_DATABASE_CA:-}
       HANI_TLS_KEY: /run/hani-tls/key.pem
       HANI_TLS_CERT: /run/hani-tls/cert.pem
     ports:

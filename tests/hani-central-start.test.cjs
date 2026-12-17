@@ -42,3 +42,22 @@ test('managed database configuration verifies TLS and refuses URL overrides',()=
  assert.throws(()=>databaseOptions({...env,NODE_TLS_REJECT_UNAUTHORIZED:'0'}),/Unsafe TLS/);
  assert.equal(databaseOptions({HANI_DATABASE_URL:'postgresql://localhost/hani_test'}).ssl,undefined);
 });
+
+test('idle database socket termination does not crash central service and readiness recovers',async()=>{
+ const url=new URL(process.env.HANI_TEST_DB||'');
+ assert.ok(['localhost','127.0.0.1'].includes(url.hostname)&&url.pathname==='/hani_test'&&url.username==='hani_test');
+ const admin=new Pool({connectionString:url.href});let app;
+ try{
+  app=await start({HANI_DATABASE_URL:url.href,HANI_LOCAL_ACCEPTANCE:'1',PORT:'0'});
+  const base='http://127.0.0.1:'+app.server.address().port;
+  const client=await app.pool.connect();
+  const pid=(await client.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+  client.release();
+  const lost=new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error('No idle pool error observed')),5000);app.pool.once('error',()=>{clearTimeout(timeout);resolve()})});
+  assert.equal((await admin.query('SELECT pg_terminate_backend($1) AS ok',[pid])).rows[0].ok,true);
+  await lost;
+  assert.equal((await fetch(base+'/healthz')).status,200);
+  assert.equal((await fetch(base+'/readyz')).status,200);
+  assert.equal((await fetch(base+'/api/signing/me')).status,401);
+ }finally{if(app)await app.close();await admin.end()}
+});

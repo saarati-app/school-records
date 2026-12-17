@@ -32,19 +32,7 @@ function legacyAssets(root=path.join(__dirname,'..')){
  return result;
 }
 async function readiness(pool){const r=await pool.query('SELECT count(*)::int AS n FROM unnest($1::text[]) AS t(name) WHERE to_regclass(\'public.\'||t.name) IS NOT NULL',[tables]);if(r.rows[0].n!==tables.length)throw Error('Schema not ready')}
-// Explicit opt-in for managed PostgreSQL: verify hostname and certificate, never downgrade.
-function databaseOptions(env){
- const connectionString=env.HANI_DATABASE_URL;
- const options={connectionString,connectionTimeoutMillis:5000,query_timeout:5000,max:5,idleTimeoutMillis:10000};
- if(env.HANI_MANAGED_DATABASE==='1'){
-  const u=new URL(connectionString);
-  if(!['postgres:','postgresql:'].includes(u.protocol)||!u.hostname)throw Error('Invalid managed database URL');
-  for(const key of u.searchParams.keys())if(/^(ssl|sslmode|sslcert|sslkey|sslrootcert|sslnegotiation|uselibpqcompat)$/i.test(key))throw Error('Managed database TLS parameters must be configured separately');
-  if(env.NODE_TLS_REJECT_UNAUTHORIZED==='0'||process.env.NODE_TLS_REJECT_UNAUTHORIZED==='0')throw Error('Unsafe TLS environment');
-  options.ssl={rejectUnauthorized:true,...(env.HANI_DATABASE_CA?{ca:fs.readFileSync(env.HANI_DATABASE_CA,'utf8')}:{})};
- }
- return options;
-}
+const {databaseOptions}=require('./database-options.cjs');
 async function start(env=process.env){if(!env.HANI_DATABASE_URL)throw Error('HANI_DATABASE_URL required');const local=env.HANI_LOCAL_ACCEPTANCE==='1';const legacy=env.HANI_LEGACY_PREVIEW==='1';const stage=env.HANI_LEGACY_STAGE==='1';const guard=env.HANI_GUARDED_PREVIEW==='1';if(guard&&(!local||!legacy))throw Error('Guarded preview requires local acceptance');if(stage&&(!local||!legacy))throw Error('Legacy staging requires local preview');if(legacy&&!local)throw Error('Legacy preview requires local acceptance');if(!local&&(!env.HANI_TLS_KEY||!env.HANI_TLS_CERT))throw Error('TLS key and certificate required');const port=Number(env.PORT||8443);if(!Number.isInteger(port)||port<(local?0:1)||port>65535)throw Error('Invalid port');const pool=new Pool(databaseOptions(env));pool.on('error',()=>{console.warn('Hani idle database connection lost; pool will reconnect on next request')});let server;try{await readiness(pool);if(stage){const q=await pool.query("SELECT to_regclass('public.hani_legacy_stage') AS t");if(!q.rows[0].t)throw Error('Legacy staging schema not ready')}const tls=local?undefined:{key:fs.readFileSync(env.HANI_TLS_KEY),cert:fs.readFileSync(env.HANI_TLS_CERT)};const publicAssets=assets(),previewAssets=legacy?legacyAssets():null;const protectedAssets=guard?new Set(Object.keys(previewAssets).filter(k=>!Object.hasOwn(publicAssets,k))):null;server=serve(signing.open(pool),sessions(pool),legacy?Object.assign(publicAssets,previewAssets):publicAssets,{protectedAssets,studentStore:student.open(pool),legacyStage:stage?require('./legacy-stage.cjs').open(pool):undefined,readiness:()=>readiness(pool),allowInsecureDevelopment:local,tls});await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,local?'127.0.0.1':'0.0.0.0',resolve)});return {server,pool,close:async()=>{await new Promise(r=>server.close(r));await pool.end()}}}catch(e){await pool.end();throw e}}
 if(require.main===module)start().then(({close})=>{console.log('Hani server listening');for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>close().then(()=>process.exit(0),()=>process.exit(1)))}).catch(()=>{console.error('Hani startup failed; check configuration and database schema');process.exitCode=1});
 module.exports={assets,legacyAssets,readiness,start,databaseOptions};

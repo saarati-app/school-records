@@ -38,7 +38,7 @@ async function initialize(pool,passwords){
 }
 async function main(){
  const settings=validate(process.env),{Pool}=require('pg');
- const pool=new Pool({connectionString:settings.connectionString,connectionTimeoutMillis:5000});
+ const pool=new Pool(require('./database-options.cjs').databaseOptions(process.env));
  try{const result=await initialize(pool,settings.passwords);console.log('Synthetic acceptance accounts initialized: '+result.accounts.join(', '))}
  finally{await pool.end()}
 }

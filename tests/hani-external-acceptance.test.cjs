@@ -1,0 +1,6 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {validateTarget,checkOrigin}=require('../server-development/external-acceptance.cjs');
+test('external acceptance requires an HTTPS origin without embedded credentials',()=>{assert.equal(validateTarget('https://example.test'),'https://example.test');for(const u of ['http://example.test','https://u:p@example.test','https://example.test/path','https://example.test/?x=1','https://example.test/#x'])assert.throws(()=>validateTarget(u))});
+test('external acceptance checks health, readiness, pages and anonymous access',async()=>{const seen=[];const r=await checkOrigin('https://example.test',async(url,opt)=>{seen.push(url);assert.equal(opt.redirect,'error');return new Response(JSON.stringify({ok:true}),{status:url.endsWith('/me')?401:200,headers:{'cache-control':'no-store'}})});assert.equal(r.length,6);assert.equal(seen.length,6)});
+test('external acceptance rejects unavailable database, cached pages and exposed session',async()=>{for(const kind of ['ready','cache','auth'])await assert.rejects(checkOrigin('https://example.test',async(url)=>new Response(JSON.stringify({ok:true}),{status:kind==='ready'&&url.endsWith('/readyz')?503:url.endsWith('/me')&&kind!=='auth'?401:200,headers:{'cache-control':kind==='cache'?'public':'no-store'}})))});

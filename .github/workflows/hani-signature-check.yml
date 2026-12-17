@@ -32,6 +32,7 @@ jobs:
           node --check pdf4984.js
           node --check catalog4990.js
           node --check sw.js
+          node --test tests/hani-external-acceptance.test.cjs
           node --test tests/hani-startup-recovery.test.cjs
           node --test tests/hani-managed-db-policy.test.cjs
           node --test tests/hani-service-worker.test.cjs

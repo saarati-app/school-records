@@ -22,3 +22,25 @@ test('standalone local V5 preview loads original boot in Chromium without extern
   expect(failed).toEqual([]);
  }finally{if(browser)await browser.close();if(app)await app.close()}
 });
+
+test('all 76 legacy catalog PDFs are served intact only in local preview',async()=>{
+ test.setTimeout(90000);
+ const root=process.env.GITHUB_WORKSPACE,launch=require(path.join(root,'server-development/start.cjs'));
+ const config={HANI_DATABASE_URL:process.env.HANI_TEST_DB,HANI_LOCAL_ACCEPTANCE:'1',PORT:'0'};
+ const files=Array.from({length:38},(_,i)=>String(i+1).padStart(2,'0')).flatMap(n=>['templates-v6/'+n+'.pdf','templates4985/identity-'+n+'.pdf']);
+ let app,browser;
+ try{
+  app=await launch.start({...config,HANI_LEGACY_PREVIEW:'1'});
+  let base='http://127.0.0.1:'+app.server.address().port;
+  browser=await chromium.launch();
+  const page=await browser.newPage({serviceWorkers:'block'});
+  await page.goto(base+'/legacy-v5.html');
+  const results=await page.evaluate(async files=>Promise.all(files.map(async file=>{const r=await fetch('/'+file);const bytes=new Uint8Array(await r.arrayBuffer());const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');return {file,status:r.status,type:r.headers.get('content-type'),magic:String.fromCharCode(...bytes.slice(0,5)),hash}})),files);
+  for(const r of results){expect(r.status,r.file).toBe(200);expect(r.type).toBe('application/pdf');expect(r.magic).toBe('%PDF-');expect(r.hash).toBe(require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(root,r.file))).digest('hex'))}
+  expect((await fetch(base+'/templates-v6/39.pdf')).status).not.toBe(200);
+  expect((await fetch(base+'/server-development/schema.sql')).status).not.toBe(200);
+  await browser.close();browser=null;await app.close();app=null;
+  app=await launch.start(config);base='http://127.0.0.1:'+app.server.address().port;
+  for(const file of files)expect((await fetch(base+'/'+file)).status).not.toBe(200);
+ }finally{if(browser)await browser.close();if(app)await app.close()}
+});

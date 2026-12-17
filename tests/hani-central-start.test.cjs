@@ -31,3 +31,14 @@ test('central package starts with isolated PostgreSQL and serves all role entry 
   const old=await fetch(base+'/legacy-v5.html');assert.notEqual(old.status,200);
  }finally{if(service)await service.close();await pool.end()}
 });
+
+test('managed database configuration verifies TLS and refuses URL overrides',()=>{
+ const {databaseOptions}=require('../server-development/start.cjs');
+ const env={HANI_DATABASE_URL:'postgresql://test:synthetic@db.example.test/postgres',HANI_MANAGED_DATABASE:'1'};
+ const options=databaseOptions(env);
+ assert.equal(options.ssl.rejectUnauthorized,true);
+ assert.equal(options.max,5);
+ for(const q of ['sslmode=disable','sslmode=require','sslrootcert=anything','ssl=false','sslnegotiation=direct','uselibpqcompat=true'])assert.throws(()=>databaseOptions({...env,HANI_DATABASE_URL:env.HANI_DATABASE_URL+'?'+q}),/TLS parameters/);
+ assert.throws(()=>databaseOptions({...env,NODE_TLS_REJECT_UNAUTHORIZED:'0'}),/Unsafe TLS/);
+ assert.equal(databaseOptions({HANI_DATABASE_URL:'postgresql://localhost/hani_test'}).ssl,undefined);
+});

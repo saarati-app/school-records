@@ -25,6 +25,7 @@ function legacyAssets(root=path.join(__dirname,'..')){
   }
  }
  result['/legacy-session-preview.js']={type:'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(root,'server-development/legacy-session-preview.js'))};
+ for(const name of ['legacy-review.html','legacy-review.js'])result['/'+name]={type:name.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(root,'server-development',name))};
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
  if(!html.includes('</body>'))throw Error('Legacy body missing');
  result['/hani-runtime.json']={type:'application/json; charset=utf-8',body:Buffer.from(JSON.stringify({mode:'local-acceptance',legacyPreview:true}))};

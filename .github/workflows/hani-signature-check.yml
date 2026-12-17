@@ -50,6 +50,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-central-start.test.cjs"
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-legacy-stage-history.test.cjs"
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-legacy-mapping-db.test.cjs"
+          NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-legacy-review.test.cjs"
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-server-http.test.cjs"
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-student-store.test.cjs"
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-student-timetable.test.cjs"
@@ -301,7 +302,8 @@ jobs:
           cp "$GITHUB_WORKSPACE/tests/hani-absence-flow.spec.cjs" absence-flow.spec.js
           cp "$GITHUB_WORKSPACE/tests/hani-statistics-ui.spec.cjs" statistics-ui.spec.js
           cp "$GITHUB_WORKSPACE/tests/hani-timetable-ui.spec.cjs" timetable-ui.spec.js
-          NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test npx playwright test signature.spec.js library.spec.js editor.spec.js sequential.spec.js bridge-lock.spec.js sequential-ui.spec.js absence-batch.spec.js waiting.spec.js teacher-record.spec.js principal-schedule.spec.js interface.spec.js attendance-ui.spec.js teacher-followup-ui.spec.js parent-day-ui.spec.js messages-ui.spec.js message-capture.spec.js student-leave-ui.spec.js portal-ui.spec.js school-flow.spec.js absence-flow.spec.js statistics-ui.spec.js timetable-ui.spec.js --reporter=list
+          cp "$GITHUB_WORKSPACE/tests/hani-legacy-review-ui.spec.cjs" legacy-review-ui.spec.js
+          NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test npx playwright test signature.spec.js library.spec.js editor.spec.js sequential.spec.js bridge-lock.spec.js sequential-ui.spec.js absence-batch.spec.js waiting.spec.js teacher-record.spec.js principal-schedule.spec.js interface.spec.js attendance-ui.spec.js teacher-followup-ui.spec.js parent-day-ui.spec.js messages-ui.spec.js message-capture.spec.js student-leave-ui.spec.js portal-ui.spec.js school-flow.spec.js absence-flow.spec.js statistics-ui.spec.js timetable-ui.spec.js legacy-review-ui.spec.js --reporter=list
       - name: Preserve synthetic mobile visual acceptance evidence
         if: always()
         uses: actions/upload-artifact@v4

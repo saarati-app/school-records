@@ -24,6 +24,9 @@ try{
     host.style.cssText='margin:12px;padding:12px;text-align:center;border:1px solid #bdd8cc;border-radius:12px;background:#edf5f0';
     const app=document.getElementById('app');if(!app)return;app.before(host);
     window.HaniCentralLink.mount(document,centralConfig);
+    if(typeof window.HaniCentralLink.mountModules==='function'){
+     const modules=document.createElement('nav');modules.id='hani-central-modules';modules.hidden=true;modules.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:12px';app.before(modules);window.HaniCentralLink.mountModules(document,centralConfig);
+    }
    }catch{}};
    document.head.append(script);
   }catch{}

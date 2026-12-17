@@ -41,3 +41,5 @@ test('central HTTP boundary exposes readiness without school data and protects s
   const me=await fetch(base+'/api/signing/me');assert.equal(me.status,401);assert.equal(me.headers.get('cache-control'),'no-store');assert.equal(verifies,1);
  }finally{await new Promise(resolve=>server.close(resolve))}
 });
+
+test('V5 module entries route through login and contain only approved module names',()=>{const {entry,modules}=require('../hani-central-link.js');assert.equal(entry(cfg,'hani-attendance-ui.html'),'https://acceptance.example.test/hani-portal.html?module=hani-attendance-ui.html');assert.equal(entry(cfg,'../admin'),null);assert.equal(modules(cfg).length,8);assert.equal(modules({...cfg,enabled:false}).length,0);assert.equal(target({...cfg,origin:'https://school.github.io.'}),null)});

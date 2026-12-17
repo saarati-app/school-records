@@ -12,16 +12,18 @@ try{
  }
  if(!window.schoolStorage492.state.revision){if(!(await save()))throw Error('تعذر حفظ البيانات الابتدائية')}
  // Optional acceptance navigation; never blocks legacy startup or transfers session data.
- if(window.HANI_CENTRAL_CONFIG?.enabled===true){
+ // Explicit build-time configuration. No production endpoint or credentials are embedded.
+ const centralConfig=window.HANI_CENTRAL_CONFIG||Object.freeze({enabled:false,environment:'acceptance',origin:''});
+ if(centralConfig.enabled===true){
   try{
    const script=document.createElement('script');
    script.src=new URL('hani-central-link.js',document.baseURI).href;
    script.onload=()=>{try{
-    if(!window.HaniCentralLink?.target(window.HANI_CENTRAL_CONFIG))return;
+    if(!window.HaniCentralLink?.target(centralConfig))return;
     const host=document.createElement('aside');host.id='hani-central-entry';host.hidden=true;
     host.style.cssText='margin:12px;padding:12px;text-align:center;border:1px solid #bdd8cc;border-radius:12px;background:#edf5f0';
     const app=document.getElementById('app');if(!app)return;app.before(host);
-    window.HaniCentralLink.mount(document,window.HANI_CENTRAL_CONFIG);
+    window.HaniCentralLink.mount(document,centralConfig);
    }catch{}};
    document.head.append(script);
   }catch{}

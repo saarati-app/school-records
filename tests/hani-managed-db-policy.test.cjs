@@ -10,3 +10,9 @@ test('managed TLS policy is shared by runtime and initializer without downgrade'
  assert.throws(()=>databaseOptions({}),/HANI_DATABASE_URL/);
  assert.throws(()=>databaseOptions({...env,HANI_DATABASE_URL:'https://example.test'}),/Invalid/);
 });
+
+test('certificate identity uses configured database hostname, not socket fallback',()=>{
+ const options=databaseOptions({...env,HANI_DATABASE_URL:'postgresql://synthetic:only@127.0.0.1/postgres'});
+ const cert={subject:{CN:'localhost'},subjectaltname:'DNS:localhost'};
+ assert.equal(options.ssl.checkServerIdentity('localhost',cert).code,'ERR_TLS_CERT_ALTNAME_INVALID');
+});

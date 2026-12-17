@@ -1,5 +1,5 @@
 'use strict';
-const fs=require('node:fs');
+const fs=require('node:fs'),tls=require('node:tls');
 // Explicit opt-in for managed PostgreSQL: verify hostname and certificate, never downgrade.
 function databaseOptions(env){
  const connectionString=env.HANI_DATABASE_URL;
@@ -10,7 +10,8 @@ function databaseOptions(env){
   if(!['postgres:','postgresql:'].includes(u.protocol)||!u.hostname)throw Error('Invalid managed database URL');
   for(const key of u.searchParams.keys())throw Error('Managed database TLS parameters must be configured separately; URL query parameters are not allowed');
   if(env.NODE_TLS_REJECT_UNAUTHORIZED==='0'||process.env.NODE_TLS_REJECT_UNAUTHORIZED==='0')throw Error('Unsafe TLS environment');
-  options.ssl={rejectUnauthorized:true,...(env.HANI_DATABASE_CA?{ca:fs.readFileSync(env.HANI_DATABASE_CA,'utf8')}:{})};
+  const expectedHost=u.hostname.replace(/^\[|\]$/g,'');
+  options.ssl={rejectUnauthorized:true,checkServerIdentity:(_host,cert)=>tls.checkServerIdentity(expectedHost,cert),...(env.HANI_DATABASE_CA?{ca:fs.readFileSync(env.HANI_DATABASE_CA,'utf8')}:{})};
  }
  return options;
 }

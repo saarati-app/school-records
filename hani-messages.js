@@ -3,7 +3,7 @@ const root=node('div'),input=node('input'),camera=node('input'),list=node('p'),n
 let files=[],stream=null,recorder=null,timeout=null,epoch=0,starting=false,discard=false;
 const start=node('button','بدء تسجيل صوتي'),stop=node('button','إيقاف التسجيل'),clear=node('button','إزالة المرفقات');for(const b of [start,stop,clear])b.type='button';stop.disabled=true;
 const render=()=>{list.textContent=files.map(f=>f.name).join('، ');root.dataset.fileDraft=files.length||starting||recorder?'yes':'no';start.disabled=starting||!!recorder||files.length>=3;stop.disabled=!recorder;};
-function add(items){const accepted=new Set(input.accept.split(','));if([...items].some(f=>!f.size||!accepted.has(f.type))){status('نوع المرفق غير مدعوم أو الملف فارغ');return false}const all=[...files,...items];if(all.length>3||all.reduce((n,f)=>n+f.size,0)>5*1024*1024){status('الحد التجريبي: ٣ ملفات ومجموع ٥ ميغابايت');return false}files=all;render();return true}
+function add(items){const accepted=new Set(input.accept.split(','));if([...items].some(f=>!f.size||!accepted.has(f.type))){notice.textContent='نوع المرفق غير مدعوم أو الملف فارغ';status(notice.textContent);return false}const all=[...files,...items];if(all.length>3||all.reduce((n,f)=>n+f.size,0)>5*1024*1024){status('الحد التجريبي: ٣ ملفات ومجموع ٥ ميغابايت');return false}files=all;notice.textContent='';render();return true}
 input.onchange=()=>{add(input.files);input.value=''};camera.onchange=()=>{add(camera.files);camera.value=''};
 function release(){clearTimeout(timeout);timeout=null;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;}
 function cancel(){epoch++;discard=true;starting=false;if(recorder&&recorder.state!=='inactive')recorder.stop();recorder=null;release();notice.textContent='';render();}

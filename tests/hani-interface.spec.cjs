@@ -44,3 +44,22 @@ test('all 76 legacy catalog PDFs are served intact only in local preview',async(
   for(const file of files)expect((await fetch(base+'/'+file)).status).not.toBe(200);
  }finally{if(browser)await browser.close();if(app)await app.close()}
 });
+
+test('legacy preview reads central manager cookie without importing local data and reflects logout',async()=>{
+ const root=process.env.GITHUB_WORKSPACE,launch=require(path.join(root,'server-development/start.cjs')),auth=require(path.join(root,'server-development/sequential-http.cjs')).sessions;
+ let app,browser;
+ try{
+ app=await launch.start({HANI_DATABASE_URL:process.env.HANI_TEST_DB,HANI_LOCAL_ACCEPTANCE:'1',HANI_LEGACY_PREVIEW:'1',PORT:'0'});
+ const base='http://127.0.0.1:'+app.server.address().port;
+ browser=await chromium.launch();const context=await browser.newContext({serviceWorkers:'block'});const page=await context.newPage();
+ await page.goto(base+'/legacy-v5.html');const bar=page.locator('aside[aria-label="الجلسة المركزية"]');
+ await expect(bar).toContainText('البيانات غير متزامنة');
+ const token=await auth(app.pool).issue('m');
+ await context.addCookies([{name:'hani_session',value:token,domain:'127.0.0.1',path:'/api/signing',httpOnly:true,sameSite:'Strict'}]);
+ await page.reload();await expect(bar).toContainText('جلسة المدير المركزية متصلة');
+ expect(await page.evaluate(()=>document.cookie)).not.toContain(token);
+ const logout=await page.evaluate(async()=> (await fetch('/api/signing/logout',{method:'POST',credentials:'same-origin'})).status);
+ expect(logout).toBe(200);await page.reload();await expect(bar).toContainText('البيانات غير متزامنة');
+ expect(launch.assets()['/legacy-session-preview.js']).toBeUndefined();
+ }finally{if(browser)await browser.close();if(app)await app.close()}
+});

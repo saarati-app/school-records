@@ -71,6 +71,42 @@ jobs:
         env:
           HANI_CI_PG_CONTAINER: ${{ job.services.postgres.id }}
         run: bash server-development/ci-container-smoke.sh
+      - name: Verify actual acceptance Compose with TLS and persistent database
+        env:
+          HANI_CI_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_ACTIONS" == true && "$HANI_CI_PG_CONTAINER" =~ ^[a-f0-9]{64}$ ]]
+          export HANI_TLS_DIR="$(mktemp -d)"
+          export HANI_DATABASE_URL=postgresql://hani_test:isolated_ci_only@postgres:5432/hani_test
+          export COMPOSE_PROJECT_NAME="hani-compose-ci-${GITHUB_RUN_ID}"
+          override="$HANI_TLS_DIR/override.yaml"
+          network="$(docker inspect --format '{{range $name, $value := .NetworkSettings.Networks}}{{$name}}{{end}}' "$HANI_CI_PG_CONTAINER")"
+          [[ -n "$network" ]]
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext 'subjectAltName=DNS:localhost' -keyout "$HANI_TLS_DIR/key.pem" -out "$HANI_TLS_DIR/cert.pem"
+          chmod 755 "$HANI_TLS_DIR"
+          chmod 644 "$HANI_TLS_DIR/key.pem" "$HANI_TLS_DIR/cert.pem"
+          # Disposable synthetic certificate only. Production private keys must not be world-readable.
+          printf 'services:\n  central:\n    ports: !override\n      - "127.0.0.1:8443:8443"\nnetworks:\n  default:\n    external: true\n    name: "%s"\n' "$network" > "$override"
+          compose() { docker compose -f compose.acceptance.yaml -f "$override" "$@"; }
+          trap 'compose down --remove-orphans; rm -rf "$HANI_TLS_DIR"' EXIT
+          compose config --quiet
+          compose up -d --build
+          probe() {
+            for i in $(seq 1 30); do
+              if curl -fsS --cacert "$HANI_TLS_DIR/cert.pem" --max-time 3 https://localhost:8443/readyz >/dev/null; then return 0; fi
+              sleep 2
+            done
+            compose logs central; return 1
+          }
+          probe
+          for endpoint in healthz hani-portal.html hani-sequential-ui.html hani-attendance-ui.html; do
+            curl -fsS --cacert "$HANI_TLS_DIR/cert.pem" "https://localhost:8443/$endpoint" >/dev/null
+          done
+          test "$(curl -sS --cacert "$HANI_TLS_DIR/cert.pem" -o /dev/null -w '%{http_code}' https://localhost:8443/api/signing/me)" = 401
+          compose restart central
+          probe
+          echo 'Verified actual Compose startup, trusted TLS, protected session endpoint and database reconnection'
       - name: Verify isolated PostgreSQL backup and restore
         env:
           HANI_CI_PG_CONTAINER: ${{ job.services.postgres.id }}

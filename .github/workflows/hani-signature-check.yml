@@ -115,6 +115,44 @@ jobs:
             done
             for pid in "${pids[@]}"; do wait "$pid"; done
           done
+          # Five authenticated workers, each with its own synthetic record.
+          export HANI_LOAD_CERT="$HANI_TLS_DIR/cert.pem"
+          NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" node <<'NODE'
+          const assert=require('node:assert/strict'),https=require('node:https'),fs=require('node:fs');
+          const {Pool}=require('pg'),{sessions}=require('./server-development/sequential-http.cjs');
+          const {PDFDocument}=require('pdf-lib');
+          const pool=new Pool({connectionString:'postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test'});
+          const ca=fs.readFileSync(process.env.HANI_LOAD_CERT);
+          const password='Synthetic-load-only-2026';
+          function request(path,method='GET',data,cookie){
+            return new Promise((resolve,reject)=>{
+              const body=data===undefined?undefined:JSON.stringify(data);
+              const req=https.request({hostname:'localhost',port:8443,path:'/api/signing'+path,method,ca,headers:{...(cookie?{Cookie:cookie}:{}),...(body?{'Content-Type':'application/json','Content-Length':Buffer.byteLength(body)}:{})}},res=>{
+                const chunks=[];res.on('data',c=>chunks.push(c));res.on('error',reject);res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body:Buffer.concat(chunks)}));
+              });req.setTimeout(60000,()=>req.destroy(Error('load request timeout')));req.on('error',reject);req.end(body);
+            });
+          }
+          async function login(id){const r=await request('/login','POST',{account:id,password});assert.equal(r.status,200);assert.match(r.headers['set-cookie'][0],/; Secure/);return r.headers['set-cookie'][0].split(';')[0]}
+          async function ok(cookie,path,method,data,status=200){const r=await request(path,method,data,cookie);assert.equal(r.status,status,path);return r}
+          (async()=>{
+            const auth=sessions(pool),ids=['load-manager',...Array.from({length:4},(_,i)=>'load-teacher-'+i)];
+            for(const [i,id] of ids.entries()){await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES ($1,$2,$3)',[id,'load-school',i?'teacher':'manager']);await auth.provision(id,password)}
+            const cookies=await Promise.all(ids.map(login)),manager=cookies[0],ink={version:1,strokes:[{width:.02,points:[[.1,.2],[.3,.4]]}]};
+            const begin=Date.now();
+            await Promise.all(ids.map(async(id,i)=>{
+              const p='/records/load-record-'+i,role=i?'teacher':'manager';
+              await ok(manager,'/records','POST',{id:'load-record-'+i,body:'Synthetic load record',slots:[{id:'a',account:id,role}],templateId:'t07',positions:[{slot:'a',page:1,x:.1,y:.7,w:.25,h:.08}]},201);
+              await ok(cookies[i],p);
+              await ok(cookies[i],p+'/sign','POST',{version:1,slot:'a',ink});
+              await ok(manager,p+'/approve','POST',{version:2});
+              const pdf=await ok(cookies[i],p+'/pdf');
+              assert.equal(pdf.body.subarray(0,5).toString(),'%PDF-');
+              assert.ok((await PDFDocument.load(pdf.body)).getPageCount()>=2);
+              assert.deepEqual((await ok(manager,p+'/pdf')).body,pdf.body);
+            }));
+            console.log('Verified five concurrent authenticated signing and PDF lifecycles; elapsed ms:',Date.now()-begin);
+          })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>pool.end());
+          NODE
           container="$(compose ps -q central)"
           test "$(docker inspect --format '{{.HostConfig.Memory}}' "$container")" = 536870912
           test "$(docker inspect --format '{{.HostConfig.NanoCpus}}' "$container")" = 100000000

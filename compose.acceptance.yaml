@@ -1,0 +1,28 @@
+# External acceptance service: direct TLS, no automatic deployment.
+# Supply an existing isolated acceptance database and certificate files outside Git.
+services:
+  central:
+    build:
+      context: .
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "8443"
+      HANI_DATABASE_URL: ${HANI_DATABASE_URL:?Dedicated acceptance database required}
+      HANI_TLS_KEY: /run/hani-tls/key.pem
+      HANI_TLS_CERT: /run/hani-tls/cert.pem
+    ports:
+      - "8443:8443"
+    volumes:
+      - type: bind
+        source: ${HANI_TLS_DIR:?Certificate directory required}
+        target: /run/hani-tls
+        read_only: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s

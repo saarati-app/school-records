@@ -13,6 +13,17 @@ function legacyAssets(root=path.join(__dirname,'..')){
  // Do not expose or contact the legacy cloud configuration.
  result['/portal-config.js']={type:'text/javascript; charset=utf-8',body:Buffer.from('window.SCHOOL_CLOUD={};')};
  for(const name of ['moe-logo4955.png','school-icon5000.png','manifest.webmanifest'])result['/'+name]={type:name.endsWith('.png')?'image/png':'application/manifest+json',body:fs.readFileSync(path.join(root,name))};
+ // Serve only the catalog's fixed 38 pairs, never arbitrary paths or school archives.
+ for(let i=1;i<=38;i++){
+  const n=String(i).padStart(2,'0');
+  for(const name of ['templates-v6/'+n+'.pdf','templates4985/identity-'+n+'.pdf']){
+   const file=path.join(root,name),real=fs.realpathSync(file);
+   if(real!==path.join(fs.realpathSync(root),name))throw Error('Unexpected legacy template path: '+name);
+   const body=fs.readFileSync(real);
+   if(body.subarray(0,5).toString()!=='%PDF-')throw Error('Invalid legacy PDF: '+name);
+   result['/'+name]={type:'application/pdf',body};
+  }
+ }
  result['/legacy-v5.html']={type:'text/html; charset=utf-8',body:fs.readFileSync(path.join(root,'index.html'))};
  return result;
 }

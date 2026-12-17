@@ -144,3 +144,22 @@ test('manager supervisor invitation is school scoped and revocable',async()=>{
 });
 
 test('local QR encoder creates reference-compatible QR matrix and canvas without network',async()=>{const root=process.env.GITHUB_WORKSPACE,qr=require(path.join(root,'hani-qr.js')),crypto=require('node:crypto');const m=qr.matrix('https://school.test/hani-portal.html#supervisor=fixture&code=synthetic');expect(m.length).toBe(57);expect(m.every(row=>row.length===57&&row.every(x=>x===0||x===1))).toBe(true);expect(m[0].slice(0,7)).toEqual([1,1,1,1,1,1,1]);expect(m[3].slice(0,7)).toEqual([1,0,1,1,1,0,1]);expect(crypto.createHash('sha256').update(m.flat().join('')).digest('hex')).toBe('cd984ddb296f6c623d2803ebd107fc21d270d924f3a24e7ccaf194de2546dc19');for(const [extra,hash] of [[300,'82368e3724ba1e08b71b8d99b2408ade45dc7d6e75ddf8a861fdb03fa4b75cab'],[900,'06a718486d95c0f7b786dc753d8bf12ba7d1c20558e0aa67249697d35005d0e5'],[1800,'002838b2baec0def39d73ba7ae30b157c6625a80d29f47a61941cc3be9cf5647']])expect(crypto.createHash('sha256').update(qr.matrix('https://school.test/hani-portal.html#supervisor=fixture&code=synthetic'+'x'.repeat(extra)).flat().join('')).digest('hex')).toBe(hash);const browser=await chromium.launch();try{const page=await browser.newPage();await page.setContent('<canvas id="qr"></canvas>');await page.addScriptTag({path:path.join(root,'hani-qr.js')});expect(await page.evaluate(()=>{const c=document.querySelector('canvas');haniQr.draw(c,'https://school.test/hani-portal.html');return c.width>0&&c.getContext('2d').getImageData(0,0,1,1).data[0]===255})).toBe(true)}finally{await browser.close()}});
+
+test('legacy opt-in automatic save only uploads a changed confirmed snapshot',async()=>{
+ const root=process.env.GITHUB_WORKSPACE,browser=await chromium.launch();try{
+ const page=await browser.newPage();let revision=0,payload=null,writes=0;
+ await page.route('https://sync.test/**',async route=>{
+ const u=new URL(route.request().url());let response;
+ if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:'<script src="/fixture.js"></script><script src="/bridge.js"></script>'});
+ if(u.pathname==='/fixture.js')return route.fulfill({contentType:'text/javascript',body:'window.fixture={schema:1,staff:[],events:[]};window.schoolStorage492={idle:async()=>{},verify:async()=>({revision:1}),readInitial:()=>structuredClone(window.fixture),state:{revision:1}};'});
+ if(u.pathname==='/bridge.js')return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,'server-development/legacy-session-preview.js'),'utf8')});
+ if(u.pathname.endsWith('/me'))response={id:'fixture-manager',role:'manager'};
+ else if(u.pathname.endsWith('/legacy-stage')){if(route.request().method()==='POST'){const b=route.request().postDataJSON();if(b.revision!==revision)return route.fulfill({status:409,contentType:'application/json',body:'{}'});payload=b.payload;revision++;writes++;response={revision};}else response={revision,payload};}
+ else return route.fulfill({status:404,body:''});
+ return route.fulfill({contentType:'application/json',body:JSON.stringify(response)});
+ });
+ await page.goto('https://sync.test/');const toggle=page.getByRole('button',{name:'تفعيل الحفظ التلقائي التجريبي'});await expect(toggle).toBeEnabled();expect(writes).toBe(0);await toggle.click();await expect.poll(()=>writes).toBe(1);await page.evaluate(()=>window.dispatchEvent(new Event('online')));await page.waitForTimeout(250);expect(writes).toBe(1);
+ await page.evaluate(()=>{window.fixture.synthetic='changed';window.dispatchEvent(new Event('online'))});await expect.poll(()=>writes).toBe(2);expect(payload.synthetic).toBe('changed');
+ await page.getByRole('button',{name:'إيقاف الحفظ التلقائي التجريبي'}).click();await page.evaluate(()=>{window.fixture.synthetic='not-uploaded';window.dispatchEvent(new Event('online'))});await page.waitForTimeout(250);expect(writes).toBe(2);
+ }finally{await browser.close()}
+});

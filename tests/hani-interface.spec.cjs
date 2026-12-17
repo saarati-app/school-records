@@ -103,6 +103,13 @@ test('second V5 device cannot overwrite differing central snapshot and can downl
  expect(await page.evaluate(()=>window.schoolStorage492.readInitial())).toEqual(original);expect((await pool.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1',[id])).rows[0]).toEqual({revision:1,payload});
  await page.reload();await expect(save).toBeVisible();await expect(save).toBeDisabled();
  await page.getByRole('button',{name:'استعادة النسخة المركزية محليًا'}).click({trial:true});page.once('dialog',dialog=>dialog.dismiss());await page.getByRole('button',{name:'استعادة النسخة المركزية محليًا'}).click();await expect.poll(()=>page.evaluate(()=>window.schoolStorage492.readInitial())).toEqual(original);
+ const restored={...original,syntheticRestoreMarker:'central-restored'};
+ const update=await fetch(base+'/api/signing/legacy-stage',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({revision:1,payload:restored})});expect(update.status).toBe(200);
+ await page.reload();await expect.poll(()=>page.evaluate(()=>Boolean(window.schoolStorage492?.state?.revision))).toBe(true);
+ const restoreButton=page.getByRole('button',{name:'استعادة النسخة المركزية محليًا'});await expect(restoreButton).toBeEnabled();page.once('dialog',dialog=>dialog.accept());await restoreButton.click();
+ await expect.poll(()=>page.evaluate(()=>window.schoolStorage492?.readInitial()?.syntheticRestoreMarker)).toBe('central-restored');
+ expect(await page.evaluate(()=>window.schoolStorage492.readInitial())).toEqual(restored);
+
 
  }finally{if(browser)await browser.close();if(app)await app.close();await pool.query('DELETE FROM hani_legacy_stage WHERE school=$1',[id]);await pool.query('DELETE FROM hani_sign_sessions WHERE account=$1',[id]);await pool.query('DELETE FROM hani_sign_accounts WHERE id=$1',[id]);await pool.end()}
 });

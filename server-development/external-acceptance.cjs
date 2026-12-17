@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict');
 function validateTarget(raw){const u=new URL(raw);if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||u.pathname!=='/')throw Error('HTTPS origin only');return u.origin}
 async function checkOrigin(raw,request=fetch){const origin=validateTarget(raw),results=[];
- for(const [path,status] of [['/healthz',200],['/readyz',200],['/hani-portal.html',200],['/hani-sequential-ui.html',200],['/hani-attendance-ui.html',200],['/api/signing/me',401]]){
+ for(const [path,status] of [['/healthz',200],['/readyz',200],...['portal','sequential-ui','attendance-ui','teacher-followup','parent-day','messages','student-history','student-statistics','timetable','notification-inbox','account-admin','staff-ledger','archive'].map(x=>['/hani-'+x+'.html',200]),...['me','archive','records','staff-directory','attendance?date=2026-12-16'].map(x=>['/api/signing/'+x,401])]){
  const begin=Date.now();const r=await request(origin+path,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(60000)});
  assert.equal(r.status,status,path);assert.match(r.headers.get('cache-control')||'',/no-store/,path);
  if(path.endsWith('z'))assert.deepEqual(await r.json(),{ok:true});else await r.arrayBuffer();

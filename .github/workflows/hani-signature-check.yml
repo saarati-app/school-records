@@ -29,7 +29,7 @@ jobs:
           node-version: '22'
       - name: Validate standalone deployment configuration
         run: |
-          bash -n deploy/setup.sh deploy/backup.sh
+          bash -n deploy/setup.sh deploy/backup.sh deploy/backup-encrypted.sh
           HANI_DOMAIN=acceptance.example.test HANI_DB_PASSWORD=synthetic_only docker compose -f deploy/compose.yaml config --quiet
           docker run --rm -e HANI_DOMAIN=acceptance.example.test -v "$GITHUB_WORKSPACE/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
       - name: Verify migrated PDF catalog
@@ -58,6 +58,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-legacy-review.test.cjs"
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-account-notification.test.cjs"
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-staff-ledger.test.cjs"
+          NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" node --test "$GITHUB_WORKSPACE/tests/hani-waiting-candidates.test.cjs"
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-server-http.test.cjs"
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-student-store.test.cjs"
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-student-timetable.test.cjs"

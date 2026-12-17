@@ -30,3 +30,16 @@
 
 ## معاينة V5 المعزولة
 خيار HANI_LEGACY_PREVIEW=1 يعمل فقط مع HANI_LOCAL_ACCEPTANCE=1 وعلى عنوان loopback. المسار /legacy-v5.html يعرض ملفات الواجهة القديمة الأساسية مع تعطيل إعداد Supabase القديم. استخدم ملف متصفح تجريبيًا مستقلًا بلا بيانات حقيقية. هذه معاينة للدمج وليست ترحيلًا للتخزين أو توحيدًا للجلسات؛ بعض موارد القوالب القديمة غير متاحة في هذه المرحلة. لا يُفعّل هذا الخيار في الإنتاج.
+
+
+## تهيئة حسابات القبول المستقلة
+- تستخدم قاعدة جديدة فارغة اسمها hani_acceptance فقط، منفصلة عن بيانات المدرسة.
+- يضبط المسؤول HANI_DATABASE_URL و HANI_ACCEPTANCE_CONFIRM بقيمة INITIALIZE_EMPTY_ACCEPTANCE_ONLY.
+- تضبط خمسة أسرار مختلفة (12–128 حرفاً) خارج Git في متغيرات HANI_ACCEPTANCE_MANAGER_PASSWORD و HANI_ACCEPTANCE_TEACHER_PASSWORD و HANI_ACCEPTANCE_PARENT_PASSWORD و HANI_ACCEPTANCE_SUPERVISOR_PASSWORD و HANI_ACCEPTANCE_STUDENT_PASSWORD.
+- ينفذ npm run acceptance:init مرة واحدة فقط؛ لا يعيد المحرك تهيئة قاعدة غير فارغة.
+- أسماء الحسابات التجريبية acceptance-manager و acceptance-teacher و acceptance-parent و acceptance-supervisor و acceptance-student.
+- نجاح اختبار CI رقم 50090319257 يثبت التهيئة وتسجيل الدخول في قاعدة الاختبار المؤقتة، ولا يثبت نشر خدمة خارجية.
+- لا تستخدم هذه الحسابات أو كلمات مرور الاختبار لحسابات المدرسة الحقيقية.
+
+## خطة الدفعات المتبقية
+مرجع تقديري للإدارة: 10 دفعات أساسية، نحو 35 تحديثاً برمجياً، والتصحيحات الإضافية مستقلة. لا يخفض العداد بمجرد رفع ملف؛ يخفض بعد تحقق شروط إغلاق الدفعة.

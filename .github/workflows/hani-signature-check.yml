@@ -56,6 +56,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-legacy-stage-history.test.cjs"
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-legacy-mapping-db.test.cjs"
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-legacy-review.test.cjs"
+          NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-account-notification.test.cjs"
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-server-http.test.cjs"
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-student-store.test.cjs"
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-student-timetable.test.cjs"

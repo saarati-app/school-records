@@ -59,6 +59,10 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-parent-alerts.test.cjs"
           NODE_PATH="$RUNNER_TEMP/hani-tests/node_modules" HANI_TEST_DB=postgresql://hani_test:isolated_ci_only@localhost:5432/hani_test node --test "$GITHUB_WORKSPACE/tests/hani-atomic-followup.test.cjs"
           npx playwright install --with-deps chromium webkit
+      - name: Verify isolated central container
+        env:
+          HANI_CI_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash server-development/ci-container-smoke.sh
       - name: Verify isolated PostgreSQL backup and restore
         env:
           HANI_CI_PG_CONTAINER: ${{ job.services.postgres.id }}

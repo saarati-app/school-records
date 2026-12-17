@@ -9,6 +9,7 @@ services:
       NODE_ENV: production
       PORT: "8443"
       HANI_DATABASE_URL: ${HANI_DATABASE_URL:?Dedicated acceptance database required}
+      HANI_STARTUP_RETRY: ${HANI_STARTUP_RETRY:-1}
       HANI_MANAGED_DATABASE: ${HANI_MANAGED_DATABASE:-0}
       HANI_DATABASE_CA: ${HANI_DATABASE_CA:-}
       HANI_TLS_KEY: /run/hani-tls/key.pem
@@ -28,3 +29,9 @@ services:
     security_opt:
       - no-new-privileges:true
     stop_grace_period: 30s
+    healthcheck:
+      test: ['CMD', 'node', '-e', "const https=require('node:https');const fs=require('node:fs');const r=https.get({hostname:'localhost',port:8443,path:'/healthz',ca:fs.readFileSync(process.env.HANI_TLS_CERT),checkServerIdentity:()=>undefined,timeout:3000},s=>{s.resume();process.exitCode=s.statusCode===200?0:1});r.on('timeout',()=>r.destroy());r.on('error',()=>{process.exitCode=1});"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s

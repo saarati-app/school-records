@@ -4,7 +4,7 @@ const {serve,sessions}=require('./sequential-http.cjs');
 const signing=require('./sequential-store.cjs'),student=require('./student-store.cjs');
 const pages=['hani-portal','hani-sequential-ui','hani-attendance-ui','hani-teacher-followup','hani-parent-day','hani-messages','hani-student-history','hani-student-statistics','hani-timetable'];
 const tables=['hani_sign_accounts','hani_sign_records','hani_sign_audit','hani_sign_parent_links','hani_sign_receipts','hani_sign_pdf_archive','hani_sign_credentials','hani_sign_sessions','hani_student_days','hani_student_events','hani_student_audit','hani_student_profiles','hani_class_timetable','hani_student_messages','hani_message_attachments','hani_absence_replies','hani_absence_reply_files'];
-function assets(root=path.join(__dirname,'..')){const result=Object.create(null);for(const name of [...pages.flatMap(p=>[p+'.html',p+'.js']),'ink496.js'])result['/'+name]={type:name.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(root,name))};result['/']=result['/hani-portal.html'];return result}
+function assets(root=path.join(__dirname,'..')){const result=Object.create(null);for(const name of [...pages.flatMap(p=>[p+'.html',p+'.js']),'ink496.js','hani-qr.js'])result['/'+name]={type:name.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(root,name))};result['/']=result['/hani-portal.html'];return result}
 // Local-only legacy inspection: never serve legacy storage on a production origin.
 function legacyAssets(root=path.join(__dirname,'..')){
  const result=Object.create(null);

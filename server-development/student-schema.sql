@@ -21,3 +21,10 @@ CREATE INDEX IF NOT EXISTS hani_student_days_school_day_idx ON hani_student_days
 CREATE INDEX IF NOT EXISTS hani_student_events_day_student_idx ON hani_student_events(school,day,student,created_at,event_key);
 CREATE INDEX IF NOT EXISTS hani_absence_replies_parent_day_idx ON hani_absence_replies(school,parent,day,student);
 CREATE INDEX IF NOT EXISTS hani_absence_reply_files_scope_idx ON hani_absence_reply_files(school,student,day,parent);
+
+-- Additive staff ledger; original signed records remain independent.
+CREATE TABLE IF NOT EXISTS hani_staff_ledger(
+ school text NOT NULL,event_key text NOT NULL,teacher text NOT NULL REFERENCES hani_sign_accounts(id),kind text NOT NULL CHECK(kind IN ('absence','late','early-leave','accountability')),from_day date NOT NULL,to_day date NOT NULL,note text NOT NULL,created_by text NOT NULL REFERENCES hani_sign_accounts(id),created_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(school,event_key),CHECK(from_day<=to_day)
+);
+CREATE INDEX IF NOT EXISTS hani_staff_ledger_scope ON hani_staff_ledger(school,teacher,from_day,to_day);
+REVOKE ALL ON hani_staff_ledger FROM PUBLIC;

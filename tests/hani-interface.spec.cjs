@@ -243,3 +243,24 @@ test('local V5 navigation is offered only to the manager and never in central ru
  }
  }finally{await browser.close()}
 });
+
+test('guarded V5 acceptance denies anonymous and non-manager direct access and revokes access on logout',async()=>{
+ const root=process.env.GITHUB_WORKSPACE,launch=require(path.join(root,'server-development/start.cjs')),auth=require(path.join(root,'server-development/sequential-http.cjs')).sessions;
+ const {Pool}=require('pg'),pool=new Pool({connectionString:process.env.HANI_TEST_DB}),suffix=require('node:crypto').randomUUID(),ids=['manager','teacher','parent','supervisor','student'].map(r=>r+'-'+suffix);
+ let app;
+ try{
+ for(let i=0;i<ids.length;i++)await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[ids[i],ids[0],['manager','teacher','parent','supervisor','student'][i]]);
+ await expect(launch.start({HANI_DATABASE_URL:process.env.HANI_TEST_DB,HANI_GUARDED_PREVIEW:'1',PORT:'0'})).rejects.toThrow('Guarded preview requires local acceptance');
+ app=await launch.start({HANI_DATABASE_URL:process.env.HANI_TEST_DB,HANI_LOCAL_ACCEPTANCE:'1',HANI_LEGACY_PREVIEW:'1',HANI_GUARDED_PREVIEW:'1',PORT:'0'});
+ const base='http://127.0.0.1:'+app.server.address().port,sessions=auth(app.pool);
+ const paths=['/legacy-v5.html','/legacy-session-preview.js','/templates-v6/01.pdf'];
+ for(const p of paths)expect((await fetch(base+p)).status).toBe(401);
+ for(const id of ids.slice(1)){const token=await sessions.issue(id);for(const p of paths)expect((await fetch(base+p,{headers:{Cookie:'hani_session='+token}})).status).toBe(403)}
+ await sessions.provision(ids[0],'synthetic-test-password');
+ const login=await fetch(base+'/api/signing/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account:ids[0],password:'synthetic-test-password'})});
+ expect(login.status).toBe(200);const cookie=login.headers.get('set-cookie');expect(cookie).toContain('Path=/;');const header={Cookie:cookie.split(';')[0]};
+ for(const p of paths)expect((await fetch(base+p,{headers:header})).status).toBe(200);
+ expect((await fetch(base+'/api/signing/logout',{method:'POST',headers:header})).status).toBe(200);
+ for(const p of paths)expect((await fetch(base+p,{headers:header})).status).toBe(401);
+ }finally{if(app)await app.close();await pool.query('DELETE FROM hani_sign_sessions WHERE account=ANY($1::text[])',[ids]);await pool.query('DELETE FROM hani_sign_credentials WHERE account=ANY($1::text[])',[ids]);await pool.query('DELETE FROM hani_sign_accounts WHERE id=ANY($1::text[])',[ids]);await pool.end()}
+});

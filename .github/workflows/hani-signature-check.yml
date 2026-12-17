@@ -104,6 +104,18 @@ jobs:
             curl -fsS --cacert "$HANI_TLS_DIR/cert.pem" "https://localhost:8443/$endpoint" >/dev/null
           done
           test "$(curl -sS --cacert "$HANI_TLS_DIR/cert.pem" -o /dev/null -w '%{http_code}' https://localhost:8443/api/signing/me)" = 401
+          # Five concurrent clients, four rounds; synthetic traffic only.
+          for round in 1 2 3 4; do
+            pids=()
+            for client in 1 2 3 4 5; do
+              (for endpoint in readyz hani-portal.html hani-attendance-ui.html; do
+                curl -fsS --cacert "$HANI_TLS_DIR/cert.pem" --max-time 10 "https://localhost:8443/$endpoint" >/dev/null
+              done) &
+              pids+=("$!")
+            done
+            for pid in "${pids[@]}"; do wait "$pid"; done
+          done
+          compose ps
           compose restart central
           probe
           echo 'Verified actual Compose startup, trusted TLS, protected session endpoint and database reconnection'

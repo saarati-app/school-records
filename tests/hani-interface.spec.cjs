@@ -206,9 +206,9 @@ test('V5 responsive favorite tiles and editable selection on phone and tablet',a
  await expect.poll(()=>page.evaluate(()=>Boolean(window.schoolStorage492?.state?.revision)),{timeout:45000}).toBe(true);
  const tile=page.locator('#favorites4987');
  await expect(tile).toBeVisible();
- const info=await tile.evaluate(el=>({height:el.getBoundingClientRect().height,font:parseFloat(getComputedStyle(el.querySelector('b')).fontSize),selection:getComputedStyle(el).userSelect,inside:el.getBoundingClientRect().right<=innerWidth+1&&el.getBoundingClientRect().left>=-1}));
+ const info=await tile.evaluate(el=>({height:el.getBoundingClientRect().height,font:parseFloat(getComputedStyle(el.querySelector('b')).fontSize),selection:getComputedStyle(el).getPropertyValue('user-select')||getComputedStyle(el).getPropertyValue('-webkit-user-select'),inside:el.getBoundingClientRect().right<=innerWidth+1&&el.getBoundingClientRect().left>=-1}));
  expect(info.height).toBeGreaterThanOrEqual(95);expect(info.font).toBeGreaterThanOrEqual(16);expect(info.selection).toBe('none');expect(info.inside).toBe(true);
- expect(await page.evaluate(()=>{const input=document.createElement('input');document.querySelector('#app').append(input);const value=getComputedStyle(input).userSelect;input.remove();return value})).toBe('text');
+ expect(await page.evaluate(()=>{const input=document.createElement('input');document.querySelector('#app').append(input);const value=getComputedStyle(input).getPropertyValue('user-select')||getComputedStyle(input).getPropertyValue('-webkit-user-select');input.remove();return value})).toBe('text');
  const dates=await page.evaluate(()=>{const d=window.schoolDate4991.dateDisplay('2026-12-16','gregory');return d.replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x))});
  expect(dates.split('-').map(Number)).toEqual([2026,12,16]);
  await page.screenshot({path:test.info().outputPath(device.replace(/ /g,'-')+'.png')});

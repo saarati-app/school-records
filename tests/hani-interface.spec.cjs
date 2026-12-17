@@ -109,6 +109,9 @@ test('second V5 device cannot overwrite differing central snapshot and can downl
  const restoreButton=page.getByRole('button',{name:'استعادة النسخة المركزية محليًا'});await expect(restoreButton).toBeEnabled();page.once('dialog',dialog=>dialog.accept());await restoreButton.click();
  await expect.poll(()=>page.evaluate(()=>window.schoolStorage492?.readInitial()?.syntheticRestoreMarker)).toBe('central-restored');
  expect(await page.evaluate(()=>window.schoolStorage492.readInitial())).toEqual(restored);
+ const backups=await page.evaluate(async()=>{const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('school-records-durable-492',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});try{return await new Promise((resolve,reject)=>{const tx=db.transaction('snapshots','readonly'),store=tx.objectStore('snapshots'),keys=store.getAllKeys(),rows=store.getAll();tx.oncomplete=()=>resolve(keys.result.map((key,i)=>({key,row:rows.result[i]})).filter(x=>String(x.key).startsWith('central-restore-backup-')));tx.onerror=()=>reject(tx.error)})}finally{db.close()}});
+ expect(backups.some(x=>JSON.stringify(JSON.parse(x.row.json))===JSON.stringify(original))).toBe(true);
+
 
 
  }finally{if(browser)await browser.close();if(app)await app.close();await pool.query('DELETE FROM hani_legacy_stage WHERE school=$1',[id]);await pool.query('DELETE FROM hani_sign_sessions WHERE account=$1',[id]);await pool.query('DELETE FROM hani_sign_accounts WHERE id=$1',[id]);await pool.end()}
@@ -169,6 +172,12 @@ test('legacy opt-in automatic save only uploads a changed confirmed snapshot',as
  });
  await page.goto('https://sync.test/');await page.evaluate(()=>{document.body.replaceChildren()});await page.addScriptTag({content:'window.fixture={schema:1,staff:[],events:[]};window.schoolStorage492={idle:async()=>{},verify:async()=>({revision:1}),readInitial:()=>structuredClone(window.fixture),state:{revision:1}};'});await page.addScriptTag({path:path.join(root,'server-development/legacy-session-preview.js')});const toggle=page.getByRole('button',{name:'تفعيل الحفظ التلقائي التجريبي'});await expect(toggle).toBeEnabled();expect(writes).toBe(0);await toggle.click();await expect.poll(()=>writes).toBe(1);await page.evaluate(()=>window.dispatchEvent(new Event('online')));await page.waitForTimeout(250);expect(writes).toBe(1);
  await page.evaluate(()=>{window.fixture.synthetic='changed';window.dispatchEvent(new Event('online'))});await expect.poll(()=>writes).toBe(2);expect(payload.synthetic).toBe('changed');
- await page.getByRole('button',{name:'إيقاف الحفظ التلقائي التجريبي'}).click();await page.evaluate(()=>{window.fixture.synthetic='not-uploaded';window.dispatchEvent(new Event('online'))});await page.waitForTimeout(250);expect(writes).toBe(2);
+ await page.context().setOffline(true);
+ await page.evaluate(()=>{window.fixture.synthetic='offline-change';window.dispatchEvent(new Event('online'))});
+ await page.waitForTimeout(300);expect(writes).toBe(2);
+ await page.context().setOffline(false);await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await expect.poll(()=>writes).toBe(3);expect(payload.synthetic).toBe('offline-change');
+
+ await page.getByRole('button',{name:'إيقاف الحفظ التلقائي التجريبي'}).click();await page.evaluate(()=>{window.fixture.synthetic='not-uploaded';window.dispatchEvent(new Event('online'))});await page.waitForTimeout(250);expect(writes).toBe(3);
  }finally{await browser.close()}
 });

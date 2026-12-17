@@ -150,7 +150,7 @@ test('legacy opt-in automatic save only uploads a changed confirmed snapshot',as
  const page=await browser.newPage();let revision=0,payload=null,writes=0;
  await page.route('https://sync.test/**',async route=>{
  const u=new URL(route.request().url());let response;
- if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><html><body><script src="/fixture.js"></script><script src="/bridge.js"></script></body></html>'});
+ if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><html><body></body></html>'});
  if(u.pathname==='/fixture.js')return route.fulfill({contentType:'text/javascript',body:'window.fixture={schema:1,staff:[],events:[]};window.schoolStorage492={idle:async()=>{},verify:async()=>({revision:1}),readInitial:()=>structuredClone(window.fixture),state:{revision:1}};'});
  if(u.pathname==='/bridge.js')return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,'server-development/legacy-session-preview.js'),'utf8')});
  if(u.pathname.endsWith('/me'))response={id:'fixture-manager',role:'manager'};
@@ -158,7 +158,7 @@ test('legacy opt-in automatic save only uploads a changed confirmed snapshot',as
  else return route.fulfill({status:404,body:''});
  return route.fulfill({contentType:'application/json',body:JSON.stringify(response)});
  });
- await page.goto('https://sync.test/');const toggle=page.getByRole('button',{name:'تفعيل الحفظ التلقائي التجريبي'});await expect(toggle).toBeEnabled();expect(writes).toBe(0);await toggle.click();await expect.poll(()=>writes).toBe(1);await page.evaluate(()=>window.dispatchEvent(new Event('online')));await page.waitForTimeout(250);expect(writes).toBe(1);
+ await page.goto('https://sync.test/');await page.evaluate(()=>{document.body.replaceChildren()});await page.addScriptTag({content:'window.fixture={schema:1,staff:[],events:[]};window.schoolStorage492={idle:async()=>{},verify:async()=>({revision:1}),readInitial:()=>structuredClone(window.fixture),state:{revision:1}};'});await page.addScriptTag({path:path.join(root,'server-development/legacy-session-preview.js')});const toggle=page.getByRole('button',{name:'تفعيل الحفظ التلقائي التجريبي'});await expect(toggle).toBeEnabled();expect(writes).toBe(0);await toggle.click();await expect.poll(()=>writes).toBe(1);await page.evaluate(()=>window.dispatchEvent(new Event('online')));await page.waitForTimeout(250);expect(writes).toBe(1);
  await page.evaluate(()=>{window.fixture.synthetic='changed';window.dispatchEvent(new Event('online'))});await expect.poll(()=>writes).toBe(2);expect(payload.synthetic).toBe('changed');
  await page.getByRole('button',{name:'إيقاف الحفظ التلقائي التجريبي'}).click();await page.evaluate(()=>{window.fixture.synthetic='not-uploaded';window.dispatchEvent(new Event('online'))});await page.waitForTimeout(250);expect(writes).toBe(2);
  }finally{await browser.close()}

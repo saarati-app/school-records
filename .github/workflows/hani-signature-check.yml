@@ -196,5 +196,7 @@ jobs:
           path: |
             ${{ runner.temp }}/hani-tests/test-results/**/iPhone-13*.png
             ${{ runner.temp }}/hani-tests/test-results/**/iPad-Mini*.png
+            ${{ runner.temp }}/hani-tests/test-results/**/central-*.png
+            ${{ runner.temp }}/hani-tests/test-results/**/error-context.md
           if-no-files-found: warn
           retention-days: 14

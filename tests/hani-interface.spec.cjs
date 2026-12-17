@@ -79,9 +79,10 @@ test('isolated central legacy staging rejects unauthorized access and stale writ
  const call=async(token,data)=>{const r=await fetch(base+'/api/signing/legacy-stage',{method:data?'POST':'GET',headers:{...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});return {status:r.status,data:await r.json()}};
  expect((await call(null)).status).toBe(401);expect((await call(t)).status).toBe(403);expect((await call(t,{revision:0,payload:{x:1}})).status).toBe(403);
  expect((await call(m)).data).toEqual({revision:0,payload:null});
- expect((await call(m,{revision:0,payload:{draft:'synthetic'}})).data).toEqual({revision:1});
+ expect((await call(m,{revision:0,payload:{draft:'synthetic'}})).status).toBe(400);
+ expect((await call(m,{revision:0,payload:{schema:1,staff:[],events:[],draft:'synthetic'}})).data).toEqual({revision:1});
  expect((await call(o)).data).toEqual({revision:0,payload:null});
- const race=await Promise.all([call(m,{revision:1,payload:{draft:'a'}}),call(m,{revision:1,payload:{draft:'b'}})]);expect(race.map(x=>x.status).sort()).toEqual([200,409]);
+ const race=await Promise.all([call(m,{revision:1,payload:{schema:1,staff:[],events:[],draft:'a'}}),call(m,{revision:1,payload:{schema:1,staff:[],events:[],draft:'b'}})]);expect(race.map(x=>x.status).sort()).toEqual([200,409]);
  const saved=await call(m);expect(saved.data.revision).toBe(2);
  await app.close();app=null;app=await launch.start(config);base='http://127.0.0.1:'+app.server.address().port;expect(await call(m)).toEqual(saved);
  await app.close();app=null;app=await launch.start({...config,HANI_LEGACY_STAGE:'0'});base='http://127.0.0.1:'+app.server.address().port;expect((await call(m)).status).toBe(404);

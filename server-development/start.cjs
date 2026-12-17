@@ -24,7 +24,10 @@ function legacyAssets(root=path.join(__dirname,'..')){
    result['/'+name]={type:'application/pdf',body};
   }
  }
- result['/legacy-v5.html']={type:'text/html; charset=utf-8',body:fs.readFileSync(path.join(root,'index.html'))};
+ result['/legacy-session-preview.js']={type:'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(root,'server-development/legacy-session-preview.js'))};
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+ if(!html.includes('</body>'))throw Error('Legacy body missing');
+ result['/legacy-v5.html']={type:'text/html; charset=utf-8',body:Buffer.from(html.replace('</body>','<script src="/legacy-session-preview.js"></script></body>'))};
  return result;
 }
 async function readiness(pool){const r=await pool.query('SELECT count(*)::int AS n FROM unnest($1::text[]) AS t(name) WHERE to_regclass(\'public.\'||t.name) IS NOT NULL',[tables]);if(r.rows[0].n!==tables.length)throw Error('Schema not ready')}

@@ -189,3 +189,30 @@ test('legacy opt-in automatic save only uploads a changed confirmed snapshot',as
  await page.getByRole('button',{name:'إيقاف الحفظ التلقائي التجريبي'}).click();await page.evaluate(()=>{window.fixture.synthetic='not-uploaded';window.dispatchEvent(new Event('online'))});await page.waitForTimeout(250);expect(writes).toBe(3);
  }finally{await browser.close()}
 });
+
+test('V5 responsive favorite tiles and editable selection on phone and tablet',async()=>{
+ const {webkit,devices}=require('@playwright/test');
+ const launch=require(path.join(process.env.GITHUB_WORKSPACE,'server-development/start.cjs'));
+ let app,browser;
+ try{
+ app=await launch.start({HANI_DATABASE_URL:process.env.HANI_TEST_DB,HANI_LOCAL_ACCEPTANCE:'1',HANI_LEGACY_PREVIEW:'1',PORT:'0'});
+ const base='http://127.0.0.1:'+app.server.address().port;
+ browser=await webkit.launch();
+ for(const device of ['iPhone 13','iPad Mini']){
+ const page=await browser.newPage({...devices[device],serviceWorkers:'block'});
+ try{
+ await page.route('**/*',route=>route.request().url().startsWith(base+'/')?route.continue():route.abort());
+ await page.goto(base+'/legacy-v5.html');
+ await expect.poll(()=>page.evaluate(()=>Boolean(window.schoolStorage492?.state?.revision)),{timeout:45000}).toBe(true);
+ const tile=page.locator('#favorites4987');
+ await expect(tile).toBeVisible();
+ const info=await tile.evaluate(el=>({height:el.getBoundingClientRect().height,font:parseFloat(getComputedStyle(el.querySelector('b')).fontSize),selection:getComputedStyle(el).userSelect,inside:el.getBoundingClientRect().right<=innerWidth+1&&el.getBoundingClientRect().left>=-1}));
+ expect(info.height).toBeGreaterThanOrEqual(95);expect(info.font).toBeGreaterThanOrEqual(16);expect(info.selection).toBe('none');expect(info.inside).toBe(true);
+ expect(await page.evaluate(()=>{const input=document.createElement('input');document.querySelector('#app').append(input);const value=getComputedStyle(input).userSelect;input.remove();return value})).toBe('text');
+ const dates=await page.evaluate(()=>{const d=window.schoolDate4991.dateDisplay('2026-12-16','gregory');return d.replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x))});
+ expect(dates.split('-').map(Number)).toEqual([2026,12,16]);
+ await page.screenshot({path:test.info().outputPath(device.replace(/ /g,'-')+'.png')});
+ }finally{await page.close()}
+ }
+ }finally{if(browser)await browser.close();if(app)await app.close()}
+});

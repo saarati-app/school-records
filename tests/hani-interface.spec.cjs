@@ -121,3 +121,24 @@ test('central portal renders only role-specific navigation and clears expired se
  valid=false;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await expect(page.locator('#home')).toBeHidden();await expect(page.locator('#links a')).toHaveCount(0);await expect(page.locator('#login')).toBeVisible();
  }finally{await browser.close()}
 });
+
+test('manager supervisor invitation is school scoped and revocable',async()=>{
+ const root=process.env.GITHUB_WORKSPACE,launch=require(path.join(root,'server-development/start.cjs')),auth=require(path.join(root,'server-development/sequential-http.cjs')).sessions;
+ const {Pool}=require('pg'),pool=new Pool({connectionString:process.env.HANI_TEST_DB}),suffix=require('node:crypto').randomUUID(),ids=['mgr-','sup-','other-','teacher-'].map(x=>x+suffix);let app;
+ try{
+ await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$1,'manager'),($2,$1,'supervisor'),($3,$3,'supervisor'),($4,$1,'teacher')",ids);
+ app=await launch.start({HANI_DATABASE_URL:process.env.HANI_TEST_DB,HANI_LOCAL_ACCEPTANCE:'1',PORT:'0'});
+ const base='http://127.0.0.1:'+app.server.address().port,session=auth(app.pool),manager=await session.issue(ids[0]),teacher=await session.issue(ids[3]);
+ const req=async(path,token,data)=>{const r=await fetch(base+'/api/signing/'+path,{method:data?'POST':'GET',headers:{...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});return {status:r.status,body:await r.json(),cookie:r.headers.get('set-cookie')}};
+ expect((await req('supervisor-access',manager)).body).toEqual([{id:ids[1]}]);
+ expect((await req('supervisor-access',teacher,{account:ids[1],enabled:true})).status).toBe(403);
+ expect((await req('supervisor-access',manager,{account:ids[2],enabled:true})).status).toBe(403);
+ const grant=await req('supervisor-access',manager,{account:ids[1],enabled:true});expect(grant.status).toBe(200);
+ const login=await req('login',null,{account:ids[1],password:grant.body.code});expect(login.status).toBe(200);
+ const token=login.cookie.match(/hani_session=([0-9a-f]{64})/)[1];
+ expect((await req('me',token)).body.role).toBe('supervisor');
+ expect((await req('supervisor-access',manager,{account:ids[1],enabled:false})).status).toBe(200);
+ expect((await req('me',token)).status).toBe(401);
+ expect((await req('login',null,{account:ids[1],password:grant.body.code})).status).toBe(401);
+ }finally{if(app)await app.close();await pool.query('DELETE FROM hani_sign_sessions WHERE account=ANY($1::text[])',[ids]);await pool.query('DELETE FROM hani_sign_credentials WHERE account=ANY($1::text[])',[ids]);await pool.query('DELETE FROM hani_sign_accounts WHERE id=ANY($1::text[])',[ids]);await pool.end()}
+});

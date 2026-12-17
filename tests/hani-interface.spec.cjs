@@ -212,6 +212,10 @@ test('V5 responsive favorite tiles and editable selection on phone and tablet',a
  const dates=await page.evaluate(()=>{const d=window.schoolDate4991.dateDisplay('2026-12-16','gregory');return d.replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x))});
  expect(dates.split('-').map(Number)).toEqual([2026,12,16]);
  await page.screenshot({path:test.info().outputPath(device.replace(/ /g,'-')+'.png')});
+ await tile.scrollIntoViewIfNeeded();
+ await tile.screenshot({path:test.info().outputPath(device.replace(/ /g,'-')+'-favorite.png')});
+ await page.screenshot({path:test.info().outputPath(device.replace(/ /g,'-')+'-full.png'),fullPage:true});
+
  }finally{await page.close()}
  }
  }finally{if(browser)await browser.close();if(app)await app.close()}

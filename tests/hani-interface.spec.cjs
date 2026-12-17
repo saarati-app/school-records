@@ -65,3 +65,25 @@ test('legacy preview reads central manager cookie without importing local data a
  expect(launch.assets()['/legacy-session-preview.js']).toBeUndefined();
  }finally{if(browser)await browser.close();if(app)await app.close()}
 });
+
+test('isolated central legacy staging rejects unauthorized access and stale writes, preserves snapshots after restart',async()=>{
+ test.setTimeout(90000);
+ const root=process.env.GITHUB_WORKSPACE,launch=require(path.join(root,'server-development/start.cjs')),auth=require(path.join(root,'server-development/sequential-http.cjs')).sessions;
+ const config={HANI_DATABASE_URL:process.env.HANI_TEST_DB,HANI_LOCAL_ACCEPTANCE:'1',HANI_LEGACY_PREVIEW:'1',HANI_LEGACY_STAGE:'1',PORT:'0'};
+ const {Pool}=require('pg');const setup=new Pool({connectionString:process.env.HANI_TEST_DB});let app;
+ const suffix=require('node:crypto').randomUUID(),school='stage-'+suffix,manager='m-'+suffix,teacher='t-'+suffix,other='o-'+suffix;
+ try{
+ await setup.query(fs.readFileSync(path.join(root,'server-development/legacy-stage.sql'),'utf8'));
+ await setup.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,'manager'),($3,$2,'teacher'),($4,$5,'manager')",[manager,school,teacher,other,school+'-other']);
+ app=await launch.start(config);let base='http://127.0.0.1:'+app.server.address().port;const sessions=auth(app.pool),m=await sessions.issue(manager),t=await sessions.issue(teacher),o=await sessions.issue(other);
+ const call=async(token,data)=>{const r=await fetch(base+'/api/signing/legacy-stage',{method:data?'POST':'GET',headers:{...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});return {status:r.status,data:await r.json()}};
+ expect((await call(null)).status).toBe(401);expect((await call(t)).status).toBe(403);expect((await call(t,{revision:0,payload:{x:1}})).status).toBe(403);
+ expect((await call(m)).data).toEqual({revision:0,payload:null});
+ expect((await call(m,{revision:0,payload:{draft:'synthetic'}})).data).toEqual({revision:1});
+ expect((await call(o)).data).toEqual({revision:0,payload:null});
+ const race=await Promise.all([call(m,{revision:1,payload:{draft:'a'}}),call(m,{revision:1,payload:{draft:'b'}})]);expect(race.map(x=>x.status).sort()).toEqual([200,409]);
+ const saved=await call(m);expect(saved.data.revision).toBe(2);
+ await app.close();app=null;app=await launch.start(config);base='http://127.0.0.1:'+app.server.address().port;expect(await call(m)).toEqual(saved);
+ await app.close();app=null;app=await launch.start({...config,HANI_LEGACY_STAGE:'0'});base='http://127.0.0.1:'+app.server.address().port;expect((await call(m)).status).toBe(404);
+ }finally{if(app)await app.close();await setup.query('DELETE FROM hani_legacy_stage WHERE school=$1',[school]).catch(()=>{});await setup.query('DELETE FROM hani_sign_accounts WHERE id=ANY($1::text[])',[[manager,teacher,other]]).catch(()=>{});await setup.end()}
+});

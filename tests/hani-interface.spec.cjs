@@ -104,3 +104,20 @@ test('second V5 device cannot overwrite differing central snapshot and can downl
  await page.reload();await expect(save).toBeVisible();await expect(save).toBeDisabled();
  }finally{if(browser)await browser.close();if(app)await app.close();await pool.query('DELETE FROM hani_legacy_stage WHERE school=$1',[id]);await pool.query('DELETE FROM hani_sign_sessions WHERE account=$1',[id]);await pool.query('DELETE FROM hani_sign_accounts WHERE id=$1',[id]);await pool.end()}
 });
+
+test('central portal renders only role-specific navigation and clears expired sessions on focus',async()=>{
+ const root=process.env.GITHUB_WORKSPACE,browser=await chromium.launch();
+ try{
+ const page=await browser.newPage();let role='manager',valid=true;
+ await page.route('https://portal.test/**',async route=>{
+ const p=new URL(route.request().url()).pathname;
+ if(p==='/hani-portal.html')return route.fulfill({contentType:'text/html',body:fs.readFileSync(path.join(root,'hani-portal.html'),'utf8')});
+ if(p==='/hani-portal.js')return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,'hani-portal.js'),'utf8')});
+ if(p==='/api/signing/me')return route.fulfill({status:valid?200:401,contentType:'application/json',body:JSON.stringify(valid?{id:'fixture',role}:{error:'Unauthorized'})});
+ return route.fulfill({status:404,body:''});
+ });
+ const expected={manager:6,teacher:3,parent:3,supervisor:1,student:1};
+ for(const [r,count] of Object.entries(expected)){role=r;await page.goto('https://portal.test/hani-portal.html');await expect(page.locator('#links a')).toHaveCount(count);if(r!=='manager')await expect(page.locator('#links a[href*="hani-timetable"]')).toHaveCount(0)}
+ valid=false;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await expect(page.locator('#home')).toBeHidden();await expect(page.locator('#links a')).toHaveCount(0);await expect(page.locator('#login')).toBeVisible();
+ }finally{await browser.close()}
+});

@@ -15,7 +15,7 @@ sudo chown 1000:1000 private/tls/key.pem
 chmod 600 private/tls/key.pem
 printf 'HANI_DOMAIN=%s\nHANI_DB_PASSWORD=%s\n' "$1" "$(openssl rand -hex 32)" > .env
 for role in MANAGER TEACHER PARENT SUPERVISOR STUDENT; do printf 'HANI_ACCEPTANCE_%s_PASSWORD=%s\n' "$role" "$(openssl rand -hex 18)"; done > private/accounts.env
-docker compose up -d db
+docker compose up -d --wait --wait-timeout 120 db
 docker compose build central
 set -a
 source private/accounts.env

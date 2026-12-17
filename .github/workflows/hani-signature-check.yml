@@ -194,7 +194,7 @@ jobs:
         with:
           name: hani-mobile-visual-acceptance
           path: |
-            ${{ runner.temp }}/hani-tests/test-results/**/iPhone-13.png
-            ${{ runner.temp }}/hani-tests/test-results/**/iPad-Mini.png
+            ${{ runner.temp }}/hani-tests/test-results/**/iPhone-13*.png
+            ${{ runner.temp }}/hani-tests/test-results/**/iPad-Mini*.png
           if-no-files-found: warn
           retention-days: 14

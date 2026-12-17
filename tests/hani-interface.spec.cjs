@@ -111,6 +111,14 @@ test('second V5 device cannot overwrite differing central snapshot and can downl
  expect(await page.evaluate(()=>window.schoolStorage492.readInitial())).toEqual(restored);
  const backups=await page.evaluate(async()=>{const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('school-records-durable-492',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});try{return await new Promise((resolve,reject)=>{const tx=db.transaction('snapshots','readonly'),store=tx.objectStore('snapshots'),keys=store.getAllKeys(),rows=store.getAll();tx.oncomplete=()=>resolve(keys.result.map((key,i)=>({key,row:rows.result[i]})).filter(x=>String(x.key).startsWith('central-restore-backup-')));tx.onerror=()=>reject(tx.error)})}finally{db.close()}});
  expect(backups.some(x=>JSON.stringify(JSON.parse(x.row.json))===JSON.stringify(original))).toBe(true);
+ expect(backups.some(x=>x.row.owner===id)).toBe(true);
+ const rollback=page.getByRole('button',{name:'استعادة النسخة المحلية السابقة'});await expect(rollback).toBeEnabled();
+ await Promise.all([page.waitForEvent('dialog').then(d=>d.dismiss()),rollback.click()]);
+ expect(await page.evaluate(()=>window.schoolStorage492.readInitial())).toEqual(restored);
+ await Promise.all([page.waitForEvent('dialog').then(d=>d.accept()),rollback.click()]);
+ await expect.poll(()=>page.evaluate(()=>window.schoolStorage492?.readInitial())).toEqual(original);
+ expect((await pool.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1',[id])).rows[0]).toEqual({revision:2,payload:restored});
+
 
 
 

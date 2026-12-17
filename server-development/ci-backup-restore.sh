@@ -8,6 +8,9 @@ tmp="$(mktemp -d)"
 pg(){ docker exec -i "$HANI_CI_PG_CONTAINER" "$@"; }
 cleanup(){ pg dropdb -U hani_test --if-exists hani_restore_test >/dev/null 2>&1 || true; rm -rf "$tmp"; }
 trap cleanup EXIT
+# Seed the opt-in staging schema before the isolated backup.
+pg psql -X -v ON_ERROR_STOP=1 -U hani_test -d hani_test < "$GITHUB_WORKSPACE/server-development/legacy-stage.sql"
+pg psql -X -v ON_ERROR_STOP=1 -U hani_test -d hani_test -c "INSERT INTO hani_legacy_stage(school,revision,payload,updated_by) VALUES ('ci-restore-stage',1,'{\"draft\":\"synthetic-backup\"}'::jsonb,'m') ON CONFLICT DO NOTHING"
 pg pg_dump -U hani_test -Fc --no-owner --no-acl hani_test > "$tmp/backup.dump"
 test -s "$tmp/backup.dump"
 sha256sum "$tmp/backup.dump" > "$tmp/backup.sha256"
@@ -31,7 +34,7 @@ for table in "${tables[@]}"; do
   echo "Verified restore: $table"
   verified=$((verified + 1))
 done
-[[ "$verified" -eq "${#tables[@]}" && "$verified" -ge 16 ]]
+[[ "$verified" -eq "${#tables[@]}" && "$verified" -ge 18 ]]
 echo "Verified all public tables: $verified"
 pg psql -X -v ON_ERROR_STOP=1 -U hani_test -d hani_restore_test -Atc "SELECT count(*) FROM hani_sign_pdf_archive WHERE encode(sha256(pdf),'hex') <> byte_digest" | grep -qx 0
 pg psql -X -v ON_ERROR_STOP=1 -U hani_test -d hani_restore_test -Atc "SELECT count(*) > 0 FROM hani_sign_pdf_archive" | grep -qx t

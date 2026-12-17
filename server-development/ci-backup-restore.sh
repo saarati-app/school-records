@@ -20,14 +20,19 @@ for db in hani_test hani_restore_test; do
 done
 cmp "$tmp/hani_test.tables" "$tmp/hani_restore_test.tables"
 test -s "$tmp/hani_test.tables"
-while IFS= read -r table; do
+mapfile -t tables < "$tmp/hani_test.tables"
+verified=0
+for table in "${tables[@]}"; do
   [[ "$table" =~ ^[a-z_][a-z0-9_]*$ ]] || exit 3
   for db in hani_test hani_restore_test; do
     pg psql -X -v ON_ERROR_STOP=1 -U hani_test -d "$db" -Atc "SELECT row_to_json(t)::text FROM $table t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$tmp/$db.$table"
   done
   cmp "$tmp/hani_test.$table" "$tmp/hani_restore_test.$table"
   echo "Verified restore: $table"
-done < "$tmp/hani_test.tables"
+  verified=$((verified + 1))
+done
+[[ "$verified" -eq "${#tables[@]}" && "$verified" -ge 16 ]]
+echo "Verified all public tables: $verified"
 pg psql -X -v ON_ERROR_STOP=1 -U hani_test -d hani_restore_test -Atc "SELECT count(*) FROM hani_sign_pdf_archive WHERE encode(sha256(pdf),'hex') <> byte_digest" | grep -qx 0
 pg psql -X -v ON_ERROR_STOP=1 -U hani_test -d hani_restore_test -Atc "SELECT count(*) > 0 FROM hani_sign_pdf_archive" | grep -qx t
 # Validate application-level access and archived PDF bytes in the restored database.

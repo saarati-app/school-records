@@ -220,3 +220,26 @@ test('V5 responsive favorite tiles and editable selection on phone and tablet',a
  }
  }finally{if(browser)await browser.close();if(app)await app.close()}
 });
+
+test('local V5 navigation is offered only to the manager and never in central runtime',async()=>{
+ const root=process.env.GITHUB_WORKSPACE,launch=require(path.join(root,'server-development/start.cjs'));
+ expect(JSON.parse(launch.assets()['/hani-runtime.json'].body)).toEqual({mode:'central',legacyPreview:false});
+ expect(launch.assets()['/legacy-v5.html']).toBeUndefined();
+ expect(JSON.parse(launch.legacyAssets()['/hani-runtime.json'].body)).toEqual({mode:'local-acceptance',legacyPreview:true});
+ const browser=await chromium.launch();try{
+ const page=await browser.newPage();let role='manager',legacy=true;
+ await page.route('https://navigation.test/**',async route=>{
+ const p=new URL(route.request().url()).pathname;
+ if(p==='/hani-portal.html'||p==='/hani-portal.js'||p==='/hani-qr.js')return route.fulfill({contentType:p.endsWith('.html')?'text/html':'text/javascript',body:fs.readFileSync(path.join(root,p.slice(1)))});
+ if(p==='/api/signing/me')return route.fulfill({json:{id:'fixture',role}});
+ if(p==='/hani-runtime.json')return route.fulfill({json:{mode:legacy?'local-acceptance':'central',legacyPreview:legacy}});
+ if(p==='/api/signing/supervisor-access')return route.fulfill({json:[]});
+ return route.fulfill({status:404,body:''});
+ });
+ for(const [r,l,count] of [['manager',true,1],['manager',false,0],['teacher',true,0],['parent',true,0],['supervisor',true,0],['student',true,0]]){
+ role=r;legacy=l;await page.goto('https://navigation.test/hani-portal.html');
+ await expect(page.locator('#status')).toHaveText('تم تسجيل الدخول');
+ await expect(page.locator('#links a[href="/legacy-v5.html"]')).toHaveCount(count);
+ }
+ }finally{await browser.close()}
+});

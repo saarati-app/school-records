@@ -8,7 +8,8 @@
   },
   "scripts": {
     "start": "node server-development/start.cjs",
-    "check:bridge": "node --test tests/hani-central-link.test.cjs tests/hani-service-worker.test.cjs"
+    "check:bridge": "node --test tests/hani-central-link.test.cjs tests/hani-service-worker.test.cjs",
+    "acceptance:init": "node server-development/acceptance-init.cjs"
   },
   "dependencies": {
     "pg": "8.13.1",

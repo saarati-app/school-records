@@ -87,7 +87,7 @@ jobs:
           chmod 755 "$HANI_TLS_DIR"
           chmod 644 "$HANI_TLS_DIR/key.pem" "$HANI_TLS_DIR/cert.pem"
           # Disposable synthetic certificate only. Production private keys must not be world-readable.
-          printf 'services:\n  central:\n    ports: !override\n      - "127.0.0.1:8443:8443"\nnetworks:\n  default:\n    external: true\n    name: "%s"\n' "$network" > "$override"
+          printf 'services:\n  central:\n    cpus: 0.1\n    mem_limit: 512m\n    memswap_limit: 512m\n    ports: !override\n      - "127.0.0.1:8443:8443"\nnetworks:\n  default:\n    external: true\n    name: "%s"\n' "$network" > "$override"
           compose() { docker compose -f compose.acceptance.yaml -f "$override" "$@"; }
           trap 'compose down --remove-orphans; rm -rf "$HANI_TLS_DIR"' EXIT
           compose config --quiet
@@ -115,6 +115,11 @@ jobs:
             done
             for pid in "${pids[@]}"; do wait "$pid"; done
           done
+          container="$(compose ps -q central)"
+          test "$(docker inspect --format '{{.HostConfig.Memory}}' "$container")" = 536870912
+          test "$(docker inspect --format '{{.HostConfig.NanoCpus}}' "$container")" = 100000000
+          test "$(docker inspect --format '{{.State.OOMKilled}}' "$container")" = false
+          docker stats --no-stream "$container"
           compose ps
           compose restart central
           probe

@@ -23,3 +23,21 @@ test('V5 mounts acceptance navigation after storage initialization',async()=>{co
 test('invalid acceptance origin leaves V5 interface unchanged',async()=>{const r=await bootFixture({...cfg,origin:'http://example.test'});assert.equal(r.nodes.length,0);assert.equal(r.state.removed,true)});
 test('missing mount point does not prevent V5 boot',async()=>{const r=await bootFixture(cfg,{missingApp:true});assert.equal(r.nodes.length,0);assert.equal(r.state.failed,false);assert.equal(r.state.removed,true)});
 test('bridge load failure does not block V5 boot',async()=>{const r=await bootFixture(cfg,{loadFailure:true});assert.equal(r.nodes.length,0);assert.equal(r.state.failed,false);assert.equal(r.state.removed,true)});
+
+test('central HTTP boundary exposes readiness without school data and protects session routes',async()=>{
+ const {serve}=require('../server-development/sequential-http.cjs');
+ let verifies=0,ready=true;
+ const auth={async verify(){verifies++;throw Object.assign(Error('Unauthorized'),{status:401})}};
+ const server=serve({},auth,{'/hani-portal.html':{type:'text/html; charset=utf-8',body:'<html>synthetic acceptance</html>'}},{allowInsecureDevelopment:true,readiness:async()=>{if(!ready)throw Error('not ready')}});
+ await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
+ try{
+  const base='http://127.0.0.1:'+server.address().port;
+  for(const endpoint of ['/healthz','/readyz']){
+   const response=await fetch(base+endpoint);assert.equal(response.status,200);assert.deepEqual(await response.json(),{ok:true});assert.equal(response.headers.get('cache-control'),'no-store');
+  }
+  assert.equal(verifies,0);
+  ready=false;assert.equal((await fetch(base+'/readyz')).status,503);
+  const portal=await fetch(base+'/hani-portal.html');assert.equal(portal.status,200);assert.equal(portal.headers.get('cache-control'),'no-store');
+  const me=await fetch(base+'/api/signing/me');assert.equal(me.status,401);assert.equal(me.headers.get('cache-control'),'no-store');assert.equal(verifies,1);
+ }finally{await new Promise(resolve=>server.close(resolve))}
+});

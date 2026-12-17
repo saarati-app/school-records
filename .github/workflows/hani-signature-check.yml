@@ -33,6 +33,7 @@ jobs:
           node --check catalog4990.js
           node --check sw.js
           node --test tests/hani-service-worker.test.cjs
+          node --test tests/hani-central-link.test.cjs
           node tests/hani-library-check.cjs
           node --test tests/hani-server-policy.test.cjs tests/hani-student-attendance.test.cjs tests/hani-date-format.test.cjs
       - name: Install test tools outside application

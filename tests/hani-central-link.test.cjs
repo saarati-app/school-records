@@ -7,3 +7,19 @@ test('acceptance portal and approved routes',()=>{assert.equal(target(cfg),'http
 for(const origin of ['http://acceptance.example.test','https://user:pass@example.test','https://example.test/path','https://example.test/?token=x','https://example.test/#x','https://school.github.io','not a url'])test('reject origin '+origin,()=>assert.equal(target({...cfg,origin}),null));
 test('reject unapproved routes',()=>{for(const page of ['../admin','https://evil.test','api/signing/me','hani-portal.html?x=1'])assert.equal(target(cfg,page),null)});
 test('mount only enabled safe link',()=>{const host={hidden:true,replaceChildren(a){this.child=a}},doc={getElementById:()=>host,createElement:()=>({})};assert.equal(mount(doc,{}),false);assert.equal(host.hidden,true);assert.equal(mount(doc,cfg),true);assert.equal(host.child.href,target(cfg));assert.equal(host.child.rel,'noopener noreferrer');assert.equal(host.hidden,false)});
+
+const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+const boot=fs.readFileSync(path.join(__dirname,'../boot492.js'),'utf8');
+async function bootFixture(config,{missingApp=false,loadFailure=false}={}){
+ const scripts=[],nodes=[],state={removed:false,failed:false};
+ const app={before(el){nodes.push(el)}};
+ const doc={baseURI:'https://example.test/school-records/',body:{append(){}},head:{append(s){scripts.push(s);if(!loadFailure)s.onload?.()}},querySelectorAll:()=>[],getElementById:id=>id==='app'?(missingApp?null:app):nodes.find(n=>n.id===id),createElement:tag=>({tag,style:{},remove(){state.removed=true},replaceChildren(a){this.child=a}})};
+ const win={HANI_CENTRAL_CONFIG:config,HaniCentralLink:{target,mount},schoolStorage492:{start:async()=>{},foundationScope:async()=>({}),state:{revision:1},fail(){state.failed=true}},SchoolFoundation:{context:()=>({}),repository:()=>({})},addEventListener(){},removeEventListener(){}};
+ await vm.runInNewContext(boot,{document:doc,window:win,URL,Error});
+ return {scripts,nodes,state};
+}
+test('V5 boot unchanged with absent or disabled configuration',async()=>{for(const config of [undefined,{...cfg,enabled:false}]){const r=await bootFixture(config);assert.equal(r.scripts.length,0);assert.equal(r.nodes.length,0);assert.equal(r.state.removed,true);assert.equal(r.state.failed,false)}});
+test('V5 mounts acceptance navigation after storage initialization',async()=>{const r=await bootFixture(cfg);assert.equal(r.scripts[0].src,'https://example.test/school-records/hani-central-link.js');assert.equal(r.nodes[0].child.href,target(cfg));assert.equal(r.nodes[0].hidden,false);assert.equal(r.state.removed,true)});
+test('invalid acceptance origin leaves V5 interface unchanged',async()=>{const r=await bootFixture({...cfg,origin:'http://example.test'});assert.equal(r.nodes.length,0);assert.equal(r.state.removed,true)});
+test('missing mount point does not prevent V5 boot',async()=>{const r=await bootFixture(cfg,{missingApp:true});assert.equal(r.nodes.length,0);assert.equal(r.state.failed,false);assert.equal(r.state.removed,true)});
+test('bridge load failure does not block V5 boot',async()=>{const r=await bootFixture(cfg,{loadFailure:true});assert.equal(r.nodes.length,0);assert.equal(r.state.failed,false);assert.equal(r.state.removed,true)});

@@ -12,12 +12,14 @@ test('standalone local V5 preview loads original boot in Chromium without extern
   const failed=[],errors=[];
   await page.route('**/*',route=>route.request().url().startsWith(base+'/')?route.continue():route.abort());
   page.on('pageerror',e=>errors.push(e.message));
-  page.on('response',r=>{if(r.url().startsWith(base+'/')&&r.status()>=400)failed.push(new URL(r.url()).pathname)});
+  page.on('response',r=>{if(!r.url().startsWith(base+'/')||r.status()<400)return;const pathname=new URL(r.url()).pathname;if(pathname==='/api/signing/me'&&r.status()===401&&r.request().method()==='GET')return;failed.push(pathname+':'+r.status())});
   const response=await page.goto(base+'/legacy-v5.html');
   expect(response.status()).toBe(200);
   await expect.poll(()=>page.evaluate(()=>Boolean(window.schoolDataRepository&&window.schoolStorage492?.state?.revision)),{timeout:45000}).toBe(true);
   await expect.poll(()=>page.evaluate(()=>document.querySelectorAll('script[data-school-boot]').length),{timeout:10000}).toBeGreaterThan(0);
   expect(await page.evaluate(()=>window.SCHOOL_CLOUD||{})).toEqual({});
+  const unauthenticated=await page.evaluate(async()=> (await fetch('/api/signing/me',{credentials:'same-origin',cache:'no-store'})).status);
+  expect(unauthenticated).toBe(401);
   expect(errors).toEqual([]);
   expect(failed).toEqual([]);
  }finally{if(browser)await browser.close();if(app)await app.close()}

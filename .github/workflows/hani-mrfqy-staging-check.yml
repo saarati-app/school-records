@@ -32,7 +32,7 @@ jobs:
           HANI_STAGING_CONFIRM: INITIALIZE_SYNTHETIC_MRFQY_ONLY
         run: |
           set -euo pipefail
-          old=cc5f55ea8708a91abb68cc860ca1bb3545c17684
+          old=d7e8f815572e398234158ede7c36281516b76dbc
           git worktree add --detach "$RUNNER_TEMP/hani-old" "$old"
           (cd "$RUNNER_TEMP/hani-old"; bash deploy/mrfqy-staging-first.sh "$old")
       - name: Verify persistent database and refusal to reinitialize
@@ -74,3 +74,4 @@ jobs:
           curl -fsS --max-time 4 --cacert "$HOME/.hani-mrfqy-staging/tls.crt" https://127.0.0.1:18443/readyz >/dev/null
           test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc 'SELECT count(*) FROM hani_student_profiles')" = 13
           echo HANI_STAGE_UPDATE_REHEARSAL_OK
+

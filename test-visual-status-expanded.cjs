@@ -1,0 +1,43 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path'),{chromium}=require('playwright');
+const pages=['hani-staff-ledger','hani-student-history','hani-student-statistics','hani-timetable','hani-account-admin','hani-archive'];
+const permitted=new Set([...pages.flatMap(p=>[p+'.html',p+'.js']),'hani-visual-status.js']);
+const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slice(1);if(!permitted.has(name)){res.writeHead(404).end();return}res.setHeader('Content-Type',name.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8');res.end(fs.readFileSync(path.join(__dirname,name)))});
+async function waitKind(page,kind){await page.locator('.hani-visual-status[data-kind="'+kind+'"]').waitFor({state:'visible'})}
+(async()=>{
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const base='http://127.0.0.1:'+server.address().port;
+ const browser=await chromium.launch({headless:true,...(process.env.HANI_CHROMIUM?{executablePath:process.env.HANI_CHROMIUM,args:['--no-sandbox']}: {})});
+ try{
+  for(const [width,height] of [[390,844],[820,1180],[1280,800]])for(const name of pages){
+   const page=await browser.newPage({viewport:{width,height}});
+   await page.route('**/api/**',r=>r.fulfill({status:401,json:{error:'test'}}));
+   await page.goto(base+'/'+name+'.html',{waitUntil:'networkidle'});await page.evaluate(()=>window.HaniVisualStatus.show(document.getElementById('status'),'اختبار','pending'));await waitKind(page,'pending');
+   const box=await page.locator('.hani-visual-status').boundingBox();assert(box.width<=width&&box.y>=0,name);
+   await page.evaluate(()=>window.HaniVisualStatus.show(document.getElementById('status'),'فشل','error'));await waitKind(page,'error');assert.equal(await page.locator('#status').getAttribute('aria-live'),'assertive');
+   await page.getByRole('button',{name:'إخفاء التنبيه'}).click();assert.equal(await page.locator('.hani-visual-status').isVisible(),false);await page.getByRole('button',{name:'إعادة عرض الخطأ'}).click();await waitKind(page,'error');await page.evaluate(()=>window.HaniVisualStatus.show(document.getElementById('status'),'تم','success'));assert.equal(await page.locator('.hani-visual-reopen').isVisible(),false);
+   await page.close();
+  }
+  // Exercise controller itself: hold save response, then reject, then acknowledge.
+  const page=await browser.newPage();let release,answer=500,calls=0;
+  await page.route('**/api/signing/**',async route=>{
+   const url=new URL(route.request().url()),p=url.pathname;
+   if(p.endsWith('/me'))return route.fulfill({json:{id:'manager-test',role:'manager'}});
+   if(p.endsWith('/account-admin')&&route.request().method()==='GET')return route.fulfill({json:[]});
+   if(p.endsWith('/account-admin')&&route.request().method()==='POST'){
+    calls++;await new Promise(resolve=>{release=resolve});return route.fulfill({status:answer,json:{}});
+   }
+   return route.fulfill({status:404,json:{}});
+  });
+  await page.goto(base+'/hani-account-admin.html');await waitKind(page,'success');
+  for(const status of [500,200]){
+   answer=status;await page.locator('#id').fill('teacher-test');await page.locator('#password').fill('synthetic-only');await page.locator('#create').click();
+   await waitKind(page,'pending');assert.equal(await page.locator('.hani-visual-status[data-kind=success]').count(),0);
+   for(let i=0;!release&&i<50;i++)await new Promise(r=>setTimeout(r,20));
+   assert(release);release();release=null;await waitKind(page,status===200?'success':'error');
+   if(status===500){await page.reload();await waitKind(page,'success')}
+   else assert.equal(await page.locator('#status').textContent(),'تم إنشاء الحساب');
+  }
+  assert.equal(calls,2);await page.close();
+  console.log('HANI_EXPANDED_STATUS_OK 6 pages x 3 viewports; controller pending, rejected and acknowledged');
+ }finally{await browser.close()}
+})().finally(()=>server.close()).catch(e=>{console.error(e);process.exitCode=1});

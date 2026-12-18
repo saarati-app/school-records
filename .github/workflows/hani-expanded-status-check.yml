@@ -1,0 +1,25 @@
+name: Hani expanded status browser check
+on:
+  push:
+    branches: [hani-v5-6-development]
+    paths:
+      - 'hani-*.js'
+      - 'hani-*.html'
+      - 'test-visual-status-expanded.cjs'
+      - '.github/workflows/hani-expanded-status-check.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.52.0
+      - run: npx playwright install --with-deps chromium
+      - run: node test-visual-status-expanded.cjs

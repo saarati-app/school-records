@@ -4,6 +4,7 @@ on:
     branches: [hani-v5-6-development]
     paths:
       - 'deploy/mrfqy-staging-first.sh'
+      - 'deploy/mrfqy-staging-update.sh'
       - '.github/workflows/hani-mrfqy-staging-check.yml'
       - 'Dockerfile'
       - 'server-development/**'
@@ -18,16 +19,22 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Validate rootless prerequisites and shell
         run: |
           bash -n deploy/mrfqy-staging-first.sh
+          bash -n deploy/mrfqy-staging-update.sh
           test "$(id -u)" != 0
           podman info --format '{{.Host.Security.Rootless}}' | grep -qx true
           test ! -e "$HOME/.hani-mrfqy-staging"
       - name: Install actual synthetic application on disposable runner
         env:
           HANI_STAGING_CONFIRM: INITIALIZE_SYNTHETIC_MRFQY_ONLY
-        run: bash deploy/mrfqy-staging-first.sh "$GITHUB_SHA"
+        run: |
+          set -euo pipefail
+          old=5d982836ff0308168e368be105ec21e6ca6c46f7
+          git worktree add --detach "$RUNNER_TEMP/hani-old" "$old"
+          (cd "$RUNNER_TEMP/hani-old"; bash deploy/mrfqy-staging-first.sh "$old")
       - name: Verify persistent database and refusal to reinitialize
         env:
           HANI_STAGING_CONFIRM: INITIALIZE_SYNTHETIC_MRFQY_ONLY
@@ -48,3 +55,21 @@ jobs:
           curl -fsS --max-time 4 --cacert "$HOME/.hani-mrfqy-staging/tls.crt" https://127.0.0.1:18443/readyz >/dev/null
           test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc 'SELECT count(*) FROM hani_student_profiles')" = "$before"
           echo HANI_ROOTLESS_REHEARSAL_PERSISTENCE_OK
+      - name: Verify staged update with backup restore and retained database
+        env:
+          HANI_STAGING_CONFIRM: INITIALIZE_SYNTHETIC_MRFQY_ONLY
+        run: |
+          set -euo pipefail
+          bash deploy/mrfqy-staging-update.sh "$GITHUB_SHA" | tee "$RUNNER_TEMP/update.log"
+          grep -qx HANI_STAGE_BACKUP_RESTORE_VERIFIED "$RUNNER_TEMP/update.log"
+          grep -qx HANI_STAGE_UPDATE_OK "$RUNNER_TEMP/update.log"
+          test "$(cat "$HOME/.hani-mrfqy-staging/release.sha")" = "$GITHUB_SHA"
+          test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc 'SELECT count(*) FROM hani_student_profiles')" = 13
+          podman restart hani-mrfqy-stage-db >/dev/null
+          for i in $(seq 1 60); do
+            if curl -fsS --max-time 4 --cacert "$HOME/.hani-mrfqy-staging/tls.crt" https://127.0.0.1:18443/readyz >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS --max-time 4 --cacert "$HOME/.hani-mrfqy-staging/tls.crt" https://127.0.0.1:18443/readyz >/dev/null
+          test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc 'SELECT count(*) FROM hani_student_profiles')" = 13
+          echo HANI_STAGE_UPDATE_REHEARSAL_OK

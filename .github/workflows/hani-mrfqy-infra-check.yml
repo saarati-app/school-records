@@ -2,7 +2,7 @@ name: Mrfqy infrastructure probe
 on:
   push:
     branches: [hani-mrfqy-infra-check]
-    paths: ['.github/workflows/hani-mrfqy-infra-check.yml', 'infra-check/mrfqy-probe.txt']
+    paths: ['.github/workflows/hani-mrfqy-infra-check.yml', 'infra-check/mrfqy-probe.txt', 'infra-check/remote.sh']
 permissions:
   contents: read
 jobs:
@@ -46,7 +46,7 @@ jobs:
     steps:
       - name: Install Playwright and browsers
         run: |
-          npm install --no-save --package-lock=false playwright
+          npm install --no-save --package-lock=false playwright@1.66.1
           npx playwright --version
           npx playwright install --with-deps chromium firefox webkit
       - name: Check three browser engines and mobile emulation

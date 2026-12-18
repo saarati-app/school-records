@@ -81,7 +81,7 @@ echo HANI_REAL_TLS_SECRET_OK
 dbpass=$(openssl rand -hex 32)
 adminpass=$(openssl rand -hex 32)
 printf 'POSTGRES_USER=postgres\nPOSTGRES_DB=postgres\nPOSTGRES_PASSWORD=%s\n' "$adminpass" > "$work/db.env"
-printf 'HANI_DATABASE_URL=postgresql://hani:%s@127.0.0.1:5432/hani_acceptance\nHANI_TLS_KEY=/run/secrets/%s\nHANI_TLS_CERT=/run/hani-tls/cert.pem\nHANI_STARTUP_RETRY=1\nPORT=8443\nNODE_ENV=production\n' "$dbpass" "$key" > "$work/app.env"
+printf 'HANI_DATABASE_URL=postgresql://hani:%s@127.0.0.1:5432/hani_acceptance\nHANI_TLS_KEY=/app/.hani-tls/key.pem\nHANI_TLS_CERT=/app/.hani-tls/cert.pem\nHANI_STARTUP_RETRY=1\nPORT=8443\nNODE_ENV=production\n' "$dbpass" > "$work/app.env"
 for role in MANAGER TEACHER PARENT SUPERVISOR STUDENT TEACHER_2 TEACHER_3 TEACHER_4; do
   printf 'HANI_ACCEPTANCE_%s_PASSWORD=%s\n' "$role" "$(openssl rand -hex 24)"
 done > "$work/accounts.env"
@@ -101,14 +101,21 @@ printf "CREATE ROLE hani LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '%s'
   podman exec -i "$db" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres >/dev/null
 unset dbpass adminpass
 echo HANI_REAL_DB_CREATED
+# Older OCI runtimes cannot create secret mountpoints on a read-only root.
+# Create empty mount targets in this temporary image only; credentials remain external.
+cat >> "$work/source/Dockerfile" <<'DOCKERFILE'
+USER root
+RUN mkdir -p /app/.hani-tls && touch /app/.hani-tls/key.pem /app/.hani-tls/cert.pem && chmod 0400 /app/.hani-tls/key.pem
+USER node
+DOCKERFILE
 podman build --tag "$image" "$work/source"
 echo HANI_REAL_IMAGE_BUILT
 podman run --rm --name "$init" --pod "$pod" --env-file "$work/app.env" --env-file "$work/accounts.env" \
   -e HANI_ACCEPTANCE_CONFIRM=INITIALIZE_EMPTY_ACCEPTANCE_ONLY -e HANI_ACCEPTANCE_EXPANDED=1 \
   "$image" node server-development/acceptance-init.cjs
 podman run -d --init --name "$app" --pod "$pod" \
-  --env-file "$work/app.env" --secret "$key,type=mount,uid=1000,gid=1000,mode=0400" \
-  -v "$work/tls.crt:/run/hani-tls/cert.pem:ro" --read-only --tmpfs /tmp:rw,size=64m \
+  --env-file "$work/app.env" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
+  -v "$work/tls.crt:/app/.hani-tls/cert.pem:ro" --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop=ALL --security-opt=no-new-privileges "$image" >/dev/null
 endpoint=$(podman port "$infra" 8443/tcp)
 [[ "$endpoint" =~ ^127\.0\.0\.1:[0-9]+$ ]]

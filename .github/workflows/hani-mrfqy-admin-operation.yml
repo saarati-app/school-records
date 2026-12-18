@@ -1,0 +1,55 @@
+name: Mrfqy temporary scoped administration
+on:
+  push:
+    branches: [hani-mrfqy-infra-check]
+    paths: [infra-check/admin-request.txt]
+permissions:
+  contents: read
+concurrency:
+  group: hani-mrfqy-staging-deployment
+  cancel-in-progress: false
+jobs:
+  administer:
+    runs-on: ubuntu-latest
+    environment: mrfqy-infra-probe
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run only allowlisted administrative operations
+        env:
+          DEPLOY_KEY: ${{ secrets.HANI_MRFQY_KEY }}
+          DEPLOY_HOST: ${{ secrets.HANI_MRFQY_HOST }}
+          KNOWN_HOSTS: ${{ secrets.HANI_MRFQY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          action=$(cat infra-check/admin-request.txt)
+          [[ "$action" =~ ^(status|boot|public|renew|reload|initial-setup)$ ]]
+          test -n "$DEPLOY_KEY" && test -n "$DEPLOY_HOST" && test -n "$KNOWN_HOSTS"
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          chmod 700 "$d"
+          printf '%s\n' "$DEPLOY_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          chmod 600 "$d/key" "$d/known_hosts"
+          args=(-T -o BatchMode=yes -o ConnectTimeout=20 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" -i "$d/key")
+          remote(){ ssh "${args[@]}" "hani-ci@$DEPLOY_HOST" "$1"; }
+          public(){
+            ip=$(getent ahostsv4 "$DEPLOY_HOST" | awk '{print $1}' | sort -u)
+            python3 -c 'import ipaddress,sys; a=ipaddress.IPv4Address(sys.argv[1]); sys.exit(0 if a.is_global and not a.is_multicast and not a.is_reserved else 1)' "$ip"
+            echo "::add-mask::$ip"
+            remote "stage-admin public $ip"
+            curl --fail --silent --show-error --connect-timeout 10 --max-time 20 "https://$ip/readyz" >/dev/null
+            test "$(curl -sS --connect-timeout 10 --max-time 20 -o /dev/null -w '%{http_code}' "https://$ip/api/signing/me")" = 401
+            curl -fsS --max-time 20 "https://$ip/hani-portal.html" >/dev/null
+            echo HANI_PUBLIC_EXTERNAL_SMOKE_OK
+          }
+          remote 'stage-admin status'
+          case "$action" in
+            initial-setup) remote 'stage-admin boot'; public ;;
+            public) public ;;
+            boot|renew|reload) remote "stage-admin $action" ;;
+            status) : ;;
+          esac
+          remote stage-status

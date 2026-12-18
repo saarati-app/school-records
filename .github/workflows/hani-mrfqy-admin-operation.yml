@@ -50,10 +50,11 @@ jobs:
             python3 -c 'import ipaddress,sys; a=ipaddress.IPv4Address(sys.argv[1]); sys.exit(0 if a.is_global and not a.is_multicast and not a.is_reserved else 1)' "$ip"
             echo "::add-mask::$ip"
             test "$(curl -sS --connect-timeout 10 --max-time 20 -o /dev/null -w '%{http_code}' "http://$ip/")" = 308
-            for page in readyz hani-portal.html hani-attendance-ui.html hani-teacher-followup.html hani-parent-day.html hani-sequential-ui.html hani-messages.html hani-notification-inbox.html hani-visual-status.js; do
+            for page in readyz hani-portal.html hani-attendance-ui.html hani-teacher-followup.html hani-parent-day.html hani-sequential-ui.html hani-messages.html hani-notification-inbox.html hani-staff-ledger.html hani-student-history.html hani-student-statistics.html hani-timetable.html hani-account-admin.html hani-archive.html hani-visual-status.js; do
               curl -fsS --connect-timeout 10 --max-time 20 "https://$ip/$page" >/dev/null
             done
-            for endpoint in me records notification-inbox 'attendance/parent-day?date=2026-12-18'; do
+            curl -fsS --connect-timeout 10 --max-time 20 "https://$ip/hani-visual-status.js" | grep -F 'إعادة عرض الخطأ' >/dev/null
+            for endpoint in me records staff-directory account-admin archive notification-inbox 'attendance/parent-day?date=2026-12-18'; do
               test "$(curl -sS --connect-timeout 10 --max-time 20 -o /dev/null -w '%{http_code}' "https://$ip/api/signing/$endpoint")" = 401
             done
             python3 - "$ip" <<'PY'

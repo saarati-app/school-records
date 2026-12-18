@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: cc5f55ea8708a91abb68cc860ca1bb3545c17684
+          ref: a0f7d624dd424d76462bbdd6d73d020d62386106
           fetch-depth: 0
           persist-credentials: false
       - name: Install prior reviewed synthetic release
@@ -20,7 +20,7 @@ jobs:
           HANI_STAGING_CONFIRM: INITIALIZE_SYNTHETIC_MRFQY_ONLY
         run: |
           set -euo pipefail
-          git worktree add --detach "$RUNNER_TEMP/old-release" 5d982836ff0308168e368be105ec21e6ca6c46f7
+          git worktree add --detach "$RUNNER_TEMP/old-release" cc5f55ea8708a91abb68cc860ca1bb3545c17684
           (cd "$RUNNER_TEMP/old-release"; bash deploy/mrfqy-staging-first.sh "$(git rev-parse HEAD)")
       - name: Refuse an untested schema change while preserving live instance
         env:
@@ -39,7 +39,7 @@ jobs:
             set -e
             test "$rc" = 8
           )
-          test "$(cat "$HOME/.hani-mrfqy-staging/release.sha")" = 5d982836ff0308168e368be105ec21e6ca6c46f7
+          test "$(cat "$HOME/.hani-mrfqy-staging/release.sha")" = cc5f55ea8708a91abb68cc860ca1bb3545c17684
           curl -fsS --cacert "$HOME/.hani-mrfqy-staging/tls.crt" https://127.0.0.1:18443/readyz >/dev/null
           echo HANI_SCHEMA_CHANGE_REFUSED_OK
       - name: Force application startup failure and verify rollback
@@ -59,9 +59,10 @@ jobs:
             set -e
             test "$rc" != 0
             grep -qx HANI_STAGE_BACKUP_RESTORE_VERIFIED "$RUNNER_TEMP/rollback.log"
+            grep -qx HANI_STAGE_DATABASE_RESTART_PERSISTENCE_OK "$RUNNER_TEMP/rollback.log"
             grep -qx HANI_STAGE_APP_ROLLBACK_OK "$RUNNER_TEMP/rollback.log"
           )
-          test "$(cat "$HOME/.hani-mrfqy-staging/release.sha")" = 5d982836ff0308168e368be105ec21e6ca6c46f7
+          test "$(cat "$HOME/.hani-mrfqy-staging/release.sha")" = cc5f55ea8708a91abb68cc860ca1bb3545c17684
           curl -fsS --cacert "$HOME/.hani-mrfqy-staging/tls.crt" https://127.0.0.1:18443/readyz >/dev/null
           test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc 'SELECT count(*) FROM hani_student_profiles')" = 13
           echo HANI_STAGE_NEGATIVE_REHEARSAL_OK

@@ -1,0 +1,67 @@
+name: Mrfqy synthetic update negative rehearsal
+on:
+  push:
+    branches: [hani-mrfqy-infra-check]
+    paths: [infra-check/staging-rollback-case.txt]
+permissions:
+  contents: read
+jobs:
+  rollback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cc5f55ea8708a91abb68cc860ca1bb3545c17684
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install prior reviewed synthetic release
+        env:
+          HANI_STAGING_CONFIRM: INITIALIZE_SYNTHETIC_MRFQY_ONLY
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/old-release" 5d982836ff0308168e368be105ec21e6ca6c46f7
+          (cd "$RUNNER_TEMP/old-release"; bash deploy/mrfqy-staging-first.sh "$(git rev-parse HEAD)")
+      - name: Refuse an untested schema change while preserving live instance
+        env:
+          HANI_STAGING_CONFIRM: INITIALIZE_SYNTHETIC_MRFQY_ONLY
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/bad-schema" HEAD
+          (
+            cd "$RUNNER_TEMP/bad-schema"
+            printf '%s\n' '-- synthetic incompatible schema fixture' > server-development/ci-bad-schema.sql
+            git add server-development/ci-bad-schema.sql
+            git -c user.name='Synthetic CI' -c user.email='ci@example.invalid' commit -qm 'Isolated schema rejection fixture'
+            set +e
+            bash deploy/mrfqy-staging-update.sh "$(git rev-parse HEAD)"
+            rc=$?
+            set -e
+            test "$rc" = 8
+          )
+          test "$(cat "$HOME/.hani-mrfqy-staging/release.sha")" = 5d982836ff0308168e368be105ec21e6ca6c46f7
+          curl -fsS --cacert "$HOME/.hani-mrfqy-staging/tls.crt" https://127.0.0.1:18443/readyz >/dev/null
+          echo HANI_SCHEMA_CHANGE_REFUSED_OK
+      - name: Force application startup failure and verify rollback
+        env:
+          HANI_STAGING_CONFIRM: INITIALIZE_SYNTHETIC_MRFQY_ONLY
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/bad-app" HEAD
+          (
+            cd "$RUNNER_TEMP/bad-app"
+            printf '\nCMD ["node","-e","process.exit(17)"]\n' >> Dockerfile
+            git add Dockerfile
+            git -c user.name='Synthetic CI' -c user.email='ci@example.invalid' commit -qm 'Isolated startup failure fixture'
+            set +e
+            bash deploy/mrfqy-staging-update.sh "$(git rev-parse HEAD)" > "$RUNNER_TEMP/rollback.log" 2>&1
+            rc=$?
+            set -e
+            test "$rc" != 0
+            grep -qx HANI_STAGE_BACKUP_RESTORE_VERIFIED "$RUNNER_TEMP/rollback.log"
+            grep -qx HANI_STAGE_APP_ROLLBACK_OK "$RUNNER_TEMP/rollback.log"
+          )
+          test "$(cat "$HOME/.hani-mrfqy-staging/release.sha")" = 5d982836ff0308168e368be105ec21e6ca6c46f7
+          curl -fsS --cacert "$HOME/.hani-mrfqy-staging/tls.crt" https://127.0.0.1:18443/readyz >/dev/null
+          test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc 'SELECT count(*) FROM hani_student_profiles')" = 13
+          echo HANI_STAGE_NEGATIVE_REHEARSAL_OK

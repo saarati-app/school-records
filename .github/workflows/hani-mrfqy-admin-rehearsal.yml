@@ -42,7 +42,7 @@ jobs:
           sudo openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=127.0.0.1 -addext 'subjectAltName=IP:127.0.0.1,DNS:localhost' -keyout /etc/letsencrypt/live/hani-mrfqy-stage-ip/privkey.pem -out /etc/letsencrypt/live/hani-mrfqy-stage-ip/fullchain.pem
           sudo cp /etc/letsencrypt/live/hani-mrfqy-stage-ip/fullchain.pem /etc/hani-stage-admin/backend.crt
           # Extract the exact config generator; do not invoke public issuance on the test runner.
-          sudo awk '/^write_config\(\)\{/{p=1} p{print} p&&/^\}/{exit}' /usr/local/libexec/hani-stage-admin-body > "$RUNNER_TEMP/config-gen.sh"
+          sudo awk '/^write_config\(\)\{/{p=1} p&&/^case /{exit} p{print}' /usr/local/libexec/hani-stage-admin-body > "$RUNNER_TEMP/config-gen.sh"
           grep -qx 'write_config(){' "$RUNNER_TEMP/config-gen.sh"
           cat >> "$RUNNER_TEMP/config-gen.sh" <<'EOF'
           set -euo pipefail

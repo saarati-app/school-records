@@ -1,7 +1,5 @@
 name: Hani isolated signature checks
 on:
-  push:
-    branches: [hani-v5-6-development]
   workflow_dispatch:
 permissions:
   contents: read

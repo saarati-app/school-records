@@ -1,0 +1,41 @@
+name: Mrfqy controlled synthetic staging
+on:
+  push:
+    branches: [hani-mrfqy-infra-check]
+    paths: [infra-check/staging-release.txt]
+permissions:
+  contents: read
+concurrency:
+  group: hani-mrfqy-staging-deployment
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: mrfqy-infra-probe
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run only the approved synthetic staging command
+        env:
+          DEPLOY_KEY: ${{ secrets.HANI_MRFQY_KEY }}
+          DEPLOY_HOST: ${{ secrets.HANI_MRFQY_HOST }}
+          KNOWN_HOSTS: ${{ secrets.HANI_MRFQY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          command=$(cat infra-check/staging-release.txt)
+          [[ "$command" =~ ^stage-(init|update)\ ([0-9a-f]{40})\ ([0-9]{1,20})\ ([0-9]{1,20})$ ]]
+          expected=${BASH_REMATCH[2]}
+          test -n "$DEPLOY_KEY" && test -n "$DEPLOY_HOST" && test -n "$KNOWN_HOSTS"
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          chmod 700 "$d"
+          printf '%s\n' "$DEPLOY_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          chmod 600 "$d/key" "$d/known_hosts"
+          ssh_args=(-T -o BatchMode=yes -o ConnectTimeout=20 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" -i "$d/key")
+          ssh "${ssh_args[@]}" "hani-ci@$DEPLOY_HOST" "$command" | tee "$d/deploy.log"
+          grep -qx HANI_STAGE_RELEASE_CI_VERIFIED "$d/deploy.log"
+          ssh "${ssh_args[@]}" "hani-ci@$DEPLOY_HOST" stage-status | tee "$d/status.log"
+          grep -qx "HANI_STAGE_READY $expected" "$d/status.log"

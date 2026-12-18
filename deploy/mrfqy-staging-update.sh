@@ -24,6 +24,13 @@ podman volume exists hani-mrfqy-stage-db-data
 podman secret inspect "$key" >/dev/null
 probe(){ curl -fsS --max-time 4 --cacert "$state/tls.crt" "https://127.0.0.1:18443/$1" >/dev/null; }
 probe readyz
+db_ready(){
+  for i in $(seq 1 60); do
+    if podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -Atqc 'SELECT 1' 2>/dev/null | grep -qx 1; then return 0; fi
+    sleep 2
+  done
+  return 1
+}
 work=$(mktemp -d "$state/update.XXXXXX")
 bakdir="$state/backups"
 mkdir -p -m 700 "$bakdir"
@@ -43,6 +50,10 @@ recover(){
   if [[ "$committed" != true && "$stopped" == true ]]; then
     if [[ "$new_attempted" == true ]]; then podman rm -f "$app" >/dev/null 2>&1 || true; fi
     if [[ "$renamed" == true ]]; then podman rename "$rollback" "$app" || { echo 'Rollback requires review'; exit 7; }; fi
+    if ! db_ready; then
+      podman start "$db" >/dev/null || { echo 'Database restart needs review'; exit 7; }
+      db_ready || { echo 'Database readiness failed'; exit 7; }
+    fi
     podman start "$app" >/dev/null || { echo 'Rollback restart failed'; exit 7; }
     for i in $(seq 1 60); do
       if probe readyz; then echo HANI_STAGE_APP_ROLLBACK_OK; break; fi
@@ -95,6 +106,17 @@ done
 podman exec "$db" dropdb -U postgres "$verify"
 verify_created=false
 echo HANI_STAGE_BACKUP_RESTORE_VERIFIED
+# Actual durable volume check: restart the existing DB only after the independent
+# restore has matched every table. The old application is still paused.
+podman restart --time 20 "$db" >/dev/null
+db_ready
+podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -Atc "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename" > "$work/postrestart.tables"
+cmp "$work/hani_acceptance.tables" "$work/postrestart.tables"
+for table in "${tables[@]}"; do
+  podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -Atc "SELECT row_to_json(t)::text FROM $table t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/postrestart.$table"
+  cmp "$work/hani_acceptance.$table" "$work/postrestart.$table"
+done
+echo HANI_STAGE_DATABASE_RESTART_PERSISTENCE_OK
 podman rename "$app" "$rollback"
 renamed=true
 new_attempted=true

@@ -1,3 +1,135 @@
-<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>بوابة مدرسة الحني الابتدائية</title><style>body{font:17px Arial,sans-serif;background:#edf5f0;color:#174c43;margin:16px}main{max-width:900px;margin:auto}section{background:white;border:1px solid #c5ddd2;border-radius:18px;padding:20px;margin:14px 0}label{display:block;margin:12px 0}input{display:block;width:100%;box-sizing:border-box;padding:12px;margin-top:6px;border:1px solid #b9d3c5;border-radius:9px;font:inherit}button,a{font:inherit;padding:14px;border-radius:12px;background:#176c49;color:white;border:0;cursor:pointer;text-decoration:none}#links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}#links a{display:flex;align-items:center;min-height:65px;background:#e3f0e8;color:#174c43;border:1px solid #bfd9ca;font-weight:bold}button:disabled{opacity:.6}[hidden]{display:none!important}@media screen{body{font-family:system-ui,-apple-system,Arial,sans-serif;background:#edf5f0;color:#174c43;-webkit-user-select:none;user-select:none}main{min-width:0}input,textarea{-webkit-user-select:text;user-select:text}button,input,select,textarea{max-width:100%;box-sizing:border-box;min-height:44px}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #245da9;outline-offset:2px}button:disabled{opacity:.55}main>p>a[href="/hani-portal.html"],main>a[href="/hani-portal.html"]{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;background:#245da9;color:#fff;text-decoration:none}#logout{background:#a32f39;color:white;border-color:#a32f39}#links a{min-height:84px;border-radius:16px;box-shadow:0 3px 7px #174c431a;overflow-wrap:anywhere}#status{overflow-wrap:anywhere} @media(max-width:480px){body{margin:10px}section,article{min-width:0}h1{font-size:24px;overflow-wrap:anywhere}}}
-/* Central dashboard: V5-inspired cards, without legacy storage or scripts. */
-#links a{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:9px;padding:18px;min-height:112px;background:linear-gradient(145deg,#fff,#e2efe7);border:1px solid #bad7c8;border-bottom:4px solid #a5c9b5;font-size:18px;line-height:1.5}#links a::before{content:"";display:block;width:23px;height:23px;border-radius:5px;background:linear-gradient(90deg,transparent 43%,white 43%,white 57%,transparent 57%),linear-gradient(0deg,transparent 43%,white 43%,white 57%,transparent 57%),#176c49;flex:none}#links a:active{transform:translateY(2px);box-shadow:none}#links a[href*="legacy-v5"]{background:#fff4db;border-color:#d9bb7d}#home h2{margin:0 0 18px}#supervisorControls{margin-top:24px} @media(max-width:480px){#links{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}#links a{padding:12px;min-height:106px;font-size:16px;overflow-wrap:anywhere}#home{padding:12px}} #favoriteControls label{display:flex;align-items:center;gap:8px}#favoriteControls input{width:22px;min-height:22px;margin:0} </style><main><h1>بوابة مدرسة الحني الابتدائية</h1><p>بيئة التطوير المستقلة</p><section id="login"><form id="form"><label>اسم الحساب<input id="account" autocomplete="username" required></label><label>كلمة المرور<input id="password" type="password" autocomplete="current-password" required></label><button id="enter">تسجيل الدخول</button></form><button id="supervisorEnter" hidden>دخول المشرف بالرابط</button></section><section id="home" hidden><h2 id="welcome"></h2><details><summary>تخصيص المفضلة على هذا الجهاز</summary><div id="favoriteControls"></div></details><div id="links"></div><section id="supervisorControls" hidden><h3>وصول المشرف</h3><label>حساب المشرف<select id="supervisorAccount"></select></label><button id="openSupervisor">إنشاء رابط دخول جديد</button> <button id="closeSupervisor">إغلاق الوصول</button><label>رابط المشرف<input id="supervisorLink" readonly></label><canvas id="supervisorQr" hidden aria-label="باركود دخول المشرف" style="max-width:100%;height:auto;background:white"></canvas></section><p><button id="logout">تسجيل الخروج</button></p></section><output id="status" role="status"></output></main><script src="/hani-qr.js"></script><script src="/hani-visual-status.js"></script><script src="/hani-portal.js"></script></html>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b4e42">
+<title>بوابة مدرسة الحني الابتدائية | سجلاتي المدرسية</title>
+<style>
+:root{color-scheme:light;--ink:#143d36;--muted:#586f69;--green:#0d6755;--dark:#093f36;--line:#d6e2dd;--gold:#c6a66a;--paper:#fff;--canvas:#eef4f0}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;font:17px/1.6 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:var(--ink);background:radial-gradient(ellipse at 96% 0%,#d5e8df 0%,transparent 42%),radial-gradient(ellipse at 0% 100%,#e4e8d9 0%,transparent 42%),var(--canvas);-webkit-font-smoothing:antialiased}
+main{max-width:1180px;width:100%;margin:auto;padding:30px clamp(18px,4vw,50px) 26px;min-width:0}
+.site-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 31px}
+.brand{display:flex;align-items:center;gap:13px;min-width:0}
+.brand-mark{width:58px;height:58px;flex:0 0 58px;border-radius:18px;background:linear-gradient(145deg,#176f5d,#083a31);box-shadow:0 7px 20px #14564832;display:grid;place-items:center;color:#fff;font-size:31px;font-weight:800;position:relative}
+.brand-mark::after{content:"";position:absolute;inset:auto 15px 8px;height:2px;border-radius:10px;background:#d9bd80}
+.brand-name{font-weight:800;font-size:18px;line-height:1.45;margin:0}
+.brand-school{font-size:13px;color:var(--muted);margin:2px 0 0}
+.env{border:1px solid #c9d8d1;color:#546b60;border-radius:8px;padding:5px 10px;font-size:12px;white-space:nowrap;background:#f6faf7}
+[hidden]{display:none!important}
+section{min-width:0}
+#login{display:grid;grid-template-columns:minmax(0,1.03fr) minmax(0,1fr);overflow:hidden;background:#fff;border:1px solid #d4e3db;border-radius:27px;min-height:540px;box-shadow:0 22px 50px #16443714,0 4px 10px #16443708}
+.login-hero{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:clamp(30px,5vw,62px);background:radial-gradient(ellipse at 14% 10%,#398470 0%,transparent 46%),linear-gradient(145deg,#0d584a 0%,#093e35 70%);color:#fff}
+.login-hero::before,.login-hero::after{content:"";position:absolute;z-index:-1;border:1px solid #f6f7e51e;border-radius:50%;width:470px;height:470px;inset:auto -235px -210px auto;box-shadow:0 0 0 42px #ffffff08,0 0 0 86px #ffffff06}
+.login-hero::after{width:250px;height:250px;inset:-115px auto auto -105px;box-shadow:0 0 0 26px #ffffff09,0 0 0 52px #ffffff07}
+.hero-line{width:48px;height:3px;background:#dbbd80;border-radius:4px;margin:0 0 22px}
+.hero-label{font-size:15px;font-weight:600;color:#d5e8df;margin:0 0 9px}
+h1{font-size:clamp(30px,4.2vw,49px);font-weight:800;line-height:1.27;letter-spacing:-.75px;margin:0 0 17px;max-width:10em}
+.hero-copy{font-size:clamp(16px,2vw,19px);color:#d3e7df;max-width:25em;margin:0;line-height:1.85}
+.hero-rule{width:100%;height:1px;background:#b1cbbd38;margin:29px 0 15px}
+.hero-caption{font-size:14px;color:#c4dbd2;margin:0}
+.login-panel{display:flex;flex-direction:column;justify-content:center;padding:clamp(25px,5vw,58px);min-width:0}
+.login-panel h2{font-size:29px;margin:0 0 7px;line-height:1.3}
+.login-panel p{color:var(--muted);font-size:15px;margin:0 0 29px}
+label{display:block;font-size:15px;font-weight:650;margin:0 0 18px}
+input,select{display:block;width:100%;max-width:100%;min-height:51px;margin-top:7px;padding:12px 15px;border:1px solid #cbd9d2;border-radius:11px;background:#f9fbfa;color:#153e35;font:inherit;font-weight:400;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus{outline:none;border-color:#268872;box-shadow:0 0 0 3px #26887222;background:#fff}
+button,a{font:inherit;text-decoration:none;cursor:pointer}
+button{min-height:49px;border:1px solid transparent;border-radius:11px;padding:11px 17px;color:#fff;background:#176c55;font-weight:700;max-width:100%;transition:background .15s,transform .15s}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #2d7fab;outline-offset:3px}
+button:active,a:active{transform:translateY(1px)}
+button:disabled{opacity:.55;cursor:not-allowed}
+#enter{width:100%;min-height:54px;margin-top:4px;background:linear-gradient(110deg,#0b6755,#0b5143);box-shadow:0 8px 15px #0d675525;font-size:16px}
+#enter:hover{background:#0e594b}
+#supervisorEnter{margin-top:14px;width:100%;background:#f1f7f3;color:#175747;border-color:#c2d8cd}
+#home{background:#fff;box-shadow:0 14px 40px #0c50360a;border:1px solid #d9e5de;border-radius:25px;padding:clamp(18px,3.4vw,35px)}
+.home-header{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:25px 27px;margin:0 0 26px;border-radius:18px;background:linear-gradient(120deg,#0c5044,#0c6956);color:#fff}
+.home-header h2{font-size:clamp(23px,3.5vw,33px);line-height:1.4;margin:0}
+.home-header p{color:#d8ebe3;margin:4px 0 0;font-size:14px}
+#logout{background:#ffffff14;border-color:#ffffff7a;color:#fff;flex:0 0 auto;font-size:14px}
+#logout:hover{background:#ffffff27}
+.module-heading{font-size:20px;font-weight:800;margin:6px 0 15px}
+#links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+#links a{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:13px;min-height:145px;padding:20px;border:1px solid #d6e3dc;border-radius:16px;background:linear-gradient(150deg,#fff,#f3f8f5);color:#174c40;font-weight:700;font-size:16px;line-height:1.55;overflow-wrap:anywhere;box-shadow:0 3px 8px #173f3310;transition:box-shadow .15s,border-color .15s}
+#links a::before{content:"▤";display:grid;place-items:center;color:#fff;font-size:22px;line-height:1;font-weight:500;width:36px;height:35px;border-radius:10px;background:linear-gradient(145deg,#3f987c,#0e6754);box-shadow:inset 0 -4px 0 #073f3925,0 5px 9px #227c6030;border:1px solid #176f59;flex:none}
+#links a::after{content:"‹";position:absolute;inset:18px auto auto 17px;color:#50776b;font-size:25px;line-height:1}
+#links a:hover{border-color:#83b09c;box-shadow:0 7px 18px #173f3318}
+#links a[href*="legacy-v5"]{background:#fff9eb;border-color:#e6d0a0}
+#links a[href*="attendance"]::before,#links a[href*="followup"]::before{content:"✓"}
+#links a[href*="messages"]::before{content:"✉"}
+#links a[href*="sequential"]::before{content:"✎"}
+#links a[href*="statistics"]::before{content:"▥"}
+#links a[href*="timetable"]::before{content:"▦"}
+#links a[href*="notification"]::before{content:"•";background:linear-gradient(145deg,#bd9c60,#8f703f);border-color:#9b7a42}
+#links a[href*="account"],#links a[href*="archive"]{background:linear-gradient(150deg,#fff,#f6f6f1)}
+#links a[href*="account"]::before{content:"≡"}
+#links a[href*="archive"]::before{content:"▣"}
+#links a[href*="account"]::before,#links a[href*="archive"]::before{background:linear-gradient(145deg,#78948d,#42665c);border-color:#42665c}
+details{margin:0 0 23px;border:1px solid #dbe7e0;background:#f7faf8;border-radius:12px;padding:10px 15px;color:#25594b}
+summary{cursor:pointer;font-size:14px;font-weight:650}
+#favoriteControls{padding:14px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px}
+#favoriteControls label{display:flex;align-items:center;gap:9px;font-weight:500;font-size:14px;margin:0}
+#favoriteControls input{margin:0;width:21px;height:21px;min-height:0;accent-color:var(--green)}
+#supervisorControls{margin-top:27px;border:1px solid #d7e4dc;background:#f8faf9;border-radius:15px;padding:20px}
+#supervisorControls h3{margin:0 0 14px}
+#closeSupervisor{background:#a33142}
+#supervisorControls button{margin:0 0 12px}
+#supervisorQr{display:block;max-width:100%;height:auto;margin-top:12px}
+#status{overflow-wrap:anywhere}
+.site-footer{display:flex;align-items:center;justify-content:center;color:#64776f;font-size:12px;margin:23px 0 0;text-align:center}
+@media(max-width:800px){main{padding:22px 20px}.site-header{margin-bottom:22px}#login{min-height:455px}.login-hero{padding:34px}.login-panel{padding:30px}.hero-rule{margin:21px 0 10px}#links{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:580px){
+ main{padding:17px 15px 22px}.site-header{margin:0 0 17px;gap:8px}.brand{gap:9px}.brand-mark{width:44px;height:44px;flex-basis:44px;border-radius:13px;font-size:24px}.brand-mark::after{inset:auto 12px 6px;height:1.5px}.brand-name{font-size:15px}.brand-school{font-size:11px;line-height:1.4}.env{font-size:10px;padding:4px 7px}
+ #login{display:flex;flex-direction:column;min-height:0;border-radius:21px}.login-hero{padding:26px 24px 29px}.hero-line{margin-bottom:12px;width:36px}.hero-label{font-size:13px;margin:0 0 4px}h1{font-size:32px;max-width:none;margin:0 0 10px}.hero-copy{font-size:14px;line-height:1.65}.hero-rule,.hero-caption{display:none}
+ .login-panel{padding:26px 24px 30px}.login-panel h2{font-size:25px}.login-panel p{font-size:14px;margin-bottom:20px}label{margin-bottom:15px}.site-footer{margin-top:17px}
+ #home{padding:15px;border-radius:19px}.home-header{padding:17px 15px;margin-bottom:20px;gap:8px}.home-header h2{font-size:22px}.home-header p{font-size:12px}#logout{font-size:12px;padding:8px 10px;min-height:44px}
+ #links{gap:10px}#links a{min-height:132px;font-size:14px;padding:15px 12px;gap:11px}#links a::before{width:31px;height:31px;border-radius:9px}#links a::after{inset:14px auto auto 13px;font-size:21px}#supervisorControls{padding:14px}
+}
+@media(max-width:350px){.env{white-space:normal;text-align:center;max-width:65px}.login-panel,.login-hero{padding-inline:19px}#links{grid-template-columns:1fr}.home-header{align-items:flex-start;flex-direction:column}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header class="site-header">
+  <div class="brand"><div class="brand-mark" aria-hidden="true">س</div><div><p class="brand-name">سجلاتي المدرسية</p><p class="brand-school">مدرسة الحني الابتدائية</p></div></div>
+  <span class="env">نسخة تجريبية</span>
+</header>
+<section id="login">
+  <div class="login-hero">
+    <div class="hero-line"></div>
+    <h1>بوابة مدرسة الحني الابتدائية</h1>
+    <p class="hero-copy">إدارة السجلات المدرسية والحضور والتوقيعات والمراسلات في مكان واحد.</p>
+    <div class="hero-rule"></div>
+    <p class="hero-caption">بوابة الإدارة والمعلمين والمشرفين وأولياء الأمور والطلاب</p>
+  </div>
+  <div class="login-panel">
+    <h2>تسجيل الدخول</h2>
+    <p>ادخل إلى حسابك المدرسي.</p>
+    <form id="form">
+      <label>اسم الحساب<input id="account" autocomplete="username" required></label>
+      <label>كلمة المرور<input id="password" type="password" autocomplete="current-password" required></label>
+      <button id="enter">تسجيل الدخول</button>
+    </form>
+    <button id="supervisorEnter" hidden>دخول المشرف بالرابط</button>
+  </div>
+</section>
+<section id="home" hidden>
+  <div class="home-header"><div><h2 id="welcome"></h2><p>بوابة مدرسة الحني الابتدائية</p></div><button id="logout">تسجيل الخروج</button></div>
+  <details><summary>تخصيص المفضلة على هذا الجهاز</summary><div id="favoriteControls"></div></details>
+  <h3 class="module-heading">السجلات والخدمات</h3>
+  <div id="links"></div>
+  <section id="supervisorControls" hidden>
+    <h3>وصول المشرف</h3>
+    <label>حساب المشرف<select id="supervisorAccount"></select></label>
+    <button id="openSupervisor">إنشاء رابط دخول جديد</button> <button id="closeSupervisor">إغلاق الوصول</button>
+    <label>رابط المشرف<input id="supervisorLink" readonly></label>
+    <canvas id="supervisorQr" hidden aria-label="باركود دخول المشرف" style="max-width:100%;height:auto;background:white"></canvas>
+  </section>
+</section>
+<output id="status" role="status"></output>
+</main>
+<script src="/hani-qr.js"></script><script src="/hani-visual-status.js"></script><script src="/hani-portal.js"></script>
+</body>
+</html>

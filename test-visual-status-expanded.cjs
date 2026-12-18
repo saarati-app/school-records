@@ -46,7 +46,7 @@ async function waitKind(page,kind){await page.locator('.hani-visual-status[data-
    if(p.endsWith('/login')){await new Promise(resolve=>{releaseLogin=resolve});if(failLogin)return route.fulfill({status:401,json:{error:'Unauthorized'}});signedIn=true;return route.fulfill({json:{ok:true}})}
    return route.fulfill({status:404,json:{}});
   });
-  await login.goto(base+'/hani-portal.html');await waitKind(login,'info');
+  await login.goto(base+'/hani-portal.html',{waitUntil:'networkidle'});assert.equal(await login.locator('#status').textContent(),'');assert.equal(await login.locator('#login').isVisible(),true);
   await login.locator('#account').fill('test-teacher');await login.locator('#password').fill('synthetic-pass');
   await login.evaluate(()=>window.dispatchEvent(new Event('focus')));await login.waitForTimeout(250);
   assert.equal(await login.locator('#password').inputValue(),'synthetic-pass');
@@ -57,6 +57,25 @@ async function waitKind(page,kind){await page.locator('.hani-visual-status[data-
   }
   assert.equal(await login.locator('#home').isVisible(),true);await login.close();
   console.log('HANI_PORTAL_GUEST_LOGIN_FLOW_OK');
+  fs.mkdirSync(path.join(__dirname,'portal-visual-evidence'),{recursive:true});
+  for(const [kind,width,height] of [['phone',390,844],['tablet',820,1180],['landscape',1180,820],['desktop',1440,900]]){
+   const visual=await browser.newPage({viewport:{width,height}});let authed=false;
+   await visual.route('**/api/signing/**',r=>r.fulfill(authed?{json:{id:'test-teacher',role:'teacher'}}:{status:401,json:{error:'Unauthorized'}}));
+   await visual.goto(base+'/hani-portal.html',{waitUntil:'networkidle'});
+   assert(await visual.locator('#login').isVisible());
+   assert.equal(await visual.locator('#status').textContent(),'');
+   for(const sel of ['.site-header','#login','#account','#password','#enter']){
+    const box=await visual.locator(sel).boundingBox();assert(box&&box.x>=0&&box.x+box.width<=width+1,kind+' '+sel);
+   }
+   assert(await visual.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),kind);
+   await visual.screenshot({path:path.join(__dirname,'portal-visual-evidence',kind+'-login.png'),fullPage:true});
+   authed=true;await visual.reload({waitUntil:'networkidle'});assert(await visual.locator('#home').isVisible());
+   assert.equal(await visual.locator('#links a').count(),5);
+   assert(await visual.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),kind+' home');
+   await visual.screenshot({path:path.join(__dirname,'portal-visual-evidence',kind+'-home.png'),fullPage:true});
+   await visual.close();
+  }
+  console.log('HANI_PREMIUM_PORTAL_RESPONSIVE_OK 4 viewports login and dashboard');
   console.log('HANI_EXPANDED_STATUS_OK 6 pages x 3 viewports; controller pending, rejected and acknowledged');
  }finally{await browser.close()}
 })().finally(()=>server.close()).catch(e=>{console.error(e);process.exitCode=1});

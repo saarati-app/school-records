@@ -23,3 +23,9 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright@1.52.0
       - run: npx playwright install --with-deps chromium
       - run: node test-visual-status-expanded.cjs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hani-premium-portal-visuals
+          path: portal-visual-evidence/*.png
+          retention-days: 14

@@ -1,0 +1,16 @@
+name: Mrfqy infrastructure probe
+on:
+  push:
+    branches: [hani-mrfqy-infra-check]
+    paths: ['.github/workflows/hani-mrfqy-infra-check.yml', 'infra-check/mrfqy-probe.txt']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify GitHub hosted runner
+        run: |
+          echo "HANI_MRFQY_CI_PROBE_OK"
+          node --version
+          docker --version

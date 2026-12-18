@@ -1,0 +1,50 @@
+name: Mrfqy rootless staging rehearsal
+on:
+  push:
+    branches: [hani-v5-6-development]
+    paths:
+      - 'deploy/mrfqy-staging-first.sh'
+      - '.github/workflows/hani-mrfqy-staging-check.yml'
+      - 'Dockerfile'
+      - 'server-development/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate rootless prerequisites and shell
+        run: |
+          bash -n deploy/mrfqy-staging-first.sh
+          test "$(id -u)" != 0
+          podman info --format '{{.Host.Security.Rootless}}' | grep -qx true
+          test ! -e "$HOME/.hani-mrfqy-staging"
+      - name: Install actual synthetic application on disposable runner
+        env:
+          HANI_STAGING_CONFIRM: INITIALIZE_SYNTHETIC_MRFQY_ONLY
+        run: bash deploy/mrfqy-staging-first.sh "$GITHUB_SHA"
+      - name: Verify persistent database and refusal to reinitialize
+        env:
+          HANI_STAGING_CONFIRM: INITIALIZE_SYNTHETIC_MRFQY_ONLY
+        run: |
+          set -euo pipefail
+          before="$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc 'SELECT count(*) FROM hani_student_profiles')"
+          test "$before" = 13
+          set +e
+          bash deploy/mrfqy-staging-first.sh "$GITHUB_SHA"
+          rc=$?
+          set -e
+          test "$rc" = 3
+          podman restart hani-mrfqy-stage-db >/dev/null
+          for i in $(seq 1 60); do
+            if curl -fsS --max-time 4 --cacert "$HOME/.hani-mrfqy-staging/tls.crt" https://127.0.0.1:18443/readyz >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS --max-time 4 --cacert "$HOME/.hani-mrfqy-staging/tls.crt" https://127.0.0.1:18443/readyz >/dev/null
+          test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc 'SELECT count(*) FROM hani_student_profiles')" = "$before"
+          echo HANI_ROOTLESS_REHEARSAL_PERSISTENCE_OK

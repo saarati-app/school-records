@@ -14,3 +14,26 @@ jobs:
           echo "HANI_MRFQY_CI_PROBE_OK"
           node --version
           docker --version
+
+  vps:
+    runs-on: ubuntu-latest
+    environment: mrfqy-infra-probe
+    timeout-minutes: 3
+    steps:
+      - name: Verify restricted SSH connection
+        env:
+          DEPLOY_KEY: ${{ secrets.HANI_MRFQY_KEY }}
+          DEPLOY_HOST: ${{ secrets.HANI_MRFQY_HOST }}
+          KNOWN_HOSTS: ${{ secrets.HANI_MRFQY_KNOWN_HOSTS }}
+        run: |
+          set -eu
+          test -n "$DEPLOY_KEY" && test -n "$DEPLOY_HOST" && test -n "$KNOWN_HOSTS"
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          chmod 700 "$d"
+          printf '%s\n' "$DEPLOY_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          chmod 600 "$d/key" "$d/known_hosts"
+          result=$(ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" -i "$d/key" "hani-ci@$DEPLOY_HOST" probe)
+          test "$result" = HANI_MRFQY_SSH_OK
+          echo "$result"

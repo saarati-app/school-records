@@ -18,7 +18,7 @@ jobs:
   vps:
     runs-on: ubuntu-latest
     environment: mrfqy-infra-probe
-    timeout-minutes: 3
+    timeout-minutes: 12
     steps:
       - name: Verify restricted SSH connection
         env:
@@ -26,7 +26,7 @@ jobs:
           DEPLOY_HOST: ${{ secrets.HANI_MRFQY_HOST }}
           KNOWN_HOSTS: ${{ secrets.HANI_MRFQY_KNOWN_HOSTS }}
         run: |
-          set -eu
+          set -euo pipefail
           test -n "$DEPLOY_KEY" && test -n "$DEPLOY_HOST" && test -n "$KNOWN_HOSTS"
           d=$(mktemp -d)
           trap 'rm -rf "$d"' EXIT
@@ -37,3 +37,46 @@ jobs:
           result=$(ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" -i "$d/key" "hani-ci@$DEPLOY_HOST" probe)
           test "$result" = HANI_MRFQY_SSH_OK
           echo "$result"
+          ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" -i "$d/key" "hani-ci@$DEPLOY_HOST" "run $GITHUB_SHA" | tee "$d/remote.log"
+          grep -qx HANI_AUTOMATIC_DEPLOY_PROBE_OK "$d/remote.log"
+
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Install Playwright and browsers
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright --version
+          npx playwright install --with-deps chromium firefox webkit
+      - name: Check three browser engines and mobile emulation
+        run: |
+          node <<'JS'
+          const {chromium, firefox, webkit, devices} = require('playwright');
+          const assert = require('node:assert/strict');
+          (async () => {
+            for (const [name, engine] of Object.entries({chromium, firefox, webkit})) {
+              const browser = await engine.launch({headless:true});
+              try {
+                const page = await browser.newPage();
+                await page.setContent('<button onclick="this.textContent=\'OK\'">Test</button>');
+                await page.locator('button').click();
+                assert.equal(await page.locator('button').textContent(),'OK');
+                console.log('HANI_BROWSER_OK',name);
+                await page.close();
+                if (name==='webkit') {
+                  for (const model of ['iPhone 13','iPad Mini']) {
+                    assert.ok(devices[model],model);
+                    const context=await browser.newContext({...devices[model]});
+                    const mobile=await context.newPage();
+                    await mobile.setContent('<meta name="viewport" content="width=device-width, initial-scale=1"><button onclick="this.textContent=\'OK\'">Test</button>');
+                    await mobile.locator('button').tap();
+                    assert.equal(await mobile.locator('button').textContent(),'OK');
+                    console.log('HANI_MOBILE_EMULATION_OK',model);
+                    await context.close();
+                  }
+                }
+              } finally {await browser.close();}
+            }
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS

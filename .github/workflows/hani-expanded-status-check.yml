@@ -7,6 +7,7 @@ on:
       - 'hani-*.html'
       - 'test-visual-status-expanded.cjs'
       - '.github/workflows/hani-expanded-status-check.yml'
+      - '.github/workflows/hani-mrfqy-staging-check.yml'
 permissions:
   contents: read
 jobs:

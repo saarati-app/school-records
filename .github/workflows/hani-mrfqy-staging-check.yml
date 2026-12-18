@@ -8,6 +8,9 @@ on:
       - '.github/workflows/hani-mrfqy-staging-check.yml'
       - 'Dockerfile'
       - 'server-development/**'
+      - 'hani-portal.html'
+      - 'hani-portal.js'
+      - 'hani-visual-status.js'
   workflow_dispatch:
 permissions:
   contents: read

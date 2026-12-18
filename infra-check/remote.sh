@@ -43,3 +43,105 @@ podman stop --time 15 "$pg" >/dev/null
 cleanup
 trap - EXIT
 echo HANI_AUTOMATIC_DEPLOY_PROBE_OK
+
+# Actual application compatibility probe — synthetic, temporary, no public port or retained data.
+# This stays within the infrastructure probe's existing temporary-resource scope.
+release=bd2f37efbb50bf0fe182c2fb5fe87ad62ce6c5df
+work=$(mktemp -d)
+chmod 700 "$work"
+app="$id-real-app"
+init="$id-real-init"
+db="$id-real-db"
+net="$id-real-net"
+vol="$id-real-data"
+key="$id-real-key"
+image="localhost/$id-real:$release"
+cleanup_real(){
+  podman rm -f "$app" "$db" "$init" >/dev/null 2>&1 || true
+  podman volume rm "$vol" >/dev/null 2>&1 || true
+  podman network rm "$net" >/dev/null 2>&1 || true
+  podman secret rm "$key" >/dev/null 2>&1 || true
+  podman rmi "$image" >/dev/null 2>&1 || true
+  rm -rf -- "$work"
+}
+trap cleanup_real EXIT
+umask 077
+curl --fail --silent --show-error --location --max-time 180 "https://codeload.github.com/saarati-app/school-records/tar.gz/$release" -o "$work/source.tgz"
+mkdir "$work/source"
+tar -xzf "$work/source.tgz" -C "$work/source" --strip-components=1
+rm "$work/source.tgz"
+openssl req -x509 -newkey rsa:3072 -nodes -days 1 -subj /CN=localhost \
+  -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' \
+  -keyout "$work/tls.key" -out "$work/tls.crt" >/dev/null 2>&1
+chmod 644 "$work/tls.crt"
+podman secret create "$key" "$work/tls.key" >/dev/null
+dbpass=$(openssl rand -hex 32)
+adminpass=$(openssl rand -hex 32)
+printf 'POSTGRES_USER=postgres\nPOSTGRES_DB=postgres\nPOSTGRES_PASSWORD=%s\n' "$adminpass" > "$work/db.env"
+printf 'HANI_DATABASE_URL=postgresql://hani:%s@%s:5432/hani_acceptance\nHANI_TLS_KEY=/run/secrets/%s\nHANI_TLS_CERT=/run/hani-tls/cert.pem\nHANI_STARTUP_RETRY=1\nPORT=8443\nNODE_ENV=production\n' "$dbpass" "$db" "$key" > "$work/app.env"
+for role in MANAGER TEACHER PARENT SUPERVISOR STUDENT TEACHER_2 TEACHER_3 TEACHER_4; do
+  printf 'HANI_ACCEPTANCE_%s_PASSWORD=%s\n' "$role" "$(openssl rand -hex 24)"
+done > "$work/accounts.env"
+podman network create "$net" >/dev/null
+podman volume create "$vol" >/dev/null
+podman run -d --name "$db" --network "$net" --env-file "$work/db.env" \
+  -v "$vol:/var/lib/postgresql/data" docker.io/library/postgres:16 >/dev/null
+ready=false
+for i in $(seq 1 60); do
+  if podman exec "$db" pg_isready -h 127.0.0.1 -U postgres -d postgres >/dev/null 2>&1; then ready=true; break; fi
+  sleep 2
+done
+test "$ready" = true
+printf "CREATE ROLE hani LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '%s';\nCREATE DATABASE hani_acceptance OWNER hani;\n" "$dbpass" |
+  podman exec -i "$db" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres >/dev/null
+unset dbpass adminpass
+podman build --tag "$image" "$work/source"
+podman run --rm --name "$init" --network "$net" --env-file "$work/app.env" --env-file "$work/accounts.env" \
+  -e HANI_ACCEPTANCE_CONFIRM=INITIALIZE_EMPTY_ACCEPTANCE_ONLY -e HANI_ACCEPTANCE_EXPANDED=1 \
+  "$image" node server-development/acceptance-init.cjs
+podman run -d --init --name "$app" --network "$net" \
+  --env-file "$work/app.env" --secret "$key,type=mount,uid=1000,gid=1000,mode=0400" \
+  -v "$work/tls.crt:/run/hani-tls/cert.pem:ro" --read-only --tmpfs /tmp:rw,size=64m \
+  --cap-drop=ALL --security-opt=no-new-privileges -p 127.0.0.1::8443 "$image" >/dev/null
+endpoint=$(podman port "$app" 8443/tcp)
+[[ "$endpoint" =~ ^127\.0\.0\.1:[0-9]+$ ]]
+probe_real(){ curl -fsS --max-time 4 --cacert "$work/tls.crt" "https://$endpoint/$1"; }
+wait_real(){
+  for i in $(seq 1 60); do
+    if probe_real readyz >/dev/null 2>&1; then return 0; fi
+    sleep 2
+  done
+  return 1
+}
+wait_real
+for e in healthz readyz hani-portal.html hani-attendance-ui.html hani-sequential-ui.html; do
+  probe_real "$e" >/dev/null
+done
+test "$(curl -sS --max-time 4 --cacert "$work/tls.crt" -o /dev/null -w '%{http_code}' "https://$endpoint/api/signing/me")" = 401
+echo HANI_REAL_APP_TLS_AND_AUTH_OK
+counts(){
+  test "$(podman exec "$db" psql -X -U postgres -d hani_acceptance -Atqc 'SELECT count(*) FROM hani_student_profiles')" = 13
+  test "$(podman exec "$db" psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM hani_sign_accounts WHERE role='teacher'")" = 4
+}
+counts
+podman restart "$db" >/dev/null
+for i in $(seq 1 60); do
+  if podman exec "$db" pg_isready -h 127.0.0.1 -U postgres -d postgres >/dev/null 2>&1; then break; fi
+  sleep 2
+done
+podman restart "$app" >/dev/null
+endpoint=$(podman port "$app" 8443/tcp)
+wait_real
+counts
+echo HANI_REAL_APP_RESTART_PERSISTENCE_OK
+cleanup_real
+trap - EXIT
+# Verify that probe-specific resources are absent; no persistent deployment is claimed.
+for c in "$app" "$db" "$init"; do
+  if podman container exists "$c"; then echo "Temporary container cleanup failed"; exit 6; fi
+done
+if podman volume exists "$vol" || podman network exists "$net" || podman secret inspect "$key" >/dev/null 2>&1; then
+  echo "Temporary resource cleanup failed"; exit 6
+fi
+test ! -e "$work"
+echo HANI_REAL_APP_TEMPORARY_PROBE_OK

@@ -25,7 +25,7 @@ jobs:
         run: |
           set -euo pipefail
           action=$(cat infra-check/admin-request.txt)
-          [[ "$action" =~ ^(status|boot|public|renew|reload|initial-setup|verify)$ ]]
+          [[ "$action" =~ ^(status|boot|public|renew|reload|initial-setup|verify|compare-address)$ ]]
           test -n "$DEPLOY_KEY" && test -n "$DEPLOY_HOST" && test -n "$KNOWN_HOSTS"
           d=$(mktemp -d)
           trap 'rm -rf "$d"' EXIT
@@ -74,5 +74,10 @@ jobs:
             boot|renew|reload) remote "stage-admin $action" ;;
             status) : ;;
             verify) verify ;;
+            compare-address)
+              ip=$(getent ahostsv4 "$DEPLOY_HOST" | awk '{print $1}' | sort -u)
+              fingerprint=$(printf %s "$ip" | sha256sum | cut -d' ' -f1)
+              if [[ "$fingerprint" == "5e10725e5411fd8ae07e03a2cc4ac91ea4cae90bebee4c722ff31648198c5ec1" ]]; then echo HANI_PREVIOUS_PUBLIC_ADDRESS_MATCHED; else echo HANI_PREVIOUS_PUBLIC_ADDRESS_DIFFERS; fi
+              ;;
           esac
           remote stage-status

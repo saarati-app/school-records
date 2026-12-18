@@ -25,7 +25,7 @@ jobs:
         run: |
           set -euo pipefail
           action=$(cat infra-check/admin-request.txt)
-          [[ "$action" =~ ^(status|boot|public|renew|reload|initial-setup)$ ]]
+          [[ "$action" =~ ^(status|boot|public|renew|reload|initial-setup|verify)$ ]]
           test -n "$DEPLOY_KEY" && test -n "$DEPLOY_HOST" && test -n "$KNOWN_HOSTS"
           d=$(mktemp -d)
           trap 'rm -rf "$d"' EXIT
@@ -45,11 +45,34 @@ jobs:
             curl -fsS --max-time 20 "https://$ip/hani-portal.html" >/dev/null
             echo HANI_PUBLIC_EXTERNAL_SMOKE_OK
           }
+          verify(){
+            ip=$(getent ahostsv4 "$DEPLOY_HOST" | awk '{print $1}' | sort -u)
+            python3 -c 'import ipaddress,sys; a=ipaddress.IPv4Address(sys.argv[1]); sys.exit(0 if a.is_global and not a.is_multicast and not a.is_reserved else 1)' "$ip"
+            echo "::add-mask::$ip"
+            test "$(curl -sS --connect-timeout 10 --max-time 20 -o /dev/null -w '%{http_code}' "http://$ip/")" = 308
+            for page in readyz hani-portal.html hani-attendance-ui.html hani-teacher-followup.html hani-parent-day.html hani-sequential-ui.html hani-messages.html hani-notification-inbox.html; do
+              curl -fsS --connect-timeout 10 --max-time 20 "https://$ip/$page" >/dev/null
+            done
+            for endpoint in me records notification-inbox 'attendance/parent-day?date=2026-12-18'; do
+              test "$(curl -sS --connect-timeout 10 --max-time 20 -o /dev/null -w '%{http_code}' "https://$ip/api/signing/$endpoint")" = 401
+            done
+            python3 - "$ip" <<'PY'
+          import socket,sys
+          for port in (5432,18443):
+              try:
+                  with socket.create_connection((sys.argv[1],port),timeout=5):
+                      raise SystemExit(f'Unexpected exposed port {port}')
+              except (TimeoutError,ConnectionRefusedError,OSError):
+                  print(f'Internal port {port}: not reachable from external runner')
+          PY
+            echo HANI_EXTERNAL_PORTAL_AND_PORT_CHECK_OK
+          }
           remote 'stage-admin status'
           case "$action" in
             initial-setup) remote 'stage-admin boot'; public ;;
             public) public ;;
             boot|renew|reload) remote "stage-admin $action" ;;
             status) : ;;
+            verify) verify ;;
           esac
           remote stage-status

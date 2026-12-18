@@ -19,7 +19,7 @@ done
 test "$ready" = true
 echo HANI_POSTGRES_QUERY_OK
 deploy(){
-  podman run -d --name "$web" -e VERSION="$1" -p 127.0.0.1::8080 docker.io/library/node:22-bookworm-slim node -e 'require("http").createServer((req,res)=>res.end(process.env.VERSION)).listen(8080,"0.0.0.0")' >/dev/null
+  podman run -d --init --name "$web" -e VERSION="$1" -p 127.0.0.1::8080 docker.io/library/node:22-bookworm-slim node -e 'const server=require("http").createServer((req,res)=>res.end(process.env.VERSION)).listen(8080,"0.0.0.0");process.on("SIGTERM",()=>server.close(()=>process.exit(0)))' >/dev/null
   local endpoint
   endpoint=$(podman port "$web" 8080/tcp)
   for i in $(seq 1 30); do
@@ -30,12 +30,16 @@ deploy(){
 }
 deploy version-A
 echo HANI_WEB_DEPLOY_OK
-podman rm -f "$web" >/dev/null
+podman stop --time 10 "$web" >/dev/null
+podman rm "$web" >/dev/null
 deploy version-B
 echo HANI_WEB_UPDATE_OK
-podman rm -f "$web" >/dev/null
+podman stop --time 10 "$web" >/dev/null
+podman rm "$web" >/dev/null
 deploy version-A
 echo HANI_WEB_ROLLBACK_OK
+podman stop --time 10 "$web" >/dev/null
+podman stop --time 15 "$pg" >/dev/null
 cleanup
 trap - EXIT
 echo HANI_AUTOMATIC_DEPLOY_PROBE_OK

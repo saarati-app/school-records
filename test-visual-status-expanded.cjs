@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path'),{chromium}=require('playwright');
 const pages=['hani-staff-ledger','hani-student-history','hani-student-statistics','hani-timetable','hani-account-admin','hani-archive'];
-const permitted=new Set([...pages.flatMap(p=>[p+'.html',p+'.js']),'hani-visual-status.js']);
+const permitted=new Set([...pages.flatMap(p=>[p+'.html',p+'.js']),'hani-visual-status.js','hani-portal.html','hani-portal.js','hani-qr.js']);
 const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slice(1);if(!permitted.has(name)){res.writeHead(404).end();return}res.setHeader('Content-Type',name.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8');res.end(fs.readFileSync(path.join(__dirname,name)))});
 async function waitKind(page,kind){await page.locator('.hani-visual-status[data-kind="'+kind+'"]').waitFor({state:'visible'})}
 (async()=>{
@@ -38,6 +38,25 @@ async function waitKind(page,kind){await page.locator('.hani-visual-status[data-
    else assert.equal(await page.locator('#status').textContent(),'تم إنشاء الحساب');
   }
   assert.equal(calls,2);await page.close();
+  // A guest opening Safari is not an error; preserve typing during background session checks.
+  const login=await browser.newPage();let signedIn=false,failLogin=true,releaseLogin;
+  await login.route('**/api/signing/**',async route=>{
+   const p=new URL(route.request().url()).pathname;
+   if(p.endsWith('/me'))return route.fulfill(signedIn?{json:{id:'test-teacher',role:'teacher'}}:{status:401,json:{error:'Unauthorized'}});
+   if(p.endsWith('/login')){await new Promise(resolve=>{releaseLogin=resolve});if(failLogin)return route.fulfill({status:401,json:{error:'Unauthorized'}});signedIn=true;return route.fulfill({json:{ok:true}})}
+   return route.fulfill({status:404,json:{}});
+  });
+  await login.goto(base+'/hani-portal.html');await waitKind(login,'info');
+  await login.locator('#account').fill('test-teacher');await login.locator('#password').fill('synthetic-pass');
+  await login.evaluate(()=>window.dispatchEvent(new Event('focus')));await login.waitForTimeout(250);
+  assert.equal(await login.locator('#password').inputValue(),'synthetic-pass');
+  for(const rejected of [true,false]){
+   failLogin=rejected;await login.locator('#password').fill('synthetic-pass');await login.locator('#enter').click();await waitKind(login,'pending');
+   for(let i=0;!releaseLogin&&i<50;i++)await new Promise(r=>setTimeout(r,20));assert(releaseLogin);releaseLogin();releaseLogin=null;
+   await waitKind(login,rejected?'error':'success');
+  }
+  assert.equal(await login.locator('#home').isVisible(),true);await login.close();
+  console.log('HANI_PORTAL_GUEST_LOGIN_FLOW_OK');
   console.log('HANI_EXPANDED_STATUS_OK 6 pages x 3 viewports; controller pending, rejected and acknowledged');
  }finally{await browser.close()}
 })().finally(()=>server.close()).catch(e=>{console.error(e);process.exitCode=1});

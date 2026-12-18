@@ -32,7 +32,7 @@ jobs:
           HANI_STAGING_CONFIRM: INITIALIZE_SYNTHETIC_MRFQY_ONLY
         run: |
           set -euo pipefail
-          old=d7e8f815572e398234158ede7c36281516b76dbc
+          old=19b615f4df4820443ba7c9554119c9e70029d6b4
           git worktree add --detach "$RUNNER_TEMP/hani-old" "$old"
           (cd "$RUNNER_TEMP/hani-old"; bash deploy/mrfqy-staging-first.sh "$old")
       - name: Verify persistent database and refusal to reinitialize

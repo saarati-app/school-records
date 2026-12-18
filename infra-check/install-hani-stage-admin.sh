@@ -256,6 +256,7 @@ public)
   write_config tls
   curl -fsS --connect-timeout 10 --max-time 20 --connect-to "$ip:443:127.0.0.1:443" "https://$ip/readyz" >/dev/null
   test "$(curl -sS --max-time 10 --connect-to "$ip:443:127.0.0.1:443" -o /dev/null -w '%{http_code}' "https://$ip/api/signing/me")" = 401
+  systemctl enable nginx
   # Renewal persists after the temporary sudo delegation expires.
   install -d -m 755 /etc/letsencrypt/renewal-hooks/deploy
   cat > /etc/letsencrypt/renewal-hooks/deploy/hani-mrfqy-stage <<'EOF'

@@ -1,0 +1,26 @@
+name: Hani visual notification isolated browser rehearsal
+on:
+  push:
+    branches: [hani-mrfqy-infra-check]
+    paths: ['infra-check/n03-visual-status-rehearsal.tgz.b64', '.github/workflows/hani-n03-visual-rehearsal.yml']
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify synthetic bundle and run visual status tests
+        run: |
+          set -euo pipefail
+          base64 -d infra-check/n03-visual-status-rehearsal.tgz.b64 > "$RUNNER_TEMP/n03.tgz"
+          echo "71aefa110f2899a3afc118dbfbd83143f57ca585e2de31c0e624fa3b833ae2e6  $RUNNER_TEMP/n03.tgz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/n03"
+          tar -xzf "$RUNNER_TEMP/n03.tgz" -C "$RUNNER_TEMP/n03"
+          cd "$RUNNER_TEMP/n03"
+          npm install --no-save playwright@1.62.1
+          npx playwright install --with-deps chromium
+          node test-visual-status.cjs

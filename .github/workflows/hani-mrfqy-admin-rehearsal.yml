@@ -1,0 +1,66 @@
+name: Mrfqy temporary administration rehearsal
+on:
+  push:
+    branches: [hani-mrfqy-infra-check]
+    paths: ['infra-check/install-hani-stage-admin.sh', '.github/workflows/hani-mrfqy-admin-rehearsal.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install and verify restricted sudo on disposable runner
+        run: |
+          set -euo pipefail
+          sudo useradd -m -s /bin/bash hani-ci
+          sudo install -m 0755 infra-check/hani-ci-stage-dispatch-v2.sh /usr/local/bin/hani-ci-probe
+          sudo install -m 0755 infra-check/hani-ci-stage-dispatch-v2.sh /usr/local/bin/hani-ci-probe.original
+          sudo bash infra-check/install-hani-stage-admin.sh | tee "$RUNNER_TEMP/admin.log"
+          grep -qx HANI_ADMIN_DELEGATION_READY "$RUNNER_TEMP/admin.log"
+          sudo -u hani-ci env SSH_ORIGINAL_COMMAND='stage-admin status' /usr/local/bin/hani-ci-probe | grep -qx HANI_ADMIN_ACTIVE
+          sudo -u hani-ci env SSH_ORIGINAL_COMMAND='stage-admin status' /usr/local/bin/hani-ci-probe | grep -qx HANI_ADMIN_ACTIVE
+          if sudo -u hani-ci sudo -n -- /bin/bash -c id; then echo "Unexpected permission success"; exit 1; fi
+          if sudo -u hani-ci env SSH_ORIGINAL_COMMAND='stage-admin status; id' /usr/local/bin/hani-ci-probe; then echo "Unexpected permission success"; exit 1; fi
+          if sudo -u hani-ci env SSH_ORIGINAL_COMMAND='stage-admin public 127.0.0.1' /usr/local/bin/hani-ci-probe; then echo "Unexpected permission success"; exit 1; fi
+          if sudo -u hani-ci sudo -n -- /usr/local/sbin/hani-stage-admin public 8.8.8.8 extra; then echo "Unexpected permission success"; exit 1; fi
+          sudo cp /etc/hani-stage-admin/expires /tmp/hani-expiry
+          echo 1000000000 | sudo tee /etc/hani-stage-admin/expires >/dev/null
+          if sudo -u hani-ci env SSH_ORIGINAL_COMMAND='stage-admin status' /usr/local/bin/hani-ci-probe; then echo "Unexpected permission success"; exit 1; fi
+          sudo mv /tmp/hani-expiry /etc/hani-stage-admin/expires
+          sudo -u hani-ci env SSH_ORIGINAL_COMMAND='stage-admin status' /usr/local/bin/hani-ci-probe | grep -qx HANI_ADMIN_ACTIVE
+          echo HANI_ADMIN_PERMISSION_CONTRACT_OK
+      - name: Validate generated nginx HTTP and HTTPS configurations with test-only certificates
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends nginx
+          sudo mkdir -p /etc/letsencrypt/live/hani-mrfqy-stage-ip /var/www/hani-mrfqy-acme
+          sudo openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=127.0.0.1 -addext 'subjectAltName=IP:127.0.0.1,DNS:localhost' -keyout /etc/letsencrypt/live/hani-mrfqy-stage-ip/privkey.pem -out /etc/letsencrypt/live/hani-mrfqy-stage-ip/fullchain.pem
+          sudo cp /etc/letsencrypt/live/hani-mrfqy-stage-ip/fullchain.pem /etc/hani-stage-admin/backend.crt
+          # Extract the exact config generator; do not invoke public issuance on the test runner.
+          sudo awk '/^write_config\(\)\{/{p=1} p{print} p&&/^\}/{exit}' /usr/local/libexec/hani-stage-admin-body > "$RUNNER_TEMP/config-gen.sh"
+          grep -qx 'write_config(){' "$RUNNER_TEMP/config-gen.sh"
+          cat >> "$RUNNER_TEMP/config-gen.sh" <<'EOF'
+          set -euo pipefail
+          ip=127.0.0.1
+          root=/etc/hani-stage-admin
+          certdir=/etc/letsencrypt/live/hani-mrfqy-stage-ip
+          conf=/etc/nginx/conf.d/hani-mrfqy-stage.conf
+          webroot=/var/www/hani-mrfqy-acme
+          write_config http
+          nginx -t
+          write_config tls
+          nginx -t
+          EOF
+          sudo bash "$RUNNER_TEMP/config-gen.sh"
+          echo HANI_NGINX_CONFIG_REHEARSAL_OK
+      - name: Verify revocation blocks administrative commands
+        run: |
+          set -euo pipefail
+          sudo rm /etc/sudoers.d/hani-stage-admin
+          if sudo -u hani-ci env SSH_ORIGINAL_COMMAND='stage-admin status' /usr/local/bin/hani-ci-probe; then echo "Unexpected permission success"; exit 1; fi
+          echo HANI_ADMIN_REVOCATION_OK

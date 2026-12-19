@@ -1,0 +1,31 @@
+name: Hani integrated notification checkpoint
+on:
+  push:
+    branches: [hani-v6-integrated-chatgpt-20261219]
+    paths:
+      - 'hani-notification-inbox.*'
+      - 'server-development/notification-inbox.cjs'
+      - 'tests/hani-notification-*.cjs'
+      - '.github/workflows/hani-notification-batch-check.yml'
+permissions:
+  contents: read
+jobs:
+  notification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Focused unit regression
+        run: node --test tests/hani-notification-delivery.test.cjs tests/hani-notification-lifecycle.test.cjs
+      - name: Install isolated WebKit harness
+        run: |
+          mkdir -p "$RUNNER_TEMP/hani-notification"
+          cd "$RUNNER_TEMP/hani-notification"
+          npm init -y
+          npm install --save-exact playwright@1.58.2
+          npx playwright install --with-deps webkit
+      - name: Browser lifecycle on synthetic HTTP
+        run: NODE_PATH="$RUNNER_TEMP/hani-notification/node_modules" HANI_BROWSER=webkit node --test tests/hani-notification-browser.cjs

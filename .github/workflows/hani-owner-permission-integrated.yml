@@ -1,7 +1,7 @@
 name: Hani owner and school permission boundaries integrated
 on:
   push:
-    branches: [hani-v6-owner-permissions-integrated-20261219, hani-v5-6-development]
+    branches: [hani-v6-owner-permissions-integrated-20261219, hani-v5-6-development, hani-v5-counter-stage-preview]
     paths:
       - server-development/project-owner*.cjs
       - server-development/account-admin.cjs

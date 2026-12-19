@@ -1,0 +1,57 @@
+name: Hani reviewed absence Excel download
+on:
+  push:
+    branches: [hani-reviewed-absence-export-preview, hani-v6-dot-integrated-acceptance, hani-v5-6-development]
+    paths:
+      - 'Dockerfile'
+      - 'drafts/staff-reconciliation/absence-*.cjs'
+      - 'drafts/staff-reconciliation/staff-evidence-http.cjs'
+      - 'drafts/staff-reconciliation/staff-evidence-store.cjs'
+      - '.github/workflows/hani-absence-export-check.yml'
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_draft
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hani_draft"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_DRAFT_DB: postgresql://postgres:synthetic_fixture@127.0.0.1:5432/hani_draft
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.51.1
+      - run: npx playwright install --with-deps webkit
+      - run: |
+          for schema in server-development/{schema,sessions,student-schema}.sql drafts/staff-reconciliation/{hodoor-schema,staff-evidence-schema}.sql; do
+            psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f "$schema"
+          done
+          node --test drafts/staff-reconciliation/absence-xlsx-ui.pg.test.cjs drafts/staff-reconciliation/staff-evidence-http.pg.test.cjs
+
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          docker build -t hani-absence-export-test:local .
+          docker run --rm --entrypoint node hani-absence-export-test:local -e "require('./drafts/staff-reconciliation/staff-evidence-http.cjs'); console.log('HANI_ABSENCE_EXPORT_IMAGE_OK')"
+          if [ "$GITHUB_REF_NAME" = hani-v6-dot-integrated-acceptance ]; then
+            docker run --rm --entrypoint node hani-absence-export-test:local -e "require('node:fs').accessSync('owner-project.html'); require('node:fs').accessSync('owner-project.js'); console.log('HANI_REPORT_AND_OWNER_PACKAGED_OK')"
+          fi

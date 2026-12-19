@@ -1,6 +1,7 @@
 'use strict';
 // Opt-in synthetic acceptance HTTP boundary. No automatic start/deploy wiring.
 const {openEvidence}=require('./staff-evidence-store.cjs'),{openWorkbookService}=require('./hodoor-workbook-service.cjs'),{fail}=require('./staff-evidence-contract.cjs');
+const {absenceReport}=require('./absence-report-xlsx.cjs');
 const MAX_BYTES=5*1024*1024,MAX_REQUEST=7200000;
 async function json(req){
  if(!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||''))fail(415,'JSON required');
@@ -26,6 +27,15 @@ function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly}={}){
   }
   let out;const item=p.match(/^\/evidence\/(evidence-[a-f0-9]{64})(?:\/(source|decision))?$/);
   if(method==='GET'&&p==='/summary')out=await evidence.summary(a,q.get('from'),q.get('to'));
+  else if(method==='GET'&&(p==='/absence-report.xlsx'||p==='/attendance-actions.xlsx')){
+   const combined=p==='/attendance-actions.xlsx',from=q.get('from'),to=q.get('to');
+   const report=combined?await evidence.activityWorkbook(a,from,to):await evidence.transferPreview(a,from,to);
+   const f=await absenceReport(report,combined);
+   const current=await auth.profile(a);if(current.role!=='manager'||current.id!==a.id)fail(403,'Manager only');
+   res.setHeader('Content-Type',f.mime);
+   res.setHeader('Content-Disposition','attachment; filename="'+f.name+'"');
+   res.setHeader('Content-Length',f.bytes.length);return res.end(f.bytes);
+  }
   else if(method==='GET'&&p==='/transfer-preview')out=await evidence.transferPreview(a,q.get('from'),q.get('to'));
   else if(method==='POST'&&p==='/transfer-commit'){if(!enableTransfer)fail(404,'Not found');out=await evidence.transfer(a,await json(req))}
   else if(method==='GET'&&p==='/evidence')out=await evidence.list(a,q.get('from'),q.get('to'));

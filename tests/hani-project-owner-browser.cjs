@@ -1,0 +1,60 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {webkit,devices}=require('playwright'),{serve}=require('../server-development/sequential-http.cjs');
+const {open}=require('../server-development/project-owner-dashboard.cjs');
+const NOW=Date.parse('2026-12-19T11:15:00Z'),T='2026-12-19T11:10:00Z',A='a'.repeat(40),B='b'.repeat(40),C='c'.repeat(40);
+const work={shared_branch:'hani-v5-6-development',last_verified:'2026-12-19',owner:'Dot',active_scope:'Attendance synthetic',verified_release:{sha:B,full:11,external:12,deployment:13,regression_passed:54,regression_failed:0,verified_at_utc:T},parallel_chatgpt_checkpoint:{branch:'hani-v6-integrated-chatgpt-20261219',commit:C,test_run:14,unit_passed:13,webkit_passed:2,failed:0}};
+const progress={as_of:'2026-12-19',historical_general_pct:84.1,counters:{principal:{done:6,total:25},corrections:{done:8,total:8},new_requests:{done:0,total:12},physical_device_acceptance:{done:0,total:36}}};
+test('owner-only WebKit dashboard at iPad/iPhone viewport uses real HTTP boundary, protects source and clears stale data',async()=>{
+ let active=true;
+ const pool={query:async()=>({rowCount:active?1:0})};
+ const auth={verify:async(token)=>{if(!token)throw Object.assign(Error('Unauthorized'),{status:401});return {id:token.startsWith('a')?'owner':'other'}}};
+ const dashboard=open({pool,env:{HANI_PROJECT_OWNER_ACCOUNT:'owner',HANI_PROJECT_OWNER_SCHOOL:'synthetic',HANI_PILOT_RELEASE_SHA:B,HANI_PILOT_DEPLOYED_AT:T},readiness:async()=>{},clock:()=>NOW,fetcher:async url=>{
+  const response=v=>new Response(JSON.stringify(v));
+  if(url.includes('/git/ref/heads/'))return response({object:{sha:url.endsWith('hani-v5-6-development')?A:C}});
+  if(url.endsWith('/WORK_STATUS.json'))return response(work);
+  if(url.endsWith('/PROGRESS.json'))return response(progress);
+  if(url.includes('/actions/runs/')){const id=Number(url.split('/').pop());return response({id,head_sha:id===14?C:B,status:'completed',conclusion:'success',updated_at:T})}
+  if(url.includes('/commits?'))return response([{sha:A,commit:{committer:{date:T}}}]);
+  if(url.includes('/compare/'))return response({files:[]});
+  if(url.includes('/commits/'))return response({sha:url.split('/').pop(),commit:{committer:{date:T}}});
+  throw Error('Unexpected source');
+ }});
+ const root=path.join(__dirname,'..'),assets={};
+ for(const n of ['owner-project.html','owner-project.js','hani-portal.html','hani-portal.js'])assets[n.startsWith('owner')?'/api/signing/'+n:'/'+n]={type:n.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(root,n))};
+ for(const n of ['hani-qr.js','hani-visual-status.js'])assets['/'+n]={type:'text/javascript; charset=utf-8',body:Buffer.from('')};
+ // Actual authentication HTTP route for /me, account already verified by fake authenticated session.
+ auth.profile=async actor=>({id:actor.id,role:'manager'});
+ const srv=serve({},auth,assets,{ownerDashboard:dashboard,allowInsecureDevelopment:true});
+ await new Promise(r=>srv.listen(0,'127.0.0.1',r));
+ let browser;
+ try{
+  browser=await webkit.launch();
+  const base='http://127.0.0.1:'+srv.address().port;
+  for(const name of ['iPad Mini','iPhone 13']){
+   const {defaultBrowserType,...viewport}=devices[name];const context=await browser.newContext(viewport);
+   try{
+    await context.addCookies([{name:'hani_session',value:'a'.repeat(64),domain:'127.0.0.1',path:'/api/signing',httpOnly:true,sameSite:'Strict'}]);
+    const page=await context.newPage();
+    await page.goto(base+'/hani-portal.html');
+    const ownerLink=page.locator('a[href="/api/signing/owner-project.html"]');
+    await ownerLink.waitFor({state:'visible'});await ownerLink.click();
+    await page.waitForFunction(()=>document.querySelector('#dashboard')?.hidden===false);
+    const content=await page.locator('#dashboard').textContent();
+    assert.match(content,/ChatGPT وDot/);assert.match(content,/جاهز حسب الفحص الحالي/);assert.match(content,/حالة تشغيل الجهة نفسها: غير مؤكدة/);
+    assert.match(content,/اكتمال البرمجة/);assert.match(content,/غير موثق/);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await context.setOffline(true);await page.waitForFunction(()=>document.querySelector('#dashboard')?.hidden===true);
+    await context.setOffline(false);await page.waitForFunction(()=>document.querySelector('#dashboard')?.hidden===false);
+    active=false;await page.locator('#refresh').click();await page.waitForFunction(()=>document.querySelector('#dashboard')?.hidden===true&&document.querySelector('#state')?.textContent.includes('غير مخول'));
+    active=true;
+   }finally{await context.close()}
+  }
+  const other=await browser.newContext();try{
+   await other.addCookies([{name:'hani_session',value:'b'.repeat(64),domain:'127.0.0.1',path:'/api/signing',httpOnly:true}]);
+   const p=await other.newPage();const blocked=await p.goto(base+'/api/signing/owner-project.html');assert.equal(blocked.status(),403);
+   await p.goto(base+'/hani-portal.html');await p.waitForFunction(()=>document.querySelector('#home')?.hidden===false);
+   assert.equal(await p.locator('a[href="/api/signing/owner-project.html"]').count(),0);
+  }finally{await other.close()}
+ }finally{await browser?.close();await new Promise(r=>srv.close(r))}
+});

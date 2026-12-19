@@ -97,13 +97,15 @@ test('two device sessions notice a newer V5 snapshot without replacing a local d
   await aPanel.getByRole('button',{name:'إغلاق السجل المركزي'}).click();
   const attendance=a.locator('#app button[data-go="attendance"]').first();
   await attendance.click();
+  // Seed a deliberately different local roster ID; never import school data.
+  await a.evaluate(()=>db.staff.push({id:'local-synthetic-teacher',name:'معلم اصطناعي للمعاينة'}));
   const openNativeAbsence=a.locator('#operations4991 button').filter({hasText:'تسجيل غياب معلم'}).first();
   await openNativeAbsence.click();
   const entry=a.locator('#app #editor'),start=entry.getByRole('button',{name:'متابعة التسجيل المركزي (تجريبي)'});
   const nativeDay=await entry.locator('[name="date"]').inputValue();
   assert.match(nativeDay,/^\d{4}-\d{2}-\d{2}$/);
   const oldEventCount=await a.evaluate(()=>db.events.length);
-  const localTeachers=entry.locator('[name=batch44]');
+  const localTeachers=entry.locator('[name=batch44][value=local-synthetic-teacher]');
   await localTeachers.first().waitFor();
   await start.click();
   await entry.getByRole('status').filter({hasText:'لم يُرسل شيء'}).waitFor();

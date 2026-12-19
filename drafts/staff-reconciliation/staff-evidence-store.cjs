@@ -43,13 +43,13 @@ function openEvidence(pool,{enableTransfer=false}={}){
     if(signed.length>5000)fail(400,'Narrow the attendance report period');
     for(const {state} of signed){
      const p=state.paperAttendance,verify=require('../../server-development/sequential-policy.cjs').verify;
-     if(p?.schema===1&&p.arrival&&p.departure&&verify(state))projected.paper.push({id:state.id,source:state.id,teacher:p.teacher,day:p.date,state:'approved'});
+     if(p?.schema===1&&p.arrival&&p.departure&&verify(state))projected.paper.push({id:state.id,source:state.id,teacher:p.teacher,day:p.date,state:'approved',arrival:p.arrival,departure:p.departure});
     }
    }
    const rows=roster.length?reconcile({teachers:roster,from,to,hodoor:h,...projected}).map(r=>({...r,...dateFields(r.day)})):[];
    const totals={days:rows.length,needsReview:rows.filter(r=>r.needsReview).length,unresolvedAbsence:rows.filter(r=>r.status==='unresolved-absence').length,conflicts:rows.filter(r=>r.status==='review').length,unrecorded:rows.filter(r=>r.status==='unrecorded').length,countedAbsence:rows.filter(r=>r.countAbsence).length,pendingEvidence:e.filter(r=>r.state==='draft').length};
    // Reviewed sources do not establish full attendance coverage or authorise automatic ledger writes.
-   return {from,to,source:'hodoor-and-reviewed-evidence',complete:false,rows,totals,evidence:e};
+   return {from,to,source:'hodoor-and-reviewed-evidence',complete:false,rows,totals,evidence:e,paperClocks:projected.paper};
  }
  // Checking a copy of a pending Fares request does not approve it.
  function pendingFor(evidence,row){
@@ -106,7 +106,7 @@ function openEvidence(pool,{enableTransfer=false}={}){
    try{days(from,to)}catch{fail(400,'Invalid date range')}
    const rows=(await c.query('SELECT '+fields+' FROM hani_staff_evidence WHERE school=$1 AND from_day<=$3 AND to_day>=$2 ORDER BY from_day,id LIMIT 5001',[a.school,from,to])).rows;if(rows.length>5000)fail(400,'Evidence list range too large');return rows;
   })},
-  summary(session,from,to){return tx(session,async(c,a)=>{const {evidence,...report}=await reportTx(c,a,from,to);return report})},
+  summary(session,from,to){return tx(session,async(c,a)=>{const {evidence,paperClocks,...report}=await reportTx(c,a,from,to);return report})},
   transferPreview(session,from,to){return tx(session,(c,a)=>transferPreviewTx(c,a,from,to))},
   activityWorkbook(session,from,to){return tx(session,async(c,a)=>{
    const report=await reportTx(c,a,from,to);
@@ -124,7 +124,25 @@ function openEvidence(pool,{enableTransfer=false}={}){
    const calendars=[...official.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([day,scope])=>({day,scope,...dateFields(day)}));
    const rosterByDay=new Map();
    for(const row of report.rows)rosterByDay.set(row.day,(rosterByDay.get(row.day)??0)+1);
-   return {...absence,assignments,calendars,rosterByDay};
+   // A reviewed paper timestamp is reported only when all reviewed sources
+   // for the teacher/day agree. Never infer an arrival from an absent mark.
+   const clocks=new Map();
+   for(const x of report.paperClocks){
+    const key=JSON.stringify([x.teacher,x.day]);
+    if(!clocks.has(key))clocks.set(key,new Set());
+    clocks.get(key).add(x.arrival);
+   }
+   const arrivals=[];
+   for(const row of report.rows){
+    if(row.status!=='paper-attendance'||row.excluded||row.needsReview||pendingFor(report.evidence,row).length)continue;
+    const values=clocks.get(JSON.stringify([row.teacher,row.day]));
+    if(values?.size!==1)continue;
+    const arrival=values.values().next().value;
+    if(typeof arrival==='string'&&/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(arrival)&&arrival>='08:30'&&arrival<='09:30'){
+     arrivals.push({teacher:row.teacher,day:row.day,hijri:row.hijri,arrival});
+    }
+   }
+   return {...absence,assignments,calendars,rosterByDay,arrivals};
   })},
 
   transfer(session,b){return tx(session,async(c,a)=>{

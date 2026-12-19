@@ -40,7 +40,7 @@ jobs:
           for schema in server-development/{schema,sessions,student-schema}.sql drafts/staff-reconciliation/{hodoor-schema,staff-evidence-schema}.sql; do
             psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f "$schema"
           done
-          node --test drafts/staff-reconciliation/absence-xlsx-ui.pg.test.cjs drafts/staff-reconciliation/staff-evidence-http.pg.test.cjs
+          node --test drafts/staff-reconciliation/absence-xlsx-ui.pg.test.cjs drafts/staff-reconciliation/staff-evidence-http.pg.test.cjs drafts/staff-reconciliation/staff-evidence.pg.test.cjs
 
   image:
     runs-on: ubuntu-24.04

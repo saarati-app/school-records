@@ -51,6 +51,8 @@ async function absenceReport(preview,combined=false){
    const size=preview.rosterByDay.get(day);
    if(size>=2&&size===x.teachers.size)collective.addRow([day,x.hijri,size,x.registered,size-x.registered]);
   }
+  const arrivals=sheet(book,'دخول 08-30 إلى 09-30',[29,19,19,17],['حساب المعلم','الميلادي','الهجري','وقت الدخول']);
+  for(const x of preview.arrivals)arrivals.addRow([label(x.teacher),x.day,x.hijri,x.arrival]);
   const calendar=sheet(book,'الإجازات الرسمية',[19,19,19,25],['اليوم','الميلادي','الهجري','نطاق التقويم']);
   for(const x of preview.calendars)calendar.addRow([x.weekday,x.day,x.hijri,x.scope==='all'?'المعلمون والطلاب':'المعلمون']);
  }
@@ -59,7 +61,7 @@ async function absenceReport(preview,combined=false){
   ['بداية الفترة (ميلادي)',preview.from],['نهاية الفترة (ميلادي)',preview.to],
   ['عدد أيام الغياب المدرجة',picked.length],
   ['نطاق التقرير','الغياب المؤكد بالمراجعة فقط؛ لا يتضمن الحالات المعلقة أو التعارضات أو المستثنيات. تُستبدل أسماء الحسابات الشبيهة بأرقام الهوية برموز داخل الملف.'],
-  ...(combined?[['الفصل بين الأوراق','الإجازات والمهام لا تدخل في عدد الغياب، والإجازة الرسمية على مستوى التقويم لا تُكرر لكل معلم.'],['شرط الغياب الجماعي','تُدرج الأيام التي ثبت فيها غياب كل معلم في القائمة النشطة؛ لا يُحتسب اليوم إذا كانت بيانات أحدهم معلقة أو غير متوفرة. ليست قائمة حضور تاريخية.']]:[]),
+  ...(combined?[['الفصل بين الأوراق','الإجازات والمهام لا تدخل في عدد الغياب، والإجازة الرسمية على مستوى التقويم لا تُكرر لكل معلم.'],['شرط الغياب الجماعي','تُدرج الأيام التي ثبت فيها غياب كل معلم في القائمة النشطة؛ لا يُحتسب اليوم إذا كانت بيانات أحدهم معلقة أو غير متوفرة. ليست قائمة حضور تاريخية.'],['نافذة الدخول','08:30–09:30 شاملًا للحدين؛ وقت دخول موثق من الأوراق المراجعة فقط، دون المتعارض أو المعلق.']]:[]),
   ['حدود الاستخدام','معاينة غير مكتملة؛ عدم وجود صف لا يعني حضورًا مؤكدًا. لا يتم ترحيل أو اعتماد أي سجل من هذا التقرير.']
  ])meta.addRow(row);
  return {bytes:Buffer.from(await book.xlsx.writeBuffer()),name:(combined?'attendance-actions-':'absence-only-')+preview.from+'-to-'+preview.to+'.xlsx',mime:MIME};

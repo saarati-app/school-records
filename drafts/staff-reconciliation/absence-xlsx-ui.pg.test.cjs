@@ -21,7 +21,7 @@ test('iPad WebKit downloads a manager-only XLSX of confirmed absence days withou
   const evidence=openEvidence(pool);
   async function add(input,review){
    const ev=await evidence.create({id:manager},input,png);
-   if(review)await evidence.decide({id:manager},ev.id,{action:'review',revision:ev.revision,reviewedDigest:ev.fileDigest,confirmed:true,reason:'Synthetic fixture'});
+   if(review)await evidence.decide({id:manager},ev.id,{action:'review',revision:ev.revision,reviewedDigest:ev.fileDigest,confirmed:true,checkedPaperSignatures:true,reason:'Synthetic fixture'});
   }
   await add({type:'manual',teacher,kind:'absence',from:'2026-12-13',to:'2026-12-18'},true);
   await add({type:'manual',teacher:colleague,kind:'absence',from:'2026-12-13',to:'2026-12-14'},true);
@@ -34,6 +34,12 @@ test('iPad WebKit downloads a manager-only XLSX of confirmed absence days withou
   await add({type:'calendar',kind:'official',scope:'all',from:'2026-12-22',to:'2026-12-22'},true);
   await add({type:'calendar',kind:'official',scope:'students',from:'2026-12-23',to:'2026-12-23'},true);
   await add({type:'fares',teacher,kind:'annual',externalState:'pending',from:'2026-12-24',to:'2026-12-24'},true);
+  await add({type:'paper',teacher:colleague,day:'2026-12-20',arrival:'08:30',departure:'11:00'},true);
+  await add({type:'paper',teacher:colleague,day:'2026-12-21',arrival:'08:29',departure:'11:00'},true);
+  await add({type:'paper',teacher:colleague,day:'2026-12-22',arrival:'08:35',departure:'11:00'},true);
+  await add({type:'paper',teacher:colleague,day:'2026-12-23',arrival:'09:30',departure:'11:00'},true);
+  await add({type:'paper',teacher:colleague,day:'2026-12-24',arrival:'09:05',departure:'11:00'},true);
+  await add({type:'paper',teacher:colleague,day:'2026-12-24',arrival:'09:10',departure:'11:00'},true);
   await pool.query("INSERT INTO hani_staff_ledger(school,event_key,teacher,kind,from_day,to_day,note,created_by) VALUES($1,'synthetic-export-already',$2,'absence','2026-12-15','2026-12-15','fixture',$3)",[school,teacher,manager]);
   const assets={};for(const ext of ['html','js']){
    const f='staff-reconciliation.'+ext;assets['/'+f]={type:ext==='html'?'text/html; charset=utf-8':'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(__dirname,f))};
@@ -73,6 +79,10 @@ test('iPad WebKit downloads a manager-only XLSX of confirmed absence days withou
   assert.equal(calendarSheet.rowCount,2);
   assert.equal(calendarSheet.getCell('B2').value,'2026-12-22');
   assert.equal(calendarSheet.getCell('D2').value,'المعلمون والطلاب');
+  const arrivals=two.getWorksheet('دخول 08-30 إلى 09-30');
+  assert.equal(arrivals.rowCount,3);
+  assert.deepEqual(arrivals.getRows(2,2).map(r=>[r.getCell(2).value,r.getCell(4).value]),[['2026-12-20','08:30'],['2026-12-23','09:30']]);
+
   for(const id of [teacher,other]){
    const res=await fetch(api,{headers:{Authorization:'Bearer '+await auth.issue(id)}});
    if(id===teacher){assert.equal(res.status,403);assert.equal((await fetch(api.replace('absence-report','attendance-actions'),{headers:{Authorization:'Bearer '+await auth.issue(id)}})).status,403);}else{

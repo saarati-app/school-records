@@ -13,3 +13,8 @@
 
 ## آخر حالة فعلية (2026-12-19، 14:13 بتوقيت الرياض)
 صدر عن خادم مرفقي HANI_STAGE_READY للنسخة [228b0be](https://github.com/saarati-app/school-records/commit/228b0be27d658443b5d7575f354a2573471db61c) ضمن [50480215886](https://github.com/saarati-app/school-records/actions/runs/50480215886)، وأعاد [الفحص الخارجي 50480343444](https://github.com/saarati-app/school-records/actions/runs/50480343444) تأكيد SHA والجاهزية وHTTPS ومنع الوصول غير المصرح والمنافذ الداخلية. هذه أحدث نسخة منشورة مؤكدة وتتجاوز b8ba246 المذكورة تاريخيًا. بيئة اصطناعية فقط. عمل ChatGPT المعزول [064f307](https://github.com/saarati-app/school-records/commit/064f307ce2f5dfaf300cf2b7fb8ec4eb947f96ca) ناجح 15/15 ولم يدمج أو ينشر. لا تغيير للعدادات أو اعتماد أجهزة فعلية.
+
+## نُشرت الحزمة في تجريبي مرفقي
+- الإصدار `590c68778763e464fb76695de9a02142f7c7bc70`: [النشر والنسخ والاستعادة](https://github.com/saarati-app/school-records/actions/runs/50482196733) و[التحقق الخارجي HTTPS](https://github.com/saarati-app/school-records/actions/runs/50482314959) عند 14:34 بتوقيت الرياض. مرحلة تجريبية، لا إطلاق رسمي.
+- [WebKit/PostgreSQL 36/36](https://github.com/saarati-app/school-records/actions/runs/50481792446) و[الإشعارات 13 وحدة + 2 WebKit](https://github.com/saarati-app/school-records/actions/runs/50481792468). [الفحص العام](https://github.com/saarati-app/school-records/actions/runs/50481792458)، [الواجهة الموسعة](https://github.com/saarati-app/school-records/actions/runs/50481792440)، [البروفة](https://github.com/saarati-app/school-records/actions/runs/50481792439) نجحت.
+- الشهادة التجريبية بتوقيع المدير وPDF A4 وأرشيف مطابق؛ الإشعارات داخلية محدودة بحسب الدور والجلسة. القبول المادي وWeb Push خارج الإثبات. حُفظ Excel الخاص v9 دون إعادة حساب العدادات.

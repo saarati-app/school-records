@@ -18,3 +18,5 @@
 المستودع [school-records](https://github.com/saarati-app/school-records)، فرع التطوير `hani-v5-6-development`. لا تعديل على V5؛ V6 هو البيئة التجريبية. الوثائق الفنية السابقة محفوظة في [server-development](../../server-development)، خصوصًا [القبول](../../server-development/ACCEPTANCE-AR.md)، [التشغيل](../../server-development/OPERATIONS-AR.md)، [الاستعادة](../../server-development/RECOVERY-AR.md)، [الدمج](../../server-development/MAJOR-CONSOLIDATED-AR.md) و[الصلاحيات والإشعارات](../../server-development/PERMISSIONS-NOTIFICATIONS-AR.md). لا تُستبدل هذه المستندات.
 
 المصنف الخاص School-Records-Master-2026-12-19-Verified.xlsx، النسخة 7، هو أصل المتطلبات التفصيلية. نسخة نصية من جميع أوراقه مرفقة هنا بعد الحجب؛ لا تنشر بيانات حساسة. أي نقص في المحادثات غير المسترجعة أو دلائل لم تُفتح يُعلّم صراحة وليس دليل قبول.
+
+مرجع إضافي من Dot: [RELEASE_CHECKPOINT.json](RELEASE_CHECKPOINT.json). آخر نشر مثبت وفحص خارجي موثق في [PROJECT_STATUS.md](PROJECT_STATUS.md) و[WORK_STATUS.json](WORK_STATUS.json).

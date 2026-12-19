@@ -17,3 +17,5 @@
 
 ### نقطة الاستئناف البرمجية المحفوظة
 [3b0e444](https://github.com/saarati-app/school-records/commit/3b0e444611c5d33f9a79cdb2e2b4c9631ba23693)، اختبارات مركزة 8/8. أتمم ربط باقي وحدات الإشعار والبوابات والمزامنة والأرشفة والتوقيع والمصالحة والخصوصية في الحزمة؛ افحص تحديثات Dot وأعد الأساس إذا لزم دون force أو استبدال. لا تنشر هذا الجزء وحده. راجع [وثيقة نقطة العمل](https://github.com/saarati-app/school-records/blob/hani-v6-integrated-chatgpt-20261219/docs/project/BATCH_NOTIFICATION_CHECKPOINT.md).
+
+آخر نقطة استئناف معزولة: [064f307](https://github.com/saarati-app/school-records/commit/064f307ce2f5dfaf300cf2b7fb8ec4eb947f96ca)، [15/15](https://github.com/saarati-app/school-records/actions/runs/50480216212). قارنها بأحدث HEAD بعد نشر 228b0be؛ عند وقت المقارنة لا ملفات برمجية متداخلة مع Dot. استكمل بقية الحزمة بدل نشر هذا الجزء وحده. لا تتجاوز ملكية Dot أو شروط النشر.

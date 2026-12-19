@@ -4,10 +4,10 @@
   "status": "in-progress",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "b8ba2461092ebcdb5375afa9d06afa22e20b7533",
-  "staging_deployed_sha": "b8ba2461092ebcdb5375afa9d06afa22e20b7533",
-  "infra_ref": "063a28304097406f9efb234fc9b8842fc4d01a20",
-  "deployment_run": 50476640040,
-  "external_acceptance_run": 50476774501,
+  "staging_deployed_sha": "228b0be27d658443b5d7575f354a2573471db61c",
+  "infra_ref": "b344c0099c2c0e78f80262d193241cf226a6195b",
+  "deployment_run": 50480215886,
+  "external_acceptance_run": 50480343444,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "Attendance offline queue conflict isolation and session handover. Do not change the same attendance UI/test files concurrently; unrelated work must be on an independent branch.",
   "next": "Run and review exact-commit PostgreSQL/WebKit and staging gates, then verify guarded synthetic deployment externally. Documentation-only predecessor does not change the published SHA.",
@@ -22,21 +22,40 @@
     "owner": "ChatGPT",
     "status": "tested-awaiting-integrated-batch",
     "branch": "hani-v6-integrated-chatgpt-20261219",
-    "commit": "3b0e444611c5d33f9a79cdb2e2b4c9631ba23693",
+    "commit": "064f307ce2f5dfaf300cf2b7fb8ec4eb947f96ca",
     "base": "d0dbb447e970eb039371b5cdb524639308b50e55",
-    "test_run": 50479249905,
-    "unit_passed": 7,
-    "webkit_passed": 1,
+    "test_run": 50480216212,
+    "unit_passed": 13,
+    "webkit_passed": 2,
     "failed": 0,
     "deployed": false,
-    "scope": "Internal notification lifecycle, reconnect, session validation and masking identifier-shaped values in notifications. Partial N01/N03/N11.",
-    "next": "Compare with current Dot head; continue remaining integrated scope independently; no partial deployment."
+    "scope": "Internal notification lifecycle privacy plus authenticated count-only portal summary and reconnect/session isolation; partial N01/N03/N11",
+    "next": "Compare current Dot code and continue integrating remaining requirements; no partial deployment.",
+    "previous_commit": "3b0e444611c5d33f9a79cdb2e2b4c9631ba23693"
   },
   "documentation_ci": {
     "run": 50478915690,
     "passed": 53,
     "failed": 1,
     "failure": "teacher-followup-ui 30s timeout",
-    "newer_dot_regression": 50479337592
+    "newer_dot_regression": 50479337592,
+    "newer_dot_regression_result": {
+      "commit": "54da29acd5b6c3b81b97e9ebcf7353905f27c90b",
+      "run": 50479337592,
+      "passed": 54,
+      "failed": 0,
+      "previous_timeout_test": "passed in 1.4s"
+    }
+  },
+  "previous_staging_deployed_sha": "b8ba2461092ebcdb5375afa9d06afa22e20b7533",
+  "verified_release": {
+    "sha": "228b0be27d658443b5d7575f354a2573471db61c",
+    "full": 50479822239,
+    "rehearsal": 50479822183,
+    "expanded_ui": 50479822150,
+    "deployment": 50480215886,
+    "external": 50480343444,
+    "verified_at_utc": "2026-12-19T11:13:02Z",
+    "scope": "synthetic staging only, no official or real device acceptance"
   }
 }

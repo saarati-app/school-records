@@ -41,7 +41,7 @@ test('WebKit XLSX import: explicit mapping, preview no writes, stale confirmatio
   assert.equal(await n('hani_hodoor_observations'),1);assert.equal(await n('hani_staff_ledger'),0);assert.match(await page.locator('#rows').innerText(),/غياب غير معالج/);{const layout=await page.evaluate(()=>({width:window.innerWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('main *')].filter(x=>x.getBoundingClientRect().right>window.innerWidth+2||x.getBoundingClientRect().left< -2).slice(0,8).map(x=>[x.tagName,x.id,Math.round(x.getBoundingClientRect().width)])}));assert(layout.scroll<=layout.width+2,JSON.stringify(layout))}await page.locator('#transferPreview').click();await page.locator('#transferBox').waitFor();assert.match(await page.locator('#transferRows').innerText(),/غير معالج/);assert.equal(await n('hani_staff_ledger'),0);await page.locator('#hodoorFile').setInputFiles(file);assert.equal(await page.locator('#hodoorPreviewBox').isVisible(),false);await context.close();
  }finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
 });
-test('WebKit reviewed transfer: explicit confirmation, stale revocation, one canonical absence and accountability draft',async()=>{
+test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonical waiting, scoped notification, signatures, approval and archive',async()=>{
  const pool=new Pool({connectionString:process.env.HANI_DRAFT_DB});let browser,server;
  try{
   const manager='transfer-ui-m',teacher='transfer-ui-t',cover='transfer-ui-cover',student='transfer-ui-student',school='transfer-ui';const actor={id:manager},day1='2026-12-13',day2='2026-12-14';
@@ -55,15 +55,27 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, one can
    const draft=await evidence.create(actor,{type:'manual',teacher,from:day,to:day,kind:'absence'},image);
    reviewed.push(await evidence.decide(actor,draft.id,{action:'review',revision:draft.revision,reviewedDigest:draft.fileDigest,confirmed:true,reason:'Synthetic evidence'}));
   }
-  const auth=sessions(pool),assets={};for(const f of ['staff-reconciliation.html','staff-reconciliation.js'])assets['/'+f]={type:f.endsWith('.html')?'text/html; charset=utf-8':'application/javascript; charset=utf-8',body:fs.readFileSync(path.join(__dirname,f))};
+  const root=path.resolve(__dirname,'../..'),assets={},auth=sessions(pool);
+  for(const f of ['staff-reconciliation.html','staff-reconciliation.js','hani-portal.html','hani-portal.js','hani-qr.js','hani-visual-status.js','hani-sequential-ui.html','hani-sequential-ui.js','hani-notification-inbox.html','hani-notification-inbox.js','hani-archive.html','hani-archive.js','ink496.js']){
+   assets['/'+f]={type:f.endsWith('.html')?'text/html; charset=utf-8':'application/javascript; charset=utf-8',body:fs.readFileSync(path.join(f.startsWith('staff-reconciliation.')?__dirname:root,f))};
+  }
   const ledger=require('../../server-development/staff-ledger.cjs').open(pool);
-  server=serve({},auth,assets,{allowInsecureDevelopment:true,staffReconciliation:openHttp(pool,{enableTransfer:true}),staffLedger:ledger});
+  assets['/hani-reconciliation-runtime.json']={type:'application/json; charset=utf-8',body:Buffer.from('{"enabled":true}')};
+  const signing=require('../../server-development/sequential-store.cjs').open(pool);
+  server=serve(signing,auth,assets,{allowInsecureDevelopment:true,staffReconciliation:openHttp(pool,{enableTransfer:true}),staffLedger:ledger,notificationInbox:require('../../server-development/notification-inbox.cjs').open(pool)});
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
   const url='http://127.0.0.1:'+server.address().port;
   browser=await webkit.launch({headless:true});
-  const context=await browser.newContext({viewport:{width:820,height:1180},hasTouch:true});
-  await context.addCookies([{name:'hani_session',value:await auth.issue(manager),url,httpOnly:true,sameSite:'Strict'}]);
-  const page=await context.newPage();await page.goto(url+'/staff-reconciliation.html');await page.locator('#panel').waitFor();
+  const enter=async(id,viewport)=>{
+   const password=require('node:crypto').randomBytes(18).toString('hex');
+   await auth.provision(id,password);
+   const ctx=await browser.newContext({viewport,hasTouch:true,acceptDownloads:true});
+   const p=await ctx.newPage();await p.goto(url+'/hani-portal.html');
+   await p.locator('#account').fill(id);await p.locator('#password').fill(password);await p.locator('#enter').click();
+   await p.locator('#home').waitFor();return p;
+  };
+  const page=await enter(manager,{width:820,height:1180});
+  await page.locator('a[href="/staff-reconciliation.html"]').click();await page.locator('#panel').waitFor();
   await page.waitForFunction(()=>document.getElementById('status').textContent==='تم عرض التقرير');
   await page.locator('#reportCalendar').selectOption('gregorian');await page.locator('#reportFrom').fill(day1);await page.locator('#reportTo').fill(day2);
   const preview=async()=>{await page.locator('#transferPreview').click();await page.locator('#transferBox').waitFor()};
@@ -83,7 +95,49 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, one can
   const result=await ledger.list(actor,teacher,day1,day2);assert.equal(result.events.length,1);assert.equal(result.events[0].from,day2);assert.equal(result.events[0].draft.approved,false);assert.deepEqual(result.waiting.map(x=>[x.date,x.period,x.original,x.cover]),[[day2,1,teacher,cover]]);
   assert.ok(result.events[0].note.includes(reviewed[1].id+'@'+reviewed[1].revision));
   await assert.rejects(evidence.transfer(actor,{from:day1,to:day2,confirmed:true,items:[candidate]}),x=>x.status===409);
-  await preview();assert.equal(await pick(day2).count(),0);assert.equal((await ledger.list(actor,teacher,day1,day2)).events.length,1);
-  await context.close();
+  const id=result.events[0].draft.id,recordHref='/hani-sequential-ui.html?portal=1&record='+encodeURIComponent(id);
+  const teacherPage=await enter(teacher,{width:390,height:844}),otherPage=await enter(cover,{width:390,height:844});
+  for(const p of [teacherPage,otherPage]){
+   await p.locator('a[href="/hani-notification-inbox.html"]').click();
+   await p.waitForFunction(()=>document.getElementById('status').textContent==='لا توجد إشعارات');
+   assert.equal(await p.locator('#items a').count(),0);
+  }
+  const openDraft=page.locator('#transferDocuments a');assert.equal(await openDraft.getAttribute('href'),recordHref);
+  await openDraft.click();
+  const waitText=(p,selector,value)=>p.waitForFunction(({selector,value})=>document.querySelector(selector).textContent===value,{selector,value});
+  await waitText(page,'#state','بانتظار المدير');
+  assert.equal(await page.locator('#approve').isVisible(),false);
+  assert.match(await page.locator('#body').innerText(),new RegExp(day2));
+  const sign=async p=>{
+   const pad=p.locator('#pad');await pad.waitFor();await pad.scrollIntoViewIfNeeded();const b=await pad.boundingBox();assert.ok(b);
+   await p.mouse.move(b.x+b.width*.2,b.y+b.height*.3);await p.mouse.down();await p.mouse.move(b.x+b.width*.6,b.y+b.height*.6,{steps:9});await p.mouse.up();
+   await p.locator('#sign').click();await waitText(p,'#status','تم حفظ التوقيع في الخادم');
+  };
+  await sign(page);await waitText(page,'#state','بانتظار المعلم');
+  await teacherPage.locator('#refresh').click();
+  const teacherRequest=teacherPage.locator('#items a[href="'+recordHref+'"]');
+  await teacherRequest.waitFor();assert.match(await teacherRequest.locator('..').innerText(),/ينتظر توقيعك/);
+  await otherPage.locator('#refresh').click();await waitText(otherPage,'#status','لا توجد إشعارات');
+  assert.equal(await otherPage.locator('#items a').count(),0);
+  await teacherRequest.click();await waitText(teacherPage,'#state','بانتظار المعلم');
+  assert.equal(await teacherPage.locator('#approve').isVisible(),false);
+  await sign(teacherPage);
+  await page.locator('#refresh').click();await waitText(page,'#state','بانتظار الاعتماد النهائي');
+  await page.locator('#approve').click();await waitText(page,'#state','معتمد ومقفل');
+  await waitText(page,'#status','تم الاعتماد النهائي');
+  assert.equal(await page.locator('#sign-area').isVisible(),false);assert.equal(await page.locator('#saved-ink svg').count(),2);
+  assert.match(await page.locator('#export-pdf').innerText(),/ملحق التوقيعات/);
+  await teacherPage.goto(url+'/hani-notification-inbox.html');await waitText(teacherPage,'#status','لا توجد إشعارات');
+  await page.goto(url+'/hani-portal.html');await page.locator('a[href="/hani-archive.html"]').click();
+  const pdfLink=page.locator('#rows a[href*="'+id+'"]');await pdfLink.waitFor();
+  const [dl]=await Promise.all([page.waitForEvent('download'),pdfLink.click()]);
+  const downloaded=fs.readFileSync(await dl.path());
+  const archived=await pool.query('SELECT version,pdf FROM hani_sign_pdf_archive WHERE record=$1',[id]);
+  assert.equal(archived.rowCount,1);assert.equal(downloaded.subarray(0,5).toString(),'%PDF-');
+  assert.deepEqual(downloaded,archived.rows[0].pdf);
+  const approved=await signing.read(actor,id);
+  assert.equal(approved.version,archived.rows[0].version);assert.deepEqual(approved.slots.map(x=>x.signedBy),[manager,teacher]);
+  const finalLedger=await ledger.list(actor,teacher,day1,day2);assert.equal(finalLedger.events.length,1);assert.equal(finalLedger.events[0].draft.approved,true);
+  console.log('HANI_REVIEWED_ABSENCE_UI_THROUGH_SIGNED_APPENDIX_OK');
  }finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
 });

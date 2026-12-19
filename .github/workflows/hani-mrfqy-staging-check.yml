@@ -8,6 +8,8 @@ on:
       - '.github/workflows/hani-mrfqy-staging-check.yml'
       - 'Dockerfile'
       - 'server-development/**'
+      - 'drafts/staff-reconciliation/staff-reconciliation.html'
+      - 'drafts/staff-reconciliation/staff-reconciliation.js'
       - 'hani-portal.html'
       - 'hani-portal.js'
       - 'hani-visual-status.js'

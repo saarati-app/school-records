@@ -5,12 +5,14 @@ function layout(certificate,signature=null,reference=null){
  const p=Object.fromEntries(hijri.formatToParts(new Date(certificate.date+'T12:00:00Z')).map(t=>[t.type,t.value]));
  const h=[p.year,p.month,p.day].join('-');
  const nomineeRole=certificate.recipientRole==='teacher'?'المعلم':'الطالب';
+ const dense=certificate.name.length>75||certificate.text.length>220;
  return `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>شهادة شكر وتقدير</title>
  <style>@page{size:A4 landscape;margin:12mm}body{margin:0;font:17pt/1.5 "Noto Naskh Arabic","DejaVu Sans",sans-serif;color:#123e35}
  main{border:1.4mm double #346d60;min-height:156mm;box-sizing:border-box;padding:10mm 24mm;text-align:center}
  h1{font-size:35pt;margin:6mm 0 2mm}h2{font-size:28pt;margin:2mm 0}.stamp{font-size:13pt;color:#735817}
- .text{margin:4mm auto;max-width:202mm;overflow-wrap:break-word}.meta{display:block;font:10pt monospace;margin-top:4mm}.signature{border-top:1px solid #b5c8be;margin:7mm auto 0;width:76mm;padding-top:2mm;font-size:13pt}</style>
- <main><p class="stamp">${signature?'نسخة تجريبية · غير صالحة للإرسال الرسمي':'معاينة تجريبية · غير معتمدة'}</p><h1>شهادة شكر وتقدير</h1><p>تُقدَّم هذه الشهادة إلى ${nomineeRole}</p>
+ .text{margin:4mm auto;max-width:202mm;overflow-wrap:break-word}.meta{display:block;font:10pt monospace;margin-top:4mm}.signature{border-top:1px solid #b5c8be;margin:7mm auto 0;width:76mm;padding-top:2mm;font-size:13pt}
+ .dense{padding:6mm 18mm;font-size:13pt;line-height:1.18}.dense h1{font-size:27pt;margin:3mm 0}.dense h2{font-size:19pt;margin:1mm 0;overflow-wrap:break-word}.dense .text{max-width:222mm;margin:3mm auto;line-height:1.28}.dense .signature{margin-top:3mm;font-size:11pt}.dense .meta{margin-top:2mm}.dense .stamp{margin:2mm 0}</style>
+ <main${dense?' class="dense"':''}><p class="stamp">${signature?'نسخة تجريبية · غير صالحة للإرسال الرسمي':'معاينة تجريبية · غير معتمدة'}</p><h1>شهادة شكر وتقدير</h1><p>تُقدَّم هذه الشهادة إلى ${nomineeRole}</p>
  <h2>${esc(certificate.name)}</h2><p class="text">${esc(certificate.text)}</p>
  <div class="signature">${signature?'توقيع مدير المدرسة<br>'+signature:'توقيع مدير المدرسة بعد الاعتماد'}</div>
  <p class="meta" dir="ltr">G ${esc(certificate.date)} | H ${esc(h)}</p>${reference?'<div class="meta" dir="ltr">'+esc(reference)+'</div>':''}</main></html>`;

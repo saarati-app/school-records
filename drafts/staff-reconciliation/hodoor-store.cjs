@@ -3,7 +3,9 @@
 // Caller must have authenticated the session by the central session service. No public route yet.
 const {createHash}=require('node:crypto');
 const {preview}=require('./hodoor-import.cjs');
-const {days}=require('./staff-reconciliation.cjs');
+const {days,reconcile}=require('./staff-reconciliation.cjs');
+const hijriFormatter=new Intl.DateTimeFormat('ar-SA',{calendar:'islamic-umalqura',numberingSystem:'latn',timeZone:'Asia/Riyadh',day:'2-digit',month:'2-digit',year:'numeric',weekday:'long'});
+function dualDate(day){const p=Object.fromEntries(hijriFormatter.formatToParts(new Date(day+'T12:00:00Z')).map(x=>[x.type,x.value]));return {gregorian:day,hijri:p.year+'-'+p.month+'-'+p.day,weekday:p.weekday}}
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 function open(pool){
  async function tx(session,fn){
@@ -57,6 +59,15 @@ function open(pool){
     return {observations:p.events.length,newObservations:added,newProvenance:proofs,requiresReview:Boolean(conflict||cross)}
    })
   },
+  summary(session,from,to){return tx(session,async(c,a)=>{
+   let dates;try{dates=days(from,to)}catch{fail(400,'Invalid date range')}
+   const roster=await c.query("SELECT id FROM hani_sign_accounts WHERE school=$1 AND role='teacher' AND active=true ORDER BY id",[a.school]);
+   const teachers=roster.rows.map(x=>x.id);if(teachers.length*dates.length>50000)fail(400,'Report range too large');
+   const q=await c.query("SELECT id,teacher,day::text AS day,state FROM hani_hodoor_observations WHERE school=$1 AND teacher=ANY($2::text[]) AND day BETWEEN $3 AND $4 ORDER BY teacher,day,state",[a.school,teachers,from,to]);
+   const rows=teachers.length?reconcile({teachers,from,to,hodoor:q.rows}).map(row=>({...row,...dualDate(row.day)})):[];
+   const totals={days:rows.length,needsReview:0,unresolvedAbsence:0,conflicts:0,unrecorded:0,countedAbsence:0};for(const row of rows){if(row.needsReview)totals.needsReview++;if(row.status==='unresolved-absence')totals.unresolvedAbsence++;if(row.status==='review')totals.conflicts++;if(row.status==='unrecorded')totals.unrecorded++;if(row.countAbsence)totals.countedAbsence++}
+   return {from,to,source:'hodoor-only',complete:false,rows,totals};
+  })},
   list(session,from,to){return tx(session,async(c,a)=>{try{days(from,to)}catch{fail(400,'Invalid date range')}const r=await c.query("SELECT id,teacher,day::text AS day,state FROM hani_hodoor_observations WHERE school=$1 AND day BETWEEN $2 AND $3 ORDER BY teacher,day,state",[a.school,from,to]);return r.rows})}
  }
 }

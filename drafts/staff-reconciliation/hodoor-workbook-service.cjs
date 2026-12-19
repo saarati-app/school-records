@@ -20,6 +20,7 @@ function openWorkbookService(pool){
    const input=await parsed(session,bytes,options);
    return store.commit(session,input,{requirePreview:true,reviewToken:options.reviewToken,acknowledgeConflicts:options.acknowledgeConflicts===true});
   },
+  summary(session,from,to){return store.summary(session,from,to)},
   list(session,from,to){return store.list(session,from,to)}
  }
 }

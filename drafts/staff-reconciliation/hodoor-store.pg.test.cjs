@@ -53,3 +53,20 @@ test('authenticated XLSX boundary recomputes provenance, requires current previe
   assert.deepEqual(await service.list({id:'m4'},'2026-12-13','2026-12-19'),[]);
  }finally{await pool.end()}
 });
+
+test('manager reconciliation summary uses persisted scoped observations, dual dates and no automatic absence decisions',async()=>{
+ const pool=new Pool({connectionString:process.env.HANI_DRAFT_DB});try{
+  await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ('m5','school-e','manager'),('m6','school-f','manager'),('t5','school-e','teacher'),('t6','school-e','teacher'),('t7','school-f','teacher')");
+  const store=open(pool),m={id:'m5'};
+  const input={...base,teacherMap:{One:'t5'},rows:[['One','2026-12-13','absent'],['One','2026-12-13','present'],['One','2026-12-14','absent']]};
+  const p=await store.preview(m,input);await store.commit(m,input,{acknowledgeConflicts:true,reviewToken:p.reviewToken});
+  const report=await store.summary(m,'2026-12-13','2026-12-19');
+  assert.equal(report.complete,false);assert.equal(report.source,'hodoor-only');assert.equal(report.rows.length,14);
+  assert.equal(report.totals.needsReview,2);assert.equal(report.totals.unresolvedAbsence,1);assert.equal(report.totals.conflicts,1);assert.equal(report.totals.countedAbsence,0);
+  const conflict=report.rows.find(x=>x.teacher==='t5'&&x.day==='2026-12-13');assert.equal(conflict.status,'review');assert.equal(conflict.gregorian,'2026-12-13');assert.match(conflict.hijri,/^14\d{2}-\d{2}-\d{2}$/);assert.equal(conflict.weekday,'الأحد');
+  assert.equal(report.rows.find(x=>x.teacher==='t6'&&x.day==='2026-12-14').status,'unrecorded');
+  const other=await store.summary({id:'m6'},'2026-12-13','2026-12-19');assert.equal(other.rows.length,7);assert(other.rows.every(x=>x.teacher==='t7'));assert.equal(other.totals.needsReview,0);
+  await assert.rejects(store.summary({id:'t5'},'2026-12-13','2026-12-19'),e=>e.status===403);
+  await assert.rejects(store.summary(m,'2026-12-20','2026-12-19'),e=>e.status===400);
+ }finally{await pool.end()}
+});

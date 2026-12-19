@@ -2,7 +2,7 @@ name: Hani Hodoor isolated persistence draft
 on:
   push:
     branches: [hani-staff-reconciliation-draft]
-    paths: ['drafts/staff-reconciliation/**','.github/workflows/hani-hodoor-draft-check.yml']
+    paths: ['drafts/staff-reconciliation/**','.github/workflows/hani-hodoor-draft-check.yml','server-development/sequential-http.cjs']
 permissions:
   contents: read
 jobs:
@@ -34,9 +34,10 @@ jobs:
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund exceljs@4.4.0 yauzl@3.2.0
       - run: |
           psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f server-development/schema.sql
+          psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f server-development/sessions.sql
           psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f drafts/staff-reconciliation/hodoor-schema.sql
           psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f drafts/staff-reconciliation/staff-evidence-schema.sql
-          node --test drafts/staff-reconciliation/staff-reconciliation.test.cjs drafts/staff-reconciliation/hodoor-import.test.cjs drafts/staff-reconciliation/hodoor-store.pg.test.cjs drafts/staff-reconciliation/hodoor-xlsx.test.cjs drafts/staff-reconciliation/staff-evidence.pg.test.cjs
+          node --test drafts/staff-reconciliation/staff-reconciliation.test.cjs drafts/staff-reconciliation/hodoor-import.test.cjs drafts/staff-reconciliation/hodoor-store.pg.test.cjs drafts/staff-reconciliation/hodoor-xlsx.test.cjs drafts/staff-reconciliation/staff-evidence.pg.test.cjs drafts/staff-reconciliation/staff-evidence-http.pg.test.cjs
 
       - name: Rehearse transactional Hodoor migration and baseline restore on synthetic databases
         run: bash drafts/staff-reconciliation/hodoor-migration-rehearsal.sh

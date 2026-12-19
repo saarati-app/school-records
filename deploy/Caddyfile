@@ -1,8 +1,0 @@
-{$HANI_DOMAIN} {
-  reverse_proxy https://central:8443 {
-    transport http {
-      tls_trust_pool file /etc/caddy/central.pem
-      tls_server_name central
-    }
-  }
-}

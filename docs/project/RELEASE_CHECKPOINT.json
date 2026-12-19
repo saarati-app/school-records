@@ -22,5 +22,6 @@
   "exact_live_release": "cb2443e4bb6f808cf1962ca51005c15adbe550c8",
   "deployment_run": 50484006262,
   "external_verification_run": 50484121899,
-  "candidate_scope": "School account and message attachment privacy only; existing owner preview remains separate, no owner grant or schema activation."
+  "candidate_scope": "School account and message attachment privacy only; existing owner preview remains separate, no owner grant or schema activation.",
+  "candidate_test_note": "Updated expanded browser fixture to enforce the new authenticated roster shape and intended-manager marker; runtime unchanged."
 }

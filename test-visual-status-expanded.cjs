@@ -22,8 +22,9 @@ async function waitKind(page,kind){await page.locator('.hani-visual-status[data-
   await page.route('**/api/signing/**',async route=>{
    const url=new URL(route.request().url()),p=url.pathname;
    if(p.endsWith('/me'))return route.fulfill({json:{id:'manager-test',role:'manager'}});
-   if(p.endsWith('/account-admin')&&route.request().method()==='GET')return route.fulfill({json:[]});
+   if(p.endsWith('/account-admin')&&route.request().method()==='GET')return route.fulfill({json:{manager:'manager-test',accounts:[]}});
    if(p.endsWith('/account-admin')&&route.request().method()==='POST'){
+    assert.equal(route.request().postDataJSON().expectedManager,'manager-test');
     calls++;await new Promise(resolve=>{release=resolve});return route.fulfill({status:answer,json:{}});
    }
    return route.fulfill({status:404,json:{}});

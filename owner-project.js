@@ -5,7 +5,7 @@ const counterLabels={principal:'البنود الرئيسية المقبولة',
 const testLabels={publishedRegression:'الانحدار الشامل المسجل (راجع Commit)',postgresWebkit:'WebKit وقاعدة PostgreSQL',publishedNotification:'اختبار الإشعارات المسجل (راجع Commit)',stagingRehearsal:'بروفة النشر',expandedUi:'فحص الواجهات الموسع',deployment:'النشر التجريبي',external:'التحقق الخارجي',chatgpt:'حزمة ChatGPT',ownerDashboard:'اختبارات لوحة المالك',previousRegression:'إعادة اختبار الانحدار السابق'};
 const verdict={success:'ناجح',failure:'فاشل',cancelled:'ملغى',skipped:'متجاوز',timed_out:'تجاوز المهلة',action_required:'يتطلب إجراء',neutral:'محايد',stale:'قديم'};
 const states={fresh:['بيانات GitHub حديثة','ok'],partial:['بيانات GitHub جزئية','warn'],stale:['بيانات GitHub قديمة؛ لا تعتمد كحالة حالية','warn'],unavailable:['تعذر الوصول إلى GitHub؛ لا توجد بيانات مؤكدة','bad']};
-const date=v=>v&&Number.isFinite(Date.parse(v))?new Intl.DateTimeFormat('ar-SA-u-ca-gregory',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Riyadh'}).format(new Date(v))+' بتوقيت الرياض':'غير موثق';
+const date=v=>v&&Number.isFinite(Date.parse(v))?new Intl.DateTimeFormat('ar-SA-u-ca-gregory',{dateStyle:'medium',timeStyle:'medium',timeZone:'Asia/Riyadh'}).format(new Date(v))+' بتوقيت الرياض':'غير موثق';
 const n=v=>Number.isFinite(v)?new Intl.NumberFormat('ar-SA').format(v):'غير موثق';
 const percent=v=>Number.isFinite(v)?n(v)+'٪':'غير موثق';
 const short=v=>typeof v==='string'?v.slice(0,7):'غير موثق';
@@ -32,7 +32,7 @@ function runCard(key,entry,stale=false){
   actual?.url?link(actual.url,'دليل GitHub Actions'):null)
 }
 function render(result){
- root.replaceChildren();root.hidden=false;
+ const detailsOpen=root.querySelector?.('details')?.open===true;root.replaceChildren();root.hidden=false;
  const snap=result.snapshot,server=result.server||{},state=states[result.sourceStatus]||states.unavailable;
  const live=result.live||{},current=live.progress||{},activity=live.activity||{};
  const freshest=current.counters||snap?.counters;
@@ -44,6 +44,7 @@ function render(result){
  metric('المؤشر العام التاريخي',percent(current.historicalGeneralPct??snap?.historicalGeneralPct),'مؤشر تاريخي؛ لا يُعاد احتسابه'),...Object.entries(freshest).map(([k,c])=>compactCard(k,c))
  ]));
  const counts=activity.counts||{};
+ const records=result.records||{};append(root,section('السجلات المحفوظة على الخادم', [metric('السجلات المركزية',n(records.saved),'عدد السجلات الفعلية في قاعدة بيانات المدرسة'),metric('ملفات PDF المؤرشفة',n(records.archived),'عدد النسخ المعتمدة المحفوظة')]));
  append(root,section('نشاط GitHub الفعلي اليوم',[
  metric('تشغيلات GitHub اليوم',n(activity.total),'من بداية يوم الرياض'),
  metric('نسخ مختلفة خضعت للتشغيل',n(activity.distinctCommits),'من أحدث التشغيلات المقروءة'),
@@ -55,7 +56,7 @@ function render(result){
  const verifiedTests=Object.entries(snap?.tests||{}).filter(([,t])=>t?.verified===true&&Number.isFinite(t.passed)&&Number.isFinite(t.total));
  if(verifiedTests.length)append(root,section('أعداد الاختبارات المثبتة',verifiedTests.map(([key,t])=>metric(testLabels[key]||key,n(t.passed)+' / '+n(t.total),'آخر نتيجة موثقة · '+short(t.expectedCommit)))));
  if(current.status!=='fresh'||activity.status!=='fresh')append(root,notice('قد تتأخر المصادر أو تتعذر؛ لا تزيد العدادات دون تغيّر الدليل الحقيقي.'));
- const details=node('details',undefined,'details-panel');details.append(node('summary','الأدلة والتفاصيل الفنية'));root.append(details);
+ const details=node('details',undefined,'details-panel');details.open=detailsOpen;details.append(node('summary','الأدلة والتفاصيل الفنية'));root.append(details);
  // Build preserved technical evidence in a closed panel, not the main screen.
  const rootContent=details;
 
@@ -106,7 +107,7 @@ async function load(){
   if(g!==generation||!active||document.hidden)return;
   if(!response.ok)throw Error(response.status===401||response.status===403?'access':'network');
   const result=await response.json();if(g!==generation||!active||document.hidden)return;
-  render(result);status.textContent='تحديث تلقائي كل دقيقة · آخر فحص: '+date(result.checkedAt);
+  render(result);status.textContent='تحديث تلقائي كل ١٠ ثوانٍ · آخر فحص: '+date(result.checkedAt);
  }catch(e){if(g===generation)clear(e.message==='access'?'انتهت الجلسة أو الحساب غير مخول لهذه اللوحة.':'تعذر التحقق من بيانات المتابعة.')}
  finally{clearTimeout(timer);if(g===generation){pending=null;$('refresh').disabled=false;root.setAttribute('aria-busy','false')}}
 }
@@ -116,7 +117,7 @@ window.addEventListener('online',load);
 window.addEventListener('pagehide',()=>{active=false;clear('تم إخفاء بيانات اللوحة.')});
 window.addEventListener('pageshow',e=>{active=true;if(e.persisted)load()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clear('تم إخفاء بيانات اللوحة.');else load()});
-setInterval(load,60000);
+setInterval(load,10000);
 load();
 })();
 

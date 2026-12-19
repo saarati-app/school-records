@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-19",
   "owner": "Muhammad and main ChatGPT conversation (primary development); Dot independent read-only monitoring",
-  "status": "Independent exact native V5 candidate under CI; current staging remains previous verified release",
+  "status": "Exact shared V5 native synthetic release candidate being tested; previous deployment remains active",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "ab540a5c3806235038ed99229744fed8ddd394c2",
   "staging_deployed_sha": "ab540a5c3806235038ed99229744fed8ddd394c2",
@@ -291,7 +291,7 @@
     "branch": "hani-v5-native-hosted-pilot-20261219",
     "commit": "f48075c867f94c3dfe038ad09d2b08d7d7ed51ab",
     "scope": "Original V5 engine and interface packaged under owner-only synthetic HTTPS path, ten-second clean-baseline sync and real PostgreSQL snapshots, explicit owner permission, no V5 main modifications",
-    "status": "exact candidate awaiting CI; not deployed",
+    "status": "merged into exact shared CI release candidate; underlying deployed version remains ab540a5 until actual verification",
     "prior_browser_runs": [
       50530542828,
       50530789169,
@@ -308,6 +308,6 @@
       50531474044,
       50531474029
     ],
-    "next": "Finish exact CI; if green merge to current shared branch with CAS and reserve lease, run exact shared full/rehearsal/owner/native/affected workflows; request controlled stage-update only after exact success; verify externally. Preserve original V5, synthetic data only. Then integrate Dot native absence handoff 1b4672e without overriding conflict guards; individual central task upload ledger and physical-device acceptance still pending."
+    "next": "Exact shared CI full, rehearsal, native, owner, account, notification and affected gates then controlled deployment if green; keep code branch fixed during verified publish."
   }
 }

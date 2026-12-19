@@ -80,6 +80,6 @@
   window.addEventListener('online',()=>load());
   document.addEventListener('visibilitychange',()=>{if(document.hidden)invalidate();else load()});
   // In-app polling, not Web Push or proof of external delivery.
-  window.setInterval(()=>load({quiet:true}),30000);
+  window.setInterval(()=>load({quiet:true}),10000);
   load();
 })();

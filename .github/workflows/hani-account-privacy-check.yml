@@ -1,7 +1,7 @@
 name: Hani account privacy and continuity
 on:
   push:
-    branches: [hani-v6-account-privacy-preview, hani-v5-6-development]
+    branches: [hani-v6-account-privacy-preview, hani-v5-6-development, hani-v5-continuity-live-20261219]
     paths:
       - hani-account-admin.*
       - server-development/account-admin.cjs

@@ -45,7 +45,7 @@ function project(rows){
   const base={id:r.id,teacher:r.teacher,from:r.from,to:r.to,source:r.id};
   switch(r.type){
   case 'fares':out.fares.push({...base,kind:r.details.kind,state:r.details.externalState});break;
-  case 'paper':out.paper.push({id:r.id,teacher:r.teacher,day:r.from,state:'approved'});break;
+  case 'paper':out.paper.push({id:r.id,teacher:r.teacher,day:r.from,state:'approved',arrival:r.details.arrival,departure:r.details.departure});break;
   case 'calendar':out.calendar.push({id:r.id,from:r.from,to:r.to,source:r.id,kind:r.details.kind,scope:r.details.scope,state:'approved'});break;
   case 'manual':out.manual.push({...base,kind:r.details.kind,state:'confirmed'});break;
   }

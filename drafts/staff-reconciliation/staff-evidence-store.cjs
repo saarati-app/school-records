@@ -60,7 +60,8 @@ function openEvidence(pool,{enableTransfer=false}={}){
    for(const row of rows){
     if(!row.countAbsence&&!row.needsReview)continue;
     const existing=ledger.filter(x=>x.teacher===row.teacher&&x.from<=row.day&&x.to>=row.day).map(x=>x.event_key);
-    const pending=evidence.filter(x=>x.state==='draft'&&x.from<=row.day&&x.to>=row.day&&(x.teacher===row.teacher||x.type==='calendar'&&x.details.scope!=='students')).map(x=>x.id);
+    // Reviewing a Fares document does not approve an externally pending request.
+    const pending=evidence.filter(x=>(x.state==='draft'||x.state==='reviewed'&&x.type==='fares'&&x.details.externalState==='pending')&&x.from<=row.day&&x.to>=row.day&&(x.teacher===row.teacher||x.type==='calendar'&&x.details.scope!=='students')).map(x=>x.id);
     const decisions=evidence.filter(x=>x.type==='manual'&&x.state==='reviewed'&&x.details.kind==='absence'&&x.teacher===row.teacher&&x.from<=row.day&&x.to>=row.day).map(x=>({id:x.id,revision:x.revision,digest:x.fileDigest}));
     const state=existing.length?'existing-ledger':row.needsReview?'unresolved':pending.length?'pending-evidence':row.excluded||!decisions.length?'blocked':'candidate';
     const item={teacher:row.teacher,day:row.day,hijri:row.hijri,status:row.status,state,existing,pending,decisions};

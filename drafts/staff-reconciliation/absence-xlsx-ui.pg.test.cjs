@@ -24,7 +24,7 @@ test('iPad WebKit downloads a manager-only XLSX of confirmed absence days withou
    if(review)await evidence.decide({id:manager},ev.id,{action:'review',revision:ev.revision,reviewedDigest:ev.fileDigest,confirmed:true,reason:'Synthetic fixture'});
   }
   await add({type:'manual',teacher,kind:'absence',from:'2026-12-13',to:'2026-12-18'},true);
-  await add({type:'fares',teacher,kind:'sick',externalState:'pending',from:'2026-12-14',to:'2026-12-14'},false);
+  await add({type:'fares',teacher,kind:'sick',externalState:'pending',from:'2026-12-14',to:'2026-12-14'},true);
   await add({type:'calendar',kind:'suspension',scope:'staff',from:'2026-12-16',to:'2026-12-16'},true);
   await add({type:'fares',teacher,kind:'sick',externalState:'approved',from:'2026-12-17',to:'2026-12-17'},true);
   await pool.query("INSERT INTO hani_staff_ledger(school,event_key,teacher,kind,from_day,to_day,note,created_by) VALUES($1,'synthetic-export-already',$2,'absence','2026-12-15','2026-12-15','fixture',$3)",[school,teacher,manager]);

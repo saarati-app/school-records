@@ -12,8 +12,8 @@ test('owner-only WebKit dashboard at iPad/iPhone viewport uses real HTTP boundar
  const dashboard=open({pool,env:{HANI_PROJECT_OWNER_ACCOUNT:'owner',HANI_PROJECT_OWNER_SCHOOL:'synthetic',HANI_PILOT_RELEASE_SHA:B,HANI_PILOT_DEPLOYED_AT:T},readiness:async()=>{},clock:()=>NOW,fetcher:async url=>{
   const response=v=>new Response(JSON.stringify(v));
   if(url.includes('/git/ref/heads/'))return response({object:{sha:url.endsWith('hani-v5-6-development')?A:C}});
-  if(url.endsWith('/WORK_STATUS.json'))return response(work);
-  if(url.includes('/PROGRESS.json'))return response(progress);
+  if(url.includes('/WORK_STATUS.json'))return response(work);
+  if(url.includes('/PROGRESS.json'))return response({...progress,audit_snapshot:{as_of:'2026-12-19',source:'synthetic fixture',total:12,groups:Array.from({length:12},(_,i)=>({id:'إغلاق-'+String(i+1).padStart(2,'0'),label:'مسار '+(i+1),priority:'P0',total:1,counts:{partial:1,review:0,missing:0,automated:0,deferred:0}}))}});
   if(url.includes('/actions/runs?'))return response({total_count:1,workflow_runs:[{id:42,status:'in_progress',created_at:T}]});
   if(url.endsWith('/RELEASE_CHECKPOINT.json'))return response({});
   if(url.includes('/actions/runs/')){const id=Number(url.split('/').pop());return response({id,head_sha:id===14?C:B,status:'completed',conclusion:'success',updated_at:T})}
@@ -46,6 +46,7 @@ test('owner-only WebKit dashboard at iPad/iPhone viewport uses real HTTP boundar
     assert.match(content,/عدادات الإنجاز والقبول/);assert.match(content,/نشاط GitHub الفعلي اليوم/);assert.equal(await page.locator('.details-panel').getAttribute('open'),null);assert.match(content,/ChatGPT وDot/);assert.match(content,/جاهز حسب الفحص الحالي/);assert.match(content,/حالة تشغيل الجهة نفسها: غير مؤكدة/);
     assert.match(content,/اكتمال البرمجة/);assert.match(content,/غير موثق/);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    const principal=page.locator('details[data-counter-key="acceptance-principal"]');await principal.locator('summary').click();assert.equal(await principal.evaluate(e=>e.open),true);assert.match(await principal.textContent(),/المقبول الموثق/);const audit=page.locator('details[data-counter-key="audit-إغلاق-01"]');await audit.locator('summary').click();assert.match(await audit.textContent(),/دليل جزئي مرتبط/);await page.locator('#refresh').click();await page.waitForFunction(()=>document.querySelector('#refresh').disabled===false);assert.equal(await principal.evaluate(e=>e.open),true);assert.equal(await audit.evaluate(e=>e.open),true);
     await context.setOffline(true);await page.waitForFunction(()=>document.querySelector('#dashboard')?.hidden===true);
     await context.setOffline(false);await page.waitForFunction(()=>document.querySelector('#dashboard')?.hidden===false);
     active=false;await page.locator('#refresh').click();await page.waitForFunction(()=>document.querySelector('#dashboard')?.hidden===true&&document.querySelector('#state')?.textContent.includes('غير مخول'));
@@ -60,4 +61,5 @@ test('owner-only WebKit dashboard at iPad/iPhone viewport uses real HTTP boundar
   }finally{await other.close()}
  }finally{await browser?.close();await new Promise(r=>srv.close(r))}
 });
+
 

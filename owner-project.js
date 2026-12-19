@@ -31,22 +31,32 @@ function runCard(key,entry,stale=false){
   row('آخر تحديث للاختبار',date(actual?.updatedAt)),actual?.commit?node('p','Commit: '+short(actual.commit),'mono'):null,
   actual?.url?link(actual.url,'دليل GitHub Actions'):null)
 }
+const auditLabels={partial:'دليل جزئي مرتبط',review:'يتطلب تدقيقًا فرديًا',missing:'نقص مثبت',automated:'نجح ضمن النطاق الآلي فقط',deferred:'مؤجل'};
+const activityLabels={success:'ناجحة',failure:'فاشلة',active:'قيد التنفيذ / الانتظار',other:'أخرى'};
+function expand(key,label,openKeys,...items){const d=node('details',undefined,'counter-details');d.dataset.counterKey=key;d.open=openKeys.has(key);return append(d,node('summary',label),...items)}
+function countRows(counts,labels){return Object.entries(labels).map(([key,label])=>row(label,n(counts?.[key])))}
 function render(result){
- const detailsOpen=root.querySelector?.('details')?.open===true;root.replaceChildren();root.hidden=false;
+ const openKeys=new Set(Array.from(root.querySelectorAll('details[open][data-counter-key]'),d=>d.dataset.counterKey));const detailsOpen=root.querySelector?.('.details-panel')?.open===true;root.replaceChildren();root.hidden=false;
  const snap=result.snapshot,server=result.server||{},state=states[result.sourceStatus]||states.unavailable;
  const live=result.live||{},current=live.progress||{},activity=live.activity||{};
  const freshest=current.counters||snap?.counters;
  const strip=node('div',undefined,'compact-strip');
  append(strip,chip(server.status==='ready'?'الخادم جاهز':'جاهزية الخادم غير مؤكدة',server.status==='ready'?'ok':'warn'),chip(current.status==='fresh'?'العدادات محدثة':current.status==='stale'||freshest?'آخر عدادات محفوظة':'العدادات غير متاحة',current.status==='fresh'?'ok':'warn'),node('span','الإصدار '+short(server.release)),node('span','آخر قراءة العدادات: '+date(current.checkedAt||snap?.source?.githubCheckedAt),'muted'));
  append(root,strip);
- const compactCard=(key,c)=>card(counterLabels[key]||key,node('div',n(c?.done)+' / '+n(c?.total),'metric'),bar(c?.percent),node('p','المتبقي: '+n(c?.remaining),'sub'));
+ const compactCard=(key,c)=>card(counterLabels[key]||key,node('div',n(c?.done)+' / '+n(c?.total),'metric'),bar(c?.percent),expand('acceptance-'+key,'تفصيل العداد',openKeys,row('المقبول الموثق',n(c?.done)),row('المتبقي',n(c?.remaining)),row('الإجمالي',n(c?.total)),row('نسبة القبول',percent(c?.percent)),link(snap?.links?.progress,'مصدر العداد')));
  if(freshest)append(root,section('عدادات الإنجاز والقبول',[
- metric('المؤشر العام التاريخي',percent(current.historicalGeneralPct??snap?.historicalGeneralPct),'مؤشر تاريخي؛ لا يُعاد احتسابه'),...Object.entries(freshest).map(([k,c])=>compactCard(k,c))
+ card('المؤشر العام التاريخي',node('div',percent(current.historicalGeneralPct??snap?.historicalGeneralPct),'metric'),expand('historical','تفصيل المؤشر',openKeys,node('p','مؤشر تاريخي — لا توجد أوزان موثقة لإعادة احتسابه. العدادات الفرعية لا تجمع.','sub'),link(snap?.links?.progress,'مصدر المؤشر'))),...Object.entries(freshest).map(([k,c])=>compactCard(k,c))
  ]));
+ const audit=current.audit||snap?.audit;
+ if(audit)append(root,section('تدقيق متطلبات Excel — مرجع تاريخي لا يُعد قبولًا',[
+  card('إجمالي بنود التدقيق',node('div',n(audit.total),'metric'),expand('audit-total','تفصيل الحالات',openKeys,...countRows(audit.counts,auditLabels),row('تاريخ المرجع',audit.asOf))),
+  ...audit.groups.map(g=>card(g.label,node('div',n(g.total),'metric'),expand('audit-'+g.id,'تفصيل المسار',openKeys,row('الأولوية',g.priority),...countRows(g.counts,auditLabels),node('p','نتيجة التدقيق المرجعي لا تعني قبول المسار الحالي.','sub'))))
+ ]));
+ if(current.work){const w=current.work;append(root,card('آخر حزمة موثقة',node('p',w.scope||'غير موثق','sub'),expand('work','تفصيل العمل',openKeys,row('الحالة المسجلة',w.recordedStatus||w.status),row('الفرع',w.branch||'غير موثق'),row('آخر وقت إثبات',date(w.recordedAt)),w.checkpoint?link('https://github.com/saarati-app/school-records/commit/'+w.checkpoint,'Commit'):null,w.run?link('https://github.com/saarati-app/school-records/actions/runs/'+w.run,'الاختبار'):null,node('p','لا يُستدل من هذه الحالة على تشغيل الوكيل الآن.','sub'))));}
  const counts=activity.counts||{};
- const records=result.records||{};append(root,section('السجلات المحفوظة على الخادم', [metric('السجلات المركزية',n(records.saved),'عدد السجلات الفعلية في قاعدة بيانات المدرسة'),metric('ملفات PDF المؤرشفة',n(records.archived),'عدد النسخ المعتمدة المحفوظة')]));
+ const records=result.records||{};append(root,section('السجلات المحفوظة على الخادم', [card('السجلات المركزية',node('div',n(records.saved),'metric'),expand('server-records','تفصيل السجلات',openKeys,row('سجلات قاعدة البيانات',n(records.saved)),row('ملفات PDF المؤرشفة',n(records.archived)),row('آخر فحص الخادم',date(server.checkedAt)),node('p','لا يعني عدد الملفات عدد السجلات أو حزم الرفع.','sub'))),card('ملفات PDF المؤرشفة',node('div',n(records.archived),'metric'),expand('server-pdfs','تفصيل الأرشيف',openKeys,row('نسخ PDF محفوظة',n(records.archived)),row('الإصدار النشط',short(server.release))))]));
  append(root,section('نشاط GitHub الفعلي اليوم',[
- metric('تشغيلات GitHub اليوم',n(activity.total),'من بداية يوم الرياض'),
+ card('تشغيلات GitHub اليوم',node('div',n(activity.total),'metric'),expand('github-today','تفصيل أحدث التشغيلات',openKeys,row('العينة المقروءة',n(activity.sampleSize)),...countRows(counts,activityLabels),...(activity.workflows||[]).map(g=>expand('workflow-'+g.key,' '+g.name+' · '+n(g.total),openKeys,...countRows(g.counts,activityLabels),row('آخر تحديث',date(g.latest?.at)),link(g.latest?.url,'دليل التشغيل'))),node('p','هذه تشغيلات فعلية، لا تمثل عدد المتطلبات المكتملة.','sub'))),
  metric('نسخ مختلفة خضعت للتشغيل',n(activity.distinctCommits),'من أحدث التشغيلات المقروءة'),
  metric('تشغيلات ناجحة',n(counts.success),'من أحدث التشغيلات المقروءة'),
  metric('فاشلة',n(counts.failure),'من أحدث التشغيلات المقروءة'),
@@ -54,7 +64,7 @@ function render(result){
  ]));
  append(root,node('p',(activity.status==='fresh'?'آخر قراءة النشاط: ': 'آخر نشاط محفوظ / غير متاح: ')+date(activity.checkedAt)+(Number.isFinite(activity.sampleSize)?' · آخر '+n(activity.sampleSize)+' تشغيلًا':'')+' · لا تعني التشغيلات اكتمال متطلب.','sub'));
  const verifiedTests=Object.entries(snap?.tests||{}).filter(([,t])=>t?.verified===true&&Number.isFinite(t.passed)&&Number.isFinite(t.total));
- if(verifiedTests.length)append(root,section('أعداد الاختبارات المثبتة',verifiedTests.map(([key,t])=>metric(testLabels[key]||key,n(t.passed)+' / '+n(t.total),'آخر نتيجة موثقة · '+short(t.expectedCommit)))));
+ if(verifiedTests.length)append(root,section('أعداد الاختبارات المثبتة',verifiedTests.map(([key,t])=>card(testLabels[key]||key,node('div',n(t.passed)+' / '+n(t.total),'metric'),expand('test-'+key,'تفصيل الاختبار',openKeys,row('ناجح',n(t.passed)),row('فاشل',n(t.failed)),row('نسبة النجاح',percent(t.passPercent)),row('الإصدار',short(t.expectedCommit)),link(t.actual?.url,'دليل GitHub Actions'))))));
  if(current.status!=='fresh'||activity.status!=='fresh')append(root,notice('قد تتأخر المصادر أو تتعذر؛ لا تزيد العدادات دون تغيّر الدليل الحقيقي.'));
  const details=node('details',undefined,'details-panel');details.open=detailsOpen;details.append(node('summary','الأدلة والتفاصيل الفنية'));root.append(details);
  // Build preserved technical evidence in a closed panel, not the main screen.
@@ -120,4 +130,5 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)clear('تم
 setInterval(load,10000);
 load();
 })();
+
 

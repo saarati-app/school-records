@@ -4,17 +4,227 @@
   "historical_general_pct": 84.1,
   "historical_general_note": "معتمد تاريخيًا، الأوزان الأصلية غير مسترجعة من سجل النشر؛ لا يعاد احتسابه ولا يجمع مع العدادات الفرعية",
   "counters": {
-    "principal": {"done": 6, "total": 25, "remaining": 19},
-    "corrections": {"done": 8, "total": 8},
-    "infrastructure": {"done": 9, "total": 9},
-    "prior_deployment": {"done": 8, "total": 8},
-    "new_requests": {"done": 0, "total": 12},
-    "physical_device_acceptance": {"done": 0, "total": 36},
-    "student_historical": {"done": 15, "total": 15, "note": "عداد تاريخي منفصل من المتابعة السابقة"},
-    "base_paths_historical": {"done": 6, "total": 6, "note": "عداد تاريخي منفصل"}
+    "principal": {
+      "done": 6,
+      "total": 25,
+      "remaining": 19
+    },
+    "corrections": {
+      "done": 8,
+      "total": 8
+    },
+    "infrastructure": {
+      "done": 9,
+      "total": 9
+    },
+    "prior_deployment": {
+      "done": 8,
+      "total": 8
+    },
+    "new_requests": {
+      "done": 0,
+      "total": 12
+    },
+    "physical_device_acceptance": {
+      "done": 0,
+      "total": 36
+    },
+    "student_historical": {
+      "done": 15,
+      "total": 15,
+      "note": "عداد تاريخي منفصل من المتابعة السابقة"
+    },
+    "base_paths_historical": {
+      "done": 6,
+      "total": 6,
+      "note": "عداد تاريخي منفصل"
+    }
   },
-  "register": {"original":185,"additions":22,"reference_total":207,"overlapping_audit":347,"audit_breakdown":{"original_and_additions":207,"ACH":14,"NAFS":17,"device_corrections":76,"M":15,"R":18}},
-  "historical_alpha24_readiness_pct":41,
-  "rules": ["remaining=total-done","within-counter completion percent=100*done/total","لا تجمع عدادات متداخلة","لا تحسب اختبارًا جزئيًا أو كتابة الكود على أنه إغلاق","لا تعدل أوزان المؤشر التاريخي دون أصل موثق","يجب وجود دليل قبول مطابق لكل بند مغلق، وتحديث المقام فقط مع إضافة معتمدة"],
-  "changes_this_session": []
+  "register": {
+    "original": 185,
+    "additions": 22,
+    "reference_total": 207,
+    "overlapping_audit": 347,
+    "audit_breakdown": {
+      "original_and_additions": 207,
+      "ACH": 14,
+      "NAFS": 17,
+      "device_corrections": 76,
+      "M": 15,
+      "R": 18
+    }
+  },
+  "historical_alpha24_readiness_pct": 41,
+  "rules": [
+    "remaining=total-done",
+    "within-counter completion percent=100*done/total",
+    "لا تجمع عدادات متداخلة",
+    "لا تحسب اختبارًا جزئيًا أو كتابة الكود على أنه إغلاق",
+    "لا تعدل أوزان المؤشر التاريخي دون أصل موثق",
+    "يجب وجود دليل قبول مطابق لكل بند مغلق، وتحديث المقام فقط مع إضافة معتمدة"
+  ],
+  "changes_this_session": [],
+  "audit_snapshot": {
+    "as_of": "2026-12-19",
+    "source": "School-Records-Master-2026-12-19-Verified.xlsx v13 — سجل تدقيق 347 وخطة إغلاق النواقص",
+    "total": 347,
+    "groups": [
+      {
+        "id": "إغلاق-01",
+        "label": "توحيد الواجهة والحساب والتواريخ",
+        "priority": "P0",
+        "total": 23,
+        "counts": {
+          "partial": 20,
+          "review": 0,
+          "missing": 1,
+          "automated": 2,
+          "deferred": 0
+        }
+      },
+      {
+        "id": "إغلاق-02",
+        "label": "المستندات والتوقيع والاعتماد",
+        "priority": "P0",
+        "total": 44,
+        "counts": {
+          "partial": 24,
+          "review": 0,
+          "missing": 12,
+          "automated": 8,
+          "deferred": 0
+        }
+      },
+      {
+        "id": "إغلاق-03",
+        "label": "بيانات المدرسة والجدول والربط",
+        "priority": "P0",
+        "total": 10,
+        "counts": {
+          "partial": 9,
+          "review": 0,
+          "missing": 1,
+          "automated": 0,
+          "deferred": 0
+        }
+      },
+      {
+        "id": "إغلاق-04",
+        "label": "السجلات اليومية ومتابعة الطلاب",
+        "priority": "P0",
+        "total": 34,
+        "counts": {
+          "partial": 19,
+          "review": 12,
+          "missing": 1,
+          "automated": 2,
+          "deferred": 0
+        }
+      },
+      {
+        "id": "إغلاق-05",
+        "label": "البوابات والمزامنة والإشعارات",
+        "priority": "P0",
+        "total": 30,
+        "counts": {
+          "partial": 23,
+          "review": 2,
+          "missing": 4,
+          "automated": 1,
+          "deferred": 0
+        }
+      },
+      {
+        "id": "إغلاق-06",
+        "label": "مكتبي اليومي والمهام والخطط",
+        "priority": "P1",
+        "total": 46,
+        "counts": {
+          "partial": 27,
+          "review": 13,
+          "missing": 6,
+          "automated": 0,
+          "deferred": 0
+        }
+      },
+      {
+        "id": "إغلاق-07",
+        "label": "الاجتماعات واللجان والأوصاف والتكاليف",
+        "priority": "P1",
+        "total": 51,
+        "counts": {
+          "partial": 24,
+          "review": 24,
+          "missing": 3,
+          "automated": 0,
+          "deferred": 0
+        }
+      },
+      {
+        "id": "إغلاق-08",
+        "label": "التحصيل ونافس والكنترول والشهادات",
+        "priority": "P1",
+        "total": 52,
+        "counts": {
+          "partial": 50,
+          "review": 0,
+          "missing": 2,
+          "automated": 0,
+          "deferred": 0
+        }
+      },
+      {
+        "id": "إغلاق-09",
+        "label": "الوحدات المتبقية غير المغلقة",
+        "priority": "P1",
+        "total": 35,
+        "counts": {
+          "partial": 6,
+          "review": 28,
+          "missing": 1,
+          "automated": 0,
+          "deferred": 0
+        }
+      },
+      {
+        "id": "إغلاق-10",
+        "label": "التخزين الدائم والأرشفة وiCloud",
+        "priority": "P0",
+        "total": 11,
+        "counts": {
+          "partial": 4,
+          "review": 0,
+          "missing": 7,
+          "automated": 0,
+          "deferred": 0
+        }
+      },
+      {
+        "id": "إغلاق-11",
+        "label": "فحص الأمان والأداء والقبول قبل Beta/RC",
+        "priority": "P0",
+        "total": 8,
+        "counts": {
+          "partial": 3,
+          "review": 1,
+          "missing": 4,
+          "automated": 0,
+          "deferred": 0
+        }
+      },
+      {
+        "id": "إغلاق-12",
+        "label": "صانع السجلات العام",
+        "priority": "مؤجل",
+        "total": 3,
+        "counts": {
+          "partial": 0,
+          "review": 0,
+          "missing": 0,
+          "automated": 0,
+          "deferred": 3
+        }
+      }
+    ]
+  }
 }

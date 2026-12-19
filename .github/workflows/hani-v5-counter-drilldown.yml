@@ -1,0 +1,33 @@
+name: Hani V5 expandable real-evidence counters
+on:
+  push:
+    branches: [hani-v5-counter-drilldown-20261219, hani-v5-6-development]
+    paths:
+      - 'owner-project.*'
+      - 'server-development/project-owner-dashboard.cjs'
+      - 'server-development/legacy-session-preview.js'
+      - 'tests/hani-project-owner*'
+      - 'tests/hani-native-v5-hosted-browser.cjs'
+      - '.github/workflows/hani-v5-counter-drilldown.yml'
+permissions:
+  contents: read
+jobs:
+  counter-drilldown:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/hani-project-owner-dashboard.test.cjs
+      - run: |
+          mkdir -p "$RUNNER_TEMP/hani-counter-test"
+          cd "$RUNNER_TEMP/hani-counter-test"
+          npm init -y
+          npm install --save-exact playwright@1.58.2 pg@8.16.3
+          npx playwright install --with-deps webkit
+          cd "$GITHUB_WORKSPACE"
+          NODE_PATH="$RUNNER_TEMP/hani-counter-test/node_modules" node --test tests/hani-project-owner-browser.cjs tests/hani-native-v5-hosted-browser.cjs

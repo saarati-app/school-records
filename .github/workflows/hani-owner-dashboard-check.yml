@@ -40,7 +40,9 @@ jobs:
           npm install --save-exact pg@8.16.3
           cd "$GITHUB_WORKSPACE"
           NODE_PATH="$RUNNER_TEMP/hani-owner-pg/node_modules" node --test tests/hani-project-owner-postgres.cjs
-      - name: Read real public project evidence and external verification without secrets
+      - name: Read real project evidence (scoped CI fallback on public rate limit)
+        env:
+          HANI_OWNER_CI_GITHUB_TOKEN: ${{ github.token }}
         run: HANI_OWNER_LIVE_SOURCE=1 node --test tests/hani-project-owner-live.test.cjs
       - name: Install isolated WebKit and execute mobile UI tests
         run: |

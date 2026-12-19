@@ -7,7 +7,7 @@ const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
 const denied=()=>fail(400,'تعذر الاسترداد. تحقق من الرمز أو استخدم طريقة الاستعادة المعتمدة.');
 const derive=(password,salt)=>new Promise((resolve,reject)=>scrypt(password,salt,64,(err,key)=>err?reject(err):resolve(key.toString('hex'))));
 const eligible=new Set(['manager','teacher','parent','student']);
-function open(pool){
+function open(pool,{loginNames=false}={}){
  const auth=sessions(pool);
  const getCredential=(c,account,lock=false)=>c.query(`SELECT a.id,a.role,a.active,k.secret_hash FROM hani_sign_accounts a JOIN hani_sign_credentials k ON k.account=a.id WHERE a.id=$1${lock?' FOR UPDATE OF a,k':''}`,[account]);
  async function tx(fn){
@@ -48,7 +48,9 @@ function open(pool){
     await c.query('UPDATE hani_sign_credentials SET salt=$2,secret_hash=$3,failures=0,blocked_until=NULL WHERE account=$1',[account,salt,hash]);
     await c.query('DELETE FROM hani_account_recovery_codes WHERE account=$1',[account]);
     await c.query('DELETE FROM hani_sign_sessions WHERE account=$1',[account]);
-    return {account};
+    if(!loginNames)return {account};
+    const login=(await c.query('SELECT COALESCE(login_name,id) AS name FROM hani_sign_accounts WHERE id=$1',[account])).rows[0];
+    return {account:login.name};
    });
   }
  };

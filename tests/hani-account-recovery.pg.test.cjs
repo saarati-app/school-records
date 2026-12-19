@@ -65,3 +65,24 @@ test('credential changes and disabling an account revoke its prior recovery code
   console.log('HANI_RECOVERY_CODES_INVALIDATED_BY_CREDENTIAL_LIFECYCLE_OK');
  }finally{await p.end()}
 });
+
+test('concurrent login names stay unique and changing one account cannot target another',async()=>{
+ const url=new URL(process.env.HANI_RECOVERY_DB);
+ assert.equal(url.hostname,'127.0.0.1');assert.equal(url.pathname,'/hani_recovery');
+ const p=new Pool({connectionString:url.href}),auth=sessions(p),change=require('../server-development/account-login-name.cjs').open(p);
+ const a='alias-a',b='alias-b',secret='sampleWords';
+ try{
+  await p.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES('alias-a','renaming-a','manager'),('alias-b','renaming-b','teacher')");
+  await auth.provision(a,secret);await auth.provision(b,secret);
+  await assert.rejects(change({id:a},{expectedAccount:b,currentPassword:secret,loginName:'safe-name'}),{status:403});
+  await assert.rejects(change({id:a},{expectedAccount:a,currentPassword:secret,loginName:b}),{status:409});
+  await assert.rejects(change({id:a},{expectedAccount:a,currentPassword:'WrongPassword',loginName:'safe-name'}),{status:401});
+  const attempts=await Promise.allSettled([a,b].map(id=>change({id},{expectedAccount:id,currentPassword:secret,loginName:'Same-Name'})));
+  const winner=attempts.findIndex(x=>x.status==='fulfilled'),loser=1-winner;
+  assert.notEqual(winner,-1);
+  assert.equal(attempts[loser].status,'rejected');assert.equal(attempts[loser].reason.status,409);
+  assert.equal((await auth.verify(await auth.login('SAME-NAME',secret,true))).id,[a,b][winner]);
+  assert.equal((await auth.verify(await auth.login([a,b][loser],secret,true))).id,[a,b][loser]);
+  console.log('HANI_USERNAME_GLOBAL_UNIQUENESS_CURRENT_PASSWORD_OK');
+ }finally{await p.end()}
+});

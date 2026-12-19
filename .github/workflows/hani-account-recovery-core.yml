@@ -31,7 +31,7 @@ jobs:
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright
       - run: npx playwright install --with-deps webkit
       - run: |
-          for schema in schema sessions student-schema account-recovery; do
+          for schema in schema sessions student-schema account-recovery account-login-name; do
             psql "$HANI_RECOVERY_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"
           done
           psql "$HANI_RECOVERY_DB" -v ON_ERROR_STOP=1 -f server-development/migrations/project-owner-grant.sql

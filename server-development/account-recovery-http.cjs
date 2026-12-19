@@ -1,6 +1,6 @@
 'use strict';
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
-function open(service){
+function open(service,changeName){
  const addresses=new Map(); let windowStart=0,total=0,active=0;
  function checkOrigin(req,local){
   const tls=req.socket.encrypted;
@@ -21,9 +21,10 @@ function open(service){
  return async ({req,res,action,cookie,auth,ownerDashboard,body,local})=>{
   checkOrigin(req,local);charge(req,res,action);
   try{
-   if(action==='enroll'){
+   if(action==='enroll'||action==='username'){
     const actor=await auth.verify(cookie);
     if(await ownerDashboard?.needsActivation?.(actor))fail(428,'يجب تغيير كلمة المرور المؤقتة قبل الدخول');
+    if(action==='username'){if(!changeName)fail(404,'Not found');return await changeName(actor,await body(req,2048));}
     return await service.enroll(actor,await body(req,2048));
    }
    return await service.recover(await body(req,2048));

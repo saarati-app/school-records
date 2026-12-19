@@ -13,6 +13,10 @@ form{display:grid;gap:.75rem}label{display:grid;gap:.3rem}input,button{min-heigh
 <p>احتفظ بالرموز في مكان آمن. تظهر مرة واحدة فقط، وإصدار رموز جديدة يلغي القديمة.</p>
 <form id="enroll"><label>كلمة المرور الحالية<input id="current" type="password" autocomplete="current-password" maxlength="128" required></label><button>إصدار رموز استرداد جديدة</button></form>
 <pre id="codes" dir="ltr" aria-live="polite" hidden></pre></section>
+<section id="nameSettings" hidden><h2>تغيير اسم المستخدم</h2>
+<p>تتغير طريقة تسجيل دخولك فقط؛ تبقى صلاحياتك وسجلاتك كما هي. ستحتاج إلى تسجيل الدخول من جديد.</p>
+<form id="username"><label>اسم المستخدم الجديد<input id="loginName" type="text" dir="ltr" autocomplete="off" spellcheck="false" autocapitalize="none" minlength="3" maxlength="64" required></label>
+<label>كلمة المرور الحالية<input id="namePassword" type="password" autocomplete="current-password" maxlength="128" required></label><button>حفظ اسم المستخدم</button></form></section>
 <section id="redemption"><h2>نسيت اسم المستخدم أو كلمة المرور؟</h2>
 <p>استخدم رمزًا جهزته مسبقًا. إذا لم تحتفظ برمز، تحتاج إلى مراجعة الجهة المسؤولة عن حسابك للتحقق من هويتك.</p>
 <form id="recover"><label>رمز الاسترداد<input id="code" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" minlength="22" maxlength="22" required></label>

@@ -3,6 +3,13 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const {Pool}=require('pg'),{webkit}=require('playwright'),ExcelJS=require('exceljs');
 const {serve,sessions}=require('../../server-development/sequential-http.cjs');
 const {openEvidence}=require('./staff-evidence-store.cjs'),{openHttp}=require('./staff-evidence-http.cjs');
+const {absenceReport}=require('./absence-report-xlsx.cjs');
+test('export uses a report-local label for identity-shaped legacy usernames',async()=>{
+ const a={from:'2026-12-13',to:'2026-12-14',items:[{status:'absence',state:'candidate',teacher:'١٢٣-٤٥٦-٧٨٩٠',day:'2026-12-13',hijri:'1448-07-03',decisions:[{id:'private'}],pending:[]},{status:'absence',state:'existing-ledger',teacher:'١٢٣-٤٥٦-٧٨٩٠',day:'2026-12-14',hijri:'1448-07-04',decisions:[{id:'private'}],pending:[]}]};
+ const b=new ExcelJS.Workbook();await b.xlsx.load((await absenceReport(a)).bytes);
+ assert.equal(b.worksheets[0].getCell('A2').value,'حساب محجوب 1');
+ assert.equal(b.worksheets[0].getCell('A3').value,'حساب محجوب 1');
+});
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=','base64');
 test('iPad WebKit downloads a manager-only XLSX of confirmed absence days without writes',async()=>{
  const db=new URL(process.env.HANI_DRAFT_DB);

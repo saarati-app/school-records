@@ -7,7 +7,7 @@ RUN apt-get update \
 COPY package.json ./
 RUN npm install --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY --chown=node:node server-development/ ./server-development/
-COPY --chown=node:node drafts/staff-reconciliation/hodoor-import.cjs drafts/staff-reconciliation/hodoor-store.cjs drafts/staff-reconciliation/hodoor-workbook-service.cjs drafts/staff-reconciliation/hodoor-xlsx.cjs drafts/staff-reconciliation/staff-evidence-contract.cjs drafts/staff-reconciliation/staff-evidence-http.cjs drafts/staff-reconciliation/staff-evidence-store.cjs drafts/staff-reconciliation/staff-reconciliation.cjs drafts/staff-reconciliation/staff-reconciliation.html drafts/staff-reconciliation/staff-reconciliation.js ./drafts/staff-reconciliation/
+COPY --chown=node:node drafts/staff-reconciliation/absence-report-xlsx.cjs drafts/staff-reconciliation/hodoor-import.cjs drafts/staff-reconciliation/hodoor-store.cjs drafts/staff-reconciliation/hodoor-workbook-service.cjs drafts/staff-reconciliation/hodoor-xlsx.cjs drafts/staff-reconciliation/staff-evidence-contract.cjs drafts/staff-reconciliation/staff-evidence-http.cjs drafts/staff-reconciliation/staff-evidence-store.cjs drafts/staff-reconciliation/staff-reconciliation.cjs drafts/staff-reconciliation/staff-reconciliation.html drafts/staff-reconciliation/staff-reconciliation.js ./drafts/staff-reconciliation/
 COPY --chown=node:node hani-*.html hani-*.js hani-v6-catalog.json ink496.js ./
 COPY --chown=node:node templates-v6/ ./templates-v6/
 COPY --chown=node:node templates4985/ ./templates4985/

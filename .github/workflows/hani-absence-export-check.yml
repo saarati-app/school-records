@@ -3,6 +3,7 @@ on:
   push:
     branches: [hani-reviewed-absence-export-preview, hani-v5-6-development]
     paths:
+      - 'Dockerfile'
       - 'drafts/staff-reconciliation/absence-*.cjs'
       - 'drafts/staff-reconciliation/staff-evidence-http.cjs'
       - '.github/workflows/hani-absence-export-check.yml'
@@ -39,3 +40,14 @@ jobs:
             psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f "$schema"
           done
           node --test drafts/staff-reconciliation/absence-xlsx-ui.pg.test.cjs
+
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          docker build -t hani-absence-export-test:local .
+          docker run --rm --entrypoint node hani-absence-export-test:local -e "require('./drafts/staff-reconciliation/staff-evidence-http.cjs'); console.log('HANI_ABSENCE_EXPORT_IMAGE_OK')"

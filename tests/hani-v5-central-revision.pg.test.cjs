@@ -102,7 +102,12 @@ test('two device sessions notice a newer V5 snapshot without replacing a local d
   const entry=a.locator('#app #editor'),start=entry.getByRole('button',{name:'متابعة التسجيل المركزي (تجريبي)'});
   const nativeDay='2026-12-17',note='إفادة اختبار اصطناعية';
   const oldEventCount=await a.evaluate(()=>db.events.length);
-  await entry.locator('[name="date"]').fill(nativeDay);
+  const hijri=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{calendar:'islamic-umalqura',day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Asia/Riyadh'}).formatToParts(new Date(nativeDay+'T12:00:00+03:00')).map(p=>[p.type,p.value]));
+  await entry.getByRole('button',{name:'اختيار هجري'}).click();
+  const calendar=a.getByRole('dialog');
+  for(const [id,part] of [['ohy','year'],['ohm','month'],['ohd','day']])await calendar.locator('#'+id).selectOption(String(Number(hijri[part])));
+  await calendar.getByRole('button',{name:'اعتماد التاريخ'}).click();
+  assert.equal(await entry.locator('[name="date"]').inputValue(),nativeDay);
   await entry.locator('[name="notes"]').fill(note);
   await entry.locator('[name="directorOpinion"]').fill('لم يرسل');
   await start.click();

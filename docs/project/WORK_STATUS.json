@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-19",
-  "owner": "Dot; paired independent contribution from the ChatGPT notification branch",
-  "status": "Compact owner dashboard and integrated school reports verified on synthetic Mrfqy staging",
+  "owner": "Muhammad and main ChatGPT conversation (primary development); Dot independent read-only monitoring",
+  "status": "Primary development handed back; latest synthetic Mrfqy release verified; no pending Dot writes",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "ab540a5c3806235038ed99229744fed8ddd394c2",
   "staging_deployed_sha": "ab540a5c3806235038ed99229744fed8ddd394c2",
@@ -10,7 +10,7 @@
   "external_acceptance_run": 50528111639,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "Verified central school-day pilot with V5 Hijri calendar and timetable safety; native local V5 absence handoff remains separate and not hosted.",
-  "next": "Continue the remaining school P0 acceptance paths from NEXT_TASKS; avoid re-running unaffected tests. Collect follow-up from physical devices when available.",
+  "next": "In main ChatGPT, review current continuity branch CI and bring forward only verified V5-compatible changes. Continue safe central synchronization without replacing local drafts, validate actual iPad/iPhone journeys, and close remaining P0 and agreed acceptance tasks before official approval.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -202,6 +202,13 @@
       "at": "2026-12-19T19:11:49Z",
       "branch": "hani-v5-6-development",
       "scope": "central V5-style Hijri picker and timetable integrity; native legacy V5 preview still local-only"
+    },
+    {
+      "agent": "Dot",
+      "kind": "primary-development-handoff",
+      "branch": "hani-v5-6-development",
+      "commit": "49357894d642329c3e71a09229ce4066ab255020",
+      "scope": "handover documentation; no deploy and no stable V5 edits"
     }
   ],
   "owner_compact_checkpoint": {
@@ -242,5 +249,37 @@
       50529975597
     ],
     "next": "Verify CI, coordinate exact integration with Dot; native hosted V5 still requires isolation and synchronization, do not disable deployment guards."
+  },
+  "primary_development_handoff": {
+    "mode": "ChatGPT-primary; Dot-monitor-only",
+    "no_dot_shared_writes_or_deploys": true,
+    "verified_base": "ab540a5c3806235038ed99229744fed8ddd394c2",
+    "stable_v5": "d8d753e5c9a615ebdd1df3edfd8f903d2343b305",
+    "staging_url": "https://91.226.221.62/",
+    "local_v5_parity": {
+      "branch": "hani-v6-v5-central-parity-preview",
+      "commit": "1b4672eba657fec9765dea684534bf080633c63a",
+      "run": 50525337368,
+      "deployed": false
+    },
+    "chatgpt_separate_candidate": {
+      "branch": "hani-v5-continuity-live-20261219",
+      "observed_commit": "c43d64fe13b3620e52ecd6abba8e341c519d7dd6",
+      "runs": [
+        50530603392,
+        50530603464
+      ],
+      "deployed": false
+    },
+    "counters": {
+      "historical_percent": 84.1,
+      "principal": "6/25",
+      "corrections": "8/8",
+      "infrastructure": "9/9",
+      "new_requests": "0/12",
+      "physical_journey_acceptance": "0/36",
+      "note": "unchanged; limited iPad owner-dashboard visual check is not full workflow acceptance"
+    },
+    "private_workbook_version": 13
   }
 }

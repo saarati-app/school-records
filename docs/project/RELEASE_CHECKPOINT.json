@@ -1,5 +1,5 @@
 {
-  "intent": "synthetic-staging-release-candidate",
+  "intent": "synthetic-staging-release-verified",
   "candidate_application_sha": "7e92784d528dc2856acc8d14eefad4aea2599eb4",
   "previously_verified_staging_sha": "590c68778763e464fb76695de9a02142f7c7bc70",
   "application_flow_evidence": [
@@ -15,7 +15,12 @@
     "owner": "Dot",
     "purpose": "host requires exact current shared development head",
     "expires_at_utc": "2026-12-19T12:10:00Z",
-    "instruction": "Keep all other pushes including docs on independent branches until publication and external verification are recorded, or this lease expires. No forced ref changes."
+    "instruction": "Keep all other pushes including docs on independent branches until publication and external verification are recorded, or this lease expires. No forced ref changes.",
+    "status": "closed",
+    "closed_at_utc": "2026-12-19T11:54:24Z"
   },
-  "note": "Previous publication attempt refused a fresh docs-only head. No code difference, guard unchanged. This candidate is not itself publication proof."
+  "note": "Temporary shared branch publication window is complete. Runtime was verified over HTTPS, synthetic only.",
+  "exact_live_release": "cb2443e4bb6f808cf1962ca51005c15adbe550c8",
+  "deployment_run": 50484006262,
+  "external_verification_run": 50484121899
 }

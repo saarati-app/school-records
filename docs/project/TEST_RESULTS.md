@@ -33,3 +33,8 @@
 - [اختبار المنحة](https://github.com/saarati-app/school-records/actions/runs/50483044523) تعثر أولًا في مصدر GitHub ثم نجحت إعادة المحاولة.
 - [نسخة نهائية](https://github.com/saarati-app/school-records/actions/runs/50483246112) 24/24: 19 وحدات وانحدار متأثر، اختبار PostgreSQL فعلي (منحة وتهيئة حساب حصري وإلغاء فوري ورفض نقل الملكية)، اختبار GitHub حي من رأس 7e92784، 3 WebKit بينها لوحة المالك على مقاسي iPad وiPhone. لا إخفاق في المحاولة النهائية. لم تنشر اللوحة على مرفقي ولم تُفعّل الهوية الفعلية؛ لا دليل أجهزة حقيقية.
 - دلائل النسخة المنشورة السابقة 590c687: [54/54 اختبار متصفح](https://github.com/saarati-app/school-records/actions/runs/50481792458)، [36/36 WebKit/PG](https://github.com/saarati-app/school-records/actions/runs/50481792446)، [15/15 إشعارات](https://github.com/saarati-app/school-records/actions/runs/50481792468). مجموعات مستقلة لا تجمع كنسبة اكتمال عامة.
+
+## النشر التجريبي عند 14:53 بتوقيت الرياض
+- الإصدار `cb2443e4bb6f808cf1962ca51005c15adbe550c8`: [النشر والاستعادة](https://github.com/saarati-app/school-records/actions/runs/50484006262)، [تحقق HTTPS الخارجي](https://github.com/saarati-app/school-records/actions/runs/50484121899) الساعة 14:54. أُغلق حجز الفرع المؤقت بعد نجاح النشر.
+- إشعار الحضور يفتح اليوم المعني، وتُصفّى طلبات التوقيع قبل الحد؛ الأرشيف يفرز حسب النوع والسنة والمرجع دون كشف حالة السجل. [37/37 في WebKit وPostgreSQL](https://github.com/saarati-app/school-records/actions/runs/50482999494). اجتاز رأس النشر [الفحص العام](https://github.com/saarati-app/school-records/actions/runs/50483531070) و[البروفة](https://github.com/saarati-app/school-records/actions/runs/50483531066).
+- Excel الخاص v10 دون إعادة احتساب. لم يتغير V5 ولم يعتمد إصدار رسمي أو أجهزة فعلية.

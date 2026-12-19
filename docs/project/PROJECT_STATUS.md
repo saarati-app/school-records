@@ -21,3 +21,8 @@
 
 ## نقطة عمل موازية — لوحة متابعة المالك
 hani-v6-owner-dashboard-20261219؛ [النسخة المختبرة](https://github.com/saarati-app/school-records/commit/fd05b10c57cbf6e8a820970a6b8cc67e60508ed7)، [24/24](https://github.com/saarati-app/school-records/actions/runs/50483246112)؛ غير منشورة. أحدث رأس مشترك ملاحظ 7e92784d528dc2856acc8d14eefad4aea2599eb4 مع عمل Dot أحدث تحت الاختبار. المنحة الخاصة والمهاجرة والأداة الخاصة جاهزة في الفرع؛ التفعيل يحتاج قناة مسؤول قاعدة البيانات الخاصة، الحساب الحصري ومراجعة مسار التحديث المقيّد. النسخة المنشورة المثبتة في سجل العمل 590c687 لا تُستبدل بادعاء نشر اللوحة. لا تغيير لـV5 ولا العدادات.
+
+## النشر التجريبي عند 14:53 بتوقيت الرياض
+- الإصدار `cb2443e4bb6f808cf1962ca51005c15adbe550c8`: [النشر والاستعادة](https://github.com/saarati-app/school-records/actions/runs/50484006262)، [تحقق HTTPS الخارجي](https://github.com/saarati-app/school-records/actions/runs/50484121899) الساعة 14:54. أُغلق حجز الفرع المؤقت بعد نجاح النشر.
+- إشعار الحضور يفتح اليوم المعني، وتُصفّى طلبات التوقيع قبل الحد؛ الأرشيف يفرز حسب النوع والسنة والمرجع دون كشف حالة السجل. [37/37 في WebKit وPostgreSQL](https://github.com/saarati-app/school-records/actions/runs/50482999494). اجتاز رأس النشر [الفحص العام](https://github.com/saarati-app/school-records/actions/runs/50483531070) و[البروفة](https://github.com/saarati-app/school-records/actions/runs/50483531066).
+- Excel الخاص v10 دون إعادة احتساب. لم يتغير V5 ولم يعتمد إصدار رسمي أو أجهزة فعلية.

@@ -59,3 +59,8 @@
 أرسل المالك صورًا تؤكد ظهور اللوحة المحمية على Safari وقراءة العدادات والاختبارات، وهذا قبول مرئي للوحة الحالية فقط. يطلب تبسيطها، وتقديم العدادات، وقراءة دقيقة، والوصول من صدر البوابة. المرشح 2c25bf0f45cd0c1707cffa8d6a6f70b3d5c1839c اجتاز 7 اختبارات محلية؛ CI والنشر معلقان. لا تعديل للعدادات؛ لا دليل قبول iPhone فعلي.
 
 - مرشح تبسيط المالك: [50504842791](https://github.com/saarati-app/school-records/actions/runs/50504842791) ناجح (وحدات، صلاحيات، PostgreSQL، مصدر GitHub، محاكاة WebKit). لا نشر قبل الاختبار المتكامل؛ أضيف تحقق مباشر جديد لمصدري العدادات والنشاط في الحزمة المدمجة.
+
+## متابعة V5 الأصلية — 19 ديسمبر
+- حزمة الاستمرارية cd2b915cea896a3de0bb8132f15d4a9c63e7c24c [فحص شامل 54/54](https://github.com/saarati-app/school-records/actions/runs/50530831529)، [فحص المالك](https://github.com/saarati-app/school-records/actions/runs/50530831526) ناجحان. [اختبار حسابات](https://github.com/saarati-app/school-records/actions/runs/50529975646) ناجح؛ تعذر المصدر العام في محاولتين، اختُبر مصدر GitHub الفعلي عبر صلاحية Actions المقيدة كبديل CI فقط.
+- [V5 WebKit وPostgreSQL 2/2](https://github.com/saarati-app/school-records/actions/runs/50530789169) و[تحديث تلقائي جهازين 2/2](https://github.com/saarati-app/school-records/actions/runs/50531228032) ناجحان في سياقات آيفون وآيباد محاكاة؛ بيانات اصطناعية. لا قبول أجهزة فعلية.
+- [البروفة السابقة](https://github.com/saarati-app/school-records/actions/runs/50531038979) نجح حفظ واستعادة جميع صفوف القاعدة، وترحيل 24→26 جدولًا، والمنع دون جلسة، وفشلت قراءة لقطة V5 عبر HTTPS بسبب صلاحيات دور التطبيق؛ التصحيح في f48075c867f94c3dfe038ad09d2b08d7d7ed51ab مع تحقق صلاحيات جاهزية. لا نشر لهذا المرشح حتى الفحص النهائي.

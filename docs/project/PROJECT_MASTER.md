@@ -31,3 +31,5 @@
 
 ## توجيه نهائي: V5 الأصلية بعد التطوير
 [استمرارية V5 والمزامنة والعدادات وكلمات المرور](V5_CONTINUITY_LIVE.md). هذا التوجيه يضيف المتطلبات دون إلغاء المتطلبات السابقة.
+
+- [مرجع تشغيل واجهة V5 الأصلية في البيئة التجريبية](https://github.com/saarati-app/school-records/blob/f48075c867f94c3dfe038ad09d2b08d7d7ed51ab/docs/project/NATIVE_V5_HOSTED_CHECKPOINT.md) — حزمة حقيقية قيد فحوص النشر، لا تدّعي نشرًا قبل WORK_STATUS.

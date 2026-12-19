@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-19",
   "owner": "Muhammad and main ChatGPT conversation (primary development); Dot independent read-only monitoring",
-  "status": "Primary development handed back; latest synthetic Mrfqy release verified; no pending Dot writes",
+  "status": "Independent exact native V5 candidate under CI; current staging remains previous verified release",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "ab540a5c3806235038ed99229744fed8ddd394c2",
   "staging_deployed_sha": "ab540a5c3806235038ed99229744fed8ddd394c2",
@@ -9,8 +9,8 @@
   "deployment_run": 50527942177,
   "external_acceptance_run": 50528111639,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Verified central school-day pilot with V5 Hijri calendar and timetable safety; native local V5 absence handoff remains separate and not hosted.",
-  "next": "In main ChatGPT, review current continuity branch CI and bring forward only verified V5-compatible changes. Continue safe central synchronization without replacing local drafts, validate actual iPad/iPhone journeys, and close remaining P0 and agreed acceptance tasks before official approval.",
+  "active_scope": "Primary ChatGPT: integrated native V5 synthetic pilot and live counters; latest deployed ab540a5 remains verified; no active Dot writes",
+  "next": "Finish exact CI; if green merge to current shared branch with CAS and reserve lease, run exact shared full/rehearsal/owner/native/affected workflows; request controlled stage-update only after exact success; verify externally. Preserve original V5, synthetic data only. Then integrate Dot native absence handoff 1b4672e without overriding conflict guards; individual central task upload ledger and physical-device acceptance still pending.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -237,18 +237,22 @@
   "chatgpt_v5_continuity": {
     "owner": "ChatGPT",
     "branch": "hani-v5-continuity-live-20261219",
-    "commit": "9e2842f99ab9bbe43e7312fe85653de02395b3c0",
+    "commit": "cd2b915cea896a3de0bb8132f15d4a9c63e7c24c",
     "base": "dd9a93407d8351d5b862646783a846fe571bc756",
-    "status": "candidate-awaiting-ci; not deployed",
+    "status": "CI verified; integrated into native synthetic candidate; not deployed",
     "scope": "Original V5 continuity, 10 second owner and notification refresh, real PostgreSQL counters, password self-change, local V5 conflict detection; no main change.",
-    "local_passed": 11,
+    "local_passed": 14,
     "ci_runs": [
       50529975595,
       50529975646,
       50529975589,
       50529975597
     ],
-    "next": "Verify CI, coordinate exact integration with Dot; native hosted V5 still requires isolation and synchronization, do not disable deployment guards."
+    "next": "Verify CI, coordinate exact integration with Dot; native hosted V5 still requires isolation and synchronization, do not disable deployment guards.",
+    "full_run": 50530831529,
+    "owner_run": 50530831526,
+    "browser_passed": 54,
+    "rehearsal_predecessor": 50530179501
   },
   "primary_development_handoff": {
     "mode": "ChatGPT-primary; Dot-monitor-only",
@@ -281,5 +285,29 @@
       "note": "unchanged; limited iPad owner-dashboard visual check is not full workflow acceptance"
     },
     "private_workbook_version": 13
+  },
+  "native_v5_hosted_checkpoint": {
+    "owner": "ChatGPT",
+    "branch": "hani-v5-native-hosted-pilot-20261219",
+    "commit": "f48075c867f94c3dfe038ad09d2b08d7d7ed51ab",
+    "scope": "Original V5 engine and interface packaged under owner-only synthetic HTTPS path, ten-second clean-baseline sync and real PostgreSQL snapshots, explicit owner permission, no V5 main modifications",
+    "status": "exact candidate awaiting CI; not deployed",
+    "prior_browser_runs": [
+      50530542828,
+      50530789169,
+      50531228032
+    ],
+    "prior_browser_result": "2/2 WebKit PostgreSQL; actual automatic same-baseline test passed",
+    "prior_rehearsal": {
+      "run": 50531038979,
+      "result": "migration and restore succeeded, HTTPS snapshot denied by missing app-role SQL privileges; corrected in candidate, retry pending"
+    },
+    "ci_runs": [
+      50531474077,
+      50531474019,
+      50531474044,
+      50531474029
+    ],
+    "next": "Finish exact CI; if green merge to current shared branch with CAS and reserve lease, run exact shared full/rehearsal/owner/native/affected workflows; request controlled stage-update only after exact success; verify externally. Preserve original V5, synthetic data only. Then integrate Dot native absence handoff 1b4672e without overriding conflict guards; individual central task upload ledger and physical-device acceptance still pending."
   }
 }

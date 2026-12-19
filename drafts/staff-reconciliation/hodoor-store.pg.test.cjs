@@ -1,0 +1,26 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),{Pool}=require('pg'),{open}=require('./hodoor-store.cjs');
+const base={mapping:{teacher:0,day:1,state:2},teacherMap:{One:'t1'},statusMap:{absent:'absent',present:'present'},fileDigest:'a'.repeat(64),dateFormat:'iso'};
+const row=['One','2026-12-13','absent'];
+test('actual PostgreSQL: scope, validation, idempotent imports, cross-file conflicts and rollback',async()=>{
+ const pool=new Pool({connectionString:process.env.HANI_DRAFT_DB});try{
+  await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ('m1','school-a','manager'),('m2','school-b','manager'),('t1','school-a','teacher'),('t2','school-b','teacher')");
+  const store=open(pool),m={id:'m1'},other={id:'m2'};
+  await assert.rejects(store.preview({id:'t1'},{...base,rows:[row]}),e=>e.status===403);
+  await assert.rejects(store.preview(m,{...base,teacherMap:{One:'t2'},rows:[row]}),e=>e.status===400);
+  await assert.rejects(store.commit(m,{...base,rows:[row,['Unknown','2026-12-13','present']]}),e=>e.status===409);
+  assert.deepEqual(await store.list(m,'2026-12-13','2026-12-13'),[]);
+  assert.equal((await store.commit(m,{...base,rows:[row,row]})).newObservations,1);
+  assert.equal((await store.commit(m,{...base,rows:[row,row]})).newProvenance,0);
+  const again=await store.commit(m,{...base,rows:[row],fileDigest:'b'.repeat(64)});assert.equal(again.newObservations,0);assert.equal(again.newProvenance,1);
+  assert.deepEqual(await store.list(other,'2026-12-13','2026-12-13'),[]);
+  assert.equal((await store.list(m,'2026-12-13','2026-12-13')).length,1);
+  const conflicting={...base,rows:[['One','2026-12-13','present']],fileDigest:'c'.repeat(64)};
+  await assert.rejects(store.commit(m,conflicting),e=>e.status===409);
+  assert.equal((await store.commit(m,conflicting,{acknowledgeConflicts:true})).requiresReview,true);
+  assert.equal((await store.list(m,'2026-12-13','2026-12-13')).length,2);
+  const remap={...base,rows:[['One','2026-12-14','absent']]};await assert.rejects(store.commit(m,remap),e=>e.status===409);
+  assert.equal((await store.list(m,'2026-12-13','2026-12-14')).length,2);
+  const audit=await pool.query("SELECT count(*)::int AS n FROM hani_hodoor_import_audit WHERE school='school-a'");assert.equal(audit.rows[0].n,4)
+ }finally{await pool.end()}
+});

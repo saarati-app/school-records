@@ -39,7 +39,7 @@ recover(){
  rc=$?; trap - EXIT; unset pw adminpass
  if [[ "$created" == true ]]; then podman exec "$db" dropdb -U postgres "$verify" >/dev/null 2>&1 || true; fi
  if [[ "$stopped" == true ]]; then
-  podman start "$app" >/dev/null || { echo 'Old app restart requires review'; exit 7; }
+  podman start "$app" 9>&- >/dev/null || { echo 'Old app restart requires review'; exit 7; }
   for i in $(seq 1 60); do if probe; then break; fi; sleep 2; done
   probe || { echo 'Old app readiness requires review'; exit 7; }
  fi
@@ -88,7 +88,7 @@ cp -p "$state/app.env" "$state/backups/$ts-app.env"
 } > "$work/app.env"
 chmod 600 "$work/app.env"; mv -T "$work/app.env" "$state/app.env"
 podman exec "$db" dropdb -U postgres "$verify"; created=false
-podman start "$app" >/dev/null
+podman start "$app" 9>&- >/dev/null
 for i in $(seq 1 60); do if probe; then break; fi; sleep 2; done
 probe; stopped=false
 sha256sum "$migration" | cut -d' ' -f1 > "$work/marker"

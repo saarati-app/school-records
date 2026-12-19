@@ -31,7 +31,7 @@ jobs:
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.51.1
       - run: npx playwright install --with-deps webkit
       - run: |
-          for schema in schema sessions legacy-stage; do
+          for schema in schema sessions legacy-stage student-schema; do
             psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"
           done
           node --test tests/hani-v5-central-revision.pg.test.cjs

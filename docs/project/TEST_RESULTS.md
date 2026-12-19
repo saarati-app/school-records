@@ -42,3 +42,6 @@
 
 ### 2026-12-19 — حزمة المالك المتكاملة (مستقلة، لا نشر)
 - [CI 50499056965](https://github.com/saarati-app/school-records/actions/runs/50499056965) للمرشح `ee5782a243dfa59b5ea3d8ab9fae7e43b461e5b4`: 24/24 وحدة وانحدار متأثر + 1/1 PostgreSQL معزول + 1/1 مصدر GitHub الفعلي (رأس 2bda858، تحقق خارجي 50497264412) + 3/3 WebKit محاكاة iPad/iPhone والإشعارات = 29/29، 0 فشل، 0 تخطي. تحقق صياغة سكربتي التحضير والتحديث. لا يعد اختبار نشر أو قبول أجهزة فعلية أو إثبات ترحيل مرفقي.
+
+### 17:48 — بروفة المالك المتكاملة
+[50500371078](https://github.com/saarati-app/school-records/actions/runs/50500371078): اختبارا دمج صلاحيات Dot 2/2. [50500679413](https://github.com/saarati-app/school-records/actions/runs/50500679413): نجاح بروفة النشر على runner مستقل (HANI_OWNER_BACKUP_RESTORE_REHEARSAL_OK، HANI_OWNER_ORIGINAL_ROWS_PRESERVED، HANI_OWNER_PRIVATE_PREPARE_OK، HANI_STAGE_UPDATE_OK، HANI_OWNER_HTTPS_ROLE_ISOLATION_OK). لا يعد دليل نشر VPS أو جهاز فعلي.

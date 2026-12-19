@@ -9,7 +9,7 @@
   "deployment_run": 50484006262,
   "external_acceptance_run": 50484121899,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Synthetic publication and external verification are complete. No shared ref lease is active.",
+  "active_scope": "ChatGPT: exclusive owner activation and safe first-login password change; Dot continues on independent branches.",
   "next": "Review independent owner dashboard candidate and account privacy criteria; stage with appropriately private account only if authorized. Physical devices and official release remain open.",
   "pending": [
     "physical device acceptance",
@@ -62,9 +62,9 @@
   "private_workbook_version": 10,
   "owner_dashboard_checkpoint": {
     "owner": "ChatGPT",
-    "branch": "hani-v6-owner-integration-20261219",
+    "branch": "hani-v6-owner-permissions-integrated-20261219",
     "base": "2bda8586d3783a3c3bace9f959cc467f1f0990db",
-    "commit": "ee5782a243dfa59b5ea3d8ab9fae7e43b461e5b4",
+    "commit": "54ac0ffbe6c98f7a57ea912c4ea436b78416b1db",
     "test_run": 50499056965,
     "passed": 29,
     "failed": 0,
@@ -72,11 +72,11 @@
     "postgres_passed": 1,
     "live_github_passed": 1,
     "webkit_passed": 3,
-    "verified_at_utc": "2026-12-19T14:30:35Z",
-    "status": "integrated-branch-tested-private-preparation-pending",
+    "verified_at_utc": "2026-12-19T14:48:32Z",
+    "status": "rootless-rehearsal-passed-activation-pending",
     "deployed": false,
     "scope": "Owner dashboard with evidence sources; independent PostgreSQL grant and private exclusive account provisioning, same school session",
-    "next": "Private provider authentication and secure owner credential enrollment; independently restored backup; signed-off staging update via existing guarded dispatcher; real owner and other-account login tests; update evidence. No counter changes.",
+    "next": "Owner requires provisioned temporary credential and private self-change; implement and test safe first-login activation, then private DB backup/prepare, exact shared full CI, guarded deployment and actual owner/non-owner tests.",
     "previous_runs": [
       {
         "run": 50482591648,
@@ -101,7 +101,13 @@
         "failed": 0
       }
     ],
-    "observed_shared_head": "2bda8586d3783a3c3bace9f959cc467f1f0990db"
+    "observed_shared_head": "2bda8586d3783a3c3bace9f959cc467f1f0990db",
+    "tested_commit": "ee5782a243dfa59b5ea3d8ab9fae7e43b461e5b4",
+    "combined_permissions_run": 50500371078,
+    "combined_permissions_passed": 2,
+    "combined_permissions_failed": 0,
+    "rehearsal_run": 50500679413,
+    "rehearsal_verified": true
   },
   "handover_log": [
     {
@@ -124,6 +130,13 @@
       "commit": "ee5782a243dfa59b5ea3d8ab9fae7e43b461e5b4",
       "at": "2026-12-19T14:30:35Z",
       "branch": "hani-v6-owner-integration-20261219"
+    },
+    {
+      "agent": "ChatGPT",
+      "kind": "checkpoint",
+      "commit": "54ac0ffbe6c98f7a57ea912c4ea436b78416b1db",
+      "at": "2026-12-19T14:48:32Z",
+      "branch": "hani-v6-owner-permissions-integrated-20261219"
     }
   ]
 }

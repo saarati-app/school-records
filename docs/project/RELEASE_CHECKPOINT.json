@@ -13,9 +13,9 @@
   "scope": "school account and message attachments privacy (synthetic only); owner dashboard not activated",
   "shared_ref_lease": {
     "owner": "ChatGPT",
-    "purpose": "Exclusive owner preparation; private synthetic staging backup and migration, followed by guarded owner release; do not modify shared or staging during prep",
+    "purpose": "Owner private enrollment and safe first-login password change; independent tested candidate; no deployment until verified",
     "status": "active",
-    "expires_at_utc": "2026-12-19T14:55:00Z",
+    "expires_at_utc": "2026-12-19T15:20:00Z",
     "instruction": "Keep Dot work on independent refs. Do not change host guards. If preparation fails or lease expires, reconcile actual DB before attempting further deployment."
   },
   "note": "Verified restore and external HTTPS, synthetic only. No owner grant, V5 changes, physical acceptance or counter changes.",
@@ -25,6 +25,8 @@
   "candidate_scope": "School account and message attachment privacy only; existing owner preview remains separate, no owner grant or schema activation.",
   "candidate_test_note": "Updated expanded browser fixture to enforce the new authenticated roster shape and intended-manager marker; runtime unchanged.",
   "closed_at_utc": "2026-12-19T14:11:49Z",
-  "pending_owner_candidate": "ee5782a243dfa59b5ea3d8ab9fae7e43b461e5b4",
-  "pending_owner_ci": 50499056965
+  "pending_owner_candidate": "54ac0ffbe6c98f7a57ea912c4ea436b78416b1db",
+  "pending_owner_ci": 50499056965,
+  "pending_owner_rehearsal": 50500679413,
+  "pending_owner_combined_permission_ci": 50500371078
 }

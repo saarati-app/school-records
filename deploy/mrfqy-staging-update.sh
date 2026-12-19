@@ -157,13 +157,14 @@ done
 if [[ "$native_migrate" == true ]]; then
   test "${#tables[@]}" = 24
   # Rehearse the exact additive SQL against the independently restored backup before modifying staging.
-  podman exec -i "$db" psql -X -1 -v ON_ERROR_STOP=1 -U postgres -d "$verify" -f - < "$native_sql" >/dev/null
+  { cat "$native_sql"; printf '%s\n' "ALTER TABLE hani_legacy_stage OWNER TO hani;" "ALTER TABLE hani_legacy_stage_history OWNER TO hani;"; } | podman exec -i "$db" psql -X -1 -v ON_ERROR_STOP=1 -U postgres -d "$verify" -f - >/dev/null
   [[ "$(podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d "$verify" -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" == 26 ]] || exit 8
+  test "$(podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d "$verify" -Atqc "SELECT has_table_privilege('hani','hani_legacy_stage','SELECT') AND has_table_privilege('hani','hani_legacy_stage','INSERT') AND has_table_privilege('hani','hani_legacy_stage','UPDATE') AND has_table_privilege('hani','hani_legacy_stage_history','SELECT') AND has_table_privilege('hani','hani_legacy_stage_history','INSERT')")" = t
   for table in "${tables[@]}"; do
     podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d "$verify" -Atc "SELECT row_to_json(t)::text FROM $table t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/migration.$table"
     cmp "$work/hani_acceptance.$table" "$work/migration.$table"
   done
-  podman exec -i "$db" psql -X -1 -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -f - < "$native_sql" >/dev/null
+  { cat "$native_sql"; printf '%s\n' "ALTER TABLE hani_legacy_stage OWNER TO hani;" "ALTER TABLE hani_legacy_stage_history OWNER TO hani;"; } | podman exec -i "$db" psql -X -1 -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -f - >/dev/null
   for table in "${tables[@]}"; do
     podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -Atc "SELECT row_to_json(t)::text FROM $table t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/migration-live.$table"
     cmp "$work/hani_acceptance.$table" "$work/migration-live.$table"
@@ -222,6 +223,7 @@ if [[ "$owner_prepared" == true ]]; then
   echo HANI_OWNER_ANONYMOUS_DENIED
 fi
 if [[ "$native_prepared" == true ]]; then
+  test "$(podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -Atqc "SELECT has_table_privilege('hani','hani_legacy_stage','SELECT') AND has_table_privilege('hani','hani_legacy_stage','INSERT') AND has_table_privilege('hani','hani_legacy_stage','UPDATE') AND has_table_privilege('hani','hani_legacy_stage_history','SELECT') AND has_table_privilege('hani','hani_legacy_stage_history','INSERT')")" = t
   for endpoint in api/signing/v5/index.html api/signing/v5/durable492.js api/signing/legacy-stage api/signing/project-owner/summary; do
     test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/$endpoint")" = 401
   done

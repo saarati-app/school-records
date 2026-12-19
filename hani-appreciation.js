@@ -21,9 +21,14 @@ async function open(){
 }
 $('recipient').onchange=recipient;$('template').onchange=template;
 $('create').onsubmit=async e=>{
- e.preventDefault();if(busy)return;busy=true;$('prepare').disabled=true;$('created').hidden=true;
- const current=generation,data={recipient:$('recipient').value,template:$('template').value,date:$('date').value};
- if(data.template==='custom')data.text=$('text').value;
+ e.preventDefault();if(busy)return;
+ const data={recipient:$('recipient').value,template:$('template').value,date:$('date').value};
+ if(!people.some(x=>x.id===data.recipient)||!Object.hasOwn(map,data.template)||!/^\d{4}-\d{2}-\d{2}$/.test(data.date))return status('اختر المستفيد والقالب وحدد التاريخ','error');
+ if(data.template==='custom'){
+  data.text=$('text').value.trim();
+  if(!data.text||data.text.length>400)return status('اكتب عبارة شكر لا تتجاوز ٤٠٠ حرف','error');
+ }
+ const current=generation;busy=true;$('prepare').disabled=true;$('created').hidden=true;
  try{
   const r=await api('POST',data);if(current!==generation)return;
   $('open-signature').href='/hani-sequential-ui.html?portal=1&record='+encodeURIComponent(r.id);$('created').hidden=false;

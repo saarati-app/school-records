@@ -28,9 +28,11 @@ test('WebKit: manager issues synthetic student and staff drafts; approved certif
   await mgr.locator('a[href="/hani-appreciation.html"]').click();
   await mgr.locator('#create').waitFor();
   const create=async(who,type,copy)=>{
-   await mgr.locator('#recipient').selectOption(who);await mgr.locator('#template').selectOption(type);if(copy)await mgr.locator('#text').fill(copy);
-   await mgr.locator('#date').fill(date);
-   const [res]=await Promise.all([mgr.waitForResponse(r=>new URL(r.url()).pathname===ep&&r.request().method()==='POST'),mgr.locator('#prepare').click()]);
+   await mgr.locator('#recipient').selectOption(who);await mgr.locator('#date').fill(date);await mgr.locator('#template').selectOption(type);
+   if(copy){await mgr.locator('#text').fill(copy);assert.equal(await mgr.locator('#text').inputValue(),copy);}
+   assert.equal(await mgr.locator('#date').inputValue(),date);
+   assert.equal(await mgr.locator('#template').inputValue(),type);
+   const [res]=await Promise.all([mgr.waitForResponse(r=>new URL(r.url()).pathname===ep&&r.request().method()==='POST',{timeout:10000}),mgr.locator('#prepare').click()]).catch(async e=>{throw Error('Submission did not produce a response; '+await mgr.locator('#status').innerText(),{cause:e})});
    assert.equal(res.status(),200);await mgr.locator('#open-signature').waitFor();
    return res.json();
   };

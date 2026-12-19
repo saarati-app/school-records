@@ -25,7 +25,7 @@ test('synthetic iPhone WebKit account roster respects manager identity, clears i
   let posts=0;page.on('request',r=>{if(r.method()==='POST'&&r.url().endsWith('/account-admin'))posts++});
   await page.locator('#id').fill('000-000-0000');
   await page.locator('#create').click();
-  await page.getByText(/استخدم اسم مستخدم غير شخصي/).waitFor();
+  await page.locator('#status').filter({hasText:'استخدم اسم مستخدم غير شخصي، لا رقم هوية'}).waitFor();
   assert.equal(posts,0);
   await page.locator('#id').fill('ui-valid-teacher');
   await page.locator('#role').selectOption('teacher');

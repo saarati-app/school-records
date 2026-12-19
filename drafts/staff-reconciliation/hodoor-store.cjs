@@ -43,7 +43,7 @@ function open(pool){
     const conflict=p.issues.some(x=>x.reason==='conflicting-attendance-day');
     if(conflict&&acknowledgeConflicts!==true)fail(409,'Review conflicting observations first');
     // Serialise imports per school; the stable event ID and provenance constraints protect idempotence.
-    await c.query('SELECT pg_advisory_xact_lock(hashtext($1),197031)',[a.school]);
+    await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[a.school]);
     // A conflict may also exist in an earlier file; never silently resolve it.
     const crossFileIssues=await priorConflicts(c,a,p.events),cross=crossFileIssues.length>0;
     const currentToken=reviewToken(p,crossFileIssues);

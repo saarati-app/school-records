@@ -41,3 +41,47 @@ test('WebKit XLSX import: explicit mapping, preview no writes, stale confirmatio
   assert.equal(await n('hani_hodoor_observations'),1);assert.equal(await n('hani_staff_ledger'),0);assert.match(await page.locator('#rows').innerText(),/غياب غير معالج/);{const layout=await page.evaluate(()=>({width:window.innerWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('main *')].filter(x=>x.getBoundingClientRect().right>window.innerWidth+2||x.getBoundingClientRect().left< -2).slice(0,8).map(x=>[x.tagName,x.id,Math.round(x.getBoundingClientRect().width)])}));assert(layout.scroll<=layout.width+2,JSON.stringify(layout))}await page.locator('#transferPreview').click();await page.locator('#transferBox').waitFor();assert.match(await page.locator('#transferRows').innerText(),/غير معالج/);assert.equal(await n('hani_staff_ledger'),0);await page.locator('#hodoorFile').setInputFiles(file);assert.equal(await page.locator('#hodoorPreviewBox').isVisible(),false);await context.close();
  }finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
 });
+test('WebKit reviewed transfer: explicit confirmation, stale revocation, one canonical absence and accountability draft',async()=>{
+ const pool=new Pool({connectionString:process.env.HANI_DRAFT_DB});let browser,server;
+ try{
+  const manager='transfer-ui-m',teacher='transfer-ui-t',school='transfer-ui';const actor={id:manager},day1='2026-12-13',day2='2026-12-14';
+  await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ($1,$3,'manager'),($2,$3,'teacher')",[manager,teacher,school]);
+  const evidence=require('./staff-evidence-store.cjs').openEvidence(pool,{enableTransfer:true});
+  await open(pool).commit(actor,{mapping:{teacher:0,day:1,state:2},teacherMap:{One:teacher},statusMap:{Absent:'absent'},fileDigest:'c'.repeat(64),worksheetIndex:1,dateFormat:'iso',rows:[[ 'One',day1,'Absent'],['One',day2,'Absent']]});
+  const reviewed=[];
+  for(const day of [day1,day2]){
+   const draft=await evidence.create(actor,{type:'manual',teacher,from:day,to:day,kind:'absence'},image);
+   reviewed.push(await evidence.decide(actor,draft.id,{action:'review',revision:draft.revision,reviewedDigest:draft.fileDigest,confirmed:true,reason:'Synthetic evidence'}));
+  }
+  const auth=sessions(pool),assets={};for(const f of ['staff-reconciliation.html','staff-reconciliation.js'])assets['/'+f]={type:f.endsWith('.html')?'text/html; charset=utf-8':'application/javascript; charset=utf-8',body:fs.readFileSync(path.join(__dirname,f))};
+  const ledger=require('../../server-development/staff-ledger.cjs').open(pool);
+  server=serve({},auth,assets,{allowInsecureDevelopment:true,staffReconciliation:openHttp(pool,{enableTransfer:true}),staffLedger:ledger});
+  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
+  const url='http://127.0.0.1:'+server.address().port;
+  browser=await webkit.launch({headless:true});
+  const context=await browser.newContext({viewport:{width:820,height:1180},hasTouch:true});
+  await context.addCookies([{name:'hani_session',value:await auth.issue(manager),url,httpOnly:true,sameSite:'Strict'}]);
+  const page=await context.newPage();await page.goto(url+'/staff-reconciliation.html');await page.locator('#panel').waitFor();
+  await page.waitForFunction(()=>document.getElementById('status').textContent==='تم عرض التقرير');
+  await page.locator('#reportCalendar').selectOption('gregorian');await page.locator('#reportFrom').fill(day1);await page.locator('#reportTo').fill(day2);
+  const preview=async()=>{await page.locator('#transferPreview').click();await page.locator('#transferBox').waitFor()};
+  await preview();
+  assert.equal(await page.locator('#transferCommit').isDisabled(),true);
+  assert.equal((await ledger.list(actor,teacher,day1,day2)).events.length,0);
+  const pick=day=>page.getByRole('checkbox',{name:'اختيار غياب '+teacher+' '+day});
+  await pick(day1).check();assert.equal(await page.locator('#transferCommit').isDisabled(),true);
+  await page.locator('#transferConfirm').check();
+  await evidence.decide(actor,reviewed[0].id,{action:'revoke',revision:reviewed[0].revision,confirmed:true,reason:'Synthetic stale preview'});
+  await page.locator('#transferCommit').click();await page.waitForFunction(()=>document.getElementById('status').textContent.includes('تغيرت المعاينة'));
+  assert.equal((await ledger.list(actor,teacher,day1,day2)).events.length,0);
+  await preview();assert.equal(await pick(day1).count(),0);
+  const prior=await evidence.transferPreview(actor,day1,day2);const candidate=prior.items.find(x=>x.day===day2);
+  await pick(day2).check();await page.locator('#transferConfirm').check();await page.locator('#transferCommit').click();
+  await page.waitForFunction(()=>document.getElementById('status').textContent.includes('تم تسجيل 1 حالة'));
+  const result=await ledger.list(actor,teacher,day1,day2);assert.equal(result.events.length,1);assert.equal(result.events[0].from,day2);assert.equal(result.events[0].draft.approved,false);
+  assert.ok(result.events[0].note.includes(reviewed[1].id+'@'+reviewed[1].revision));
+  await assert.rejects(evidence.transfer(actor,{from:day1,to:day2,confirmed:true,items:[candidate]}),x=>x.status===409);
+  await preview();assert.equal(await pick(day2).count(),0);assert.equal((await ledger.list(actor,teacher,day1,day2)).events.length,1);
+  await context.close();
+ }finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
+});

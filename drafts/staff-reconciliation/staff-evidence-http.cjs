@@ -13,8 +13,8 @@ function bytes(value){
  if(typeof value!=='string'||!value.length||value.length>4*Math.ceil(MAX_BYTES/3)||value.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(value))fail(400,'Invalid file encoding');
  const b=Buffer.from(value,'base64');if(b.length>MAX_BYTES||b.toString('base64')!==value)fail(400,'Invalid file encoding');return b;
 }
-function openHttp(pool,{syntheticOnly=false}={}){
- const evidence=openEvidence(pool),workbook=openWorkbookService(pool);
+function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly}={}){
+ const evidence=openEvidence(pool,{enableTransfer}),workbook=openWorkbookService(pool);
  return async function handle(req,res,a,auth){
   const profile=await auth.profile(a);if(profile.role!=='manager')fail(403,'Manager only');if(syntheticOnly){const q=await pool.query("SELECT 1 FROM hani_sign_accounts WHERE id=$1 AND id='acceptance-manager' AND school='hani-acceptance-synthetic' AND active=true AND role='manager'",[a.id]);if(!q.rowCount)fail(403,'Synthetic acceptance manager only')}
   const u=new URL(req.url,'http://localhost'),p=u.pathname.slice('/api/signing/staff-reconciliation'.length),q=u.searchParams,method=req.method;
@@ -27,6 +27,7 @@ function openHttp(pool,{syntheticOnly=false}={}){
   let out;const item=p.match(/^\/evidence\/(evidence-[a-f0-9]{64})(?:\/(source|decision))?$/);
   if(method==='GET'&&p==='/summary')out=await evidence.summary(a,q.get('from'),q.get('to'));
   else if(method==='GET'&&p==='/transfer-preview')out=await evidence.transferPreview(a,q.get('from'),q.get('to'));
+  else if(method==='POST'&&p==='/transfer-commit'){if(!enableTransfer)fail(404,'Not found');out=await evidence.transfer(a,await json(req))}
   else if(method==='GET'&&p==='/evidence')out=await evidence.list(a,q.get('from'),q.get('to'));
   else if(method==='POST'&&p==='/evidence'){const b=await json(req);out=await evidence.create(a,b.evidence,bytes(b.file));res.statusCode=out.created?201:200}
   else if(method==='GET'&&item&&!item[2])out=await evidence.get(a,item[1]);

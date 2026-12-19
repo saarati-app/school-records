@@ -5,13 +5,17 @@ const {createHash}=require('node:crypto');
 const formatter=new Intl.DateTimeFormat('ar-SA',{calendar:'islamic-umalqura',numberingSystem:'latn',timeZone:'Asia/Riyadh',day:'2-digit',month:'2-digit',year:'numeric',weekday:'long'});
 const dateFields=day=>{const p=Object.fromEntries(formatter.formatToParts(new Date(day+'T12:00:00Z')).map(x=>[x.type,x.value]));return {gregorian:day,hijri:p.year+'-'+p.month+'-'+p.day,weekday:p.weekday}};
 const fields='id,source_type AS type,teacher,from_day::text AS "from",to_day::text AS "to",details,file_digest AS "fileDigest",media_type AS "mediaType",state,revision,created_by AS "createdBy",reviewed_by AS "reviewedBy"';
-function openEvidence(pool){
- async function tx(session,fn){
+function proposalFingerprint(item){return createHash('sha256').update(JSON.stringify([item.teacher,item.day,item.status,item.state,item.decisions,item.sources])).digest('hex')}
+function openEvidence(pool,{enableTransfer=false}={}){
+ const canonical=require('../../server-development/staff-ledger.cjs').open(pool);
+ const lock=(c,a)=>c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[a.school]);
+ async function tx(session,fn,write=false){
   if(!session||typeof session.id!=='string')fail(401,'Unauthorized');
   const c=await pool.connect();try{
    await c.query('BEGIN');
    const q=await c.query("SELECT id,school,role FROM hani_sign_accounts WHERE id=$1 AND active=true FOR SHARE",[session.id]);
    if(!q.rowCount)fail(401,'Unauthorized');const a=q.rows[0];if(a.role!=='manager')fail(403,'Manager only');
+   if(write)await lock(c,a);
    const value=await fn(c,a);await c.query('COMMIT');return value
   }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
  }
@@ -38,6 +42,25 @@ function openEvidence(pool){
    // Reviewed sources do not establish full attendance coverage or authorise automatic ledger writes.
    return {from,to,source:'hodoor-and-reviewed-evidence',complete:false,rows,totals,evidence:e};
  }
+ async function transferPreviewTx(c,a,from,to){
+   const {rows,evidence}=await reportTx(c,a,from,to);
+   const ledger=(await c.query("SELECT event_key,teacher,from_day::text AS \"from\",to_day::text AS \"to\" FROM hani_staff_ledger WHERE school=$1 AND kind='absence' AND from_day<=$3 AND to_day>=$2 ORDER BY teacher,from_day,event_key LIMIT 5001",[a.school,from,to])).rows;
+   if(ledger.length>5000)fail(400,'Ledger range too large');
+   if(rows.filter(x=>x.countAbsence||x.needsReview).length>2000)fail(400,'Narrow the transfer preview period');
+   const items=[];
+   for(const row of rows){
+    if(!row.countAbsence&&!row.needsReview)continue;
+    const existing=ledger.filter(x=>x.teacher===row.teacher&&x.from<=row.day&&x.to>=row.day).map(x=>x.event_key);
+    const pending=evidence.filter(x=>x.state==='draft'&&x.from<=row.day&&x.to>=row.day&&(x.teacher===row.teacher||x.type==='calendar'&&x.details.scope!=='students')).map(x=>x.id);
+    const decisions=evidence.filter(x=>x.type==='manual'&&x.state==='reviewed'&&x.details.kind==='absence'&&x.teacher===row.teacher&&x.from<=row.day&&x.to>=row.day).map(x=>({id:x.id,revision:x.revision,digest:x.fileDigest}));
+    const state=existing.length?'existing-ledger':row.needsReview?'unresolved':pending.length?'pending-evidence':row.excluded||!decisions.length?'blocked':'candidate';
+    const item={teacher:row.teacher,day:row.day,hijri:row.hijri,status:row.status,state,existing,pending,decisions};
+    if(enableTransfer&&state==='candidate')item.fingerprint=proposalFingerprint({...item,sources:row.sources});
+    items.push(item);
+   }
+   const totals=Object.fromEntries(['existing-ledger','unresolved','pending-evidence','blocked','candidate'].map(k=>[k,items.filter(x=>x.state===k).length]));
+   return {from,to,items,totals,readOnly:true,transferEnabled:enableTransfer};
+ }
  return {
   create(session,input,bytes){return tx(session,async(c,a)=>{
    if(!Buffer.isBuffer(bytes)||bytes.length>5*1024*1024)fail(400,'Invalid evidence file');
@@ -45,7 +68,7 @@ function openEvidence(pool){
    const q=await c.query('INSERT INTO hani_staff_evidence(school,id,source_type,teacher,from_day,to_day,details,file_digest,media_type,source_bytes,created_by) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11) ON CONFLICT DO NOTHING RETURNING '+fields,[a.school,e.id,e.type,e.teacher,e.from,e.to,JSON.stringify(e.details),e.fileDigest,e.mediaType,copy,a.id]);
    if(!q.rowCount)return {...await read(c,a,e.id),created:false};
    await audit(c,a,q.rows[0],'create','');return {...q.rows[0],created:true};
-  })},
+  },true)},
   get(session,id){return tx(session,(c,a)=>read(c,a,id))},
   source(session,id){return tx(session,async(c,a)=>{
    await read(c,a,id);const q=await c.query('SELECT source_bytes,media_type,file_digest FROM hani_staff_evidence WHERE school=$1 AND id=$2',[a.school,id]);
@@ -65,29 +88,30 @@ function openEvidence(pool){
    const state={review:'reviewed',reject:'rejected',revoke:'revoked'}[action];
    const q=await c.query('UPDATE hani_staff_evidence SET state=$3,revision=revision+1,reviewed_by=$4,reviewed_at=now() WHERE school=$1 AND id=$2 RETURNING '+fields,[a.school,id,state,a.id]);
    await audit(c,a,q.rows[0],action,reason.trim());return q.rows[0];
-  })},
+  },true)},
   list(session,from,to){return tx(session,async(c,a)=>{
    try{days(from,to)}catch{fail(400,'Invalid date range')}
    const rows=(await c.query('SELECT '+fields+' FROM hani_staff_evidence WHERE school=$1 AND from_day<=$3 AND to_day>=$2 ORDER BY from_day,id LIMIT 5001',[a.school,from,to])).rows;if(rows.length>5000)fail(400,'Evidence list range too large');return rows;
   })},
   summary(session,from,to){return tx(session,async(c,a)=>{const {evidence,...report}=await reportTx(c,a,from,to);return report})},
-  transferPreview(session,from,to){return tx(session,async(c,a)=>{
-   const {rows,evidence}=await reportTx(c,a,from,to);
-   const ledger=(await c.query("SELECT event_key,teacher,from_day::text AS \"from\",to_day::text AS \"to\" FROM hani_staff_ledger WHERE school=$1 AND kind='absence' AND from_day<=$3 AND to_day>=$2 ORDER BY teacher,from_day,event_key LIMIT 5001",[a.school,from,to])).rows;
-   if(ledger.length>5000)fail(400,'Ledger range too large');
-   if(rows.filter(x=>x.countAbsence||x.needsReview).length>2000)fail(400,'Narrow the transfer preview period');
-   const items=[];
-   for(const row of rows){
-    if(!row.countAbsence&&!row.needsReview)continue;
-    const existing=ledger.filter(x=>x.teacher===row.teacher&&x.from<=row.day&&x.to>=row.day).map(x=>x.event_key);
-    const pending=evidence.filter(x=>x.state==='draft'&&x.from<=row.day&&x.to>=row.day&&(x.teacher===row.teacher||x.type==='calendar'&&x.details.scope!=='students')).map(x=>x.id);
-    const decisions=evidence.filter(x=>x.type==='manual'&&x.state==='reviewed'&&x.details.kind==='absence'&&x.teacher===row.teacher&&x.from<=row.day&&x.to>=row.day).map(x=>({id:x.id,revision:x.revision,digest:x.fileDigest}));
-    const state=existing.length?'existing-ledger':row.needsReview?'unresolved':pending.length?'pending-evidence':row.excluded||!decisions.length?'blocked':'candidate';
-    items.push({teacher:row.teacher,day:row.day,hijri:row.hijri,status:row.status,state,existing,pending,decisions});
+  transferPreview(session,from,to){return tx(session,(c,a)=>transferPreviewTx(c,a,from,to))},
+  transfer(session,b){return tx(session,async(c,a)=>{
+   if(!enableTransfer)fail(404,'Transfer preview only');
+   if(b?.confirmed!==true||!Array.isArray(b.items)||!b.items.length||b.items.length>30)fail(400,'Explicit selection and confirmation required');
+   const matching=(await transferPreviewTx(c,a,b.from,b.to)).items;
+   const current=new Map(matching.map(x=>[JSON.stringify([x.teacher,x.day]),x]));
+   const seen=new Set(),events=[];
+   for(const v of b.items){
+    if(!v||typeof v.teacher!=='string'||v.teacher.length>128||typeof v.day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v.day)||typeof v.fingerprint!=='string'||!/^[a-f0-9]{64}$/.test(v.fingerprint))fail(400,'Invalid transfer selection');
+    const k=JSON.stringify([v.teacher,v.day]);if(seen.has(k))fail(400,'Duplicate absence selection');seen.add(k);
+    const row=current.get(k);if(!row||row.state!=='candidate'||row.status!=='absence'||!row.decisions.length||row.fingerprint!==v.fingerprint)fail(409,'Transfer preview changed; review again');
+    const key='reconciled-'+createHash('sha256').update(JSON.stringify([a.school,row.teacher,row.day])).digest('hex');
+    const note='غياب من المصالحة بمراجعة المدير. مراجع القرارات وإصداراتها: '+row.decisions.map(d=>d.id+'@'+d.revision).join('، ');
+    if(note.length>2000)fail(409,'Too many decisions; review the evidence');
+    events.push({key,teacher:row.teacher,kind:'absence',from:row.day,to:row.day,note});
    }
-   const totals=Object.fromEntries(['existing-ledger','unresolved','pending-evidence','blocked','candidate'].map(k=>[k,items.filter(x=>x.state===k).length]));
-   return {from,to,items,totals,readOnly:true,transferEnabled:false};
-  })}
+   return canonical.transferReviewedAbsencesTx(c,a,events);
+  },true)}
  }
 }
 module.exports={openEvidence};

@@ -151,7 +151,7 @@ jobs:
              .["2026-12-20"]=="sick" and .["2026-12-21"]=="unresolved-absence" and
              .["2026-12-22"]=="paper-attendance" and .["2026-12-23"]=="review" and
              .["2026-12-25"]=="excluded")' "$tmp/report.json" >/dev/null
-          get "/transfer-preview$q" | jq -e '.readOnly and (.transferEnabled == false)' >/dev/null
+          get "/transfer-preview$q" | jq -e '.readOnly and .transferEnabled and ([.items[] | select(.state=="candidate")] | length==0)' >/dev/null
           test "$(ledger)" = "$before"
           curl -fsS "${ca[@]}" "$root/hani-portal.html" > "$tmp/release.html"
           grep -Fq "data-release=\"$GITHUB_SHA\"" "$tmp/release.html"

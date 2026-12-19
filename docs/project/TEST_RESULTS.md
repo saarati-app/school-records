@@ -45,3 +45,6 @@
 
 ### 17:48 — بروفة المالك المتكاملة
 [50500371078](https://github.com/saarati-app/school-records/actions/runs/50500371078): اختبارا دمج صلاحيات Dot 2/2. [50500679413](https://github.com/saarati-app/school-records/actions/runs/50500679413): نجاح بروفة النشر على runner مستقل (HANI_OWNER_BACKUP_RESTORE_REHEARSAL_OK، HANI_OWNER_ORIGINAL_ROWS_PRESERVED، HANI_OWNER_PRIVATE_PREPARE_OK، HANI_STAGE_UPDATE_OK، HANI_OWNER_HTTPS_ROLE_ISOLATION_OK). لا يعد دليل نشر VPS أو جهاز فعلي.
+
+### تفعيل المالك بكلمة مرور مؤقتة
+نجحت [وحدات وPostgreSQL وWebKit](https://github.com/saarati-app/school-records/actions/runs/50501750371) و[صلاحيات الدمج](https://github.com/saarati-app/school-records/actions/runs/50501750352) و[بروفة HTTPS](https://github.com/saarati-app/school-records/actions/runs/50501750346) للمرشح `b39d62691631ab1aafa0d509ad2ac7a297ee8238`. على مرفقي نفسه ظهرت HANI_OWNER_BACKUP_RESTORE_REHEARSAL_OK وHANI_OWNER_ORIGINAL_ROWS_PRESERVED وHANI_OWNER_PRIVATE_PREPARE_OK؛ لم ينشر التطبيق الجديد بعد. لا تغيير للعدادات أو V5.

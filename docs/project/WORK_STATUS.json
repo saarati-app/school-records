@@ -64,19 +64,19 @@
     "owner": "ChatGPT",
     "branch": "hani-v6-owner-permissions-integrated-20261219",
     "base": "2bda8586d3783a3c3bace9f959cc467f1f0990db",
-    "commit": "54ac0ffbe6c98f7a57ea912c4ea436b78416b1db",
-    "test_run": 50499056965,
+    "commit": "b39d62691631ab1aafa0d509ad2ac7a297ee8238",
+    "test_run": 50501750371,
     "passed": 29,
     "failed": 0,
     "unit_and_regression_passed": 24,
     "postgres_passed": 1,
     "live_github_passed": 1,
     "webkit_passed": 3,
-    "verified_at_utc": "2026-12-19T14:48:32Z",
-    "status": "rootless-rehearsal-passed-activation-pending",
+    "verified_at_utc": "2026-12-19T15:02:36.017Z",
+    "status": "private-owner-prepared-on-live-staging; awaiting exact-integrated-release",
     "deployed": false,
     "scope": "Owner dashboard with evidence sources; independent PostgreSQL grant and private exclusive account provisioning, same school session",
-    "next": "Owner requires provisioned temporary credential and private self-change; implement and test safe first-login activation, then private DB backup/prepare, exact shared full CI, guarded deployment and actual owner/non-owner tests.",
+    "next": "Exact shared full CI and rehearsal, guarded staging deploy, verify HTTPS; owner self-change required and physical device acceptance open.",
     "previous_runs": [
       {
         "run": 50482591648,
@@ -102,11 +102,11 @@
       }
     ],
     "observed_shared_head": "2bda8586d3783a3c3bace9f959cc467f1f0990db",
-    "tested_commit": "ee5782a243dfa59b5ea3d8ab9fae7e43b461e5b4",
-    "combined_permissions_run": 50500371078,
+    "tested_commit": "b39d62691631ab1aafa0d509ad2ac7a297ee8238",
+    "combined_permissions_run": 50501750352,
     "combined_permissions_passed": 2,
     "combined_permissions_failed": 0,
-    "rehearsal_run": 50500679413,
+    "rehearsal_run": 50501750346,
     "rehearsal_verified": true
   },
   "handover_log": [
@@ -136,6 +136,13 @@
       "kind": "checkpoint",
       "commit": "54ac0ffbe6c98f7a57ea912c4ea436b78416b1db",
       "at": "2026-12-19T14:48:32Z",
+      "branch": "hani-v6-owner-permissions-integrated-20261219"
+    },
+    {
+      "agent": "ChatGPT",
+      "kind": "private-owner-prepared",
+      "commit": "b39d62691631ab1aafa0d509ad2ac7a297ee8238",
+      "at": "2026-12-19T15:02:36.017Z",
       "branch": "hani-v6-owner-permissions-integrated-20261219"
     }
   ]

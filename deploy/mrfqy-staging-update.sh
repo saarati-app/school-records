@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Synthetic staging only. No schema-changing upgrade supported by this version.
+# Synthetic staging only. Additive migrations require explicit private preparation and verification.
 set -euo pipefail
 umask 077
 [[ $# == 1 && "$1" =~ ^[0-9a-f]{40}$ ]] || exit 2
@@ -78,7 +78,30 @@ schema_digest(){
 schema_digest "$oldimage" > "$work/old.schema"
 schema_digest "$newimage" > "$work/new.schema"
 test -s "$work/old.schema"
-cmp -s "$work/old.schema" "$work/new.schema" || { echo 'Schema change requires a separately tested migration and rollback'; exit 8; }
+# The owner migration is separate and has a private, restored-backup preparation marker.
+# Permit only this exact additive SQL file; never accept changed core schema or unapproved migration.
+owner_prepared=false
+if [[ -f deploy/owner-dashboard-release.txt ]]; then
+  [[ "$(cat deploy/owner-dashboard-release.txt)" == SYNTHETIC_EXCLUSIVE_OWNER_V1 ]] || exit 8
+  mig=server-development/migrations/project-owner-grant.sql
+  [[ -f "$state/owner-migration.sha" && ! -L "$state/owner-migration.sha" ]] || { echo 'Private owner preparation not verified'; exit 8; }
+  mig_hash=$(sha256sum "$mig" | cut -d' ' -f1)
+  [[ "$(cat "$state/owner-migration.sha")" == "$mig_hash" ]] || exit 8
+  grep -Fxq "$mig_hash  ./migrations/project-owner-grant.sql" "$work/new.schema" || exit 8
+  if ! cmp -s "$work/old.schema" "$work/new.schema"; then
+    grep -Fv '  ./migrations/project-owner-grant.sql' "$work/new.schema" > "$work/new.core"
+    cmp -s "$work/old.schema" "$work/new.core" || { echo 'Unapproved schema change'; exit 8; }
+  fi
+  [[ "$(podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM hani_project_owner_grant g JOIN hani_sign_accounts a ON a.id=g.account AND a.school=g.school WHERE g.enabled AND a.active AND a.role='manager' AND a.id<>'acceptance-manager' AND a.school='hani-acceptance-synthetic'")" == 1 ]] || exit 8
+  bound_account=$(sed -n 's/^HANI_PROJECT_OWNER_ACCOUNT=//p' "$state/app.env")
+  [[ "$bound_account" =~ ^[a-zA-Z0-9_-]{1,128}$ && "$bound_account" != acceptance-* ]] || exit 8
+  [[ "$(sed -n 's/^HANI_PROJECT_OWNER_SCHOOL=//p' "$state/app.env")" == hani-acceptance-synthetic ]] || exit 8
+  [[ "$(podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM hani_project_owner_grant WHERE singleton AND enabled AND account='$bound_account' AND school='hani-acceptance-synthetic'")" == 1 ]] || exit 8
+  unset bound_account
+  owner_prepared=true
+else
+  cmp -s "$work/old.schema" "$work/new.schema" || { echo 'Schema change requires a separately tested migration and rollback'; exit 8; }
+fi
 # Separate, tested synthetic-only additive migration explicitly requested by release manifest.
 reconciliation_env=()
 if [[ -f deploy/reconciliation-preview-release.txt ]]; then
@@ -87,7 +110,7 @@ if [[ -f deploy/reconciliation-preview-release.txt ]]; then
   if [[ "$table_count" == 18 ]]; then
     [[ "$old" == 60949786a8c7a8827c86985c142b4f39e11478d6 ]] || { echo 'Unsupported original staging release'; exit 8; }
     HANI_RECONCILIATION_MIGRATE_CONFIRM=MIGRATE_SYNTHETIC_RECONCILIATION_ONLY bash deploy/mrfqy-reconciliation-migration.sh "$1"
-  elif [[ "$table_count" != 23 || ! -f "$state/reconciliation-migration.sha" ]]; then
+  elif [[ ! -f "$state/reconciliation-migration.sha" ]] || { [[ "$table_count" != 23 ]] && ! { [[ "$table_count" == 24 && "$owner_prepared" == true ]]; }; }; then
     echo 'Unexpected reconciliation migration state; refusal'; exit 8
   fi
   reconciliation_env=(-e HANI_STAFF_RECONCILIATION_SYNTHETIC=ENABLE_SYNTHETIC_RECONCILIATION_PREVIEW)
@@ -153,8 +176,15 @@ if (( ${#reconciliation_env[@]} )); then
   echo HANI_PILOT_RELEASE_VISIBLE_OK
   test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' 'https://127.0.0.1:18443/api/signing/staff-reconciliation/summary?from=2026-12-13&to=2026-12-13')" = 401
 fi
+if [[ "$owner_prepared" == true ]]; then
+  for endpoint in api/signing/owner-project.html api/signing/owner-project.js api/signing/project-owner/access api/signing/project-owner/dashboard; do
+    test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/$endpoint")" = 401
+  done
+  echo HANI_OWNER_ANONYMOUS_DENIED
+fi
 printf '%s\n' "$1" > "$state/release.sha.new"
 mv -T "$state/release.sha.new" "$state/release.sha"
 committed=true
 podman rm "$rollback" >/dev/null || echo 'Previous stopped container retained for review'
 echo HANI_STAGE_UPDATE_OK
+

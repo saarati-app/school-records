@@ -1,0 +1,57 @@
+name: Hani owner and school permission boundaries integrated
+on:
+  push:
+    branches: [hani-v6-owner-permissions-integrated-20261219, hani-v5-6-development]
+    paths:
+      - server-development/project-owner*.cjs
+      - server-development/account-admin.cjs
+      - server-development/sequential-http.cjs
+      - server-development/student-store.cjs
+      - hani-messages.js
+      - tests/hani-owner-account-integration.test.cjs
+      - tests/hani-permissions-release-browser.cjs
+      - .github/workflows/hani-owner-permission-integrated.yml
+permissions:
+  contents: read
+jobs:
+  combined:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - test: tests/hani-owner-account-integration.test.cjs
+            preinstall_grant: 'no'
+          - test: tests/hani-permissions-release-browser.cjs
+            preinstall_grant: 'yes'
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U hani_test -d hani_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_TEST_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.51.1
+      - run: npx playwright install --with-deps webkit
+      - run: |
+          for schema in schema sessions student-schema; do
+            psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"
+          done
+          if [ "${{ matrix.preinstall_grant }}" = yes ]; then
+            psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f server-development/migrations/project-owner-grant.sql
+          fi
+          node --test "${{ matrix.test }}"

@@ -15,18 +15,25 @@
     "owner": "ChatGPT",
     "purpose": "Owner private enrollment and safe first-login password change; independent tested candidate; no deployment until verified",
     "status": "active",
-    "expires_at_utc": "2026-12-19T15:20:00Z",
+    "expires_at_utc": "2026-12-19T15:30:00Z",
     "instruction": "Keep Dot work on independent refs. Do not change host guards. If preparation fails or lease expires, reconcile actual DB before attempting further deployment."
   },
-  "note": "Verified restore and external HTTPS, synthetic only. No owner grant, V5 changes, physical acceptance or counter changes.",
+  "note": "Previous exact release remains live; private owner grant prepared on actual staging, application activation pending guarded deployment.",
   "exact_live_release": "6dbc58f48dd80c30d0f8191503c305363eb94bd4",
   "deployment_run": 50497128939,
   "external_verification_run": 50497264412,
   "candidate_scope": "School account and message attachment privacy only; existing owner preview remains separate, no owner grant or schema activation.",
   "candidate_test_note": "Updated expanded browser fixture to enforce the new authenticated roster shape and intended-manager marker; runtime unchanged.",
   "closed_at_utc": "2026-12-19T14:11:49Z",
-  "pending_owner_candidate": "54ac0ffbe6c98f7a57ea912c4ea436b78416b1db",
-  "pending_owner_ci": 50499056965,
-  "pending_owner_rehearsal": 50500679413,
-  "pending_owner_combined_permission_ci": 50500371078
+  "pending_owner_candidate": "b39d62691631ab1aafa0d509ad2ac7a297ee8238",
+  "pending_owner_ci": 50501750371,
+  "pending_owner_rehearsal": 50501750346,
+  "pending_owner_combined_permission_ci": 50501750352,
+  "private_owner_preparation": {
+    "state": "verified-on-mrfqy",
+    "backup_restore": true,
+    "original_rows_preserved": true,
+    "temporary_credential": true,
+    "observed_at_utc": "2026-12-19T15:02:36.017Z"
+  }
 }

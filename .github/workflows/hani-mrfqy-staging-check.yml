@@ -1,10 +1,14 @@
 name: Mrfqy rootless staging rehearsal
 on:
   push:
-    branches: [hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview]
+    branches: [hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219]
     paths:
       - 'deploy/mrfqy-staging-first.sh'
       - 'deploy/mrfqy-staging-update.sh'
+      - 'deploy/mrfqy-owner-prepare.sh'
+      - 'deploy/mrfqy-owner-ci-rehearsal.py'
+      - 'deploy/mrfqy-owner-private-enroll.py'
+      - 'deploy/owner-dashboard-release.txt'
       - '.github/workflows/hani-mrfqy-staging-check.yml'
       - 'docs/project/RELEASE_CHECKPOINT.json'
       - 'Dockerfile'
@@ -64,6 +68,19 @@ jobs:
           curl -fsS --max-time 4 --cacert "$HOME/.hani-mrfqy-staging/tls.crt" https://127.0.0.1:18443/readyz >/dev/null
           test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc 'SELECT count(*) FROM hani_student_profiles')" = "$before"
           echo HANI_ROOTLESS_REHEARSAL_PERSISTENCE_OK
+      - name: Prepare exclusive owner only on the disposable rehearsal runner
+        if: ${{ hashFiles('deploy/owner-dashboard-release.txt') != '' }}
+        env:
+          HANI_STAGING_CONFIRM: INITIALIZE_SYNTHETIC_MRFQY_ONLY
+        run: |
+          set -euo pipefail
+          prior=6dbc58f48dd80c30d0f8191503c305363eb94bd4
+          git worktree add --detach "$RUNNER_TEMP/hani-owner-prior" "$prior"
+          (cd "$RUNNER_TEMP/hani-owner-prior"; bash deploy/mrfqy-staging-update.sh "$prior") | tee "$RUNNER_TEMP/owner-prior-update.log"
+          grep -qx HANI_STAGE_UPDATE_OK "$RUNNER_TEMP/owner-prior-update.log"
+          test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 23
+          python3 deploy/mrfqy-owner-ci-rehearsal.py
+          test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 24
       - name: Verify staged update with backup restore and retained database
         env:
           HANI_STAGING_CONFIRM: INITIALIZE_SYNTHETIC_MRFQY_ONLY
@@ -82,7 +99,8 @@ jobs:
           done
           curl -fsS --max-time 4 --cacert "$HOME/.hani-mrfqy-staging/tls.crt" https://127.0.0.1:18443/readyz >/dev/null
           test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc 'SELECT count(*) FROM hani_student_profiles')" = 13
-          test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 23
+          expected_tables=23; if [[ -f deploy/owner-dashboard-release.txt ]]; then expected_tables=24; fi
+          test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = "$expected_tables"
           echo HANI_STAGE_UPDATE_REHEARSAL_OK
       - name: Verify actual HTTPS preview, synthetic manager and teacher restriction
         run: |
@@ -164,3 +182,46 @@ jobs:
           grep -Eq '<time datetime="[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z">' "$tmp/release.html"
           echo HANI_RECONCILIATION_HTTPS_JOURNEY_OK
           echo HANI_PILOT_RELEASE_BANNER_HTTPS_OK
+      - name: Verify exclusive owner plus all other synthetic roles using actual HTTPS login
+        if: ${{ hashFiles('deploy/owner-dashboard-release.txt') != '' }}
+        run: |
+          set -euo pipefail
+          umask 077
+          state="$HOME/.hani-mrfqy-staging"
+          source "$state/accounts.env"
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"; rm -f "$RUNNER_TEMP/hani-owner-fixture-password"' EXIT
+          root=https://127.0.0.1:18443/api/signing
+          ca=(--cacert "$state/tls.crt" --max-time 90)
+          login() {
+            jq -nc --arg a "$1" --arg p "$2" '{account:$a,password:$p}' > "$tmp/login.json"
+            curl -fsS "${ca[@]}" -c "$tmp/cookies" -H 'Content-Type: application/json' --data-binary @"$tmp/login.json" "$root/login" >/dev/null
+            rm "$tmp/login.json"
+          }
+          old_password="$(cat "$RUNNER_TEMP/hani-owner-fixture-password")"
+          new_password="$(openssl rand -hex 24)"
+          jq -nc --arg a owner-ci-fixture --arg p "$old_password" '{account:$a,password:$p}' > "$tmp/login.json"
+          test "$(curl -sS "${ca[@]}" -c "$tmp/blocked.cookies" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data-binary @"$tmp/login.json" "$root/login")" = 428
+          test "$(curl -sS "${ca[@]}" -b "$tmp/blocked.cookies" -o /dev/null -w '%{http_code}' "$root/project-owner/dashboard")" = 401
+          jq -nc --arg a owner-ci-fixture --arg p "$old_password" --arg q "$old_password" '{account:$a,password:$p,newPassword:$q}' > "$tmp/login.json"
+          test "$(curl -sS "${ca[@]}" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data-binary @"$tmp/login.json" "$root/project-owner/activate")" = 400
+          jq -nc --arg a owner-ci-fixture --arg p "$old_password" --arg q "$new_password" '{account:$a,password:$p,newPassword:$q}' > "$tmp/login.json"
+          curl -fsS "${ca[@]}" -H 'Content-Type: application/json' --data-binary @"$tmp/login.json" "$root/project-owner/activate" | jq -e '.ok==true'
+          jq -nc --arg a owner-ci-fixture --arg p "$old_password" '{account:$a,password:$p}' > "$tmp/login.json"
+          test "$(curl -sS "${ca[@]}" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data-binary @"$tmp/login.json" "$root/login")" = 401
+          login owner-ci-fixture "$new_password"
+          unset old_password new_password
+          echo HANI_OWNER_FIRST_LOGIN_ROTATION_OK
+          curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/project-owner/access" | jq -e '.allowed==true'
+          curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/project-owner/dashboard" > "$tmp/dashboard.json"
+          jq -e --arg sha "$GITHUB_SHA" '.server.status=="ready" and .server.release==$sha and .snapshot.source.repository=="saarati-app/school-records" and (.snapshot.counters.principal.total>0) and (.snapshot.scopes|all(.agentLive=="unknown"))' "$tmp/dashboard.json" >/dev/null
+          for file in owner-project.html owner-project.js; do curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/$file" >/dev/null; done
+          for role in MANAGER TEACHER PARENT SUPERVISOR STUDENT; do
+            var="HANI_ACCEPTANCE_${role}_PASSWORD"
+            login "acceptance-${role,,}" "${!var}"
+            curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/project-owner/access" | jq -e '.allowed==false'
+            for endpoint in owner-project.html owner-project.js project-owner/dashboard; do
+              test "$(curl -sS "${ca[@]}" -b "$tmp/cookies" -o /dev/null -w '%{http_code}' "$root/$endpoint")" = 403
+            done
+          done
+          echo HANI_OWNER_HTTPS_ROLE_ISOLATION_OK

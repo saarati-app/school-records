@@ -97,8 +97,8 @@ test('two device sessions notice a newer V5 snapshot without replacing a local d
   await aPanel.getByRole('button',{name:'إغلاق السجل المركزي'}).click();
   const attendance=a.locator('#app button[data-go="attendance"]').first();
   await attendance.click();
-  const open=a.locator('#operations4991 button').filter({hasText:'تسجيل غياب معلم'}).first();
-  await open.click();
+  const openNativeAbsence=a.locator('#operations4991 button').filter({hasText:'تسجيل غياب معلم'}).first();
+  await openNativeAbsence.click();
   const entry=a.locator('#app #editor'),start=entry.getByRole('button',{name:'متابعة التسجيل المركزي (تجريبي)'});
   const nativeDay='2026-12-17',note='إفادة اختبار اصطناعية';
   const oldEventCount=await a.evaluate(()=>db.events.length);

@@ -28,3 +28,28 @@ test('actual PostgreSQL: scope, validation, idempotent imports, cross-file confl
   const audit=await pool.query("SELECT count(*)::int AS n FROM hani_hodoor_import_audit WHERE school='school-a'");assert.equal(audit.rows[0].n,5)
  }finally{await pool.end()}
 });
+
+test('authenticated XLSX boundary recomputes provenance, requires current preview even without conflicts, rejects stale and unauthorized requests',async()=>{
+ const ExcelJS=require('exceljs'),{openWorkbookService}=require('./hodoor-workbook-service.cjs'),{createHash}=require('node:crypto');
+ const pool=new Pool({connectionString:process.env.HANI_DRAFT_DB});try{
+  await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ('m3','school-c','manager'),('m4','school-d','manager'),('t3','school-c','teacher'),('t4','school-d','teacher')");
+  const workbook=async day=>{const w=new ExcelJS.Workbook(),s=w.addWorksheet('Synthetic');s.addRow(['Name','Day','State']);s.addRow(['One',day,'Absent']);return Buffer.from(await w.xlsx.writeBuffer())};
+  const bytes=await workbook('2026-12-13'),changed=await workbook('2026-12-14'),service=openWorkbookService(pool),manager={id:'m3'};
+  const options={worksheet:'Synthetic',mapping:{teacher:0,day:1,state:2},teacherMap:{One:'t3'},statusMap:{Absent:'absent'},dateFormat:'iso',fileDigest:'0'.repeat(64),worksheetIndex:9,rows:[['One','2026-12-18','Absent']]};
+  await assert.rejects(service.sheets({id:'t3'},bytes),e=>e.status===403);
+  await assert.rejects(service.preview(null,bytes,options),e=>e.status===401);
+  await assert.rejects(service.preview({id:'m4'},bytes,options),e=>e.status===400);
+  await assert.rejects(service.sheets(manager,Buffer.from('bad')),e=>e.status===400);
+  assert.equal((await service.sheets(manager,bytes)).sheets[0].name,'Synthetic');
+  const p=await service.preview(manager,bytes,options);assert.equal(p.events[0].day,'2026-12-13');
+  assert.equal(p.provenance[0].fileDigest,createHash('sha256').update(bytes).digest('hex'));assert.equal(p.provenance[0].worksheetIndex,1);
+  await assert.rejects(service.commit(manager,bytes,options),e=>e.status===409);
+  await assert.rejects(service.commit(manager,changed,{...options,reviewToken:p.reviewToken}),e=>e.status===409);
+  assert.deepEqual(await service.list(manager,'2026-12-13','2026-12-19'),[]);
+  assert.equal((await service.commit(manager,bytes,{...options,reviewToken:p.reviewToken})).newObservations,1);
+  const repeated=await service.preview(manager,bytes,options);
+  assert.equal((await service.commit(manager,bytes,{...options,reviewToken:repeated.reviewToken})).newObservations,0);
+  assert.equal((await service.list(manager,'2026-12-13','2026-12-19')).length,1);
+  assert.deepEqual(await service.list({id:'m4'},'2026-12-13','2026-12-19'),[]);
+ }finally{await pool.end()}
+});

@@ -32,8 +32,9 @@ function open(pool){
   return createHash('sha256').update(JSON.stringify([p.events,p.provenance,p.issues,crossFileIssues])).digest('hex');
  }
  return {
+  authorize(session){return tx(session,async()=>true)},
   preview(session,b){return tx(session,async(c,a)=>{const p=await inspect(c,a,b),crossFileIssues=await priorConflicts(c,a,p.events);return {...p,crossFileIssues,reviewToken:reviewToken(p,crossFileIssues),requiresReview:p.requiresReview||crossFileIssues.length>0}})},
-  commit(session,b,{acknowledgeConflicts=false,reviewToken:confirmedToken}={}){
+  commit(session,b,{acknowledgeConflicts=false,reviewToken:confirmedToken,requirePreview=false}={}){
    return tx(session,async(c,a)=>{
     const p=await inspect(c,a,b);if(!p.events.length)fail(400,'No validated observations');
     if(p.issues.some(x=>!['duplicate-row','conflicting-attendance-day'].includes(x.reason)))fail(409,'Unresolved mapping or date');
@@ -43,7 +44,9 @@ function open(pool){
     await c.query('SELECT pg_advisory_xact_lock(hashtext($1),197031)',[a.school]);
     // A conflict may also exist in an earlier file; never silently resolve it.
     const crossFileIssues=await priorConflicts(c,a,p.events),cross=crossFileIssues.length>0;
-    if((conflict||cross)&&(acknowledgeConflicts!==true||confirmedToken!==reviewToken(p,crossFileIssues)))fail(409,'Review current conflicting observations first');
+    const currentToken=reviewToken(p,crossFileIssues);
+    if(requirePreview===true&&confirmedToken!==currentToken)fail(409,'Review current import preview first');
+    if((conflict||cross)&&(acknowledgeConflicts!==true||confirmedToken!==currentToken))fail(409,'Review current conflicting observations first');
     let added=0,proofs=0;
     for(const e of p.events){
      const r=await c.query("INSERT INTO hani_hodoor_observations(school,id,teacher,day,state,imported_by) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING id",[a.school,e.id,e.teacher,e.day,e.state,a.id]);added+=r.rowCount;

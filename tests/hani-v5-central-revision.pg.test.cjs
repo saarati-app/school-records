@@ -93,6 +93,41 @@ test('two device sessions notice a newer V5 snapshot without replacing a local d
   assert.deepEqual(centralRows.map(e=>[e.from,e.created_by]),[['2026-12-15',iPad],['2026-12-16',iPhone]]);
   assert.deepEqual((await stage.read({id:iPhone})).payload.events,[{id:'saved-ipad'}]);
   console.log('HANI_V5_CANONICAL_ABSENCE_WRITES_TWO_WAYS_OK');
+  // Start from the original absence route, not the preview dock.
+  await aPanel.getByRole('button',{name:'إغلاق السجل المركزي'}).click();
+  const attendance=a.locator('#app button[data-go="attendance"]').first();
+  await attendance.click();
+  const open=a.locator('#operations4991 button').filter({hasText:'تسجيل غياب معلم'}).first();
+  await open.click();
+  const entry=a.locator('#app #editor'),start=entry.getByRole('button',{name:'متابعة التسجيل المركزي (تجريبي)'});
+  const nativeDay='2026-12-17',note='إفادة اختبار اصطناعية';
+  const oldEventCount=await a.evaluate(()=>db.events.length);
+  await entry.locator('[name="date"]').fill(nativeDay);
+  await entry.locator('[name="notes"]').fill(note);
+  await entry.locator('[name="directorOpinion"]').fill('لم يرسل');
+  await start.click();
+  await entry.getByRole('status').filter({hasText:'لم يُرسل شيء'}).waitFor();
+  assert.equal((await staffLedger.list({id:iPad},'legacy-fixture-teacher',nativeDay,nativeDay)).events.length,0);
+  await entry.locator('[name="directorOpinion"]').fill('');
+  await start.click();
+  const centralTeacher=aPanel.getByLabel('المعلم في السجل المركزي');
+  await centralTeacher.locator('option[value="legacy-fixture-teacher"]').waitFor({state:'attached'});
+  const centralSave=aPanel.getByRole('button',{name:'تسجيل غياب في السجل المركزي'});
+  assert.equal(await centralSave.isDisabled(),true);
+  assert.equal(await aPanel.getByLabel('تاريخ السجل المركزي').inputValue(),nativeDay);
+  assert.equal(await aPanel.getByLabel('تاريخ السجل المركزي').isDisabled(),true);
+  await centralTeacher.selectOption('legacy-fixture-teacher');
+  await centralSave.click();
+  await aPanel.getByRole('status').filter({hasText:'النموذج المحلي لم يُحفظ'}).waitFor();
+  await aPanel.getByText('غياب · '+nativeDay,{exact:true}).waitFor();
+  const savedNative=(await staffLedger.list({id:iPad},'legacy-fixture-teacher',nativeDay,nativeDay)).events;
+  assert.equal(savedNative.length,1);assert.equal(savedNative[0].note,note);
+  assert.doesNotMatch(await aPanel.innerText(),/إفادة اختبار اصطناعية/);
+  await aPanel.getByRole('button',{name:'إغلاق السجل المركزي'}).click();
+  assert.equal(await entry.locator('[name="notes"]').inputValue(),note);
+  assert.equal(await a.evaluate(()=>db.events.length),oldEventCount);
+  console.log('HANI_V5_NATIVE_ABSENCE_FORM_HANDOFF_OK');
+
 
  }finally{if(browser)await browser.close();if(server)await new Promise(y=>server.close(y));await pool.end()}
 });

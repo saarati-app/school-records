@@ -14,3 +14,7 @@
 - The server checks the expected account inside the same transaction. Repeating an existing absence for that teacher/day from the preview does not create another entry or recreate its draft. Existing attendance engines and original V5 files stay intact.
 - This path is gated by the existing **local acceptance-only** legacy stage. It does not enable V5 on the hosted trial or cover all V5 forms, cases, devices or records.
 - Acceptance requires both actual preview pages to enter and read records in opposite directions under distinct sessions, with PostgreSQL, repeat prevention and role/school boundaries. No real data is used.
+
+### Native V5 form handoff (guarded)
+
+The original *New teacher absence* form has a separate central-preview action. It carries the date and optional reason only after explicit confirmation; a central teacher account must be selected rather than inferred from a local name or ID. The original form and local save behavior are unchanged. Unsupported leave types, director opinion, transaction numbers and oversized notes are not silently discarded. Existing central absences and their notes remain unchanged. Central viewing does not echo the note.

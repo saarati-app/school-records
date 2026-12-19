@@ -28,14 +28,15 @@ function open(pool,{reviewedCalendar=false}={}){
   if(a.role!=='manager')fail(403,'Manager only');
   if(b?.expectedAccount!==a.id)fail(409,'Account changed');
   if(typeof b.teacher!=='string'||!b.teacher)fail(400,'Invalid teacher');
-  const day=date(b.day),teacher=b.teacher;
+  const day=date(b.day),teacher=b.teacher,note=b.note===undefined?'':b.note;
+  if(typeof note!=='string'||note.length>2000)fail(400,'Invalid note');
   await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[a.school]);
   const target=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role='teacher' AND active=true FOR SHARE",[teacher,a.school]);
   if(!target.rowCount)fail(404,'Teacher unavailable');
-  const existing=await c.query("SELECT event_key FROM hani_staff_ledger WHERE school=$1 AND teacher=$2 AND kind='absence' AND from_day<=$3 AND to_day>=$3 ORDER BY from_day,event_key LIMIT 1",[a.school,teacher,day]);
-  if(existing.rowCount)return {key:existing.rows[0].event_key,created:false};
+  const existing=await c.query("SELECT event_key,note FROM hani_staff_ledger WHERE school=$1 AND teacher=$2 AND kind='absence' AND from_day<=$3 AND to_day>=$3 ORDER BY from_day,event_key LIMIT 1",[a.school,teacher,day]);
+  if(existing.rowCount)return {key:existing.rows[0].event_key,created:false,noteChanged:existing.rows[0].note!==note.trim()};
   const key='central-absence-'+createHash('sha256').update(JSON.stringify([a.school,teacher,day])).digest('hex');
-  return finishEventTx(c,a,{key,teacher,kind:'absence',from:day,to:day,note:''});
+  return finishEventTx(c,a,{key,teacher,kind:'absence',from:day,to:day,note});
  })},
  directory(session){return tx(session,async(c,a)=>(await c.query("SELECT id,role FROM hani_sign_accounts WHERE school=$1 AND active=true AND role IN ('manager','teacher') AND ($2='manager' OR id=$3) ORDER BY id",[a.school,a.role,a.id])).rows)},
  add(session,b){return tx(session,async(c,a)=>{if(b?.kind==='absence')await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[a.school]);return finishEventTx(c,a,b);})},

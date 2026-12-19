@@ -65,7 +65,8 @@
  const viewLedger=document.createElement('button');viewLedger.textContent='عرض الغياب المحفوظ مركزيًا';viewLedger.hidden=true;bar.append(viewLedger);
  const ledgerPanel=document.createElement('section');ledgerPanel.className='panel';ledgerPanel.hidden=true;ledgerPanel.setAttribute('aria-label','الغياب المحفوظ مركزيًا');ledgerPanel.style.cssText='position:fixed;inset:max(1rem,env(safe-area-inset-top)) 1rem max(1rem,env(safe-area-inset-bottom));max-width:44rem;margin:0 auto;padding:1rem;overflow:auto;overscroll-behavior:contain;z-index:99999;background:white;color:#173532;border:1px solid #dce7e4;border-radius:20px;box-shadow:0 0 0 100vmax #17353266';
  const heading=document.createElement('h2');heading.textContent='الغياب والانتظار — السجل المركزي';
- const closeLedger=document.createElement('button');closeLedger.textContent='إغلاق السجل المركزي';closeLedger.onclick=()=>{resetLedger();viewLedger.focus()};
+ const closeLedger=document.createElement('button');closeLedger.textContent='إغلاق السجل المركزي';closeLedger.onclick=()=>{const target=nativeSource?.button||viewLedger;resetLedger();if(target.isConnected)target.focus()};
+ const nativeReview=document.createElement('p');nativeReview.hidden=true;
  const ledgerStatus=document.createElement('output');ledgerStatus.setAttribute('role','status');
  const teacherInput=document.createElement('select'),dateInput=document.createElement('input'),eventsList=document.createElement('ul');
  teacherInput.setAttribute('aria-label','المعلم في السجل المركزي');dateInput.type='date';dateInput.setAttribute('aria-label','تاريخ السجل المركزي');
@@ -74,10 +75,10 @@
  const loadLedger=document.createElement('button');loadLedger.textContent='تحديث سجلات اليوم';loadLedger.disabled=true;
  const saveAbsence=document.createElement('button');saveAbsence.textContent='تسجيل غياب في السجل المركزي';saveAbsence.disabled=true;
  const openLedger=document.createElement('a');openLedger.href='/hani-staff-ledger.html';openLedger.textContent='فتح السجل المركزي للتفاصيل والاعتماد';
- ledgerPanel.append(closeLedger,heading,teacherInput,dateInput,loadLedger,saveAbsence,openLedger,ledgerStatus,eventsList);document.body.append(ledgerPanel);
- let ledgerEpoch=0,ledgerSaving=false;
+ ledgerPanel.append(closeLedger,heading,nativeReview,teacherInput,dateInput,loadLedger,saveAbsence,openLedger,ledgerStatus,eventsList);document.body.append(ledgerPanel);
+ let ledgerEpoch=0,ledgerSaving=false,nativeSource=null;
  function resetLedger(){
-  ledgerEpoch++;ledgerPanel.hidden=true;saveAbsence.disabled=loadLedger.disabled=teacherInput.disabled=dateInput.disabled=true;teacherInput.replaceChildren();eventsList.replaceChildren();ledgerStatus.textContent='';
+  ledgerEpoch++;nativeSource=null;nativeReview.hidden=true;nativeReview.textContent='';ledgerPanel.hidden=true;saveAbsence.disabled=loadLedger.disabled=teacherInput.disabled=dateInput.disabled=true;teacherInput.replaceChildren();eventsList.replaceChildren();ledgerStatus.textContent='';
  }
  function ledgerValid(g,owner){return g===ledgerEpoch&&account===owner&&!ledgerPanel.hidden&&navigator.onLine!==false}
  async function ledgerJson(route){
@@ -97,37 +98,49 @@
   }catch(e){if(ledgerValid(g,owner)){if(e.status===401||e.status===403)resetLedger();else ledgerStatus.textContent=e.message}}
   finally{if(ledgerValid(g,owner))loadLedger.disabled=false}
  }
- viewLedger.onclick=async()=>{
+ function enableChoices(){
+  const ready=!ledgerSaving&&!!teacherInput.value&&!!dateInput.value;
+  loadLedger.disabled=saveAbsence.disabled=!ready;
+ }
+ async function showLedger(source){
+
   if(!account||navigator.onLine===false)return;
-  resetLedger();ledgerPanel.hidden=false;const owner=account,g=ledgerEpoch;
+  resetLedger();nativeSource=source;
+  if(source){
+   dateInput.value=source.day;nativeReview.hidden=false;
+   nativeReview.textContent='الاسم في المسودة المحلية: '+(source.localLabel||'غير محدد')+'؛ اختر حساب المعلم المركزي بنفسك. '+(source.note?'سينتقل السبب / الإفادة عند الحفظ.':'لم يُكتب سبب أو إفادة.');
+  }
+  ledgerPanel.hidden=false;const owner=account,g=ledgerEpoch;
   try{
    if(!(await sameAccount(owner))){resetLedger();return}
    const directory=await ledgerJson('staff-directory');
    if(!ledgerValid(g,owner)||!(await sameAccount(owner))||!ledgerValid(g,owner))return;
+   if(source)teacherInput.append(new Option('اختر حساب المعلم المركزي',''));
    directory.filter(x=>x.role==='teacher'&&typeof x.id==='string').forEach((x,i)=>{const option=document.createElement('option');option.value=x.id;option.textContent=safeTeacher(x.id,i);teacherInput.append(option)});
-   dateInput.disabled=teacherInput.disabled=loadLedger.disabled=saveAbsence.disabled=!teacherInput.value;ledgerStatus.textContent='اختر المعلم واليوم ثم حدّث السجل؛ لا تتغير سجلات V5 المحلية';
+   teacherInput.disabled=!teacherInput.options.length;dateInput.disabled=!!source;enableChoices();ledgerStatus.textContent='اختر المعلم واليوم؛ الحفظ المركزي لا يغير سجلات V5 المحلية';
    teacherInput.focus({preventScroll:true});
   }catch(e){if(ledgerValid(g,owner))ledgerStatus.textContent=e.message}
- };
+ }
+ viewLedger.onclick=()=>showLedger(null);
  saveAbsence.onclick=async()=>{
   if(ledgerSaving||!account||ledgerPanel.hidden||navigator.onLine===false||!teacherInput.value||!dateInput.value)return;
-  const owner=account,teacher=teacherInput.value,day=dateInput.value;
+  const owner=account,teacher=teacherInput.value,day=dateInput.value,source=nativeSource;
   const g=++ledgerEpoch;ledgerSaving=true;saveAbsence.disabled=loadLedger.disabled=teacherInput.disabled=dateInput.disabled=true;
   let message='';
   try{
    if(!ledgerValid(g,owner)||!(await sameAccount(owner))||!ledgerValid(g,owner)){if(g===ledgerEpoch)resetLedger();return}
-   const r=await request('legacy-stage/staff-absence',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expectedAccount:owner,teacher,day})});
+   const r=await request('legacy-stage/staff-absence',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expectedAccount:owner,teacher,day,note:source?.note||''})});
    if(!ledgerValid(g,owner))return;
    if(r.status===401||r.status===403||r.status===409){resetLedger();return}
    if(!r.ok){message='لم يُسجل الغياب. راجع المعلم والتاريخ أو افتح السجل المركزي.';return}
    const receipt=await r.json();
    if(!ledgerValid(g,owner)||!(await sameAccount(owner))||!ledgerValid(g,owner))return;
-   message=receipt.created?'سُجّل الغياب مركزيًا':'الغياب مسجل لهذا اليوم؛ لم يُكرر';
+   message=receipt.created?'سُجّل الغياب مركزيًا'+(source?'؛ النموذج المحلي لم يُحفظ':''):'الغياب مسجل لهذا اليوم؛ لم يُكرر'+(receipt.noteChanged?' ولم تُستبدل إفادته السابقة':'');
   }catch{message='لم يصل تأكيد الحفظ. حدّث قائمة اليوم قبل المحاولة مجددًا.'}
   finally{
    ledgerSaving=false;
    if(ledgerValid(g,owner)){
-    saveAbsence.disabled=loadLedger.disabled=teacherInput.disabled=dateInput.disabled=false;
+    teacherInput.disabled=false;dateInput.disabled=!!source;enableChoices();
     if(message.startsWith('سُجّل')||message.startsWith('الغياب مسجل')){
      const next=ledgerEpoch+1;await readLedger();if(ledgerValid(next,owner))ledgerStatus.textContent=message;
     }else ledgerStatus.textContent=message;
@@ -135,7 +148,28 @@
   }
  };
  loadLedger.onclick=readLedger;
- for(const field of [teacherInput,dateInput])field.addEventListener('change',()=>{ledgerEpoch++;eventsList.replaceChildren();saveAbsence.disabled=loadLedger.disabled=!teacherInput.value||!dateInput.value;ledgerStatus.textContent='حدّث السجل بعد تغيير الاختيار'});
+ for(const field of [teacherInput,dateInput])field.addEventListener('change',()=>{ledgerEpoch++;eventsList.replaceChildren();enableChoices();ledgerStatus.textContent='حدّث السجل بعد تغيير الاختيار'});
+ // The stable V5 form/submit are unchanged. Central entry is a separate
+ // explicit action on new absence drafts only; local staff IDs are never guessed.
+ function mountNativeEntry(){
+  const form=document.querySelector('#app #editor');
+  if(!form?.elements.namedItem('absent')||!form.elements.namedItem('directorOpinion'))return;
+  if(form.querySelector('[data-central-absence-entry]'))return;
+  if(typeof route!=='string'||route!=='eventForm'||typeof draft!=='object'||!draft||typeof db!=='object'||db.events?.some(e=>e.id===draft.id))return;
+  const button=document.createElement('button');button.type='button';button.textContent='متابعة التسجيل المركزي (تجريبي)';button.dataset.centralAbsenceEntry='';
+  const hint=document.createElement('span');hint.setAttribute('role','status');
+  button.onclick=()=>{
+   const fields=form.elements,day=fields.namedItem('date').value,teacher=fields.namedItem('absent'),note=fields.namedItem('notes').value;
+   if(!account||navigator.onLine===false){hint.textContent='الاتصال المركزي غير متاح؛ لم يُرسل شيء';return}
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||fields.namedItem('status').value!=='غياب'){hint.textContent='هذا الربط مخصص لغياب يوم واحد بتاريخ صالح';return}
+   if(fields.namedItem('directorOpinion').value.trim()||fields.namedItem('number').value.trim()||note.length>2000){hint.textContent='هذا المسار لا ينقل رأي المدير أو رقم المعاملة أو إفادة تتجاوز ٢٠٠٠ حرف؛ لم يُرسل شيء';return}
+   hint.textContent='';
+   void showLedger({button,day,note,localLabel:teacher.selectedOptions[0]?.textContent||''});
+  };
+  const actions=form.querySelector('button[type=submit]')?.parentElement;if(actions)actions.append(button,hint);
+ }
+ const v5App=document.getElementById('app');
+ if(v5App){new MutationObserver(mountNativeEntry).observe(v5App,{childList:true,subtree:true});mountNativeEntry();}
  window.addEventListener('offline',resetLedger);window.addEventListener('pagehide',resetLedger);
  window.addEventListener('pageshow',refresh);window.addEventListener('focus',refresh);refresh();
 })();

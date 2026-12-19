@@ -13,11 +13,11 @@
   "scope": "Synthetic staging: compact private owner dashboard and reviewed school reports (absence-only, combined with annual leave, assignments and official calendar, roll-up, collective verified absence and reviewed arrival window).",
   "shared_ref_lease": {
     "owner": "Dot",
-    "purpose": "exact gated synthetic staging only, compact owner and reviewed reports",
-    "status": "closed",
-    "expires_at_utc": "2026-12-19T16:25:00Z",
-    "instruction": "Other work on independent refs until external verification or expiry. Do not change deploy guards.",
-    "closed_at_utc": "2026-12-19T16:08:07Z"
+    "purpose": "School day synthetic release: V5 Hijri calendar in central staff ledger and timetable conflict scope",
+    "status": "active",
+    "started_at_utc": "2026-12-19T19:04:00Z",
+    "expires_at_utc": "2026-12-19T19:45:00Z",
+    "instruction": "Keep unrelated work on independent refs until verification, explicit rollback or expiry. Use existing exact release gates only."
   },
   "note": "Verified restore and independent HTTPS/exact version. No production, V5, private credential rotation or counter change. Physical acceptance of this whole release has not been done.",
   "exact_live_release": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d",
@@ -86,5 +86,27 @@
     "prior_compact_rehearsal": 50504999637,
     "scope": "Compact owner dashboard and reviewed reconciliation: separate Excel reports, teacher totals, group absence, verified arrival window; no schema re-enrollment or credential change.",
     "status": "verified-live-synthetic"
+  },
+  "previous_shared_ref_lease": {
+    "owner": "Dot",
+    "purpose": "exact gated synthetic staging only, compact owner and reviewed reports",
+    "status": "closed",
+    "expires_at_utc": "2026-12-19T16:25:00Z",
+    "instruction": "Other work on independent refs until external verification or expiry. Do not change deploy guards.",
+    "closed_at_utc": "2026-12-19T16:08:07Z"
+  },
+  "next_candidate": {
+    "status": "awaiting exact CI, rehearsal and external verification; not live",
+    "scope": "Existing central ledger with V5 calendar for both roles; scoped timetable write and overlap safety. Legacy snapshots and native V5 preview remain disabled on hosted deployment.",
+    "parts": [
+      {
+        "sha": "1c1c0a46dd118a94fb0e63c84f274f15244ca1c5",
+        "run": 50527184991
+      },
+      {
+        "sha": "1ad5d120d9d8c10168de40fde5a5aa00f8742d2a",
+        "run": 50514438881
+      }
+    ]
   }
 }

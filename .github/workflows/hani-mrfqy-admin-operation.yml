@@ -54,6 +54,9 @@ jobs:
               curl -fsS --connect-timeout 10 --max-time 20 "https://$ip/$page" >/dev/null
             done
             curl -fsS --connect-timeout 10 --max-time 20 "https://$ip/hani-visual-status.js" | grep -F 'إعادة عرض الخطأ' >/dev/null
+            curl -fsS --connect-timeout 10 --max-time 20 "https://$ip/hani-portal.html" -o "$d/portal.html"
+            grep -F 'login-hero' "$d/portal.html" >/dev/null
+            echo HANI_PREMIUM_PORTAL_EXTERNAL_OK
             for endpoint in me records staff-directory account-admin archive notification-inbox 'attendance/parent-day?date=2026-12-18'; do
               test "$(curl -sS --connect-timeout 10 --max-time 20 -o /dev/null -w '%{http_code}' "https://$ip/api/signing/$endpoint")" = 401
             done

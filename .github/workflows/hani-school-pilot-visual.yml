@@ -1,0 +1,47 @@
+name: Hani synthetic school-day walkthrough
+on:
+  push:
+    branches: [hani-v6-school-pilot-evidence]
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: synthetic_only
+          POSTGRES_DB: hani_draft
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hani_draft"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_DRAFT_DB: postgresql://postgres:synthetic_only@127.0.0.1:5432/hani_draft
+      HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_SYNTHETIC_PILOT_FRAMES: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.51.1
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends weasyprint fonts-noto-core poppler-utils
+      - run: npx playwright install --with-deps webkit
+      - run: |
+          for schema in server-development/{schema,sessions,student-schema}.sql drafts/staff-reconciliation/{hodoor-schema,staff-evidence-schema}.sql; do
+            psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f "$schema"
+          done
+          node --test --test-name-pattern 'WebKit reviewed transfer' drafts/staff-reconciliation/staff-reconciliation-ui.pg.test.cjs
+          test "$(find pilot-frames -name '*.png' | wc -l)" = 4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hani-synthetic-one-school-day
+          path: pilot-frames/
+          if-no-files-found: error
+          retention-days: 14

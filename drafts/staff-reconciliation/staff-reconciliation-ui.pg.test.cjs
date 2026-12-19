@@ -95,6 +95,12 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonic
   const result=await ledger.list(actor,teacher,day1,day2);assert.equal(result.events.length,1);assert.equal(result.events[0].from,day2);assert.equal(result.events[0].draft.approved,false);assert.deepEqual(result.waiting.map(x=>[x.date,x.period,x.original,x.cover]),[[day2,1,teacher,cover]]);
   assert.ok(result.events[0].note.includes(reviewed[1].id+'@'+reviewed[1].revision));
   await assert.rejects(evidence.transfer(actor,{from:day1,to:day2,confirmed:true,items:[candidate]}),x=>x.status===409);
+  const pilotFrame=async(p,name)=>{
+   if(process.env.HANI_SYNTHETIC_PILOT_FRAMES!=='1')return;
+   const folder=path.join(process.cwd(),'pilot-frames');fs.mkdirSync(folder,{recursive:true});
+   await p.screenshot({path:path.join(folder,name+'.png'),fullPage:true,animations:'disabled'});
+  };
+  await pilotFrame(page,'01-reconciliation-transfer');
   const id=result.events[0].draft.id,recordHref='/hani-sequential-ui.html?portal=1&record='+encodeURIComponent(id);
   const teacherPage=await enter(teacher,{width:390,height:844}),otherPage=await enter(cover,{width:390,height:844});
   for(const p of [teacherPage,otherPage]){
@@ -119,6 +125,7 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonic
   await teacherRequest.waitFor();assert.match(await teacherRequest.locator('..').innerText(),/ينتظر توقيعك/);
   await otherPage.locator('#refresh').click();await waitText(otherPage,'#status','لا توجد إشعارات');
   assert.equal(await otherPage.locator('#items a').count(),0);
+  await pilotFrame(teacherPage,'02-intended-teacher-inbox');
   await teacherRequest.click();await waitText(teacherPage,'#state','بانتظار المعلم');
   assert.equal(await teacherPage.locator('#approve').isVisible(),false);
   await teacherPage.locator('#sign').click();await waitText(teacherPage,'#status','اكتب إفادة المعلم قبل التوقيع');
@@ -139,9 +146,11 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonic
   assert.equal(await page.locator('#sign-area').isVisible(),false);assert.equal(await page.locator('#saved-ink svg').count(),2);
   assert.match(await page.locator('#export-pdf').innerText(),/المستند المعتمد/);
   assert.equal(await page.locator('#accountability-saved-decision').textContent(),decision);
+  await pilotFrame(page,'03-signed-and-approved');
   await teacherPage.goto(url+'/hani-notification-inbox.html');await waitText(teacherPage,'#status','لا توجد إشعارات');
   await page.goto(url+'/hani-portal.html');await page.locator('a[href="/hani-archive.html"]').click();
   const pdfLink=page.locator('#rows a[href*="'+id+'"]');await pdfLink.waitFor();
+  await pilotFrame(page,'04-archived-pdf');
   const [dl]=await Promise.all([page.waitForEvent('download'),pdfLink.click()]);
   const downloaded=fs.readFileSync(await dl.path());
   const {PDFDocument}=require('pdf-lib'),parsed=await PDFDocument.load(downloaded);

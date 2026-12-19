@@ -1,0 +1,48 @@
+'use strict';
+// Opt-in synthetic acceptance HTTP boundary. No automatic start/deploy wiring.
+const {openEvidence}=require('./staff-evidence-store.cjs'),{openWorkbookService}=require('./hodoor-workbook-service.cjs'),{fail}=require('./staff-evidence-contract.cjs');
+const MAX_BYTES=5*1024*1024,MAX_REQUEST=7200000;
+async function json(req){
+ if(!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||''))fail(415,'JSON required');
+ const declared=Number(req.headers['content-length']);if(Number.isFinite(declared)&&declared>MAX_REQUEST)fail(413,'Request too large');
+ let n=0,parts=[];for await(const chunk of req){n+=chunk.length;if(n>MAX_REQUEST)fail(413,'Request too large');parts.push(chunk)}
+ let b;try{b=JSON.parse(Buffer.concat(parts).toString('utf8'))}catch{fail(400,'Invalid JSON')}
+ if(!b||typeof b!=='object'||Array.isArray(b))fail(400,'Invalid request');return b;
+}
+function bytes(value){
+ if(typeof value!=='string'||!value.length||value.length>4*Math.ceil(MAX_BYTES/3)||value.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(value))fail(400,'Invalid file encoding');
+ const b=Buffer.from(value,'base64');if(b.length>MAX_BYTES||b.toString('base64')!==value)fail(400,'Invalid file encoding');return b;
+}
+function openHttp(pool){
+ const evidence=openEvidence(pool),workbook=openWorkbookService(pool);
+ return async function handle(req,res,a,auth){
+  if((await auth.profile(a)).role!=='manager')fail(403,'Manager only');
+  const u=new URL(req.url,'http://localhost'),p=u.pathname.slice('/api/signing/staff-reconciliation'.length),q=u.searchParams,method=req.method;
+  if(method!=='GET'&&method!=='POST')fail(405,'Method not allowed');
+  // Cookie requests are protected by the central boundary; additionally reject foreign Origin here.
+  if(method==='POST'&&req.headers.origin){
+   const expected=(req.socket.encrypted?'https':'http')+'://'+req.headers.host;
+   if(req.headers.origin!==expected)fail(403,'Forbidden origin');
+  }
+  let out;const item=p.match(/^\/evidence\/(evidence-[a-f0-9]{64})(?:\/(source|decision))?$/);
+  if(method==='GET'&&p==='/summary')out=await evidence.summary(a,q.get('from'),q.get('to'));
+  else if(method==='GET'&&p==='/transfer-preview')out=await evidence.transferPreview(a,q.get('from'),q.get('to'));
+  else if(method==='GET'&&p==='/evidence')out=await evidence.list(a,q.get('from'),q.get('to'));
+  else if(method==='POST'&&p==='/evidence'){const b=await json(req);out=await evidence.create(a,b.evidence,bytes(b.file));res.statusCode=out.created?201:200}
+  else if(method==='GET'&&item&&!item[2])out=await evidence.get(a,item[1]);
+  else if(method==='GET'&&item&&item[2]==='source'){
+   const f=await evidence.source(a,item[1]);const ext={'image/png':'png','image/jpeg':'jpg','application/pdf':'pdf'}[f.mediaType];
+   res.setHeader('Content-Type',f.mediaType);res.setHeader('Content-Disposition','attachment; filename="'+item[1]+'.'+ext+'"');res.setHeader('Content-Security-Policy',"default-src 'none'; sandbox");res.setHeader('Content-Length',f.bytes.length);return res.end(f.bytes);
+  }else if(method==='POST'&&item&&item[2]==='decision')out=await evidence.decide(a,item[1],await json(req));
+  else if(method==='POST'&&['/hodoor/sheets','/hodoor/columns','/hodoor/values','/hodoor/preview','/hodoor/commit'].includes(p)){
+   const b=await json(req),file=bytes(b.file);
+   if(p==='/hodoor/sheets')out=await workbook.sheets(a,file);
+   else if(p==='/hodoor/columns')out=await workbook.columns(a,file,b.options);
+   else if(p==='/hodoor/values')out=await workbook.values(a,file,b.options);
+   else if(p==='/hodoor/preview')out=await workbook.preview(a,file,b.options);
+   else out=await workbook.commit(a,file,b.options);
+  }else fail(404,'Not found');
+  res.end(JSON.stringify(out));
+ }
+}
+module.exports={openHttp};

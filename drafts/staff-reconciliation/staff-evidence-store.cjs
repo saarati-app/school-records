@@ -1,6 +1,6 @@
 'use strict';
 const {normalize,project,fail}=require('./staff-evidence-contract.cjs');
-const {days,reconcile}=require('./staff-reconciliation.cjs');
+const {days,reconcile,weekend}=require('./staff-reconciliation.cjs');
 const {createHash}=require('node:crypto');
 const formatter=new Intl.DateTimeFormat('ar-SA',{calendar:'islamic-umalqura',numberingSystem:'latn',timeZone:'Asia/Riyadh',day:'2-digit',month:'2-digit',year:'numeric',weekday:'long'});
 const dateFields=day=>{const p=Object.fromEntries(formatter.formatToParts(new Date(day+'T12:00:00Z')).map(x=>[x.type,x.value]));return {gregorian:day,hijri:p.year+'-'+p.month+'-'+p.day,weekday:p.weekday}};
@@ -51,8 +51,12 @@ function openEvidence(pool,{enableTransfer=false}={}){
    // Reviewed sources do not establish full attendance coverage or authorise automatic ledger writes.
    return {from,to,source:'hodoor-and-reviewed-evidence',complete:false,rows,totals,evidence:e};
  }
- async function transferPreviewTx(c,a,from,to){
-   const {rows,evidence}=await reportTx(c,a,from,to);
+ // Checking a copy of a pending Fares request does not approve it.
+ function pendingFor(evidence,row){
+   return evidence.filter(x=>(x.state==='draft'||x.state==='reviewed'&&x.type==='fares'&&x.details.externalState==='pending')&&x.from<=row.day&&x.to>=row.day&&(x.teacher===row.teacher||x.type==='calendar'&&x.details.scope!=='students'));
+ }
+ async function transferPreviewTx(c,a,from,to,report){
+   const {rows,evidence}=report??await reportTx(c,a,from,to);
    const ledger=(await c.query("SELECT event_key,teacher,from_day::text AS \"from\",to_day::text AS \"to\" FROM hani_staff_ledger WHERE school=$1 AND kind='absence' AND from_day<=$3 AND to_day>=$2 ORDER BY teacher,from_day,event_key LIMIT 5001",[a.school,from,to])).rows;
    if(ledger.length>5000)fail(400,'Ledger range too large');
    if(rows.filter(x=>x.countAbsence||x.needsReview).length>2000)fail(400,'Narrow the transfer preview period');
@@ -60,8 +64,7 @@ function openEvidence(pool,{enableTransfer=false}={}){
    for(const row of rows){
     if(!row.countAbsence&&!row.needsReview)continue;
     const existing=ledger.filter(x=>x.teacher===row.teacher&&x.from<=row.day&&x.to>=row.day).map(x=>x.event_key);
-    // Reviewing a Fares document does not approve an externally pending request.
-    const pending=evidence.filter(x=>(x.state==='draft'||x.state==='reviewed'&&x.type==='fares'&&x.details.externalState==='pending')&&x.from<=row.day&&x.to>=row.day&&(x.teacher===row.teacher||x.type==='calendar'&&x.details.scope!=='students')).map(x=>x.id);
+    const pending=pendingFor(evidence,row).map(x=>x.id);
     const decisions=evidence.filter(x=>x.type==='manual'&&x.state==='reviewed'&&x.details.kind==='absence'&&x.teacher===row.teacher&&x.from<=row.day&&x.to>=row.day).map(x=>({id:x.id,revision:x.revision,digest:x.fileDigest}));
     const state=existing.length?'existing-ledger':row.needsReview?'unresolved':pending.length?'pending-evidence':row.excluded||!decisions.length?'blocked':'candidate';
     const item={teacher:row.teacher,day:row.day,hijri:row.hijri,status:row.status,state,existing,pending,decisions};
@@ -105,6 +108,23 @@ function openEvidence(pool,{enableTransfer=false}={}){
   })},
   summary(session,from,to){return tx(session,async(c,a)=>{const {evidence,...report}=await reportTx(c,a,from,to);return report})},
   transferPreview(session,from,to){return tx(session,(c,a)=>transferPreviewTx(c,a,from,to))},
+  activityWorkbook(session,from,to){return tx(session,async(c,a)=>{
+   const report=await reportTx(c,a,from,to);
+   const absence=await transferPreviewTx(c,a,from,to,report);
+   const assignments=report.rows.filter(x=>!x.excluded&&!x.needsReview&&['annual','work-assignment'].includes(x.status)&&!pendingFor(report.evidence,x).length)
+     .map(x=>({teacher:x.teacher,day:x.day,hijri:x.hijri,status:x.status}));
+   const official=new Map();
+   for(const x of report.evidence){
+    if(x.state!=='reviewed'||x.type!=='calendar'||x.details.kind!=='official'||x.details.scope==='students')continue;
+    for(const day of days(x.from<from?from:x.from,x.to>to?to:x.to)){
+     if(weekend(day))continue;
+     if(!official.has(day)||x.details.scope==='all')official.set(day,x.details.scope);
+    }
+   }
+   const calendars=[...official.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([day,scope])=>({day,scope,...dateFields(day)}));
+   return {...absence,assignments,calendars};
+  })},
+
   transfer(session,b){return tx(session,async(c,a)=>{
    if(!enableTransfer)fail(404,'Transfer preview only');
    if(b?.confirmed!==true||!Array.isArray(b.items)||!b.items.length||b.items.length>30)fail(400,'Explicit selection and confirmation required');

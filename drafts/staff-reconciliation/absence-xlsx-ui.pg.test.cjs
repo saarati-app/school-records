@@ -27,6 +27,12 @@ test('iPad WebKit downloads a manager-only XLSX of confirmed absence days withou
   await add({type:'fares',teacher,kind:'sick',externalState:'pending',from:'2026-12-14',to:'2026-12-14'},true);
   await add({type:'calendar',kind:'suspension',scope:'staff',from:'2026-12-16',to:'2026-12-16'},true);
   await add({type:'fares',teacher,kind:'sick',externalState:'approved',from:'2026-12-17',to:'2026-12-17'},true);
+  await add({type:'fares',teacher,kind:'annual',externalState:'approved',from:'2026-12-20',to:'2026-12-20'},true);
+  await add({type:'manual',teacher,kind:'work-assignment',from:'2026-12-21',to:'2026-12-21'},true);
+  await add({type:'calendar',kind:'official',scope:'staff',from:'2026-12-22',to:'2026-12-22'},true);
+  await add({type:'calendar',kind:'official',scope:'all',from:'2026-12-22',to:'2026-12-22'},true);
+  await add({type:'calendar',kind:'official',scope:'students',from:'2026-12-23',to:'2026-12-23'},true);
+  await add({type:'fares',teacher,kind:'annual',externalState:'pending',from:'2026-12-24',to:'2026-12-24'},true);
   await pool.query("INSERT INTO hani_staff_ledger(school,event_key,teacher,kind,from_day,to_day,note,created_by) VALUES($1,'synthetic-export-already',$2,'absence','2026-12-15','2026-12-15','fixture',$3)",[school,teacher,manager]);
   const assets={};for(const ext of ['html','js']){
    const f='staff-reconciliation.'+ext;assets['/'+f]={type:ext==='html'?'text/html; charset=utf-8':'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(__dirname,f))};
@@ -34,25 +40,35 @@ test('iPad WebKit downloads a manager-only XLSX of confirmed absence days withou
   const auth=sessions(pool);
   server=serve({},auth,assets,{allowInsecureDevelopment:true,staffReconciliation:openHttp(pool),staffLedger:{directory:async()=>[{id:teacher,role:'teacher'}]}});
   await new Promise((y,n)=>{server.once('error',n);server.listen(0,'127.0.0.1',y)});
-  const url='http://127.0.0.1:'+server.address().port,api=url+'/api/signing/staff-reconciliation/absence-report.xlsx?from=2026-12-13&to=2026-12-19';
+  const url='http://127.0.0.1:'+server.address().port,api=url+'/api/signing/staff-reconciliation/absence-report.xlsx?from=2026-12-13&to=2026-12-24';
   browser=await webkit.launch();const ctx=await browser.newContext({viewport:{width:820,height:1180},hasTouch:true,acceptDownloads:true});
   const token=await auth.issue(manager);
   await ctx.addCookies([{name:'hani_session',value:token,url,httpOnly:true,sameSite:'Strict'}]);
   const page=await ctx.newPage();await page.goto(url+'/staff-reconciliation.html');
   await page.locator('#status').filter({hasText:'تم عرض التقرير'}).waitFor();
   await page.locator('#reportCalendar').selectOption('gregorian');
-  await page.locator('#reportFrom').fill('2026-12-13');await page.locator('#reportTo').fill('2026-12-19');
+  await page.locator('#reportFrom').fill('2026-12-13');await page.locator('#reportTo').fill('2026-12-24');
   const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'تنزيل الغياب المؤكد فقط (Excel)'}).click()]);
-  assert.equal(download.suggestedFilename(),'absence-only-2026-12-13-to-2026-12-19.xlsx');
+  assert.equal(download.suggestedFilename(),'absence-only-2026-12-13-to-2026-12-24.xlsx');
   const booked=new ExcelJS.Workbook();await booked.xlsx.readFile(await download.path());
   const rows=booked.worksheets[0].getRows(2,2).map(r=>r.values.slice(1));
   assert.deepEqual(rows.map(r=>r[2]),['2026-12-13','2026-12-15']);
   assert.ok(rows.every(r=>r[0]===teacher&&/^1448-/.test(r[3])));
   assert.match(rows[0][4],/لم يُرحّل/);assert.match(rows[1][4],/موجود/);
   assert.equal(booked.worksheets[0].rowCount,3);
+  await page.locator('#status').filter({hasText:'تم إعداد تقرير الغياب المؤكد'}).waitFor();
+  const [combined]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'تنزيل الغياب والإجازات والمهام (Excel)'}).click()]);
+  assert.equal(combined.suggestedFilename(),'attendance-actions-2026-12-13-to-2026-12-24.xlsx');
+  const two=new ExcelJS.Workbook();await two.xlsx.readFile(await combined.path());
+  assert.equal(two.worksheets[0].rowCount,3);
+  assert.deepEqual(two.worksheets[1].getRows(2,2).map(r=>[r.getCell(3).value,r.getCell(5).value]),[['2026-12-20','إجازة سنوية'],['2026-12-21','مهمة عمل']]);
+  assert.equal(two.worksheets[1].rowCount,3);
+  assert.equal(two.worksheets[2].rowCount,2);
+  assert.equal(two.worksheets[2].getCell('B2').value,'2026-12-22');
+  assert.equal(two.worksheets[2].getCell('D2').value,'المعلمون والطلاب');
   for(const id of [teacher,other]){
    const res=await fetch(api,{headers:{Authorization:'Bearer '+await auth.issue(id)}});
-   if(id===teacher)assert.equal(res.status,403);else{
+   if(id===teacher){assert.equal(res.status,403);assert.equal((await fetch(api.replace('absence-report','attendance-actions'),{headers:{Authorization:'Bearer '+await auth.issue(id)}})).status,403);}else{
     assert.equal(res.status,200);const empty=new ExcelJS.Workbook();
     await empty.xlsx.load(await res.arrayBuffer());assert.equal(empty.worksheets[0].rowCount,1);
    }

@@ -27,8 +27,10 @@ function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly}={}){
   }
   let out;const item=p.match(/^\/evidence\/(evidence-[a-f0-9]{64})(?:\/(source|decision))?$/);
   if(method==='GET'&&p==='/summary')out=await evidence.summary(a,q.get('from'),q.get('to'));
-  else if(method==='GET'&&p==='/absence-report.xlsx'){
-   const f=await absenceReport(await evidence.transferPreview(a,q.get('from'),q.get('to')));
+  else if(method==='GET'&&(p==='/absence-report.xlsx'||p==='/attendance-actions.xlsx')){
+   const combined=p==='/attendance-actions.xlsx',from=q.get('from'),to=q.get('to');
+   const report=combined?await evidence.activityWorkbook(a,from,to):await evidence.transferPreview(a,from,to);
+   const f=await absenceReport(report,combined);
    const current=await auth.profile(a);if(current.role!=='manager'||current.id!==a.id)fail(403,'Manager only');
    res.setHeader('Content-Type',f.mime);
    res.setHeader('Content-Disposition','attachment; filename="'+f.name+'"');

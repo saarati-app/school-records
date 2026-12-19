@@ -1,0 +1,13 @@
+{
+  "intent": "synthetic-staging-release-candidate",
+  "candidate_application_sha": "54da29acd5b6c3b81b97e9ebcf7353905f27c90b",
+  "previously_verified_staging_sha": "b8ba2461092ebcdb5375afa9d06afa22e20b7533",
+  "application_flow_evidence": [
+    50479337668,
+    50479337592,
+    50479337580,
+    50479337603
+  ],
+  "note": "This file records an intentional candidate after a documentation-only fast-forward; it is not proof of deployment. The unchanged existing host guard still requires exact-head successful full and rehearsal push runs. Review tracked application changes before issuing a checkpoint.",
+  "scope": "attendance queue; no official rollout, no live school data"
+}

@@ -6,6 +6,7 @@ on:
       - 'deploy/mrfqy-staging-first.sh'
       - 'deploy/mrfqy-staging-update.sh'
       - '.github/workflows/hani-mrfqy-staging-check.yml'
+      - 'docs/project/RELEASE_CHECKPOINT.json'
       - 'Dockerfile'
       - 'server-development/**'
       - 'drafts/staff-reconciliation/staff-reconciliation.html'

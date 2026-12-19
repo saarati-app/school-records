@@ -1,27 +1,29 @@
 {
   "intent": "synthetic-staging-release-verified",
-  "candidate_application_sha": "7e92784d528dc2856acc8d14eefad4aea2599eb4",
-  "previously_verified_staging_sha": "590c68778763e464fb76695de9a02142f7c7bc70",
+  "candidate_application_sha": "6dbc58f48dd80c30d0f8191503c305363eb94bd4",
+  "previously_verified_staging_sha": "cb2443e4bb6f808cf1962ca51005c15adbe550c8",
   "application_flow_evidence": [
-    50482999494,
-    50482999458,
-    50482999538,
-    50482999490,
-    50482999451
+    50496204162,
+    50496204131,
+    50496607878,
+    50496607914,
+    50496607950
   ],
   "observed_failed_deployment": 50483441372,
-  "scope": "historical notification routes and authorized archive filters; synthetic staging only",
+  "scope": "school account and message attachments privacy (synthetic only); owner dashboard not activated",
   "shared_ref_lease": {
     "owner": "Dot",
     "purpose": "guarded synthetic privacy release; host requires exact current development head",
     "expires_at_utc": "2026-12-19T14:25:00Z",
     "instruction": "Keep independent work and docs on independent refs while exact verification is active. Do not change host guards.",
-    "status": "active"
+    "status": "closed",
+    "closed_at_utc": "2026-12-19T14:11:49Z"
   },
-  "note": "Temporary shared branch publication window is complete. Runtime was verified over HTTPS, synthetic only.",
-  "exact_live_release": "cb2443e4bb6f808cf1962ca51005c15adbe550c8",
-  "deployment_run": 50484006262,
-  "external_verification_run": 50484121899,
+  "note": "Verified restore and external HTTPS, synthetic only. No owner grant, V5 changes, physical acceptance or counter changes.",
+  "exact_live_release": "6dbc58f48dd80c30d0f8191503c305363eb94bd4",
+  "deployment_run": 50497128939,
+  "external_verification_run": 50497264412,
   "candidate_scope": "School account and message attachment privacy only; existing owner preview remains separate, no owner grant or schema activation.",
-  "candidate_test_note": "Updated expanded browser fixture to enforce the new authenticated roster shape and intended-manager marker; runtime unchanged."
+  "candidate_test_note": "Updated expanded browser fixture to enforce the new authenticated roster shape and intended-manager marker; runtime unchanged.",
+  "closed_at_utc": "2026-12-19T14:11:49Z"
 }

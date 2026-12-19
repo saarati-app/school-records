@@ -1,16 +1,16 @@
 {
   "last_verified": "2026-12-19",
   "owner": "Dot; paired independent contribution from the ChatGPT notification branch",
-  "status": "owner release live; owner confirms first login on actual iPad; dashboard visual acceptance remains",
+  "status": "Compact owner dashboard and integrated school reports verified on synthetic Mrfqy staging",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "97ff34372a2fd121c391f143089bc686666a79af",
-  "staging_deployed_sha": "97ff34372a2fd121c391f143089bc686666a79af",
-  "infra_ref": "40e847b20853b41d841374f7752c44635e475c3d",
-  "deployment_run": 50502981833,
-  "external_acceptance_run": 50503333297,
+  "verified_code_base": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d",
+  "staging_deployed_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d",
+  "infra_ref": "bacee64033f088af916bbf548fadea26bc890ffa",
+  "deployment_run": 50508863777,
+  "external_acceptance_run": 50509003942,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "ChatGPT: owner release verified and handed over; Dot independent work may be integrated after review.",
-  "next": "Owner opens protected dashboard in same Safari session; inspect actual iPad and iPhone dashboard acceptance separately. Continue integrated V6 requirements.",
+  "active_scope": "Shared release lease closed. Counters unchanged; physical acceptance and official release remain open.",
+  "next": "Continue the remaining school P0 acceptance paths from NEXT_TASKS; avoid re-running unaffected tests. Collect follow-up from physical devices when available.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -47,19 +47,20 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "cb2443e4bb6f808cf1962ca51005c15adbe550c8",
+  "previous_staging_deployed_sha": "97ff34372a2fd121c391f143089bc686666a79af",
   "verified_release": {
-    "sha": "cb2443e4bb6f808cf1962ca51005c15adbe550c8",
-    "full": 50483531070,
-    "rehearsal": 50483531066,
-    "application_webkit_pg": 50482999494,
-    "application_notification": 50482999458,
-    "deployment": 50484006262,
-    "external": 50484121899,
-    "verified_at_utc": "2026-12-19T11:54:24Z",
-    "scope": "synthetic staging only"
+    "sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d",
+    "full": 50508380956,
+    "rehearsal": 50508380777,
+    "application_webkit_pg": 50508380835,
+    "reviewed_reports": 50508380849,
+    "owner": 50508380749,
+    "deployment": 50508863777,
+    "external": 50509003942,
+    "verified_at_utc": "2026-12-19T16:08:07Z",
+    "scope": "synthetic staging only; suites 54/54 browser, 37/37 WebKit/PG, 6/6 reviewed report and Docker image; do not add as completion counters"
   },
-  "private_workbook_version": 10,
+  "private_workbook_version": 12,
   "owner_dashboard_checkpoint": {
     "owner": "ChatGPT",
     "branch": "hani-v6-owner-permissions-integrated-20261219",
@@ -183,6 +184,14 @@
       "commit": "97ff34372a2fd121c391f143089bc686666a79af",
       "at": "2026-12-19T15:14:48.222Z",
       "branch": "hani-v5-6-development"
+    },
+    {
+      "agent": "Dot",
+      "kind": "staging-deployed",
+      "commit": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d",
+      "at": "2026-12-19T16:08:07Z",
+      "branch": "hani-v5-6-development",
+      "scope": "compact owner dashboard and reviewed school reports"
     }
   ],
   "owner_compact_checkpoint": {
@@ -190,9 +199,10 @@
     "commit": "2c25bf0f45cd0c1707cffa8d6a6f70b3d5c1839c",
     "local_node_tests": 7,
     "failed": 0,
-    "status": "branch CI passed; integrated tests pending",
+    "status": "externally verified on synthetic staging",
     "scope": "Counter-first dashboard, real minute progress read, recent GitHub activity refreshed every three minutes, private top portal shortcut; keep detailed evidence collapsed; no changes to approved counters or V5.",
     "updated_at_utc": "2026-12-19T15:28:32.074Z",
-    "ci_run": 50504842791
+    "ci_run": 50504842791,
+    "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   }
 }

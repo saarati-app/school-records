@@ -42,3 +42,21 @@ test('decision and reply are bound to approval, retained on reopen, and do not c
  let legacy=make();legacy=p.sign(manager,legacy,1,'initial',ink);legacy=p.sign(teacher,legacy,2,'teacher',ink);
  legacy=p.approve(manager,legacy,3);assert.equal('accountability' in legacy,false);assert.equal(p.verify(legacy),true);
 });
+
+test('paper attendance binds the two typed teacher times and three personal signatures to approval',()=>{
+ let r=p.createPaperAttendance(manager,'paper-attendance-fixture',{teacher:'t',date:'2026-12-16',displayName:'معلم تجريبي'});
+ assert.deepEqual(r.slots.map(s=>s.id),['arrival','departure','manager']);
+ assert.throws(()=>p.sign(manager,r,1,'arrival',ink,'proxy',1,null,'06:45'),{status:403});
+ r=p.sign(teacher,r,1,'arrival',ink,'remote',1,null,'٠٦:٤٥');
+ assert.equal(r.paperAttendance.arrival,'06:45');
+ assert.throws(()=>p.sign(teacher,r,2,'departure',ink,'remote',1,null,'06:44'),{status:400});
+ assert.equal(r.slots[1].ink,null);
+ r=p.sign(teacher,r,2,'departure',ink,'remote',1,null,'10:26');
+ r=p.sign(manager,r,3,'manager',ink);r=p.approve(manager,r,4);
+ assert.equal(p.verify(r),true);
+ assert.equal(p.verify({...r,paperAttendance:{...r.paperAttendance,departure:'10:27'}}),false);
+ const newDraft=p.reopen(manager,r,5,'سبب تجريبي');
+ assert.equal(newDraft.paperAttendance.arrival,undefined);
+ assert.equal(newDraft.history[0].snapshot.paperAttendance.departure,'10:26');
+ assert.equal(p.verify(newDraft.history[0].snapshot),true);
+});

@@ -36,8 +36,7 @@ function formHtml(r){
  '<div>المرجع: <bdi dir="ltr">'+escape(r.id)+'</bdi> · الإصدار <bdi dir="ltr">'+escape(r.version)+'</bdi></div><div>بصمة الاعتماد: <bdi class="digest" dir="ltr">'+escape(r.approval.digest)+'</bdi></div></footer></body></html>';
 }
 let active=0;
-function renderForm(r){
- const html=formHtml(r);
+function renderHtml(html){
  if(active>=2)throw Object.assign(Error('PDF rendering busy; retry shortly'),{status:503});
  active++;
  return new Promise((resolve,reject)=>{
@@ -52,4 +51,4 @@ function renderForm(r){
   c.stdin.end(html);
  }).finally(()=>{active--});
 }
-module.exports={formHtml,renderForm};
+module.exports={formHtml,renderHtml,renderForm:r=>renderHtml(formHtml(r))};

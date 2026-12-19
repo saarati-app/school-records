@@ -37,7 +37,16 @@ function openEvidence(pool,{enableTransfer=false}={}){
    const h=(await c.query('SELECT id,teacher,day::text AS day,state FROM hani_hodoor_observations WHERE school=$1 AND teacher=ANY($2::text[]) AND day BETWEEN $3 AND $4 ORDER BY teacher,day,state',[a.school,roster,from,to])).rows;
    const e=(await c.query('SELECT '+fields+' FROM hani_staff_evidence WHERE school=$1 AND (teacher IS NULL OR teacher=ANY($2::text[])) AND from_day<=$4 AND to_day>=$3 ORDER BY from_day,id LIMIT 5001',[a.school,roster,from,to])).rows;
    if(e.length>5000)fail(400,'Evidence report range too large');
-   const rows=roster.length?reconcile({teachers:roster,from,to,hodoor:h,...project(e)}).map(r=>({...r,...dateFields(r.day)})):[];
+   const projected=project(e);
+   if(enableTransfer&&roster.length){
+    const signed=(await c.query(`SELECT r.state FROM hani_sign_records r JOIN hani_sign_pdf_archive z ON z.record=r.id AND z.version=r.version AND z.approval_digest=(r.state#>>'{approval,digest}') WHERE r.school=$1 AND r.id LIKE 'paper-attendance-%' AND r.state#>>'{paperAttendance,teacher}'=ANY($2::text[]) AND r.state#>>'{paperAttendance,date}' BETWEEN $3 AND $4 LIMIT 5001`,[a.school,roster,from,to])).rows;
+    if(signed.length>5000)fail(400,'Narrow the attendance report period');
+    for(const {state} of signed){
+     const p=state.paperAttendance,verify=require('../../server-development/sequential-policy.cjs').verify;
+     if(p?.schema===1&&p.arrival&&p.departure&&verify(state))projected.paper.push({id:state.id,source:state.id,teacher:p.teacher,day:p.date,state:'approved'});
+    }
+   }
+   const rows=roster.length?reconcile({teachers:roster,from,to,hodoor:h,...projected}).map(r=>({...r,...dateFields(r.day)})):[];
    const totals={days:rows.length,needsReview:rows.filter(r=>r.needsReview).length,unresolvedAbsence:rows.filter(r=>r.status==='unresolved-absence').length,conflicts:rows.filter(r=>r.status==='review').length,unrecorded:rows.filter(r=>r.status==='unrecorded').length,countedAbsence:rows.filter(r=>r.countAbsence).length,pendingEvidence:e.filter(r=>r.state==='draft').length};
    // Reviewed sources do not establish full attendance coverage or authorise automatic ledger writes.
    return {from,to,source:'hodoor-and-reviewed-evidence',complete:false,rows,totals,evidence:e};

@@ -20,13 +20,48 @@ function renderAccountability(a,next,own,approved){
 }
 function markAccountabilityStale(){
  accountabilityStale=true;
- $('#sync-notice').textContent='تغيرت المساءلة على الخادم. لم تُحفظ كتابتك أو رسمك؛ انسخ النص قبل إعادة التحميل.';
+ $('#sync-notice').textContent='تغيّر المستند على الخادم. لم تُحفظ كتابتك أو رسمك؛ انسخ النص قبل إعادة التحميل.';
  $('#sync-notice').hidden=false;$('#sync-reload').hidden=false;
 }
 async function verifyAccountabilitySession(){
  const fresh=await request('/me');if(!actor||fresh.id!==actor.id||fresh.role!==actor.role){reset();throw Error('تغيرت جلسة الدخول؛ افتح المساءلة مجددًا');}
 }
-function render(){const r=current;if(!r)return;$('#sync-notice').hidden=true;$('#sync-reload').hidden=true;$('#ack-area').hidden=actor.role==='manager';$('#receipts-area').hidden=actor.role!=='manager';$('#receipts-list').replaceChildren();closeSource();$('#source-preview').hidden=!r.source;$('#document').hidden=false;$('#body').textContent=r.body;$('#steps').replaceChildren(...r.slots.map(s=>{const li=document.createElement('li');li.textContent=(s.ink?'✓ ':'○ ')+(labels[s.role]||s.role)+' — '+s.id;return li}));$('#saved-ink').replaceChildren();for(const slot of r.slots.filter(s=>s.ink)){const label=document.createElement('p');label.textContent=(labels[slot.role]||slot.role)+' — '+(slot.method==='proxy'?'بالنيابة — المنفذ: '+slot.signedBy:slot.method==='in-person'?'حضوري':'عن بُعد');$('#saved-ink').append(label);renderInk($('#saved-ink'),slot.ink,slot.size);}const next=r.slots.find(s=>!s.ink);$('#state').textContent=r.approval?'معتمد ومقفل':next?'بانتظار '+labels[next.role]:'بانتظار الاعتماد النهائي';const own=!!next&&next.account===actor.id&&next.role===actor.role,proxy=!!next&&actor.role==='manager'&&next.delegation?.account===actor.id&&!(accountability(r)&&next.role==='teacher');renderAccountability(accountability(r),next,own,!!r.approval);$('#sign-area').hidden=!!r.approval||(!own&&!proxy);$('#delegate-area').hidden=!!r.approval||!own||actor.role==='manager'||!!accountability(r);$('#revoke-delegate').hidden=!next?.delegation;for(const opt of $('#method').options)opt.hidden=opt.value==='proxy'?!proxy:!own;if(proxy&&!own)$('#method').value='proxy';else if($('#method').value==='proxy')$('#method').value='remote';$('#grant-area').hidden=actor.role!=='manager';$('#granted-list').textContent=(r.readGrants||[]).map(g=>g.account).join('، ');$('#export-pdf').hidden=!r.approval;$('#export-pdf').textContent=r.source||accountability(r)?'تنزيل المستند المعتمد PDF':'تنزيل ملحق التوقيعات المعتمد PDF';$('#archive-pdf').replaceChildren(...(r.history||[]).map(h=>{const b=document.createElement('button');b.type='button';b.textContent=(accountability(h.snapshot)?'المساءلة المعتمدة السابقة — ':'ملحق النسخة المعتمدة السابقة — ')+h.snapshot.version;b.onclick=()=>run(()=>downloadPdf(h.snapshot.version));return b}));$('#approve').hidden=!!r.approval||!!next||actor.role!=='manager';$('#reopen-area').hidden=!r.approval||actor.role!=='manager';if(!$('#sign-area').hidden&&!pad){pad=SchoolInk496.pad($('#pad'));}if(pad)pad.clear();}
+const paperAttendance=r=>r?.paperAttendance?.schema===1?r.paperAttendance:null;
+const protectedDraft=r=>!!(accountability(r)||paperAttendance(r));
+const isPaperTimeSlot=s=>s?.id==='arrival'||s?.id==='departure';
+const paperSlotName=s=>({arrival:'الحضور',departure:'الانصراف',manager:'المدير'})[s.id]||labels[s.role];
+function renderPaper(p,next,own,approved){
+ const summary=$('#paper-attendance-saved');summary.hidden=!p;summary.replaceChildren();
+ if(p){
+  summary.append(document.createTextNode('المعلم: '+p.displayName+' | التاريخ: '));
+  for(const [value,label] of [[p.date,' | الحضور: '],[p.arrival,' | الانصراف: '],[p.departure,'']]){
+   const n=document.createElement('bdi');if(value)n.dir='ltr';n.textContent=value||'لم يسجل';summary.append(n,document.createTextNode(label));
+  }
+ }
+ $('#paper-time-area').hidden=!(p&&!approved&&own&&isPaperTimeSlot(next));
+ $('#paper-time-label').textContent=next?.id==='departure'?'وقت الانصراف':'وقت الحضور';
+ $('#paper-time').value='';
+}
+function clearPaperCreate(){$('#paper-attendance-create').hidden=true;$('#paper-teacher').replaceChildren();$('#paper-date').value='';}
+async function setupPaperCreate(){
+ clearPaperCreate();if(actor.role!=='manager')return;
+ let o;try{o=await request('/paper-attendance');}catch(e){if(e.status===403||e.status===404)return;throw e;}
+ if(!Array.isArray(o.teachers)||!o.teachers.length)return;
+ const list=$('#paper-teacher');list.append(new Option('اختر المعلم',''));
+ for(const t of o.teachers)list.append(new Option(t.name||t.id,t.id));
+ $('#paper-attendance-create').hidden=false;
+}
+$('#paper-create').onclick=()=>run(async()=>{
+ if(actor?.role!=='manager'||$('#paper-attendance-create').hidden)return;
+ if(hasDraft())return status('احفظ ما كتبته أو رسمته، أو امسحه، قبل فتح سجل آخر','error');
+ const teacher=$('#paper-teacher').value,date=$('#paper-date').value;
+ if(!teacher||!/^\d{4}-\d{2}-\d{2}$/.test(date))return status('اختر المعلم وحدد تاريخ السجل','error');
+ await verifyAccountabilitySession();
+ const opened=await request('/paper-attendance','POST',{teacher,date});
+ if(!paperAttendance(opened)||!opened.id)throw Error('تعذر فتح سجل الحضور الورقي');
+ record=opened.id;current=opened;render();await receipts();await inbox();status('تم فتح سجل الحضور الورقي','success');
+});
+function render(){const r=current;if(!r)return;$('#sync-notice').hidden=true;$('#sync-reload').hidden=true;$('#ack-area').hidden=actor.role==='manager';$('#receipts-area').hidden=actor.role!=='manager';$('#receipts-list').replaceChildren();closeSource();$('#source-preview').hidden=!r.source;$('#document').hidden=false;$('#body').textContent=r.body;$('#steps').replaceChildren(...r.slots.map(s=>{const li=document.createElement('li');li.textContent=(s.ink?'✓ ':'○ ')+(paperAttendance(r)?paperSlotName(s):(labels[s.role]||s.role)+' — '+s.id);return li}));$('#saved-ink').replaceChildren();for(const slot of r.slots.filter(s=>s.ink)){const label=document.createElement('p');label.textContent=(labels[slot.role]||slot.role)+' — '+(slot.method==='proxy'?'بالنيابة — المنفذ: '+slot.signedBy:slot.method==='in-person'?'حضوري':'عن بُعد');$('#saved-ink').append(label);renderInk($('#saved-ink'),slot.ink,slot.size);}const next=r.slots.find(s=>!s.ink);$('#state').textContent=r.approval?'معتمد ومقفل':next?'بانتظار '+(paperAttendance(r)?paperSlotName(next):labels[next.role]):'بانتظار الاعتماد النهائي';const own=!!next&&next.account===actor.id&&next.role===actor.role,proxy=!!next&&actor.role==='manager'&&next.delegation?.account===actor.id&&!(accountability(r)&&next.role==='teacher')&&!paperAttendance(r);renderPaper(paperAttendance(r),next,own,!!r.approval);renderAccountability(accountability(r),next,own,!!r.approval);$('#sign-area').hidden=!!r.approval||(!own&&!proxy);$('#delegate-area').hidden=!!r.approval||!own||actor.role==='manager'||protectedDraft(r);$('#revoke-delegate').hidden=!next?.delegation;for(const opt of $('#method').options)opt.hidden=opt.value==='proxy'?!proxy:!own;if(proxy&&!own)$('#method').value='proxy';else if($('#method').value==='proxy')$('#method').value='remote';$('#grant-area').hidden=actor.role!=='manager'||!!paperAttendance(r);$('#granted-list').textContent=(r.readGrants||[]).map(g=>g.account).join('، ');$('#export-pdf').hidden=!r.approval;$('#export-pdf').textContent=r.source||protectedDraft(r)?'تنزيل المستند المعتمد PDF':'تنزيل ملحق التوقيعات المعتمد PDF';$('#archive-pdf').replaceChildren(...(r.history||[]).map(h=>{const b=document.createElement('button');b.type='button';b.textContent=(paperAttendance(h.snapshot)?'الحضور الورقي المعتمد السابق — ':accountability(h.snapshot)?'المساءلة المعتمدة السابقة — ':'ملحق النسخة المعتمدة السابقة — ')+h.snapshot.version;b.onclick=()=>run(()=>downloadPdf(h.snapshot.version));return b}));$('#approve').hidden=!!r.approval||!!next||actor.role!=='manager';$('#reopen-area').hidden=!r.approval||actor.role!=='manager';if(!$('#sign-area').hidden&&!pad){pad=SchoolInk496.pad($('#pad'));}if(pad)pad.clear();}
 async function inbox(){const rows=await request('/records');if(!actor)return;const pending=rows.filter(r=>r.next||r.canApprove).length;const version=JSON.stringify(rows);if(version===inboxVersion)return;inboxVersion=version;$('#notice').textContent=pending?'لديك '+pending+' مستند بانتظار إجراء منك':'لا توجد مستندات بانتظار إجراء منك';$('#inbox-list').replaceChildren(...rows.map(r=>{const b=document.createElement('button');b.type='button';b.dataset.record=r.id;b.dataset.state=r.approved?'approved':r.next||r.canApprove?'pending':'waiting';b.textContent=r.id+' — '+(r.approved?'معتمد':r.next?'بانتظار توقيعك':r.canApprove?'بانتظار اعتمادك':'بانتظار إجراء آخر');b.onclick=()=>run(async()=>{if(hasDraft())return status('احفظ ما كتبته أو رسمته، أو امسحه، قبل فتح مستند آخر','error');const next=await request('/records/'+encodeURIComponent(r.id));record=r.id;current=next;render();await receipts();status('تم فتح المستند','success')});return b}));$('#inbox').hidden=false;filterInbox();}
 function filterInbox(){const q=$('#inbox-search').value.trim().toLowerCase(),state=$('#inbox-filter').value;for(const b of $('#inbox-list').children)b.hidden=!!(q&&!b.textContent.toLowerCase().includes(q)||state&&b.dataset.state!==state)}$('#inbox-search').oninput=filterInbox;$('#inbox-filter').onchange=filterInbox;
 function addSlot(){const row=document.createElement('fieldset');row.innerHTML='<legend>موضع توقيع</legend><label>اختيار صاحب التوقيع<select data-f="account"></select></label><label>الدور<select data-f="role"><option value="manager">المدير</option><option value="teacher">المعلم</option><option value="supervisor">المشرف</option><option value="parent">ولي الأمر</option><option value="student">الطالب</option></select></label><label>الصفحة<input data-f="page" type="number" min="1" value="1"></label><label>الموضع الأفقي %<input data-f="x" type="number" min="0" max="100" value="10"></label><label>الموضع الرأسي %<input data-f="y" type="number" min="0" max="100" value="70"></label><label>العرض %<input data-f="w" type="number" min="1" max="100" value="25"></label><label>الارتفاع %<input data-f="h" type="number" min="1" max="100" value="8"></label>';const remove=document.createElement('button');remove.textContent='حذف الموضع';remove.onclick=()=>row.remove();row.append(remove);const role=row.querySelector('[data-f="role"]'),account=row.querySelector('[data-f="account"]');const fill=()=>{const previous=account.value;const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='اختر الحساب';account.replaceChildren(placeholder,...(family?.accounts||[]).filter(a=>a.role===role.value).map(a=>{const o=document.createElement('option');o.value=a.id;o.textContent=a.name||a.id;return o}));if([...account.options].some(o=>o.value===previous))account.value=previous;else if(role.value==='manager'&&actor?.role==='manager'&&[...account.options].some(o=>o.value===actor.id))account.value=actor.id;};role.addEventListener('change',fill);row.refreshAccounts=fill;fill();$('#new-slots').append(row);}
@@ -45,38 +80,39 @@ function roleHome(){const descriptions={manager:'إدارة المستندات �
 $('#go-inbox').onclick=()=>$('#inbox').scrollIntoView({block:'start'});$('#go-create').onclick=()=>$('#create-area').scrollIntoView({block:'start'});
 function hasDraft(){
  return !!pad?.vector()?.strokes?.length&&!$('#sign-area').hidden||
-  !!accountability(current)&&['reply','decision'].some(k=>!$('#accountability-'+k+'-area').hidden&&$('#accountability-'+k).value.length>0);
+  !!accountability(current)&&['reply','decision'].some(k=>!$('#accountability-'+k+'-area').hidden&&$('#accountability-'+k).value.length>0)||
+  !!paperAttendance(current)&&!$('#paper-time-area').hidden&&!!$('#paper-time').value;
 }
 async function syncOpen(){
  if(!record||!current)return;
  let latest;try{
-  if(accountability(current))await verifyAccountabilitySession();
+  if(protectedDraft(current))await verifyAccountabilitySession();
   latest=await request('/records/'+encodeURIComponent(record));
  }catch(e){
   if(e.status!==404&&e.status!==403)throw e;
-  closeSource();current=null;record='';renderAccountability(null);if(pad)pad.clear();$('#document').hidden=true;status('لم تعد صلاحية الوصول إلى المستند متاحة','error');return;
+  closeSource();current=null;record='';renderAccountability(null);renderPaper(null);if(pad)pad.clear();$('#document').hidden=true;status('لم تعد صلاحية الوصول إلى المستند متاحة','error');return;
  }
  if(JSON.stringify(latest)===JSON.stringify(current))return;
  if(hasDraft()){
-  if(accountability(current))markAccountabilityStale();
+  if(protectedDraft(current))markAccountabilityStale();
   else{$('#sync-notice').textContent='وصل تحديث من جهاز آخر. توقيعك الحالي محفوظ في اللوحة؛ حدّث المستند بعد حفظه أو مسحه.';$('#sync-notice').hidden=false;$('#sync-reload').hidden=false;}
   return;
  }
  current=latest;render();await receipts();
 }
-function startPoll(){clearInterval(poll);poll=setInterval(()=>{if(!busy&&actor&&!document.hidden&&(!hasDraft()||accountability(current)))run(async()=>{await inbox();await syncOpen()},true)},5000);}
+function startPoll(){clearInterval(poll);poll=setInterval(()=>{if(!busy&&actor&&!document.hidden&&(!hasDraft()||protectedDraft(current)))run(async()=>{await inbox();await syncOpen()},true)},5000);}
 $('#sync-reload').onclick=()=>run(async()=>{
  if(hasDraft()){
-  if(!accountability(current))return status('احفظ التوقيع أو امسحه قبل تحديث المستند','error');
+  if(!protectedDraft(current))return status('احفظ التوقيع أو امسحه قبل تحديث المستند','error');
   if(!confirm('إعادة التحميل تمسح الإفادة أو القرار والتوقيع غير المحفوظ. هل تريد المتابعة؟'))return;
  }
  await refresh();await inbox();status('تم تحديث المستند','success');
 });
-async function refresh(){if(accountability(current))await verifyAccountabilitySession();current=await request('/records/'+encodeURIComponent(record));render();await receipts();}
-function reset(){renderAccountability(null);$('#cloud-archive').hidden=true;$('#cloud-list').replaceChildren();family=null;$('#family-area').hidden=true;$('#family-list').replaceChildren();$('#receipts-list').replaceChildren();$('#role-home').hidden=true;$('#role-title').textContent='';$('#role-description').textContent='';closeSource();$('#create-area').hidden=true;$('#new-slots').replaceChildren();$('#new-id').value='';$('#new-body').value='';clearInterval(poll);poll=null;inboxVersion='';$('#inbox-search').value='';$('#inbox-filter').value='';$('#inbox').hidden=true;$('#inbox-list').replaceChildren();$('#notice').textContent='';token='';record='';actor=null;current=null;$('#document').hidden=true;$('#connection').hidden=false;$('#token').value='';$('#login-password').value='';if(pad)pad.clear();}
+async function refresh(){if(protectedDraft(current))await verifyAccountabilitySession();current=await request('/records/'+encodeURIComponent(record));render();await receipts();}
+function reset(){renderAccountability(null);renderPaper(null);clearPaperCreate();$('#cloud-archive').hidden=true;$('#cloud-list').replaceChildren();family=null;$('#family-area').hidden=true;$('#family-list').replaceChildren();$('#receipts-list').replaceChildren();$('#role-home').hidden=true;$('#role-title').textContent='';$('#role-description').textContent='';closeSource();$('#create-area').hidden=true;$('#new-slots').replaceChildren();$('#new-id').value='';$('#new-body').value='';clearInterval(poll);poll=null;inboxVersion='';$('#inbox-search').value='';$('#inbox-filter').value='';$('#inbox').hidden=true;$('#inbox-list').replaceChildren();$('#notice').textContent='';token='';record='';actor=null;current=null;$('#document').hidden=true;$('#connection').hidden=false;$('#token').value='';$('#login-password').value='';if(pad)pad.clear();}
 let activeOperation=null, pollingOperation=false, queuedUser=false;
 async function run(fn,background=false){if(busy){if(background||!pollingOperation||queuedUser)return;queuedUser=true;const sessionActor=actor,sessionToken=token;try{await activeOperation;}finally{queuedUser=false;}if(actor!==sessionActor||token!==sessionToken)return;return run(fn);}busy=true;pollingOperation=background;if(!background)for(const b of document.querySelectorAll('button'))b.disabled=true;activeOperation=(async()=>{try{await fn()}catch(e){if(e.status===401)reset();status(e.status===409?'تغيرت حالة المستند. حدّث المستند قبل المحاولة مجدداً.':e.message,'error')}finally{busy=false;pollingOperation=false;if(!background)for(const b of document.querySelectorAll('button'))b.disabled=false;}})();await activeOperation;}
-async function enter(){record=$('#record').value.trim()||new URLSearchParams(location.search).get('record')||'';actor=await request('/me');await inbox();await setupCreate();await familyDirectory();await cloudArchive();roleHome();if(record)await refresh();$('#connection').hidden=true;$('#token').value='';startPoll();status(record?'تم فتح المستند':'تم فتح قائمة المستندات','success');}
+async function enter(){record=$('#record').value.trim()||new URLSearchParams(location.search).get('record')||'';actor=await request('/me');await inbox();await setupCreate();await setupPaperCreate();await familyDirectory();await cloudArchive();roleHome();if(record)await refresh();$('#connection').hidden=true;$('#token').value='';startPoll();status(record?'تم فتح المستند':'تم فتح قائمة المستندات','success');}
 $('#open').onclick=()=>run(async()=>{token=$('#token').value.trim();await enter();});
 $('#login').onclick=()=>run(async()=>{token='';const account=$('#login-account').value.trim(),password=$('#login-password').value;$('#login-password').value='';await request('/login','POST',{account,password});await enter();});
 (async()=>{try{await request('/me');await run(enter);}catch{}})();
@@ -84,28 +120,30 @@ $('#source-preview').onclick=()=>run(async()=>{closeSource();const response=awai
 $('#refresh').onclick=()=>run(async()=>{if(hasDraft())return status('احفظ ما كتبته أو رسمته، أو امسحه، قبل تحديث المستند','error');await refresh();await inbox();status('تم التحديث','success');});
 $('#clear').onclick=()=>{if(!busy)pad?.clear()};
 async function change(action,input){
- if(accountability(current)){
-  if(accountabilityStale)throw Error('تغيرت المساءلة. أعد تحميلها قبل الحفظ.');
+ if(protectedDraft(current)){
+  if(accountabilityStale)throw Error('تغيّر المستند. أعد تحميله قبل الحفظ.');
   await verifyAccountabilitySession();
  }
  try{current=await request('/records/'+encodeURIComponent(record)+'/'+action,'POST',{version:current.version,...input});}
- catch(e){if(accountability(current)){if(e.status===409)markAccountabilityStale();if(e.status===403||e.status===404){renderAccountability(null);current=null;record='';$('#document').hidden=true;if(pad)pad.clear();}}throw e;}
+ catch(e){if(protectedDraft(current)){if(e.status===409)markAccountabilityStale();if(e.status===403||e.status===404){renderAccountability(null);renderPaper(null);current=null;record='';$('#document').hidden=true;if(pad)pad.clear();}}throw e;}
  render();await receipts();await inbox();if(actor.role==='manager'&&['approve','reopen'].includes(action))await cloudArchive();
 }
 $('#sign').onclick=()=>run(async()=>{
  const next=current.slots.find(s=>!s.ink),needsReply=!!accountability(current)&&next?.role==='teacher',reply=$('#accountability-reply').value.trim();
  if(needsReply&&!reply)return status('اكتب إفادة المعلم قبل التوقيع','error');
+ const needsTime=!!paperAttendance(current)&&isPaperTimeSlot(next),attendanceTime=$('#paper-time').value;
+ if(needsTime&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(attendanceTime))return status('حدد وقت '+paperSlotName(next)+' قبل التوقيع','error');
  const ink=pad?.vector();if(!ink?.strokes?.length||ink.legacy)return status('ارسم توقيعاً صالحاً أولاً','error');
- await change('sign',{slot:next.id,ink,method:$('#method').value,size:Number($('#signature-size').value)/100,...(needsReply?{reply}:{})});
+ await change('sign',{slot:next.id,ink,method:$('#method').value,size:Number($('#signature-size').value)/100,...(needsReply?{reply}:{}),...(needsTime?{attendanceTime}:{})});
  status('تم حفظ التوقيع في الخادم','success');
 });
 $('#delegate').onclick=()=>run(async()=>{const account=$('#delegate-account').value.trim(),reason=$('#delegate-reason').value.trim();if(!account||!reason)return status('أدخل حساب المدير وسبب التفويض','error');await change('delegate',{slot:current.slots.find(s=>!s.ink).id,account,reason});status('تم توثيق التفويض','success');});$('#revoke-delegate').onclick=()=>run(async()=>{await change('delegate',{slot:current.slots.find(s=>!s.ink).id,account:null});status('تم إلغاء التفويض','success');});
-async function grant(enabled){if(accountability(current)&&hasDraft())return status('احفظ رأي المدير أو امسحه قبل تعديل الصلاحية','error');const account=$('#grant-account').value.trim();if(!account)return status('أدخل معرف حساب المشرف','error');await request('/records/'+encodeURIComponent(record)+'/grant','POST',{account,enabled});await refresh();status(enabled?'تم منح الاطلاع فقط':'تم إلغاء الاطلاع','success');}
+async function grant(enabled){if(protectedDraft(current)&&hasDraft())return status('احفظ رأي المدير أو امسحه قبل تعديل الصلاحية','error');const account=$('#grant-account').value.trim();if(!account)return status('أدخل معرف حساب المشرف','error');await request('/records/'+encodeURIComponent(record)+'/grant','POST',{account,enabled});await refresh();status(enabled?'تم منح الاطلاع فقط':'تم إلغاء الاطلاع','success');}
 $('#grant-read').onclick=()=>run(()=>grant(true));$('#revoke-read').onclick=()=>run(()=>grant(false));
 $('#export-pdf').onclick=()=>run(()=>downloadPdf());
 $('#approve').onclick=()=>run(async()=>{const scoped=!!accountability(current),decision=$('#accountability-decision').value.trim();if(scoped&&!decision)return status('اكتب رأي المدير قبل الاعتماد','error');await change('approve',scoped?{decision}:{});status('تم الاعتماد النهائي','success');});
 $('#reopen').onclick=()=>run(async()=>{const reason=$('#reason').value.trim();if(!reason)return status('اكتب سبب إعادة الفتح','error');await change('reopen',{reason});$('#reason').value='';status('تم حفظ النسخة السابقة وإعادة فتح المستند','success');});
 $('#inbox-refresh').onclick=()=>run(async()=>{await inbox();status('تم تحديث القائمة','success')});$('#inbox-logout').onclick=$('#logout').onclick=()=>run(async()=>{if(hasDraft()&&!confirm('الخروج دون حفظ ما كتبته أو رسمته؟'))return;await request('/logout','POST');if(new URLSearchParams(location.search).get('portal')==='1'){location.replace('/hani-portal.html');return}reset();status('تم تسجيل الخروج');});
-window.addEventListener('pagehide',()=>{if(accountability(current)){reset();$('#body').textContent='';$('#saved-ink').replaceChildren();}});
+window.addEventListener('pagehide',()=>{if(protectedDraft(current)){reset();$('#body').textContent='';$('#saved-ink').replaceChildren();}});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 })();

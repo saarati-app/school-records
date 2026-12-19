@@ -26,3 +26,9 @@ hani-v6-owner-dashboard-20261219؛ [النسخة المختبرة](https://githu
 - الإصدار `cb2443e4bb6f808cf1962ca51005c15adbe550c8`: [النشر والاستعادة](https://github.com/saarati-app/school-records/actions/runs/50484006262)، [تحقق HTTPS الخارجي](https://github.com/saarati-app/school-records/actions/runs/50484121899) الساعة 14:54. أُغلق حجز الفرع المؤقت بعد نجاح النشر.
 - إشعار الحضور يفتح اليوم المعني، وتُصفّى طلبات التوقيع قبل الحد؛ الأرشيف يفرز حسب النوع والسنة والمرجع دون كشف حالة السجل. [37/37 في WebKit وPostgreSQL](https://github.com/saarati-app/school-records/actions/runs/50482999494). اجتاز رأس النشر [الفحص العام](https://github.com/saarati-app/school-records/actions/runs/50483531070) و[البروفة](https://github.com/saarati-app/school-records/actions/runs/50483531066).
 - Excel الخاص v10 دون إعادة احتساب. لم يتغير V5 ولم يعتمد إصدار رسمي أو أجهزة فعلية.
+
+
+## حزمة لوحة المالك — 19 ديسمبر 2026، 17:30 الرياض
+- أحدث إصدار منشور مثبت بواسطة Dot: `6dbc58f48dd80c30d0f8191503c305363eb94bd4` ([النشر](https://github.com/saarati-app/school-records/actions/runs/50497128939)، [التحقق الخارجي](https://github.com/saarati-app/school-records/actions/runs/50497264412))؛ راجع RELEASE_CHECKPOINT. لم تُفعل لوحة المالك فيه.
+- مرشح مستقل `ee5782a243dfa59b5ea3d8ab9fae7e43b461e5b4` [نتائج 29/29](https://github.com/saarati-app/school-records/actions/runs/50499056965) فوق أحدث مرجع Dot. لا تعارض ملفات مثبت. الحزمة تشمل مسار تحضير خاص واستعادة قبل ترحيل إضافي، وحماية الحساب واستقاء سجل النشر الفعلي. لا تنشر قبل إعداد المنحة الخاصة والتحقق من القاعدة.
+- حالة العمل: تجديد جلسة دخول مزود الخادم يتطلب موافقة المالك؛ لم تتغير قاعدة مرفقي في هذه الدفعة ولم ينشر المرشح. بعد الدخول، تحقق من الحالة الفعلية، جهز حسابًا حصريًا بكلمة مرور مخفية، استعد نسخة احتياطية مستقلة، ثم النشر المقيد واختبارات جلسة المالك وغيرها. لا تحديث للعدادات أو اعتماد أجهزة فعلية؛ لا تغيير V5.

@@ -38,3 +38,7 @@
 - الإصدار `cb2443e4bb6f808cf1962ca51005c15adbe550c8`: [النشر والاستعادة](https://github.com/saarati-app/school-records/actions/runs/50484006262)، [تحقق HTTPS الخارجي](https://github.com/saarati-app/school-records/actions/runs/50484121899) الساعة 14:54. أُغلق حجز الفرع المؤقت بعد نجاح النشر.
 - إشعار الحضور يفتح اليوم المعني، وتُصفّى طلبات التوقيع قبل الحد؛ الأرشيف يفرز حسب النوع والسنة والمرجع دون كشف حالة السجل. [37/37 في WebKit وPostgreSQL](https://github.com/saarati-app/school-records/actions/runs/50482999494). اجتاز رأس النشر [الفحص العام](https://github.com/saarati-app/school-records/actions/runs/50483531070) و[البروفة](https://github.com/saarati-app/school-records/actions/runs/50483531066).
 - Excel الخاص v10 دون إعادة احتساب. لم يتغير V5 ولم يعتمد إصدار رسمي أو أجهزة فعلية.
+
+
+### 2026-12-19 — حزمة المالك المتكاملة (مستقلة، لا نشر)
+- [CI 50499056965](https://github.com/saarati-app/school-records/actions/runs/50499056965) للمرشح `ee5782a243dfa59b5ea3d8ab9fae7e43b461e5b4`: 24/24 وحدة وانحدار متأثر + 1/1 PostgreSQL معزول + 1/1 مصدر GitHub الفعلي (رأس 2bda858، تحقق خارجي 50497264412) + 3/3 WebKit محاكاة iPad/iPhone والإشعارات = 29/29، 0 فشل، 0 تخطي. تحقق صياغة سكربتي التحضير والتحديث. لا يعد اختبار نشر أو قبول أجهزة فعلية أو إثبات ترحيل مرفقي.

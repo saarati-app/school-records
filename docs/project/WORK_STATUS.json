@@ -58,7 +58,62 @@
     "deployment": 50482196733,
     "external": 50482314959,
     "verified_at_utc": "2026-12-19T11:34:24Z",
-    "scope": "synthetic staging only, no Web Push or official or real-device acceptance"
+    "scope": "synthetic staging only, no Web Push or official or real-device acceptance",
+    "regression_passed": 54,
+    "regression_failed": 0,
+    "webkit_pg_passed": 36,
+    "webkit_pg_failed": 0,
+    "notification_passed": 15,
+    "notification_failed": 0
   },
-  "private_workbook_version": 9
+  "private_workbook_version": 9,
+  "owner_dashboard_checkpoint": {
+    "owner": "ChatGPT",
+    "branch": "hani-v6-owner-dashboard-20261219",
+    "base": "e869e544938342e3ec1d9127813d0cf1d024c541",
+    "commit": "fd05b10c57cbf6e8a820970a6b8cc67e60508ed7",
+    "test_run": 50483246112,
+    "passed": 24,
+    "failed": 0,
+    "unit_and_regression_passed": 19,
+    "postgres_passed": 1,
+    "live_github_passed": 1,
+    "webkit_passed": 3,
+    "verified_at_utc": "2026-12-19T11:45:19Z",
+    "status": "branch-tested-not-deployed",
+    "deployed": false,
+    "scope": "Owner dashboard with evidence sources; independent PostgreSQL grant and private exclusive account provisioning, same school session",
+    "next": "Integrate against latest Dot changes after review; backup and explicit additive migration, private trusted account setup, full staging deployment and owner/non-owner device acceptance. No shared demo manager or credential disclosure.",
+    "previous_runs": [
+      {
+        "run": 50482591648,
+        "passed": 23,
+        "failed": 0
+      },
+      {
+        "run": 50483044523,
+        "first_attempt": "source unavailable",
+        "retry": "success",
+        "passed": 24,
+        "failed": 0
+      }
+    ],
+    "observed_shared_head": "7e92784d528dc2856acc8d14eefad4aea2599eb4"
+  },
+  "handover_log": [
+    {
+      "agent": "Dot",
+      "kind": "staging-deployed",
+      "commit": "590c68778763e464fb76695de9a02142f7c7bc70",
+      "at": "2026-12-19T11:34:24Z",
+      "branch": "hani-v5-6-development"
+    },
+    {
+      "agent": "ChatGPT",
+      "kind": "checkpoint",
+      "commit": "fd05b10c57cbf6e8a820970a6b8cc67e60508ed7",
+      "at": "2026-12-19T11:45:19Z",
+      "branch": "hani-v6-owner-dashboard-20261219"
+    }
+  ]
 }

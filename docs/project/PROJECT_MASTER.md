@@ -20,3 +20,6 @@
 المصنف الخاص School-Records-Master-2026-12-19-Verified.xlsx، النسخة 7، هو أصل المتطلبات التفصيلية. نسخة نصية من جميع أوراقه مرفقة هنا بعد الحجب؛ لا تنشر بيانات حساسة. أي نقص في المحادثات غير المسترجعة أو دلائل لم تُفتح يُعلّم صراحة وليس دليل قبول.
 
 مرجع إضافي من Dot: [RELEASE_CHECKPOINT.json](RELEASE_CHECKPOINT.json). آخر نشر مثبت وفحص خارجي موثق في [PROJECT_STATUS.md](PROJECT_STATUS.md) و[WORK_STATUS.json](WORK_STATUS.json).
+
+## لوحة المالك (إضافة 19 ديسمبر)
+[مرجع لوحة متابعة التطوير](https://github.com/saarati-app/school-records/blob/fd05b10c57cbf6e8a820970a6b8cc67e60508ed7/docs/project/OWNER_DASHBOARD.md) — فرع مستقل اجتاز الاختبار، والتفعيل التجريبي ينتظر الدمج والمهاجرة الآمنة. [حالة العمل](WORK_STATUS.json).

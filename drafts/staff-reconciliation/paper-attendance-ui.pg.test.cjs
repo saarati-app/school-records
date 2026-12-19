@@ -59,7 +59,16 @@ test('synthetic WebKit paper fallback: distinct attendance signatures, scoped re
    if(time)await p.locator('#paper-time').fill(time);
    const pad=p.locator('#pad');await pad.waitFor();await pad.scrollIntoViewIfNeeded();const b=await pad.boundingBox();assert.ok(b);
    await p.mouse.move(b.x+b.width*.19,b.y+b.height*.25);await p.mouse.down();await p.mouse.move(b.x+b.width*.62,b.y+b.height*.58,{steps:9});await p.mouse.up();
-   await p.locator('#sign').click();await waitText(p,'#status','تم حفظ التوقيع في الخادم');
+   const [ack]=await Promise.all([
+    p.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname===prefix+id+'/sign'),
+    p.locator('#sign').click()
+   ]);
+   assert.ok(ack.ok(),'current signature HTTP acknowledgement');
+   if(time){
+    const recorded=await ack.json();
+    assert.equal(recorded.paperAttendance[arrival===time?'arrival':'departure'],time);
+   }
+   await waitText(p,'#status','تم حفظ التوقيع في الخادم');
   };
   await sign(teacherPage,arrival);
   let stored=await signing.read({id:manager},id);

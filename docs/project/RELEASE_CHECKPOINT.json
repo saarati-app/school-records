@@ -13,14 +13,14 @@
   "scope": "historical notification routes and authorized archive filters; synthetic staging only",
   "shared_ref_lease": {
     "owner": "Dot",
-    "purpose": "host requires exact current shared development head",
-    "expires_at_utc": "2026-12-19T12:10:00Z",
-    "instruction": "Keep all other pushes including docs on independent branches until publication and external verification are recorded, or this lease expires. No forced ref changes.",
-    "status": "closed",
-    "closed_at_utc": "2026-12-19T11:54:24Z"
+    "purpose": "guarded synthetic privacy release; host requires exact current development head",
+    "expires_at_utc": "2026-12-19T14:25:00Z",
+    "instruction": "Keep independent work and docs on independent refs while exact verification is active. Do not change host guards.",
+    "status": "active"
   },
   "note": "Temporary shared branch publication window is complete. Runtime was verified over HTTPS, synthetic only.",
   "exact_live_release": "cb2443e4bb6f808cf1962ca51005c15adbe550c8",
   "deployment_run": 50484006262,
-  "external_verification_run": 50484121899
+  "external_verification_run": 50484121899,
+  "candidate_scope": "School account and message attachment privacy only; existing owner preview remains separate, no owner grant or schema activation."
 }

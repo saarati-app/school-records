@@ -66,12 +66,18 @@
   ],
   "lock_fix_candidate": "75cc402e42b232b27ac56758ff2c14a60a956673",
   "user_device_acceptance": {
-    "reported_at_utc": "2026-12-19T15:19:26.321Z",
-    "source": "Owner confirmation with screenshot from actual iPad Safari in conversation; no personal data or photo stored in GitHub",
-    "school_portal_login": "passed-visible-user-confirmation",
-    "password_change": "owner-reported-completed; not independently queried",
-    "owner_dashboard_open": "pending visual acceptance",
+    "reported_at_utc": "2026-12-19T15:27:19.114Z",
+    "source": "Owner supplied six screenshots of actual iPad Safari showing protected owner dashboard; no images stored in repository",
+    "school_portal_login": "passed",
+    "owner_dashboard_open": "passed actual iPad",
     "iphone": "pending",
-    "counter_change": false
+    "counter_change": false,
+    "feedback": "Simplify to counters first, obvious direct portal link, real minute progress refresh and real GitHub activity; no simulated progress."
+  },
+  "pending_owner_compact": {
+    "commit": "2c25bf0f45cd0c1707cffa8d6a6f70b3d5c1839c",
+    "branch": "hani-v6-owner-compact-20261219",
+    "state": "awaiting CI; not deployed",
+    "local_tests_passed": 7
   }
 }

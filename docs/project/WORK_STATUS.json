@@ -73,10 +73,10 @@
     "live_github_passed": 1,
     "webkit_passed": 3,
     "verified_at_utc": "2026-12-19T15:14:48.222Z",
-    "status": "live-verified-ipad-portal-login-confirmed-owner-dashboard-visual-pending",
+    "status": "live-verified-ipad-dashboard-visual-confirmed",
     "deployed": true,
     "scope": "Owner dashboard with evidence sources; independent PostgreSQL grant and private exclusive account provisioning, same school session",
-    "next": "Owner opens protected dashboard in same Safari session; inspect actual iPad and iPhone dashboard acceptance separately. Continue integrated V6 requirements.",
+    "next": "Compact owner dashboard candidate, no artificial progress; review and verify live after deployment",
     "previous_runs": [
       {
         "run": 50482591648,
@@ -132,13 +132,13 @@
     "external_run": 50503333297,
     "lock_fix_candidate": "75cc402e42b232b27ac56758ff2c14a60a956673",
     "user_device_acceptance": {
-      "reported_at_utc": "2026-12-19T15:19:26.321Z",
-      "source": "Owner confirmation with screenshot from actual iPad Safari in conversation; no personal data or photo stored in GitHub",
-      "school_portal_login": "passed-visible-user-confirmation",
-      "password_change": "owner-reported-completed; not independently queried",
-      "owner_dashboard_open": "pending visual acceptance",
+      "reported_at_utc": "2026-12-19T15:27:19.114Z",
+      "source": "Owner supplied six screenshots of actual iPad Safari showing protected owner dashboard; no images stored in repository",
+      "school_portal_login": "passed",
+      "owner_dashboard_open": "passed actual iPad",
       "iphone": "pending",
-      "counter_change": false
+      "counter_change": false,
+      "feedback": "Simplify to counters first, obvious direct portal link, real minute progress refresh and real GitHub activity; no simulated progress."
     }
   },
   "handover_log": [
@@ -184,5 +184,14 @@
       "at": "2026-12-19T15:14:48.222Z",
       "branch": "hani-v5-6-development"
     }
-  ]
+  ],
+  "owner_compact_checkpoint": {
+    "branch": "hani-v6-owner-compact-20261219",
+    "commit": "2c25bf0f45cd0c1707cffa8d6a6f70b3d5c1839c",
+    "local_node_tests": 7,
+    "failed": 0,
+    "status": "candidate CI pending",
+    "scope": "Counter-first dashboard, real minute progress read, recent GitHub activity refreshed every three minutes, private top portal shortcut; keep detailed evidence collapsed; no changes to approved counters or V5.",
+    "updated_at_utc": "2026-12-19T15:27:19.114Z"
+  }
 }

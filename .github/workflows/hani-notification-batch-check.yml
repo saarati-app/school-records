@@ -4,6 +4,9 @@ on:
     branches: [hani-v6-integrated-chatgpt-20261219]
     paths:
       - 'hani-notification-inbox.*'
+      - 'hani-portal.js'
+      - 'server-development/sequential-http.cjs'
+      - 'tests/hani-portal-notification-summary.test.cjs'
       - 'server-development/notification-inbox.cjs'
       - 'tests/hani-notification-*.cjs'
       - '.github/workflows/hani-notification-batch-check.yml'
@@ -19,7 +22,7 @@ jobs:
         with:
           node-version: '22'
       - name: Focused unit regression
-        run: node --test tests/hani-notification-delivery.test.cjs tests/hani-notification-lifecycle.test.cjs
+        run: node --test tests/hani-notification-delivery.test.cjs tests/hani-notification-lifecycle.test.cjs tests/hani-portal-notification-summary.test.cjs tests/hani-module-navigation.test.cjs
       - name: Install isolated WebKit harness
         run: |
           mkdir -p "$RUNNER_TEMP/hani-notification"

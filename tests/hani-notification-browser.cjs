@@ -39,3 +39,31 @@ test('notification page at mobile viewport reconnects without leaking numeric id
     assert.equal(await page.locator('#items article').count(),0);
   }finally{await context?.close();await browser?.close();await new Promise(r=>server.close(r))}
 });
+test('portal tile displays available notification count without receiving notice contents',async()=>{
+  const root=path.join(__dirname,'..'),files=new Map(['/hani-portal.html','/hani-portal.js'].map(p=>[p,fs.readFileSync(root+p)]));
+  let count=4,requests=0;
+  const server=http.createServer((req,res)=>{
+    if(files.has(req.url)){res.setHeader('Content-Type',req.url.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8');return res.end(files.get(req.url))}
+    if(['/hani-visual-status.js','/hani-qr.js'].includes(req.url)){res.setHeader('Content-Type','text/javascript');return res.end('')}
+    if(req.url==='/api/signing/me'||req.url==='/api/signing/notification-summary'){
+      res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');
+      if(req.url.endsWith('/me'))return res.end(JSON.stringify({id:'synthetic-parent',school:'synthetic-school',role:'parent'}));
+      requests++;return res.end(JSON.stringify({count,channel:'internal',externalDelivery:false}));
+    }
+    res.statusCode=404;return res.end();
+  });
+  let browser,context;
+  try{
+    await new Promise(r=>server.listen(0,'127.0.0.1',r));
+    browser=process.env.HANI_BROWSER==='webkit'?await webkit.launch():await chromium.launch({executablePath:process.env.HANI_CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
+    const {defaultBrowserType,...viewport}=devices['iPhone 13'];context=await browser.newContext(viewport);
+    const page=await context.newPage();await page.goto('http://127.0.0.1:'+server.address().port+'/hani-portal.html');
+    const tile=page.locator('a[href="/hani-notification-inbox.html"]');
+    await page.waitForFunction(()=>document.querySelector('a[href="/hani-notification-inbox.html"]')?.textContent.includes('4 إشعارًا'));
+    assert.ok(requests>=1);assert.equal(await tile.getAttribute('aria-label'),await tile.textContent());
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    count=2;await context.setOffline(true);await page.waitForFunction(()=>document.querySelector('a[href="/hani-notification-inbox.html"]')?.textContent==='مركز الإشعارات');
+    await context.setOffline(false);await page.waitForFunction(()=>document.querySelector('a[href="/hani-notification-inbox.html"]')?.textContent.includes('2 إشعارًا'));
+    assert.equal(await page.locator('#links a').count(),4);
+  }finally{await context?.close();await browser?.close();await new Promise(r=>server.close(r))}
+});

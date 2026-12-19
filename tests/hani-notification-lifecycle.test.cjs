@@ -58,3 +58,20 @@ test('request timeout clears stale cards and aborts the read',async()=>{
   const load=f.poll();await tick();f.timeout();assert.equal(signal.aborted,true);assert.equal(f.elements.items.children.length,0);assert.match(f.elements.status.textContent,/مهلة/);
   release({ok:true,json:async()=>({items:[{kind:'message',student:'stale'}]})});await load;assert.equal(f.elements.items.children.length,0);
 });
+test('authenticated HTTP summary is count-only and refuses an inactive or unrelated actor',async()=>{
+  const {serve}=require('../server-development/sequential-http.cjs');
+  const pool={connect:async()=>({release(){},async query(sql,args){
+    if(sql.includes('SELECT id,school,role'))return args[0]==='inactive'?{rowCount:0,rows:[]}:{rowCount:1,rows:[{id:args[0],school:'synthetic',role:args[0]==='student'?'student':'parent'}]};
+    if(sql.includes('FROM hani_student_events'))return {rows:[{kind:'period-absence',student:'synthetic-private-student',period:'2'}]};return {rows:[]};
+  }})};
+  const auth={verify:async(token)=>{if(!token)throw Object.assign(Error('Unauthorized'),{status:401});return {id:token.startsWith('a')?'parent':token.startsWith('b')?'student':'inactive'}}};
+  const srv=serve({},auth,null,{notificationInbox:open(pool),allowInsecureDevelopment:true});
+  await new Promise(r=>srv.listen(0,'127.0.0.1',r));
+  try{
+    const url='http://127.0.0.1:'+srv.address().port+'/api/signing/notification-summary';
+    const call=token=>fetch(url,{headers:token?{Authorization:'Bearer '+token.repeat(64)}:{}});
+    const response=await call('a');assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');
+    assert.deepEqual(await response.json(),{count:1,channel:'internal',externalDelivery:false});
+    assert.equal((await call('b')).status,403);assert.equal((await call('c')).status,401);assert.equal((await call()).status,401);
+  }finally{await new Promise(r=>srv.close(r))}
+});

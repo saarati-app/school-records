@@ -1,16 +1,16 @@
 {
   "last_verified": "2026-12-19",
   "owner": "Muhammad and main ChatGPT conversation (primary development); Dot independent read-only monitoring",
-  "status": "Exact shared V5 native synthetic release candidate being tested; previous deployment remains active",
+  "status": "Native original V5 synthetic release deployed and externally verified; no active operation claimed after checkpoint",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "ab540a5c3806235038ed99229744fed8ddd394c2",
-  "staging_deployed_sha": "ab540a5c3806235038ed99229744fed8ddd394c2",
-  "infra_ref": "7a9217b926eb2131ed6307209e41edb7ea2cd5ca",
-  "deployment_run": 50527942177,
-  "external_acceptance_run": 50528111639,
+  "verified_code_base": "84bf81b69a0daf3aa167eb25ada9860e6701a3c4",
+  "staging_deployed_sha": "84bf81b69a0daf3aa167eb25ada9860e6701a3c4",
+  "infra_ref": "fcee8ea13437845c0eaec4e76d93ca6acd1e05af",
+  "deployment_run": 50532283091,
+  "external_acceptance_run": 50532469068,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Primary ChatGPT: integrated native V5 synthetic pilot and live counters; latest deployed ab540a5 remains verified; no active Dot writes",
-  "next": "Finish exact CI; if green merge to current shared branch with CAS and reserve lease, run exact shared full/rehearsal/owner/native/affected workflows; request controlled stage-update only after exact success; verify externally. Preserve original V5, synthetic data only. Then integrate Dot native absence handoff 1b4672e without overriding conflict guards; individual central task upload ledger and physical-device acceptance still pending.",
+  "active_scope": "Primary ChatGPT; Dot monitor only; evidence of synthetic native V5 release complete; further integration pending",
+  "next": "Prioritize Dot native absence handoff 1b4672eba657fec9765dea684534bf080633c63a with conflict guards; then individual V5 form/record central parity, signature/archiving links, evidence-backed upload task ledger, remaining Excel P0/P1 requirements; physical iPhone/iPad acceptance pending. Keep stable V5 main untouched.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -47,20 +47,26 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d",
+  "previous_staging_deployed_sha": "ab540a5c3806235038ed99229744fed8ddd394c2",
   "verified_release": {
-    "sha": "ab540a5c3806235038ed99229744fed8ddd394c2",
-    "full": 50527363714,
-    "rehearsal": 50527363777,
-    "calendar": 50527363768,
-    "timetable": 50527363713,
-    "expanded": 50527363692,
-    "owner_permission": 50527363708,
-    "owner": 50527363712,
-    "deployment": 50527942177,
-    "external": 50528111639,
-    "verified_at_utc": "2026-12-19T19:11:49Z",
-    "scope": "synthetic central date picker and safe timetable updates only; no new completion counts"
+    "sha": "84bf81b69a0daf3aa167eb25ada9860e6701a3c4",
+    "full": 50531706228,
+    "rehearsal": 50531706212,
+    "native": 50531706327,
+    "owner": 50531706447,
+    "permission": 50531706205,
+    "calendar": 50531706325,
+    "expanded": 50531706289,
+    "absence": 50531706448,
+    "account": 50531706231,
+    "notification": 50531706291,
+    "hodoor": 50531706352,
+    "browser_passed": 54,
+    "browser_failed": 0,
+    "deployment": 50532283091,
+    "external": 50532469068,
+    "verified_at_utc": "2026-12-19T19:54:43Z",
+    "scope": "Native original V5 owner-only synthetic HTTPS interface, centralized PostgreSQL snapshot sync at 10 seconds once baseline confirmed, conflict/draft guard, real owner counters, password self-change, central notification refresh; no real-school acceptance, no official release"
   },
   "private_workbook_version": 13,
   "owner_dashboard_checkpoint": {
@@ -209,6 +215,14 @@
       "branch": "hani-v5-6-development",
       "commit": "49357894d642329c3e71a09229ce4066ab255020",
       "scope": "handover documentation; no deploy and no stable V5 edits"
+    },
+    {
+      "agent": "ChatGPT",
+      "kind": "staging-deployed",
+      "commit": "84bf81b69a0daf3aa167eb25ada9860e6701a3c4",
+      "at": "2026-12-19T19:54:43Z",
+      "branch": "hani-v5-6-development",
+      "scope": "Native original V5 owner-only synthetic HTTPS interface, centralized PostgreSQL snapshot sync at 10 seconds once baseline confirmed, conflict/draft guard, real owner counters, password self-change, central notification refresh; no real-school acceptance, no official release"
     }
   ],
   "owner_compact_checkpoint": {
@@ -223,23 +237,25 @@
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   },
   "previous_verified_release": {
-    "sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d",
-    "full": 50508380956,
-    "rehearsal": 50508380777,
-    "application_webkit_pg": 50508380835,
-    "reviewed_reports": 50508380849,
-    "owner": 50508380749,
-    "deployment": 50508863777,
-    "external": 50509003942,
-    "verified_at_utc": "2026-12-19T16:08:07Z",
-    "scope": "synthetic staging only; suites 54/54 browser, 37/37 WebKit/PG, 6/6 reviewed report and Docker image; do not add as completion counters"
+    "sha": "ab540a5c3806235038ed99229744fed8ddd394c2",
+    "full": 50527363714,
+    "rehearsal": 50527363777,
+    "calendar": 50527363768,
+    "timetable": 50527363713,
+    "expanded": 50527363692,
+    "owner_permission": 50527363708,
+    "owner": 50527363712,
+    "deployment": 50527942177,
+    "external": 50528111639,
+    "verified_at_utc": "2026-12-19T19:11:49Z",
+    "scope": "synthetic central date picker and safe timetable updates only; no new completion counts"
   },
   "chatgpt_v5_continuity": {
     "owner": "ChatGPT",
     "branch": "hani-v5-continuity-live-20261219",
     "commit": "cd2b915cea896a3de0bb8132f15d4a9c63e7c24c",
     "base": "dd9a93407d8351d5b862646783a846fe571bc756",
-    "status": "CI verified; integrated into native synthetic candidate; not deployed",
+    "status": "integrated and deployed on synthetic Mrfqy",
     "scope": "Original V5 continuity, 10 second owner and notification refresh, real PostgreSQL counters, password self-change, local V5 conflict detection; no main change.",
     "local_passed": 14,
     "ci_runs": [
@@ -248,16 +264,17 @@
       50529975589,
       50529975597
     ],
-    "next": "Verify CI, coordinate exact integration with Dot; native hosted V5 still requires isolation and synchronization, do not disable deployment guards.",
+    "next": "Prioritize Dot native absence handoff 1b4672eba657fec9765dea684534bf080633c63a with conflict guards; then individual V5 form/record central parity, signature/archiving links, evidence-backed upload task ledger, remaining Excel P0/P1 requirements; physical iPhone/iPad acceptance pending. Keep stable V5 main untouched.",
     "full_run": 50530831529,
     "owner_run": 50530831526,
     "browser_passed": 54,
-    "rehearsal_predecessor": 50530179501
+    "rehearsal_predecessor": 50530179501,
+    "shared_release_sha": "84bf81b69a0daf3aa167eb25ada9860e6701a3c4"
   },
   "primary_development_handoff": {
     "mode": "ChatGPT-primary; Dot-monitor-only",
     "no_dot_shared_writes_or_deploys": true,
-    "verified_base": "ab540a5c3806235038ed99229744fed8ddd394c2",
+    "verified_base": "84bf81b69a0daf3aa167eb25ada9860e6701a3c4",
     "stable_v5": "d8d753e5c9a615ebdd1df3edfd8f903d2343b305",
     "staging_url": "https://91.226.221.62/",
     "local_v5_parity": {
@@ -273,7 +290,8 @@
         50530603392,
         50530603464
       ],
-      "deployed": false
+      "deployed": true,
+      "shared_release_sha": "84bf81b69a0daf3aa167eb25ada9860e6701a3c4"
     },
     "counters": {
       "historical_percent": 84.1,
@@ -291,7 +309,7 @@
     "branch": "hani-v5-native-hosted-pilot-20261219",
     "commit": "f48075c867f94c3dfe038ad09d2b08d7d7ed51ab",
     "scope": "Original V5 engine and interface packaged under owner-only synthetic HTTPS path, ten-second clean-baseline sync and real PostgreSQL snapshots, explicit owner permission, no V5 main modifications",
-    "status": "merged into exact shared CI release candidate; underlying deployed version remains ab540a5 until actual verification",
+    "status": "staging-deployed-externally-verified",
     "prior_browser_runs": [
       50530542828,
       50530789169,
@@ -308,6 +326,22 @@
       50531474044,
       50531474029
     ],
-    "next": "Exact shared CI full, rehearsal, native, owner, account, notification and affected gates then controlled deployment if green; keep code branch fixed during verified publish."
+    "next": "Prioritize Dot native absence handoff 1b4672eba657fec9765dea684534bf080633c63a with conflict guards; then individual V5 form/record central parity, signature/archiving links, evidence-backed upload task ledger, remaining Excel P0/P1 requirements; physical iPhone/iPad acceptance pending. Keep stable V5 main untouched.",
+    "shared_release_sha": "84bf81b69a0daf3aa167eb25ada9860e6701a3c4",
+    "exact_runs": {
+      "full": 50531706228,
+      "rehearsal": 50531706212,
+      "native": 50531706327,
+      "owner": 50531706447,
+      "permission": 50531706205,
+      "calendar": 50531706325,
+      "expanded": 50531706289,
+      "absence": 50531706448,
+      "account": 50531706231,
+      "notification": 50531706291,
+      "hodoor": 50531706352
+    },
+    "deployment": 50532283091,
+    "external": 50532469068
   }
 }

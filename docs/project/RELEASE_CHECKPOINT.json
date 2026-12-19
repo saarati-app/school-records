@@ -1,33 +1,38 @@
 {
-  "intent": "synthetic-native-v5-candidate-awaiting-exact-ci",
-  "candidate_application_sha": "f48075c867f94c3dfe038ad09d2b08d7d7ed51ab",
-  "previously_verified_staging_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d",
+  "intent": "synthetic-native-v5-live-verified",
+  "candidate_application_sha": "84bf81b69a0daf3aa167eb25ada9860e6701a3c4",
+  "previously_verified_staging_sha": "ab540a5c3806235038ed99229744fed8ddd394c2",
   "application_flow_evidence": [
-    50527363714,
-    50527363777,
-    50527363768,
-    50527363713,
-    50527363708,
-    50527363712,
-    50527363692
+    50531706228,
+    50531706212,
+    50531706327,
+    50531706447,
+    50531706205,
+    50531706325,
+    50531706289,
+    50531706448,
+    50531706231,
+    50531706291,
+    50531706352
   ],
   "observed_failed_deployment": 50483441372,
-  "scope": "Synthetic staging: V5 Hijri calendar for start/end dates in the existing central staff ledger; timetable scope and overlap safety. Original V5 and hosted legacy snapshot restrictions unchanged.",
+  "scope": "Native original V5 owner-only synthetic HTTPS interface, centralized PostgreSQL snapshot sync at 10 seconds once baseline confirmed, conflict/draft guard, real owner counters, password self-change, central notification refresh; no real-school acceptance, no official release",
   "shared_ref_lease": {
     "owner": "ChatGPT",
     "purpose": "Exact native V5 synthetic staging release and validation; do not change shared head",
-    "status": "active",
+    "status": "closed",
     "started_at_utc": "2026-12-19T19:46:31.853Z",
     "expires_at_utc": "2026-12-19T20:16:31.853Z",
-    "instruction": "Do not modify shared head or deploy unrelated work; exact full/rehearsal gates plus owner/native verification; release or explicitly roll back only."
+    "instruction": "Do not modify shared head or deploy unrelated work; exact full/rehearsal gates plus owner/native verification; release or explicitly roll back only.",
+    "closed_at_utc": "2026-12-19T19:54:43Z"
   },
-  "note": "Exact backup/restore and independent HTTPS verified. No official production release, legacy snapshot access, real school data, physical Apple acceptance, or changes to counters.",
-  "exact_live_release": "ab540a5c3806235038ed99229744fed8ddd394c2",
-  "deployment_run": 50527942177,
-  "external_verification_run": 50528111639,
+  "note": "Actual staging additive migration, backup restoration, database restart persistence, denied anonymous native and owner paths, public certificate and HTTPS externally verified. All 11 exact workflows succeed, 54/54 full browser regression. Acceptance counters unchanged.",
+  "exact_live_release": "84bf81b69a0daf3aa167eb25ada9860e6701a3c4",
+  "deployment_run": 50532283091,
+  "external_verification_run": 50532469068,
   "candidate_scope": "V5 original native interface, account-bound PostgreSQL snapshot sync, live counters/password self-change; synthetic only; no official approval",
   "candidate_test_note": "Updated expanded browser fixture to enforce the new authenticated roster shape and intended-manager marker; runtime unchanged.",
-  "closed_at_utc": "2026-12-19T19:11:49Z",
+  "closed_at_utc": "2026-12-19T19:54:43Z",
   "pending_owner_candidate": "b39d62691631ab1aafa0d509ad2ac7a297ee8238",
   "pending_owner_ci": 50501750371,
   "pending_owner_rehearsal": 50501750346,
@@ -114,8 +119,29 @@
     "exact_sha": "ab540a5c3806235038ed99229744fed8ddd394c2"
   },
   "previous_verified_release": {
-    "sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d",
-    "deployment": 50508863777,
-    "external": 50509003942
+    "sha": "ab540a5c3806235038ed99229744fed8ddd394c2",
+    "deployment": 50527942177,
+    "external": 50528111639
+  },
+  "native_v5_live": {
+    "sha": "84bf81b69a0daf3aa167eb25ada9860e6701a3c4",
+    "scope": "Native original V5 owner-only synthetic HTTPS interface, centralized PostgreSQL snapshot sync at 10 seconds once baseline confirmed, conflict/draft guard, real owner counters, password self-change, central notification refresh; no real-school acceptance, no official release",
+    "runs": {
+      "full": 50531706228,
+      "rehearsal": 50531706212,
+      "native": 50531706327,
+      "owner": 50531706447,
+      "permission": 50531706205,
+      "calendar": 50531706325,
+      "expanded": 50531706289,
+      "absence": 50531706448,
+      "account": 50531706231,
+      "notification": 50531706291,
+      "hodoor": 50531706352
+    },
+    "deployment": 50532283091,
+    "external": 50532469068,
+    "verified_at_utc": "2026-12-19T19:54:43Z",
+    "next": "Prioritize Dot native absence handoff 1b4672eba657fec9765dea684534bf080633c63a with conflict guards; then individual V5 form/record central parity, signature/archiving links, evidence-backed upload task ledger, remaining Excel P0/P1 requirements; physical iPhone/iPad acceptance pending. Keep stable V5 main untouched."
   }
 }

@@ -1,0 +1,59 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {Pool}=require('pg'),{webkit}=require('playwright'),ExcelJS=require('exceljs');
+const {serve,sessions}=require('../../server-development/sequential-http.cjs');
+const {openEvidence}=require('./staff-evidence-store.cjs'),{openHttp}=require('./staff-evidence-http.cjs');
+const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=','base64');
+test('iPad WebKit downloads a manager-only XLSX of confirmed absence days without writes',async()=>{
+ const db=new URL(process.env.HANI_DRAFT_DB);
+ assert.ok(db.hostname==='127.0.0.1'&&db.pathname==='/hani_draft');
+ const pool=new Pool({connectionString:db.href}),manager='export-manager',teacher='export-teacher',other='export-other',school='export-school';
+ let server,browser;
+ try{
+  await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$4,'manager'),($2,$4,'teacher'),($3,'other-school','manager')",[manager,teacher,other,school]);
+  const evidence=openEvidence(pool);
+  async function add(input,review){
+   const ev=await evidence.create({id:manager},input,png);
+   if(review)await evidence.decide({id:manager},ev.id,{action:'review',revision:ev.revision,reviewedDigest:ev.fileDigest,confirmed:true,reason:'Synthetic fixture'});
+  }
+  await add({type:'manual',teacher,kind:'absence',from:'2026-12-13',to:'2026-12-18'},true);
+  await add({type:'fares',teacher,kind:'sick',externalState:'pending',from:'2026-12-14',to:'2026-12-14'},false);
+  await add({type:'calendar',kind:'suspension',scope:'staff',from:'2026-12-16',to:'2026-12-16'},true);
+  await add({type:'fares',teacher,kind:'sick',externalState:'approved',from:'2026-12-17',to:'2026-12-17'},true);
+  await pool.query("INSERT INTO hani_staff_ledger(school,event_key,teacher,kind,from_day,to_day,note,created_by) VALUES($1,'synthetic-export-already',$2,'absence','2026-12-15','2026-12-15','fixture',$3)",[school,teacher,manager]);
+  const assets={};for(const ext of ['html','js']){
+   const f='staff-reconciliation.'+ext;assets['/'+f]={type:ext==='html'?'text/html; charset=utf-8':'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(__dirname,f))};
+  }
+  const auth=sessions(pool);
+  server=serve({},auth,assets,{allowInsecureDevelopment:true,staffReconciliation:openHttp(pool),staffLedger:{directory:async()=>[{id:teacher,role:'teacher'}]}});
+  await new Promise((y,n)=>{server.once('error',n);server.listen(0,'127.0.0.1',y)});
+  const url='http://127.0.0.1:'+server.address().port,api=url+'/api/signing/staff-reconciliation/absence-report.xlsx?from=2026-12-13&to=2026-12-19';
+  browser=await webkit.launch();const ctx=await browser.newContext({viewport:{width:820,height:1180},hasTouch:true,acceptDownloads:true});
+  const token=await auth.issue(manager);
+  await ctx.addCookies([{name:'hani_session',value:token,url,httpOnly:true,sameSite:'Strict'}]);
+  const page=await ctx.newPage();await page.goto(url+'/staff-reconciliation.html');
+  await page.locator('#status').filter({hasText:'تم عرض التقرير'}).waitFor();
+  await page.locator('#reportCalendar').selectOption('gregorian');
+  await page.locator('#reportFrom').fill('2026-12-13');await page.locator('#reportTo').fill('2026-12-19');
+  const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'تنزيل الغياب المؤكد فقط (Excel)'}).click()]);
+  assert.equal(download.suggestedFilename(),'absence-only-2026-12-13-to-2026-12-19.xlsx');
+  const booked=new ExcelJS.Workbook();await booked.xlsx.readFile(await download.path());
+  const rows=booked.worksheets[0].getRows(2,2).map(r=>r.values.slice(1));
+  assert.deepEqual(rows.map(r=>r[2]),['2026-12-13','2026-12-15']);
+  assert.ok(rows.every(r=>r[0]===teacher&&/^1448-/.test(r[3])));
+  assert.match(rows[0][4],/لم يُرحّل/);assert.match(rows[1][4],/موجود/);
+  assert.equal(booked.worksheets[0].rowCount,3);
+  for(const id of [teacher,other]){
+   const res=await fetch(api,{headers:{Authorization:'Bearer '+await auth.issue(id)}});
+   if(id===teacher)assert.equal(res.status,403);else{
+    assert.equal(res.status,200);const empty=new ExcelJS.Workbook();
+    await empty.xlsx.load(await res.arrayBuffer());assert.equal(empty.worksheets[0].rowCount,1);
+   }
+  }
+  assert.equal((await fetch(api)).status,401);
+  assert.equal(Number((await pool.query("SELECT count(*) FROM hani_staff_ledger WHERE school=$1",[school])).rows[0].count),1);
+  assert.equal(Number((await pool.query("SELECT count(*) FROM hani_sign_records WHERE school=$1",[school])).rows[0].count),0);
+  await auth.revoke(token);assert.equal((await ctx.request.get(api)).status(),401);
+  console.log('HANI_REVIEWED_ABSENCE_XLSX_WEBKIT_OK');
+ }finally{if(browser)await browser.close();if(server)await new Promise(y=>server.close(y));await pool.end()}
+});

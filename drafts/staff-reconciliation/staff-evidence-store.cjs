@@ -7,7 +7,7 @@ const dateFields=day=>{const p=Object.fromEntries(formatter.formatToParts(new Da
 const fields='id,source_type AS type,teacher,from_day::text AS "from",to_day::text AS "to",details,file_digest AS "fileDigest",media_type AS "mediaType",state,revision,created_by AS "createdBy",reviewed_by AS "reviewedBy"';
 function proposalFingerprint(item){return createHash('sha256').update(JSON.stringify([item.teacher,item.day,item.status,item.state,item.decisions,item.sources])).digest('hex')}
 function openEvidence(pool,{enableTransfer=false}={}){
- const canonical=require('../../server-development/staff-ledger.cjs').open(pool);
+ const canonical=require('../../server-development/staff-ledger.cjs').open(pool,{reviewedCalendar:enableTransfer});
  const lock=(c,a)=>c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[a.school]);
  async function tx(session,fn,write=false){
   if(!session||typeof session.id!=='string')fail(401,'Unauthorized');

@@ -13,7 +13,8 @@ test('owner-only WebKit dashboard at iPad/iPhone viewport uses real HTTP boundar
   const response=v=>new Response(JSON.stringify(v));
   if(url.includes('/git/ref/heads/'))return response({object:{sha:url.endsWith('hani-v5-6-development')?A:C}});
   if(url.endsWith('/WORK_STATUS.json'))return response(work);
-  if(url.endsWith('/PROGRESS.json'))return response(progress);
+  if(url.includes('/PROGRESS.json'))return response(progress);
+  if(url.includes('/actions/runs?'))return response({total_count:1,workflow_runs:[{id:42,status:'in_progress',created_at:T}]});
   if(url.endsWith('/RELEASE_CHECKPOINT.json'))return response({});
   if(url.includes('/actions/runs/')){const id=Number(url.split('/').pop());return response({id,head_sha:id===14?C:B,status:'completed',conclusion:'success',updated_at:T})}
   if(url.includes('/commits?'))return response([{sha:A,commit:{committer:{date:T}}}]);
@@ -39,10 +40,10 @@ test('owner-only WebKit dashboard at iPad/iPhone viewport uses real HTTP boundar
     const page=await context.newPage();
     await page.goto(base+'/hani-portal.html');
     const ownerLink=page.locator('a[href="/api/signing/owner-project.html"]');
-    await ownerLink.waitFor({state:'visible'});await ownerLink.click();
+    await ownerLink.waitFor({state:'visible'});assert.equal(await ownerLink.locator('..').getAttribute('id'),'ownerQuickLink');await ownerLink.click();
     await page.waitForFunction(()=>document.querySelector('#dashboard')?.hidden===false);
     const content=await page.locator('#dashboard').textContent();
-    assert.match(content,/ChatGPT وDot/);assert.match(content,/جاهز حسب الفحص الحالي/);assert.match(content,/حالة تشغيل الجهة نفسها: غير مؤكدة/);
+    assert.match(content,/عدادات الإنجاز والقبول/);assert.match(content,/نشاط GitHub الفعلي اليوم/);assert.equal(await page.locator('.details-panel').getAttribute('open'),null);assert.match(content,/ChatGPT وDot/);assert.match(content,/جاهز حسب الفحص الحالي/);assert.match(content,/حالة تشغيل الجهة نفسها: غير مؤكدة/);
     assert.match(content,/اكتمال البرمجة/);assert.match(content,/غير موثق/);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     await context.setOffline(true);await page.waitForFunction(()=>document.querySelector('#dashboard')?.hidden===true);
@@ -59,3 +60,4 @@ test('owner-only WebKit dashboard at iPad/iPhone viewport uses real HTTP boundar
   }finally{await other.close()}
  }finally{await browser?.close();await new Promise(r=>srv.close(r))}
 });
+

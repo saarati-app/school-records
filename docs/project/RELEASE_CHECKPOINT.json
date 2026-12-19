@@ -16,11 +16,10 @@
   "scope": "Exclusive project owner dashboard and school permissions; owner reports initial activation completed and actual iPad portal login visible. Dashboard visual and iPhone acceptance pending (synthetic staging only).",
   "shared_ref_lease": {
     "owner": "ChatGPT",
-    "purpose": "Owner private enrollment and safe first-login password change; independent tested candidate; no deployment until verified",
-    "status": "released",
-    "expires_at_utc": "2026-12-19T15:30:00Z",
-    "instruction": "Dot may resume integration on current shared ref. Retain actual deployed SHA, owner private config, backup and counter rules.",
-    "released_at_utc": "2026-12-19T15:14:48.222Z"
+    "purpose": "Compact owner dashboard verified release, protect integration",
+    "status": "active",
+    "expires_at_utc": "2026-12-19T15:53:32.074Z",
+    "instruction": "Keep parallel work on independent refs; do not deploy until shared CI passes"
   },
   "note": "Actual Mrfqy private backup/restore, grant singleton, temporary login 428 no cookie, five other authenticated roles denied and unauthenticated denied. Live GitHub principal 6/25; one source warning observed. User self-change pending. No V5 or counter changes.",
   "exact_live_release": "97ff34372a2fd121c391f143089bc686666a79af",
@@ -77,7 +76,8 @@
   "pending_owner_compact": {
     "commit": "2c25bf0f45cd0c1707cffa8d6a6f70b3d5c1839c",
     "branch": "hani-v6-owner-compact-20261219",
-    "state": "awaiting CI; not deployed",
-    "local_tests_passed": 7
+    "state": "branch CI passed; exact shared integrated checks pending",
+    "local_tests_passed": 7,
+    "ci_run": 50504842791
   }
 }

@@ -69,6 +69,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 #links a[href*="account"]::before,#links a[href*="archive"]::before{background:linear-gradient(145deg,#78948d,#42665c);border-color:#42665c}
 details{margin:0 0 23px;border:1px solid #dbe7e0;background:#f7faf8;border-radius:12px;padding:10px 15px;color:#25594b}
 summary{cursor:pointer;font-size:14px;font-weight:650}
+#ownerQuickLink a{display:flex;align-items:center;justify-content:center;min-height:48px;margin:0 0 16px;border-radius:12px;background:#e2f3e9;color:#155b46;border:1px solid #a9d6c1;font-weight:750;font-size:19px;text-align:center;padding:12px;text-decoration:none}#ownerQuickLink[hidden]{display:none!important}
 #favoriteControls{padding:14px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px}
 #favoriteControls label{display:flex;align-items:center;gap:9px;font-weight:500;font-size:14px;margin:0}
 #favoriteControls input{margin:0;width:21px;height:21px;min-height:0;accent-color:var(--green)}
@@ -124,6 +125,7 @@ summary{cursor:pointer;font-size:14px;font-weight:650}
 </section>
 <section id="home" hidden>
   <div class="home-header"><div><h2 id="welcome"></h2><p>بوابة مدرسة الحني الابتدائية</p></div><button id="logout">تسجيل الخروج</button></div>
+  <div id="ownerQuickLink" hidden></div>
   <details><summary>تخصيص المفضلة على هذا الجهاز</summary><div id="favoriteControls"></div></details>
   <h3 class="module-heading">السجلات والخدمات</h3>
   <div id="links"></div>
@@ -141,3 +143,4 @@ summary{cursor:pointer;font-size:14px;font-weight:650}
 <script src="/hani-qr.js"></script><script src="/hani-visual-status.js"></script><script src="/hani-portal.js"></script>
 </body>
 </html>
+

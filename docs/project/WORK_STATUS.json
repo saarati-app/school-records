@@ -190,8 +190,9 @@
     "commit": "2c25bf0f45cd0c1707cffa8d6a6f70b3d5c1839c",
     "local_node_tests": 7,
     "failed": 0,
-    "status": "candidate CI pending",
+    "status": "branch CI passed; integrated tests pending",
     "scope": "Counter-first dashboard, real minute progress read, recent GitHub activity refreshed every three minutes, private top portal shortcut; keep detailed evidence collapsed; no changes to approved counters or V5.",
-    "updated_at_utc": "2026-12-19T15:27:19.114Z"
+    "updated_at_utc": "2026-12-19T15:28:32.074Z",
+    "ci_run": 50504842791
   }
 }

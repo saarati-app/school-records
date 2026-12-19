@@ -34,15 +34,40 @@ function runCard(key,entry,stale=false){
 function render(result){
  root.replaceChildren();root.hidden=false;
  const snap=result.snapshot,server=result.server||{},state=states[result.sourceStatus]||states.unavailable;
- append(root,section('حالة البيئة ومصدر البيانات',[
+ const live=result.live||{},current=live.progress||{},activity=live.activity||{};
+ const freshest=current.counters||snap?.counters;
+ const strip=node('div',undefined,'compact-strip');
+ append(strip,chip(server.status==='ready'?'الخادم جاهز':'جاهزية الخادم غير مؤكدة',server.status==='ready'?'ok':'warn'),chip(current.status==='fresh'?'العدادات محدثة':current.status==='stale'||freshest?'آخر عدادات محفوظة':'العدادات غير متاحة',current.status==='fresh'?'ok':'warn'),node('span','الإصدار '+short(server.release)),node('span','آخر قراءة العدادات: '+date(current.checkedAt||snap?.source?.githubCheckedAt),'muted'));
+ append(root,strip);
+ const compactCard=(key,c)=>card(counterLabels[key]||key,node('div',n(c?.done)+' / '+n(c?.total),'metric'),bar(c?.percent),node('p','المتبقي: '+n(c?.remaining),'sub'));
+ if(freshest)append(root,section('عدادات الإنجاز والقبول',[
+ metric('المؤشر العام التاريخي',percent(current.historicalGeneralPct??snap?.historicalGeneralPct),'مؤشر تاريخي؛ لا يُعاد احتسابه'),...Object.entries(freshest).map(([k,c])=>compactCard(k,c))
+ ]));
+ const counts=activity.counts||{};
+ append(root,section('نشاط GitHub الفعلي اليوم',[
+ metric('تشغيلات GitHub اليوم',n(activity.total),'من بداية يوم الرياض'),
+ metric('نسخ مختلفة خضعت للتشغيل',n(activity.distinctCommits),'من أحدث التشغيلات المقروءة'),
+ metric('تشغيلات ناجحة',n(counts.success),'من أحدث التشغيلات المقروءة'),
+ metric('فاشلة',n(counts.failure),'من أحدث التشغيلات المقروءة'),
+ metric('قيد التنفيذ / الانتظار',n(counts.active),'من أحدث التشغيلات المقروءة')
+ ]));
+ append(root,node('p',(activity.status==='fresh'?'آخر قراءة النشاط: ': 'آخر نشاط محفوظ / غير متاح: ')+date(activity.checkedAt)+(Number.isFinite(activity.sampleSize)?' · آخر '+n(activity.sampleSize)+' تشغيلًا':'')+' · لا تعني التشغيلات اكتمال متطلب.','sub'));
+ const verifiedTests=Object.entries(snap?.tests||{}).filter(([,t])=>t?.verified===true&&Number.isFinite(t.passed)&&Number.isFinite(t.total));
+ if(verifiedTests.length)append(root,section('أعداد الاختبارات المثبتة',verifiedTests.map(([key,t])=>metric(testLabels[key]||key,n(t.passed)+' / '+n(t.total),'آخر نتيجة موثقة · '+short(t.expectedCommit)))));
+ if(current.status!=='fresh'||activity.status!=='fresh')append(root,notice('قد تتأخر المصادر أو تتعذر؛ لا تزيد العدادات دون تغيّر الدليل الحقيقي.'));
+ const details=node('details',undefined,'details-panel');details.append(node('summary','الأدلة والتفاصيل الفنية'));root.append(details);
+ // Build preserved technical evidence in a closed panel, not the main screen.
+ const rootContent=details;
+
+ append(rootContent,section('حالة البيئة ومصدر البيانات',[
  card('الخادم وقاعدة البيانات',chip(server.status==='ready'?'جاهز حسب الفحص الحالي':server.status==='not-ready'?'لم يجتز فحص الجاهزية':'غير مؤكد',server.status==='ready'?'ok':'warn'),row('آخر فحص',date(server.checkedAt)),row('الإصدار النشط',short(server.release)),server.release?node('p',server.release,'mono'):null,row('تاريخ النشر',date(server.deployedAt))),
  card('بيانات المتابعة',chip(state[0],state[1]),row('آخر قراءة من GitHub',date(snap?.source?.githubCheckedAt)),row('آخر تاريخ سجل',snap?.source?.recordDay||'غير موثق'),
   row('رأس الفرع',short(snap?.source?.head)),link(snap?.links?.workStatus,'سجل الحالة المشترك')),
  card('مطابقة الإصدار',chip(server.releaseMatch===true?'مطابق للسجل':server.releaseMatch===false?'اختلاف يحتاج مراجعة':'غير مؤكد',server.releaseMatch===true?'ok':'warn'),row('آخر نسخة مثبتة في السجل',short(server.recordedRelease)),row('آخر إثبات للنشر',date(snap?.documentedRelease?.at)))
  ]));
- if(result.sourceStatus!=='fresh')append(root,notice(state[0]+'. لا تمثل المعلومات غير المحدثة نشاطًا مباشرًا.'));
- if(server.releaseMatch===false)append(root,notice('الإصدار النشط مختلف عن سجل النشر؛ افحص أدلة النشر قبل أي دمج.'));
- if(!snap){append(root,node('p','لا توجد بيانات GitHub مؤكدة حاليًا. أعد المحاولة بعد قليل.','empty'));return}
+ if(result.sourceStatus!=='fresh')append(rootContent,notice(state[0]+'. لا تمثل المعلومات غير المحدثة نشاطًا مباشرًا.'));
+ if(server.releaseMatch===false)append(rootContent,notice('الإصدار النشط مختلف عن سجل النشر؛ افحص أدلة النشر قبل أي دمج.'));
+ if(!snap){append(rootContent,node('p','لا توجد بيانات GitHub مؤكدة حاليًا. أعد المحاولة بعد قليل.','empty'));return}
  const scopeCards=snap.scopes.map(s=>{
   const flag=s.state==='test-in-progress'?'اختبار موثق قيد التنفيذ':s.state==='recent-evidence'?'نشاط موثق حديث':s.state==='stale'?'آخر دليل قديم أو غير محدث':'لا دليل حديث';
   return card(s.agent,chip(flag,s.state==='recent-evidence'?'ok':s.state==='test-in-progress'?'info':'warn'),node('p',s.scope||'لا يوجد نطاق موثق','sub'),
@@ -50,24 +75,24 @@ function render(result){
   s.branchAdvanced===true?notice('رأس الفرع مختلف عن نقطة الاستئناف؛ راجع التغييرات (ليس بالضرورة تعارضًا).'):null,
   node('p','حالة تشغيل الجهة نفسها: غير مؤكدة.','sub'),link(s.url,'فتح الفرع'),link(s.test?.url,'دليل الاختبار'))
  });
- append(root,section('ChatGPT وDot — آخر نطاقات العمل المسجلة',scopeCards));
- append(root,notice(snap.overlap===null?'لم يتوفر دليل مقارنة الفروع؛ التعارض غير معلوم.':snap.overlap>0?'توجد '+n(snap.overlap)+' ملفات متداخلة في المقارنة. يلزم مراجعة الدمج؛ لا يعني ذلك تعارضًا مؤكدًا.':'لا تداخل ملفات ظاهر في المقارنة الحالية؛ لا يمثل ذلك ضمانًا للدمج.'));
- append(root,section('مؤشرات الإنجاز والقبول',[
+ append(rootContent,section('ChatGPT وDot — آخر نطاقات العمل المسجلة',scopeCards));
+ append(rootContent,notice(snap.overlap===null?'لم يتوفر دليل مقارنة الفروع؛ التعارض غير معلوم.':snap.overlap>0?'توجد '+n(snap.overlap)+' ملفات متداخلة في المقارنة. يلزم مراجعة الدمج؛ لا يعني ذلك تعارضًا مؤكدًا.':'لا تداخل ملفات ظاهر في المقارنة الحالية؛ لا يمثل ذلك ضمانًا للدمج.'));
+ append(rootContent,section('مؤشرات الإنجاز والقبول',[
  metric('المؤشر العام التاريخي',percent(snap.historicalGeneralPct),'نسبة تاريخية معتمدة؛ لا تعاد أوزانها دون أصل موثق.'),
  metric('اكتمال البرمجة',percent(snap.programmingCompletionPct),'لا يوجد مقام مستقل موثق للبرمجة؛ القبول الرئيسي ليس نسبة البرمجة.'),
  ...Object.entries(snap.counters).map(([k,c])=>card(counterLabels[k]||k,node('div',n(c.done)+' / '+n(c.total),'metric'),bar(c.percent),row('نسبة القبول',percent(c.percent)),row('المتبقي',n(c.remaining))))
  ]));
- append(root,section('الاختبارات الفعلية',Object.entries(snap.tests).filter(([,v])=>v!==null).map(([k,v])=>runCard(k,v,result.sourceStatus!=='fresh'))));
+ append(rootContent,section('الاختبارات الفعلية',Object.entries(snap.tests).filter(([,v])=>v!==null).map(([k,v])=>runCard(k,v,result.sourceStatus!=='fresh'))));
  const er=snap.errors,incident=er.documentedIncident;
- append(root,section('الأخطاء والتصحيحات',[
+ append(rootContent,section('الأخطاء والتصحيحات',[
  card('التصحيحات التاريخية',row('المصحح',n(er.historicalCorrections?.done)),row('الإجمالي',n(er.historicalCorrections?.total)),row('المتبقي في هذا العداد',n(er.historicalCorrections?.remaining))),
  card('الفشل الموثق وإعادة اختباره',incident?row('عدد الفشل السابق',n(incident.failed)):row('سجل الفشل','غير موثق'),incident?chip(incident.resolution==='retest-passed'?'نجحت إعادة الاختبار':'غير مغلق بالدليل',incident.resolution==='retest-passed'?'ok':'warn'):null,
  incident?row('نجاح إعادة الاختبار',n(incident.retestPassed)):null,incident?link('https://github.com/saarati-app/school-records/actions/runs/'+incident.originalRun,'دليل الفشل'):null,incident?.retest?link('https://github.com/saarati-app/school-records/actions/runs/'+incident.retest,'دليل إعادة الاختبار'):null),
  metric('الأخطاء المفتوحة الإجمالية',n(er.openCount),'لا يوجد عداد مستقل موثق لجميع الأخطاء المفتوحة؛ لا يعرض صفرًا.')
  ]));
- append(root,node('h2','تسليم واستلام العمل'),card('نقاط التسليم والاستئناف الموثقة',...(snap.handoverLog?.length?snap.handoverLog.map(h=>append(node('div',undefined,'history'),row(h.agent,h.kind==='staging-deployed'?'نشر تجريبي':h.kind==='handover'?'تسليم موثق':'نقطة حفظ'),row('الفرع',h.branch),node('p',date(h.at),'sub'),link('https://github.com/saarati-app/school-records/commit/'+h.commit,short(h.commit)))):[node('p','لا توجد إدخالات تسليم منظمة في المصدر؛ راجع سجل التغييرات.','sub')])),card('آخر تحديثات ملف WORK_STATUS.json',node('p','سجل تغييرات المرجع المشترك، وليس إثباتًا لحضور الوكيل المباشر.','sub'),append(node('div',undefined,'history'),...snap.handovers.map(h=>append(node('div'),link(h.url,short(h.commit)),node('p',date(h.at),'sub')))),link(snap.links.handover,'تعليمات التسليم والاستلام')));
- append(root,node('h2','المراجع والإصدارات'),card('روابط المشروع',append(node('div',undefined,'links'),link(snap.links.repository,'المستودع'),link(snap.links.master,'المرجع الرئيسي'),link(snap.links.workStatus,'حالة العمل'),link(snap.links.progress,'العدادات'),link(snap.links.tests,'سجل الاختبارات'),snap.documentedRelease.sha?link('https://github.com/saarati-app/school-records/commit/'+snap.documentedRelease.sha,'الإصدار المنشور'):null)));
- if(snap.source.warnings.length)append(root,notice('تعذر جلب '+n(snap.source.warnings.length)+' مصدرًا فرعيًا؛ تظهر القيم غير المتاحة دون تخمين.'));
+ append(rootContent,node('h2','تسليم واستلام العمل'),card('نقاط التسليم والاستئناف الموثقة',...(snap.handoverLog?.length?snap.handoverLog.map(h=>append(node('div',undefined,'history'),row(h.agent,h.kind==='staging-deployed'?'نشر تجريبي':h.kind==='handover'?'تسليم موثق':'نقطة حفظ'),row('الفرع',h.branch),node('p',date(h.at),'sub'),link('https://github.com/saarati-app/school-records/commit/'+h.commit,short(h.commit)))):[node('p','لا توجد إدخالات تسليم منظمة في المصدر؛ راجع سجل التغييرات.','sub')])),card('آخر تحديثات ملف WORK_STATUS.json',node('p','سجل تغييرات المرجع المشترك، وليس إثباتًا لحضور الوكيل المباشر.','sub'),append(node('div',undefined,'history'),...snap.handovers.map(h=>append(node('div'),link(h.url,short(h.commit)),node('p',date(h.at),'sub')))),link(snap.links.handover,'تعليمات التسليم والاستلام')));
+ append(rootContent,node('h2','المراجع والإصدارات'),card('روابط المشروع',append(node('div',undefined,'links'),link(snap.links.repository,'المستودع'),link(snap.links.master,'المرجع الرئيسي'),link(snap.links.workStatus,'حالة العمل'),link(snap.links.progress,'العدادات'),link(snap.links.tests,'سجل الاختبارات'),snap.documentedRelease.sha?link('https://github.com/saarati-app/school-records/commit/'+snap.documentedRelease.sha,'الإصدار المنشور'):null)));
+ if(snap.source.warnings.length)append(rootContent,notice('تعذر جلب '+n(snap.source.warnings.length)+' مصدرًا فرعيًا؛ تظهر القيم غير المتاحة دون تخمين.'));
 }
 let generation=0,active=true,pending=null;
 function clear(message){generation++;pending?.abort();pending=null;root.replaceChildren();root.hidden=true;root.setAttribute('aria-busy','false');$('refresh').disabled=false;status.textContent=message}
@@ -81,7 +106,7 @@ async function load(){
   if(g!==generation||!active||document.hidden)return;
   if(!response.ok)throw Error(response.status===401||response.status===403?'access':'network');
   const result=await response.json();if(g!==generation||!active||document.hidden)return;
-  render(result);status.textContent='آخر تحديث للوحة: '+date(result.checkedAt);
+  render(result);status.textContent='تحديث تلقائي كل دقيقة · آخر فحص: '+date(result.checkedAt);
  }catch(e){if(g===generation)clear(e.message==='access'?'انتهت الجلسة أو الحساب غير مخول لهذه اللوحة.':'تعذر التحقق من بيانات المتابعة.')}
  finally{clearTimeout(timer);if(g===generation){pending=null;$('refresh').disabled=false;root.setAttribute('aria-busy','false')}}
 }
@@ -94,3 +119,4 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)clear('تم
 setInterval(load,60000);
 load();
 })();
+

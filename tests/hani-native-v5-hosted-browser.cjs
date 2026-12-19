@@ -34,6 +34,6 @@ test('two actual WebKit browser contexts save and restore V5 snapshot through is
   assert.equal(await phone.getByRole('button',{name:'حفظ نسخة تجريبية مركزية'}).isDisabled(),true);
   phone.on('dialog',dialog=>dialog.accept());await phone.getByRole('button',{name:'استعادة النسخة المركزية محليًا'}).click();
   await phone.waitForFunction(()=>window.schoolStorage492?.readInitial()?.staff?.some(s=>s.id==='synthetic-sync-marker')===true);
-  const history=await pool.query("SELECT count(*)::int AS n FROM hani_legacy_stage_history WHERE school='synthetic'");assert.equal(history.rows[0].n,1);
+  await phone.getByRole('button',{name:'إيقاف الحفظ التلقائي التجريبي'}).waitFor();await tablet.evaluate(async()=>{const s=window.schoolStorage492,d=s.readInitial();d.staff.push({...d.staff[0],id:'synthetic-sync-second',name:'تحديث مزامنة اصطناعي'});await s.write(d)});await tablet.evaluate(()=>window.dispatchEvent(new Event('online')));await tablet.getByText('تم حفظ النسخة التجريبية المركزية — إصدار 2').waitFor();await phone.waitForFunction(()=>window.schoolStorage492?.readInitial()?.staff?.some(s=>s.id==='synthetic-sync-second')===true,{},{timeout:30000});const history=await pool.query("SELECT count(*)::int AS n FROM hani_legacy_stage_history WHERE school='synthetic'");assert.equal(history.rows[0].n,2);
  }finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
 });

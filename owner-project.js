@@ -2,7 +2,7 @@
 (()=>{
 const $=id=>document.getElementById(id),root=$('dashboard'),status=$('state');
 const counterLabels={principal:'البنود الرئيسية المقبولة',corrections:'التصحيحات التاريخية',infrastructure:'البنية التحتية',prior_deployment:'النشر السابق',new_requests:'الطلبات الجديدة',physical_device_acceptance:'قبول الأجهزة الفعلية',student_historical:'مسار الطلاب التاريخي',base_paths_historical:'المسارات الأساسية التاريخية'};
-const testLabels={publishedRegression:'الانحدار الشامل للنسخة المنشورة',stagingRehearsal:'بروفة النشر',expandedUi:'فحص الواجهات الموسع',deployment:'النشر التجريبي',external:'التحقق الخارجي',chatgpt:'حزمة ChatGPT',ownerDashboard:'اختبارات لوحة المالك',previousRegression:'إعادة اختبار الانحدار السابق'};
+const testLabels={publishedRegression:'الانحدار الشامل للنسخة المنشورة',postgresWebkit:'WebKit وقاعدة PostgreSQL',publishedNotification:'الإشعارات في الإصدار المنشور',stagingRehearsal:'بروفة النشر',expandedUi:'فحص الواجهات الموسع',deployment:'النشر التجريبي',external:'التحقق الخارجي',chatgpt:'حزمة ChatGPT',ownerDashboard:'اختبارات لوحة المالك',previousRegression:'إعادة اختبار الانحدار السابق'};
 const verdict={success:'ناجح',failure:'فاشل',cancelled:'ملغى',skipped:'متجاوز',timed_out:'تجاوز المهلة',action_required:'يتطلب إجراء',neutral:'محايد',stale:'قديم'};
 const states={fresh:['بيانات GitHub حديثة','ok'],partial:['بيانات GitHub جزئية','warn'],stale:['بيانات GitHub قديمة؛ لا تعتمد كحالة حالية','warn'],unavailable:['تعذر الوصول إلى GitHub؛ لا توجد بيانات مؤكدة','bad']};
 const date=v=>v&&Number.isFinite(Date.parse(v))?new Intl.DateTimeFormat('ar-SA-u-ca-gregory',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Riyadh'}).format(new Date(v))+' بتوقيت الرياض':'غير موثق';

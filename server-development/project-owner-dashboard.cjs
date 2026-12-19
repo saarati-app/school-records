@@ -50,7 +50,7 @@ async function collect(fetcher,now){
  if(!work||work.shared_branch!==SHARED||!progress?.counters)throw Error('Invalid project record');
  const release=work.verified_release||{},chat=work.parallel_chatgpt_checkpoint||{},dashboard=work.owner_dashboard_checkpoint||{};
  const dc=work.documentation_ci||{},ret=dc.newer_dot_regression_result||{};
- const testIds=[release.full,release.rehearsal,release.expanded_ui,release.deployment,release.external,chat.test_run,dashboard.test_run,dc.run,ret.run].map(runId).filter(Boolean);
+ const testIds=[release.full,release.rehearsal,release.expanded_ui,release.webkit_pg,release.notification,release.deployment,release.external,chat.test_run,dashboard.test_run,dc.run,ret.run].map(runId).filter(Boolean);
  const unique=[...new Set(testIds)];
  const runResults=await Promise.all(unique.map(id=>optional(API+'/actions/runs/'+id,'run-unavailable:'+id)));
  const runs=Object.fromEntries(unique.map((id,i)=>[id,sourceRun(runResults[i],id)]));
@@ -80,10 +80,14 @@ async function collect(fetcher,now){
    branchAdvanced:advanced,test,url:s.branch?fixedUrl('tree/'+s.branch.split('/').map(encodeURIComponent).join('/')):null};
  }));
  // Compare tracked changes only when both refs are known; overlap is a review flag, not a merge-conflict claim.
- let overlap=null;
- const chatBranch=details.find(s=>s.agent==='ChatGPT'&&s.branch&&s.branch!==SHARED);
+ let overlap=null,overlapBranch=null;
+ const chatBranch=details.slice().reverse().find(s=>s.agent==='ChatGPT'&&s.branch&&s.branch!==SHARED);
  if(chatBranch&&chatBranch.branchHead){
+  overlapBranch=chatBranch.branch;
   const [left,right]=await Promise.all([optional(API+'/compare/'+chatBranch.branchHead+'...'+head,'comparison-unavailable:shared'),optional(API+'/compare/'+head+'...'+chatBranch.branchHead,'comparison-unavailable:chatgpt')]);
+  if(['ahead','identical'].includes(left?.status)&&left.behind_by===0)chatBranch.integrationStatus='merged-in-shared';
+  else if(left?.status==='diverged')chatBranch.integrationStatus='diverged';
+  else if(left?.status==='behind')chatBranch.integrationStatus='pending-integration';
   if(Array.isArray(left?.files)&&Array.isArray(right?.files)&&left.files.length<300&&right.files.length<300){
    const paths=new Set(left.files.map(f=>f.filename));overlap=right.files.filter(f=>paths.has(f.filename)).length;
   }
@@ -96,6 +100,8 @@ async function collect(fetcher,now){
  }:null,openCount:null};
  const tests={
   publishedRegression:documentedTest({passed:release.regression_passed,failed:release.regression_failed,run:release.full,expectedCommit:release.sha},runs[release.full]),
+  postgresWebkit:documentedTest({passed:release.webkit_pg_passed,failed:release.webkit_pg_failed,run:release.webkit_pg,expectedCommit:release.sha},runs[release.webkit_pg]),
+  publishedNotification:documentedTest({passed:release.notification_passed,failed:release.notification_failed,run:release.notification,expectedCommit:release.sha},runs[release.notification]),
   stagingRehearsal:runs[release.rehearsal]||null,
   expandedUi:runs[release.expanded_ui]||null,
   deployment:runs[release.deployment]||null,
@@ -104,7 +110,7 @@ async function collect(fetcher,now){
   ownerDashboard:dashboard.commit?documentedTest({passed:num(dashboard.passed),failed:dashboard.failed,run:dashboard.test_run,expectedCommit:dashboard.commit},runs[dashboard.test_run]):null,
   previousRegression:documentedTest({passed:ret.passed,failed:ret.failed,run:ret.run,expectedCommit:ret.commit},runs[ret.run])
  };
- return {source:{repository:REPO,branch:SHARED,head,recordDay:day(work.last_verified),progressDay:day(progress.as_of),githubCheckedAt:new Date(now).toISOString(),warnings},scopes:details,overlap,
+ return {source:{repository:REPO,branch:SHARED,head,recordDay:day(work.last_verified),progressDay:day(progress.as_of),githubCheckedAt:new Date(now).toISOString(),warnings},scopes:details,overlap,overlapBranch,
   counters,historicalGeneralPct:historical,programmingCompletionPct:null,tests,errors,handovers:history,handoverLog,
   documentedRelease:{sha:sha(release.sha)||sha(work.staging_deployed_sha),at:iso(release.verified_at_utc),scope:'synthetic staging only'},
   links:{repository:fixedUrl(''),master:fixedUrl('blob/'+head+'/docs/project/PROJECT_MASTER.md'),workStatus:fixedUrl('blob/'+head+'/docs/project/WORK_STATUS.json'),progress:fixedUrl('blob/'+head+'/docs/project/PROGRESS.json'),tests:fixedUrl('blob/'+head+'/docs/project/TEST_RESULTS.md'),handover:fixedUrl('blob/'+head+'/docs/project/HANDOVER.md')}};
@@ -113,7 +119,7 @@ function open({pool,env={},readiness,fetcher=globalThis.fetch,clock=Date.now}){
  const account=env.HANI_PROJECT_OWNER_ACCOUNT,school=env.HANI_PROJECT_OWNER_SCHOOL;
  const configured=typeof account==='string'&&ID.test(account)&&typeof school==='string'&&ID.test(school);
  let cache=null,pending=null,lastAttempt=null,sourceError=false;
- async function allowed(actor){if(!configured||!actor||actor.id!==account)return false;const q=await pool.query("SELECT 1 FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role='manager' AND active=true",[account,school]);return q.rowCount===1}
+ async function allowed(actor){if(!configured||!actor||actor.id!==account)return false;try{const q=await pool.query("SELECT 1 FROM hani_sign_accounts a JOIN hani_project_owner_grant g ON g.account=a.id AND g.school=a.school WHERE a.id=$1 AND a.school=$2 AND a.role='manager' AND a.active=true AND g.enabled=true AND g.singleton=true",[account,school]);return q.rowCount===1}catch(e){if(e.code==='42P01')return false;throw e}}
  async function data(actor){
   if(!await allowed(actor))throw fail(403,'Forbidden');
   const now=clock();

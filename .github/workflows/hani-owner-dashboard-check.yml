@@ -8,6 +8,16 @@ jobs:
   owner-dashboard:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: owner_test
+          POSTGRES_PASSWORD: isolated_test_only
+          POSTGRES_DB: owner_test
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U owner_test" --health-interval 3s --health-timeout 3s --health-retries 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,6 +28,16 @@ jobs:
           node --check server-development/start.cjs
           node --check owner-project.js
           node --test tests/hani-project-owner-dashboard.test.cjs tests/hani-notification-delivery.test.cjs tests/hani-notification-lifecycle.test.cjs tests/hani-portal-notification-summary.test.cjs tests/hani-module-navigation.test.cjs
+      - name: Independent owner grant in actual isolated PostgreSQL
+        env:
+          HANI_OWNER_TEST_DATABASE: postgresql://owner_test:isolated_test_only@localhost:5432/owner_test
+        run: |
+          mkdir -p "$RUNNER_TEMP/hani-owner-pg"
+          cd "$RUNNER_TEMP/hani-owner-pg"
+          npm init -y
+          npm install --save-exact pg@8.16.3
+          cd "$GITHUB_WORKSPACE"
+          NODE_PATH="$RUNNER_TEMP/hani-owner-pg/node_modules" node --test tests/hani-project-owner-postgres.cjs
       - name: Read real public project evidence and external verification without secrets
         run: HANI_OWNER_LIVE_SOURCE=1 node --test tests/hani-project-owner-live.test.cjs
       - name: Install isolated WebKit and execute mobile UI tests

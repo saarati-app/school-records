@@ -59,7 +59,14 @@ test('WebKit: manager issues synthetic student and staff drafts; approved certif
   const approved=await store.read({id:manager},id);
   assert.equal(approved.slots[0].signedBy,manager);assert.equal(approved.approval.by,manager);
   await mgr.goto(url+'/hani-archive.html');
-  const link=mgr.locator('#rows a[href*="'+id+'"]');await link.waitFor();
+  await mgr.locator('#kind').selectOption('appreciation');
+  await mgr.locator('#reference').fill('missing-reference');
+  assert.equal(await mgr.locator('#rows article').count(),0);
+  await mgr.locator('#reference').fill(id.slice(-8));
+  const card=mgr.locator('#rows article[data-category=appreciation]');
+  await card.getByText('شهادة شكر وتقدير',{exact:false}).waitFor();
+  const link=card.locator('a[href*="'+id+'"]');await link.waitFor();
+  assert.equal((await t.request.get(url+'/api/signing/archive')).status(),403);
   const [dl]=await Promise.all([mgr.waitForEvent('download'),link.click()]);
   const rawPdf=fs.readFileSync(await dl.path()),d=await PDFDocument.load(rawPdf),{width,height}=d.getPage(0).getSize();
   assert.equal(d.getPageCount(),1);assert.ok(Math.abs(width-841.89)<1&&Math.abs(height-595.28)<1);

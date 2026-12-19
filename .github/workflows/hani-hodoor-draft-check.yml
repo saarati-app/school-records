@@ -46,7 +46,7 @@ jobs:
           psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f drafts/staff-reconciliation/hodoor-schema.sql
           psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f drafts/staff-reconciliation/staff-evidence-schema.sql
           if [ "$GITHUB_REF_NAME" = hani-notification-routing-preview ]; then
-            node --test drafts/staff-reconciliation/notification-inbox-routing.pg.test.cjs
+            node --test tests/hani-archive-filters.test.cjs tests/hani-archive-scope.test.cjs drafts/staff-reconciliation/notification-inbox-routing.pg.test.cjs drafts/staff-reconciliation/appreciation-ui.pg.test.cjs
             exit
           fi
           if [ "$GITHUB_REF_NAME" = hani-n06-appreciation-integration ]; then

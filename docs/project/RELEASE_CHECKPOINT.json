@@ -13,7 +13,7 @@
     50502355235
   ],
   "observed_failed_deployment": 50483441372,
-  "scope": "Exclusive project owner dashboard and school permissions; temporary password validated; owner self-activation and physical device acceptance pending (synthetic staging only)",
+  "scope": "Exclusive project owner dashboard and school permissions; owner reports initial activation completed and actual iPad portal login visible. Dashboard visual and iPhone acceptance pending (synthetic staging only).",
   "shared_ref_lease": {
     "owner": "ChatGPT",
     "purpose": "Owner private enrollment and safe first-login password change; independent tested candidate; no deployment until verified",
@@ -64,5 +64,14 @@
       "result": "success"
     }
   ],
-  "lock_fix_candidate": "75cc402e42b232b27ac56758ff2c14a60a956673"
+  "lock_fix_candidate": "75cc402e42b232b27ac56758ff2c14a60a956673",
+  "user_device_acceptance": {
+    "reported_at_utc": "2026-12-19T15:19:26.321Z",
+    "source": "Owner confirmation with screenshot from actual iPad Safari in conversation; no personal data or photo stored in GitHub",
+    "school_portal_login": "passed-visible-user-confirmation",
+    "password_change": "owner-reported-completed; not independently queried",
+    "owner_dashboard_open": "pending visual acceptance",
+    "iphone": "pending",
+    "counter_change": false
+  }
 }

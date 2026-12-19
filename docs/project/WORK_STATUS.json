@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-19",
   "owner": "Dot; paired independent contribution from the ChatGPT notification branch",
-  "status": "owner dashboard deployed and externally verified; user self-activation pending",
+  "status": "owner release live; owner confirms first login on actual iPad; dashboard visual acceptance remains",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "97ff34372a2fd121c391f143089bc686666a79af",
   "staging_deployed_sha": "97ff34372a2fd121c391f143089bc686666a79af",
@@ -10,7 +10,7 @@
   "external_acceptance_run": 50503333297,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "ChatGPT: owner release verified and handed over; Dot independent work may be integrated after review.",
-  "next": "Owner self-activation on actual device; continue integrated V6 requirements and review separate lock correction.",
+  "next": "Owner opens protected dashboard in same Safari session; inspect actual iPad and iPhone dashboard acceptance separately. Continue integrated V6 requirements.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -73,10 +73,10 @@
     "live_github_passed": 1,
     "webkit_passed": 3,
     "verified_at_utc": "2026-12-19T15:14:48.222Z",
-    "status": "live-verified-awaiting-owner-self-activation",
+    "status": "live-verified-ipad-portal-login-confirmed-owner-dashboard-visual-pending",
     "deployed": true,
     "scope": "Owner dashboard with evidence sources; independent PostgreSQL grant and private exclusive account provisioning, same school session",
-    "next": "First-login password change by owner (not tested on user's real account after self-change), actual iPad/iPhone acceptance pending; follow-up lock correction only on independent branch.",
+    "next": "Owner opens protected dashboard in same Safari session; inspect actual iPad and iPhone dashboard acceptance separately. Continue integrated V6 requirements.",
     "previous_runs": [
       {
         "run": 50482591648,
@@ -130,7 +130,16 @@
     "exact_rehearsal_run": 50502355235,
     "deployment_run": 50502981833,
     "external_run": 50503333297,
-    "lock_fix_candidate": "75cc402e42b232b27ac56758ff2c14a60a956673"
+    "lock_fix_candidate": "75cc402e42b232b27ac56758ff2c14a60a956673",
+    "user_device_acceptance": {
+      "reported_at_utc": "2026-12-19T15:19:26.321Z",
+      "source": "Owner confirmation with screenshot from actual iPad Safari in conversation; no personal data or photo stored in GitHub",
+      "school_portal_login": "passed-visible-user-confirmation",
+      "password_change": "owner-reported-completed; not independently queried",
+      "owner_dashboard_open": "pending visual acceptance",
+      "iphone": "pending",
+      "counter_change": false
+    }
   },
   "handover_log": [
     {

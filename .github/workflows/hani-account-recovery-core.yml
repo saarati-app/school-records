@@ -34,4 +34,5 @@ jobs:
           for schema in schema sessions student-schema account-recovery; do
             psql "$HANI_RECOVERY_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"
           done
+          psql "$HANI_RECOVERY_DB" -v ON_ERROR_STOP=1 -f server-development/migrations/project-owner-grant.sql
           node --test tests/hani-account-recovery.pg.test.cjs tests/hani-account-recovery-browser.cjs

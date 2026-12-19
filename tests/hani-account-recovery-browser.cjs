@@ -12,6 +12,7 @@ test('real HTTP and WebKit: enroll the signed-in teaching account, recover once,
  let app,browser;
  try{
   await p.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES('ui-teacher','ui-school','teacher'),('ui-owner','ui-school','manager')");
+  await p.query("INSERT INTO hani_project_owner_grant(account,school,enabled) VALUES('ui-owner','ui-school',true)");
   const auth=sessions(p);
   await auth.provision('ui-teacher','lettersOnly');
   await auth.provision('ui-owner','anotherSecret');
@@ -62,6 +63,28 @@ test('real HTTP and WebKit: enroll the signed-in teaching account, recover once,
   assert.equal((await login).status(),200);
   const throttled=await Promise.all(Array.from({length:10},()=>post('recover',{code:'invalid',newPassword:'lettersOnly'})));
   assert.ok(throttled.some(r=>r.status===429&&r.headers.get('retry-after')==='60'));
+  const owner=await browser.newContext(devices['iPhone 13']);
+  const o=await owner.newPage();
+  await o.goto(base+'/');
+  await o.locator('#account').fill('ui-owner');
+  await o.locator('#password').fill('anotherSecret');
+  await o.locator('#enter').click();
+  await o.locator('#ownerActivateForm').waitFor({state:'visible'});
+  await o.locator('#ownerTempPassword').fill('anotherSecret');
+  await o.locator('#ownerNewPassword').fill('12345678');
+  await o.locator('#ownerConfirmPassword').fill('12345678');
+  let activated=o.waitForResponse(r=>r.url().endsWith('/project-owner/activate'));
+  await o.locator('#ownerActivate').click();
+  assert.equal((await activated).status(),400);
+  await o.locator('#ownerTempPassword').fill('anotherSecret');
+  await o.locator('#ownerNewPassword').fill('vaflophu');
+  await o.locator('#ownerConfirmPassword').fill('vaflophu');
+  activated=o.waitForResponse(r=>r.url().endsWith('/project-owner/activate'));
+  await o.locator('#ownerActivate').click();
+  assert.equal((await activated).status(),200);
+  await assert.rejects(auth.verify(ownerToken),{status:401});
+  await auth.login('ui-owner','vaflophu');
+  console.log('HANI_OWNER_ACTIVATION_EIGHT_COMPOSITION_FREE_OK');
   console.log('HANI_ACCOUNT_RECOVERY_WEBKIT_REAL_POSTGRES_OK');
  }finally{if(browser)await browser.close();if(app)await app.close();await p.end()}
 });

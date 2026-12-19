@@ -40,3 +40,28 @@ test('offline recovery requires prior verified enrollment, consumes once, and re
   console.log('HANI_PRE_ENROLLED_RECOVERY_ATOMIC_SCOPE_OK');
  }finally{await p.end()}
 });
+
+test('credential changes and disabling an account revoke its prior recovery codes transactionally',async()=>{
+ const url=new URL(process.env.HANI_RECOVERY_DB);
+ assert.equal(url.hostname,'127.0.0.1');assert.equal(url.pathname,'/hani_recovery');
+ const p=new Pool({connectionString:url.href}),auth=sessions(p),recovery=open(p);
+ const account='guard-teacher',other='guard-other';
+ const change=(id,currentPassword)=>recovery.enroll({id},{expectedAccount:id,currentPassword});
+ try{
+  await p.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES('guard-teacher','guard-school','teacher'),('guard-other','guard-second','teacher')");
+  await auth.provision(account,'initialWord');
+  await auth.provision(other,'anotherWord');
+  const first=await change(account,'initialWord'),unrelated=await change(other,'anotherWord');
+  await auth.changePassword({id:account},{expectedAccount:account,password:'initialWord',newPassword:'84132596'});
+  await assert.rejects(recovery.recover({code:first.codes[0],newPassword:'thirdWord'}),{status:400});
+  const second=await change(account,'84132596');
+  await auth.provision(account,'thirdWord');
+  await assert.rejects(recovery.recover({code:second.codes[0],newPassword:'fourthWord'}),{status:400});
+  const third=await change(account,'thirdWord');
+  await p.query("UPDATE hani_sign_accounts SET active=false WHERE id=$1",[account]);
+  await p.query("UPDATE hani_sign_accounts SET active=true WHERE id=$1",[account]);
+  await assert.rejects(recovery.recover({code:third.codes[0],newPassword:'fourthWord'}),{status:400});
+  assert.deepEqual(await recovery.recover({code:unrelated.codes[0],newPassword:'fourthWord'}),{account:other});
+  console.log('HANI_RECOVERY_CODES_INVALIDATED_BY_CREDENTIAL_LIFECYCLE_OK');
+ }finally{await p.end()}
+});

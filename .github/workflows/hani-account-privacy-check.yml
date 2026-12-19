@@ -1,11 +1,12 @@
 name: Hani account privacy and continuity
 on:
   push:
-    branches: [hani-v6-account-privacy-preview, hani-v5-6-development]
+    branches: [hani-v6-account-privacy-preview, hani-v6-owner-account-integration-preview, hani-v5-6-development]
     paths:
       - hani-account-admin.*
       - server-development/account-admin.cjs
       - tests/hani-account-*.test.cjs
+      - tests/hani-owner-account-integration.test.cjs
       - .github/workflows/hani-account-privacy-check.yml
 permissions:
   contents: read
@@ -40,3 +41,6 @@ jobs:
           psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f server-development/sessions.sql
           psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f server-development/student-schema.sql
           node --test tests/hani-account-privacy.test.cjs tests/hani-account-panel-session.test.cjs tests/hani-account-notification.test.cjs tests/hani-account-privacy-browser.test.cjs
+      - name: Verify real owner and account boundaries together
+        if: github.ref_name == 'hani-v6-owner-account-integration-preview'
+        run: node --test tests/hani-owner-account-integration.test.cjs

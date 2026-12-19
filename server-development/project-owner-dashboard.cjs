@@ -111,7 +111,7 @@ async function collect(fetcher,now){
   deployment:runs[current?.deployment_run||release.deployment]||null,
   external:runs[current?.external_verification_run||release.external]||null,
   chatgpt:documentedTest({passed:num(chat.unit_passed)!==null&&num(chat.webkit_passed)!==null?chat.unit_passed+chat.webkit_passed:null,failed:chat.failed,run:chat.test_run,expectedCommit:chat.commit},runs[chat.test_run]),
-  ownerDashboard:dashboard.commit?documentedTest({passed:num(dashboard.passed),failed:dashboard.failed,run:dashboard.test_run,expectedCommit:dashboard.commit},runs[dashboard.test_run]):null,
+  ownerDashboard:dashboard.commit?documentedTest({passed:num(dashboard.passed),failed:dashboard.failed,run:dashboard.test_run,expectedCommit:dashboard.tested_commit||dashboard.commit},runs[dashboard.test_run]):null,
   previousRegression:documentedTest({passed:ret.passed,failed:ret.failed,run:ret.run,expectedCommit:ret.commit},runs[ret.run])
  };
  return {source:{repository:REPO,branch:SHARED,head,recordDay:day(work.last_verified),progressDay:day(progress.as_of),githubCheckedAt:new Date(now).toISOString(),warnings},scopes:details,overlap,overlapBranch,
@@ -120,12 +120,31 @@ async function collect(fetcher,now){
   links:{repository:fixedUrl(''),master:fixedUrl('blob/'+head+'/docs/project/PROJECT_MASTER.md'),workStatus:fixedUrl('blob/'+head+'/docs/project/WORK_STATUS.json'),progress:fixedUrl('blob/'+head+'/docs/project/PROGRESS.json'),tests:fixedUrl('blob/'+head+'/docs/project/TEST_RESULTS.md'),handover:fixedUrl('blob/'+head+'/docs/project/HANDOVER.md')}};
 }
 function open({pool,env={},readiness,fetcher=globalThis.fetch,clock=Date.now}){
- const account=env.HANI_PROJECT_OWNER_ACCOUNT,school=env.HANI_PROJECT_OWNER_SCHOOL;
+ const account=env.HANI_PROJECT_OWNER_ACCOUNT,school=env.HANI_PROJECT_OWNER_SCHOOL,initialHash=env.HANI_PROJECT_OWNER_INITIAL_HASH;
+ if(initialHash!==undefined&&!/^[a-f0-9]{128}$/.test(initialHash))throw Error('Invalid private owner activation configuration');
  const configured=typeof account==='string'&&ID.test(account)&&account!=='acceptance-manager'&&typeof school==='string'&&ID.test(school);
  let cache=null,pending=null,lastAttempt=null,sourceError=false;
  async function allowed(actor){if(!configured||!actor||actor.id!==account)return false;try{const q=await pool.query("SELECT 1 FROM hani_sign_accounts a JOIN hani_project_owner_grant g ON g.account=a.id AND g.school=a.school WHERE a.id=$1 AND a.school=$2 AND a.role='manager' AND a.active=true AND g.enabled=true AND g.singleton=true",[account,school]);return q.rowCount===1}catch(e){if(e.code==='42P01')return false;throw e}}
+ async function needsActivation(actor){
+  if(!initialHash||!configured||actor?.id!==account)return false;
+  const q=await pool.query('SELECT 1 FROM hani_sign_credentials WHERE account=$1 AND secret_hash=$2',[account,initialHash]);
+  return q.rowCount===1;
+ }
+ async function activate(actor,newPassword){
+  if(!initialHash||!await allowed(actor)||typeof newPassword!=='string'||newPassword.length<16||newPassword.length>128)throw fail(403,'Owner activation refused');
+  const {randomBytes,scrypt}=require('node:crypto'),derive=require('node:util').promisify(scrypt);
+  const salt=randomBytes(24).toString('hex'),hash=(await derive(newPassword,salt,64)).toString('hex');
+  const c=await pool.connect();
+  try{
+   await c.query('BEGIN');
+   const result=await c.query("UPDATE hani_sign_credentials k SET salt=$2,secret_hash=$3,failures=0,blocked_until=NULL FROM hani_project_owner_grant g,hani_sign_accounts a WHERE k.account=$1 AND k.secret_hash=$4 AND a.id=k.account AND a.active AND a.role='manager' AND a.school=$5 AND g.account=a.id AND g.school=a.school AND g.singleton AND g.enabled",[account,salt,hash,initialHash,school]);
+   if(result.rowCount!==1)throw fail(403,'Owner activation refused');
+   await c.query('DELETE FROM hani_sign_sessions WHERE account=$1',[account]);
+   await c.query('COMMIT');
+  }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
+ }
  async function data(actor){
-  if(!await allowed(actor))throw fail(403,'Forbidden');
+  if(!await allowed(actor)||await needsActivation(actor))throw fail(403,'Forbidden');
   const now=clock();
   if((!cache||now-Date.parse(cache.source.githubCheckedAt)>=CACHE_MS)&&(!sourceError||lastAttempt===null||now-lastAttempt>=RETRY_MS)){
    if(!pending){
@@ -134,7 +153,7 @@ function open({pool,env={},readiness,fetcher=globalThis.fetch,clock=Date.now}){
    await pending;
   }
   // Recheck authorization after the asynchronous source fetch, including account deactivation.
-  if(!await allowed(actor))throw fail(403,'Forbidden');
+  if(!await allowed(actor)||await needsActivation(actor))throw fail(403,'Forbidden');
   let health='unknown';
   if(typeof readiness==='function'){try{let timer;await Promise.race([Promise.resolve().then(readiness),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),2500)})]).finally(()=>clearTimeout(timer));health='ready'}catch{health='not-ready'}}
   const liveRelease=sha(env.HANI_PILOT_RELEASE_SHA),deployedAt=iso(env.HANI_PILOT_DEPLOYED_AT);
@@ -148,6 +167,6 @@ function open({pool,env={},readiness,fetcher=globalThis.fetch,clock=Date.now}){
    sourceAgeMs:age,server:{status:health,checkedAt:new Date(now2).toISOString(),release:liveRelease,deployedAt,
     recordedRelease:snapshot?.documentedRelease?.sha||null,releaseMatch:liveRelease&&snapshot?.documentedRelease?.sha?liveRelease===snapshot.documentedRelease.sha:null},snapshot};
  }
- return {configured,allowed,data};
+ return {configured,allowed,data,needsActivation,activate};
 }
 module.exports={open,collect,normalizeCounters};

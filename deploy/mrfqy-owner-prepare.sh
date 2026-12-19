@@ -78,7 +78,14 @@ unset pw; enrolled=true
 [[ "$(sql hani_acceptance "SELECT count(*) FROM hani_project_owner_grant g JOIN hani_sign_accounts a ON a.id=g.account AND a.school=g.school WHERE g.account='$account' AND g.enabled AND a.active AND a.role='manager'")" == 1 ]] || exit 4
 # Only persist non-secret account binding in the already private app env. Preserve old application config.
 cp -p "$state/app.env" "$state/backups/$ts-app.env"
-{ cat "$state/app.env"; printf 'HANI_PROJECT_OWNER_ACCOUNT=%s\nHANI_PROJECT_OWNER_SCHOOL=hani-acceptance-synthetic\n' "$account"; } > "$work/app.env"
+{ cat "$state/app.env"; printf 'HANI_PROJECT_OWNER_ACCOUNT=%s\nHANI_PROJECT_OWNER_SCHOOL=hani-acceptance-synthetic\n' "$account"
+  if [[ "${HANI_OWNER_TEMPORARY:-}" == 1 ]]; then
+    initial_hash=$(sql hani_acceptance "SELECT secret_hash FROM hani_sign_credentials WHERE account='$account'")
+    [[ "$initial_hash" =~ ^[a-f0-9]{128}$ ]] || exit 4
+    printf 'HANI_PROJECT_OWNER_INITIAL_HASH=%s\n' "$initial_hash"
+    unset initial_hash
+  fi
+} > "$work/app.env"
 chmod 600 "$work/app.env"; mv -T "$work/app.env" "$state/app.env"
 podman exec "$db" dropdb -U postgres "$verify"; created=false
 podman start "$app" >/dev/null

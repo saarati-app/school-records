@@ -11,7 +11,7 @@ password = secrets.token_hex(24).encode()
 fd = os.open(fixture, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
 with os.fdopen(fd, "wb") as f:
     f.write(password)
-env = dict(os.environ, HANI_OWNER_PREPARE_CONFIRM="PREPARE_EXCLUSIVE_SYNTHETIC_OWNER")
+env = dict(os.environ, HANI_OWNER_PREPARE_CONFIRM="PREPARE_EXCLUSIVE_SYNTHETIC_OWNER", HANI_OWNER_TEMPORARY="1")
 proc = subprocess.Popen(["script", "-qefc", f"bash deploy/mrfqy-owner-prepare.sh {sha}", "/dev/null"],
                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
 assert proc.stdin and proc.stdout

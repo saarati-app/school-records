@@ -1,7 +1,7 @@
 name: Hani project owner dashboard integrated check
 on:
   push:
-    branches: [hani-v6-owner-dashboard-20261219, hani-v6-owner-integration-20261219]
+    branches: [hani-v6-owner-dashboard-20261219, hani-v6-owner-integration-20261219, hani-v6-owner-permissions-integrated-20261219]
 permissions:
   contents: read
 jobs:

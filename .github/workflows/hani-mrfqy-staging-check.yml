@@ -7,6 +7,7 @@ on:
       - 'deploy/mrfqy-staging-update.sh'
       - 'deploy/mrfqy-owner-prepare.sh'
       - 'deploy/mrfqy-owner-ci-rehearsal.py'
+      - 'deploy/mrfqy-owner-private-enroll.py'
       - 'deploy/owner-dashboard-release.txt'
       - '.github/workflows/hani-mrfqy-staging-check.yml'
       - 'docs/project/RELEASE_CHECKPOINT.json'
@@ -197,7 +198,20 @@ jobs:
             curl -fsS "${ca[@]}" -c "$tmp/cookies" -H 'Content-Type: application/json' --data-binary @"$tmp/login.json" "$root/login" >/dev/null
             rm "$tmp/login.json"
           }
-          login owner-ci-fixture "$(cat "$RUNNER_TEMP/hani-owner-fixture-password")"
+          old_password="$(cat "$RUNNER_TEMP/hani-owner-fixture-password")"
+          new_password="$(openssl rand -hex 24)"
+          jq -nc --arg a owner-ci-fixture --arg p "$old_password" '{account:$a,password:$p}' > "$tmp/login.json"
+          test "$(curl -sS "${ca[@]}" -c "$tmp/blocked.cookies" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data-binary @"$tmp/login.json" "$root/login")" = 428
+          test "$(curl -sS "${ca[@]}" -b "$tmp/blocked.cookies" -o /dev/null -w '%{http_code}' "$root/project-owner/dashboard")" = 401
+          jq -nc --arg a owner-ci-fixture --arg p "$old_password" --arg q "$old_password" '{account:$a,password:$p,newPassword:$q}' > "$tmp/login.json"
+          test "$(curl -sS "${ca[@]}" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data-binary @"$tmp/login.json" "$root/project-owner/activate")" = 400
+          jq -nc --arg a owner-ci-fixture --arg p "$old_password" --arg q "$new_password" '{account:$a,password:$p,newPassword:$q}' > "$tmp/login.json"
+          curl -fsS "${ca[@]}" -H 'Content-Type: application/json' --data-binary @"$tmp/login.json" "$root/project-owner/activate" | jq -e '.ok==true'
+          jq -nc --arg a owner-ci-fixture --arg p "$old_password" '{account:$a,password:$p}' > "$tmp/login.json"
+          test "$(curl -sS "${ca[@]}" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data-binary @"$tmp/login.json" "$root/login")" = 401
+          login owner-ci-fixture "$new_password"
+          unset old_password new_password
+          echo HANI_OWNER_FIRST_LOGIN_ROTATION_OK
           curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/project-owner/access" | jq -e '.allowed==true'
           curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/project-owner/dashboard" > "$tmp/dashboard.json"
           jq -e --arg sha "$GITHUB_SHA" '.server.status=="ready" and .server.release==$sha and .snapshot.source.repository=="saarati-app/school-records" and (.snapshot.counters.principal.total>0) and (.snapshot.scopes|all(.agentLive=="unknown"))' "$tmp/dashboard.json" >/dev/null

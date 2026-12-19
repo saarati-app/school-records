@@ -113,6 +113,12 @@ summary{cursor:pointer;font-size:14px;font-weight:650}
       <label>كلمة المرور<input id="password" type="password" autocomplete="current-password" required></label>
       <button id="enter">تسجيل الدخول</button>
     </form>
+    <form id="ownerActivateForm" hidden>
+      <label>كلمة المرور المؤقتة<input id="ownerTempPassword" type="password" autocomplete="current-password"></label>
+      <label>كلمة المرور الجديدة (16 حرفًا فأكثر)<input id="ownerNewPassword" type="password" minlength="16" maxlength="128" autocomplete="new-password"></label>
+      <label>تأكيد كلمة المرور الجديدة<input id="ownerConfirmPassword" type="password" minlength="16" maxlength="128" autocomplete="new-password"></label>
+      <button id="ownerActivate">تغيير كلمة المرور وتفعيل الدخول</button>
+    </form>
     <button id="supervisorEnter" hidden>دخول المشرف بالرابط</button>
   </div>
 </section>

@@ -36,3 +36,6 @@ jobs:
           psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f server-development/schema.sql
           psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f drafts/staff-reconciliation/hodoor-schema.sql
           node --test drafts/staff-reconciliation/staff-reconciliation.test.cjs drafts/staff-reconciliation/hodoor-import.test.cjs drafts/staff-reconciliation/hodoor-store.pg.test.cjs drafts/staff-reconciliation/hodoor-xlsx.test.cjs
+
+      - name: Rehearse transactional Hodoor migration and baseline restore on synthetic databases
+        run: bash drafts/staff-reconciliation/hodoor-migration-rehearsal.sh

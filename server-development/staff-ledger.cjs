@@ -17,10 +17,28 @@ function open(pool,{reviewedCalendar=false}={}){
   const results=[];for(const e of events){if(e.kind!=='absence'||e.from!==e.to)fail(400,'Single day absence required');const saved=await addTx(c,a,e),draft=await draftTx(c,a,e.key,true);results.push({...saved,teacher:e.teacher,day:e.from,draft})}
   return {results,waiting:await integrateWaiting(c,a,events)}
  }
+ async function finishEventTx(c,a,b){
+  const saved=await addTx(c,a,b);if(b.kind!=='absence')return saved;
+  const draft=await draftTx(c,a,b.key,false,reviewedCalendar&&!saved.created);
+  return {...saved,draft,waiting:reviewedCalendar&&!saved.created?[]:await integrateWaiting(c,a,[b])};
+ }
  return {
  transferReviewedAbsencesTx,
+ addLegacyAbsence(session,b){return tx(session,async(c,a)=>{
+  if(a.role!=='manager')fail(403,'Manager only');
+  if(b?.expectedAccount!==a.id)fail(409,'Account changed');
+  if(typeof b.teacher!=='string'||!b.teacher)fail(400,'Invalid teacher');
+  const day=date(b.day),teacher=b.teacher;
+  await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[a.school]);
+  const target=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role='teacher' AND active=true FOR SHARE",[teacher,a.school]);
+  if(!target.rowCount)fail(404,'Teacher unavailable');
+  const existing=await c.query("SELECT event_key FROM hani_staff_ledger WHERE school=$1 AND teacher=$2 AND kind='absence' AND from_day<=$3 AND to_day>=$3 ORDER BY from_day,event_key LIMIT 1",[a.school,teacher,day]);
+  if(existing.rowCount)return {key:existing.rows[0].event_key,created:false};
+  const key='central-absence-'+createHash('sha256').update(JSON.stringify([a.school,teacher,day])).digest('hex');
+  return finishEventTx(c,a,{key,teacher,kind:'absence',from:day,to:day,note:''});
+ })},
  directory(session){return tx(session,async(c,a)=>(await c.query("SELECT id,role FROM hani_sign_accounts WHERE school=$1 AND active=true AND role IN ('manager','teacher') AND ($2='manager' OR id=$3) ORDER BY id",[a.school,a.role,a.id])).rows)},
- add(session,b){return tx(session,async(c,a)=>{if(b?.kind==='absence')await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[a.school]);const saved=await addTx(c,a,b);if(b.kind!=='absence')return saved;const draft=await draftTx(c,a,b.key,false,reviewedCalendar&&!saved.created);return {...saved,draft,waiting:reviewedCalendar&&!saved.created?[]:await integrateWaiting(c,a,[b])}})},
+ add(session,b){return tx(session,async(c,a)=>{if(b?.kind==='absence')await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[a.school]);return finishEventTx(c,a,b);})},
  draftAccountability(session,key){return tx(session,async(c,a)=>{if(reviewedCalendar&&a.role==='manager')await calendar.lock(c,a.school);return draftTx(c,a,key)})},
  batchAbsence(session,b){return tx(session,async(c,a)=>{if(a.role!=='manager')fail(403,'Manager only');if(!b||!Array.isArray(b.events)||b.events.length<1||b.events.length>30||new Set(b.events.map(e=>e?.key)).size!==b.events.length||new Set(b.events.map(e=>e?.teacher)).size!==b.events.length||typeof b.createDrafts!=='boolean')fail(400,'Invalid absence batch');await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[a.school]);const results=[];for(const e of [...b.events].sort((x,y)=>String(x?.key).localeCompare(String(y?.key)))){if(!e||e.kind!=='absence')fail(400,'Absence only');const saved=await addTx(c,a,e);const draft=await draftTx(c,a,e.key,false,reviewedCalendar&&!saved.created);results.push({...saved,teacher:e.teacher,draft})}return {results,waiting:await integrateWaiting(c,a,reviewedCalendar?b.events.filter(e=>results.some(r=>r.key===e.key&&r.created)):b.events)}})},
  list(session,teacher,from,to){return tx(session,async(c,a)=>{range(from,to);if(a.role==='teacher'&&teacher!==a.id)fail(403,'Forbidden');const q=await c.query("SELECT event_key,teacher,kind,from_day::text AS \"from\",to_day::text AS \"to\",note,created_by FROM hani_staff_ledger WHERE school=$1 AND teacher=$2 AND from_day<=$4 AND to_day>=$3 ORDER BY from_day,event_key",[a.school,teacher,from,to]);const days=await c.query("SELECT day::text AS date,state FROM hani_student_days WHERE school=$1 AND day BETWEEN $2 AND $3 ORDER BY day,student",[a.school,from,to]);const waiting=new Map();for(const r of days.rows)for(const p of r.state.slots||[]){if(!p.waiting||p.teacher!==teacher&&p.waiting.original!==teacher)continue;const k=JSON.stringify([r.date,p.period,p.waiting.reference,r.state.profile?.grade,r.state.profile?.section]);if(!waiting.has(k))waiting.set(k,{date:r.date,period:p.period,grade:r.state.profile?.grade,section:r.state.profile?.section,subject:p.subject,original:p.waiting.original,cover:p.teacher,reference:p.waiting.reference})}const ids=q.rows.filter(e=>e.kind==='absence').map(e=>accountabilityId(a.school,e.event_key));const docs=ids.length?(await c.query('SELECT id,state FROM hani_sign_records WHERE school=$1 AND id=ANY($2::text[])',[a.school,ids])).rows:[];const byId=new Map(docs.map(d=>[d.id,d.state]));const closed=reviewedCalendar?await calendar.closures(c,a.school,from,to):[];return {events:q.rows.map(e=>{const id=accountabilityId(a.school,e.event_key),r=e.kind==='absence'?byId.get(id):null;return {...e,...(reviewedCalendar?{calendarConflict:e.kind==='absence'&&calendar.staffConflict(closed,e.from,e.to)}:{}),draft:r?{id,approved:!!r.approval,signed:r.slots.filter(s=>s.ink).length,total:r.slots.length}:null}}),waiting:[...waiting.values()].map(w=>reviewedCalendar?{...w,calendarConflict:closed.some(x=>calendar.matches(x,'waiting')&&calendar.overlaps(x,w.date,w.date))}:w)}})}

@@ -61,8 +61,7 @@
  try{return await new Promise((resolve,reject)=>{const tx=db.transaction('snapshots','readonly'),store=tx.objectStore('snapshots'),keys=store.getAllKeys(),rows=store.getAll();tx.oncomplete=()=>{const matches=rows.result.filter((row,i)=>String(keys.result[i]).startsWith('central-restore-backup-')&&row.owner===owner).sort((a,b)=>b.rev-a.rev);resolve(matches[0]||null)};tx.onabort=tx.onerror=()=>reject(tx.error)})}finally{db.close()}
  }
  rollback.onclick=async()=>{if(busy||!account)return;const owner=account;busy=true;controls();try{if(!(await sameAccount(owner)))throw Error('تغيرت الجلسة');const backup=await previousBackup(owner);if(!backup)throw Error('لا توجد نسخة محلية سابقة مرتبطة بهذا الحساب');const payload=await local(),localRevision=window.schoolStorage492.state.revision;if(!window.confirm('استعادة النسخة المحلية السابقة؟ سيتم حفظ النسخة الحالية أيضًا.'))return;if(!(await sameAccount(owner)))throw Error('تغيرت الجلسة');autoOwner=null;await window.schoolStorage492.idle();await replaceLocal(JSON.parse(backup.json),{revision:localRevision,payload},owner);location.reload()}catch(e){status.textContent=e.message}finally{busy=false;controls()}};
- // Familiar V5 preview, current canonical V6 ledger: read only. Never fills
- // local editable records or creates another absence from a snapshot.
+ // One explicitly saved canonical work item. Does not hydrate or upload a legacy snapshot.
  const viewLedger=document.createElement('button');viewLedger.textContent='عرض الغياب المحفوظ مركزيًا';viewLedger.hidden=true;bar.append(viewLedger);
  const ledgerPanel=document.createElement('section');ledgerPanel.className='panel';ledgerPanel.hidden=true;ledgerPanel.setAttribute('aria-label','الغياب المحفوظ مركزيًا');ledgerPanel.style.cssText='margin:1em 1em 6em';
  const heading=document.createElement('h2');heading.textContent='الغياب والانتظار — السجل المركزي';
@@ -72,11 +71,12 @@
  const today=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
  dateInput.value=today.year+'-'+today.month+'-'+today.day;
  const loadLedger=document.createElement('button');loadLedger.textContent='تحديث سجلات اليوم';loadLedger.disabled=true;
- const openLedger=document.createElement('a');openLedger.href='/hani-staff-ledger.html';openLedger.textContent='فتح السجل المركزي للتسجيل والاعتماد';
- ledgerPanel.append(heading,teacherInput,dateInput,loadLedger,openLedger,ledgerStatus,eventsList);document.body.append(ledgerPanel);
- let ledgerEpoch=0;
+ const saveAbsence=document.createElement('button');saveAbsence.textContent='تسجيل غياب في السجل المركزي';saveAbsence.disabled=true;
+ const openLedger=document.createElement('a');openLedger.href='/hani-staff-ledger.html';openLedger.textContent='فتح السجل المركزي للتفاصيل والاعتماد';
+ ledgerPanel.append(heading,teacherInput,dateInput,loadLedger,saveAbsence,openLedger,ledgerStatus,eventsList);document.body.append(ledgerPanel);
+ let ledgerEpoch=0,ledgerSaving=false;
  function resetLedger(){
-  ledgerEpoch++;ledgerPanel.hidden=true;loadLedger.disabled=teacherInput.disabled=dateInput.disabled=true;teacherInput.replaceChildren();eventsList.replaceChildren();ledgerStatus.textContent='';
+  ledgerEpoch++;ledgerPanel.hidden=true;saveAbsence.disabled=loadLedger.disabled=teacherInput.disabled=dateInput.disabled=true;teacherInput.replaceChildren();eventsList.replaceChildren();ledgerStatus.textContent='';
  }
  function ledgerValid(g,owner){return g===ledgerEpoch&&account===owner&&!ledgerPanel.hidden&&navigator.onLine!==false}
  async function ledgerJson(route){
@@ -84,7 +84,7 @@
  }
  function safeTeacher(id,index){return /^[0-9٠-٩۰-۹]{10}$/u.test(id.replace(/[_\s-]/gu,''))?'حساب معلم '+(index+1):id}
  async function readLedger(){
-  if(!account||ledgerPanel.hidden||navigator.onLine===false||!teacherInput.value||!dateInput.value)return;
+  if(ledgerSaving||!account||ledgerPanel.hidden||navigator.onLine===false||!teacherInput.value||!dateInput.value)return;
   const owner=account,g=++ledgerEpoch,date=dateInput.value,teacher=teacherInput.value;loadLedger.disabled=true;eventsList.replaceChildren();
   try{
    if(!(await sameAccount(owner))){resetLedger();return}
@@ -104,12 +104,37 @@
    const directory=await ledgerJson('staff-directory');
    if(!ledgerValid(g,owner)||!(await sameAccount(owner))||!ledgerValid(g,owner))return;
    directory.filter(x=>x.role==='teacher'&&typeof x.id==='string').forEach((x,i)=>{const option=document.createElement('option');option.value=x.id;option.textContent=safeTeacher(x.id,i);teacherInput.append(option)});
-   dateInput.disabled=teacherInput.disabled=loadLedger.disabled=!teacherInput.value;ledgerStatus.textContent='اختر المعلم واليوم ثم حدّث السجل؛ لا تتغير سجلات V5 المحلية';
+   dateInput.disabled=teacherInput.disabled=loadLedger.disabled=saveAbsence.disabled=!teacherInput.value;ledgerStatus.textContent='اختر المعلم واليوم ثم حدّث السجل؛ لا تتغير سجلات V5 المحلية';
    ledgerPanel.scrollIntoView({block:'start'});
   }catch(e){if(ledgerValid(g,owner))ledgerStatus.textContent=e.message}
  };
+ saveAbsence.onclick=async()=>{
+  if(ledgerSaving||!account||ledgerPanel.hidden||navigator.onLine===false||!teacherInput.value||!dateInput.value)return;
+  const owner=account,teacher=teacherInput.value,day=dateInput.value;
+  const g=++ledgerEpoch;ledgerSaving=true;saveAbsence.disabled=loadLedger.disabled=teacherInput.disabled=dateInput.disabled=true;
+  let message='';
+  try{
+   if(!ledgerValid(g,owner)||!(await sameAccount(owner))||!ledgerValid(g,owner)){if(g===ledgerEpoch)resetLedger();return}
+   const r=await request('legacy-stage/staff-absence',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expectedAccount:owner,teacher,day})});
+   if(!ledgerValid(g,owner))return;
+   if(r.status===401||r.status===403||r.status===409){resetLedger();return}
+   if(!r.ok){message='لم يُسجل الغياب. راجع المعلم والتاريخ أو افتح السجل المركزي.';return}
+   const receipt=await r.json();
+   if(!ledgerValid(g,owner)||!(await sameAccount(owner))||!ledgerValid(g,owner))return;
+   message=receipt.created?'سُجّل الغياب مركزيًا':'الغياب مسجل لهذا اليوم؛ لم يُكرر';
+  }catch{message='لم يصل تأكيد الحفظ. حدّث قائمة اليوم قبل المحاولة مجددًا.'}
+  finally{
+   ledgerSaving=false;
+   if(ledgerValid(g,owner)){
+    saveAbsence.disabled=loadLedger.disabled=teacherInput.disabled=dateInput.disabled=false;
+    if(message.startsWith('سُجّل')||message.startsWith('الغياب مسجل')){
+     const next=ledgerEpoch+1;await readLedger();if(ledgerValid(next,owner))ledgerStatus.textContent=message;
+    }else ledgerStatus.textContent=message;
+   }
+  }
+ };
  loadLedger.onclick=readLedger;
- for(const field of [teacherInput,dateInput])field.addEventListener('change',()=>{ledgerEpoch++;eventsList.replaceChildren();loadLedger.disabled=!teacherInput.value||!dateInput.value;ledgerStatus.textContent='حدّث السجل بعد تغيير الاختيار'});
+ for(const field of [teacherInput,dateInput])field.addEventListener('change',()=>{ledgerEpoch++;eventsList.replaceChildren();saveAbsence.disabled=loadLedger.disabled=!teacherInput.value||!dateInput.value;ledgerStatus.textContent='حدّث السجل بعد تغيير الاختيار'});
  window.addEventListener('offline',resetLedger);window.addEventListener('pagehide',resetLedger);
  window.addEventListener('pageshow',refresh);window.addEventListener('focus',refresh);refresh();
 })();

@@ -7,3 +7,10 @@
 - الباقي: ربط مسارات V5 المعتادة بالسجل المركزي المقابل دون إعادة برمجتها، إثبات التعارض والمزامنة مسارًا بمسار، التحقق الفعلي من iPad وiPhone والاستعادة، ثم قبول المدرسة. لا أوزان جديدة ولا إغلاق لأي بند بالمعاينة وحدها.
 
 - خطوة سجلية إضافية: نافذة القراءة في معاينة V5 تعرض غياب المعلم في تاريخ محدد من سجل V6 المعتمد للحفظ المركزي، دون نسخ الحدث إلى محرر V5 المحلي أو إظهار الإفادة. مدخل التسجيل والاعتماد يحيل إلى المسار المركزي القائم. تثبت جلستان اصطناعيتان القراءة بعد حفظ فعلي عبر واجهة الخدمة فقط؛ لم يُربط محرر V5 الأصلي للكتابة المباشرة بعد.
+
+### Guarded canonical absence entry
+
+- The V5 preview adapter can explicitly create a one-day staff absence through the existing ledger transaction, using the signed-in manager's school. Nothing is saved to the V5 snapshot by this action.
+- The server checks the expected account inside the same transaction. Repeating an existing absence for that teacher/day from the preview does not create another entry or recreate its draft. Existing attendance engines and original V5 files stay intact.
+- This path is gated by the existing **local acceptance-only** legacy stage. It does not enable V5 on the hosted trial or cover all V5 forms, cases, devices or records.
+- Acceptance requires both actual preview pages to enter and read records in opposite directions under distinct sessions, with PostgreSQL, repeat prevention and role/school boundaries. No real data is used.

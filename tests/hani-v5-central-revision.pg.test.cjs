@@ -1,16 +1,18 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {Pool}=require('pg'),{webkit,devices}=require('playwright');
+const {legacyAssets}=require('../server-development/start.cjs');
 const {serve,sessions}=require('../server-development/sequential-http.cjs'),{open}=require('../server-development/legacy-stage.cjs');
 test('two device sessions notice a newer V5 snapshot without replacing a local draft',async()=>{
  const db=new URL(process.env.HANI_TEST_DB);assert.equal(db.hostname,'127.0.0.1');assert.equal(db.pathname,'/hani_test');
  const pool=new Pool({connectionString:db.href}),iPad='legacy-tablet-m',iPhone='legacy-phone-m';let server,browser;
  const seed={schema:1,staff:[],events:[]},bridge=fs.readFileSync(path.resolve(__dirname,'../server-development/legacy-session-preview.js'));
  try{
-  await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,'legacy-fixture','manager'),($2,'legacy-fixture','manager'),('legacy-fixture-teacher','legacy-fixture','teacher')",[iPad,iPhone]);
+  await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,'legacy-fixture','manager'),($2,'legacy-fixture','manager'),('legacy-fixture-teacher','legacy-fixture','teacher'),('foreign-fixture-teacher','foreign-fixture','teacher')",[iPad,iPhone]);
   const auth=sessions(pool),stage=open(pool),staffLedger=require('../server-development/staff-ledger.cjs').open(pool);
   const wrapper='<meta charset=utf-8><body><script>window.fixture='+JSON.stringify(seed)+';window.schoolStorage492={idle:async()=>{},verify:async()=>{},readInitial:()=>structuredClone(window.fixture),state:{revision:1}};</script><script src="/legacy-session-preview.js"></script>';
-  server=serve({},auth,{'/preview.html':{type:'text/html; charset=utf-8',body:wrapper},'/legacy-session-preview.js':{type:'text/javascript; charset=utf-8',body:bridge}},{legacyStage:stage,staffLedger,allowInsecureDevelopment:true});
+  const legacy=legacyAssets();
+  server=serve({},auth,{...legacy,'/preview.html':{type:'text/html; charset=utf-8',body:wrapper},'/legacy-session-preview.js':{type:'text/javascript; charset=utf-8',body:bridge}},{legacyStage:stage,staffLedger,protectedAssets:new Set(['/legacy-v5.html']),allowInsecureDevelopment:true});
   await new Promise((yes,no)=>{server.once('error',no);server.listen(0,'127.0.0.1',yes)});
   const url='http://127.0.0.1:'+server.address().port;browser=await webkit.launch();
   async function page(id,device){
@@ -48,5 +50,48 @@ test('two device sessions notice a newer V5 snapshot without replacing a local d
   assert.deepEqual(await b.evaluate(()=>window.fixture.events),[{id:'unsent-iphone'}]);
   assert.equal((await staffLedger.list({id:iPhone},'legacy-fixture-teacher','2026-12-14','2026-12-14')).events.length,1);
   console.log('HANI_V5_VIEW_CANONICAL_ABSENCE_2_SESSIONS_OK');
+  const central=url+'/api/signing/legacy-stage/staff-absence';
+  const payload={expectedAccount:iPad,teacher:'legacy-fixture-teacher',day:'2026-12-15'};
+  const teacherToken=await auth.issue('legacy-fixture-teacher');
+  const denied=await fetch(central,{method:'POST',headers:{Cookie:'hani_session='+teacherToken,Origin:url,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  assert.equal(denied.status,403);
+  assert.equal((await b.context().request.post(central,{data:payload})).status(),409);
+  assert.equal((await a.context().request.post(central,{data:{...payload,teacher:'foreign-fixture-teacher'}})).status(),404);
+  assert.equal((await staffLedger.list({id:iPhone},'legacy-fixture-teacher','2026-12-15','2026-12-15')).events.length,0);
+  // Load the actual V5 HTML and application scripts, not the storage fixture.
+  await a.goto(url+'/legacy-v5.html');
+  const aPanel=a.getByRole('region',{name:'الغياب المحفوظ مركزيًا'});
+  async function choose(page,region,date){
+   await page.getByRole('button',{name:'عرض الغياب المحفوظ مركزيًا'}).click();
+   const input=region.getByLabel('تاريخ السجل المركزي');
+   await region.locator('select option').first().waitFor({state:'attached'});
+   await input.fill(date);
+  }
+  await choose(a,aPanel,'2026-12-15');
+  const write=aPanel.getByRole('button',{name:'تسجيل غياب في السجل المركزي'});
+  await write.click();
+  await aPanel.getByRole('status').filter({hasText:'سُجّل الغياب مركزيًا'}).waitFor();
+  await aPanel.getByText('غياب · 2026-12-15',{exact:true}).waitFor();
+  assert.equal((await staffLedger.list({id:iPad},'legacy-fixture-teacher','2026-12-15','2026-12-15')).events[0].draft.approved,false);
+  await b.bringToFront();
+  await b.goto(url+'/legacy-v5.html');
+  await choose(b,panel,'2026-12-15');
+  await panel.getByRole('button',{name:'تحديث سجلات اليوم'}).click();
+  await panel.getByText('غياب · 2026-12-15',{exact:true}).waitFor();
+  await panel.getByRole('button',{name:'تسجيل غياب في السجل المركزي'}).click();
+  await panel.getByRole('status').filter({hasText:'لم يُكرر'}).waitFor();
+  await panel.getByLabel('تاريخ السجل المركزي').fill('2026-12-16');
+  await panel.getByRole('button',{name:'تسجيل غياب في السجل المركزي'}).click();
+  await panel.getByRole('status').filter({hasText:'سُجّل الغياب مركزيًا'}).waitFor();
+  await a.bringToFront();
+  await a.reload();
+  await choose(a,aPanel,'2026-12-16');
+  await aPanel.getByRole('button',{name:'تحديث سجلات اليوم'}).click();
+  await aPanel.getByText('غياب · 2026-12-16',{exact:true}).waitFor();
+  const centralRows=(await staffLedger.list({id:iPad},'legacy-fixture-teacher','2026-12-15','2026-12-16')).events;
+  assert.deepEqual(centralRows.map(e=>[e.from,e.created_by]),[['2026-12-15',iPad],['2026-12-16',iPhone]]);
+  assert.deepEqual((await stage.read({id:iPhone})).payload.events,[{id:'saved-ipad'}]);
+  console.log('HANI_V5_CANONICAL_ABSENCE_WRITES_TWO_WAYS_OK');
+
  }finally{if(browser)await browser.close();if(server)await new Promise(y=>server.close(y));await pool.end()}
 });

@@ -51,3 +51,29 @@ psql "$restore" -X -1 -v ON_ERROR_STOP=1 -f "$root/drafts/staff-reconciliation/h
 snapshot "$restore" > "$scratch/retry.txt"
 cmp "$scratch/before.txt" "$scratch/retry.txt"
 echo 'HODOOR_MIGRATION_REHEARSAL_OK: 18 original tables preserved; backup restored; 3 new tables; partial migration rolled back; retry succeeded.'
+
+# Rehearse the separate evidence extension after Hodoor, preserving all 21 current tables.
+for url in "$source" "$restore"; do
+ psql "$url" -X -v ON_ERROR_STOP=1 -c "INSERT INTO hani_hodoor_observations(school,id,teacher,day,state,imported_by,imported_at) VALUES ('test-school','hodoor-'||repeat('a',64),'synthetic-teacher','2026-12-13','absent','synthetic-manager','2026-12-13T12:00:00Z')"
+done
+old_tables="$(psql "$source" -XAt -v ON_ERROR_STOP=1 -c "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename")"
+test "$(printf '%s\n' "$old_tables" | wc -l)" -eq 21
+snapshot "$source" > "$scratch/evidence-before.txt"
+snapshot "$restore" > "$scratch/evidence-restore-before.txt"
+cmp "$scratch/evidence-before.txt" "$scratch/evidence-restore-before.txt"
+psql "$source" -X -1 -v ON_ERROR_STOP=1 -f "$root/drafts/staff-reconciliation/staff-evidence-schema.sql"
+snapshot "$source" > "$scratch/evidence-after.txt"
+cmp "$scratch/evidence-before.txt" "$scratch/evidence-after.txt"
+test "$(psql "$source" -XAt -c "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" -eq 23
+psql "$restore" -X -v ON_ERROR_STOP=1 -c 'CREATE TABLE hani_staff_evidence_audit (sentinel integer)'
+if psql "$restore" -X -1 -v ON_ERROR_STOP=1 -f "$root/drafts/staff-reconciliation/staff-evidence-schema.sql"; then
+ echo 'Expected partial evidence schema to be rejected' >&2; exit 1
+fi
+test "$(psql "$restore" -XAt -c "SELECT (to_regclass('public.hani_staff_evidence') IS NULL)::int")" -eq 1
+snapshot "$restore" > "$scratch/evidence-rollback.txt"
+cmp "$scratch/evidence-restore-before.txt" "$scratch/evidence-rollback.txt"
+psql "$restore" -X -v ON_ERROR_STOP=1 -c 'DROP TABLE hani_staff_evidence_audit'
+psql "$restore" -X -1 -v ON_ERROR_STOP=1 -f "$root/drafts/staff-reconciliation/staff-evidence-schema.sql"
+snapshot "$restore" > "$scratch/evidence-retry.txt"
+cmp "$scratch/evidence-before.txt" "$scratch/evidence-retry.txt"
+echo 'STAFF_EVIDENCE_MIGRATION_REHEARSAL_OK: 21 existing tables preserved; 2 new tables; transaction rollback and retry verified.'

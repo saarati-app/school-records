@@ -10,6 +10,7 @@ async function exportApproved(record,version){
  const candidates=[record,...(record.history||[]).map(h=>h.snapshot)];
  const r=version===undefined?record:candidates.find(x=>x.version===version);
  if(!r||!policy.verify(r))fail(409,'Approved snapshot required');
+ if(r.appreciation?.schema===1)return require('./accountability-pdf.cjs').renderHtml(require('./appreciation-preview.cjs').approvedHtml(r));
  if(r.paperAttendance?.schema===1)return require('./accountability-pdf.cjs').renderHtml(require('./paper-attendance-pdf.cjs').formHtml(r));
  const accountability=r.accountability?.schema===1;
  const pdf=accountability?await PDFDocument.load(await require('./accountability-pdf.cjs').renderForm(r),{updateMetadata:false}):r.source?await validateSource(r.source):await PDFDocument.create({updateMetadata:false});if(r.source){for(const pos of r.source.positions){const page=pdf.getPage(pos.page-1),box=page.getCropBox();drawInk(page,r.slots.find(s=>s.id===pos.slot),box.x+pos.x*box.width,box.y+(1-pos.y-pos.h)*box.height,pos.w*box.width,pos.h*box.height);}}

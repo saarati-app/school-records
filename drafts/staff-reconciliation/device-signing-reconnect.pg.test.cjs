@@ -32,10 +32,15 @@ test('independent WebKit sessions keep unsent paper time and ink offline, refuse
   let posts=0;a.page.on('request',q=>{if(q.method()==='POST'&&q.url().endsWith('/'+r.id+'/sign'))posts++});
   await a.page.locator('#paper-time').fill('06:47');await ink(a.page);
   await a.context.setOffline(true);
-  await a.page.locator('#sign').click();
   await text(a.page,'connection-status','الاتصال بالخادم متوقف');
+  await a.page.locator('#sign').click();
   assert.equal(posts,0);assert.equal((await store.read({id:manager},r.id)).version,1);
   assert.equal(await a.page.locator('#paper-time').inputValue(),'06:47');
+  await a.context.setOffline(false);await a.page.locator('#connection-status').waitFor({state:'hidden'});
+  assert.equal(await a.page.locator('#paper-time').inputValue(),'06:47');
+  assert.equal(await a.page.locator('#sync-notice').isVisible(),false);
+  assert.equal(posts,0);
+  await a.context.setOffline(true);await text(a.page,'connection-status','الاتصال بالخادم متوقف');
 
   await b.page.locator('#paper-time').fill('06:46');await ink(b.page);await b.page.locator('#sign').click();
   await text(b.page,'status','تم حفظ التوقيع في الخادم');assert.equal((await store.read({id:manager},r.id)).version,2);

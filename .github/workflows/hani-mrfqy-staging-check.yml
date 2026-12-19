@@ -12,6 +12,8 @@ on:
       - 'drafts/staff-reconciliation/staff-reconciliation.js'
       - 'hani-portal.html'
       - 'hani-portal.js'
+      - 'hani-sequential-ui.html'
+      - 'hani-sequential-ui.js'
       - 'hani-visual-status.js'
   workflow_dispatch:
 permissions:

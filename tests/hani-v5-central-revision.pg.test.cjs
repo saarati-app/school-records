@@ -34,6 +34,7 @@ test('two device sessions notice a newer V5 snapshot without replacing a local d
   console.log('HANI_V5_2_SESSIONS_REMOTE_AWARE_NO_OVERWRITE_OK');
   const view=b.getByRole('button',{name:'عرض الغياب المحفوظ مركزيًا'}),panel=b.getByRole('region',{name:'الغياب المحفوظ مركزيًا'});
   await view.click();
+  await panel.locator('select option').first().waitFor({state:'attached'});
   await panel.getByLabel('تاريخ السجل المركزي').fill('2026-12-14');
   await panel.getByRole('button',{name:'تحديث سجلات اليوم'}).click();
   await panel.getByRole('status').filter({hasText:'لا توجد سجلات غياب'}).waitFor();

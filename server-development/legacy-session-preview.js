@@ -76,7 +76,7 @@
  ledgerPanel.append(heading,teacherInput,dateInput,loadLedger,openLedger,ledgerStatus,eventsList);document.body.append(ledgerPanel);
  let ledgerEpoch=0;
  function resetLedger(){
-  ledgerEpoch++;ledgerPanel.hidden=true;loadLedger.disabled=true;teacherInput.replaceChildren();eventsList.replaceChildren();ledgerStatus.textContent='';
+  ledgerEpoch++;ledgerPanel.hidden=true;loadLedger.disabled=teacherInput.disabled=dateInput.disabled=true;teacherInput.replaceChildren();eventsList.replaceChildren();ledgerStatus.textContent='';
  }
  function ledgerValid(g,owner){return g===ledgerEpoch&&account===owner&&!ledgerPanel.hidden&&navigator.onLine!==false}
  async function ledgerJson(route){
@@ -104,7 +104,7 @@
    const directory=await ledgerJson('staff-directory');
    if(!ledgerValid(g,owner)||!(await sameAccount(owner))||!ledgerValid(g,owner))return;
    directory.filter(x=>x.role==='teacher'&&typeof x.id==='string').forEach((x,i)=>{const option=document.createElement('option');option.value=x.id;option.textContent=safeTeacher(x.id,i);teacherInput.append(option)});
-   loadLedger.disabled=!teacherInput.value;ledgerStatus.textContent='اختر المعلم واليوم ثم حدّث السجل؛ لا تتغير سجلات V5 المحلية';
+   dateInput.disabled=teacherInput.disabled=loadLedger.disabled=!teacherInput.value;ledgerStatus.textContent='اختر المعلم واليوم ثم حدّث السجل؛ لا تتغير سجلات V5 المحلية';
    ledgerPanel.scrollIntoView({block:'start'});
   }catch(e){if(ledgerValid(g,owner))ledgerStatus.textContent=e.message}
  };

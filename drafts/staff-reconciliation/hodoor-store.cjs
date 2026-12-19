@@ -20,8 +20,15 @@ function open(pool){
   if(ids.length){const r=await c.query("SELECT id FROM hani_sign_accounts WHERE school=$1 AND role='teacher' AND active=true AND id=ANY($2::text[]) FOR SHARE",[a.school,ids]);if(r.rowCount!==ids.length)fail(400,'Teacher mapping unavailable')}
   return p;
  }
+ async function priorConflicts(c,a,events){
+  if(!events.length)return [];
+  const dates=events.map(e=>e.day).sort();
+  const existing=await c.query("SELECT teacher,day::text AS day,state FROM hani_hodoor_observations WHERE school=$1 AND teacher=ANY($2::text[]) AND day BETWEEN $3 AND $4",[a.school,[...new Set(events.map(e=>e.teacher))],dates[0],dates.at(-1)]);
+  const previous=new Map();for(const e of existing.rows){const k=JSON.stringify([e.teacher,e.day]);if(!previous.has(k))previous.set(k,new Set());previous.get(k).add(e.state)}
+  return events.flatMap(e=>{const states=[...(previous.get(JSON.stringify([e.teacher,e.day]))||[])].filter(s=>s!=='unrecorded'&&s!==e.state);return e.state!=='unrecorded'&&states.length?[{id:e.id,teacher:e.teacher,day:e.day,incoming:e.state,previous:states.sort()}]:[]})
+ }
  return {
-  preview(session,b){return tx(session,(c,a)=>inspect(c,a,b))},
+  preview(session,b){return tx(session,async(c,a)=>{const p=await inspect(c,a,b),crossFileIssues=await priorConflicts(c,a,p.events);return {...p,crossFileIssues,requiresReview:p.requiresReview||crossFileIssues.length>0}})},
   commit(session,b,{acknowledgeConflicts=false}={}){
    return tx(session,async(c,a)=>{
     const p=await inspect(c,a,b);if(!p.events.length)fail(400,'No validated observations');
@@ -31,9 +38,7 @@ function open(pool){
     // Serialise imports per school; the stable event ID and provenance constraints protect idempotence.
     await c.query('SELECT pg_advisory_xact_lock(hashtext($1),197031)',[a.school]);
     // A conflict may also exist in an earlier file; never silently resolve it.
-    const existing=await c.query("SELECT teacher,day::text AS day,state FROM hani_hodoor_observations WHERE school=$1 AND teacher=ANY($2::text[]) AND day BETWEEN $3 AND $4",[a.school,[...new Set(p.events.map(e=>e.teacher))],p.events.map(e=>e.day).sort()[0],p.events.map(e=>e.day).sort().at(-1)]);
-    const previous=new Map();for(const e of existing.rows){const k=JSON.stringify([e.teacher,e.day]);if(!previous.has(k))previous.set(k,new Set());previous.get(k).add(e.state)}
-    const cross=p.events.some(e=>{const states=previous.get(JSON.stringify([e.teacher,e.day]));return e.state!=='unrecorded'&&states&&[...states].some(s=>s!=='unrecorded'&&s!==e.state)});
+    const cross=(await priorConflicts(c,a,p.events)).length>0;
     if(cross&&acknowledgeConflicts!==true)fail(409,'Review earlier conflicting observations first');
     let added=0,proofs=0;
     for(const e of p.events){

@@ -16,6 +16,7 @@ test('actual PostgreSQL: scope, validation, idempotent imports, cross-file confl
   assert.deepEqual(await store.list(other,'2026-12-13','2026-12-13'),[]);
   assert.equal((await store.list(m,'2026-12-13','2026-12-13')).length,1);
   const conflicting={...base,rows:[['One','2026-12-13','present']],fileDigest:'c'.repeat(64)};
+  const checked=await store.preview(m,conflicting);assert.equal(checked.requiresReview,true);assert.equal(checked.crossFileIssues.length,1);assert.deepEqual(checked.crossFileIssues[0].previous,['absent']);
   await assert.rejects(store.commit(m,conflicting),e=>e.status===409);
   assert.equal((await store.commit(m,conflicting,{acknowledgeConflicts:true})).requiresReview,true);
   assert.equal((await store.list(m,'2026-12-13','2026-12-13')).length,2);

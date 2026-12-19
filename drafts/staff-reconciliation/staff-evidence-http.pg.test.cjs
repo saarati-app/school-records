@@ -31,6 +31,8 @@ test('central authenticated HTTP integration: opt-in only; roles, scope, review,
   const pre=await (await req('/hodoor/preview','http-m1',{file,options})).json();
   assert.equal((await req('/hodoor/commit','http-m1',{file,options})).status,409);
   assert.equal((await req('/hodoor/commit','http-m1',{file,options:{...options,reviewToken:pre.reviewToken}})).status,200);
+  assert.equal((await req('/transfer-preview'+period,'http-t1')).status,403);
+  const proposal=await (await req('/transfer-preview'+period)).json();assert.equal(proposal.readOnly,true);assert.equal(proposal.items[0].state,'unresolved');
   const before=await (await req('/summary'+period)).json();assert.equal(before.rows[0].status,'unresolved-absence');
   const decision={action:'review',revision:e.revision,reviewedDigest:e.fileDigest,confirmed:true,reason:'Synthetic review'};
   assert.equal((await req('/evidence/'+e.id+'/decision','http-m1',decision)).status,200);
@@ -39,4 +41,24 @@ test('central authenticated HTTP integration: opt-in only; roles, scope, review,
   assert.deepEqual(await (await req('/evidence'+period,'http-m2')).json(),[]);
   await auth.revoke(tokens['http-m1']);assert.equal((await req('/summary'+period)).status,401);
  }finally{for(const s of [server,disabled])if(s)await new Promise(r=>s.close(r));await pool.end()}
+});
+
+test('ledger transfer is a read-only proposal; unresolved or pending evidence never qualifies; no duplicate or cross-school leakage',async()=>{
+ const pool=new Pool({connectionString:process.env.HANI_DRAFT_DB});
+ try{
+  await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ('transfer-m','transfer-a','manager'),('transfer-t','transfer-a','teacher'),('transfer-other','transfer-b','manager')");
+  const e=require('./staff-evidence-store.cjs').openEvidence(pool),h=require('./hodoor-store.cjs').open(pool),actor={id:'transfer-m'},teacher='transfer-t';
+  await h.commit(actor,{mapping:{teacher:0,day:1,state:2},teacherMap:{One:teacher},statusMap:{Absent:'absent'},fileDigest:'b'.repeat(64),worksheetIndex:1,dateFormat:'iso',rows:[['One','2026-12-13','Absent'],['One','2026-12-14','Absent'],['One','2026-12-15','Absent'],['One','2026-12-16','Absent']]});
+  const decision=await e.create(actor,{type:'manual',teacher,from:'2026-12-13',to:'2026-12-15',kind:'absence'},image);
+  await e.decide(actor,decision.id,{action:'review',revision:decision.revision,reviewedDigest:decision.fileDigest,confirmed:true,reason:'Test only'});
+  await e.create(actor,{type:'fares',teacher,from:'2026-12-14',to:'2026-12-14',kind:'sick',externalState:'pending'},image);
+  await pool.query("INSERT INTO hani_staff_ledger(school,event_key,teacher,kind,from_day,to_day,note,created_by) VALUES ('transfer-a','prior', 'transfer-t','absence','2026-12-15','2026-12-15','Synthetic','transfer-m')");
+  const p=await e.transferPreview(actor,'2026-12-13','2026-12-16');
+  assert.deepEqual(p.items.map(x=>[x.day,x.state]),[['2026-12-13','candidate'],['2026-12-14','pending-evidence'],['2026-12-15','existing-ledger'],['2026-12-16','unresolved']]);assert.equal(p.transferEnabled,false);assert.equal(p.readOnly,true);assert.equal(p.items[0].decisions[0].id,decision.id);
+  assert.deepEqual((await e.transferPreview({id:'transfer-other'},'2026-12-13','2026-12-16')).items,[]);
+  await assert.rejects(e.transferPreview({id:teacher},'2026-12-13','2026-12-16'),x=>x.status===403);
+  assert.equal(Number((await pool.query("SELECT count(*) FROM hani_staff_ledger WHERE school='transfer-a'")).rows[0].count),1);
+  assert.equal(Number((await pool.query("SELECT count(*) FROM hani_sign_records WHERE school='transfer-a'")).rows[0].count),0);
+  const rev=await e.get(actor,decision.id);await e.decide(actor,decision.id,{action:'revoke',revision:rev.revision,confirmed:true,reason:'Test revocation'});assert.equal((await e.transferPreview(actor,'2026-12-13','2026-12-13')).items[0].state,'unresolved');
+ }finally{await pool.end()}
 });

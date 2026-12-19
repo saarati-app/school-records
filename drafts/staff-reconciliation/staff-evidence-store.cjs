@@ -26,6 +26,18 @@ function openEvidence(pool){
   if(!q.rowCount)fail(404,'Evidence unavailable');return q.rows[0];
  }
  async function audit(c,a,e,action,reason){await c.query('INSERT INTO hani_staff_evidence_audit(school,evidence,actor,action,revision,reason) VALUES($1,$2,$3,$4,$5,$6)',[a.school,e.id,a.id,action,e.revision,reason])}
+ async function reportTx(c,a,from,to){
+   let dates;try{dates=days(from,to)}catch{fail(400,'Invalid date range')}
+   const roster=(await c.query("SELECT id FROM hani_sign_accounts WHERE school=$1 AND role='teacher' AND active=true ORDER BY id",[a.school])).rows.map(x=>x.id);
+   if(roster.length*dates.length>50000)fail(400,'Report range too large');
+   const h=(await c.query('SELECT id,teacher,day::text AS day,state FROM hani_hodoor_observations WHERE school=$1 AND teacher=ANY($2::text[]) AND day BETWEEN $3 AND $4 ORDER BY teacher,day,state',[a.school,roster,from,to])).rows;
+   const e=(await c.query('SELECT '+fields+' FROM hani_staff_evidence WHERE school=$1 AND (teacher IS NULL OR teacher=ANY($2::text[])) AND from_day<=$4 AND to_day>=$3 ORDER BY from_day,id LIMIT 5001',[a.school,roster,from,to])).rows;
+   if(e.length>5000)fail(400,'Evidence report range too large');
+   const rows=roster.length?reconcile({teachers:roster,from,to,hodoor:h,...project(e)}).map(r=>({...r,...dateFields(r.day)})):[];
+   const totals={days:rows.length,needsReview:rows.filter(r=>r.needsReview).length,unresolvedAbsence:rows.filter(r=>r.status==='unresolved-absence').length,conflicts:rows.filter(r=>r.status==='review').length,unrecorded:rows.filter(r=>r.status==='unrecorded').length,countedAbsence:rows.filter(r=>r.countAbsence).length,pendingEvidence:e.filter(r=>r.state==='draft').length};
+   // Reviewed sources do not establish full attendance coverage or authorise automatic ledger writes.
+   return {from,to,source:'hodoor-and-reviewed-evidence',complete:false,rows,totals,evidence:e};
+ }
  return {
   create(session,input,bytes){return tx(session,async(c,a)=>{
    if(!Buffer.isBuffer(bytes)||bytes.length>5*1024*1024)fail(400,'Invalid evidence file');
@@ -58,17 +70,23 @@ function openEvidence(pool){
    try{days(from,to)}catch{fail(400,'Invalid date range')}
    const rows=(await c.query('SELECT '+fields+' FROM hani_staff_evidence WHERE school=$1 AND from_day<=$3 AND to_day>=$2 ORDER BY from_day,id LIMIT 5001',[a.school,from,to])).rows;if(rows.length>5000)fail(400,'Evidence list range too large');return rows;
   })},
-  summary(session,from,to){return tx(session,async(c,a)=>{
-   let dates;try{dates=days(from,to)}catch{fail(400,'Invalid date range')}
-   const roster=(await c.query("SELECT id FROM hani_sign_accounts WHERE school=$1 AND role='teacher' AND active=true ORDER BY id",[a.school])).rows.map(x=>x.id);
-   if(roster.length*dates.length>50000)fail(400,'Report range too large');
-   const h=(await c.query('SELECT id,teacher,day::text AS day,state FROM hani_hodoor_observations WHERE school=$1 AND teacher=ANY($2::text[]) AND day BETWEEN $3 AND $4 ORDER BY teacher,day,state',[a.school,roster,from,to])).rows;
-   const e=(await c.query('SELECT '+fields+' FROM hani_staff_evidence WHERE school=$1 AND (teacher IS NULL OR teacher=ANY($2::text[])) AND from_day<=$4 AND to_day>=$3 ORDER BY from_day,id LIMIT 5001',[a.school,roster,from,to])).rows;
-   if(e.length>5000)fail(400,'Evidence report range too large');
-   const rows=roster.length?reconcile({teachers:roster,from,to,hodoor:h,...project(e)}).map(r=>({...r,...dateFields(r.day)})):[];
-   const totals={days:rows.length,needsReview:rows.filter(r=>r.needsReview).length,unresolvedAbsence:rows.filter(r=>r.status==='unresolved-absence').length,conflicts:rows.filter(r=>r.status==='review').length,unrecorded:rows.filter(r=>r.status==='unrecorded').length,countedAbsence:rows.filter(r=>r.countAbsence).length,pendingEvidence:e.filter(r=>r.state==='draft').length};
-   // Reviewed sources do not establish full attendance coverage or authorise automatic ledger writes.
-   return {from,to,source:'hodoor-and-reviewed-evidence',complete:false,rows,totals};
+  summary(session,from,to){return tx(session,async(c,a)=>{const {evidence,...report}=await reportTx(c,a,from,to);return report})},
+  transferPreview(session,from,to){return tx(session,async(c,a)=>{
+   const {rows,evidence}=await reportTx(c,a,from,to);
+   const ledger=(await c.query("SELECT event_key,teacher,from_day::text AS \"from\",to_day::text AS \"to\" FROM hani_staff_ledger WHERE school=$1 AND kind='absence' AND from_day<=$3 AND to_day>=$2 ORDER BY teacher,from_day,event_key LIMIT 5001",[a.school,from,to])).rows;
+   if(ledger.length>5000)fail(400,'Ledger range too large');
+   if(rows.filter(x=>x.countAbsence||x.needsReview).length>2000)fail(400,'Narrow the transfer preview period');
+   const items=[];
+   for(const row of rows){
+    if(!row.countAbsence&&!row.needsReview)continue;
+    const existing=ledger.filter(x=>x.teacher===row.teacher&&x.from<=row.day&&x.to>=row.day).map(x=>x.event_key);
+    const pending=evidence.filter(x=>x.state==='draft'&&x.from<=row.day&&x.to>=row.day&&(x.teacher===row.teacher||x.type==='calendar'&&x.details.scope!=='students')).map(x=>x.id);
+    const decisions=evidence.filter(x=>x.type==='manual'&&x.state==='reviewed'&&x.details.kind==='absence'&&x.teacher===row.teacher&&x.from<=row.day&&x.to>=row.day).map(x=>({id:x.id,revision:x.revision,digest:x.fileDigest}));
+    const state=existing.length?'existing-ledger':row.needsReview?'unresolved':pending.length?'pending-evidence':row.excluded||!decisions.length?'blocked':'candidate';
+    items.push({teacher:row.teacher,day:row.day,hijri:row.hijri,status:row.status,state,existing,pending,decisions});
+   }
+   const totals=Object.fromEntries(['existing-ledger','unresolved','pending-evidence','blocked','candidate'].map(k=>[k,items.filter(x=>x.state===k).length]));
+   return {from,to,items,totals,readOnly:true,transferEnabled:false};
   })}
  }
 }

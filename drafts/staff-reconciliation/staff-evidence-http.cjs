@@ -26,6 +26,7 @@ function openHttp(pool){
   }
   let out;const item=p.match(/^\/evidence\/(evidence-[a-f0-9]{64})(?:\/(source|decision))?$/);
   if(method==='GET'&&p==='/summary')out=await evidence.summary(a,q.get('from'),q.get('to'));
+  else if(method==='GET'&&p==='/transfer-preview')out=await evidence.transferPreview(a,q.get('from'),q.get('to'));
   else if(method==='GET'&&p==='/evidence')out=await evidence.list(a,q.get('from'),q.get('to'));
   else if(method==='POST'&&p==='/evidence'){const b=await json(req);out=await evidence.create(a,b.evidence,bytes(b.file));res.statusCode=out.created?201:200}
   else if(method==='GET'&&item&&!item[2])out=await evidence.get(a,item[1]);

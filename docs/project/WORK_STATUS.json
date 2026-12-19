@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-19",
   "owner": "Muhammad and main ChatGPT conversation (primary development); Dot independent read-only monitoring",
-  "status": "Native V5 canonical staff absence checkpoint on independent branch; automated CI in progress at recorded observation; staging unchanged",
+  "status": "Canonical V5 absence branch verified; exact shared release tests pending before any publish",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "84bf81b69a0daf3aa167eb25ada9860e6701a3c4",
   "staging_deployed_sha": "84bf81b69a0daf3aa167eb25ada9860e6701a3c4",
@@ -10,7 +10,7 @@
   "external_acceptance_run": 50532469068,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "ChatGPT primary: integrate guarded original V5 teacher absence to central record, test hosted owner permissions and two device contexts; Dot read-only monitoring",
-  "next": "Check run 50536363982; fix any actual errors; exact shared CI and rehearsal then publish only after acceptance. Remaining central forms/record parity, upload evidence ledger and physical Apple acceptance stay open.",
+  "next": "Exact shared full and rehearsal and all affected tests; controlled staging only after successful CI; verify externally; retain 84bf81b until then.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -350,7 +350,10 @@
     "commit": "401d62f0840f86300e942e7c6f39c24bd9a66307",
     "base": "d24fdafa1b518a0b0fa2dec47c38cd6b196cee54",
     "run": 50536363982,
-    "status": "CI in_progress at observation",
-    "scope": "Dot native form handoff, canonical duplicate guard, preserved snapshot sync, same owner hosted double session"
+    "status": "candidate pass 2/2, shared CI pending",
+    "scope": "Dot native form handoff, canonical duplicate guard, preserved snapshot sync, same owner hosted double session",
+    "passed": 2,
+    "failed": 0,
+    "verified_at": "2026-12-19T20:34:32.750Z"
   }
 }

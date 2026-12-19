@@ -226,5 +226,21 @@
     "external": 50509003942,
     "verified_at_utc": "2026-12-19T16:08:07Z",
     "scope": "synthetic staging only; suites 54/54 browser, 37/37 WebKit/PG, 6/6 reviewed report and Docker image; do not add as completion counters"
+  },
+  "chatgpt_v5_continuity": {
+    "owner": "ChatGPT",
+    "branch": "hani-v5-continuity-live-20261219",
+    "commit": "9e2842f99ab9bbe43e7312fe85653de02395b3c0",
+    "base": "dd9a93407d8351d5b862646783a846fe571bc756",
+    "status": "candidate-awaiting-ci; not deployed",
+    "scope": "Original V5 continuity, 10 second owner and notification refresh, real PostgreSQL counters, password self-change, local V5 conflict detection; no main change.",
+    "local_passed": 11,
+    "ci_runs": [
+      50529975595,
+      50529975646,
+      50529975589,
+      50529975597
+    ],
+    "next": "Verify CI, coordinate exact integration with Dot; native hosted V5 still requires isolation and synchronization, do not disable deployment guards."
   }
 }

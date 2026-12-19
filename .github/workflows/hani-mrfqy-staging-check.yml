@@ -1,7 +1,7 @@
 name: Mrfqy rootless staging rehearsal
 on:
   push:
-    branches: [hani-v5-6-development, hani-staff-reconciliation-integration]
+    branches: [hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview]
     paths:
       - 'deploy/mrfqy-staging-first.sh'
       - 'deploy/mrfqy-staging-update.sh'
@@ -35,7 +35,7 @@ jobs:
           HANI_STAGING_CONFIRM: INITIALIZE_SYNTHETIC_MRFQY_ONLY
         run: |
           set -euo pipefail
-          old=19b615f4df4820443ba7c9554119c9e70029d6b4
+          old=60949786a8c7a8827c86985c142b4f39e11478d6
           git worktree add --detach "$RUNNER_TEMP/hani-old" "$old"
           (cd "$RUNNER_TEMP/hani-old"; bash deploy/mrfqy-staging-first.sh "$old")
       - name: Verify persistent database and refusal to reinitialize
@@ -76,5 +76,29 @@ jobs:
           done
           curl -fsS --max-time 4 --cacert "$HOME/.hani-mrfqy-staging/tls.crt" https://127.0.0.1:18443/readyz >/dev/null
           test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc 'SELECT count(*) FROM hani_student_profiles')" = 13
+          test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 23
           echo HANI_STAGE_UPDATE_REHEARSAL_OK
+      - name: Verify actual HTTPS preview, synthetic manager and teacher restriction
+        run: |
+          set -euo pipefail
+          state="$HOME/.hani-mrfqy-staging"
+          source "$state/accounts.env"
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          root=https://127.0.0.1:18443
+          api="$root/api/signing"
+          for role in MANAGER TEACHER; do
+            if [[ "$role" == MANAGER ]]; then account=acceptance-manager; else account=acceptance-teacher; fi
+            var="HANI_ACCEPTANCE_${role}_PASSWORD"
+            jq -n --arg account "$account" --arg password "${!var}" '{account:$account,password:$password}' > "$work/login.json"
+            curl -fsS --cacert "$state/tls.crt" -c "$work/$role.cookies" -H 'Content-Type: application/json' --data-binary @"$work/login.json" "$api/login" >/dev/null
+            rm "$work/login.json"
+          done
+          curl -fsS --cacert "$state/tls.crt" "$root/staff-reconciliation.html" | grep -q 'بيانات اصطناعية فقط'
+          curl -fsS --cacert "$state/tls.crt" "$root/hani-reconciliation-runtime.json" | jq -e '.enabled==true'
+          url="$api/staff-reconciliation/summary?from=2026-12-13&to=2026-12-13"
+          curl -fsS --cacert "$state/tls.crt" -b "$work/MANAGER.cookies" "$url" | jq -e '.complete==false'
+          test "$(curl -sS --cacert "$state/tls.crt" -b "$work/TEACHER.cookies" -o /dev/null -w '%{http_code}' "$url")" = 403
+          test "$(curl -sS --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "$url")" = 401
+          echo HANI_STAGE_RECONCILIATION_SYNTHETIC_HTTPS_OK
 

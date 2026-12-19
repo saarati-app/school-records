@@ -79,6 +79,19 @@ schema_digest "$oldimage" > "$work/old.schema"
 schema_digest "$newimage" > "$work/new.schema"
 test -s "$work/old.schema"
 cmp -s "$work/old.schema" "$work/new.schema" || { echo 'Schema change requires a separately tested migration and rollback'; exit 8; }
+# Separate, tested synthetic-only additive migration explicitly requested by release manifest.
+reconciliation_env=()
+if [[ -f deploy/reconciliation-preview-release.txt ]]; then
+  [[ "$(cat deploy/reconciliation-preview-release.txt)" == SYNTHETIC_RECONCILIATION_PREVIEW_V1 ]] || exit 8
+  table_count="$(podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")"
+  if [[ "$table_count" == 18 ]]; then
+    [[ "$old" == 60949786a8c7a8827c86985c142b4f39e11478d6 ]] || { echo 'Unsupported original staging release'; exit 8; }
+    HANI_RECONCILIATION_MIGRATE_CONFIRM=MIGRATE_SYNTHETIC_RECONCILIATION_ONLY bash deploy/mrfqy-reconciliation-migration.sh "$1"
+  elif [[ "$table_count" != 23 || ! -f "$state/reconciliation-migration.sha" ]]; then
+    echo 'Unexpected reconciliation migration state; refusal'; exit 8
+  fi
+  reconciliation_env=(-e HANI_STAFF_RECONCILIATION_SYNTHETIC=ENABLE_SYNTHETIC_RECONCILIATION_PREVIEW)
+fi
 # Freeze application writes before dumping and comparing the restored verification database.
 podman stop --time 20 "$app" >/dev/null
 stopped=true
@@ -121,7 +134,7 @@ podman rename "$app" "$rollback"
 renamed=true
 new_attempted=true
 podman run -d --init --name "$app" --restart=unless-stopped --pod "$pod" \
-  --env-file "$state/app.env" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
+  --env-file "$state/app.env" "${reconciliation_env[@]}" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
   -v "$state/tls.crt:/app/.hani-tls/cert.pem:ro" --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop=ALL --security-opt=no-new-privileges "$newimage" >/dev/null
 for i in $(seq 1 60); do
@@ -130,6 +143,11 @@ for i in $(seq 1 60); do
 done
 for endpoint in healthz readyz hani-portal.html hani-attendance-ui.html hani-sequential-ui.html; do probe "$endpoint"; done
 test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' https://127.0.0.1:18443/api/signing/me)" = 401
+if (( ${#reconciliation_env[@]} )); then
+  probe staff-reconciliation.html
+  probe hani-reconciliation-runtime.json
+  test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' 'https://127.0.0.1:18443/api/signing/staff-reconciliation/summary?from=2026-12-13&to=2026-12-13')" = 401
+fi
 printf '%s\n' "$1" > "$state/release.sha.new"
 mv -T "$state/release.sha.new" "$state/release.sha"
 committed=true

@@ -13,10 +13,10 @@ function bytes(value){
  if(typeof value!=='string'||!value.length||value.length>4*Math.ceil(MAX_BYTES/3)||value.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(value))fail(400,'Invalid file encoding');
  const b=Buffer.from(value,'base64');if(b.length>MAX_BYTES||b.toString('base64')!==value)fail(400,'Invalid file encoding');return b;
 }
-function openHttp(pool){
+function openHttp(pool,{syntheticOnly=false}={}){
  const evidence=openEvidence(pool),workbook=openWorkbookService(pool);
  return async function handle(req,res,a,auth){
-  if((await auth.profile(a)).role!=='manager')fail(403,'Manager only');
+  const profile=await auth.profile(a);if(profile.role!=='manager')fail(403,'Manager only');if(syntheticOnly){const q=await pool.query("SELECT 1 FROM hani_sign_accounts WHERE id=$1 AND id='acceptance-manager' AND school='hani-acceptance-synthetic' AND active=true AND role='manager'",[a.id]);if(!q.rowCount)fail(403,'Synthetic acceptance manager only')}
   const u=new URL(req.url,'http://localhost'),p=u.pathname.slice('/api/signing/staff-reconciliation'.length),q=u.searchParams,method=req.method;
   if(method!=='GET'&&method!=='POST')fail(405,'Method not allowed');
   // Cookie requests are protected by the central boundary; additionally reject foreign Origin here.

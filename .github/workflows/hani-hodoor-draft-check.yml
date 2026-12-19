@@ -1,7 +1,7 @@
 name: Hani Hodoor isolated persistence draft
 on:
   push:
-    branches: [hani-staff-reconciliation-draft, hani-staff-reconciliation-integration]
+    branches: [hani-staff-reconciliation-draft, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview]
     paths: ['drafts/staff-reconciliation/**','.github/workflows/hani-hodoor-draft-check.yml','server-development/sequential-http.cjs']
 permissions:
   contents: read

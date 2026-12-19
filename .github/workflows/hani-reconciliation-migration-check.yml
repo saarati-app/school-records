@@ -1,8 +1,8 @@
 name: Staff reconciliation synthetic migration rehearsal
 on:
   push:
-    branches: [hani-staff-reconciliation-migration]
-    paths: ['deploy/mrfqy-reconciliation-migration.sh','.github/workflows/hani-reconciliation-migration-check.yml']
+    branches: [hani-staff-reconciliation-migration, hani-staff-reconciliation-staging-preview]
+    paths: ['deploy/**','.github/workflows/hani-reconciliation-migration-check.yml','server-development/start.cjs']
 permissions:
   contents: read
 jobs:

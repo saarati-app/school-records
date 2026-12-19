@@ -17,5 +17,26 @@
     "new request acceptance 12",
     "official approval"
   ],
-  "rules": "No overwrite; isolated branches; real test evidence; no confidential data; no background execution implied."
+  "rules": "No overwrite; isolated branches; real test evidence; no confidential data; no background execution implied.",
+  "parallel_chatgpt_checkpoint": {
+    "owner": "ChatGPT",
+    "status": "tested-awaiting-integrated-batch",
+    "branch": "hani-v6-integrated-chatgpt-20261219",
+    "commit": "3b0e444611c5d33f9a79cdb2e2b4c9631ba23693",
+    "base": "d0dbb447e970eb039371b5cdb524639308b50e55",
+    "test_run": 50479249905,
+    "unit_passed": 7,
+    "webkit_passed": 1,
+    "failed": 0,
+    "deployed": false,
+    "scope": "Internal notification lifecycle, reconnect, session validation and masking identifier-shaped values in notifications. Partial N01/N03/N11.",
+    "next": "Compare with current Dot head; continue remaining integrated scope independently; no partial deployment."
+  },
+  "documentation_ci": {
+    "run": 50478915690,
+    "passed": 53,
+    "failed": 1,
+    "failure": "teacher-followup-ui 30s timeout",
+    "newer_dot_regression": 50479337592
+  }
 }

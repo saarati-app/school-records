@@ -133,8 +133,9 @@ echo HANI_STAGE_DATABASE_RESTART_PERSISTENCE_OK
 podman rename "$app" "$rollback"
 renamed=true
 new_attempted=true
+published_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 podman run -d --init --name "$app" --restart=unless-stopped --pod "$pod" \
-  --env-file "$state/app.env" "${reconciliation_env[@]}" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
+  --env-file "$state/app.env" "${reconciliation_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
   -v "$state/tls.crt:/app/.hani-tls/cert.pem:ro" --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop=ALL --security-opt=no-new-privileges "$newimage" >/dev/null
 for i in $(seq 1 60); do
@@ -146,6 +147,10 @@ test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_
 if (( ${#reconciliation_env[@]} )); then
   probe staff-reconciliation.html
   probe hani-reconciliation-runtime.json
+  curl -fsS --max-time 4 --cacert "$state/tls.crt" https://127.0.0.1:18443/hani-portal.html -o "$work/published-portal.html"
+  grep -Fq "data-release=\"$1\"" "$work/published-portal.html"
+  grep -Fq "datetime=\"$published_at\"" "$work/published-portal.html"
+  echo HANI_PILOT_RELEASE_VISIBLE_OK
   test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' 'https://127.0.0.1:18443/api/signing/staff-reconciliation/summary?from=2026-12-13&to=2026-12-13')" = 401
 fi
 printf '%s\n' "$1" > "$state/release.sha.new"

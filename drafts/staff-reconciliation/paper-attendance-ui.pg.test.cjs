@@ -93,7 +93,7 @@ test('synthetic WebKit paper fallback: distinct attendance signatures, scoped re
   const downloaded=fs.readFileSync(await dl.path()),parsed=await PDFDocument.load(downloaded),first=parsed.getPage(0).getSize();
   assert.equal(parsed.getPageCount(),1);
   assert.ok(Math.abs(first.width-595.28)<1&&Math.abs(first.height-841.89)<1,'A4 Arabic attendance form');
-  const extracted=execFileSync('pdftotext',['-layout','-f','1','-l','1','-','-'],{input:downloaded,encoding:'utf8'}).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  const extracted=execFileSync('pdftotext',['-layout','-f','1','-l','1','-','-'],{input:downloaded,encoding:'utf8'}).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu,'').replace(/[ \t]*([-:])[ \t]*/g,'$1');
   const formatter=new Intl.DateTimeFormat('en-GB-u-ca-islamic-umalqura',{timeZone:'Asia/Riyadh',numberingSystem:'latn',day:'2-digit',month:'2-digit',year:'numeric'});
   const fields=Object.fromEntries(formatter.formatToParts(new Date(date+'T12:00:00Z')).map(x=>[x.type,x.value]));
   for(const value of [date,fields.year+'-'+fields.month+'-'+fields.day,arrival,departure])assert.ok(extracted.includes(value),'expected in PDF: '+value);

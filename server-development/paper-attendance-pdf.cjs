@@ -16,14 +16,16 @@ function formHtml(record){
  const a=record.paperAttendance;
  if(a?.schema!==1||!a.arrival||!a.departure||!record.approval||record.slots.length!==3||record.slots.some(s=>!s.ink))throw Error('Incomplete approved paper attendance');
  const date=Object.fromEntries(hijri.formatToParts(new Date(a.date+'T12:00:00Z')).map(p=>[p.type,p.value]));
+ const stamp=[date.year,date.month,date.day].join('-').replace(/[٠-٩]/g,x=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(x)));
+ const printReference='G '+a.date+' | H '+stamp+' | IN '+a.arrival+' | OUT '+a.departure;
  const signLabels=['توقيع الدخول','توقيع الخروج','توقيع المدير'];
  const signs=record.slots.map((s,i)=>'<td><strong>'+signLabels[i]+'</strong><div class="actor">'+escape(s.signedBy)+'</div>'+svg(s)+'<div class="small">وقت التوقيع: '+escape(instant.format(new Date(s.signedAt)))+'</div></td>').join('');
  return '<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>سجل حضور بديل تجريبي</title><style>'+
- '@page{size:A4;margin:17mm}body{font:13pt/1.5 "Noto Naskh Arabic","DejaVu Sans",sans-serif;color:#163c2c;margin:0}header{border-bottom:2px solid #408067;margin-bottom:5mm}h1{font-size:24pt;margin:1mm 0}p{margin:2mm 0}.pilot{color:#7c580e;font-weight:bold}.digits,.digits span{display:inline-block;direction:ltr}table{width:100%;border-collapse:collapse}td,th{padding:2.2mm;border:1px solid #c6dacf}th{text-align:right;background:#eef7f1}.actor{font-weight:normal;font-size:12pt}svg{display:block;margin:auto}.small{font-size:10pt}.print-meta{border-top:1px solid #c6dacf;margin-top:6mm;padding-top:3mm;font-size:10pt}h2{margin-bottom:2mm;font-size:16pt}</style></head><body>'+
+ '@page{size:A4;margin:17mm}body{font:13pt/1.5 "Noto Naskh Arabic","DejaVu Sans",sans-serif;color:#163c2c;margin:0}header{border-bottom:2px solid #408067;margin-bottom:5mm}h1{font-size:24pt;margin:1mm 0}p{margin:2mm 0}.pilot{color:#7c580e;font-weight:bold}.digits,.digits span{display:inline-block;direction:ltr}table{width:100%;border-collapse:collapse}td,th{padding:2.2mm;border:1px solid #c6dacf}th{text-align:right;background:#eef7f1}.actor{font-weight:normal;font-size:12pt}svg{display:block;margin:auto}.small{font-size:10pt}.print-meta{border-top:1px solid #c6dacf;margin-top:6mm;padding-top:3mm;font-size:10pt}h2{margin-bottom:2mm;font-size:16pt}.machine-reference{direction:ltr;text-align:left;font:9pt "DejaVu Sans Mono",monospace;padding-top:1mm}</style></head><body>'+
  '<header><div class="pilot">بيانات تدريبية · غير صالح للإرسال الرسمي</div><h1>سجل الحضور البديل</h1><p>توثيق الدخول والخروج عند تعذر استخدام حضوري</p></header>'+
  '<table><tr><th>المعلم</th><td>'+escape(a.displayName)+'</td></tr><tr><th>تاريخ الواقعة</th><td>'+num([date.year,date.month,date.day],'-')+' هـ / '+num(a.date.split('-'),'-')+' م</td></tr>'+
  '<tr><th>الدخول</th><td>'+num(a.arrival.split(':'),':')+'</td></tr><tr><th>الخروج</th><td>'+num(a.departure.split(':'),':')+'</td></tr></table>'+
  '<p class="small">وقت الدخول والخروج مدخل من المعلم؛ وقت التوقيع مسجّل تلقائيًا بتوقيت الرياض.</p><h2>التوقيعات المعتمدة</h2><table><tr>'+signs+'</tr></table>'+
- '<footer class="print-meta">مرجع السجل: <bdi dir="ltr">'+escape(record.id)+'</bdi> · الإصدار '+escape(record.version)+'<br>بصمة الاعتماد: <bdi dir="ltr">'+escape(record.approval.digest)+'</bdi></footer></body></html>';
+ '<footer class="print-meta">مرجع السجل: <bdi dir="ltr">'+escape(record.id)+'</bdi> · الإصدار '+escape(record.version)+'<br>بصمة الاعتماد: <bdi dir="ltr">'+escape(record.approval.digest)+'</bdi><div dir="ltr" class="machine-reference">'+escape(printReference)+'</div></footer></body></html>';
 }
 module.exports={formHtml};

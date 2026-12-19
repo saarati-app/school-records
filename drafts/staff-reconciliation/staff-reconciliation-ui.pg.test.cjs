@@ -44,8 +44,10 @@ test('WebKit XLSX import: explicit mapping, preview no writes, stale confirmatio
 test('WebKit reviewed transfer: explicit confirmation, stale revocation, one canonical absence and accountability draft',async()=>{
  const pool=new Pool({connectionString:process.env.HANI_DRAFT_DB});let browser,server;
  try{
-  const manager='transfer-ui-m',teacher='transfer-ui-t',school='transfer-ui';const actor={id:manager},day1='2026-12-13',day2='2026-12-14';
-  await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ($1,$3,'manager'),($2,$3,'teacher')",[manager,teacher,school]);
+  const manager='transfer-ui-m',teacher='transfer-ui-t',cover='transfer-ui-cover',student='transfer-ui-student',school='transfer-ui';const actor={id:manager},day1='2026-12-13',day2='2026-12-14';
+  await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ($1,$3,'manager'),($2,$3,'teacher'),($4,$3,'teacher'),($5,$3,'student')",[manager,teacher,school,cover,student]);
+  await pool.query("INSERT INTO hani_student_profiles(school,student,name,grade,section) VALUES($1,$2,'طالب تجريبي',1,'A')",[school,student]);
+  await pool.query("INSERT INTO hani_class_timetable(school,grade,section,weekday,effective,periods,approved_by) VALUES($1,1,'A',1,'2026-01-01',$2::jsonb,$3)",[school,JSON.stringify([{period:1,start:420,end:465,subject:'لغتي',teacher},{period:2,start:470,end:515,subject:'رياضيات',teacher:cover}]),manager]);
   const evidence=require('./staff-evidence-store.cjs').openEvidence(pool,{enableTransfer:true});
   await open(pool).commit(actor,{mapping:{teacher:0,day:1,state:2},teacherMap:{One:teacher},statusMap:{Absent:'absent'},fileDigest:'c'.repeat(64),worksheetIndex:1,dateFormat:'iso',rows:[[ 'One',day1,'Absent'],['One',day2,'Absent']]});
   const reviewed=[];
@@ -78,7 +80,7 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, one can
   const prior=await evidence.transferPreview(actor,day1,day2);const candidate=prior.items.find(x=>x.day===day2);
   await pick(day2).check();await page.locator('#transferConfirm').check();await page.locator('#transferCommit').click();
   await page.waitForFunction(()=>document.getElementById('status').textContent.includes('تم تسجيل 1 حالة'));
-  const result=await ledger.list(actor,teacher,day1,day2);assert.equal(result.events.length,1);assert.equal(result.events[0].from,day2);assert.equal(result.events[0].draft.approved,false);
+  const result=await ledger.list(actor,teacher,day1,day2);assert.equal(result.events.length,1);assert.equal(result.events[0].from,day2);assert.equal(result.events[0].draft.approved,false);assert.deepEqual(result.waiting.map(x=>[x.date,x.period,x.original,x.cover]),[[day2,1,teacher,cover]]);
   assert.ok(result.events[0].note.includes(reviewed[1].id+'@'+reviewed[1].revision));
   await assert.rejects(evidence.transfer(actor,{from:day1,to:day2,confirmed:true,items:[candidate]}),x=>x.status===409);
   await preview();assert.equal(await pick(day2).count(),0);assert.equal((await ledger.list(actor,teacher,day1,day2)).events.length,1);

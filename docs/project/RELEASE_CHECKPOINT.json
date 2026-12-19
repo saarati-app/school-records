@@ -1,13 +1,21 @@
 {
   "intent": "synthetic-staging-release-candidate",
-  "candidate_application_sha": "54da29acd5b6c3b81b97e9ebcf7353905f27c90b",
-  "previously_verified_staging_sha": "b8ba2461092ebcdb5375afa9d06afa22e20b7533",
+  "candidate_application_sha": "7e92784d528dc2856acc8d14eefad4aea2599eb4",
+  "previously_verified_staging_sha": "590c68778763e464fb76695de9a02142f7c7bc70",
   "application_flow_evidence": [
-    50479337668,
-    50479337592,
-    50479337580,
-    50479337603
+    50482999494,
+    50482999458,
+    50482999538,
+    50482999490,
+    50482999451
   ],
-  "note": "This file records an intentional candidate after a documentation-only fast-forward; it is not proof of deployment. The unchanged existing host guard still requires exact-head successful full and rehearsal push runs. Review tracked application changes before issuing a checkpoint.",
-  "scope": "attendance queue; no official rollout, no live school data"
+  "observed_failed_deployment": 50483441372,
+  "scope": "historical notification routes and authorized archive filters; synthetic staging only",
+  "shared_ref_lease": {
+    "owner": "Dot",
+    "purpose": "host requires exact current shared development head",
+    "expires_at_utc": "2026-12-19T12:10:00Z",
+    "instruction": "Keep all other pushes including docs on independent branches until publication and external verification are recorded, or this lease expires. No forced ref changes."
+  },
+  "note": "Previous publication attempt refused a fresh docs-only head. No code difference, guard unchanged. This candidate is not itself publication proof."
 }

@@ -122,7 +122,9 @@ function openEvidence(pool,{enableTransfer=false}={}){
     }
    }
    const calendars=[...official.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([day,scope])=>({day,scope,...dateFields(day)}));
-   return {...absence,assignments,calendars};
+   const rosterByDay=new Map();
+   for(const row of report.rows)rosterByDay.set(row.day,(rosterByDay.get(row.day)??0)+1);
+   return {...absence,assignments,calendars,rosterByDay};
   })},
 
   transfer(session,b){return tx(session,async(c,a)=>{

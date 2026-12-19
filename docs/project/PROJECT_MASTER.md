@@ -25,3 +25,5 @@
 [مرجع لوحة متابعة التطوير](https://github.com/saarati-app/school-records/blob/fd05b10c57cbf6e8a820970a6b8cc67e60508ed7/docs/project/OWNER_DASHBOARD.md) — فرع مستقل اجتاز الاختبار، والتفعيل التجريبي ينتظر الدمج والمهاجرة الآمنة. [حالة العمل](WORK_STATUS.json).
 
 أحدث مرشح جاهز لبروفة النشر: [54ac0ff](https://github.com/saarati-app/school-records/commit/54ac0ffbe6c98f7a57ea912c4ea436b78416b1db) و[بروفة 50500679413](https://github.com/saarati-app/school-records/actions/runs/50500679413). المرجع الأحدث للحالة هو WORK_STATUS وRELEASE_CHECKPOINT، لا يعني الاختبار نشرًا فعليًا.
+
+**أحدث نشر للوحة المالك:** [الإصدار المدمج](https://github.com/saarati-app/school-records/commit/97ff34372a2fd121c391f143089bc686666a79af)، [نتيجة النشر](https://github.com/saarati-app/school-records/actions/runs/50502981833)، [التحقق الخارجي](https://github.com/saarati-app/school-records/actions/runs/50503333297). [توثيق اللوحة](OWNER_DASHBOARD.md). راجع WORK_STATUS وRELEASE_CHECKPOINT للقبول المعلق.

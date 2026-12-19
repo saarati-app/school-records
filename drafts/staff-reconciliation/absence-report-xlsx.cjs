@@ -38,6 +38,19 @@ async function absenceReport(preview,combined=false){
  if(combined){
   const assignments=sheet(book,'الإجازة السنوية والمهام',[29,18,19,19,24],['حساب المعلم','اليوم','الميلادي','الهجري','التصنيف']);
   for(const x of preview.assignments)assignments.addRow([label(x.teacher),weekdays.format(new Date(x.day+'T12:00:00Z')),x.day,x.hijri,x.status==='annual'?'إجازة سنوية':'مهمة عمل']);
+  const collective=sheet(book,'الغياب الجماعي',[19,19,23,22,23],['الميلادي','الهجري','المعلمون النشطون','مسجل','لم يُرحّل']);
+  const byDay=new Map();
+  for(const x of picked){
+   if(!byDay.has(x.day))byDay.set(x.day,{hijri:x.hijri,teachers:new Set(),registered:0});
+   const data=byDay.get(x.day);
+   if(data.teachers.has(x.teacher))continue;
+   data.teachers.add(x.teacher);
+   if(x.state==='existing-ledger')data.registered++;
+  }
+  for(const [day,x] of [...byDay].sort(([a],[b])=>a.localeCompare(b))){
+   const size=preview.rosterByDay.get(day);
+   if(size>=2&&size===x.teachers.size)collective.addRow([day,x.hijri,size,x.registered,size-x.registered]);
+  }
   const calendar=sheet(book,'الإجازات الرسمية',[19,19,19,25],['اليوم','الميلادي','الهجري','نطاق التقويم']);
   for(const x of preview.calendars)calendar.addRow([x.weekday,x.day,x.hijri,x.scope==='all'?'المعلمون والطلاب':'المعلمون']);
  }
@@ -46,7 +59,7 @@ async function absenceReport(preview,combined=false){
   ['بداية الفترة (ميلادي)',preview.from],['نهاية الفترة (ميلادي)',preview.to],
   ['عدد أيام الغياب المدرجة',picked.length],
   ['نطاق التقرير','الغياب المؤكد بالمراجعة فقط؛ لا يتضمن الحالات المعلقة أو التعارضات أو المستثنيات. تُستبدل أسماء الحسابات الشبيهة بأرقام الهوية برموز داخل الملف.'],
-  ...(combined?[['الفصل بين الأوراق','الإجازات والمهام لا تدخل في عدد الغياب، والإجازة الرسمية على مستوى التقويم لا تُكرر لكل معلم.']]:[]),
+  ...(combined?[['الفصل بين الأوراق','الإجازات والمهام لا تدخل في عدد الغياب، والإجازة الرسمية على مستوى التقويم لا تُكرر لكل معلم.'],['شرط الغياب الجماعي','تُدرج الأيام التي ثبت فيها غياب كل معلم في القائمة النشطة؛ لا يُحتسب اليوم إذا كانت بيانات أحدهم معلقة أو غير متوفرة. ليست قائمة حضور تاريخية.']]:[]),
   ['حدود الاستخدام','معاينة غير مكتملة؛ عدم وجود صف لا يعني حضورًا مؤكدًا. لا يتم ترحيل أو اعتماد أي سجل من هذا التقرير.']
  ])meta.addRow(row);
  return {bytes:Buffer.from(await book.xlsx.writeBuffer()),name:(combined?'attendance-actions-':'absence-only-')+preview.from+'-to-'+preview.to+'.xlsx',mime:MIME};

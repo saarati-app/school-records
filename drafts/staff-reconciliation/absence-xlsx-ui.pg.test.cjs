@@ -14,16 +14,17 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
 test('iPad WebKit downloads a manager-only XLSX of confirmed absence days without writes',async()=>{
  const db=new URL(process.env.HANI_DRAFT_DB);
  assert.ok(db.hostname==='127.0.0.1'&&db.pathname==='/hani_draft');
- const pool=new Pool({connectionString:db.href}),manager='export-manager',teacher='export-teacher',other='export-other',school='export-school';
+ const pool=new Pool({connectionString:db.href}),manager='export-manager',teacher='export-teacher',colleague='export-teacher-b',other='export-other',school='export-school';
  let server,browser;
  try{
-  await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$4,'manager'),($2,$4,'teacher'),($3,'other-school','manager')",[manager,teacher,other,school]);
+  await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$4,'manager'),($2,$4,'teacher'),($3,'other-school','manager'),($5,$4,'teacher')",[manager,teacher,other,school,colleague]);
   const evidence=openEvidence(pool);
   async function add(input,review){
    const ev=await evidence.create({id:manager},input,png);
    if(review)await evidence.decide({id:manager},ev.id,{action:'review',revision:ev.revision,reviewedDigest:ev.fileDigest,confirmed:true,reason:'Synthetic fixture'});
   }
   await add({type:'manual',teacher,kind:'absence',from:'2026-12-13',to:'2026-12-18'},true);
+  await add({type:'manual',teacher:colleague,kind:'absence',from:'2026-12-13',to:'2026-12-14'},true);
   await add({type:'fares',teacher,kind:'sick',externalState:'pending',from:'2026-12-14',to:'2026-12-14'},true);
   await add({type:'calendar',kind:'suspension',scope:'staff',from:'2026-12-16',to:'2026-12-16'},true);
   await add({type:'fares',teacher,kind:'sick',externalState:'approved',from:'2026-12-17',to:'2026-12-17'},true);
@@ -55,13 +56,16 @@ test('iPad WebKit downloads a manager-only XLSX of confirmed absence days withou
   assert.deepEqual(rows.map(r=>r[2]),['2026-12-13','2026-12-15']);
   assert.ok(rows.every(r=>r[0]===teacher&&/^1448-/.test(r[3])));
   assert.match(rows[0][4],/لم يُرحّل/);assert.match(rows[1][4],/موجود/);
-  assert.equal(booked.worksheets[0].rowCount,3);
+  assert.equal(booked.worksheets[0].rowCount,5);
   assert.deepEqual(booked.getWorksheet('ملخص المعلمين').getRow(2).values.slice(1),[teacher,1,1,2]);
   await page.locator('#status').filter({hasText:'تم إعداد تقرير الغياب المؤكد'}).waitFor();
   const [combined]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'تنزيل الغياب والإجازات والمهام (Excel)'}).click()]);
   assert.equal(combined.suggestedFilename(),'attendance-actions-2026-12-13-to-2026-12-24.xlsx');
   const two=new ExcelJS.Workbook();await two.xlsx.readFile(await combined.path());
-  assert.equal(two.worksheets[0].rowCount,3);
+  assert.equal(two.worksheets[0].rowCount,5);
+  const collective=two.getWorksheet('الغياب الجماعي');
+  assert.equal(collective.rowCount,2);assert.equal(collective.getCell('A2').value,'2026-12-13');
+  assert.deepEqual(collective.getRow(2).values.slice(3),[2,0,2]);
   assert.deepEqual(two.getWorksheet('ملخص المعلمين').getRow(2).values.slice(1),[teacher,1,1,2,1,1]);
   const actionSheet=two.getWorksheet('الإجازة السنوية والمهام'),calendarSheet=two.getWorksheet('الإجازات الرسمية');
   assert.deepEqual(actionSheet.getRows(2,2).map(r=>[r.getCell(3).value,r.getCell(5).value]),[['2026-12-20','إجازة سنوية'],['2026-12-21','مهمة عمل']]);

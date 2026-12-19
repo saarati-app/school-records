@@ -4,7 +4,8 @@ const REPO='saarati-app/school-records', SHARED='hani-v5-6-development';
 const API='https://api.github.com/repos/'+REPO, RAW='https://raw.githubusercontent.com/'+REPO;
 const REF=/^[a-zA-Z0-9][a-zA-Z0-9/_-]{0,99}$/, SHA=/^[a-f0-9]{40}$/, ID=/^[a-zA-Z0-9_-]{1,128}$/;
 const COUNTERS=['principal','corrections','infrastructure','prior_deployment','new_requests','physical_device_acceptance','student_historical','base_paths_historical'];
-const CACHE_MS=20*60*1000, RETRY_MS=3*60*1000, RECENT_MS=30*60*1000, MAX_BYTES=768*1024;
+const CACHE_MS=60*60*1000, RETRY_MS=10*60*1000, RECENT_MS=30*60*1000, MAX_BYTES=768*1024;
+const PROGRESS_MS=60000, ACTIVITY_MS=3*60000;
 const iso=(v)=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(v)&&Number.isFinite(Date.parse(v))?v:null;
 const day=(v)=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))?v:null;
 const sha=(s)=>typeof s==='string'&&SHA.test(s)?s:null;
@@ -119,11 +120,52 @@ async function collect(fetcher,now){
   documentedRelease:{sha:currentSha,at:iso(current?.closed_at_utc)||iso(release.verified_at_utc),scope:'synthetic staging only'},
   links:{repository:fixedUrl(''),master:fixedUrl('blob/'+head+'/docs/project/PROJECT_MASTER.md'),workStatus:fixedUrl('blob/'+head+'/docs/project/WORK_STATUS.json'),progress:fixedUrl('blob/'+head+'/docs/project/PROGRESS.json'),tests:fixedUrl('blob/'+head+'/docs/project/TEST_RESULTS.md'),handover:fixedUrl('blob/'+head+'/docs/project/HANDOVER.md')}};
 }
+// Minute-level progress reads do not consume GitHub's unauthenticated REST quota.
+// The heavy pinned evidence remains independently cached; recent workflow activity has its own modest REST budget.
+function riyadhDayStart(now){
+ const d=new Date(now+3*3600000);d.setUTCHours(0,0,0,0);
+ return new Date(d.getTime()-3*3600000).toISOString().replace('.000Z','Z');
+}
+async function collectLiveProgress(fetcher,now){
+ const minute=Math.floor(now/PROGRESS_MS);
+ const progress=await jsonFrom(fetcher,RAW+'/'+SHARED+'/docs/project/PROGRESS.json?minute='+minute);
+ if(!progress?.counters||typeof progress.counters!=='object')throw Error('Invalid progress');
+ return {checkedAt:new Date(now).toISOString(),recordDay:day(progress.as_of),counters:normalizeCounters(progress),historicalGeneralPct:typeof progress.historical_general_pct==='number'&&progress.historical_general_pct>=0&&progress.historical_general_pct<=100?progress.historical_general_pct:null};
+}
+async function collectActivity(fetcher,now){
+ const start=riyadhDayStart(now);
+ const data=await jsonFrom(fetcher,API+'/actions/runs?per_page=30&created='+encodeURIComponent('>='+start));
+ if(!Array.isArray(data?.workflow_runs)||!Number.isSafeInteger(data.total_count)||data.total_count<0)throw Error('Invalid activity');
+ const rows=data.workflow_runs.slice(0,30).filter(r=>runId(r?.id)&&iso(r.created_at)&&Date.parse(r.created_at)>=Date.parse(start)&&Date.parse(r.created_at)<=now+60000);
+ const distinct=[...new Map(rows.map(r=>[r.id,r])).values()];
+ const counts={success:0,failure:0,active:0,other:0};
+ for(const r of distinct){
+  if(['queued','in_progress','waiting','requested','pending'].includes(r.status))counts.active++;
+  else if(r.status==='completed'&&r.conclusion==='success')counts.success++;
+  else if(r.status==='completed'&&['failure','timed_out','startup_failure'].includes(r.conclusion))counts.failure++;
+  else counts.other++;
+ }
+ return {checkedAt:new Date(now).toISOString(),dayStart:start,total:data.total_count,sampleSize:distinct.length,distinctCommits:new Set(distinct.map(r=>sha(r.head_sha)).filter(Boolean)).size,counts};
+}
+function liveCache(read,interval,clock){
+ let value=null,attempt=null,pending=null,failed=false;
+ return async(fetcher)=>{
+  const now=clock();
+  if(pending)await pending;
+  else if(attempt===null||now-attempt>=interval){
+   attempt=now;pending=read(fetcher,now).then(v=>{value=v;failed=false}).catch(()=>{failed=true}).finally(()=>{pending=null});
+   await pending;
+  }
+  const fresh=value&&!failed&&clock()-Date.parse(value.checkedAt)<interval;
+  return {status:!value?'unavailable':fresh?'fresh':'stale',...(value||{})};
+ };
+}
 function open({pool,env={},readiness,fetcher=globalThis.fetch,clock=Date.now}){
  const account=env.HANI_PROJECT_OWNER_ACCOUNT,school=env.HANI_PROJECT_OWNER_SCHOOL,initialHash=env.HANI_PROJECT_OWNER_INITIAL_HASH;
  if(initialHash!==undefined&&!/^[a-f0-9]{128}$/.test(initialHash))throw Error('Invalid private owner activation configuration');
  const configured=typeof account==='string'&&ID.test(account)&&account!=='acceptance-manager'&&typeof school==='string'&&ID.test(school);
  let cache=null,pending=null,lastAttempt=null,sourceError=false;
+ const progressLive=liveCache(collectLiveProgress,PROGRESS_MS,clock),activityLive=liveCache(collectActivity,ACTIVITY_MS,clock);
  async function allowed(actor){if(!configured||!actor||actor.id!==account)return false;try{const q=await pool.query("SELECT 1 FROM hani_sign_accounts a JOIN hani_project_owner_grant g ON g.account=a.id AND g.school=a.school WHERE a.id=$1 AND a.school=$2 AND a.role='manager' AND a.active=true AND g.enabled=true AND g.singleton=true",[account,school]);return q.rowCount===1}catch(e){if(e.code==='42P01')return false;throw e}}
  async function needsActivation(actor){
   if(!initialHash||!configured||actor?.id!==account)return false;
@@ -146,12 +188,14 @@ function open({pool,env={},readiness,fetcher=globalThis.fetch,clock=Date.now}){
  async function data(actor){
   if(!await allowed(actor)||await needsActivation(actor))throw fail(403,'Forbidden');
   const now=clock();
+  const livePending=Promise.all([progressLive(fetcher),activityLive(fetcher)]);
   if((!cache||now-Date.parse(cache.source.githubCheckedAt)>=CACHE_MS)&&(!sourceError||lastAttempt===null||now-lastAttempt>=RETRY_MS)){
    if(!pending){
     lastAttempt=now;pending=collect(fetcher,now).then(v=>{cache=v;sourceError=false}).catch(()=>{sourceError=true}).finally(()=>{pending=null});
    }
    await pending;
   }
+  const [progress,activity]=await livePending;
   // Recheck authorization after the asynchronous source fetch, including account deactivation.
   if(!await allowed(actor)||await needsActivation(actor))throw fail(403,'Forbidden');
   let health='unknown';
@@ -164,9 +208,10 @@ function open({pool,env={},readiness,fetcher=globalThis.fetch,clock=Date.now}){
    return {...s,recentEvidence:recent,state:!s.lastEvidenceAt?'unknown':!recent||sourceError||age>=CACHE_MS?'stale':s.test?.status==='in_progress'?'test-in-progress':'recent-evidence'}
   })}:null;
   return {checkedAt:new Date(now2).toISOString(),sourceStatus:!cache?'unavailable':sourceError||age>=CACHE_MS?'stale':cache.source.warnings.length?'partial':'fresh',
-   sourceAgeMs:age,server:{status:health,checkedAt:new Date(now2).toISOString(),release:liveRelease,deployedAt,
+   sourceAgeMs:age,live:{progress,activity},server:{status:health,checkedAt:new Date(now2).toISOString(),release:liveRelease,deployedAt,
     recordedRelease:snapshot?.documentedRelease?.sha||null,releaseMatch:liveRelease&&snapshot?.documentedRelease?.sha?liveRelease===snapshot.documentedRelease.sha:null},snapshot};
  }
  return {configured,allowed,data,needsActivation,activate};
 }
-module.exports={open,collect,normalizeCounters};
+module.exports={open,collect,normalizeCounters,collectLiveProgress,collectActivity};
+

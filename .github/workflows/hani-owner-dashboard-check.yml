@@ -1,7 +1,7 @@
 name: Hani project owner dashboard integrated check
 on:
   push:
-    branches: [hani-v6-owner-dashboard-20261219, hani-v6-owner-integration-20261219, hani-v6-owner-permissions-integrated-20261219]
+    branches: [hani-v6-owner-dashboard-20261219, hani-v6-owner-integration-20261219, hani-v6-owner-permissions-integrated-20261219, hani-v6-owner-compact-20261219, hani-v5-6-development]
 permissions:
   contents: read
 jobs:
@@ -51,3 +51,4 @@ jobs:
           npx playwright install --with-deps webkit
           cd "$GITHUB_WORKSPACE"
           NODE_PATH="$RUNNER_TEMP/hani-owner/node_modules" HANI_BROWSER=webkit node --test tests/hani-project-owner-browser.cjs tests/hani-notification-browser.cjs
+

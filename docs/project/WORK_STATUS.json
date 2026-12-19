@@ -1,16 +1,16 @@
 {
   "last_verified": "2026-12-19",
   "owner": "Dot; paired independent contribution from the ChatGPT notification branch",
-  "status": "synthetic routing and archive release verified",
+  "status": "owner release live; owner confirms first login on actual iPad; dashboard visual acceptance remains",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "cb2443e4bb6f808cf1962ca51005c15adbe550c8",
-  "staging_deployed_sha": "cb2443e4bb6f808cf1962ca51005c15adbe550c8",
-  "infra_ref": "f69d5fcf3c526d2188dc209e8804b64abc92f160",
-  "deployment_run": 50484006262,
-  "external_acceptance_run": 50484121899,
+  "verified_code_base": "97ff34372a2fd121c391f143089bc686666a79af",
+  "staging_deployed_sha": "97ff34372a2fd121c391f143089bc686666a79af",
+  "infra_ref": "40e847b20853b41d841374f7752c44635e475c3d",
+  "deployment_run": 50502981833,
+  "external_acceptance_run": 50503333297,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "ChatGPT: exclusive owner activation and safe first-login password change; Dot continues on independent branches.",
-  "next": "Review independent owner dashboard candidate and account privacy criteria; stage with appropriately private account only if authorized. Physical devices and official release remain open.",
+  "active_scope": "ChatGPT: owner release verified and handed over; Dot independent work may be integrated after review.",
+  "next": "Owner opens protected dashboard in same Safari session; inspect actual iPad and iPhone dashboard acceptance separately. Continue integrated V6 requirements.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -47,7 +47,7 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "590c68778763e464fb76695de9a02142f7c7bc70",
+  "previous_staging_deployed_sha": "cb2443e4bb6f808cf1962ca51005c15adbe550c8",
   "verified_release": {
     "sha": "cb2443e4bb6f808cf1962ca51005c15adbe550c8",
     "full": 50483531070,
@@ -72,11 +72,11 @@
     "postgres_passed": 1,
     "live_github_passed": 1,
     "webkit_passed": 3,
-    "verified_at_utc": "2026-12-19T15:02:36.017Z",
-    "status": "private-owner-prepared-on-live-staging; awaiting exact-integrated-release",
-    "deployed": false,
+    "verified_at_utc": "2026-12-19T15:14:48.222Z",
+    "status": "live-verified-ipad-dashboard-visual-confirmed",
+    "deployed": true,
     "scope": "Owner dashboard with evidence sources; independent PostgreSQL grant and private exclusive account provisioning, same school session",
-    "next": "Exact shared full CI and rehearsal, guarded staging deploy, verify HTTPS; owner self-change required and physical device acceptance open.",
+    "next": "Compact owner dashboard candidate, no artificial progress; review and verify live after deployment",
     "previous_runs": [
       {
         "run": 50482591648,
@@ -107,7 +107,39 @@
     "combined_permissions_passed": 2,
     "combined_permissions_failed": 0,
     "rehearsal_run": 50501750346,
-    "rehearsal_verified": true
+    "rehearsal_verified": true,
+    "release_sha": "97ff34372a2fd121c391f143089bc686666a79af",
+    "live_temp_login": {
+      "http": 428,
+      "session_cookie": false
+    },
+    "denied_roles": [
+      "manager",
+      "teacher",
+      "parent",
+      "supervisor",
+      "student",
+      "anonymous"
+    ],
+    "live_source": {
+      "principal_done": 6,
+      "principal_total": 25,
+      "source_warnings": 1
+    },
+    "full_run": 50502355292,
+    "exact_rehearsal_run": 50502355235,
+    "deployment_run": 50502981833,
+    "external_run": 50503333297,
+    "lock_fix_candidate": "75cc402e42b232b27ac56758ff2c14a60a956673",
+    "user_device_acceptance": {
+      "reported_at_utc": "2026-12-19T15:27:19.114Z",
+      "source": "Owner supplied six screenshots of actual iPad Safari showing protected owner dashboard; no images stored in repository",
+      "school_portal_login": "passed",
+      "owner_dashboard_open": "passed actual iPad",
+      "iphone": "pending",
+      "counter_change": false,
+      "feedback": "Simplify to counters first, obvious direct portal link, real minute progress refresh and real GitHub activity; no simulated progress."
+    }
   },
   "handover_log": [
     {
@@ -144,6 +176,23 @@
       "commit": "b39d62691631ab1aafa0d509ad2ac7a297ee8238",
       "at": "2026-12-19T15:02:36.017Z",
       "branch": "hani-v6-owner-permissions-integrated-20261219"
+    },
+    {
+      "agent": "ChatGPT",
+      "kind": "staging-deployed",
+      "commit": "97ff34372a2fd121c391f143089bc686666a79af",
+      "at": "2026-12-19T15:14:48.222Z",
+      "branch": "hani-v5-6-development"
     }
-  ]
+  ],
+  "owner_compact_checkpoint": {
+    "branch": "hani-v6-owner-compact-20261219",
+    "commit": "2c25bf0f45cd0c1707cffa8d6a6f70b3d5c1839c",
+    "local_node_tests": 7,
+    "failed": 0,
+    "status": "branch CI passed; integrated tests pending",
+    "scope": "Counter-first dashboard, real minute progress read, recent GitHub activity refreshed every three minutes, private top portal shortcut; keep detailed evidence collapsed; no changes to approved counters or V5.",
+    "updated_at_utc": "2026-12-19T15:28:32.074Z",
+    "ci_run": 50504842791
+  }
 }

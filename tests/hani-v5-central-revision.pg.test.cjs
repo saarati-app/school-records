@@ -102,14 +102,13 @@ test('two device sessions notice a newer V5 snapshot without replacing a local d
   const entry=a.locator('#app #editor'),start=entry.getByRole('button',{name:'متابعة التسجيل المركزي (تجريبي)'});
   const nativeDay=await entry.locator('[name="date"]').inputValue();
   assert.match(nativeDay,/^\d{4}-\d{2}-\d{2}$/);
-  const note='إفادة اختبار اصطناعية';
   const oldEventCount=await a.evaluate(()=>db.events.length);
-  await entry.locator('[name="notes"]').fill(note);
-  await entry.locator('[name="directorOpinion"]').fill('لم يرسل');
+  const localTeachers=entry.locator('[name=batch44]');
+  await localTeachers.first().waitFor();
   await start.click();
   await entry.getByRole('status').filter({hasText:'لم يُرسل شيء'}).waitFor();
   assert.equal((await staffLedger.list({id:iPad},'legacy-fixture-teacher',nativeDay,nativeDay)).events.length,0);
-  await entry.locator('[name="directorOpinion"]').fill('');
+  await localTeachers.first().check();
   await start.click();
   const centralTeacher=aPanel.getByLabel('المعلم في السجل المركزي');
   await centralTeacher.locator('option[value="legacy-fixture-teacher"]').waitFor({state:'attached'});
@@ -122,10 +121,9 @@ test('two device sessions notice a newer V5 snapshot without replacing a local d
   await aPanel.getByRole('status').filter({hasText:'النموذج المحلي لم يُحفظ'}).waitFor();
   await aPanel.getByText('غياب · '+nativeDay,{exact:true}).waitFor();
   const savedNative=(await staffLedger.list({id:iPad},'legacy-fixture-teacher',nativeDay,nativeDay)).events;
-  assert.equal(savedNative.length,1);assert.equal(savedNative[0].note,note);
-  assert.doesNotMatch(await aPanel.innerText(),/إفادة اختبار اصطناعية/);
+  assert.equal(savedNative.length,1);assert.equal(savedNative[0].note,'');
   await aPanel.getByRole('button',{name:'إغلاق السجل المركزي'}).click();
-  assert.equal(await entry.locator('[name="notes"]').inputValue(),note);
+  assert.equal(await localTeachers.first().isChecked(),true);
   assert.equal(await a.evaluate(()=>db.events.length),oldEventCount);
   console.log('HANI_V5_NATIVE_ABSENCE_FORM_HANDOFF_OK');
 

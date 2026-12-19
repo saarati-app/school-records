@@ -153,20 +153,24 @@
  // explicit action on new absence drafts only; local staff IDs are never guessed.
  function mountNativeEntry(){
   const form=document.querySelector('#app #editor');
-  if(!form?.elements.namedItem('absent')||!form.elements.namedItem('directorOpinion'))return;
+  if(!form)return;
+  const isBatch=!!form.querySelector('[name=batch44]');
+  if(!isBatch&&(!form.elements.namedItem('absent')||!form.elements.namedItem('directorOpinion')))return;
   if(form.querySelector('[data-central-absence-entry]'))return;
   if(typeof route!=='string'||route!=='eventForm'||typeof draft!=='object'||!draft||typeof db!=='object'||db.events?.some(e=>e.id===draft.id))return;
   const button=document.createElement('button');button.type='button';button.textContent='متابعة التسجيل المركزي (تجريبي)';button.dataset.centralAbsenceEntry='';
   const hint=document.createElement('span');hint.setAttribute('role','status');
   button.onclick=()=>{
-   const fields=form.elements,day=fields.namedItem('date').value,teacher=fields.namedItem('absent'),note=fields.namedItem('notes').value;
+   const fields=form.elements,day=fields.namedItem('date')?.value,teacher=fields.namedItem('absent'),note=fields.namedItem('notes')?.value||'';
+   const checked=Array.from(form.querySelectorAll('[name=batch44]:checked')),end=fields.namedItem('endDate46')?.value;
    if(!account||navigator.onLine===false){hint.textContent='الاتصال المركزي غير متاح؛ لم يُرسل شيء';return}
-   if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||fields.namedItem('status').value!=='غياب'){hint.textContent='هذا الربط مخصص لغياب يوم واحد بتاريخ صالح';return}
-   if(fields.namedItem('directorOpinion').value.trim()||fields.namedItem('number').value.trim()||note.length>2000){hint.textContent='هذا المسار لا ينقل رأي المدير أو رقم المعاملة أو إفادة تتجاوز ٢٠٠٠ حرف؛ لم يُرسل شيء';return}
+   if(isBatch&&(checked.length!==1||(end&&end!==day))){hint.textContent='التجربة المركزية لمعلم واحد ويوم واحد؛ لم يُرسل شيء';return}
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||(!isBatch&&fields.namedItem('status').value!=='غياب')){hint.textContent='هذا الربط مخصص لغياب يوم واحد بتاريخ صالح';return}
+   if(fields.namedItem('directorOpinion')?.value.trim()||fields.namedItem('number')?.value.trim()||note.length>2000){hint.textContent='هذا المسار لا ينقل رأي المدير أو رقم المعاملة أو إفادة تتجاوز ٢٠٠٠ حرف؛ لم يُرسل شيء';return}
    hint.textContent='';
-   void showLedger({button,day,note,localLabel:teacher.selectedOptions[0]?.textContent||''});
+   void showLedger({button,day,note,localLabel:isBatch?(checked[0].closest('label')?.textContent.trim()||''):(teacher.selectedOptions[0]?.textContent||'')});
   };
-  const actions=form.querySelector('button[type=submit]')?.parentElement;if(actions)actions.append(button,hint);
+  const actions=form.querySelector('button[type=submit]');if(actions)actions.before(button,hint);
  }
  const v5App=document.getElementById('app');
  if(v5App){new MutationObserver(mountNativeEntry).observe(v5App,{childList:true,subtree:true});mountNativeEntry();}

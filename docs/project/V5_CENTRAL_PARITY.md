@@ -18,3 +18,5 @@
 ### Native V5 form handoff (guarded)
 
 The original *New teacher absence* form has a separate central-preview action. It carries the date and optional reason only after explicit confirmation; a central teacher account must be selected rather than inferred from a local name or ID. The original form and local save behavior are unchanged. Unsupported leave types, director opinion, transaction numbers and oversized notes are not silently discarded. Existing central absences and their notes remain unchanged. Central viewing does not echo the note.
+
+The final V5 workflow decorates the native editor into a multi-teacher checklist. In that view the guarded handoff supports one selected teacher and one day, with explicit central identity selection; the original group/range workflow remains available separately and unchanged. The decorated checklist does not present a note field, so this handoff does not invent one.

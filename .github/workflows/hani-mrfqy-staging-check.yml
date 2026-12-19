@@ -101,4 +101,56 @@ jobs:
           test "$(curl -sS --cacert "$state/tls.crt" -b "$work/TEACHER.cookies" -o /dev/null -w '%{http_code}' "$url")" = 403
           test "$(curl -sS --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "$url")" = 401
           echo HANI_STAGE_RECONCILIATION_SYNTHETIC_HTTPS_OK
-
+      - name: Verify full reconciliation journey through deployed HTTPS on disposable runner
+        run: |
+          set -euo pipefail
+          umask 077
+          state="$HOME/.hani-mrfqy-staging"
+          source "$state/accounts.env"
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          root=https://127.0.0.1:18443
+          api="$root/api/signing/staff-reconciliation"
+          ca=(--cacert "$state/tls.crt" --max-time 20)
+          q='?from=2026-12-20&to=2026-12-25'
+          teacher=acceptance-teacher
+          jq -nc --arg a acceptance-manager --arg p "$HANI_ACCEPTANCE_MANAGER_PASSWORD" '{account:$a,password:$p}' > "$tmp/login.json"
+          curl -fsS "${ca[@]}" -c "$tmp/cookies" -H 'Content-Type: application/json' --data-binary @"$tmp/login.json" "$root/api/signing/login" >/dev/null
+          rm "$tmp/login.json"
+          get(){ curl -fsS "${ca[@]}" -b "$tmp/cookies" "$api$1"; }
+          post(){ curl -fsS "${ca[@]}" -b "$tmp/cookies" -H 'Content-Type: application/json' --data-binary @- "$api$1"; }
+          ledger(){ podman exec hani-mrfqy-stage-db psql -X -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -Atqc 'SELECT row_to_json(t)::text FROM hani_staff_ledger t ORDER BY row_to_json(t)::text' | sha256sum; }
+          before="$(ledger)"
+          podman exec -i hani-mrfqy-stage-app node <<'JS' > "$tmp/book.b64"
+          const ExcelJS = require('exceljs');
+          (async () => {
+            const w = new ExcelJS.Workbook(), s = w.addWorksheet('Synthetic HTTPS');
+            s.addRow(['Teacher','Day','Status']);
+            for (const d of [20,21,22,23]) s.addRow(['Synthetic Teacher','2026-12-'+d,'Absent']);
+            process.stdout.write(Buffer.from(await w.xlsx.writeBuffer()).toString('base64'));
+          })().catch(e => { console.error(e.message); process.exitCode=1; });
+          JS
+          jq -nc --rawfile f "$tmp/book.b64" --arg teacher "$teacher" '{file:$f,options:{worksheet:"Synthetic HTTPS",mapping:{teacher:0,day:1,state:2},teacherMap:{"Synthetic Teacher":$teacher},statusMap:{Absent:"absent"},dateFormat:"iso"}}' > "$tmp/request.json"
+          post /hodoor/preview < "$tmp/request.json" > "$tmp/preview.json"
+          jq -e '.reviewToken | type=="string" and length>0' "$tmp/preview.json" >/dev/null
+          jq -s '.[0]+{options:(.[0].options+{reviewToken:.[1].reviewToken})}' "$tmp/request.json" "$tmp/preview.json" | post /hodoor/commit >/dev/null
+          image='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII='
+          evidence(){
+            jq -nc --arg f "$image" --argjson e "$1" '{evidence:$e,file:$f}' | post /evidence > "$tmp/e.json"
+            id="$(jq -er .id "$tmp/e.json")"
+            jq '{action:"review",revision,reviewedDigest:.fileDigest,confirmed:true,checkedPaperSignatures:true,reason:"Disposable synthetic verification"}' "$tmp/e.json" | post "/evidence/$id/decision" >/dev/null
+          }
+          evidence "$(jq -nc --arg t "$teacher" '{type:"fares",teacher:$t,from:"2026-12-20",to:"2026-12-20",kind:"sick",externalState:"approved"}')"
+          evidence "$(jq -nc --arg t "$teacher" '{type:"fares",teacher:$t,from:"2026-12-21",to:"2026-12-21",kind:"sick",externalState:"pending"}')"
+          evidence "$(jq -nc --arg t "$teacher" '{type:"paper",teacher:$t,day:"2026-12-22",arrival:"06:35",departure:"12:05"}')"
+          evidence '{"type":"calendar","from":"2026-12-23","to":"2026-12-23","kind":"suspension","scope":"all"}'
+          get "/summary$q" > "$tmp/report.json"
+          jq -e --arg t "$teacher" '
+            .complete == false and
+            ([.rows[] | select(.teacher==$t) | {key:.day,value:.status}] | from_entries |
+             .["2026-12-20"]=="sick" and .["2026-12-21"]=="unresolved-absence" and
+             .["2026-12-22"]=="paper-attendance" and .["2026-12-23"]=="review" and
+             .["2026-12-25"]=="excluded")' "$tmp/report.json" >/dev/null
+          get "/transfer-preview$q" | jq -e '.readOnly and (.transferEnabled == false)' >/dev/null
+          test "$(ledger)" = "$before"
+          echo HANI_RECONCILIATION_HTTPS_JOURNEY_OK

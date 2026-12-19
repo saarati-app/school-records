@@ -63,8 +63,9 @@
  rollback.onclick=async()=>{if(busy||!account)return;const owner=account;busy=true;controls();try{if(!(await sameAccount(owner)))throw Error('تغيرت الجلسة');const backup=await previousBackup(owner);if(!backup)throw Error('لا توجد نسخة محلية سابقة مرتبطة بهذا الحساب');const payload=await local(),localRevision=window.schoolStorage492.state.revision;if(!window.confirm('استعادة النسخة المحلية السابقة؟ سيتم حفظ النسخة الحالية أيضًا.'))return;if(!(await sameAccount(owner)))throw Error('تغيرت الجلسة');autoOwner=null;await window.schoolStorage492.idle();await replaceLocal(JSON.parse(backup.json),{revision:localRevision,payload},owner);location.reload()}catch(e){status.textContent=e.message}finally{busy=false;controls()}};
  // One explicitly saved canonical work item. Does not hydrate or upload a legacy snapshot.
  const viewLedger=document.createElement('button');viewLedger.textContent='عرض الغياب المحفوظ مركزيًا';viewLedger.hidden=true;bar.append(viewLedger);
- const ledgerPanel=document.createElement('section');ledgerPanel.className='panel';ledgerPanel.hidden=true;ledgerPanel.setAttribute('aria-label','الغياب المحفوظ مركزيًا');ledgerPanel.style.cssText='margin:1em 1em 6em';
+ const ledgerPanel=document.createElement('section');ledgerPanel.className='panel';ledgerPanel.hidden=true;ledgerPanel.setAttribute('aria-label','الغياب المحفوظ مركزيًا');ledgerPanel.style.cssText='position:fixed;inset:max(1rem,env(safe-area-inset-top)) 1rem max(1rem,env(safe-area-inset-bottom));max-width:44rem;margin:0 auto;padding:1rem;overflow:auto;overscroll-behavior:contain;z-index:99999;background:white;color:#173532;border:1px solid #dce7e4;border-radius:20px;box-shadow:0 0 0 100vmax #17353266';
  const heading=document.createElement('h2');heading.textContent='الغياب والانتظار — السجل المركزي';
+ const closeLedger=document.createElement('button');closeLedger.textContent='إغلاق السجل المركزي';closeLedger.onclick=()=>{resetLedger();viewLedger.focus()};
  const ledgerStatus=document.createElement('output');ledgerStatus.setAttribute('role','status');
  const teacherInput=document.createElement('select'),dateInput=document.createElement('input'),eventsList=document.createElement('ul');
  teacherInput.setAttribute('aria-label','المعلم في السجل المركزي');dateInput.type='date';dateInput.setAttribute('aria-label','تاريخ السجل المركزي');
@@ -73,7 +74,7 @@
  const loadLedger=document.createElement('button');loadLedger.textContent='تحديث سجلات اليوم';loadLedger.disabled=true;
  const saveAbsence=document.createElement('button');saveAbsence.textContent='تسجيل غياب في السجل المركزي';saveAbsence.disabled=true;
  const openLedger=document.createElement('a');openLedger.href='/hani-staff-ledger.html';openLedger.textContent='فتح السجل المركزي للتفاصيل والاعتماد';
- ledgerPanel.append(heading,teacherInput,dateInput,loadLedger,saveAbsence,openLedger,ledgerStatus,eventsList);document.body.append(ledgerPanel);
+ ledgerPanel.append(closeLedger,heading,teacherInput,dateInput,loadLedger,saveAbsence,openLedger,ledgerStatus,eventsList);document.body.append(ledgerPanel);
  let ledgerEpoch=0,ledgerSaving=false;
  function resetLedger(){
   ledgerEpoch++;ledgerPanel.hidden=true;saveAbsence.disabled=loadLedger.disabled=teacherInput.disabled=dateInput.disabled=true;teacherInput.replaceChildren();eventsList.replaceChildren();ledgerStatus.textContent='';
@@ -105,7 +106,7 @@
    if(!ledgerValid(g,owner)||!(await sameAccount(owner))||!ledgerValid(g,owner))return;
    directory.filter(x=>x.role==='teacher'&&typeof x.id==='string').forEach((x,i)=>{const option=document.createElement('option');option.value=x.id;option.textContent=safeTeacher(x.id,i);teacherInput.append(option)});
    dateInput.disabled=teacherInput.disabled=loadLedger.disabled=saveAbsence.disabled=!teacherInput.value;ledgerStatus.textContent='اختر المعلم واليوم ثم حدّث السجل؛ لا تتغير سجلات V5 المحلية';
-   ledgerPanel.scrollIntoView({block:'start'});
+   teacherInput.focus({preventScroll:true});
   }catch(e){if(ledgerValid(g,owner))ledgerStatus.textContent=e.message}
  };
  saveAbsence.onclick=async()=>{

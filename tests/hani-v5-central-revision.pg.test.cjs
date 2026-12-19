@@ -59,6 +59,7 @@ test('two device sessions notice a newer V5 snapshot without replacing a local d
   assert.equal((await a.context().request.post(central,{data:{...payload,teacher:'foreign-fixture-teacher'}})).status(),404);
   assert.equal((await staffLedger.list({id:iPhone},'legacy-fixture-teacher','2026-12-15','2026-12-15')).events.length,0);
   // Load the actual V5 HTML and application scripts, not the storage fixture.
+  await a.bringToFront();
   await a.goto(url+'/legacy-v5.html');
   const aPanel=a.getByRole('region',{name:'الغياب المحفوظ مركزيًا'});
   async function choose(page,region,date){

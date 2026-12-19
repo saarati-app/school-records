@@ -7,13 +7,15 @@ const NOW=Date.parse('2026-12-19T11:15:00Z'),when='2026-12-19T11:10:00Z';
 const work={shared_branch:'hani-v5-6-development',last_verified:'2026-12-19',owner:'Dot',status:'in-progress',active_scope:'Attendance',verified_release:{sha:DOT,full:101,rehearsal:102,deployment:103,external:104,verified_at_utc:when,regression_passed:54,regression_failed:0},parallel_chatgpt_checkpoint:{branch:'hani-v6-integrated-chatgpt-20261219',commit:CHAT,base:BASE,test_run:105,unit_passed:13,webkit_passed:2,failed:0,scope:'Notifications'},documentation_ci:{run:106,passed:53,failed:1,newer_dot_regression_result:{run:107,passed:54,failed:0}}};
 const progress={as_of:'2026-12-19',historical_general_pct:84.1,counters:{principal:{done:6,total:25},corrections:{done:8,total:8},physical_device_acceptance:{done:0,total:36},infrastructure:{done:9,total:9},new_requests:{done:0,total:12},prior_deployment:{done:8,total:8}}};
 function fakeSource({unavailable=false,old=false,partial=false,overlap=true,advanced=false,checkpoint=null}={}){
- const calls=[];let broken=unavailable;const fetcher=async(url,options)=>{
+ const calls=[];let broken=unavailable,liveDone=6,liveRuns=1;const fetcher=async(url,options)=>{
   calls.push(url);assert.equal(options.redirect,'error');assert.ok(!options.headers.Authorization);assert.match(url,/^https:\/\/(api\.github\.com\/repos|raw\.githubusercontent\.com)\/saarati-app\/school-records\//);
   if(broken)throw Error('network');
   const at=old?'2026-12-18T10:00:00Z':when;
   const reply=v=>new Response(JSON.stringify(v),{status:200,headers:{'content-type':'application/json'}});
   if(url.includes('/git/ref/heads/'))return reply({object:{sha:url.endsWith('hani-v5-6-development')?MAIN:advanced?BASE:CHAT}});
   if(url.endsWith('/WORK_STATUS.json'))return reply(work);
+  if(url.includes('/PROGRESS.json?minute='))return reply({...progress,counters:{...progress.counters,principal:{done:liveDone,total:25}}});
+  if(url.includes('/actions/runs?'))return reply({total_count:liveRuns,workflow_runs:[{id:987,created_at:when,status:'completed',conclusion:'success'}]});
   if(url.endsWith('/PROGRESS.json'))return reply(progress);
   if(url.endsWith('/RELEASE_CHECKPOINT.json'))return reply(checkpoint||{});
   if(url.includes('/actions/runs/')){const id=Number(url.split('/').pop());if(partial&&id===105)return new Response(null,{status:503});return reply({id,head_sha:id===105?CHAT:DOT,status:id===105?'in_progress':'completed',conclusion:id===106?'failure':id===105?null:'success',updated_at:at,run_attempt:1,secret:'do-not-expose'})}
@@ -22,7 +24,7 @@ function fakeSource({unavailable=false,old=false,partial=false,overlap=true,adva
   if(url.includes('/commits/')){const id=url.split('/').pop();return reply({sha:id,commit:{committer:{date:at}}})}
   throw Error('Unexpected request');
  };
- return {fetcher,calls,break:()=>{broken=true}};
+ return {fetcher,calls,break:()=>{broken=true},change:()=>{liveDone=7;liveRuns=2}};
 }
 function poolFixture(){let active=true;const calls=[];return {calls,disable(){active=false},async query(sql,args){calls.push(args);return {rowCount:active&&args[0]==='owner'&&args[1]==='synthetic-school'?1:0}}}}
 const env={HANI_PROJECT_OWNER_ACCOUNT:'owner',HANI_PROJECT_OWNER_SCHOOL:'synthetic-school',HANI_PILOT_RELEASE_SHA:DOT,HANI_PILOT_DEPLOYED_AT:when};
@@ -57,9 +59,9 @@ test('cache preserves evidence, reclassifies stale data, checks local readiness 
  let now=NOW,ready=true;const pool=poolFixture(),source=fakeSource();
  const dashboard=open({pool,env,fetcher:source.fetcher,readiness:async()=>{if(!ready)throw Error('private');},clock:()=>now});
  let d=await dashboard.data({id:'owner'});assert.equal(d.sourceStatus,'fresh');assert.equal(d.server.status,'ready');assert.equal(d.server.releaseMatch,true);
- const calls=source.calls.length;now+=60_000;await dashboard.data({id:'owner'});assert.equal(source.calls.length,calls);
- now=NOW+21*60_000;ready=false;source.break();d=await dashboard.data({id:'owner'});
- assert.equal(d.sourceStatus,'stale');assert.equal(d.snapshot.scopes[1].state,'stale');assert.equal(d.server.status,'not-ready');assert.doesNotMatch(JSON.stringify(d),/private/);
+ const calls=source.calls.length;assert.equal(d.live.progress.counters.principal.done,6);assert.equal(d.live.activity.total,1);source.change();now+=60_000;d=await dashboard.data({id:'owner'});assert.equal(source.calls.length,calls+1);assert.equal(d.live.progress.counters.principal.done,7);assert.equal(d.live.activity.total,1);assert.equal(d.snapshot.counters.principal.done,6);now+=120_000;d=await dashboard.data({id:'owner'});assert.equal(d.live.activity.total,2);assert.equal(d.live.activity.counts.success,1);
+ now=NOW+61*60_000;ready=false;source.break();d=await dashboard.data({id:'owner'});
+ assert.equal(d.sourceStatus,'stale');assert.equal(d.snapshot.scopes[1].state,'stale');assert.equal(d.server.status,'not-ready');assert.equal(d.live.progress.status,'stale');assert.equal(d.live.activity.status,'stale');assert.doesNotMatch(JSON.stringify(d),/private/);
  let unavailable=open({pool,env,fetcher:fakeSource({unavailable:true}).fetcher,readiness:async()=>{},clock:()=>now});
  d=await unavailable.data({id:'owner'});assert.equal(d.sourceStatus,'unavailable');assert.equal(d.snapshot,null);assert.equal(d.server.status,'ready');
 });
@@ -95,3 +97,4 @@ test('a verified release checkpoint supersedes older work status without reassig
  const data=await collect(source.fetcher,NOW);
  assert.equal(data.documentedRelease.sha,MAIN);assert.equal(data.tests.external.id,109);assert.equal(data.tests.publishedRegression.expectedCommit,DOT);
 });
+

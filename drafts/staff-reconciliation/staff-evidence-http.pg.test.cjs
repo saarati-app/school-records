@@ -24,6 +24,10 @@ test('central authenticated HTTP integration: opt-in only; roles, scope, review,
   const book=new ExcelJS.Workbook(),sheet=book.addWorksheet('Synthetic');sheet.addRow(['Teacher','Day','Status']);sheet.addRow(['One','2026-12-13','Absent']);
   const file=Buffer.from(await book.xlsx.writeBuffer()).toString('base64'),options={worksheet:'Synthetic',mapping:{teacher:0,day:1,state:2},teacherMap:{One:'http-t1'},statusMap:{Absent:'absent'},dateFormat:'iso'};
   assert.equal((await req('/hodoor/sheets','http-m1',{file})).status,200);
+  const columns=await (await req('/hodoor/columns','http-m1',{file,options})).json();assert.deepEqual(columns,{header:['Teacher','Day','Status'],rows:1});
+  assert.equal((await req('/hodoor/columns','http-t1',{file,options})).status,403);
+  assert.deepEqual(await (await req('/hodoor/values','http-m1',{file,options})).json(),{teachers:['One'],states:['Absent']});
+  assert.equal((await req('/hodoor/values','http-m1',{file,options:{...options,mapping:{teacher:0,day:0,state:2}}})).status,400);
   const pre=await (await req('/hodoor/preview','http-m1',{file,options})).json();
   assert.equal((await req('/hodoor/commit','http-m1',{file,options})).status,409);
   assert.equal((await req('/hodoor/commit','http-m1',{file,options:{...options,reviewToken:pre.reviewToken}})).status,200);

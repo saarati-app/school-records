@@ -15,6 +15,21 @@ function openWorkbookService(pool){
  }
  return {
   async sheets(session,bytes){await store.authorize(session);try{return await decode(bytes)}catch{fail(400,'Invalid or unsupported workbook')}},
+  async columns(session,bytes,options){
+   await store.authorize(session);
+   if(typeof options?.worksheet!=='string')fail(400,'Select a worksheet');
+   let w;try{w=await decode(bytes,{worksheet:options.worksheet})}catch{fail(400,'Invalid or unsupported workbook')}
+   return {header:w.header,rows:w.rows.length};
+  },
+  async values(session,bytes,options){
+   await store.authorize(session);
+   if(typeof options?.worksheet!=='string')fail(400,'Select a worksheet');
+   let w;try{w=await decode(bytes,{worksheet:options.worksheet})}catch{fail(400,'Invalid or unsupported workbook')}
+   const cols=[options.mapping?.teacher,options.mapping?.day,options.mapping?.state];
+   if(cols.some(n=>!Number.isInteger(n)||n<0||n>=w.header.length)||new Set(cols).size!==3)fail(400,'Select three different columns');
+   const distinct=col=>{const v=new Set();for(const row of w.rows){const x=row[col];if(typeof x==='string'&&x.trim())v.add(x.trim());if(v.size>200)fail(400,'Too many distinct mapping values')}return [...v].sort()};
+   return {teachers:distinct(cols[0]),states:distinct(cols[2])};
+  },
   async preview(session,bytes,options){return store.preview(session,await parsed(session,bytes,options))},
   async commit(session,bytes,options){
    const input=await parsed(session,bytes,options);

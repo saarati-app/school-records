@@ -33,9 +33,11 @@ function openHttp(pool){
    const f=await evidence.source(a,item[1]);const ext={'image/png':'png','image/jpeg':'jpg','application/pdf':'pdf'}[f.mediaType];
    res.setHeader('Content-Type',f.mediaType);res.setHeader('Content-Disposition','attachment; filename="'+item[1]+'.'+ext+'"');res.setHeader('Content-Security-Policy',"default-src 'none'; sandbox");res.setHeader('Content-Length',f.bytes.length);return res.end(f.bytes);
   }else if(method==='POST'&&item&&item[2]==='decision')out=await evidence.decide(a,item[1],await json(req));
-  else if(method==='POST'&&['/hodoor/sheets','/hodoor/preview','/hodoor/commit'].includes(p)){
+  else if(method==='POST'&&['/hodoor/sheets','/hodoor/columns','/hodoor/values','/hodoor/preview','/hodoor/commit'].includes(p)){
    const b=await json(req),file=bytes(b.file);
    if(p==='/hodoor/sheets')out=await workbook.sheets(a,file);
+   else if(p==='/hodoor/columns')out=await workbook.columns(a,file,b.options);
+   else if(p==='/hodoor/values')out=await workbook.values(a,file,b.options);
    else if(p==='/hodoor/preview')out=await workbook.preview(a,file,b.options);
    else out=await workbook.commit(a,file,b.options);
   }else fail(404,'Not found');

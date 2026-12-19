@@ -1,30 +1,34 @@
 {
   "intent": "synthetic-staging-release-verified",
-  "candidate_application_sha": "6dbc58f48dd80c30d0f8191503c305363eb94bd4",
-  "previously_verified_staging_sha": "cb2443e4bb6f808cf1962ca51005c15adbe550c8",
+  "candidate_application_sha": "97ff34372a2fd121c391f143089bc686666a79af",
+  "previously_verified_staging_sha": "6dbc58f48dd80c30d0f8191503c305363eb94bd4",
   "application_flow_evidence": [
-    50496204162,
-    50496204131,
-    50496607878,
-    50496607914,
-    50496607950
+    50501750371,
+    50501750352,
+    50502355262,
+    50502355294,
+    50502355248,
+    50502355221,
+    50502355292,
+    50502355235
   ],
   "observed_failed_deployment": 50483441372,
-  "scope": "school account and message attachments privacy (synthetic only); owner dashboard not activated",
+  "scope": "Exclusive project owner dashboard and school permissions; temporary password validated; owner self-activation and physical device acceptance pending (synthetic staging only)",
   "shared_ref_lease": {
     "owner": "ChatGPT",
     "purpose": "Owner private enrollment and safe first-login password change; independent tested candidate; no deployment until verified",
-    "status": "active",
+    "status": "released",
     "expires_at_utc": "2026-12-19T15:30:00Z",
-    "instruction": "Keep Dot work on independent refs. Do not change host guards. If preparation fails or lease expires, reconcile actual DB before attempting further deployment."
+    "instruction": "Dot may resume integration on current shared ref. Retain actual deployed SHA, owner private config, backup and counter rules.",
+    "released_at_utc": "2026-12-19T15:14:48.222Z"
   },
-  "note": "Previous exact release remains live; private owner grant prepared on actual staging, application activation pending guarded deployment.",
-  "exact_live_release": "6dbc58f48dd80c30d0f8191503c305363eb94bd4",
-  "deployment_run": 50497128939,
-  "external_verification_run": 50497264412,
+  "note": "Actual Mrfqy private backup/restore, grant singleton, temporary login 428 no cookie, five other authenticated roles denied and unauthenticated denied. Live GitHub principal 6/25; one source warning observed. User self-change pending. No V5 or counter changes.",
+  "exact_live_release": "97ff34372a2fd121c391f143089bc686666a79af",
+  "deployment_run": 50502981833,
+  "external_verification_run": 50503333297,
   "candidate_scope": "School account and message attachment privacy only; existing owner preview remains separate, no owner grant or schema activation.",
   "candidate_test_note": "Updated expanded browser fixture to enforce the new authenticated roster shape and intended-manager marker; runtime unchanged.",
-  "closed_at_utc": "2026-12-19T14:11:49Z",
+  "closed_at_utc": "2026-12-19T15:14:48.222Z",
   "pending_owner_candidate": "b39d62691631ab1aafa0d509ad2ac7a297ee8238",
   "pending_owner_ci": 50501750371,
   "pending_owner_rehearsal": 50501750346,
@@ -35,5 +39,30 @@
     "original_rows_preserved": true,
     "temporary_credential": true,
     "observed_at_utc": "2026-12-19T15:02:36.017Z"
-  }
+  },
+  "deployment_attempts": [
+    {
+      "run": 50502981833,
+      "attempt": 1,
+      "result": "staging lock inherited by app conmon"
+    },
+    {
+      "run": 50502981833,
+      "attempt": 2,
+      "result": "success after controlled restart without deleting lock"
+    }
+  ],
+  "rehearsal_attempts": [
+    {
+      "run": 50502355235,
+      "attempt": 1,
+      "result": "dashboard source assertion failed after successful rotation"
+    },
+    {
+      "run": 50502355235,
+      "attempt": 2,
+      "result": "success"
+    }
+  ],
+  "lock_fix_candidate": "75cc402e42b232b27ac56758ff2c14a60a956673"
 }

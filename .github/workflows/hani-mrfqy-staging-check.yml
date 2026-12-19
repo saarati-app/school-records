@@ -1,7 +1,7 @@
 name: Mrfqy rootless staging rehearsal
 on:
   push:
-    branches: [hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219, hani-v5-native-hosted-pilot-20261219]
+    branches: [hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219, hani-v5-native-hosted-pilot-20261219, hani-v5-6-integrated-dot-preview]
     paths:
       - 'deploy/mrfqy-staging-first.sh'
       - 'deploy/mrfqy-staging-update.sh'

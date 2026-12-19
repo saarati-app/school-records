@@ -1,7 +1,7 @@
 name: Hani isolated account recovery browser and database
 on:
   push:
-    branches: [hani-v5-account-recovery-preview]
+    branches: [hani-v5-account-recovery-preview, hani-v5-6-integrated-dot-preview]
 permissions:
   contents: read
 jobs:

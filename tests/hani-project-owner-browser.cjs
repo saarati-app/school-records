@@ -46,6 +46,18 @@ test('owner-only WebKit dashboard at iPad/iPhone viewport uses real HTTP boundar
     assert.match(content,/عدادات الإنجاز والقبول/);assert.match(content,/نشاط GitHub الفعلي اليوم/);assert.equal(await page.locator('.details-panel').getAttribute('open'),null);assert.match(content,/ChatGPT وDot/);assert.match(content,/جاهز حسب الفحص الحالي/);assert.match(content,/حالة تشغيل الجهة نفسها: غير مؤكدة/);
     assert.match(content,/اكتمال البرمجة/);assert.match(content,/غير موثق/);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    const groups=page.locator('details[data-counter-group]');
+    assert.equal(await groups.count(),5);
+    for(const box of await groups.all())assert.equal(await box.getAttribute('open'),null);
+    const github=page.locator('[data-counter-group=github]');
+    await github.locator('summary').click();
+    assert.match(await github.innerText(),/حجم العينة/);
+    assert.equal(await github.evaluate(el=>el.open),true);
+    await page.locator('#refresh').click();
+    await page.waitForFunction(()=>document.querySelector('#refresh')?.disabled===false);
+    assert.equal(await github.evaluate(el=>el.open),true);
+    assert.match(await page.locator('[data-counter-group=agents]').textContent(),/غير موثق/);
+
     await context.setOffline(true);await page.waitForFunction(()=>document.querySelector('#dashboard')?.hidden===true);
     await context.setOffline(false);await page.waitForFunction(()=>document.querySelector('#dashboard')?.hidden===false);
     active=false;await page.locator('#refresh').click();await page.waitForFunction(()=>document.querySelector('#dashboard')?.hidden===true&&document.querySelector('#state')?.textContent.includes('غير مخول'));

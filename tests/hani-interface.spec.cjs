@@ -190,7 +190,7 @@ test('legacy opt-in automatic save only uploads a changed confirmed snapshot',as
  await expect.poll(()=>writes).toBe(3);expect(payload.synthetic).toBe('offline-change');
 
  await page.getByRole('button',{name:'إيقاف الحفظ التلقائي التجريبي'}).click();await page.evaluate(()=>{window.fixture.synthetic='not-uploaded';window.dispatchEvent(new Event('online'))});await page.waitForTimeout(250);expect(writes).toBe(3);
- revision++;payload={schema:1,staff:[],events:[],synthetic:'remote-change'};await page.evaluate(()=>window.dispatchEvent(new Event('online')));await expect(page.getByText('توجد نسخة مركزية أحدث — راجعها واستعدها دون استبدال مسوداتك تلقائيًا')).toBeVisible();await expect(page.getByRole('button',{name:'حفظ نسخة تجريبية مركزية'})).toBeDisabled();expect(writes).toBe(3);expect(await page.evaluate(()=>window.fixture.synthetic)).toBe('not-uploaded');
+ revision++;payload={schema:1,staff:[],events:[],synthetic:'remote-change'};await page.evaluate(()=>window.dispatchEvent(new Event('online')));await expect(page.getByText(/توجد نسخة مركزية أحدث.*لم تُستبدل النسخة المحلية/)).toBeVisible();await expect(page.getByRole('button',{name:'حفظ نسخة تجريبية مركزية'})).toBeDisabled();expect(writes).toBe(3);expect(await page.evaluate(()=>window.fixture.synthetic)).toBe('not-uploaded');
  }finally{await browser.close()}
 });
 

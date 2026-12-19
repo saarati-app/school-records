@@ -31,28 +31,58 @@ function runCard(key,entry,stale=false){
   row('آخر تحديث للاختبار',date(actual?.updatedAt)),actual?.commit?node('p','Commit: '+short(actual.commit),'mono'):null,
   actual?.url?link(actual.url,'دليل GitHub Actions'):null)
 }
+function group(id,title,value,items,opened){
+ const box=node('details',undefined,'card counter-group');box.dataset.counterGroup=id;box.open=opened.has(id);
+ const sum=append(node('summary'),node('span',title),node('strong',value,'metric'));
+ return append(box,sum,...items);
+}
 function render(result){
- const detailsOpen=root.querySelector?.('details')?.open===true;root.replaceChildren();root.hidden=false;
+ const detailsOpen=root.querySelector('.details-panel')?.open===true;
+ const opened=new Set([...root.querySelectorAll('details[data-counter-group][open]')].map(e=>e.dataset.counterGroup));
+ const focus=document.activeElement?.closest('summary')?.parentElement?.dataset.counterGroup;
+ root.replaceChildren();root.hidden=false;
  const snap=result.snapshot,server=result.server||{},state=states[result.sourceStatus]||states.unavailable;
  const live=result.live||{},current=live.progress||{},activity=live.activity||{};
  const freshest=current.counters||snap?.counters;
  const strip=node('div',undefined,'compact-strip');
  append(strip,chip(server.status==='ready'?'الخادم جاهز':'جاهزية الخادم غير مؤكدة',server.status==='ready'?'ok':'warn'),chip(current.status==='fresh'?'العدادات محدثة':current.status==='stale'||freshest?'آخر عدادات محفوظة':'العدادات غير متاحة',current.status==='fresh'?'ok':'warn'),node('span','الإصدار '+short(server.release)),node('span','آخر قراءة العدادات: '+date(current.checkedAt||snap?.source?.githubCheckedAt),'muted'));
  append(root,strip);
- const compactCard=(key,c)=>card(counterLabels[key]||key,node('div',n(c?.done)+' / '+n(c?.total),'metric'),bar(c?.percent),node('p','المتبقي: '+n(c?.remaining),'sub'));
- if(freshest)append(root,section('عدادات الإنجاز والقبول',[
- metric('المؤشر العام التاريخي',percent(current.historicalGeneralPct??snap?.historicalGeneralPct),'مؤشر تاريخي؛ لا يُعاد احتسابه'),...Object.entries(freshest).map(([k,c])=>compactCard(k,c))
+ const counts=activity.counts||{},records=result.records||{};
+ const logged=snap?.handoverLog||[];
+ const attributed=agent=>{
+  const commits=new Set(logged.filter(x=>x.agent===agent).map(x=>x.commit).filter(Boolean));
+  return commits.size?n(commits.size):'غير موثق';
+ };
+ const acceptance=Object.entries(freshest||{}).map(([k,c])=>row(counterLabels[k]||k,n(c?.done)+' / '+n(c?.total)));
+ append(root,section('العدادات الرئيسية',[
+ group('acceptance','عدادات الإنجاز والقبول',freshest?.principal?n(freshest.principal.done)+' / '+n(freshest.principal.total):'غير موثق',[
+  row('المؤشر التاريخي (ليس جاهزية الإطلاق)',percent(current.historicalGeneralPct??snap?.historicalGeneralPct)),
+  ...acceptance,row('آخر قراءة',date(current.checkedAt||snap?.source?.githubCheckedAt))
+ ],opened),
+ group('records','السجلات المحفوظة على الخادم',n(records.saved),[
+  row('السجلات المركزية',n(records.saved)),row('نسخ PDF المؤرشفة',n(records.archived)),
+  node('p','أعداد من قاعدة بيانات المدرسة. النسخ المؤرشفة ليست بنود قبول.','sub')
+ ],opened),
+ group('github','نشاط GitHub الفعلي اليوم',n(activity.total),[
+  row('نسخ مختلفة خضعت للتشغيل في العينة',n(activity.distinctCommits)),
+  row('ناجحة',n(counts.success)),row('فاشلة',n(counts.failure)),row('قيد التنفيذ / الانتظار',n(counts.active)),row('أخرى',n(counts.other)),
+  row('حجم العينة',n(activity.sampleSize)),row('آخر قراءة',date(activity.checkedAt)),
+  node('p','تشغيلات GitHub وليست عدد مرات الرفع أو المهام المكتملة.','sub')
+ ],opened),
+ group('agents','التزامات Dot وChatGPT الموثقة',logged.length?n(new Set(logged.map(h=>h.commit).filter(Boolean)).size):'غير موثق',[
+  row('Dot · التزامات فريدة في سجل التسليم',attributed('Dot')),
+  row('ChatGPT · التزامات فريدة في سجل التسليم',attributed('ChatGPT')),
+  row('رفع مرتبط بمهمة محددة','غير موثق'),
+  node('p','من أحدث سجل تسليم متاح فقط، لا ننسب رفعًا إلى وكيل من التخمين. لا تجمع العددين إذا ظهر الالتزام عند الجهتين.','sub')
+ ],opened),
+ group('server','خادم مرفقي',server.release?short(server.release):'غير موثق',[
+  row('الجاهزية',server.status==='ready'?'جاهز':server.status==='not-ready'?'لم يجتز الفحص':'غير مؤكدة'),
+  row('آخر فحص',date(server.checkedAt)),row('آخر نشر',date(server.deployedAt)),
+  row('مطابقة الإصدار لدليل النشر',server.releaseMatch===true?'مطابق':server.releaseMatch===false?'غير مطابق':'غير موثق'),
+  snap?.tests?.external?.actual?.url?link(snap.tests.external.actual.url,'دليل التحقق الخارجي'):null
+ ],opened)
  ]));
- const counts=activity.counts||{};
- const records=result.records||{};append(root,section('السجلات المحفوظة على الخادم', [metric('السجلات المركزية',n(records.saved),'عدد السجلات الفعلية في قاعدة بيانات المدرسة'),metric('ملفات PDF المؤرشفة',n(records.archived),'عدد النسخ المعتمدة المحفوظة')]));
- append(root,section('نشاط GitHub الفعلي اليوم',[
- metric('تشغيلات GitHub اليوم',n(activity.total),'من بداية يوم الرياض'),
- metric('نسخ مختلفة خضعت للتشغيل',n(activity.distinctCommits),'من أحدث التشغيلات المقروءة'),
- metric('تشغيلات ناجحة',n(counts.success),'من أحدث التشغيلات المقروءة'),
- metric('فاشلة',n(counts.failure),'من أحدث التشغيلات المقروءة'),
- metric('قيد التنفيذ / الانتظار',n(counts.active),'من أحدث التشغيلات المقروءة')
- ]));
- append(root,node('p',(activity.status==='fresh'?'آخر قراءة النشاط: ': 'آخر نشاط محفوظ / غير متاح: ')+date(activity.checkedAt)+(Number.isFinite(activity.sampleSize)?' · آخر '+n(activity.sampleSize)+' تشغيلًا':'')+' · لا تعني التشغيلات اكتمال متطلب.','sub'));
+ if(focus)root.querySelector('details[data-counter-group="'+focus+'"] > summary')?.focus({preventScroll:true});
  const verifiedTests=Object.entries(snap?.tests||{}).filter(([,t])=>t?.verified===true&&Number.isFinite(t.passed)&&Number.isFinite(t.total));
  if(verifiedTests.length)append(root,section('أعداد الاختبارات المثبتة',verifiedTests.map(([key,t])=>metric(testLabels[key]||key,n(t.passed)+' / '+n(t.total),'آخر نتيجة موثقة · '+short(t.expectedCommit)))));
  if(current.status!=='fresh'||activity.status!=='fresh')append(root,notice('قد تتأخر المصادر أو تتعذر؛ لا تزيد العدادات دون تغيّر الدليل الحقيقي.'));

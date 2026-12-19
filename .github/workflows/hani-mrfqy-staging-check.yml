@@ -1,7 +1,7 @@
 name: Mrfqy rootless staging rehearsal
 on:
   push:
-    branches: [hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219, hani-v5-continuity-live-20261219]
+    branches: [hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219, hani-v5-native-hosted-pilot-20261219]
     paths:
       - 'deploy/mrfqy-staging-first.sh'
       - 'deploy/mrfqy-staging-update.sh'
@@ -9,6 +9,7 @@ on:
       - 'deploy/mrfqy-owner-ci-rehearsal.py'
       - 'deploy/mrfqy-owner-private-enroll.py'
       - 'deploy/owner-dashboard-release.txt'
+      - 'deploy/native-v5-release.txt'
       - '.github/workflows/hani-mrfqy-staging-check.yml'
       - 'docs/project/RELEASE_CHECKPOINT.json'
       - 'Dockerfile'
@@ -99,7 +100,7 @@ jobs:
           done
           curl -fsS --max-time 4 --cacert "$HOME/.hani-mrfqy-staging/tls.crt" https://127.0.0.1:18443/readyz >/dev/null
           test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc 'SELECT count(*) FROM hani_student_profiles')" = 13
-          expected_tables=23; if [[ -f deploy/owner-dashboard-release.txt ]]; then expected_tables=24; fi
+          expected_tables=23; if [[ -f deploy/owner-dashboard-release.txt ]]; then expected_tables=24; fi; if [[ -f deploy/native-v5-release.txt ]]; then expected_tables=26; grep -qx HANI_NATIVE_V5_ADDITIVE_MIGRATION_VERIFIED "$RUNNER_TEMP/update.log"; grep -qx HANI_NATIVE_V5_ANONYMOUS_DENIED "$RUNNER_TEMP/update.log"; fi
           test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = "$expected_tables"
           echo HANI_STAGE_UPDATE_REHEARSAL_OK
       - name: Verify actual HTTPS preview, synthetic manager and teacher restriction
@@ -216,6 +217,15 @@ jobs:
           curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/project-owner/dashboard" > "$tmp/dashboard.json"
           jq -e --arg sha "$GITHUB_SHA" '.server.status=="ready" and .server.release==$sha and .snapshot.source.repository=="saarati-app/school-records" and (.snapshot.counters.principal.total>0) and (.snapshot.scopes|all(.agentLive=="unknown"))' "$tmp/dashboard.json" >/dev/null
           for file in owner-project.html owner-project.js; do curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/$file" >/dev/null; done
+          if [[ -f deploy/native-v5-release.txt ]]; then
+            curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/v5/index.html" -o "$tmp/native.html"
+            grep -Fq 'سجلاتي المدرسية Web 5.0.0.0' "$tmp/native.html"
+            curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/project-owner/access" | jq -e '.allowed and .nativeV5'
+            curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/legacy-stage" | jq -e '.revision==0'
+            curl -fsS "${ca[@]}" -b "$tmp/cookies" -H 'Content-Type: application/json' --data-binary '{"revision":0,"expectedAccount":"owner-ci-fixture","payload":{"schema":1,"staff":[],"events":[],"marker":"disposable-rehearsal"}}' "$root/legacy-stage" | jq -e '.revision==1'
+            curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/legacy-stage" | jq -e '.revision==1 and .payload.marker=="disposable-rehearsal"'
+            echo HANI_NATIVE_V5_HTTPS_SNAPSHOT_OK
+          fi
           for role in MANAGER TEACHER PARENT SUPERVISOR STUDENT; do
             var="HANI_ACCEPTANCE_${role}_PASSWORD"
             login "acceptance-${role,,}" "${!var}"
@@ -223,5 +233,10 @@ jobs:
             for endpoint in owner-project.html owner-project.js project-owner/dashboard; do
               test "$(curl -sS "${ca[@]}" -b "$tmp/cookies" -o /dev/null -w '%{http_code}' "$root/$endpoint")" = 403
             done
+            if [[ -f deploy/native-v5-release.txt ]]; then
+              for endpoint in v5/index.html v5/durable492.js legacy-stage project-owner/summary; do
+                test "$(curl -sS "${ca[@]}" -b "$tmp/cookies" -o /dev/null -w '%{http_code}' "$root/$endpoint")" = 403
+              done
+            fi
           done
           echo HANI_OWNER_HTTPS_ROLE_ISOLATION_OK

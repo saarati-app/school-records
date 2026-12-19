@@ -104,13 +104,28 @@ else
 fi
 # Separate, tested synthetic-only additive migration explicitly requested by release manifest.
 reconciliation_env=()
+native_env=()
+native_prepared=false
+native_migrate=false
+native_marker="$state/native-v5-stage.sha"
+if [[ -f deploy/native-v5-release.txt ]]; then
+  [[ "$(cat deploy/native-v5-release.txt)" == SYNTHETIC_OWNER_NATIVE_V5_V1 && "$owner_prepared" == true ]] || exit 8
+  native_sql=server-development/legacy-stage.sql
+  native_hash=$(sha256sum "$native_sql" | cut -d' ' -f1)
+  grep -Fxq "$native_hash  ./legacy-stage.sql" "$work/new.schema" || exit 8
+  native_count=$(podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename IN ('hani_legacy_stage','hani_legacy_stage_history')")
+  if [[ "$native_count" == 0 && ! -e "$native_marker" ]]; then native_migrate=true
+  elif [[ "$native_count" == 2 && -f "$native_marker" && ! -L "$native_marker" && "$(cat "$native_marker")" == "$native_hash" ]]; then native_prepared=true
+  else echo 'Native V5 schema marker or table mismatch'; exit 8; fi
+  native_env=(-e HANI_V5_HOSTED_SYNTHETIC=ENABLE_OWNER_V5_SYNTHETIC)
+fi
 if [[ -f deploy/reconciliation-preview-release.txt ]]; then
   [[ "$(cat deploy/reconciliation-preview-release.txt)" == SYNTHETIC_RECONCILIATION_PREVIEW_V1 ]] || exit 8
   table_count="$(podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")"
   if [[ "$table_count" == 18 ]]; then
     [[ "$old" == 60949786a8c7a8827c86985c142b4f39e11478d6 ]] || { echo 'Unsupported original staging release'; exit 8; }
     HANI_RECONCILIATION_MIGRATE_CONFIRM=MIGRATE_SYNTHETIC_RECONCILIATION_ONLY bash deploy/mrfqy-reconciliation-migration.sh "$1"
-  elif [[ ! -f "$state/reconciliation-migration.sha" ]] || { [[ "$table_count" != 23 ]] && ! { [[ "$table_count" == 24 && "$owner_prepared" == true ]]; }; }; then
+  elif [[ ! -f "$state/reconciliation-migration.sha" ]] || { [[ "$table_count" != 23 ]] && ! { [[ "$table_count" == 24 && "$owner_prepared" == true ]] || [[ "$table_count" == 26 && "$owner_prepared" == true && "$native_prepared" == true ]]; }; }; then
     echo 'Unexpected reconciliation migration state; refusal'; exit 8
   fi
   reconciliation_env=(-e HANI_STAFF_RECONCILIATION_SYNTHETIC=ENABLE_SYNTHETIC_RECONCILIATION_PREVIEW)
@@ -139,6 +154,30 @@ for table in "${tables[@]}"; do
   done
   cmp "$work/hani_acceptance.$table" "$work/$verify.$table"
 done
+if [[ "$native_migrate" == true ]]; then
+  test "${#tables[@]}" = 24
+  # Rehearse the exact additive SQL against the independently restored backup before modifying staging.
+  podman exec -i "$db" psql -X -1 -v ON_ERROR_STOP=1 -U postgres -d "$verify" -f - < "$native_sql" >/dev/null
+  [[ "$(podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d "$verify" -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" == 26 ]] || exit 8
+  for table in "${tables[@]}"; do
+    podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d "$verify" -Atc "SELECT row_to_json(t)::text FROM $table t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/migration.$table"
+    cmp "$work/hani_acceptance.$table" "$work/migration.$table"
+  done
+  podman exec -i "$db" psql -X -1 -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -f - < "$native_sql" >/dev/null
+  for table in "${tables[@]}"; do
+    podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -Atc "SELECT row_to_json(t)::text FROM $table t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/migration-live.$table"
+    cmp "$work/hani_acceptance.$table" "$work/migration-live.$table"
+  done
+  podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -Atc "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename" > "$work/hani_acceptance.tables"
+  mapfile -t tables < "$work/hani_acceptance.tables"; test "${#tables[@]}" = 26
+  for table in hani_legacy_stage hani_legacy_stage_history; do
+    test "$(podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM $table")" = 0
+    podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -Atc "SELECT row_to_json(t)::text FROM $table t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/hani_acceptance.$table"
+  done
+  printf '%s\n' "$native_hash" > "$native_marker.new"; mv -T "$native_marker.new" "$native_marker"
+  native_prepared=true
+  echo HANI_NATIVE_V5_ADDITIVE_MIGRATION_VERIFIED
+fi
 podman exec "$db" dropdb -U postgres "$verify"
 verify_created=false
 echo HANI_STAGE_BACKUP_RESTORE_VERIFIED
@@ -158,7 +197,7 @@ renamed=true
 new_attempted=true
 published_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 podman run -d --init --name "$app" --restart=unless-stopped --pod "$pod" \
-  --env-file "$state/app.env" "${reconciliation_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
+  --env-file "$state/app.env" "${reconciliation_env[@]}" "${native_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
   -v "$state/tls.crt:/app/.hani-tls/cert.pem:ro" --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop=ALL --security-opt=no-new-privileges "$newimage" >/dev/null
 for i in $(seq 1 60); do
@@ -181,6 +220,12 @@ if [[ "$owner_prepared" == true ]]; then
     test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/$endpoint")" = 401
   done
   echo HANI_OWNER_ANONYMOUS_DENIED
+fi
+if [[ "$native_prepared" == true ]]; then
+  for endpoint in api/signing/v5/index.html api/signing/v5/durable492.js api/signing/legacy-stage api/signing/project-owner/summary; do
+    test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/$endpoint")" = 401
+  done
+  echo HANI_NATIVE_V5_ANONYMOUS_DENIED
 fi
 printf '%s\n' "$1" > "$state/release.sha.new"
 mv -T "$state/release.sha.new" "$state/release.sha"

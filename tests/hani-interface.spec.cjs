@@ -176,6 +176,7 @@ test('legacy opt-in automatic save only uploads a changed confirmed snapshot',as
  if(u.pathname==='/fixture.js')return route.fulfill({contentType:'text/javascript',body:'window.fixture={schema:1,staff:[],events:[]};window.schoolStorage492={idle:async()=>{},verify:async()=>({revision:1}),readInitial:()=>structuredClone(window.fixture),state:{revision:1}};'});
  if(u.pathname==='/bridge.js')return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,'server-development/legacy-session-preview.js'),'utf8')});
  if(u.pathname.endsWith('/me'))response={id:'fixture-manager',role:'manager'};
+ else if(u.pathname.endsWith('/legacy-stage/preview'))response={revision,inventory:payload?{verified:true}:null};
  else if(u.pathname.endsWith('/legacy-stage')){if(route.request().method()==='POST'){const b=route.request().postDataJSON();if(b.revision!==revision)return route.fulfill({status:409,contentType:'application/json',body:'{}'});payload=b.payload;revision++;writes++;response={revision};}else response={revision,payload};}
  else return route.fulfill({status:404,body:''});
  return route.fulfill({contentType:'application/json',body:JSON.stringify(response)});
@@ -189,6 +190,7 @@ test('legacy opt-in automatic save only uploads a changed confirmed snapshot',as
  await expect.poll(()=>writes).toBe(3);expect(payload.synthetic).toBe('offline-change');
 
  await page.getByRole('button',{name:'إيقاف الحفظ التلقائي التجريبي'}).click();await page.evaluate(()=>{window.fixture.synthetic='not-uploaded';window.dispatchEvent(new Event('online'))});await page.waitForTimeout(250);expect(writes).toBe(3);
+ revision++;payload={schema:1,staff:[],events:[],synthetic:'remote-change'};await page.evaluate(()=>window.dispatchEvent(new Event('online')));await expect(page.getByText('توجد نسخة مركزية أحدث — راجعها واستعدها دون استبدال مسوداتك تلقائيًا')).toBeVisible();await expect(page.getByRole('button',{name:'حفظ نسخة تجريبية مركزية'})).toBeDisabled();expect(writes).toBe(3);expect(await page.evaluate(()=>window.fixture.synthetic)).toBe('not-uploaded');
  }finally{await browser.close()}
 });
 

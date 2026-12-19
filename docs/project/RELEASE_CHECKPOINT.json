@@ -1,31 +1,34 @@
 {
   "intent": "synthetic-staging-release-verified",
-  "candidate_application_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d",
-  "previously_verified_staging_sha": "97ff34372a2fd121c391f143089bc686666a79af",
+  "candidate_application_sha": "ab540a5c3806235038ed99229744fed8ddd394c2",
+  "previously_verified_staging_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d",
   "application_flow_evidence": [
-    50508380956,
-    50508380777,
-    50508380835,
-    50508380849,
-    50508380749
+    50527363714,
+    50527363777,
+    50527363768,
+    50527363713,
+    50527363708,
+    50527363712,
+    50527363692
   ],
   "observed_failed_deployment": 50483441372,
-  "scope": "Synthetic staging: compact private owner dashboard and reviewed school reports (absence-only, combined with annual leave, assignments and official calendar, roll-up, collective verified absence and reviewed arrival window).",
+  "scope": "Synthetic staging: V5 Hijri calendar for start/end dates in the existing central staff ledger; timetable scope and overlap safety. Original V5 and hosted legacy snapshot restrictions unchanged.",
   "shared_ref_lease": {
     "owner": "Dot",
     "purpose": "School day synthetic release: V5 Hijri calendar in central staff ledger and timetable conflict scope",
-    "status": "active",
+    "status": "closed",
     "started_at_utc": "2026-12-19T19:04:00Z",
     "expires_at_utc": "2026-12-19T19:45:00Z",
-    "instruction": "Keep unrelated work on independent refs until verification, explicit rollback or expiry. Use existing exact release gates only."
+    "instruction": "Keep unrelated work on independent refs until verification, explicit rollback or expiry. Use existing exact release gates only.",
+    "closed_at_utc": "2026-12-19T19:11:49Z"
   },
-  "note": "Verified restore and independent HTTPS/exact version. No production, V5, private credential rotation or counter change. Physical acceptance of this whole release has not been done.",
-  "exact_live_release": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d",
-  "deployment_run": 50508863777,
-  "external_verification_run": 50509003942,
+  "note": "Exact backup/restore and independent HTTPS verified. No official production release, legacy snapshot access, real school data, physical Apple acceptance, or changes to counters.",
+  "exact_live_release": "ab540a5c3806235038ed99229744fed8ddd394c2",
+  "deployment_run": 50527942177,
+  "external_verification_run": 50528111639,
   "candidate_scope": "School account and message attachment privacy only; existing owner preview remains separate, no owner grant or schema activation.",
   "candidate_test_note": "Updated expanded browser fixture to enforce the new authenticated roster shape and intended-manager marker; runtime unchanged.",
-  "closed_at_utc": "2026-12-19T16:08:07Z",
+  "closed_at_utc": "2026-12-19T19:11:49Z",
   "pending_owner_candidate": "b39d62691631ab1aafa0d509ad2ac7a297ee8238",
   "pending_owner_ci": 50501750371,
   "pending_owner_rehearsal": 50501750346,
@@ -96,7 +99,7 @@
     "closed_at_utc": "2026-12-19T16:08:07Z"
   },
   "next_candidate": {
-    "status": "awaiting exact CI, rehearsal and external verification; not live",
+    "status": "verified live on synthetic Mrfqy only",
     "scope": "Existing central ledger with V5 calendar for both roles; scoped timetable write and overlap safety. Legacy snapshots and native V5 preview remain disabled on hosted deployment.",
     "parts": [
       {
@@ -107,6 +110,12 @@
         "sha": "1ad5d120d9d8c10168de40fde5a5aa00f8742d2a",
         "run": 50514438881
       }
-    ]
+    ],
+    "exact_sha": "ab540a5c3806235038ed99229744fed8ddd394c2"
+  },
+  "previous_verified_release": {
+    "sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d",
+    "deployment": 50508863777,
+    "external": 50509003942
   }
 }

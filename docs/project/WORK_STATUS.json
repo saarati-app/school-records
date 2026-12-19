@@ -3,13 +3,13 @@
   "owner": "Dot; paired independent contribution from the ChatGPT notification branch",
   "status": "Compact owner dashboard and integrated school reports verified on synthetic Mrfqy staging",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d",
-  "staging_deployed_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d",
-  "infra_ref": "bacee64033f088af916bbf548fadea26bc890ffa",
-  "deployment_run": 50508863777,
-  "external_acceptance_run": 50509003942,
+  "verified_code_base": "ab540a5c3806235038ed99229744fed8ddd394c2",
+  "staging_deployed_sha": "ab540a5c3806235038ed99229744fed8ddd394c2",
+  "infra_ref": "7a9217b926eb2131ed6307209e41edb7ea2cd5ca",
+  "deployment_run": 50527942177,
+  "external_acceptance_run": 50528111639,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Shared release lease closed. Counters unchanged; physical acceptance and official release remain open.",
+  "active_scope": "Verified central school-day pilot with V5 Hijri calendar and timetable safety; native local V5 absence handoff remains separate and not hosted.",
   "next": "Continue the remaining school P0 acceptance paths from NEXT_TASKS; avoid re-running unaffected tests. Collect follow-up from physical devices when available.",
   "pending": [
     "physical device acceptance",
@@ -47,20 +47,22 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "97ff34372a2fd121c391f143089bc686666a79af",
+  "previous_staging_deployed_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d",
   "verified_release": {
-    "sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d",
-    "full": 50508380956,
-    "rehearsal": 50508380777,
-    "application_webkit_pg": 50508380835,
-    "reviewed_reports": 50508380849,
-    "owner": 50508380749,
-    "deployment": 50508863777,
-    "external": 50509003942,
-    "verified_at_utc": "2026-12-19T16:08:07Z",
-    "scope": "synthetic staging only; suites 54/54 browser, 37/37 WebKit/PG, 6/6 reviewed report and Docker image; do not add as completion counters"
+    "sha": "ab540a5c3806235038ed99229744fed8ddd394c2",
+    "full": 50527363714,
+    "rehearsal": 50527363777,
+    "calendar": 50527363768,
+    "timetable": 50527363713,
+    "expanded": 50527363692,
+    "owner_permission": 50527363708,
+    "owner": 50527363712,
+    "deployment": 50527942177,
+    "external": 50528111639,
+    "verified_at_utc": "2026-12-19T19:11:49Z",
+    "scope": "synthetic central date picker and safe timetable updates only; no new completion counts"
   },
-  "private_workbook_version": 12,
+  "private_workbook_version": 13,
   "owner_dashboard_checkpoint": {
     "owner": "ChatGPT",
     "branch": "hani-v6-owner-permissions-integrated-20261219",
@@ -192,6 +194,14 @@
       "at": "2026-12-19T16:08:07Z",
       "branch": "hani-v5-6-development",
       "scope": "compact owner dashboard and reviewed school reports"
+    },
+    {
+      "agent": "Dot",
+      "kind": "staging-deployed",
+      "commit": "ab540a5c3806235038ed99229744fed8ddd394c2",
+      "at": "2026-12-19T19:11:49Z",
+      "branch": "hani-v5-6-development",
+      "scope": "central V5-style Hijri picker and timetable integrity; native legacy V5 preview still local-only"
     }
   ],
   "owner_compact_checkpoint": {
@@ -204,5 +214,17 @@
     "updated_at_utc": "2026-12-19T15:28:32.074Z",
     "ci_run": 50504842791,
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
+  },
+  "previous_verified_release": {
+    "sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d",
+    "full": 50508380956,
+    "rehearsal": 50508380777,
+    "application_webkit_pg": 50508380835,
+    "reviewed_reports": 50508380849,
+    "owner": 50508380749,
+    "deployment": 50508863777,
+    "external": 50509003942,
+    "verified_at_utc": "2026-12-19T16:08:07Z",
+    "scope": "synthetic staging only; suites 54/54 browser, 37/37 WebKit/PG, 6/6 reviewed report and Docker image; do not add as completion counters"
   }
 }

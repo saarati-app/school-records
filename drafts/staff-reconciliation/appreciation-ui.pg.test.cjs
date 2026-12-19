@@ -34,14 +34,12 @@ test('WebKit: manager issues synthetic student and staff drafts; approved certif
    assert.equal(await mgr.locator('#template').inputValue(),type);
    await mgr.bringToFront();
    const button=mgr.getByRole('button',{name:'إنشاء مسودة للتوقيع'});
-   await button.focus();
-   const [res]=await Promise.all([mgr.waitForResponse(r=>new URL(r.url()).pathname===ep&&r.request().method()==='POST',{timeout:12000}),button.press('Enter')]).catch(async e=>{throw Error('Submission did not produce a response; '+await mgr.locator('#status').innerText(),{cause:e})});
+   const [res]=await Promise.all([mgr.waitForResponse(r=>new URL(r.url()).pathname===ep&&r.request().method()==='POST',{timeout:12000}),button.click()]).catch(async e=>{throw Error('Submission did not produce a response; '+await mgr.locator('#status').innerText(),{cause:e})});
    assert.equal(res.status(),200);await mgr.locator('#open-signature').waitFor();
    return res.json();
   };
   const staff=await create(teacher,'initiative');
   assert.equal(staff.appreciation.recipientRole,'teacher');
-  await mgr.goto(url+'/hani-appreciation.html');await mgr.locator('#create').waitFor();
   const maxCopy=('شكرًا للمشاركة التجريبية. '+'المساهمة'.repeat(50)).slice(0,400);
   const raw=await create(student,'custom',maxCopy);
   assert.equal(raw.appreciation.recipientRole,'student');

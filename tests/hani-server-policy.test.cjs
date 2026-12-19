@@ -14,3 +14,31 @@ test('signing mode and size are validated and bound to approval',()=>{let r=make
 test('proxy requires explicit current signer delegation and records actual actor',()=>{let r=p.sign(manager,make(),1,'initial',ink);assert.throws(()=>p.sign(manager,r,2,'teacher',ink,'proxy'));assert.throws(()=>p.delegate(manager,r,2,'teacher','m','reason'));r=p.delegate(teacher,r,2,'teacher','m','authorized');let revoked=p.delegate(teacher,r,3,'teacher',null);assert.throws(()=>p.sign(manager,revoked,4,'teacher',ink,'proxy'));r=p.sign(manager,r,3,'teacher',ink,'proxy');assert.equal(r.slots[1].account,'t');assert.equal(r.slots[1].signedBy,'m');assert.equal(r.slots[1].method,'proxy');assert.equal(r.slots[1].delegation.authorizedBy,'t');assert.equal(p.verify(p.approve(manager,r,4)),true);});
 
 test('source PDF and placement share the approval digest and reject tampering',()=>{const source={pdf:'JVBERi0=',positions:[{slot:'a',page:1,x:.1,y:.2,w:.4,h:.15}]};let r=p.create(manager,'source','test',[{id:'a',account:'m',role:'manager'}],source);r=p.sign(manager,r,1,'a',ink);r=p.approve(manager,r,2);assert.equal(p.verify(r),true);const changed=JSON.parse(JSON.stringify(r));changed.source.positions[0].x=.2;assert.equal(p.verify(changed),false);const changedPdf=JSON.parse(JSON.stringify(r));changedPdf.source.pdf+='A';assert.equal(p.verify(changedPdf),false);assert.equal(p.verify(p.reopen(manager,r,3,'correction').history[0].snapshot),true);});
+
+const reviewed=()=>p.create(manager,'reviewed','reviewed draft',[{id:'manager',account:'m',role:'manager'},{id:'teacher',account:'t',role:'teacher'}],null,null,{schema:1,teacher:'t',from:'2026-12-13',to:'2026-12-13'});
+test('reviewed absence requires the assigned teacher reply atomically with their signature',()=>{
+ let r=reviewed();
+ assert.deepEqual(r.accountability,{schema:1,teacher:'t',from:'2026-12-13',to:'2026-12-13'});
+ r=p.sign(manager,r,1,'manager',ink,'remote',1,'must be ignored');
+ assert.equal(r.accountability.reply,undefined);
+ assert.throws(()=>p.delegate(teacher,r,2,'teacher','m','reason'),{status:403});
+ assert.throws(()=>p.sign(other,r,2,'teacher',ink,'remote',1,'wrong teacher'),{status:403});
+ for(const bad of [undefined,'  ','a'.repeat(2001),{}])assert.throws(()=>p.sign(teacher,r,2,'teacher',ink,'remote',1,bad),{status:400});
+ assert.equal(r.slots[1].ink,null);assert.equal(r.version,2);
+ const signed=p.sign(teacher,r,2,'teacher',ink,'remote',1,'   إفادة\r\nتجريبية   ');
+ assert.equal(signed.accountability.reply,'إفادة\nتجريبية');assert.equal(signed.slots[1].signedBy,'t');
+ assert.throws(()=>p.edit(manager,signed,3,'different data'),{status:409});
+});
+test('decision and reply are bound to approval, retained on reopen, and do not change legacy approvals',()=>{
+ let r=reviewed();r=p.sign(manager,r,1,'manager',ink);r=p.sign(teacher,r,2,'teacher',ink,'remote',1,'إفادة تجريبية');
+ assert.throws(()=>p.approve(teacher,r,3,'wrong actor'),{status:403});
+ for(const bad of [undefined,'  ','a'.repeat(2001)])assert.throws(()=>p.approve(manager,r,3,bad),{status:400});
+ const approved=p.approve(manager,r,3,'  قرار تجريبي  ');assert.equal(approved.accountability.decision,'قرار تجريبي');assert.equal(p.verify(approved),true);
+ for(const field of ['reply','decision','teacher','from','to'])assert.equal(p.verify({...approved,accountability:{...approved.accountability,[field]:'modified'}}),false);
+ const {accountability,...without}=approved;assert.equal(p.verify(without),false);
+ const reopened=p.reopen(manager,approved,4,'correct evidence');assert.deepEqual(reopened.accountability,reviewed().accountability);
+ assert.deepEqual(reopened.history[0].snapshot.accountability,accountability);assert.equal(p.verify(reopened.history[0].snapshot),true);
+ assert.equal(r.accountability.decision,undefined);
+ let legacy=make();legacy=p.sign(manager,legacy,1,'initial',ink);legacy=p.sign(teacher,legacy,2,'teacher',ink);
+ legacy=p.approve(manager,legacy,3);assert.equal('accountability' in legacy,false);assert.equal(p.verify(legacy),true);
+});

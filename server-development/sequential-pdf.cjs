@@ -1,6 +1,6 @@
 'use strict';
 // Development export: approved snapshot and vector signature appendix.
-// Official Arabic document layout and archival byte storage are separate integration work.
+// Scoped synthetic staff accountability adds its own approved Arabic form.
 const policy=require('./sequential-policy.cjs');
 const {PDFDocument,StandardFonts,rgb}=require('pdf-lib');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
@@ -10,8 +10,9 @@ async function exportApproved(record,version){
  const candidates=[record,...(record.history||[]).map(h=>h.snapshot)];
  const r=version===undefined?record:candidates.find(x=>x.version===version);
  if(!r||!policy.verify(r))fail(409,'Approved snapshot required');
- const pdf=r.source?await validateSource(r.source):await PDFDocument.create({updateMetadata:false});if(r.source){for(const pos of r.source.positions){const page=pdf.getPage(pos.page-1),box=page.getCropBox();drawInk(page,r.slots.find(s=>s.id===pos.slot),box.x+pos.x*box.width,box.y+(1-pos.y-pos.h)*box.height,pos.w*box.width,pos.h*box.height);}}
- pdf.setTitle('Approved signing appendix');pdf.setCreator('Hani development');
+ const accountability=r.accountability?.schema===1;
+ const pdf=accountability?await PDFDocument.load(await require('./accountability-pdf.cjs').renderForm(r),{updateMetadata:false}):r.source?await validateSource(r.source):await PDFDocument.create({updateMetadata:false});if(r.source){for(const pos of r.source.positions){const page=pdf.getPage(pos.page-1),box=page.getCropBox();drawInk(page,r.slots.find(s=>s.id===pos.slot),box.x+pos.x*box.width,box.y+(1-pos.y-pos.h)*box.height,pos.w*box.width,pos.h*box.height);}}
+ pdf.setTitle(accountability?'مساءلة غياب معلم (تجريبية)':'Approved signing appendix');pdf.setCreator('Hani development');
  const date=new Date(r.approval.at);pdf.setCreationDate(date);pdf.setModificationDate(date);
  const font=await pdf.embedFont(StandardFonts.Helvetica);
  const safe=x=>String(x).replace(/[^\x20-\x7e]/g,'?').slice(0,100);
@@ -40,7 +41,7 @@ async function exportApproved(record,version){
    }
   }
   text(page,40,370,'Vector ink / appearance scale '+Math.round(scale*100)+'%');
-  text(page,40,350,'This appendix does not replace the original official document.');
+  text(page,40,350,accountability?'Signature appendix for the synthetic accountability form.':'This appendix does not replace the original official document.');
  }
  return Buffer.from(await pdf.save({useObjectStreams:false}));
 }

@@ -1,33 +1,31 @@
 {
   "intent": "synthetic-staging-release-verified",
-  "candidate_application_sha": "97ff34372a2fd121c391f143089bc686666a79af",
-  "previously_verified_staging_sha": "6dbc58f48dd80c30d0f8191503c305363eb94bd4",
+  "candidate_application_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d",
+  "previously_verified_staging_sha": "97ff34372a2fd121c391f143089bc686666a79af",
   "application_flow_evidence": [
-    50501750371,
-    50501750352,
-    50502355262,
-    50502355294,
-    50502355248,
-    50502355221,
-    50502355292,
-    50502355235
+    50508380956,
+    50508380777,
+    50508380835,
+    50508380849,
+    50508380749
   ],
   "observed_failed_deployment": 50483441372,
-  "scope": "Exclusive project owner dashboard and school permissions; owner reports initial activation completed and actual iPad portal login visible. Dashboard visual and iPhone acceptance pending (synthetic staging only).",
+  "scope": "Synthetic staging: compact private owner dashboard and reviewed school reports (absence-only, combined with annual leave, assignments and official calendar, roll-up, collective verified absence and reviewed arrival window).",
   "shared_ref_lease": {
     "owner": "Dot",
     "purpose": "exact gated synthetic staging only, compact owner and reviewed reports",
-    "status": "active",
+    "status": "closed",
     "expires_at_utc": "2026-12-19T16:25:00Z",
-    "instruction": "Other work on independent refs until external verification or expiry. Do not change deploy guards."
+    "instruction": "Other work on independent refs until external verification or expiry. Do not change deploy guards.",
+    "closed_at_utc": "2026-12-19T16:08:07Z"
   },
-  "note": "Actual Mrfqy private backup/restore, grant singleton, temporary login 428 no cookie, five other authenticated roles denied and unauthenticated denied. Live GitHub principal 6/25; one source warning observed. User self-change pending. No V5 or counter changes.",
-  "exact_live_release": "97ff34372a2fd121c391f143089bc686666a79af",
-  "deployment_run": 50502981833,
-  "external_verification_run": 50503333297,
+  "note": "Verified restore and independent HTTPS/exact version. No production, V5, private credential rotation or counter change. Physical acceptance of this whole release has not been done.",
+  "exact_live_release": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d",
+  "deployment_run": 50508863777,
+  "external_verification_run": 50509003942,
   "candidate_scope": "School account and message attachment privacy only; existing owner preview remains separate, no owner grant or schema activation.",
   "candidate_test_note": "Updated expanded browser fixture to enforce the new authenticated roster shape and intended-manager marker; runtime unchanged.",
-  "closed_at_utc": "2026-12-19T15:14:48.222Z",
+  "closed_at_utc": "2026-12-19T16:08:07Z",
   "pending_owner_candidate": "b39d62691631ab1aafa0d509ad2ac7a297ee8238",
   "pending_owner_ci": 50501750371,
   "pending_owner_rehearsal": 50501750346,
@@ -76,7 +74,7 @@
   "pending_owner_compact": {
     "commit": "2c25bf0f45cd0c1707cffa8d6a6f70b3d5c1839c",
     "branch": "hani-v6-owner-compact-20261219",
-    "state": "branch CI passed; exact shared integrated checks pending",
+    "state": "integrated and externally verified in current exact synthetic release",
     "local_tests_passed": 7,
     "ci_run": 50504842791
   },
@@ -87,6 +85,6 @@
     "prior_compact_full": 50504999580,
     "prior_compact_rehearsal": 50504999637,
     "scope": "Compact owner dashboard and reviewed reconciliation: separate Excel reports, teacher totals, group absence, verified arrival window; no schema re-enrollment or credential change.",
-    "status": "candidate exact shared checks pending"
+    "status": "verified-live-synthetic"
   }
 }

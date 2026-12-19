@@ -9,4 +9,11 @@ CREATE TABLE IF NOT EXISTS hani_project_owner_grant (
   granted_at timestamptz NOT NULL DEFAULT now()
 );
 REVOKE ALL ON hani_project_owner_grant FROM PUBLIC;
+-- In Mrfqy staging, execute as the private database administrator, not app role hani.
+DO $grant$
+BEGIN
+ IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='hani') THEN
+  GRANT SELECT ON hani_project_owner_grant TO hani;
+ END IF;
+END $grant$;
 COMMIT;

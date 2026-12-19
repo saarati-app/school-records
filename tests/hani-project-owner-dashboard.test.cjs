@@ -44,7 +44,9 @@ test('old evidence, changed branch, unavailable run and missing counters are not
 });
 test('owner account must be explicitly configured, active, exact and role/school checked before GitHub is queried',async()=>{
  const pool=poolFixture(),source=fakeSource(),disabled=open({pool,env:{},fetcher:source.fetcher,readiness:async()=>{},clock:()=>NOW});
- assert.equal(await disabled.allowed({id:'owner'}),false);await assert.rejects(disabled.data({id:'owner'}),e=>e.status===403);
+ assert.equal(await disabled.allowed({id:'owner'}),false);
+ const shared=open({pool,env:{...env,HANI_PROJECT_OWNER_ACCOUNT:'acceptance-manager'},fetcher:source.fetcher});
+ assert.equal(await shared.allowed({id:'acceptance-manager'}),false);await assert.rejects(disabled.data({id:'owner'}),e=>e.status===403);
  const dashboard=open({pool,env,fetcher:source.fetcher,readiness:async()=>{},clock:()=>NOW});
  await assert.rejects(dashboard.data({id:'manager-but-not-owner'}),e=>e.status===403);
  assert.equal(source.calls.length,0);assert.equal(await dashboard.allowed({id:'owner'}),true);assert.deepEqual(pool.calls.at(-1),['owner','synthetic-school']);

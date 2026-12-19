@@ -117,7 +117,7 @@ async function collect(fetcher,now){
 }
 function open({pool,env={},readiness,fetcher=globalThis.fetch,clock=Date.now}){
  const account=env.HANI_PROJECT_OWNER_ACCOUNT,school=env.HANI_PROJECT_OWNER_SCHOOL;
- const configured=typeof account==='string'&&ID.test(account)&&typeof school==='string'&&ID.test(school);
+ const configured=typeof account==='string'&&ID.test(account)&&account!=='acceptance-manager'&&typeof school==='string'&&ID.test(school);
  let cache=null,pending=null,lastAttempt=null,sourceError=false;
  async function allowed(actor){if(!configured||!actor||actor.id!==account)return false;try{const q=await pool.query("SELECT 1 FROM hani_sign_accounts a JOIN hani_project_owner_grant g ON g.account=a.id AND g.school=a.school WHERE a.id=$1 AND a.school=$2 AND a.role='manager' AND a.active=true AND g.enabled=true AND g.singleton=true",[account,school]);return q.rowCount===1}catch(e){if(e.code==='42P01')return false;throw e}}
  async function data(actor){

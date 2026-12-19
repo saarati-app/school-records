@@ -46,6 +46,6 @@ async function decode(buffer,{worksheet}={}){
  const matrix=[];for(let i=1;i<=selected.rowCount;i++){
   const row=selected.getRow(i),cells=[];for(let j=1;j<=selected.columnCount;j++)cells.push(cellValue(row.getCell(j)));matrix.push(cells);
  }
- return {sheets,header:matrix[0],rows:matrix.slice(1),fileDigest:createHash('sha256').update(buffer).digest('hex')};
+ return {sheets,worksheetIndex:workbook.worksheets.indexOf(selected)+1,header:matrix[0],rows:matrix.slice(1),fileDigest:createHash('sha256').update(buffer).digest('hex')};
 }
 module.exports={decode,checkedZip};

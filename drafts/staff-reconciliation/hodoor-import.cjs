@@ -18,8 +18,8 @@ function iso(v,format){
  else throw Error('Explicit date format required');
  days(result,result);return result;
 }
-function preview({rows,mapping,teacherMap,statusMap,fileDigest,dateFormat}){
- if(!Array.isArray(rows)||rows.length>20000||!HASH.test(fileDigest)||!mapping||!Object.hasOwn(mapping,'teacher')||!Object.hasOwn(mapping,'day')||!Object.hasOwn(mapping,'state'))throw Error('Invalid import input');
+function preview({rows,mapping,teacherMap,statusMap,fileDigest,worksheetIndex,dateFormat}){
+ if(!Array.isArray(rows)||rows.length>20000||!HASH.test(fileDigest)||!Number.isInteger(worksheetIndex)||worksheetIndex<1||worksheetIndex>10||!mapping||!Object.hasOwn(mapping,'teacher')||!Object.hasOwn(mapping,'day')||!Object.hasOwn(mapping,'state'))throw Error('Invalid import input');
  const cols=[mapping.teacher,mapping.day,mapping.state];if(cols.some(x=>!Number.isSafeInteger(x)||x<0||x>255)||new Set(cols).size!==3)throw Error('Invalid columns');
  if(!['iso','day-month-year','excel-1900'].includes(dateFormat))throw Error('Explicit date format required');
  if(!teacherMap||typeof teacherMap!=='object'||Array.isArray(teacherMap)||!statusMap||typeof statusMap!=='object'||Array.isArray(statusMap))throw Error('Explicit maps required');
@@ -36,7 +36,7 @@ function preview({rows,mapping,teacherMap,statusMap,fileDigest,dateFormat}){
   let day;try{day=iso(row[mapping.day],dateFormat)}catch{issues.push({row:rowNumber,reason:'invalid-date'});continue}
   const key=JSON.stringify([teacher,day,state]);
   const id='hodoor-'+createHash('sha256').update(key).digest('hex');
-  provenance.push({id,fileDigest,row:rowNumber});
+  provenance.push({id,fileDigest,worksheetIndex,row:rowNumber});
   if(seen.has(key)){issues.push({row:rowNumber,reason:'duplicate-row',firstRow:seen.get(key)});continue}
   seen.set(key,rowNumber);events.push({id,teacher,day,state});
  }

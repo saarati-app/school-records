@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),{Pool}=require('pg'),{open}=require('./hodoor-store.cjs');
-const base={mapping:{teacher:0,day:1,state:2},teacherMap:{One:'t1'},statusMap:{absent:'absent',present:'present'},fileDigest:'a'.repeat(64),dateFormat:'iso'};
+const base={mapping:{teacher:0,day:1,state:2},teacherMap:{One:'t1'},statusMap:{absent:'absent',present:'present'},fileDigest:'a'.repeat(64),worksheetIndex:1,dateFormat:'iso'};
 const row=['One','2026-12-13','absent'];
 test('actual PostgreSQL: scope, validation, idempotent imports, cross-file conflicts and rollback',async()=>{
  const pool=new Pool({connectionString:process.env.HANI_DRAFT_DB});try{
@@ -18,10 +18,13 @@ test('actual PostgreSQL: scope, validation, idempotent imports, cross-file confl
   const conflicting={...base,rows:[['One','2026-12-13','present']],fileDigest:'c'.repeat(64)};
   const checked=await store.preview(m,conflicting);assert.equal(checked.requiresReview,true);assert.equal(checked.crossFileIssues.length,1);assert.deepEqual(checked.crossFileIssues[0].previous,['absent']);
   await assert.rejects(store.commit(m,conflicting),e=>e.status===409);
-  assert.equal((await store.commit(m,conflicting,{acknowledgeConflicts:true})).requiresReview,true);
+  await assert.rejects(store.commit(m,conflicting,{acknowledgeConflicts:true}),e=>e.status===409);
+  await assert.rejects(store.commit(m,conflicting,{acknowledgeConflicts:true,reviewToken:'0'.repeat(64)}),e=>e.status===409);
+  assert.equal((await store.commit(m,conflicting,{acknowledgeConflicts:true,reviewToken:checked.reviewToken})).requiresReview,true);
   assert.equal((await store.list(m,'2026-12-13','2026-12-13')).length,2);
   const remap={...base,rows:[['One','2026-12-14','absent']]};await assert.rejects(store.commit(m,remap),e=>e.status===409);
   assert.equal((await store.list(m,'2026-12-13','2026-12-14')).length,2);
-  const audit=await pool.query("SELECT count(*)::int AS n FROM hani_hodoor_import_audit WHERE school='school-a'");assert.equal(audit.rows[0].n,4)
+  const sameWorkbookOtherSheet=await store.commit(m,{...base,worksheetIndex:2,rows:[['One','2026-12-14','absent']]});assert.equal(sameWorkbookOtherSheet.newObservations,1);assert.equal(sameWorkbookOtherSheet.newProvenance,1);
+  const audit=await pool.query("SELECT count(*)::int AS n FROM hani_hodoor_import_audit WHERE school='school-a'");assert.equal(audit.rows[0].n,5)
  }finally{await pool.end()}
 });

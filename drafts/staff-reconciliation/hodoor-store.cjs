@@ -1,6 +1,7 @@
 'use strict';
 // Isolated persistence prototype; require server-decoded workbook rows and server-computed file digest.
 // Caller must have authenticated the session by the central session service. No public route yet.
+const {createHash}=require('node:crypto');
 const {preview}=require('./hodoor-import.cjs');
 const {days}=require('./staff-reconciliation.cjs');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
@@ -27,9 +28,12 @@ function open(pool){
   const previous=new Map();for(const e of existing.rows){const k=JSON.stringify([e.teacher,e.day]);if(!previous.has(k))previous.set(k,new Set());previous.get(k).add(e.state)}
   return events.flatMap(e=>{const states=[...(previous.get(JSON.stringify([e.teacher,e.day]))||[])].filter(s=>s!=='unrecorded'&&s!==e.state);return e.state!=='unrecorded'&&states.length?[{id:e.id,teacher:e.teacher,day:e.day,incoming:e.state,previous:states.sort()}]:[]})
  }
+ function reviewToken(p,crossFileIssues){
+  return createHash('sha256').update(JSON.stringify([p.events,p.provenance,p.issues,crossFileIssues])).digest('hex');
+ }
  return {
-  preview(session,b){return tx(session,async(c,a)=>{const p=await inspect(c,a,b),crossFileIssues=await priorConflicts(c,a,p.events);return {...p,crossFileIssues,requiresReview:p.requiresReview||crossFileIssues.length>0}})},
-  commit(session,b,{acknowledgeConflicts=false}={}){
+  preview(session,b){return tx(session,async(c,a)=>{const p=await inspect(c,a,b),crossFileIssues=await priorConflicts(c,a,p.events);return {...p,crossFileIssues,reviewToken:reviewToken(p,crossFileIssues),requiresReview:p.requiresReview||crossFileIssues.length>0}})},
+  commit(session,b,{acknowledgeConflicts=false,reviewToken:confirmedToken}={}){
    return tx(session,async(c,a)=>{
     const p=await inspect(c,a,b);if(!p.events.length)fail(400,'No validated observations');
     if(p.issues.some(x=>!['duplicate-row','conflicting-attendance-day'].includes(x.reason)))fail(409,'Unresolved mapping or date');
@@ -38,15 +42,15 @@ function open(pool){
     // Serialise imports per school; the stable event ID and provenance constraints protect idempotence.
     await c.query('SELECT pg_advisory_xact_lock(hashtext($1),197031)',[a.school]);
     // A conflict may also exist in an earlier file; never silently resolve it.
-    const cross=(await priorConflicts(c,a,p.events)).length>0;
-    if(cross&&acknowledgeConflicts!==true)fail(409,'Review earlier conflicting observations first');
+    const crossFileIssues=await priorConflicts(c,a,p.events),cross=crossFileIssues.length>0;
+    if((conflict||cross)&&(acknowledgeConflicts!==true||confirmedToken!==reviewToken(p,crossFileIssues)))fail(409,'Review current conflicting observations first');
     let added=0,proofs=0;
     for(const e of p.events){
      const r=await c.query("INSERT INTO hani_hodoor_observations(school,id,teacher,day,state,imported_by) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING id",[a.school,e.id,e.teacher,e.day,e.state,a.id]);added+=r.rowCount;
      if(!r.rowCount){const old=await c.query("SELECT teacher,day::text AS day,state FROM hani_hodoor_observations WHERE school=$1 AND id=$2",[a.school,e.id]);if(!old.rowCount||old.rows[0].teacher!==e.teacher||old.rows[0].day!==e.day||old.rows[0].state!==e.state)fail(409,'Observation conflict')}
     }
-    for(const e of p.provenance){const r=await c.query("INSERT INTO hani_hodoor_provenance(school,observation,file_digest,row_number,imported_by) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING observation",[a.school,e.id,e.fileDigest,e.row,a.id]);proofs+=r.rowCount;if(!r.rowCount){const old=await c.query('SELECT observation FROM hani_hodoor_provenance WHERE school=$1 AND file_digest=$2 AND row_number=$3',[a.school,e.fileDigest,e.row]);if(!old.rowCount||old.rows[0].observation!==e.id)fail(409,'File row already mapped differently')}}
-    await c.query("INSERT INTO hani_hodoor_import_audit(school,actor,file_digest,observation_count,new_observations,provenance_count,acknowledged_conflicts) VALUES($1,$2,$3,$4,$5,$6,$7)",[a.school,a.id,b.fileDigest,p.events.length,added,proofs,Boolean(conflict||cross)]);
+    for(const e of p.provenance){const r=await c.query("INSERT INTO hani_hodoor_provenance(school,observation,file_digest,worksheet_index,row_number,imported_by) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING observation",[a.school,e.id,e.fileDigest,e.worksheetIndex,e.row,a.id]);proofs+=r.rowCount;if(!r.rowCount){const old=await c.query('SELECT observation FROM hani_hodoor_provenance WHERE school=$1 AND file_digest=$2 AND worksheet_index=$3 AND row_number=$4',[a.school,e.fileDigest,e.worksheetIndex,e.row]);if(!old.rowCount||old.rows[0].observation!==e.id)fail(409,'File row already mapped differently')}}
+    await c.query("INSERT INTO hani_hodoor_import_audit(school,actor,file_digest,worksheet_index,observation_count,new_observations,provenance_count,acknowledged_conflicts) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",[a.school,a.id,b.fileDigest,b.worksheetIndex,p.events.length,added,proofs,Boolean(conflict||cross)]);
     return {observations:p.events.length,newObservations:added,newProvenance:proofs,requiresReview:Boolean(conflict||cross)}
    })
   },

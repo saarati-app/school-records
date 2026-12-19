@@ -18,3 +18,9 @@ test('explicit worksheet selection, numeric serial and formatted calendar date r
  const b=await book([['One',46369,'Absent'],['One',new Date('2026-12-13T00:00:00Z'),'Absent']]);await assert.rejects(decode(b,{worksheet:'missing'}));
  const x=await decode(b,{worksheet:'Synthetic'});assert.equal(typeof x.rows[0][1],'number');assert.equal(x.rows[1][1],'2026-12-13');
 });
+test('actual workbook worksheets produce stable distinct source indices',async()=>{
+ const w=new ExcelJS.Workbook();for(const name of ['First','Second']){const s=w.addWorksheet(name);s.addRow(['Name','Date','State']);s.addRow(['One','13/12/2026','Absent']);}
+ const bytes=Buffer.from(await w.xlsx.writeBuffer());
+ const a=await decode(bytes,{worksheet:'First'}),b=await decode(bytes,{worksheet:'Second'});
+ assert.equal(a.fileDigest,b.fileDigest);assert.equal(a.worksheetIndex,1);assert.equal(b.worksheetIndex,2);
+});

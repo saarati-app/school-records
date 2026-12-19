@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),{preview,iso}=require('./hodoor-import.cjs');
-const base={mapping:{teacher:0,day:1,state:2},teacherMap:{'Synthetic One':'t1'},statusMap:{'غائب':'absent','حاضر':'present'},fileDigest:'a'.repeat(64),dateFormat:'day-month-year'};
+const base={mapping:{teacher:0,day:1,state:2},teacherMap:{'Synthetic One':'t1'},statusMap:{'غائب':'absent','حاضر':'present'},fileDigest:'a'.repeat(64),worksheetIndex:1,dateFormat:'day-month-year'};
 test('explicit mapping and duplicate detection, no unmapped names leak in results',()=>{
  const r=preview({...base,rows:[['Synthetic One','١٣/١٢/٢٠٢٦','غائب'],['Synthetic One','13/12/2026','غائب'],['Unknown Person','13/12/2026','حاضر']]});
  assert.equal(r.events.length,1);assert.equal(r.events[0].day,'2026-12-13');assert.equal(r.absent,1);assert.deepEqual(r.issues.map(x=>x.reason),['duplicate-row','teacher-needs-confirmation']);assert(!JSON.stringify(r).includes('Unknown Person'));
@@ -13,4 +13,10 @@ test('presence and absence conflict preserved for review, evidence IDs stable ac
 });
 test('unknown status, invalid dates and blank rows not treated as absence',()=>{
  const a=preview({...base,rows:[['Synthetic One','13/12/2026','unknown'],['Synthetic One','31/02/2026','غائب'],['','','']]});assert.equal(a.absent,0);assert.equal(a.events.length,0);assert.deepEqual(a.issues.map(x=>x.reason),['unknown-attendance-status','invalid-date']);
+});
+test('same workbook different sheets have separate provenance without duplicate observations',()=>{
+ const rows=[['Synthetic One','13/12/2026','غائب']];
+ const a=preview({...base,rows}),b=preview({...base,rows,worksheetIndex:2});
+ assert.deepEqual(a.events,b.events);assert.notDeepEqual(a.provenance,b.provenance);
+ assert.throws(()=>preview({...base,rows,worksheetIndex:0}));
 });

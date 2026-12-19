@@ -16,11 +16,12 @@ CREATE TABLE hani_hodoor_provenance (
  school text NOT NULL,
  observation text NOT NULL,
  file_digest text NOT NULL CHECK(file_digest ~ '^[0-9a-f]{64}$'),
+ worksheet_index integer NOT NULL CHECK(worksheet_index BETWEEN 1 AND 10),
  row_number integer NOT NULL CHECK(row_number>=2 AND row_number<=20001),
  imported_by text NOT NULL REFERENCES hani_sign_accounts(id),
  imported_at timestamptz NOT NULL DEFAULT now(),
- PRIMARY KEY(school,observation,file_digest,row_number),
- UNIQUE(school,file_digest,row_number),
+ PRIMARY KEY(school,observation,file_digest,worksheet_index,row_number),
+ UNIQUE(school,file_digest,worksheet_index,row_number),
  FOREIGN KEY(school,observation) REFERENCES hani_hodoor_observations(school,id)
 );
 CREATE TABLE hani_hodoor_import_audit (
@@ -28,6 +29,7 @@ CREATE TABLE hani_hodoor_import_audit (
  school text NOT NULL,
  actor text NOT NULL REFERENCES hani_sign_accounts(id),
  file_digest text NOT NULL CHECK(file_digest ~ '^[0-9a-f]{64}$'),
+ worksheet_index integer NOT NULL CHECK(worksheet_index BETWEEN 1 AND 10),
  observation_count integer NOT NULL CHECK(observation_count>=0),
  new_observations integer NOT NULL CHECK(new_observations>=0 AND new_observations<=observation_count),
  provenance_count integer NOT NULL CHECK(provenance_count>=0),

@@ -1,0 +1,42 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {Pool}=require('pg');
+const {sessions}=require('../server-development/sequential-http.cjs');
+const {open}=require('../server-development/account-recovery.cjs');
+test('offline recovery requires prior verified enrollment, consumes once, and revokes only the recovered account', async()=>{
+ const url=new URL(process.env.HANI_RECOVERY_DB);
+ assert.equal(url.hostname,'127.0.0.1');assert.equal(url.pathname,'/hani_recovery');
+ const p=new Pool({connectionString:url.href});
+ try{
+  await p.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES('recover-manager','school-one','manager'),('recover-teacher','school-two','teacher'),('recover-supervisor','school-one','supervisor')");
+  const auth=sessions(p),service=open(p),manager={id:'recover-manager'},teacher={id:'recover-teacher'};
+  await auth.provision(manager.id,'78291463');await auth.provision(teacher.id,'lettersOnly');
+  const mToken=await auth.issue(manager.id),tToken=await auth.issue(teacher.id);
+  await assert.rejects(service.enroll(manager,{expectedAccount:teacher.id,currentPassword:'78291463'}),{status:403});
+  await assert.rejects(service.enroll(manager,{expectedAccount:manager.id,currentPassword:'InvalidPass'}),{status:401});
+  const data={expectedAccount:manager.id,currentPassword:'78291463'};
+  const first=await service.enroll(manager,data),second=await service.enroll(manager,data),other=await service.enroll(teacher,{expectedAccount:teacher.id,currentPassword:'lettersOnly'});
+  assert.equal(first.codes.length,5);assert.equal(new Set(second.codes).size,5);
+  assert.ok(second.codes.every(c=>/^[A-Za-z0-9_-]{22}$/.test(c)));
+  const stored=(await p.query('SELECT digest FROM hani_account_recovery_codes WHERE account=$1',[manager.id])).rows;
+  assert.equal(stored.length,5);assert.ok(stored.every(r=>/^[a-f0-9]{64}$/.test(r.digest)&&!second.codes.includes(r.digest)));
+  const fail=e=>e.status===400&&e.message.startsWith('تعذر الاسترداد');
+  await assert.rejects(service.recover({code:first.codes[0],newPassword:'73182654'}),fail);
+  await p.query("UPDATE hani_account_recovery_codes SET expires_at=now()-interval '1 minute' WHERE account=$1",[teacher.id]);
+  await assert.rejects(service.recover({code:other.codes[0],newPassword:'newletters'}),fail);
+  await assert.rejects(service.recover({code:second.codes[0],newPassword:'12345678'}),{status:400});
+  const attempts=await Promise.allSettled([service.recover({code:second.codes[0],newPassword:'73182654'}),service.recover({code:second.codes[0],newPassword:'73182654'})]);
+  assert.equal(attempts.filter(r=>r.status==='fulfilled').length,1);
+  assert.deepEqual(attempts.find(r=>r.status==='fulfilled').value,{account:manager.id});
+  assert.ok(fail(attempts.find(r=>r.status==='rejected').reason));
+  await assert.rejects(service.recover({code:second.codes[1],newPassword:'eightletters'}),fail);
+  await assert.rejects(auth.verify(mToken),{status:401});
+  assert.equal((await auth.verify(tToken)).id,teacher.id);
+  await assert.rejects(auth.login(manager.id,'78291463'),{status:401});
+  assert.equal(typeof await auth.login(manager.id,'73182654'),'string');
+  assert.equal((await auth.profile(manager)).role,'manager');
+  assert.equal((await p.query('SELECT count(*)::int n FROM hani_sign_sessions WHERE account=$1',[teacher.id])).rows[0].n,1);
+  console.log('HANI_PRE_ENROLLED_RECOVERY_ATOMIC_SCOPE_OK');
+ }finally{await p.end()}
+});

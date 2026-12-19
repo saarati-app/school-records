@@ -1,0 +1,37 @@
+name: Hani V5 two-device central snapshot boundary
+on:
+  push:
+    branches: [hani-v6-v5-central-parity-preview]
+permissions:
+  contents: read
+jobs:
+  two-devices:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U hani_test -d hani_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_TEST_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.51.1
+      - run: npx playwright install --with-deps webkit
+      - run: |
+          for schema in schema sessions legacy-stage; do
+            psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"
+          done
+          node --test tests/hani-v5-central-revision.pg.test.cjs

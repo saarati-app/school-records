@@ -1,0 +1,25 @@
+name: Hani external read-only acceptance
+on:
+  workflow_dispatch:
+    inputs:
+      origin:
+        description: Dedicated synthetic acceptance HTTPS origin
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  external:
+    if: github.ref == 'refs/heads/hani-v5-6-development'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read-only external probes
+        env:
+          HANI_EXTERNAL_ORIGIN: ${{ inputs.origin }}
+          HANI_EXTERNAL_CONFIRM: READ_ONLY_ACCEPTANCE
+        run: node server-development/external-acceptance.cjs

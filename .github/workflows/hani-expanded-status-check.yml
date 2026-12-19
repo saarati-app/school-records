@@ -1,0 +1,32 @@
+name: Hani expanded status browser check
+on:
+  push:
+    branches: [hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview]
+    paths:
+      - 'hani-*.js'
+      - 'hani-*.html'
+      - 'test-visual-status-expanded.cjs'
+      - '.github/workflows/hani-expanded-status-check.yml'
+      - '.github/workflows/hani-mrfqy-staging-check.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.52.0
+      - run: npx playwright install --with-deps chromium
+      - run: node test-visual-status-expanded.cjs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hani-premium-portal-visuals
+          path: portal-visual-evidence/*.png
+          retention-days: 14

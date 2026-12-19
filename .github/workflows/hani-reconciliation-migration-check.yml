@@ -1,0 +1,53 @@
+name: Staff reconciliation synthetic migration rehearsal
+on:
+  push:
+    branches: [hani-staff-reconciliation-migration, hani-staff-reconciliation-staging-preview]
+    paths: ['deploy/**','.github/workflows/hani-reconciliation-migration-check.yml','server-development/start.cjs']
+permissions:
+  contents: read
+jobs:
+  migration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      HANI_STAGING_CONFIRM: INITIALIZE_SYNTHETIC_MRFQY_ONLY
+      HANI_RECONCILIATION_MIGRATE_CONFIRM: MIGRATE_SYNTHETIC_RECONCILIATION_ONLY
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install original synthetic staged runtime on disposable runner
+        run: |
+          set -euo pipefail
+          bash -n deploy/mrfqy-reconciliation-migration.sh
+          old=60949786a8c7a8827c86985c142b4f39e11478d6
+          git worktree add --detach "$RUNNER_TEMP/hani-old" "$old"
+          (cd "$RUNNER_TEMP/hani-old"; bash deploy/mrfqy-staging-first.sh "$old")
+      - name: Verify refusal without synthetic confirmation and non-synthetic school
+        run: |
+          set -euo pipefail
+          if HANI_RECONCILIATION_MIGRATE_CONFIRM= bash deploy/mrfqy-reconciliation-migration.sh "$GITHUB_SHA"; then exit 1; fi
+          podman exec hani-mrfqy-stage-db psql -X -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -c "UPDATE hani_sign_accounts SET school='synthetic-negative-test' WHERE id='acceptance-manager'"
+          if bash deploy/mrfqy-reconciliation-migration.sh "$GITHUB_SHA"; then exit 1; fi
+          podman exec hani-mrfqy-stage-db psql -X -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -c "UPDATE hani_sign_accounts SET school='hani-acceptance-synthetic' WHERE id='acceptance-manager'"
+          test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 18
+      - name: Rehearse frozen backup and additive migration on synthetic container database
+        run: |
+          set -euo pipefail
+          bash deploy/mrfqy-reconciliation-migration.sh "$GITHUB_SHA" | tee "$RUNNER_TEMP/migrate.log"
+          grep -qx HANI_RECONCILIATION_RESTORED_REHEARSAL_OK "$RUNNER_TEMP/migrate.log"
+          grep -qx HANI_RECONCILIATION_ORIGINAL_ROWS_PRESERVED "$RUNNER_TEMP/migrate.log"
+          grep -qx HANI_RECONCILIATION_SYNTHETIC_MIGRATION_OK "$RUNNER_TEMP/migrate.log"
+          test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 23
+          if bash deploy/mrfqy-reconciliation-migration.sh "$GITHUB_SHA"; then exit 1; fi
+          test "$(cat "$HOME/.hani-mrfqy-staging/reconciliation-migration.sha")" = "$GITHUB_SHA"
+      - name: Update app using existing rootless safety gate and preserve all 23 tables
+        run: |
+          set -euo pipefail
+          bash deploy/mrfqy-staging-update.sh "$GITHUB_SHA" | tee "$RUNNER_TEMP/update.log"
+          grep -qx HANI_STAGE_BACKUP_RESTORE_VERIFIED "$RUNNER_TEMP/update.log"
+          grep -qx HANI_STAGE_UPDATE_OK "$RUNNER_TEMP/update.log"
+          test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 23
+          test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc 'SELECT count(*) FROM hani_student_profiles')" = 13
+          echo HANI_RECONCILIATION_MIGRATION_AND_BASELINE_UPDATE_OK

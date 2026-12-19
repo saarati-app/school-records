@@ -5,7 +5,7 @@ const API='https://api.github.com/repos/'+REPO, RAW='https://raw.githubuserconte
 const REF=/^[a-zA-Z0-9][a-zA-Z0-9/_-]{0,99}$/, SHA=/^[a-f0-9]{40}$/, ID=/^[a-zA-Z0-9_-]{1,128}$/;
 const COUNTERS=['principal','corrections','infrastructure','prior_deployment','new_requests','physical_device_acceptance','student_historical','base_paths_historical'];
 const CACHE_MS=60*60*1000, RETRY_MS=10*60*1000, RECENT_MS=30*60*1000, MAX_BYTES=768*1024;
-const PROGRESS_MS=60000, ACTIVITY_MS=3*60000;
+const PROGRESS_MS=10000, ACTIVITY_MS=3*60000;
 const iso=(v)=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(v)&&Number.isFinite(Date.parse(v))?v:null;
 const day=(v)=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))?v:null;
 const sha=(s)=>typeof s==='string'&&SHA.test(s)?s:null;
@@ -127,7 +127,7 @@ function riyadhDayStart(now){
  return new Date(d.getTime()-3*3600000).toISOString().replace('.000Z','Z');
 }
 async function collectLiveProgress(fetcher,now){
- const minute=Math.floor(now/PROGRESS_MS);
+ const minute=Math.floor(now/PROGRESS_MS); // cache-busting 10-second window, not a REST request
  const progress=await jsonFrom(fetcher,RAW+'/'+SHARED+'/docs/project/PROGRESS.json?minute='+minute);
  if(!progress?.counters||typeof progress.counters!=='object')throw Error('Invalid progress');
  return {checkedAt:new Date(now).toISOString(),recordDay:day(progress.as_of),counters:normalizeCounters(progress),historicalGeneralPct:typeof progress.historical_general_pct==='number'&&progress.historical_general_pct>=0&&progress.historical_general_pct<=100?progress.historical_general_pct:null};
@@ -185,6 +185,8 @@ function open({pool,env={},readiness,fetcher=globalThis.fetch,clock=Date.now}){
    await c.query('COMMIT');
   }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
  }
+ async function records(){try{const q=await pool.query('SELECT (SELECT count(*)::int FROM hani_sign_records WHERE school=$1) AS saved,(SELECT count(*)::int FROM hani_sign_pdf_archive p JOIN hani_sign_records r ON r.id=p.record WHERE r.school=$1) AS archived',[school]);const r=q.rows?.[0];return {saved:num(r?.saved),archived:num(r?.archived)}}catch{return {saved:null,archived:null}}}
+ async function summary(actor){if(!await allowed(actor)||await needsActivation(actor))throw fail(403,'Forbidden');const [progress,activity,uploads]=await Promise.all([progressLive(fetcher),activityLive(fetcher),records()]);if(!await allowed(actor)||await needsActivation(actor))throw fail(403,'Forbidden');return {progress,activity,records:uploads,release:sha(env.HANI_PILOT_RELEASE_SHA),deployedAt:iso(env.HANI_PILOT_DEPLOYED_AT)}}
  async function data(actor){
   if(!await allowed(actor)||await needsActivation(actor))throw fail(403,'Forbidden');
   const now=clock();
@@ -195,7 +197,7 @@ function open({pool,env={},readiness,fetcher=globalThis.fetch,clock=Date.now}){
    }
    await pending;
   }
-  const [progress,activity]=await livePending;
+  const [progress,activity]=await livePending;const uploads=await records();
   // Recheck authorization after the asynchronous source fetch, including account deactivation.
   if(!await allowed(actor)||await needsActivation(actor))throw fail(403,'Forbidden');
   let health='unknown';
@@ -208,10 +210,10 @@ function open({pool,env={},readiness,fetcher=globalThis.fetch,clock=Date.now}){
    return {...s,recentEvidence:recent,state:!s.lastEvidenceAt?'unknown':!recent||sourceError||age>=CACHE_MS?'stale':s.test?.status==='in_progress'?'test-in-progress':'recent-evidence'}
   })}:null;
   return {checkedAt:new Date(now2).toISOString(),sourceStatus:!cache?'unavailable':sourceError||age>=CACHE_MS?'stale':cache.source.warnings.length?'partial':'fresh',
-   sourceAgeMs:age,live:{progress,activity},server:{status:health,checkedAt:new Date(now2).toISOString(),release:liveRelease,deployedAt,
+   sourceAgeMs:age,live:{progress,activity},records:uploads,server:{status:health,checkedAt:new Date(now2).toISOString(),release:liveRelease,deployedAt,
     recordedRelease:snapshot?.documentedRelease?.sha||null,releaseMatch:liveRelease&&snapshot?.documentedRelease?.sha?liveRelease===snapshot.documentedRelease.sha:null},snapshot};
  }
- return {configured,allowed,data,needsActivation,activate};
+ return {configured,allowed,data,summary,needsActivation,activate};
 }
 module.exports={open,collect,normalizeCounters,collectLiveProgress,collectActivity};
 

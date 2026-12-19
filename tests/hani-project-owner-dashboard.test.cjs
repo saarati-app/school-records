@@ -59,7 +59,7 @@ test('cache preserves evidence, reclassifies stale data, checks local readiness 
  let now=NOW,ready=true;const pool=poolFixture(),source=fakeSource();
  const dashboard=open({pool,env,fetcher:source.fetcher,readiness:async()=>{if(!ready)throw Error('private');},clock:()=>now});
  let d=await dashboard.data({id:'owner'});assert.equal(d.sourceStatus,'fresh');assert.equal(d.server.status,'ready');assert.equal(d.server.releaseMatch,true);
- const calls=source.calls.length;assert.equal(d.live.progress.counters.principal.done,6);assert.equal(d.live.activity.total,1);source.change();now+=60_000;d=await dashboard.data({id:'owner'});assert.equal(source.calls.length,calls+1);assert.equal(d.live.progress.counters.principal.done,7);assert.equal(d.live.activity.total,1);assert.equal(d.snapshot.counters.principal.done,6);now+=120_000;d=await dashboard.data({id:'owner'});assert.equal(d.live.activity.total,2);assert.equal(d.live.activity.counts.success,1);
+ const calls=source.calls.length;assert.equal(d.live.progress.counters.principal.done,6);assert.equal(d.live.activity.total,1);source.change();now+=10_000;d=await dashboard.data({id:'owner'});assert.equal(source.calls.length,calls+1);assert.equal(d.live.progress.counters.principal.done,7);assert.equal(d.live.activity.total,1);assert.equal(d.snapshot.counters.principal.done,6);now+=170_000;d=await dashboard.data({id:'owner'});assert.equal(d.live.activity.total,2);assert.equal(d.live.activity.counts.success,1);
  now=NOW+61*60_000;ready=false;source.break();d=await dashboard.data({id:'owner'});
  assert.equal(d.sourceStatus,'stale');assert.equal(d.snapshot.scopes[1].state,'stale');assert.equal(d.server.status,'not-ready');assert.equal(d.live.progress.status,'stale');assert.equal(d.live.activity.status,'stale');assert.doesNotMatch(JSON.stringify(d),/private/);
  let unavailable=open({pool,env,fetcher:fakeSource({unavailable:true}).fetcher,readiness:async()=>{},clock:()=>now});
@@ -82,7 +82,7 @@ test('protected dashboard HTML, script and JSON deny non-owner and anonymous, ev
   assert.deepEqual(await (await call('/api/signing/project-owner/access','a')).json(),{allowed:true});
   const html=await call('/api/signing/owner-project.html','a');assert.equal(html.status,200);assert.match(html.headers.get('content-security-policy'),/frame-ancestors 'none'/);
   const res=await call('/api/signing/project-owner/dashboard','a');assert.equal(res.status,200);assert.equal(res.headers.get('cache-control'),'no-store');
-  assert.equal((await res.json()).snapshot.counters.principal.done,6);
+  assert.equal((await res.json()).snapshot.counters.principal.done,6);const summary=await call('/api/signing/project-owner/summary','a');assert.equal(summary.status,200);assert.equal((await summary.json()).progress.counters.principal.done,6);assert.equal((await call('/api/signing/project-owner/summary','b')).status,403);assert.equal((await call('/api/signing/project-owner/summary')).status,401);
   valid=false;assert.equal((await call('/api/signing/project-owner/dashboard','a')).status,401);
  }finally{await new Promise(r=>srv.close(r))}
 });

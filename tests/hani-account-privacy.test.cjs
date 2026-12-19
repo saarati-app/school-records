@@ -29,3 +29,5 @@ test('the intended manager is checked before querying or mutating a target',asyn
   await assert.rejects(store.change({id:'manager'},{expectedManager,action:'create',id:'synthetic-staff',role:'teacher'}),{status:409});
  assert.equal(writes.length,0);
 });
+
+test('eight-character non-obvious passwords accepted without composition constraints',async()=>{const {validatePassword}=require('../server-development/password-policy.cjs');for(const p of ['jadefern','48273915','كلمةطويلة'])assert.doesNotThrow(()=>validatePassword(p,'teacher'));for(const p of ['12345678','password','aaaaaaa','aaaaaaaa','teacher1'])assert.throws(()=>validatePassword(p,'teacher1'),{status:400});const {store}=fixture();await store.change({id:'manager'},{expectedManager:'manager',action:'create',id:'teacher-short',role:'teacher',password:'jadefern'});});

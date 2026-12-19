@@ -2,7 +2,7 @@ name: Hani timetable scope and connection safety
 on:
   push:
     branches: [hani-v6-timetable-scope-preview, hani-v5-6-development]
-    paths: ['hani-timetable.js', 'tests/hani-timetable-ui.spec.cjs', '.github/workflows/hani-timetable-continuity-check.yml']
+    paths: ['hani-timetable.js', 'tests/hani-timetable-ui.spec.cjs', 'tests/hani-timetable-conflicts.pg.test.cjs', 'server-development/timetable-conflicts.cjs', 'server-development/student-store.cjs', '.github/workflows/hani-timetable-continuity-check.yml']
 permissions:
   contents: read
 jobs:
@@ -36,4 +36,5 @@ jobs:
             psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"
           done
           node --check hani-timetable.js
+          node --test tests/hani-timetable-conflicts.pg.test.cjs
           npx playwright test tests/hani-timetable-ui.spec.cjs --workers=1

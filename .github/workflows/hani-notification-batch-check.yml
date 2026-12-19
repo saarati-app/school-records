@@ -1,7 +1,7 @@
 name: Hani integrated notification checkpoint
 on:
   push:
-    branches: [hani-v6-integrated-chatgpt-20261219, hani-v6-ops-integrated-preview, hani-v5-6-development]
+    branches: [hani-v6-integrated-chatgpt-20261219, hani-v6-ops-integrated-preview, hani-v5-6-development, hani-notification-routing-preview]
     paths:
       - 'hani-notification-inbox.*'
       - 'hani-portal.js'

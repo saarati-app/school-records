@@ -34,7 +34,13 @@
       }else{
         if(!Object.hasOwn(labels,item.kind))continue;
         article.textContent=labels[item.kind]+' — '+(item.date??'')+' — '+safeIdentity(item)+(item.period?' — الحصة '+item.period:'')+' ';
-        link.href=['day-inquiry','period-absence','leave'].includes(item.kind)?'/hani-parent-day.html?portal=1':item.kind==='absence-review'?'/hani-attendance-ui.html?portal=1':'/hani-messages.html?portal=1';
+        const path=['day-inquiry','period-absence','leave'].includes(item.kind)?'/hani-parent-day.html':item.kind==='absence-review'?'/hani-attendance-ui.html':'/hani-messages.html';
+        let query='?portal=1';
+        if(path!=='/hani-messages.html'&&/^\d{4}-\d{2}-\d{2}$/.test(item.date||'')&&Number.isFinite(Date.parse(item.date))&&new Date(item.date+'T00:00:00Z').toISOString().slice(0,10)===item.date){
+          query+='&date='+item.date;
+          if(item.kind==='absence-review')query+='&review=1';
+        }
+        link.href=path+query;
         link.textContent='فتح';
       }
       article.append(link);

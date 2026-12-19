@@ -1,6 +1,18 @@
 'use strict';
 (()=>{const $=s=>document.querySelector(s);let sourceUrl=null,family=null;let token='',record='',actor=null,current=null,busy=false,pad=null,poll=null,inboxVersion='';const status=(s,kind='info')=>window.HaniVisualStatus?.show?window.HaniVisualStatus.show($('#status'),s,kind):($('#status').textContent=s);const labels={manager:'المدير',teacher:'المعلم',supervisor:'المشرف',parent:'ولي الأمر',student:'الطالب'};
-async function request(path,method='GET',data){const response=await fetch('/api/signing'+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data===undefined?{}:{'Content-Type':'application/json'})},body:data===undefined?undefined:JSON.stringify(data),cache:'no-store'});const v=await response.json();if(!response.ok)throw Object.assign(Error(v.error||'تعذر الإجراء'),{status:response.status});return v;}
+let networkState=navigator.onLine===false?'offline':'online';
+function showNetwork(state){
+ networkState=state;
+ const notice=$('#connection-status');
+ notice.hidden=state==='online';
+ notice.textContent=state==='offline'?'الاتصال بالخادم متوقف. الكتابة والرسم تبقى في هذه الصفحة فقط؛ لا تُرسل تلقائيًا. لا تغلق الصفحة.':state==='checking'?'عاد الاتصال. جارٍ التحقق من أحدث نسخة قبل السماح بالحفظ.':'';
+}
+async function request(path,method='GET',data){
+ let response;
+ try{response=await fetch('/api/signing'+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data===undefined?{}:{'Content-Type':'application/json'})},body:data===undefined?undefined:JSON.stringify(data),cache:'no-store'});}
+ catch(e){if(actor&&record){showNetwork('offline');throw Object.assign(Error('تعذر الاتصال بالخادم؛ راجع النسخة قبل محاولة الحفظ مجددًا.'),{connectionFailed:true});}throw e;}
+ const v=await response.json();if(!response.ok)throw Object.assign(Error(v.error||'تعذر الإجراء'),{status:response.status});return v;
+}
 function renderInk(container,ink,size){const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 600 220');svg.setAttribute('role','img');svg.setAttribute('aria-label','توقيع محفوظ باللون الأزرق');svg.style.cssText='display:block;width:100%;max-width:480px;height:auto;border:1px solid #d8e5dd;background:white';const g=document.createElementNS(ns,'g'),scale=size||1;g.setAttribute('transform','translate('+300*(1-scale)+' '+110*(1-scale)+') scale('+scale+')');for(const stroke of ink.strokes){const path=document.createElementNS(ns,'path');const pts=stroke.points;path.setAttribute('d',pts.map((q,i)=>(i?'L':'M')+q[0]*600+' '+q[1]*220).join(' ')+(pts.length===1?' l0.01 0':''));path.setAttribute('stroke','#194da6');path.setAttribute('stroke-width',stroke.width*600);path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');path.setAttribute('fill','none');g.append(path)}svg.append(g);container.append(svg);}
 async function downloadPdf(version,id=record){const suffix=version===undefined?'':'?version='+encodeURIComponent(version);const response=await fetch('/api/signing/records/'+encodeURIComponent(id)+'/pdf'+suffix,{headers:{...(token?{Authorization:'Bearer '+token}:{})},cache:'no-store'});if(!response.ok)throw Object.assign(Error('تعذر تصدير النسخة المعتمدة'),{status:response.status});const url=URL.createObjectURL(await response.blob());const a=document.createElement('a');a.href=url;a.download=id+(version===undefined?'-signatures':'-v'+version)+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 function closeSource(){if(sourceUrl)URL.revokeObjectURL(sourceUrl);sourceUrl=null;$('#source-frame').removeAttribute('src');$('#source-view').hidden=true;}
@@ -20,7 +32,7 @@ function renderAccountability(a,next,own,approved){
 }
 function markAccountabilityStale(){
  accountabilityStale=true;
- $('#sync-notice').textContent='تغيّر المستند على الخادم. لم تُحفظ كتابتك أو رسمك؛ انسخ النص قبل إعادة التحميل.';
+ $('#sync-notice').textContent='تغيّر المستند على الخادم. المسودة هنا لم تُرسل تلقائيًا؛ انسخ ما تحتاجه قبل تحميل النسخة الأحدث.';
  $('#sync-notice').hidden=false;$('#sync-reload').hidden=false;
 }
 async function verifyAccountabilitySession(){
@@ -95,24 +107,31 @@ async function syncOpen(){
  if(JSON.stringify(latest)===JSON.stringify(current))return;
  if(hasDraft()){
   if(protectedDraft(current))markAccountabilityStale();
-  else{$('#sync-notice').textContent='وصل تحديث من جهاز آخر. توقيعك الحالي محفوظ في اللوحة؛ حدّث المستند بعد حفظه أو مسحه.';$('#sync-notice').hidden=false;$('#sync-reload').hidden=false;}
+  else{$('#sync-notice').textContent='وصل تحديث من جهاز آخر. الرسم غير محفوظ في الخادم؛ راجع قبل إعادة تحميل المستند.';$('#sync-notice').hidden=false;$('#sync-reload').hidden=false;}
   return;
  }
  current=latest;render();await receipts();
 }
-function startPoll(){clearInterval(poll);poll=setInterval(()=>{if(!busy&&actor&&!document.hidden&&(!hasDraft()||protectedDraft(current)))run(async()=>{await inbox();await syncOpen()},true)},5000);}
+function pollNow(){
+ if(busy||!actor||navigator.onLine===false||(!protectedDraft(current)&&hasDraft()&&networkState==='online'))return;
+ run(async()=>{await syncOpen();if(actor)await inbox();showNetwork('online');},true);
+}
+function startPoll(){clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)pollNow();},5000);}
+window.addEventListener('offline',()=>{if(actor&&record)showNetwork('offline');});
+window.addEventListener('online',()=>{if(actor&&record){showNetwork('checking');pollNow();}});
+
 $('#sync-reload').onclick=()=>run(async()=>{
  if(hasDraft()){
   if(!protectedDraft(current))return status('احفظ التوقيع أو امسحه قبل تحديث المستند','error');
-  if(!confirm('إعادة التحميل تمسح الإفادة أو القرار والتوقيع غير المحفوظ. هل تريد المتابعة؟'))return;
+  if(!confirm('إعادة التحميل تمسح الوقت أو النص والرسم غير المحفوظ في هذه الصفحة. هل تريد المتابعة؟'))return;
  }
- await refresh();await inbox();status('تم تحديث المستند','success');
+ await refresh();await inbox();showNetwork('online');status('تم تحديث المستند','success');
 });
 async function refresh(){if(protectedDraft(current))await verifyAccountabilitySession();current=await request('/records/'+encodeURIComponent(record));render();await receipts();}
-function reset(){renderAccountability(null);renderPaper(null);clearPaperCreate();$('#cloud-archive').hidden=true;$('#cloud-list').replaceChildren();family=null;$('#family-area').hidden=true;$('#family-list').replaceChildren();$('#receipts-list').replaceChildren();$('#role-home').hidden=true;$('#role-title').textContent='';$('#role-description').textContent='';closeSource();$('#create-area').hidden=true;$('#new-slots').replaceChildren();$('#new-id').value='';$('#new-body').value='';clearInterval(poll);poll=null;inboxVersion='';$('#inbox-search').value='';$('#inbox-filter').value='';$('#inbox').hidden=true;$('#inbox-list').replaceChildren();$('#notice').textContent='';token='';record='';actor=null;current=null;$('#document').hidden=true;$('#connection').hidden=false;$('#token').value='';$('#login-password').value='';if(pad)pad.clear();}
+function reset(){showNetwork('online');renderAccountability(null);renderPaper(null);clearPaperCreate();$('#cloud-archive').hidden=true;$('#cloud-list').replaceChildren();family=null;$('#family-area').hidden=true;$('#family-list').replaceChildren();$('#receipts-list').replaceChildren();$('#role-home').hidden=true;$('#role-title').textContent='';$('#role-description').textContent='';closeSource();$('#create-area').hidden=true;$('#new-slots').replaceChildren();$('#new-id').value='';$('#new-body').value='';clearInterval(poll);poll=null;inboxVersion='';$('#inbox-search').value='';$('#inbox-filter').value='';$('#inbox').hidden=true;$('#inbox-list').replaceChildren();$('#notice').textContent='';token='';record='';actor=null;current=null;$('#document').hidden=true;$('#connection').hidden=false;$('#token').value='';$('#login-password').value='';if(pad)pad.clear();}
 let activeOperation=null, pollingOperation=false, queuedUser=false;
-async function run(fn,background=false){if(busy){if(background||!pollingOperation||queuedUser)return;queuedUser=true;const sessionActor=actor,sessionToken=token;try{await activeOperation;}finally{queuedUser=false;}if(actor!==sessionActor||token!==sessionToken)return;return run(fn);}busy=true;pollingOperation=background;if(!background)for(const b of document.querySelectorAll('button'))b.disabled=true;activeOperation=(async()=>{try{await fn()}catch(e){if(e.status===401)reset();status(e.status===409?'تغيرت حالة المستند. حدّث المستند قبل المحاولة مجدداً.':e.message,'error')}finally{busy=false;pollingOperation=false;if(!background)for(const b of document.querySelectorAll('button'))b.disabled=false;}})();await activeOperation;}
-async function enter(){record=$('#record').value.trim()||new URLSearchParams(location.search).get('record')||'';actor=await request('/me');await inbox();await setupCreate();await setupPaperCreate();await familyDirectory();await cloudArchive();roleHome();if(record)await refresh();$('#connection').hidden=true;$('#token').value='';startPoll();status(record?'تم فتح المستند':'تم فتح قائمة المستندات','success');}
+async function run(fn,background=false){if(busy){if(background||!pollingOperation||queuedUser)return;queuedUser=true;const sessionActor=actor,sessionToken=token;try{await activeOperation;}finally{queuedUser=false;}if(actor!==sessionActor||token!==sessionToken)return;return run(fn);}busy=true;pollingOperation=background;if(!background)for(const b of document.querySelectorAll('button'))b.disabled=true;activeOperation=(async()=>{try{await fn()}catch(e){if(e.status===401)reset();if(!background||!e.connectionFailed)status(e.status===409?'تغيرت حالة المستند. حدّث المستند قبل المحاولة مجدداً.':e.message,'error')}finally{busy=false;pollingOperation=false;if(!background)for(const b of document.querySelectorAll('button'))b.disabled=false;}})();await activeOperation;}
+async function enter(){record=$('#record').value.trim()||new URLSearchParams(location.search).get('record')||'';actor=await request('/me');await inbox();await setupCreate();await setupPaperCreate();await familyDirectory();await cloudArchive();roleHome();if(record)await refresh();showNetwork('online');$('#connection').hidden=true;$('#token').value='';startPoll();status(record?'تم فتح المستند':'تم فتح قائمة المستندات','success');}
 $('#open').onclick=()=>run(async()=>{token=$('#token').value.trim();await enter();});
 $('#login').onclick=()=>run(async()=>{token='';const account=$('#login-account').value.trim(),password=$('#login-password').value;$('#login-password').value='';await request('/login','POST',{account,password});await enter();});
 (async()=>{try{await request('/me');await run(enter);}catch{}})();
@@ -120,6 +139,11 @@ $('#source-preview').onclick=()=>run(async()=>{closeSource();const response=awai
 $('#refresh').onclick=()=>run(async()=>{if(hasDraft())return status('احفظ ما كتبته أو رسمته، أو امسحه، قبل تحديث المستند','error');await refresh();await inbox();status('تم التحديث','success');});
 $('#clear').onclick=()=>{if(!busy)pad?.clear()};
 async function change(action,input){
+ if(navigator.onLine===false||networkState!=='online'){
+  if(navigator.onLine===false)showNetwork('offline');
+  else pollNow();
+  throw Error('لا يمكن الحفظ الآن. تحقق من الاتصال والنسخة الأحدث؛ المسودة ما زالت في هذه الصفحة.');
+ }
  if(protectedDraft(current)){
   if(accountabilityStale)throw Error('تغيّر المستند. أعد تحميله قبل الحفظ.');
   await verifyAccountabilitySession();

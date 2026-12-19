@@ -1,0 +1,50 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {Pool}=require('pg'),{webkit}=require('playwright');
+const {serve,sessions}=require('../server-development/sequential-http.cjs');
+const {open}=require('../server-development/account-admin.cjs');
+
+test('synthetic iPhone WebKit account roster respects manager identity, clears inputs, and does not replay offline',async()=>{
+ const db=new URL(process.env.HANI_TEST_DB);
+ assert.ok(['localhost','127.0.0.1'].includes(db.hostname)&&db.pathname==='/hani_test'&&db.username==='hani_test');
+ const p=new Pool({connectionString:db.href}),auth=sessions(p),store=open(p),root=path.join(__dirname,'..');
+ let server,browser;
+ try{
+  await p.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ('ui-manager-a','ui-school-a','manager'),('ui-teacher-a','ui-school-a','teacher'),('ui-manager-b','ui-school-b','manager'),('ui-teacher-b','ui-school-b','teacher')");
+  const assets={};
+  for(const f of ['hani-account-admin.html','hani-account-admin.js','hani-visual-status.js'])assets['/'+f]={type:f.endsWith('.html')?'text/html; charset=utf-8':'application/javascript; charset=utf-8',body:fs.readFileSync(path.join(root,f))};
+  server=serve({},auth,assets,{accountAdmin:store,allowInsecureDevelopment:true});
+  await new Promise((y,n)=>{server.once('error',n);server.listen(0,'127.0.0.1',y)});
+  const url='http://127.0.0.1:'+server.address().port;
+  browser=await webkit.launch();
+  const c=await browser.newContext({viewport:{width:390,height:844},hasTouch:true});
+  const set=async id=>c.addCookies([{name:'hani_session',value:await auth.issue(id),url,httpOnly:true,sameSite:'Strict'}]);
+  await set('ui-manager-a');
+  const page=await c.newPage();await page.goto(url+'/hani-account-admin.html');
+  await page.getByText(/ui-teacher-a/).waitFor();
+  let posts=0;page.on('request',r=>{if(r.method()==='POST'&&r.url().endsWith('/account-admin'))posts++});
+  await page.locator('#id').fill('000-000-0000');
+  await page.locator('#create').click();
+  await page.getByText(/استخدم اسم مستخدم غير شخصي/).waitFor();
+  assert.equal(posts,0);
+  await page.locator('#id').fill('ui-valid-teacher');
+  await page.locator('#role').selectOption('teacher');
+  await page.locator('#password').fill('isolated-test-fixture');
+  const [created]=await Promise.all([page.waitForResponse(x=>x.url().endsWith('/account-admin')&&x.request().method()==='POST'),page.locator('#create').click()]);
+  assert.equal(created.status(),200);
+  await page.getByText(/ui-valid-teacher/).waitFor();
+  assert.equal(await page.locator('#password').inputValue(),'');
+  await page.locator('#password').fill('another-synthetic-fixture');
+  await c.setOffline(true);
+  await page.locator('#panel').waitFor({state:'hidden'});
+  assert.equal(await page.locator('#id').inputValue(),'');
+  assert.equal(await page.locator('#password').inputValue(),'');
+  assert.doesNotMatch(await page.locator('#rows').textContent(),/ui-teacher-a|ui-valid-teacher/);
+  await set('ui-manager-b');await c.setOffline(false);
+  await page.getByText(/ui-teacher-b/).waitFor();
+  assert.doesNotMatch(await page.locator('#rows').textContent(),/ui-teacher-a|ui-valid-teacher/);
+  assert.equal(posts,1);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  console.log('HANI_ACCOUNT_PRIVACY_WEBKIT_OK');
+ }finally{if(browser)await browser.close();if(server)await new Promise(y=>server.close(y));await p.end();}
+});

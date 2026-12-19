@@ -2,3 +2,10 @@
 The service supports pre-enrolled one-time offline recovery codes, not a lookup by email, name, or ID. Enrollment requires an existing authenticated actor and current password. The account name is only returned after valid recovery and password rotation. Recovery consumes the proof in the same transaction, invalidates sibling codes and sessions for just that account, and uses the existing composition-free eight-character policy and credential hashing. Temporary owner activation, account ID, school, privileges and production credentials are untouched.
 
 Before HTTP wiring: require active authenticated enrollment, same-account assertion, protected temporary-owner activation checks, appropriate throttling on unauthenticated recovery without revealing account existence, no cache/log/token reflection, clear enrollment/download/copy and sign-out UI, unattended acceptance with real synthetic PostgreSQL and concurrent replay denial. No recovery for unenrolled accounts without separate verified support. Login name change separately needs an alias independent of immutable IDs and owner grants. Do not expose this service directly or migrate real data before those gates.
+
+## Local synthetic preview: browser and API
+
+- Opt-in `HANI_ACCOUNT_RECOVERY_PREVIEW=1` is accepted only with isolated local acceptance mode and the recovery table applied; hosted and production deployments remain unavailable.
+- The regular portal login (including the owner entrance) links to recovery, and signed-in accounts can enroll from the same link. New passwords use the existing minimum-eight/no-composition policy. Username is displayed only after valid recovery, not by lookup.
+- Recovery returns no session, accepts only same-origin JSON POST, does not cache or send any email, and uses process-local peer/global request and concurrency caps. A normal login is required afterward.
+- Remaining rollout gates: review session revocation and recovery-code invalidation for other credential-reset flows, durable audit/throttling for a multi-instance deployment, username aliases, owner first-use policy and exact synthetic staging verification. No existing credentials were changed.

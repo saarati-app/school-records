@@ -1,6 +1,4 @@
 'use strict';
-// Isolated service: intentionally not wired to HTTP until transport controls,
-// temporary owner activation and the authenticated enrollment UI are tested.
 const {randomBytes,createHash,scrypt}=require('node:crypto');
 const {sessions}=require('./sequential-http.cjs');
 const {validatePassword}=require('./password-policy.cjs');

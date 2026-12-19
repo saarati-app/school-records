@@ -1,4 +1,4 @@
-name: Hani isolated account recovery foundation
+name: Hani isolated account recovery browser and database
 on:
   push:
     branches: [hani-v5-account-recovery-preview]
@@ -7,7 +7,7 @@ permissions:
 jobs:
   postgres:
     runs-on: ubuntu-24.04
-    timeout-minutes: 7
+    timeout-minutes: 12
     services:
       postgres:
         image: postgres:16
@@ -28,9 +28,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright
+      - run: npx playwright install --with-deps webkit
       - run: |
-          for schema in schema sessions account-recovery; do
+          for schema in schema sessions student-schema account-recovery; do
             psql "$HANI_RECOVERY_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"
           done
-          node --test tests/hani-account-recovery.pg.test.cjs
+          node --test tests/hani-account-recovery.pg.test.cjs tests/hani-account-recovery-browser.cjs

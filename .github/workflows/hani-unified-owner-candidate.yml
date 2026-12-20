@@ -48,3 +48,5 @@ jobs:
           export HANI_TEST_DB="${HANI_NATIVE_TEST_DB%/*}/hani_parent_review"
           for s in schema sessions student-schema; do psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$s.sql"; done
           node --test tests/hani-parent-release.pg.test.cjs
+          for s in legacy-stage staff-account-binding; do psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$s.sql"; done
+          node --test tests/hani-staff-account-binding.pg.test.cjs

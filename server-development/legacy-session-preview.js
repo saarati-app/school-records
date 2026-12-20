@@ -159,6 +159,42 @@
   if(typeof route!=='string'||route!=='preview'||typeof db!=='object'||!draft?.path)return null;
   return (db.meetings||[]).find(m=>draft.path.endsWith('/محاضر الاجتماعات/'+m.id+'.pdf')&&draft.title===m.title)||null;
  }
+ async function showTeacherBindings(button){
+  const owner=account;if(!owner||!(await sameAccount(owner)))return;
+  const dialog=document.createElement('dialog');dialog.style.cssText='width:min(94vw,620px);max-height:85vh;overflow:auto;padding:16px;border-radius:14px';
+  const title=document.createElement('h2');title.textContent='ربط حسابات المعلمين الدائم';
+  const hint=document.createElement('p');hint.textContent='احفظ نسخة بيانات الموظفين مركزيًا أولًا؛ اختر الحساب بنفسك. لا يطابق النظام الأسماء تلقائيًا، ولا يستبدل ربطًا محفوظًا.';
+  const rows=document.createElement('div'),status=document.createElement('p');status.setAttribute('role','status');
+  const close=document.createElement('button');close.type='button';close.textContent='إغلاق';close.onclick=()=>dialog.close();dialog.addEventListener('close',()=>{dialog.remove();if(button?.isConnected)button.focus()});
+  dialog.append(title,hint,rows,status,close);document.body.append(dialog);dialog.showModal();
+  const valid=()=>dialog.open&&account===owner;
+  async function load(){
+   const data=await ledgerJson('legacy-stage/bindings');if(!valid()||!(await sameAccount(owner)))return;
+   rows.replaceChildren();if(!data.staff.length){status.textContent='لا توجد نسخة موظفين مركزية مؤكدة. احفظها ثم أعد فتح هذه الصفحة.';return}
+   const used=new Set(data.bindings.map(x=>x.target));
+   for(const staff of data.staff){
+    const card=document.createElement('section');card.style.cssText='border-bottom:1px solid #aac8b7;padding:10px 0';
+    const name=document.createElement('strong');name.textContent=staff.name||'موظف';card.append(name);
+    const bound=data.bindings.find(x=>x.source===staff.id);
+    if(bound){const label=document.createElement('p');label.textContent=bound.active?'مرتبط بحساب مُثبت: '+safeTeacher(bound.target,0):'حساب الربط غير نشط — يلزم مراجعة إدارية';card.append(label)}
+    else{
+     const select=document.createElement('select');select.setAttribute('aria-label','الحساب المركزي للمعلم '+staff.name);select.append(new Option('اختر الحساب المؤكد',''));
+     data.accounts.filter(a=>!used.has(a.id)).forEach((a,i)=>select.append(new Option(safeTeacher(a.id,i),a.id)));
+     const save=document.createElement('button');save.type='button';save.textContent='تثبيت الربط';save.onclick=async()=>{
+      if(!select.value||!valid())return;
+      if(!confirm('هل تحققت من هوية صاحب هذا الحساب؟ لا يغيّر الربط لاحقًا تلقائيًا.'))return;
+      save.disabled=true;try{
+       if(!(await sameAccount(owner))||!valid())return;
+       const r=await request('legacy-stage/bindings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expectedAccount:owner,revision:data.revision,source:staff.id,target:select.value})});
+       if(!r.ok)throw Error('لم يتم تثبيت الربط؛ حدّث البيانات أو راجع التعارض');
+       if(valid()){await load();status.textContent='تم تثبيت الربط المركزي'}
+      }catch(e){if(valid())status.textContent=e.message}finally{save.disabled=false}
+     };card.append(select,save);
+    }rows.append(card)
+   }
+  }
+  try{await load()}catch{if(valid())status.textContent='تعذر التحقق من ربط الحسابات؛ لم يُغيّر شيء'}
+ }
  function meetingBody(m){
   const lines=s=>String(s||'').split('|').filter(Boolean).join('\n');
   return [m.title,'المدرسة: '+db.school,'رئيس الاجتماع: '+db.director,'التاريخ: '+m.date,'رقم الاجتماع: '+(m.number||''),'الفصل والفترة: '+(m.period<2?'الأول':'الثاني')+' / '+(m.period%2?'الثانية':'الأولى'),'المكان: '+m.place,'الوقت: '+(m.time||'—'),'جدول الأعمال:\n'+lines(m.agenda),'التوصيات المقترحة:\n'+lines(m.recommendations4991),'القرارات المعتمدة:\n'+lines(m.decisions),'موعد الاجتماع القادم: '+(m.next||'—'),'الحاضرون:\n'+(m.people||[]).map(p=>p.name+' — '+p.role).join('\n')].join('\n');
@@ -169,7 +205,7 @@
   const body=meetingBody(m),id=await meetingRecordId(owner,m),path='records/'+id;
   const dialog=document.createElement('dialog');dialog.style.cssText='max-width:min(92vw,520px);max-height:85vh;overflow:auto;padding:20px;border-radius:16px';
   const title=document.createElement('h2');title.textContent='التوقيع التتابعي المركزي — '+m.title;
-  const note=document.createElement('p');note.textContent='اختر حساب كل معلم بالترتيب. ينتقل الطلب إلى المعلم التالي بعد توقيع السابق ثم المدير. PDF المركزي يتضمن المحضر والتوقيعات بعد الاعتماد؛ مطابقة قالب الهوية المحدد ما زالت غير مثبتة.';
+  const note=document.createElement('p');note.textContent='يُستخدم الحساب المركزي المثبت لكل معلم بالترتيب. ينتقل الطلب إلى المعلم التالي بعد توقيع السابق ثم المدير. PDF المركزي يتضمن المحضر والتوقيعات بعد الاعتماد؛ مطابقة قالب الهوية المحدد ما زالت غير مثبتة.';
   const result=document.createElement('p');result.setAttribute('role','status');
   const close=document.createElement('button');close.textContent='إغلاق';close.onclick=()=>dialog.close();dialog.addEventListener('close',()=>{dialog.remove();if(button.isConnected)button.focus()});
   const open=document.createElement('a');open.href='/hani-sequential-ui.html?portal=1&record='+id;open.textContent='فتح الطلب والتوقيعات والتصدير';open.hidden=true;open.onclick=e=>{e.preventDefault();dialog.close();void openCentralWorkspace(open.textContent,open.getAttribute('href'),button);};
@@ -184,16 +220,16 @@
    const people=(m.people||[]).filter(p=>p.id&&db.staff.some(s=>String(s.id)===String(p.id)));
    if(!people.length)throw Error('لا يوجد معلم محدد في المحضر');
    if(people.length>99)throw Error('عدد الموقّعين يتجاوز الحد');
-   const list=await ledgerJson('staff-directory');if(!valid()||!(await sameAccount(owner)))return;
-   const teachers=list.filter(a=>a.role==='teacher'),fields=[];
+   const bindings=await ledgerJson('legacy-stage/bindings');if(!valid()||!(await sameAccount(owner)))return;
+   const teachers=bindings.accounts,fields=[];
    for(const p of people){
     const label=document.createElement('label');label.style.display='block';label.textContent=p.name+' — '+p.role;
-    const select=document.createElement('select');select.setAttribute('aria-label','الحساب المركزي للمعلم '+p.name);select.append(new Option('اختر الحساب المؤكد',''));
-    teachers.forEach(a=>select.append(new Option(a.id,a.id)));label.append(select);fields.push(select);dialog.insertBefore(label,result);
+    const select=document.createElement('select');select.setAttribute('aria-label','الحساب المركزي للمعلم '+p.name);select.append(new Option('حساب غير مربوط',''));
+    const binding=bindings.bindings.find(x=>x.source===String(p.id)&&x.active===true);const target=teachers.find(a=>a.id===binding?.target);if(target){select.append(new Option(safeTeacher(target.id,0),target.id));select.value=target.id;}select.disabled=true;label.append(select);fields.push(select);dialog.insertBefore(label,result);
    }
    const send=document.createElement('button');send.textContent='إنشاء طلب التوقيع التتابعي';dialog.insertBefore(send,close);
    send.onclick=async()=>{
-    const accounts=fields.map(x=>x.value);if(accounts.some(x=>!x)||new Set(accounts).size!==accounts.length){result.textContent='اختر حسابًا مختلفًا ومؤكدًا لكل معلم';return;}
+    const accounts=fields.map(x=>x.value);if(accounts.some(x=>!x)||new Set(accounts).size!==accounts.length){result.textContent='ثبّت حسابًا مركزيًا لكل معلم من قسم ربط الحسابات أولًا';return;}
     if(!valid()||!confirm('تأكيد إرسال المحضر إلى الحسابات المحددة بالتتابع؟'))return;
     send.disabled=true;try{
      if(!valid()||!(await sameAccount(owner))||!valid())throw Error('تغيرت الجلسة أو المحضر');
@@ -264,7 +300,7 @@
   const h=document.createElement('h3');h.textContent='السجلات والخدمات اليومية المركزية';section.append(h);
   const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px';
   for(const [label,url] of items){const a=document.createElement('a');a.href=url;a.textContent=label;if(workspacePaths.has(new URL(url,location.origin).pathname))a.onclick=e=>{e.preventDefault();void openCentralWorkspace(label,url,a)};a.style.cssText='display:flex;align-items:center;min-height:48px;padding:10px;border:1px solid #cde1d7;border-radius:12px;color:#174c43;background:#f4f8f6;text-decoration:none;font-weight:600';grid.append(a)}
-  section.append(grid);root.prepend(section);
+  if(route==='home'||route==='staff'){const bind=document.createElement('button');bind.type='button';bind.textContent='ربط حسابات المعلمين الدائم';bind.onclick=()=>void showTeacherBindings(bind).catch(()=>alert('تعذر تحميل الربط المركزي'));grid.append(bind)}section.append(grid);root.prepend(section);
  }
 
  const v5App=document.getElementById('app');

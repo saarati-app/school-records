@@ -486,5 +486,44 @@
     },
     "deployment": 50582298680,
     "external": 50582503049
+  },
+  "upload_tasks": {
+    "version": 1,
+    "tasks": [
+      {
+        "id": "owner-counters",
+        "label": "العدادات الرئيسية والفرعية المتوسعة",
+        "agent": "ChatGPT",
+        "kind": "feature",
+        "commit": "02acc9078093eb4fbc26ff1f432b011538dc3e48",
+        "test": 50568975502,
+        "release": "02acc9078093eb4fbc26ff1f432b011538dc3e48",
+        "deployment": 50569422794,
+        "external": 50569576850
+      },
+      {
+        "id": "account-recovery",
+        "label": "استعادة الحساب وتغيير اسم المستخدم",
+        "agent": "shared",
+        "kind": "feature",
+        "commit": "2605cbed0dde3fca109b59de0986277c0f75b2b7",
+        "test": 50581907588,
+        "release": "2605cbed0dde3fca109b59de0986277c0f75b2b7",
+        "deployment": 50582298680,
+        "external": 50582503049
+      },
+      {
+        "id": "task-upload-dashboard",
+        "label": "عداد مراحل رفع المهام",
+        "agent": "ChatGPT",
+        "kind": "feature"
+      },
+      {
+        "id": "school-record-upload",
+        "label": "ربط رفع السجلات المدرسية بمهمة محددة",
+        "agent": "ChatGPT",
+        "kind": "school-record"
+      }
+    ]
   }
 }

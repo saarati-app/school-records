@@ -228,22 +228,23 @@
     ]
   },
   "last_verified_release": {
-    "sha": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
-    "verified_at_utc": "2026-12-20T05:03:19Z",
-    "workflow_groups": {
-      "passed": 10,
-      "total": 10
-    },
-    "browser": {
-      "passed": 54,
-      "total": 54
-    },
-    "task_evidence": {
-      "passed": 13,
-      "total": 13
-    },
-    "deployed": true,
-    "acceptance_counter_change": false
+    "sha": "57047cd7035f9d9947afdd3cc6b998b3fad95613",
+    "full": 50595152365,
+    "rehearsal": 50595152411,
+    "meeting": 50595152464,
+    "native": 50595152352,
+    "account": 50595152406,
+    "counters": 50595152391,
+    "two_device": 50595152357,
+    "owner": 50595152361,
+    "regression_passed": 54,
+    "regression_failed": 0,
+    "workflow_groups_passed": 8,
+    "workflow_groups_failed": 0,
+    "deployment": 50595589491,
+    "external": 50595729485,
+    "verified_at_utc": "2026-12-20T07:19:38Z",
+    "scope": "16 directly accessible V5 meeting templates; selected attendees, no assumed decisions; manual explicit account selection into central sequential request; approved Arabic PDF with signatures (not exact identity template); direct V5 links to existing central daily workflows, account and portals; synthetic checks only; school records not accepted"
   },
   "meetings_audit": {
     "source": "Excel v14; catalog verification 50583188447",

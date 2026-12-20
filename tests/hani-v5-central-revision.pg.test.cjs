@@ -151,11 +151,12 @@ test('hosted owner-only V5 canonical absence preserves the draft and rejects oth
   for(const ctx of [nonOwner,teacherSession]){assert.equal((await ctx.request.get(entry)).status(),403);assert.equal((await ctx.request.post(route,{data})).status(),403)}
   assert.equal((await tablet.request.post(route,{data:{...data,expectedAccount:other}})).status(),409);
   const a=await tablet.newPage(),b=await phone.newPage();
-  await a.goto(entry);await b.goto(entry);await a.bringToFront();
+  await a.goto(entry);await b.goto(entry);for(const page of [a,b]){await page.waitForFunction(()=>window.schoolStorage492?.state?.verified===true&&!!window.HaniNativeTaskRefresh);await page.getByText('سجلاتي — جارٍ فتح التخزين والتحقق من البيانات…',{exact:true}).waitFor({state:'hidden'});}await a.bringToFront();
   const btn='عرض الغياب المحفوظ مركزيًا',label='الغياب المحفوظ مركزيًا';
-  await a.evaluate(()=>go('settings'));if(await a.locator('.g87tech').count())await a.locator('.g87tech > summary').click();await a.getByRole('button',{name:btn}).click();const pa=a.getByRole('region',{name:label});await pa.locator('select option').first().waitFor({state:'attached'});
+  async function openTechnical(page){await page.evaluate(()=>go('settings'));const tech=page.locator('.g87tech');await tech.waitFor();if(!await tech.evaluate(e=>e.open))await tech.locator(':scope > summary').click();await page.getByRole('button',{name:btn}).click();}
+  await openTechnical(a);const pa=a.getByRole('region',{name:label});await pa.locator('select option').first().waitFor({state:'attached'});
   await pa.getByLabel('تاريخ السجل المركزي').fill(data.day);await pa.getByRole('button',{name:'تسجيل غياب في السجل المركزي'}).click();await pa.getByRole('status').filter({hasText:'سُجّل الغياب مركزيًا'}).waitFor();
-  await b.bringToFront();await b.evaluate(()=>go('settings'));if(await b.locator('.g87tech').count())await b.locator('.g87tech > summary').click();await b.getByRole('button',{name:btn}).click();const pb=b.getByRole('region',{name:label});await pb.locator('select option').first().waitFor({state:'attached'});await pb.getByLabel('تاريخ السجل المركزي').fill(data.day);await pb.getByRole('button',{name:'تحديث سجلات اليوم'}).click();await pb.getByText('غياب · '+data.day,{exact:true}).waitFor();
+  await b.bringToFront();await openTechnical(b);const pb=b.getByRole('region',{name:label});await pb.locator('select option').first().waitFor({state:'attached'});await pb.getByLabel('تاريخ السجل المركزي').fill(data.day);await pb.getByRole('button',{name:'تحديث سجلات اليوم'}).click();await pb.getByText('غياب · '+data.day,{exact:true}).waitFor();
   const pair=await Promise.all([tablet.request.post(route,{data}),phone.request.post(route,{data})]);for(const r of pair){assert.equal(r.status(),200);assert.equal((await r.json()).created,false)}
   const rows=(await staffLedger.list({id:owner},teacher,data.day,data.day)).events;assert.equal(rows.length,1);assert.equal(rows[0].note,'');assert.ok(rows[0].draft?.id);assert.equal((await legacyStage.read({id:owner})).revision,0);
   console.log('HANI_HOSTED_V5_CANONICAL_ABSENCE_OWNER_ONLY_TWO_DEVICES_OK');

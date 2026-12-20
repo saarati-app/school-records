@@ -1010,7 +1010,7 @@
   "collaboration_setup": {
     "version": 1,
     "phase": "PILOT_PASSED_SHARED_CODE_BLOCKED",
-    "recorded_at_utc": "2026-12-20T15:44:05.627Z",
+    "recorded_at_utc": "2026-12-20T16:20:47.061Z",
     "coordination_branch": "coordination/jojo-handover-20261220",
     "pr": 2,
     "allowed_scope": "Read-only gap analysis and planning by Jojo, ChatGPT and Dot; pilot verified and closed; no further pilot writes, shared code changes, permissions, merges or deploys until Mohammed approves and gates clear.",
@@ -1057,7 +1057,8 @@
       "jojo_pilot_access": "PASS_READ_WRITE_EVIDENCE",
       "memory_reconciliation": "PENDING_STALE_RELEASE_FIELDS_AND_LEGACY_ROLE_TEXT",
       "exclusive_shared_lease": "BLOCKED_PENDING_MOHAMMED_ASSIGNMENT_AND_NO_OVERLAPPING_WRITER",
-      "shared_code_authorization": "NOT_AUTHORIZED"
+      "shared_code_authorization": "NOT_AUTHORIZED",
+      "thumbnail_readonly_analysis": "PASS_REVIEWED_NO_CODE"
     },
     "handover_log": [
       {
@@ -1117,7 +1118,7 @@
         "safe_to_deploy": false
       }
     ],
-    "notes": "Actual isolated handover passed. No application, counters, release state, deployment or permissions changed. Existing development fields preserved from d4ab122104b4e041a425dc8120cdecc2238df832. The non-operational pilot is closed; shared lease remains blocked. Documentation only; PRs remain draft.",
+    "notes": "Actual isolated handover passed. No application, counters, release state, deployment or permissions changed. Existing development fields preserved from d4ab122104b4e041a425dc8120cdecc2238df832. The non-operational pilot is closed; shared lease remains blocked. Documentation only; PRs remain draft. Read-only saved-PDF thumbnail analysis accepted with narrowed central archive scope and revised security plan; no shared assignment or code authorization. See thumbnail_proposal.",
     "protection_evidence": {
       "rulesets": [
         {
@@ -1246,10 +1247,58 @@
       "decision": "Older release fields remain historical until targeted reconciliation is reviewed; V5 continuation applies to hosted development without touching original main."
     },
     "next_actions": {
-      "Jojo": "Read-only inspect actual saved-document thumbnail gap in hosted V5; report candidate files, dependencies, acceptance checks, HEAD and risks; no write or deploy.",
-      "ChatGPT": "Review stale release fields and legacy roles; propose targeted reconciliation and viable PR CI policy; review Jojo scope; no merge, publication or shared app write.",
-      "Dot": "Read-only review existing backup/restore evidence; propose isolated restoration target, database and attachment/private-workbook checks and cost if any; confirm no overlapping write/deploy lease; no live restore or migration.",
-      "Mohammed": "Confirm Jojo identity and existing least-privilege access; approve gate closure, isolated recovery resources if needed and first exclusive shared task before owner assignment."
+      "Jojo": "Read the coordination decision, confirm narrow frontend scope and wait for gate closure, explicit Mohammed assignment, and verified Dot API task handoff; no code/commit/branch/deploy yet.",
+      "ChatGPT": "Coordinate gate evidence, targeted stale-memory reconciliation and viable PR CI; review Dot's proposed contract and synthetic evidence then Jojo's work; no merge/deploy or shared app write without authorization.",
+      "Dot": "Before assignment: read-only verify recovery plan and independent protected workbook/attachment backup, confirm no overlapping writer, propose isolated bounded renderer and endpoint authorization contract. Await Mohammed and generation 1 lease before code; no live restore/migration/purchase.",
+      "Mohammed": "Confirm identity/access and outstanding gate evidence, no competing writer, approve safe isolated resources if required; explicitly approve and assign first scoped Dot task. No permission changes, merge or deploy implied."
+    },
+    "thumbnail_proposal": {
+      "status": "PROPOSED_NOT_AUTHORIZED",
+      "reviewed_by": "ChatGPT",
+      "reviewed_against": "d4ab122104b4e041a425dc8120cdecc2238df832",
+      "surface": "Central approved PDF archive only",
+      "first_task": {
+        "owner": "Dot",
+        "generation": 1,
+        "branch": "task/pdf-archive-thumbnails-dot-20261220",
+        "branch_created": false,
+        "base_sha": "d4ab122104b4e041a425dc8120cdecc2238df832",
+        "checkpoint": "checkpoint/pre-jojo-latest-development-20261220",
+        "staging_rollback": "checkpoint/pre-jojo-20261220",
+        "file_scope": [
+          "server-development/sequential-http.cjs",
+          "server-development/sequential-store.cjs",
+          "server-development/pdf-thumbnail.cjs (proposed new module)",
+          "tests/hani-archive-thumbnail.test.cjs (proposed new test)",
+          "Dockerfile and package.json/dependency lockfile only if approved and necessary"
+        ],
+        "contract": "GET /api/signing/records/:id/thumbnail?version=explicit-positive-integer; archive-index entitlement AND existing exact-version PDF authorization and integrity verification; manager own school or supervisor with matching grant only; fixed bounded raster image, private no-store, no public ETag or link; bounded isolated on-demand renderer, synthetic tests only; no persistent cache or schema migration",
+        "handoff": "Push checkpoints to task branch; draft PR; disclose exact head/tests/unfinished work; no merge or deploy; release lease after review."
+      },
+      "second_task": {
+        "owner": "Jojo",
+        "generation": 2,
+        "branch": "task/pdf-archive-thumbnails-jojo-20261220",
+        "branch_created": false,
+        "base_sha": "PENDING_VERIFIED_DOT_TASK_HEAD_AND_APPROVAL",
+        "file_scope": [
+          "hani-archive.js",
+          "hani-archive.html",
+          "focused archive UI tests"
+        ],
+        "contract": "Authenticated lazy bounded fetch, cancel stale requests, revoke object URLs, remove on logout/session invalidation, clear indication of an actual saved document, safe icon fallback, no persistent client cache, preserve filters/download/share and templates."
+      },
+      "reviewer": "ChatGPT read-only review and coordination; no shared app write.",
+      "deferred": [
+        "cloud/history and local PDF lists",
+        "saved meeting cards until exact central linkage proven",
+        "persistent thumbnail storage and migrations",
+        "catalog/template changes",
+        "service worker changes unless demonstrated necessary"
+      ],
+      "verification": "Role/school/grant/session/version/integrity tests; malformed/protected/large/rotated PDF and renderer resource limits; 50+ synthetic records, lazy fetch/no full PDF per thumbnail, account switch/logout, no cache; existing download/share and 16 template cards unaffected; actual iPad/iPhone acceptance later with synthetic data only.",
+      "safe_to_merge": false,
+      "safe_to_deploy": false
     }
   }
 }

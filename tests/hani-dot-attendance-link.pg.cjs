@@ -47,7 +47,12 @@ test('approved class periods, waiting cover and parent inquiry share the same da
   assert.equal(exit.state.slots[0].leftDuring,true);
   assert.equal(exit.state.slots[1].status,'excused-leave');
   await p.query("INSERT INTO hani_sign_parent_links(parent,student,school,approved_by) VALUES('day-parent','day-late','day-school','day-manager')");
-  const afterExit=await s.change(c,late,day,exit.version,'period',{period:1,status:'present'});
+  const lateLesson=async (actor,period)=>(await s.lessons(actor,day)).find(x=>x.period===period).students.find(x=>x.student===late);
+  assert.equal((await lateLesson(c,1)).attendanceLocked,false);
+  assert.equal((await lateLesson(t,2)).attendanceLocked,true);
+  const empty={participation:'unrecorded',homework:'unrecorded',recitation:'unrecorded',behavior:'unrecorded',skills:'unrecorded',notes:'',work:''};
+  await assert.rejects(s.followup(t,late,day,exit.version,2,{...empty,attendanceStatus:'absent'}),e=>e.status===409);
+  const afterExit=await s.followup(c,late,day,exit.version,1,{...empty,attendanceStatus:'present'});
   assert.equal(afterExit.state.slots[0].status,'partial');
   await assert.rejects(s.change(t,late,day,afterExit.version,'period',{period:2,status:'absent'}),/Administrative decision locked/);
   assert.deepEqual((await s.read(m,late,day)).state.slots.map(x=>x.status),['partial','excused-leave']);

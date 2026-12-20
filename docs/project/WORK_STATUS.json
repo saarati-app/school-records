@@ -1016,8 +1016,8 @@
   },
   "collaboration_setup": {
     "version": 1,
-    "phase": "SETUP_BLOCKED",
-    "recorded_at_utc": "2026-12-20T15:15:25.698Z",
+    "phase": "PILOT_READY_CODE_BLOCKED",
+    "recorded_at_utc": "2026-12-20T15:16:34.927Z",
     "coordination_branch": "coordination/jojo-handover-20261220",
     "pr": 2,
     "allowed_scope": "Read-only onboarding; isolated documentation pilot only after Mohammed assigns Jojo; no shared code writes/deploy until remaining gates pass",
@@ -1031,7 +1031,7 @@
       "remote_head": null,
       "file_scope": [],
       "checkpoint": null,
-      "next_step": "Complete onboarding gates; verify active agent has stopped before claiming a task."
+      "next_step": "Mohammed assigns Jojo only the isolated documentation pilot; shared development/deployment remains blocked until evidence and ownership confirmation."
     },
     "restore_points": {
       "original_main": "d8d753e5c9a615ebdd1df3edfd8f903d2343b305",
@@ -1054,7 +1054,7 @@
       "main_and_integration_branch_protection": "PASS_CORE_RULES_ACTIVE",
       "current_full_host_and_independent_backup": "PASS_VENDOR_OFFSITE_BACKUP_VISIBLE",
       "jojo_identity_access": "UNVERIFIED",
-      "real_two_agent_handover": "UNVERIFIED",
+      "real_two_agent_handover": "WAITING_JOJO_ASSIGNED_BY_MOHAMMED",
       "production_release": "NOT_AUTHORIZED",
       "isolated_handover_rehearsal": "PASS_CHATGPT_ONLY",
       "main_required_ci": "BLOCKED_NO_MAIN_WORKFLOW_AND_PR_CHECK_POLICY",
@@ -1170,6 +1170,20 @@
       "offsite_slots_free": 6,
       "restore_available": true,
       "host_running": true
+    },
+    "isolated_pilot": {
+      "branch": "handover-pilot/jojo-20261220",
+      "base_sha": "a65901a1e7e2c84bf57bf56699f56c6a6b84f5ee",
+      "wip_head": "8174da0694928b2b12fa9417721ceab76c5609d0",
+      "pr": 3,
+      "file_scope": [
+        "docs/project/JOJO_PILOT.md"
+      ],
+      "status": "WIP_SAVED_WAITING_MOHAMMED_ASSIGNMENT",
+      "owner": null,
+      "success_condition": "Jojo independently read/push only pilot file, Mohammed reports commit, ChatGPT verifies diff",
+      "safe_to_merge": false,
+      "safe_to_deploy": false
     }
   }
 }

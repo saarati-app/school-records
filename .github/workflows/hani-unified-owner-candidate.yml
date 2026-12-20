@@ -1,7 +1,7 @@
 name: Hani unified owner workspace and private recovery candidate
 on:
   push:
-    branches: [hani-v5-daily-workflow-20261220]
+    branches: [hani-v5-daily-workflow-20261220, hani-v5-6-development]
 permissions:
   contents: read
 jobs:
@@ -35,7 +35,12 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/hani-pdf-venv"
           "$RUNNER_TEMP/hani-pdf-venv/bin/pip" install 'weasyprint==65.1'
-          HANI_PDF_PYTHON="$RUNNER_TEMP/hani-pdf-venv/bin/python" HANI_MEETING_REAL_PDF=1 node --test tests/hani-v5-meeting-pdf.test.cjs tests/hani-v5-editorial-pdf.test.cjs
+          HANI_IDENTITY_ARTIFACT_DIR="$RUNNER_TEMP/hani-identity-artifacts" HANI_PDF_PYTHON="$RUNNER_TEMP/hani-pdf-venv/bin/python" HANI_MEETING_REAL_PDF=1 node --test tests/hani-v5-meeting-pdf.test.cjs tests/hani-v5-editorial-pdf.test.cjs tests/hani-meeting-identity.test.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-identity-pdf-check
+          path: ${{ runner.temp }}/hani-identity-artifacts/*.pdf
+          retention-days: 2
       - name: Verify private operator recovery without changing owner ID or other accounts
         run: |
           set -euo pipefail

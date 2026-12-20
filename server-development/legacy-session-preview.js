@@ -197,7 +197,7 @@
  }
  function meetingBody(m){
   const lines=s=>String(s||'').split('|').filter(Boolean).join('\n');
-  return [m.title,'المدرسة: '+db.school,'رئيس الاجتماع: '+db.director,'التاريخ: '+m.date,'رقم الاجتماع: '+(m.number||''),'الفصل والفترة: '+(m.period<2?'الأول':'الثاني')+' / '+(m.period%2?'الثانية':'الأولى'),'المكان: '+m.place,'الوقت: '+(m.time||'—'),'جدول الأعمال:\n'+lines(m.agenda),'التوصيات المقترحة:\n'+lines(m.recommendations4991),'القرارات المعتمدة:\n'+lines(m.decisions),'موعد الاجتماع القادم: '+(m.next||'—'),'الحاضرون:\n'+(m.people||[]).map(p=>p.name+' — '+p.role).join('\n')].join('\n');
+  return [m.title,'المدرسة: '+db.school,'رئيس الاجتماع: '+db.director,'التاريخ: '+m.date,'رقم الاجتماع: '+(m.number||''),'الفصل والفترة: '+(m.period<2?'الأول':'الثاني')+' / '+(m.period%2?'الثانية':'الأولى'),'المكان: '+m.place,'الوقت: '+(m.time||'—'),'جدول الأعمال:\n'+lines(m.agenda),'التوصيات المقترحة:\n'+lines(m.recommendations4991),'القرارات المعتمدة:\n'+lines(m.decisions)+relatedMeetingText(m),'موعد الاجتماع القادم: '+(m.next||'—'),'الحاضرون:\n'+(m.people||[]).map(p=>p.name+' — '+p.role).join('\n')].join('\n');
  }
  async function meetingRecordId(owner,m){const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(owner+'\n'+m.id));return 'v5-meeting-'+Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('')}
  async function showMeetingSigning(button){
@@ -205,7 +205,7 @@
   const body=meetingBody(m),id=await meetingRecordId(owner,m),path='records/'+id;
   const dialog=document.createElement('dialog');dialog.style.cssText='max-width:min(92vw,520px);max-height:85vh;overflow:auto;padding:20px;border-radius:16px';
   const title=document.createElement('h2');title.textContent='التوقيع التتابعي المركزي — '+m.title;
-  const note=document.createElement('p');note.textContent='يُستخدم الحساب المركزي المثبت لكل معلم بالترتيب. ينتقل الطلب إلى المعلم التالي بعد توقيع السابق ثم المدير. PDF المركزي يتضمن المحضر والتوقيعات بعد الاعتماد؛ مطابقة قالب الهوية المحدد ما زالت غير مثبتة.';
+  const note=document.createElement('p');note.textContent='يُستخدم الحساب المركزي المثبت لكل معلم بالترتيب. ينتقل الطلب إلى المعلم التالي بعد توقيع السابق ثم المدير. PDF المركزي يتضمن المحضر والتوقيعات بعد الاعتماد؛ للمحاضر ذات العنوان المطابق يُستخدم قالب الهوية الأصلي؛ تُرفق التفاصيل المعتمدة إذا لم تتسع الحقول.';
   const result=document.createElement('p');result.setAttribute('role','status');
   const close=document.createElement('button');close.textContent='إغلاق';close.onclick=()=>dialog.close();dialog.addEventListener('close',()=>{dialog.remove();if(button.isConnected)button.focus()});
   const open=document.createElement('a');open.href='/hani-sequential-ui.html?portal=1&record='+id;open.textContent='فتح الطلب والتوقيعات والتصدير';open.hidden=true;open.onclick=e=>{e.preventDefault();dialog.close();void openCentralWorkspace(open.textContent,open.getAttribute('href'),button);};
@@ -242,13 +242,42 @@
   }catch(e){if(dialog.open)result.textContent=e.message}
  }
  function todayISO(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day}
+
+ function relatedMeetingText(m){
+  const docs=(db.duties||[]).filter(x=>x.meetingId===m.id);if(!docs.length)return '';
+  return '\nالقرارات والتكليفات المرتبطة:\n'+docs.map(x=>String(x.title)+' — '+(x.people||[]).map(y=>y.name+' ('+y.role+')').join('، ')+'\n'+String(x.tasks||'').split('|').join('\n')).join('\n');
+ }
+ async function showMeetingRelated(anchor){
+  const m=currentMeeting(),owner=account;if(!m||!owner||!await sameAccount(owner))return;
+  const id=await meetingRecordId(owner,m),check=await request('records/'+id);
+  if(!await sameAccount(owner)||currentMeeting()!==m)return;
+  const editable=check.status===404;if(!editable&&!check.ok){alert('تعذر التحقق من قفل المحضر');return}
+  const d=pnode('dialog');d.dir='rtl';d.style.cssText='width:min(94vw,700px);max-height:85vh;overflow:auto;padding:16px;border-radius:16px';
+  d.append(pnode('h2','الاجتماع والقرارات والتكليفات المرتبطة'),pnode('p',m.title));
+  const rows=pnode('div'),message=pnode('p');message.setAttribute('role','status');d.append(rows,message);
+  const valid=()=>d.open&&account===owner&&currentMeeting()===m;
+  function render(){rows.replaceChildren();const links=(db.duties||[]).filter(x=>x.meetingId===m.id);if(!links.length)rows.append(pnode('p','لا توجد قرارات أو تكليفات مربوطة حتى الآن.'));
+   for(const x of links){const b=pbutton('فتح '+x.title,()=>{d.close();showDoc('duties',x)});rows.append(b)}
+  }
+  if(editable){
+    const choice=pnode('select');choice.setAttribute('aria-label','مستند التكليف الموجود');choice.append(new Option('اختر مستندًا محفوظًا',''),...(db.duties||[]).filter(x=>!x.meetingId).map(x=>new Option(x.title+' — '+x.date,x.id)));
+    d.append(pfield('ربط قرار أو تكليف محفوظ',choice),pbutton('تثبيت الربط',async()=>{const item=db.duties.find(x=>x.id===choice.value);if(!item||item.meetingId||!valid())return;try{if(!await sameAccount(owner)||(await request('records/'+id)).status!==404||!valid())throw Error('المحضر مقفل أو تغيّر الحساب');item.meetingId=m.id;try{await writeSchool49(db)}catch(e){delete item.meetingId;throw e}if(revision!==null&&!busy&&!autoRunning)await pushSnapshot(false);choice.querySelector('option[value="'+CSS.escape(item.id)+'"]')?.remove();render();message.textContent='تم ربط المستند بالمحضر؛ ستدرج بيانات التكليف عند إنشاء طلب التوقيع.'}catch(e){message.textContent=e.message}}));
+    const template=pnode('select');template.setAttribute('aria-label','نوع قرار أو تكليف');const cat=(window.schoolCatalog4990||[]).find(x=>x.name===m.title)?.id;
+    const teamIds=[16,18,19,21,22,23,24,25,26],prioritizeTeam=teamIds.includes(cat);
+    const options=[...Object.keys(committees32).map(k=>({key:k,comm:true})),...Object.keys(tasks32).map(k=>({key:k,comm:false}))].sort((a,b)=>Number(b.comm===prioritizeTeam)-Number(a.comm===prioritizeTeam));
+    template.append(new Option('اختر النموذج',''),...options.map((v,i)=>new Option(v.key,String(i))));
+    d.append(pfield('إنشاء تكليف من هذا الاجتماع',template),pbutton('فتح نموذج التكليف المرتبط',async()=>{if(template.value===''||!valid())return;const v=options[Number(template.value)];if(!v||!await sameAccount(owner)||(await request('records/'+id)).status!==404||!valid())return;d.close();draft={id:uid(),title:v.key,comm:v.comm,tasks:(v.comm?committees32:tasks32)[v.key][1],meetingId:m.id};go('dutyForm');const form=document.querySelector('#app #editor');if(form){const field=form.elements.namedItem('date');if(field)field.value=m.date;for(const input of form.querySelectorAll('[name=people]')){input.checked=false;input.defaultChecked=false;}form.addEventListener('submit',e=>{if(!form.querySelector('[name=people]:checked')){e.preventDefault();e.stopImmediatePropagation();alert('اختر الأعضاء أو المكلفين الفعليين');}},true);}}));
+  }else d.append(pnode('p','طلب التوقيع محفوظ. لا يمكن تغيير الوثائق الداخلة في المحضر دون مراجعة إصدار جديد.'));
+  d.append(pbutton('إغلاق الروابط',()=>d.close()));document.body.append(d);d.addEventListener('close',()=>{d.remove();anchor?.focus()});d.showModal();render();
+ }
+
  function mountMeetingSigning(){
   if(!isHosted)return;
   const m=currentMeeting(),root=document.getElementById('app');
   if(!m||!root)return;
   const old=root.querySelector('[data-sign4951]');if(old)old.hidden=true;
   if(root.querySelector('[data-central-meeting-sign]'))return;
-  const b=document.createElement('button');b.type='button';b.className='primary';b.dataset.centralMeetingSign='1';b.textContent='إرسال ومتابعة التوقيع التتابعي';b.onclick=()=>showMeetingSigning(b).catch(()=>alert('تعذر الاتصال بالتوقيع المركزي'));root.prepend(b);
+  const b=document.createElement('button');b.type='button';b.className='primary';b.dataset.centralMeetingSign='1';b.textContent='إرسال ومتابعة التوقيع التتابعي';b.onclick=()=>showMeetingSigning(b).catch(()=>alert('تعذر الاتصال بالتوقيع المركزي'));root.prepend(b);const related=pbutton('ربط الاجتماع بالقرارات وتوزيع المهام',()=>void showMeetingRelated(related));related.dataset.meetingRelated='1';root.prepend(related);
  }
 
 

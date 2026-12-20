@@ -8,10 +8,13 @@ const {openHttp}=require('./staff-evidence-http.cjs');
 
 test('synthetic WebKit paper fallback: distinct attendance signatures, scoped review, and exact archived A4',async()=>{
  const pool=new Pool({connectionString:process.env.HANI_DRAFT_DB});let browser,server;
- const school='paper-ui-synthetic',manager='paper-ui-manager',teacher='acceptance-teacher',other='acceptance-teacher-2',foreign='paper-ui-foreign',date='2026-12-16',arrival='06:46',departure='11:33';
+ const school='paper-ui-synthetic',manager='paper-ui-manager',teacher='paper-ui-bound-teacher',other='acceptance-teacher-2',foreign='paper-ui-foreign',date='2026-12-16',arrival='06:46',departure='11:33';
  try{
   await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ($1,$4,'manager'),($2,$4,'teacher'),($3,$4,'teacher'),($5,'paper-ui-foreign-school','teacher')",[manager,teacher,other,school,foreign]);
-  const auth=sessions(pool),signing=open(pool,{paperAttendance:true}),assets={},root=path.resolve(__dirname,'../..');
+  const stage=require('../../server-development/legacy-stage.cjs').open(pool);
+  await stage.write({id:manager},{revision:0,expectedAccount:manager,payload:{schema:1,staff:[{id:'local-paper-test',name:'معلم حضور بديل تجريبي'}],events:[]}});
+  await stage.bindTeacher({id:manager},{expectedAccount:manager,revision:1,source:'local-paper-test',target:teacher});
+  const auth=sessions(pool),signing=open(pool,{paperAttendance:true,paperBoundRoster:true}),assets={},root=path.resolve(__dirname,'../..');
   for(const f of ['hani-portal.html','hani-portal.js','hani-qr.js','hani-visual-status.js','hani-sequential-ui.html','hani-sequential-ui.js','hani-notification-inbox.html','hani-notification-inbox.js','hani-archive.html','hani-archive.js','ink496.js']){
    assets['/'+f]={type:f.endsWith('.html')?'text/html; charset=utf-8':'application/javascript; charset=utf-8',body:fs.readFileSync(path.join(root,f))};
   }

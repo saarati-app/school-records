@@ -1,7 +1,7 @@
 name: Mrfqy rootless staging rehearsal
 on:
   push:
-    branches: [hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219, hani-v5-native-hosted-pilot-20261219, hani-v5-counter-stage-preview]
+    branches: [hani-v5-daily-workflow-20261220, hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219, hani-v5-native-hosted-pilot-20261219, hani-v5-counter-stage-preview]
     paths:
       - 'deploy/mrfqy-staging-first.sh'
       - 'deploy/mrfqy-staging-update.sh'
@@ -105,6 +105,10 @@ jobs:
           grep -qx HANI_STAGE_BACKUP_RESTORE_VERIFIED "$RUNNER_TEMP/update.log"
           grep -qx HANI_STAGE_DATABASE_RESTART_PERSISTENCE_OK "$RUNNER_TEMP/update.log"
           grep -qx HANI_STAGE_UPDATE_OK "$RUNNER_TEMP/update.log"
+          if [[ -f deploy/staff-binding-release.txt ]]; then
+            grep -qx HANI_STAFF_BINDING_MIGRATION_PRESERVED_ALL_ROWS "$RUNNER_TEMP/update.log"
+            test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 29
+          fi
           test "$(cat "$HOME/.hani-mrfqy-staging/release.sha")" = "$GITHUB_SHA"
           test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc 'SELECT count(*) FROM hani_student_profiles')" = 13
           podman restart hani-mrfqy-stage-db >/dev/null
@@ -117,6 +121,7 @@ jobs:
           expected_tables=23; if [[ -f deploy/owner-dashboard-release.txt ]]; then expected_tables=24; fi; if [[ -f deploy/native-v5-release.txt ]]; then expected_tables=26; if [[ ! -f deploy/account-recovery-release.txt ]]; then grep -qx HANI_NATIVE_V5_ADDITIVE_MIGRATION_VERIFIED "$RUNNER_TEMP/update.log"; fi; grep -qx HANI_NATIVE_V5_ANONYMOUS_DENIED "$RUNNER_TEMP/update.log"; fi
           if [[ -f deploy/account-recovery-release.txt ]]; then
             expected_tables=28
+            if [[ -f deploy/staff-binding-release.txt ]]; then expected_tables=29; fi
             if grep -qx HANI_ACCOUNT_HOSTED_MIGRATION_PRESERVED_ALL_ROWS "$RUNNER_TEMP/update.log"; then echo "Refuse repeated account migration"; exit 8; fi
             grep -qx HANI_ACCOUNT_HOSTED_READY "$RUNNER_TEMP/update.log"
           fi

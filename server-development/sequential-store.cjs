@@ -8,13 +8,24 @@ const paper=require('./paper-attendance-contract.cjs'),calendar=require('./revie
 const paperAliases=Object.freeze(Object.fromEntries(['acceptance-teacher','acceptance-teacher-2','acceptance-teacher-3','acceptance-teacher-4'].map((id,i)=>[id,'معلم تجريبي '+(i+1)])));
 const paperPrefix='paper-attendance-';
 const certPrefix='appreciation-';
-function open(pool,{paperAttendance=false,appreciation=false}={}){
+function open(pool,{paperAttendance=false,appreciation=false,paperBoundRoster=false}={}){
  async function tx(fn){const c=await pool.connect();try{await c.query('BEGIN');const out=await fn(c);await c.query('COMMIT');return out;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}}
  async function actor(c,a){if(!a?.id)fail(401,'Unauthorized');const q=await c.query('SELECT id,school,role FROM hani_sign_accounts WHERE id=$1 AND active=true FOR SHARE',[a.id]);if(q.rowCount!==1)fail(401,'Unauthorized');const row=q.rows[0];if(row.role==='parent'){const links=await c.query('SELECT student FROM hani_sign_parent_links WHERE parent=$1 AND school=$2 FOR SHARE',[row.id,row.school]);row.children=links.rows.map(x=>x.student);}return row;}
  const assigned=(a,r)=>r.slots.some(s=>s.account===a.id&&s.role===a.role);
  const readable=(a,r)=>a.role==='parent'?!!r.student&&a.children?.includes(r.student)&&assigned(a,r):a.role==='manager'||assigned(a,r)||(a.role==='supervisor'&&(r.readGrants||[]).some(g=>g.account===a.id));
  async function read(c,a,id,lock=false){const q=await c.query('SELECT state FROM hani_sign_records WHERE id=$1 AND school=$2'+(lock?' FOR UPDATE':''),[id,a.school]);if(!q.rowCount)fail(404,'Not found');const r=q.rows[0].state;if(r.approval&&!policy.verify(r))fail(409,'Approval integrity conflict');if(!readable(a,r))fail(404,'Not found');return r;}
  async function audit(c,a,r,action){await c.query('INSERT INTO hani_sign_audit(record,school,actor,action,version) VALUES($1,$2,$3,$4,$5)',[r.id,a.school,a.id,action,r.version]);}
+ async function paperRoster(c,a){
+  const q=await c.query("SELECT id FROM hani_sign_accounts WHERE school=$1 AND active=true AND role='teacher' AND id=ANY($2::text[]) ORDER BY id",[a.school,Object.keys(paperAliases)]);
+  const rows=new Map(q.rows.map(x=>[x.id,{id:x.id,name:paperAliases[x.id]}]));
+  if(paperBoundRoster){
+   const snapshot=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1 FOR SHARE',[a.school])).rows[0];
+   const staff=snapshot?.payload?.staff||[];
+   const bound=await c.query("SELECT b.source_staff_id,b.account FROM hani_staff_account_bindings b JOIN hani_sign_accounts a ON a.id=b.account AND a.school=b.school AND a.active=true AND a.role='teacher' WHERE b.school=$1",[a.school]);
+   for(const b of bound.rows){const candidates=staff.filter(x=>String(x.id??'')===b.source_staff_id);if(candidates.length===1){const name=String(candidates[0].name||'').trim();if(name&&name.length<=150&&!/[\p{Cc}\p{Cf}]/u.test(name))rows.set(b.account,{id:b.account,name});}}
+  }
+  return [...rows.values()];
+ }
  function paperManager(a){if(!paperAttendance||a.role!=='manager')fail(403,'سجل الحضور البديل للمدير في البيئة التجريبية فقط');}
  function certManager(a){if(!appreciation||a.role!=='manager'||a.id!=='acceptance-manager')fail(403,'الشهادات التجريبية لحساب المدير التجريبي فقط');}
  async function certRoster(c,a,id=null){
@@ -36,13 +47,12 @@ function open(pool,{paperAttendance=false,appreciation=false}={}){
  });},
  paperDirectory(session){return tx(async c=>{
   const a=await actor(c,session);paperManager(a);
-  const q=await c.query("SELECT id FROM hani_sign_accounts WHERE school=$1 AND active=true AND role='teacher' AND id=ANY($2::text[]) ORDER BY id",[a.school,Object.keys(paperAliases)]);
-  return {teachers:q.rows.map(x=>({id:x.id,name:paperAliases[x.id]}))};
+  return {teachers:await paperRoster(c,a)};
  });},
  createPaperAttendance(session,input){return tx(async c=>{
   const a=await actor(c,session);paperManager(a);
-  if(!input||typeof input.teacher!=='string'||!Object.hasOwn(paperAliases,input.teacher))fail(400,'اختر معلمًا من القائمة التجريبية');
-  const detail=paper.seed({teacher:input.teacher,date:input.date,displayName:paperAliases[input.teacher]});
+  const selected=(await paperRoster(c,a)).find(x=>x.id===input?.teacher);if(!selected)fail(400,'اختر معلمًا مرتبطًا بحساب نشط');
+  const detail=paper.seed({teacher:selected.id,date:input.date,displayName:selected.name});
   await calendar.lock(c,a.school);
   const teacher=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND active=true AND role='teacher' FOR SHARE",[detail.teacher,a.school]);if(!teacher.rowCount)fail(404,'المعلم غير متاح');
   const id=paperPrefix+sha(JSON.stringify([a.school,detail.teacher,detail.date]));

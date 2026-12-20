@@ -11,7 +11,7 @@ async function exportApproved(record,version){
  const r=version===undefined?record:candidates.find(x=>x.version===version);
  if(!r||!policy.verify(r))fail(409,'Approved snapshot required');
  if(/^v5-editorial-[a-f0-9]{64}$/.test(r.id)&&!r.source)return require('./accountability-pdf.cjs').renderHtml(require('./v5-editorial-pdf.cjs').editorialHtml(r));
- if(/^v5-meeting-[a-f0-9]{64}$/.test(r.id)&&!r.source)return require('./accountability-pdf.cjs').renderHtml(require('./v5-meeting-pdf.cjs').meetingHtml(r));
+ if(/^v5-meeting-[a-f0-9]{64}$/.test(r.id)&&!r.source){const identity=await require('./v5-meeting-identity.cjs').identityPdf(r);return identity||require('./accountability-pdf.cjs').renderHtml(require('./v5-meeting-pdf.cjs').meetingHtml(r));}
  if(r.appreciation?.schema===1)return require('./accountability-pdf.cjs').renderHtml(require('./appreciation-preview.cjs').approvedHtml(r));
  if(r.paperAttendance?.schema===1)return require('./accountability-pdf.cjs').renderHtml(require('./paper-attendance-pdf.cjs').formHtml(r));
  const accountability=r.accountability?.schema===1;

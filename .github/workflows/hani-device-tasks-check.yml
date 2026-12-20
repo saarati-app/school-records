@@ -33,6 +33,6 @@ jobs:
           set -euo pipefail
           for f in schema sessions student-schema legacy-stage daily-device; do psql "$HANI_DEVICE_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$f.sql"; done
           for f in hodoor-schema staff-evidence-schema; do psql "$HANI_DEVICE_TEST_DB" -v ON_ERROR_STOP=1 -f "drafts/staff-reconciliation/$f.sql"; done
-          node --test tests/hani-device-tasks.pg.test.cjs
+          node --test tests/hani-device-tasks.pg.test.cjs tests/hani-push-worker.test.cjs
           for f in hani-push-client.js hani-push-worker.js server-development/push-notifications.cjs server-development/document-numbers.cjs server-development/legacy-session-preview.js; do node --check "$f"; done
           bash -n deploy/mrfqy-staging-update.sh

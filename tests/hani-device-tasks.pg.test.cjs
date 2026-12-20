@@ -20,7 +20,7 @@ test('database-backed cross-record number sequence, native snapshot idempotence,
  const cfg=await service.config(m);assert.equal(cfg.publicKey,(await service.config(t)).publicKey);
  const ecdh=crypto.createECDH('prime256v1');ecdh.generateKeys();const keys={p256dh:ecdh.getPublicKey().toString('base64url'),auth:crypto.randomBytes(16).toString('base64url')};const subscription={endpoint:'https://web.push.apple.com/QsyntheticFixture',keys};
  await assert.rejects(service.subscribe(m,{subscription:{...subscription,endpoint:'https://127.0.0.1/test'}}),e=>e.status===400);
- assert.equal((await service.subscribe(m,{subscription})).testAccepted,true);assert.equal(sent[0][1].kind,'test');await assert.rejects(service.subscribe(t,{subscription}),e=>e.status===409);
+ assert.equal((await service.subscribe(m,{subscription})).testAccepted,true);assert.equal(sent[0][1].kind,'test');assert.equal((await service.subscribe(m,{subscription})).testAccepted,false);assert.equal(sent.length,1);await assert.rejects(service.subscribe(t,{subscription}),e=>e.status===409);
  await service.tick();assert.deepEqual(sent.map(x=>x[1].kind),['test','inbox','tasks']);assert.ok(sent.every(x=>Object.keys(x[1]).length===1));
  await pool.query('UPDATE hani_push_devices SET next_at=now()');await service.tick();assert.equal(sent.length,3);
  inboxItems=[{kind:'signature-request',id:'abc',version:2,slot:'departure'}];await pool.query('UPDATE hani_push_devices SET next_at=now()');await service.tick();assert.equal(sent.length,4);assert.equal(sent[3][1].kind,'inbox');

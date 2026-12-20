@@ -42,7 +42,7 @@ function open(pool,{paperAttendance=false,appreciation=false,paperBoundRoster=fa
   if(typeof input?.recipient!=='string'||!input.recipient)fail(400,'اختر المستفيد من القائمة التجريبية');
   const [account]=await certRoster(c,a,input.recipient);
   const r=policy.createAppreciation({...a,active:true},certPrefix+randomUUID(),account,input);
-  if(numbering)r.transactionNumber=await require('./document-numbers.cjs').assign(c,a,r.id);await c.query('INSERT INTO hani_sign_records(id,school,version,state) VALUES($1,$2,$3,$4::jsonb)',[r.id,r.school,r.version,JSON.stringify(r)]);
+  if(numbering){r.transactionNumber=await require('./document-numbers.cjs').assign(c,a,r.id);if(/^v5-meeting-[a-f0-9]{64}$/.test(r.id))r.body=r.body.replace(/^رقم الاجتماع: [^\n]*$/m,'رقم الاجتماع: '+r.transactionNumber)}await c.query('INSERT INTO hani_sign_records(id,school,version,state) VALUES($1,$2,$3,$4::jsonb)',[r.id,r.school,r.version,JSON.stringify(r)]);
   await audit(c,a,r,'create-appreciation');return r;
  });},
  paperDirectory(session){return tx(async c=>{

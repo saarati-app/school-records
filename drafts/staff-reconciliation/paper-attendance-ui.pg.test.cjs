@@ -41,7 +41,7 @@ test('synthetic WebKit paper fallback: distinct attendance signatures, scoped re
   await managerPage.locator('#paper-date').fill(date);
   const [create]=await Promise.all([managerPage.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname===endpoint),managerPage.locator('#paper-create').click()]);
   assert.ok(create.ok(),'manager creates via portal');const created=await create.json();const id=created.id;assert.ok(id);
-  await waitText(managerPage,'#status','تم فتح سجل الحضور الورقي');
+  await waitText(managerPage,'#status','تم إرسال طلب تسجيل الدخول والخروج إلى المعلم، ويعود إليك بعد توقيعه');
   const duplicate=await managerPage.request.post(url+endpoint,{headers:{origin:url},data:{teacher,date}});assert.equal((await duplicate.json()).id,id);
   const summary=async()=>{const res=await managerPage.request.get(url+'/api/signing/staff-reconciliation/summary?from='+date+'&to='+date);assert.equal(res.status(),200);const result=await res.json();const row=result.rows.find(r=>r.teacher===teacher&&r.day===date);assert.ok(row);return row};
   assert.notEqual((await summary()).status,'paper-attendance');

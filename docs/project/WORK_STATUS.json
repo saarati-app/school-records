@@ -1010,7 +1010,7 @@
   "collaboration_setup": {
     "version": 1,
     "phase": "PILOT_PASSED_SHARED_CODE_BLOCKED",
-    "recorded_at_utc": "2026-12-20T17:04:27.081Z",
+    "recorded_at_utc": "2026-12-20T17:09:31.586Z",
     "coordination_branch": "coordination/jojo-handover-20261220",
     "pr": 2,
     "allowed_scope": "Read-only gap analysis and planning by Jojo, ChatGPT and Dot; pilot verified and closed; no further pilot writes, shared code changes, permissions, merges or deploys until Mohammed approves and gates clear.",
@@ -1050,7 +1050,7 @@
       "real_two_agent_handover": "PASS_ACTUAL_ISOLATED_HANDOVER",
       "production_release": "NOT_AUTHORIZED",
       "isolated_handover_rehearsal": "PASS_CHATGPT_ONLY",
-      "main_required_ci": "AUTHORIZED_ISOLATED_VALIDATION_WIP_NOT_ENFORCED",
+      "main_required_ci": "ISOLATED_PR_GATE_FAIL_CLOSED_PROVEN_ALL_11_GROUPS_SUCCESS_ACROSS_RUNS_AGGREGATE_PENDING_NOT_ENFORCED",
       "hosting_identity": "PASS_DIRECT_MRFQY_PANEL",
       "full_host_restore_rehearsal": "NOT_TESTED_ON_ALTERNATE_HOST",
       "independent_private_workbook_backup": "UNVERIFIED",
@@ -1260,9 +1260,9 @@
       "development_and_main_unchanged": true
     },
     "next_actions": {
-      "Jojo": "Wait for gate closure and assignment. When asked, identify actual authenticated GitHub principal/app and effective repository access without transmitting credentials, and confirm no competing writer; pilot is attributed to admin account, not verified independent least privilege.",
-      "ChatGPT": "Review Dot core dependency/scope before thumbnail implementation; verify the memory reconciliation draft, and plan minimal main PR-only CI. Request explicit approval for any workflow/protection or code changes; no merge/deploy.",
-      "Dot": "Read-only obtain provider confirmation whether full offsite backup can be cloned/exported to isolated target; obtain concrete cost and prerequisites, inventory encrypted independent attachments/workbook backup locations without copying real data or secrets. Preserve core branch and examine overlap/semantic compatibility plan, no merges or code changes.",
+      "Jojo": "May analyze a blank/redacted record form and provide an independent synthetic mockup and field/identity/signing mapping; no app repository writes until explicit lease. Recommend independent GitHub account Write-only, reconnect and repeat isolated access test; identity scope not closed.",
+      "ChatGPT": "Check draft PR #4 exact head and aggregate CI outcomes. All 11 individual groups succeeded across push and PR on same head; aggregate not yet verified unless current_runs says success. After gate completion and remaining safety gates, request explicit permission for targeted integration and required-check rule; no merge/deploy until authorized.",
+      "Dot": "Provider inquiry only for clone/export to isolated target, exact quote and prerequisites; no purchase/restore/transfer. Identify independent encrypted backup destination; no source modifications. Core branch preserved, isolated candidate draft #4 tests and next decision coordinated by ChatGPT.",
       "Mohammed": "Decide whether to authorize isolated backup destination and test after confirmed costs, and separate least-privilege access if required; authorize CI-only implementation and explicit sequencing before shared lease generation 1."
     },
     "thumbnail_proposal": {
@@ -1389,7 +1389,7 @@
       "source": "https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks"
     },
     "isolated_ci_authorization": {
-      "status": "ISOLATED_CANDIDATE_RETEST_IN_PROGRESS",
+      "status": "ISOLATED_CANDIDATE_INDIVIDUAL_GROUPS_VERIFIED_AGGREGATE_PENDING",
       "owner": "ChatGPT",
       "scope": "Create isolated integration and CI candidate, validate synthetic checks; no merge, deploy, production changes, permission changes or actual school data. Mohammed approved explicitly in chat.",
       "branch": "integration/dot-core-ci-20261220",
@@ -1414,7 +1414,51 @@
         "cause": "Notification fixture guard expected hani_notice_ci but used hani_test; workflow setting corrected without changing application files."
       },
       "current_push_run": 50654134903,
-      "current_pr_run": 50654157295
+      "current_pr_run": 50654157295,
+      "individual_group_union_success_count": 11,
+      "current_runs": [
+        {
+          "id": 50654134903,
+          "groups_succeeded": [
+            "Synthetic unit and policy",
+            "Synthetic PostgreSQL restore and audit sequence",
+            "Synthetic integration (sync)",
+            "Synthetic integration (permission-browser)",
+            "Synthetic integration (owner-browser)",
+            "Synthetic integration (counters)",
+            "Synthetic integration (permission-account)",
+            "Synthetic integration (notification)",
+            "Synthetic integration (attendance)",
+            "Synthetic integration (paper)"
+          ],
+          "groups_failed": [],
+          "pending": [
+            "Synthetic integration (native)"
+          ],
+          "gate": "PENDING"
+        },
+        {
+          "id": 50654157295,
+          "groups_succeeded": [
+            "Synthetic PostgreSQL restore and audit sequence",
+            "Synthetic unit and policy",
+            "Synthetic integration (native)",
+            "Synthetic integration (counters)",
+            "Synthetic integration (attendance)",
+            "Synthetic integration (sync)",
+            "Synthetic integration (permission-browser)",
+            "Synthetic integration (notification)"
+          ],
+          "groups_failed": [],
+          "pending": [
+            "Synthetic integration (permission-account)",
+            "Synthetic integration (paper)",
+            "Synthetic integration (owner-browser)"
+          ],
+          "gate": "PENDING"
+        }
+      ],
+      "ci_enforced_on_main": false
     },
     "jojo_access_report": {
       "source": "Jojo's report relayed by Mohammed",

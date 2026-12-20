@@ -20,6 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: node --test tests/hani-v5-meeting-pdf.test.cjs
       - run: |
           node --check operations4991.js
           node --check server-development/legacy-session-preview.js

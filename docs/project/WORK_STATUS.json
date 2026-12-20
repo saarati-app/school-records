@@ -1017,7 +1017,7 @@
   "collaboration_setup": {
     "version": 1,
     "phase": "SETUP_BLOCKED",
-    "recorded_at_utc": "2026-12-20T15:08:08.860Z",
+    "recorded_at_utc": "2026-12-20T15:14:15.929Z",
     "coordination_branch": "coordination/jojo-handover-20261220",
     "pr": 2,
     "allowed_scope": "Read-only onboarding; no shared code writes/deploy by Jojo until gates pass",
@@ -1051,12 +1051,13 @@
       "documentation": "PASS_REMOTE_READBACK",
       "prior_live_database_restore_evidence": "PASS_SYNTHETIC_ONLY",
       "main_and_integration_branch_protection": "PASS_CORE_RULES_ACTIVE",
-      "current_full_host_and_independent_backup": "BLOCKED_ACCESS",
+      "current_full_host_and_independent_backup": "REQUESTED_PENDING_VENDOR_READBACK",
       "jojo_identity_access": "UNVERIFIED",
       "real_two_agent_handover": "UNVERIFIED",
       "production_release": "NOT_AUTHORIZED",
       "isolated_handover_rehearsal": "PASS_CHATGPT_ONLY",
-      "main_required_ci": "BLOCKED_NO_MAIN_WORKFLOW_AND_PR_CHECK_POLICY"
+      "main_required_ci": "BLOCKED_NO_MAIN_WORKFLOW_AND_PR_CHECK_POLICY",
+      "hosting_identity": "PASS_DIRECT_MRFQY_PANEL"
     },
     "handover_log": [
       {
@@ -1142,7 +1143,22 @@
         50639419034,
         50639418919
       ],
-      "release_verified": false
+      "release_verified": false,
+      "commit_scope": "docs/project/WORK_STATUS.json only (recorded live release and user feedback correction)"
+    },
+    "host_backup": {
+      "host": "hani-school-pilot",
+      "provider": "Mrfqy",
+      "host_state": "running",
+      "plan": "Value S+",
+      "os": "Ubuntu 24.04",
+      "offsite_slots_total": 7,
+      "offsite_slots_before": 0,
+      "snapshot_slots_total": 0,
+      "request_name": "pre-jojo-coordination-2026-12-20",
+      "request_ui_status": "Done",
+      "vendor_record_visible": false,
+      "restored": false
     }
   }
 }

@@ -1,7 +1,7 @@
 {
   "as_of": "2026-12-20",
   "source": "Private workbook v14: سجل تدقيق 347 and خطة إغلاق النواقص; attached alpha.5 cross-checked; historical audit not current closure claim",
-  "release": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+  "release": "57047cd7035f9d9947afdd3cc6b998b3fad95613",
   "total": 347,
   "counts": {
     "partial": 209,
@@ -206,19 +206,21 @@
   "owner_record_delivery": {
     "priority": "before secondary programming",
     "signature_mode": "central-sequential-only for new requested records",
-    "candidate": "36e3d71359fd059851d1101336c2a871b4e619a1",
+    "candidate": "57047cd7035f9d9947afdd3cc6b998b3fad95613",
     "items": [
       {
         "id": "meeting-form-live",
         "label": "عرض 16 اجتماعًا داخل V5 مع محضر قابل للتعبئة",
         "agent": "ChatGPT",
-        "status": "synthetic_browser_passed_integrated_awaiting_deploy"
+        "status": "published_synthetic_browser_verified_not_school_acceptance",
+        "release": "57047cd7035f9d9947afdd3cc6b998b3fad95613"
       },
       {
         "id": "manager-portal-access",
         "label": "الدخول إلى بوابة المدير من V5 واسترداد الحساب",
         "agent": "ChatGPT",
-        "status": "synthetic_browser_passed_integrated_awaiting_deploy"
+        "status": "published_synthetic_browser_verified_not_school_acceptance",
+        "release": "57047cd7035f9d9947afdd3cc6b998b3fad95613"
       },
       {
         "id": "sequential-all-records",
@@ -345,6 +347,8 @@
     "roster": "teacher stable id, role, subject(s), grade(s), central account verified; no guessing from name",
     "attendance": "teacher assigned timetable lesson, record per period, manager daily report, full-day absence parent message, leave effective remaining periods, parent reply returned",
     "staff_alternate": "existing paper attendance path; actual name/civil ID only in private authenticated authorized system; signed arrival/departure times; not fake backfill",
-    "acceptance": "per-record stage counts and evidence; all school data synthetic until owner authorizes real environment; physical owner review after WebKit"
+    "acceptance": "per-record stage counts and evidence; all school data synthetic until owner authorizes real environment; physical owner review after WebKit",
+    "status": "Daily module navigation and initial meeting request published. Each underlying workflow requires end-to-end acceptance; no real data or acceptance inferred.",
+    "release": "57047cd7035f9d9947afdd3cc6b998b3fad95613"
   }
 }

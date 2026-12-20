@@ -13,6 +13,8 @@ on:
       - 'deploy/account-recovery-release.txt'
       - 'deploy/mrfqy-account-migration-functions.sh'
       - 'tests/hani-account-hosted-https.py'
+      - 'tests/hani-v5-central-revision.pg.test.cjs'
+      - 'tests/hani-native-v5-hosted-browser.cjs'
       - '.github/workflows/hani-mrfqy-staging-check.yml'
       - 'docs/project/RELEASE_CHECKPOINT.json'
       - 'Dockerfile'

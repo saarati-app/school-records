@@ -95,6 +95,11 @@ jobs:
             git worktree add --detach "$RUNNER_TEMP/hani-account-baseline" "$baseline"
             (cd "$RUNNER_TEMP/hani-account-baseline"; bash deploy/mrfqy-staging-update.sh "$baseline") | tee "$RUNNER_TEMP/account-baseline.log"
             grep -qx HANI_NATIVE_V5_ADDITIVE_MIGRATION_VERIFIED "$RUNNER_TEMP/account-baseline.log"
+            accountbase=2605cbed0dde3fca109b59de0986277c0f75b2b7
+            git worktree add --detach "$RUNNER_TEMP/hani-account-deployed" "$accountbase"
+            (cd "$RUNNER_TEMP/hani-account-deployed"; bash deploy/mrfqy-staging-update.sh "$accountbase") | tee "$RUNNER_TEMP/account-deployed.log"
+            grep -qx HANI_ACCOUNT_HOSTED_MIGRATION_PRESERVED_ALL_ROWS "$RUNNER_TEMP/account-deployed.log"
+            test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 28
           fi
           bash deploy/mrfqy-staging-update.sh "$GITHUB_SHA" | tee "$RUNNER_TEMP/update.log"
           grep -qx HANI_STAGE_BACKUP_RESTORE_VERIFIED "$RUNNER_TEMP/update.log"
@@ -112,7 +117,7 @@ jobs:
           expected_tables=23; if [[ -f deploy/owner-dashboard-release.txt ]]; then expected_tables=24; fi; if [[ -f deploy/native-v5-release.txt ]]; then expected_tables=26; if [[ ! -f deploy/account-recovery-release.txt ]]; then grep -qx HANI_NATIVE_V5_ADDITIVE_MIGRATION_VERIFIED "$RUNNER_TEMP/update.log"; fi; grep -qx HANI_NATIVE_V5_ANONYMOUS_DENIED "$RUNNER_TEMP/update.log"; fi
           if [[ -f deploy/account-recovery-release.txt ]]; then
             expected_tables=28
-            grep -qx HANI_ACCOUNT_HOSTED_MIGRATION_PRESERVED_ALL_ROWS "$RUNNER_TEMP/update.log"
+            if grep -qx HANI_ACCOUNT_HOSTED_MIGRATION_PRESERVED_ALL_ROWS "$RUNNER_TEMP/update.log"; then echo "Refuse repeated account migration"; exit 8; fi
             grep -qx HANI_ACCOUNT_HOSTED_READY "$RUNNER_TEMP/update.log"
           fi
           test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = "$expected_tables"

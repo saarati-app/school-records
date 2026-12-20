@@ -9,7 +9,7 @@
   "deployment_run": 50582298680,
   "external_acceptance_run": 50582503049,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Task-linked upload evidence candidate; isolated CI 12/12 passed, shared exact gates pending",
+  "active_scope": "Retest task evidence with distinct historical Dot scope and existing 28-table application update rehearsal",
   "next": "Continue V5 canonical forms, signature/archive links and evidence-linked task upload ledger; physical iPad/iPhone acceptance and remaining workbook requirements still pending. Owner must enroll backup recovery codes while signed in. No real school data or official launch yet.",
   "pending": [
     "physical device acceptance",
@@ -535,7 +535,11 @@
     "run": 50582775327,
     "passed": 12,
     "failed": 0,
-    "status": "isolated verified; shared exact gate pending, not deployed",
-    "next": "Publish exact tested bundle; actual per-school-record task linking not yet implemented"
+    "status": "Correction prepared; retest required",
+    "next": "Publish exact tested bundle; actual per-school-record task linking not yet implemented",
+    "integrated_failure": {
+      "run": 50582936576,
+      "reason": "Live source expected both agents; primary changed to ChatGPT and historical Dot scope was omitted. Correction restores Dot historical monitoring scope without inferring runtime."
+    }
   }
 }

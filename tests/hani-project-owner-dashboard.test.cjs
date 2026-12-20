@@ -6,14 +6,14 @@ const MAIN='a'.repeat(40),DOT='b'.repeat(40),CHAT='c'.repeat(40),BASE='d'.repeat
 const NOW=Date.parse('2026-12-19T11:15:00Z'),when='2026-12-19T11:10:00Z';
 const work={shared_branch:'hani-v5-6-development',last_verified:'2026-12-19',owner:'Dot',status:'in-progress',active_scope:'Attendance',verified_release:{sha:DOT,full:101,rehearsal:102,deployment:103,external:104,verified_at_utc:when,regression_passed:54,regression_failed:0},parallel_chatgpt_checkpoint:{branch:'hani-v6-integrated-chatgpt-20261219',commit:CHAT,base:BASE,test_run:105,unit_passed:13,webkit_passed:2,failed:0,scope:'Notifications'},documentation_ci:{run:106,passed:53,failed:1,newer_dot_regression_result:{run:107,passed:54,failed:0}}};
 const progress={as_of:'2026-12-19',historical_general_pct:84.1,counters:{principal:{done:6,total:25},corrections:{done:8,total:8},physical_device_acceptance:{done:0,total:36},infrastructure:{done:9,total:9},new_requests:{done:0,total:12},prior_deployment:{done:8,total:8}}};
-function fakeSource({unavailable=false,old=false,partial=false,overlap=true,advanced=false,checkpoint=null}={}){
+function fakeSource({unavailable=false,old=false,partial=false,overlap=true,advanced=false,checkpoint=null,projectWork=work}={}){
  const calls=[];let broken=unavailable,liveDone=6,liveRuns=1;const fetcher=async(url,options)=>{
   calls.push(url);assert.equal(options.redirect,'error');assert.ok(!options.headers.Authorization);assert.match(url,/^https:\/\/(api\.github\.com\/repos|raw\.githubusercontent\.com)\/saarati-app\/school-records\//);
   if(broken)throw Error('network');
   const at=old?'2026-12-18T10:00:00Z':when;
   const reply=v=>new Response(JSON.stringify(v),{status:200,headers:{'content-type':'application/json'}});
   if(url.includes('/git/ref/heads/'))return reply({object:{sha:url.endsWith('hani-v5-6-development')?MAIN:advanced?BASE:CHAT}});
-  if(url.includes('/WORK_STATUS.json'))return reply(work);
+  if(url.includes('/WORK_STATUS.json'))return reply(projectWork);
   if(url.includes('/PROGRESS.json?minute='))return reply({...progress,counters:{...progress.counters,principal:{done:liveDone,total:25}}});
   if(url.includes('/actions/runs?'))return reply({total_count:liveRuns,workflow_runs:[{id:987,created_at:when,status:'completed',conclusion:'success'}]});
   if(url.endsWith('/PROGRESS.json'))return reply(progress);
@@ -106,4 +106,10 @@ test('audit subdivisions retain distinct historic evidence and reject inconsiste
  const groups=Array.from({length:12},(_,i)=>({id:'إغلاق-'+String(i+1).padStart(2,'0'),label:'مسار '+(i+1),priority:'P0',total:2,counts:Object.fromEntries(keys.map(k=>[k,k==='partial'?1:k==='automated'?1:0]))}));
  const audit={as_of:'2026-12-19',source:'synthetic fixture',total:24,groups};
  const r=normalizeAudit(audit);assert.equal(r.total,24);assert.equal(r.counts.partial,12);assert.equal(r.counts.automated,12);assert.equal(r.groups.length,12);assert.equal(normalizeAudit({...audit,total:25}),null);assert.equal(normalizeAudit({...audit,groups:[groups[0],...groups.slice(0,11)]}),null);assert.equal(liveWork({shared_branch:'other'}),null);assert.equal(liveWork({...work,active_checkpoint:{commit:CHAT,branch:'test-branch',run:14,status:'recorded'}}).agentRuntime,'unknown');
+});
+
+test('ChatGPT primary preserves Dot monitoring as distinct historical scope without agent runtime claims',async()=>{
+ const projectWork={...work,owner:'Muhammad and main ChatGPT conversation (primary development); Dot independent read-only monitoring',handover_log:[{agent:'Dot',kind:'staging-deployed',commit:DOT,branch:'hani-v5-6-development',at:when}]};
+ const d=await collect(fakeSource({projectWork}).fetcher,NOW);
+ assert.equal(d.scopes[0].agent,'ChatGPT');const dot=d.scopes.find(s=>s.agent==='Dot');assert.ok(dot);assert.equal(dot.agentLive,'unknown');assert.match(dot.scope,/مراقبة مستقلة/);
 });

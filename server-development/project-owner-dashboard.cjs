@@ -81,8 +81,10 @@ async function collect(fetcher,now){
  const history=Array.isArray(handovers)?handovers.slice(0,5).map(c=>({commit:sha(c.sha),at:iso(c.commit?.committer?.date),url:sha(c.sha)?fixedUrl('commit/'+c.sha):null})).filter(x=>x.commit&&x.at):[];
  const handoverLog=Array.isArray(work.handover_log)?work.handover_log.slice(-12).map(e=>({agent:['ChatGPT','Dot'].includes(e.agent)?e.agent:null,kind:['checkpoint','staging-deployed','handover'].includes(e.kind)?e.kind:null,commit:sha(e.commit),at:iso(e.at),branch:branch(e.branch)})).filter(e=>e.agent&&e.kind&&e.commit&&e.at):[];
 
+ const dotEntry=Array.isArray(work.handover_log)?work.handover_log.slice().reverse().find(e=>e.agent==='Dot'&&sha(e.commit)&&branch(e.branch)):null;
  const scopes=[
   {agent:typeof work.owner==='string'&&work.owner.startsWith('Dot')?'Dot':'ChatGPT',source:work,branch:SHARED,commit:currentSha||sha(work.verified_code_base),test:runId(current?.external_verification_run)||runId(release.full),scope:safeText(current?.scope||work.active_scope),documented:typeof work.owner==='string'&&/Dot|ChatGPT/.test(work.owner)},
+  ...(typeof work.owner==='string'&&!work.owner.startsWith('Dot')&&dotEntry?[{agent:'Dot',source:dotEntry,branch:branch(dotEntry.branch),commit:sha(dotEntry.commit),test:null,scope:'مراقبة مستقلة؛ آخر نقطة عمل موثقة، لا دليل على تشغيل البرمجة حاليًا',documented:true}]:[]),
   {agent:'ChatGPT',source:chat,branch:branch(chat.branch),commit:sha(chat.commit),test:runId(chat.test_run),scope:safeText(chat.scope),documented:!!chat.commit},
   ...(dashboard.commit?[{agent:'ChatGPT',source:dashboard,branch:branch(dashboard.branch),commit:sha(dashboard.commit),test:runId(dashboard.test_run),scope:safeText(dashboard.scope),documented:true}]:[])
  ];

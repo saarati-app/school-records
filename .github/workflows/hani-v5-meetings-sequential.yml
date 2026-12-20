@@ -1,0 +1,32 @@
+name: V5 meeting sequential candidate
+on:
+  push:
+    branches: [hani-v5-meetings-sequential-20261220, hani-v5-6-development]
+    paths:
+      - 'operations4991.js'
+      - 'server-development/legacy-session-preview.js'
+      - 'tests/hani-native-v5-hosted-browser.cjs'
+      - '.github/workflows/hani-v5-meetings-sequential.yml'
+permissions:
+  contents: read
+jobs:
+  meeting-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check operations4991.js
+          node --check server-development/legacy-session-preview.js
+          mkdir -p "$RUNNER_TEMP/hani-meeting-test"
+          cd "$RUNNER_TEMP/hani-meeting-test"
+          npm init -y
+          npm install --save-exact playwright@1.58.2 pg@8.16.3
+          npx playwright install --with-deps webkit
+          cd "$GITHUB_WORKSPACE"
+          NODE_PATH="$RUNNER_TEMP/hani-meeting-test/node_modules" node --test tests/hani-native-v5-hosted-browser.cjs

@@ -1010,7 +1010,7 @@
   "collaboration_setup": {
     "version": 1,
     "phase": "PILOT_PASSED_SHARED_CODE_BLOCKED",
-    "recorded_at_utc": "2026-12-20T17:09:31.586Z",
+    "recorded_at_utc": "2026-12-20T17:25:39.624Z",
     "coordination_branch": "coordination/jojo-handover-20261220",
     "pr": 2,
     "allowed_scope": "Read-only gap analysis and planning by Jojo, ChatGPT and Dot; pilot verified and closed; no further pilot writes, shared code changes, permissions, merges or deploys until Mohammed approves and gates clear.",
@@ -1050,7 +1050,7 @@
       "real_two_agent_handover": "PASS_ACTUAL_ISOLATED_HANDOVER",
       "production_release": "NOT_AUTHORIZED",
       "isolated_handover_rehearsal": "PASS_CHATGPT_ONLY",
-      "main_required_ci": "ISOLATED_PR_GATE_FAIL_CLOSED_PROVEN_ALL_11_GROUPS_SUCCESS_ACROSS_RUNS_AGGREGATE_PENDING_NOT_ENFORCED",
+      "main_required_ci": "AGGREGATE_FAILED_CLOSED_CANCELLED_JOBS_RETRY_IN_PROGRESS_NOT_ENFORCED",
       "hosting_identity": "PASS_DIRECT_MRFQY_PANEL",
       "full_host_restore_rehearsal": "NOT_TESTED_ON_ALTERNATE_HOST",
       "independent_private_workbook_backup": "UNVERIFIED",
@@ -1389,7 +1389,7 @@
       "source": "https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks"
     },
     "isolated_ci_authorization": {
-      "status": "ISOLATED_CANDIDATE_INDIVIDUAL_GROUPS_VERIFIED_AGGREGATE_PENDING",
+      "status": "AGGREGATE_FAILED_CLOSED_AFTER_CANCELLED_JOBS_PR_RETRY_STARTED",
       "owner": "ChatGPT",
       "scope": "Create isolated integration and CI candidate, validate synthetic checks; no merge, deploy, production changes, permission changes or actual school data. Mohammed approved explicitly in chat.",
       "branch": "integration/dot-core-ci-20261220",
@@ -1458,7 +1458,31 @@
           "gate": "PENDING"
         }
       ],
-      "ci_enforced_on_main": false
+      "ci_enforced_on_main": false,
+      "final_first_attempt": [
+        {
+          "run": 50654134903,
+          "gate": "failure",
+          "cancelled": [
+            "native"
+          ]
+        },
+        {
+          "run": 50654157295,
+          "gate": "failure",
+          "cancelled": [
+            "permission-account",
+            "paper",
+            "owner-browser"
+          ]
+        }
+      ],
+      "retry": {
+        "run": 50654157295,
+        "attempt": 2,
+        "status": "IN_PROGRESS",
+        "reason": "Retry unsuccessful/cancelled CI jobs on same candidate; no code changes."
+      }
     },
     "jojo_access_report": {
       "source": "Jojo's report relayed by Mohammed",
@@ -1485,7 +1509,44 @@
       "status": "DOCUMENTED_PREPARATION_ALLOWED_ONLY",
       "protocol": "SHARED_AGENT_PROTOCOL.md",
       "prepare_before_gates": "Review blank/redacted user-supplied record, map fields and propose approved-identity layout or isolated synthetic draft; no shared code branch or real data in public repository.",
-      "after_gates": "Lease per record, stable teacher account ID and school scope, centralized sequential signing, verified exact PDF/archive, synthetic tests and owner device acceptance, draft PR and WIP handoff; do not reuse actual signature as new approval."
+      "after_gates": "Lease per record, stable teacher account ID and school scope, centralized sequential signing, verified exact PDF/archive, synthetic tests and owner device acceptance, draft PR and WIP handoff; do not reuse actual signature as new approval.",
+      "latest_proposal": {
+        "intake_id": "staff-tardiness-warning-01-009",
+        "title": "تنبيه عن تأخير وخروج قبل أو أثناء الدوام",
+        "source": "Jojo analysis relayed by Mohammed, no original blank PDF verified by ChatGPT",
+        "status": "ANALYSIS_ACCEPTED_WITH_DEPENDENCIES_NOT_ASSIGNED",
+        "record_type": "staff warning / accountability, not a payroll execution",
+        "owner_proposed": "Jojo UI/template after explicit lease; Dot only for separately authorized backend gaps",
+        "base_reviewed": "d4ab122104b4e041a425dc8120cdecc2238df832",
+        "existing": {
+          "staff_ledger": "Supports absence, late, early-leave, accountability against stable teacher account; existing generic ledger row has dates and note, not verified duration ledger or four incident types.",
+          "account_binding": "Existing hani_staff_account_bindings with school-scoped permanent teacher link; hani_sign_accounts has id, school, role, active; account-admin.list does not prove a complete personnel profile or full civil ID.",
+          "signature": "sequential-policy existing accountability has two fixed slots manager then teacher and manager approval/decision; third personal signature and binding of final decision to digest require explicit contract extension, no simulated or proxy signature.",
+          "templates": "Catalog includes templates-v6/04.pdf (absence/tardiness/permission pages) and 07.pdf (absence accountability). Exact official 01/009 layout unverified; inspect original redacted template before claiming fidelity.",
+          "archive": "Existing signed PDF version archive with approval_digest and byte_digest; saved PDF thumbnail not implemented."
+        },
+        "requirements": [
+          "Use school-scoped stable teacher ID; fill only authorized verified profile fields, masked sensitive civil ID in UI; full official PDF restricted by separate authorization, never public repo/log/cache.",
+          "Server-generated unique yearly number and authoritative dated issuance after verifying existing numbering semantics; attachments authorized and hashed. Verify Hijri date conversion and fiscal-year boundary.",
+          "Use reviewed attendance evidence and official approved schedules/calendar, exclude approved leave/permissions and overlap; propose four incident types, compute integer minutes with source IDs and prevent duplicate counting; manager confirms.",
+          "Manager issues/signs → teacher writes own response and attachments/signs → legitimate direct supervisor makes decision/signs as distinct final stage even if same manager account; approved/rejected reason, revision invalidation, immutable evidence and audit, no reuse/proxy of signature.",
+          "Separate actual recorded duration, approved/excused, pending review, eligible reviewed unexcused minutes, referred/approved deductions. Never auto-deduct salary. 420 minutes is a candidate warning threshold only until current authoritative scope and fiscal rollover/expiry validated; preserve audit history, no deletion on year-end.",
+          "Central export with exact approved blank template, draft watermark, version-specific authorized archive, double digests; future thumbnail dependent on separately accepted feature."
+        ],
+        "legal_evidence": {
+          "historical_moe_guide": "https://departments.moe.gov.sa/EducationAgency/RelatedDepartments/ESUPERVISION/girls/Shared%20Documents/%D8%A7%D9%84%D8%AF%D9%84%D9%8A%D9%84%20%D8%A7%D9%84%D8%A7%D8%AC%D8%B1%D8%A7%D8%A6%D9%8A%20Print.pdf#page=32",
+          "finding": "Historical 1436–1437 general-school guide describes preparing a deduction request at seven hours of unauthorized exit and approval/forwarding to education administration; it is not verification of current 01/009 rule, all event types, monthly carry-forward, year-end expiry or actual automatic payroll deduction.",
+          "current_local_policy": "UNVERIFIED_NEEDS_MOHAMMED_OFFICIAL_CURRENT_FORM_OR_PAYROLL_CIRCULAR",
+          "deduction_execution": "DISABLED_NOT_AUTHORIZED"
+        },
+        "tests": [
+          "synthetic 419/420/421 bounds, no repeated/overlapping intervals, approved excuse excluded, correction audited",
+          "distinct roles/teacher self-response, same account manager two distinct stages, reject skipped stage and wrong school, full ID masked and export permission",
+          "official blank template field mapping, draft watermark, exact version PDF digest, redacted thumbnail policy"
+        ],
+        "safe_to_merge": false,
+        "safe_to_deploy": false
+      }
     }
   }
 }

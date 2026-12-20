@@ -1,33 +1,34 @@
 {
-  "intent": "synthetic-v5-counter-evidence-candidate",
-  "candidate_application_sha": "dc480edfc936deb1d1a265308585c6cf89d77242",
-  "previously_verified_staging_sha": "ab540a5c3806235038ed99229744fed8ddd394c2",
+  "intent": "synthetic-staging-release-verified",
+  "candidate_application_sha": "02acc9078093eb4fbc26ff1f432b011538dc3e48",
+  "previously_verified_staging_sha": "aa79849539026b4e0330ab6ed36ff87029aec18c",
   "application_flow_evidence": [
-    50556678627,
-    50556678630,
-    50556678631,
-    50556678632,
-    50556678601,
-    50556678593,
-    50556678629
+    50568975502,
+    50568975484,
+    50568975481,
+    50568975489,
+    50568975483,
+    50568975566,
+    50568975496
   ],
   "observed_failed_deployment": 50483441372,
-  "scope": "Synthetic Mrfqy native V5 owner-only canonical absence sync and permission-scoped expandable counters; no account migration, real school data, physical-device acceptance or official release.",
+  "scope": "Synthetic V5 original owner-only hosted release: nested expandable counters, twelve Excel audit pathways, actual GitHub workflow groups, real ten-second owner evidence refresh, protected V5 toolbar; preserve central absence and PostgreSQL sync. No real student data or physical-device acceptance.",
   "shared_ref_lease": {
     "owner": "ChatGPT",
     "purpose": "Exact synthetic counter evidence release",
-    "status": "active",
+    "status": "closed",
     "started_at_utc": "2026-12-20T02:11:33.055Z",
     "expires_at_utc": "2026-12-20T02:41:33.055Z",
-    "instruction": "No unrelated shared or infra publication until close; retain Dot isolated account branch and original V5 main."
+    "instruction": "No unrelated shared or infra publication until close; retain Dot isolated account branch and original V5 main.",
+    "closed_at_utc": "2026-12-20T02:18:33Z"
   },
-  "note": "Controlled staging update verified backup restoration, persistence after restart, anonymous denial and exact edition shown; independent public HTTPS confirmed the same commit.",
-  "exact_live_release": "aa79849539026b4e0330ab6ed36ff87029aec18c",
-  "deployment_run": 50557264471,
-  "external_verification_run": 50557447252,
+  "note": "Actual backup restore, database persistence after restart, anonymous native/owner denied, public certificate, exact release externally verified. No acceptance counter changes.",
+  "exact_live_release": "02acc9078093eb4fbc26ff1f432b011538dc3e48",
+  "deployment_run": 50569422794,
+  "external_verification_run": 50569576850,
   "candidate_scope": "preserve Dot published group UI, nested 347 historical Excel v14 audit rows across 12 paths, GitHub groups, 10-second work-record polling, V5 protected strip",
   "candidate_test_note": "Updated expanded browser fixture to enforce the new authenticated roster shape and intended-manager marker; runtime unchanged.",
-  "closed_at_utc": "2026-12-19T19:54:43Z",
+  "closed_at_utc": "2026-12-20T02:18:33Z",
   "pending_owner_candidate": "b39d62691631ab1aafa0d509ad2ac7a297ee8238",
   "pending_owner_ci": 50501750371,
   "pending_owner_rehearsal": 50501750346,
@@ -115,9 +116,20 @@
     "exact_sha": "ab540a5c3806235038ed99229744fed8ddd394c2"
   },
   "previous_verified_release": {
-    "sha": "ab540a5c3806235038ed99229744fed8ddd394c2",
-    "deployment": 50527942177,
-    "external": 50528111639
+    "sha": "aa79849539026b4e0330ab6ed36ff87029aec18c",
+    "full": 50556678627,
+    "rehearsal": 50556678630,
+    "native": 50556678593,
+    "owner": 50556678631,
+    "permission": 50556678632,
+    "expanded": 50556678629,
+    "two_device": 50556678601,
+    "browser_passed": 54,
+    "browser_failed": 0,
+    "deployment": 50557264471,
+    "external": 50557447252,
+    "verified_at_utc": "2026-12-20T00:07:18Z",
+    "scope": "Published synthetic V5 canonical absence synchronization and expandable owner counters; authorization and no-overwrite boundaries unchanged."
   },
   "native_v5_live": {
     "sha": "aa79849539026b4e0330ab6ed36ff87029aec18c",
@@ -150,6 +162,19 @@
     "unit_passed": 8,
     "browser_passed": 2,
     "failed": 0,
-    "skipped_pending_exact_pg": 1
+    "skipped_pending_exact_pg": 1,
+    "status": "deployed verified",
+    "release": "02acc9078093eb4fbc26ff1f432b011538dc3e48",
+    "exact_runs": {
+      "full": 50568975502,
+      "rehearsal": 50568975484,
+      "native": 50568975481,
+      "owner": 50568975489,
+      "permission": 50568975483,
+      "two_device": 50568975566,
+      "counters": 50568975496
+    },
+    "deployment": 50569422794,
+    "external": 50569576850
   }
 }

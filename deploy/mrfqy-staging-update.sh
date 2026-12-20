@@ -78,6 +78,36 @@ schema_digest(){
 schema_digest "$oldimage" > "$work/old.schema"
 schema_digest "$newimage" > "$work/new.schema"
 test -s "$work/old.schema"
+# Only the three exact account SQL additions may differ; require a reviewed manifest.
+account_env=()
+account_migrate=false
+account_prepared=false
+account_marker="$state/account-recovery-stage.sha"
+if [[ -f deploy/account-recovery-release.txt ]]; then
+  [[ "$(cat deploy/account-recovery-release.txt)" == SYNTHETIC_ACCOUNT_RECOVERY_V1 ]] || exit 8
+  source deploy/mrfqy-account-migration-functions.sh
+  account_hash=$(sha256sum server-development/account-recovery.sql server-development/account-login-name.sql server-development/account-recovery-rate.sql | sha256sum | cut -d' ' -f1)
+  for f in account-recovery account-login-name account-recovery-rate; do
+    h=$(sha256sum "server-development/$f.sql" | cut -d' ' -f1)
+    grep -Fxq "$h  ./$f.sql" "$work/new.schema" || exit 8
+    if grep -Fq "  ./$f.sql" "$work/old.schema"; then grep -Fxq "$h  ./$f.sql" "$work/old.schema" || exit 8; fi
+  done
+  if [[ -e "$account_marker" ]]; then
+    [[ -f "$account_marker" && ! -L "$account_marker" && "$(cat "$account_marker")" == "$account_hash" ]] || exit 8
+    account_schema_ready hani_acceptance || exit 8
+    account_prepared=true
+  else
+    [[ "$(account_query hani_acceptance "SELECT to_regclass('public.hani_account_recovery_codes') IS NULL AND to_regclass('public.hani_account_recovery_rate') IS NULL AND NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='hani_sign_accounts' AND column_name='login_name')")" == t ]] || exit 8
+    account_migrate=true
+  fi
+  # Existing core digest comparison must not accidentally permit a changed SQL file.
+  for file in "$work/old.schema" "$work/new.schema"; do
+    grep -Ev '  \./account-(recovery|login-name|recovery-rate)\.sql$' "$file" > "$file.core"
+    mv "$file.core" "$file"
+  done
+  account_env=(-e HANI_ACCOUNT_RECOVERY_SYNTHETIC=ENABLE_SYNTHETIC_ACCOUNT_RECOVERY_V1)
+fi
+
 # The owner migration is separate and has a private, restored-backup preparation marker.
 # Permit only this exact additive SQL file; never accept changed core schema or unapproved migration.
 owner_prepared=false
@@ -119,13 +149,17 @@ if [[ -f deploy/native-v5-release.txt ]]; then
   else echo 'Native V5 schema marker or table mismatch'; exit 8; fi
   native_env=(-e HANI_V5_HOSTED_SYNTHETIC=ENABLE_OWNER_V5_SYNTHETIC)
 fi
+if (( ${#account_env[@]} )); then
+  [[ "$native_prepared" == true && "$owner_prepared" == true && -f deploy/reconciliation-preview-release.txt ]] || { echo 'Account migration requires existing exclusive native V5'; exit 8; }
+  [[ "$(account_query hani_acceptance "SELECT count(*)>0 AND bool_and(school='hani-acceptance-synthetic') FROM hani_sign_accounts")" == t ]] || exit 8
+fi
 if [[ -f deploy/reconciliation-preview-release.txt ]]; then
   [[ "$(cat deploy/reconciliation-preview-release.txt)" == SYNTHETIC_RECONCILIATION_PREVIEW_V1 ]] || exit 8
   table_count="$(podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")"
   if [[ "$table_count" == 18 ]]; then
     [[ "$old" == 60949786a8c7a8827c86985c142b4f39e11478d6 ]] || { echo 'Unsupported original staging release'; exit 8; }
     HANI_RECONCILIATION_MIGRATE_CONFIRM=MIGRATE_SYNTHETIC_RECONCILIATION_ONLY bash deploy/mrfqy-reconciliation-migration.sh "$1"
-  elif [[ ! -f "$state/reconciliation-migration.sha" ]] || { [[ "$table_count" != 23 ]] && ! { [[ "$table_count" == 24 && "$owner_prepared" == true ]] || [[ "$table_count" == 26 && "$owner_prepared" == true && "$native_prepared" == true ]]; }; }; then
+  elif [[ ! -f "$state/reconciliation-migration.sha" ]] || { [[ "$table_count" != 23 ]] && ! { [[ "$table_count" == 24 && "$owner_prepared" == true ]] || [[ "$table_count" == 26 && "$owner_prepared" == true && "$native_prepared" == true ]] || [[ "$table_count" == 28 && "$account_prepared" == true ]]; }; }; then
     echo 'Unexpected reconciliation migration state; refusal'; exit 8
   fi
   reconciliation_env=(-e HANI_STAFF_RECONCILIATION_SYNTHETIC=ENABLE_SYNTHETIC_RECONCILIATION_PREVIEW)
@@ -179,6 +213,39 @@ if [[ "$native_migrate" == true ]]; then
   native_prepared=true
   echo HANI_NATIVE_V5_ADDITIVE_MIGRATION_VERIFIED
 fi
+if [[ "$account_migrate" == true ]]; then
+  test "${#tables[@]}" = 26
+  for table in "${tables[@]}"; do
+    account_old_digest hani_acceptance "$table" > "$work/account-before.$table"
+    account_old_digest "$verify" "$table" > "$work/account-restored.$table"
+    cmp "$work/account-before.$table" "$work/account-restored.$table"
+  done
+  account_apply "$verify"
+  for table in "${tables[@]}"; do
+    account_old_digest "$verify" "$table" > "$work/account-after.$table"
+    cmp "$work/account-before.$table" "$work/account-after.$table"
+  done
+  [[ "$(account_query "$verify" "SELECT count(*) FROM hani_sign_accounts WHERE login_name IS NOT NULL")" == 0 ]] || exit 8
+  [[ "$(account_query "$verify" "SELECT (SELECT count(*) FROM hani_account_recovery_codes)+(SELECT count(*) FROM hani_account_recovery_rate)")" == 0 ]] || exit 8
+  # The restored database passed; apply identical atomic SQL to paused staging.
+  account_apply hani_acceptance
+  for table in "${tables[@]}"; do
+    account_old_digest hani_acceptance "$table" > "$work/account-after-live.$table"
+    cmp "$work/account-before.$table" "$work/account-after-live.$table"
+  done
+  [[ "$(account_query hani_acceptance "SELECT count(*) FROM hani_sign_accounts WHERE login_name IS NOT NULL")" == 0 ]] || exit 8
+  [[ "$(account_query hani_acceptance "SELECT (SELECT count(*) FROM hani_account_recovery_codes)+(SELECT count(*) FROM hani_account_recovery_rate)")" == 0 ]] || exit 8
+  account_query hani_acceptance "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename" > "$work/hani_acceptance.tables"
+  mapfile -t tables < "$work/hani_acceptance.tables"
+  test "${#tables[@]}" = 28
+  for table in "${tables[@]}"; do
+    account_query hani_acceptance "SELECT row_to_json(t)::text FROM public.$table t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/hani_acceptance.$table"
+  done
+  printf '%s\n' "$account_hash" > "$account_marker.new"
+  mv -T "$account_marker.new" "$account_marker"
+  account_prepared=true
+  echo HANI_ACCOUNT_HOSTED_MIGRATION_PRESERVED_ALL_ROWS
+fi
 podman exec "$db" dropdb -U postgres "$verify"
 verify_created=false
 echo HANI_STAGE_BACKUP_RESTORE_VERIFIED
@@ -198,7 +265,7 @@ renamed=true
 new_attempted=true
 published_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 podman run -d --init --name "$app" --restart=unless-stopped --pod "$pod" \
-  --env-file "$state/app.env" "${reconciliation_env[@]}" "${native_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
+  --env-file "$state/app.env" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
   -v "$state/tls.crt:/app/.hani-tls/cert.pem:ro" --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop=ALL --security-opt=no-new-privileges "$newimage" >/dev/null
 for i in $(seq 1 60); do
@@ -229,9 +296,16 @@ if [[ "$native_prepared" == true ]]; then
   done
   echo HANI_NATIVE_V5_ANONYMOUS_DENIED
 fi
+if [[ "$account_prepared" == true ]]; then
+  account_schema_ready hani_acceptance || exit 8
+  probe hani-account-recovery.html
+  probe hani-account-recovery.js
+  echo HANI_ACCOUNT_HOSTED_READY
+fi
 printf '%s\n' "$1" > "$state/release.sha.new"
 mv -T "$state/release.sha.new" "$state/release.sha"
 committed=true
 podman rm "$rollback" >/dev/null || echo 'Previous stopped container retained for review'
 echo HANI_STAGE_UPDATE_OK
+
 

@@ -1017,7 +1017,7 @@
   "collaboration_setup": {
     "version": 1,
     "phase": "SETUP_BLOCKED",
-    "recorded_at_utc": "2026-12-20T14:48:36.206Z",
+    "recorded_at_utc": "2026-12-20T14:51:18.850Z",
     "coordination_branch": "coordination/jojo-handover-20261220",
     "pr": 2,
     "allowed_scope": "Read-only onboarding; no shared code writes/deploy by Jojo until gates pass",
@@ -1048,15 +1048,34 @@
     },
     "gates": {
       "git_checkpoint": "PASS",
-      "documentation": "WIP",
+      "documentation": "PASS_REMOTE_READBACK",
       "prior_live_database_restore_evidence": "PASS_SYNTHETIC_ONLY",
       "main_and_integration_branch_protection": "BLOCKED_AUTH",
       "current_full_host_and_independent_backup": "BLOCKED_ACCESS",
       "jojo_identity_access": "UNVERIFIED",
       "real_two_agent_handover": "UNVERIFIED",
-      "production_release": "NOT_AUTHORIZED"
+      "production_release": "NOT_AUTHORIZED",
+      "isolated_handover_rehearsal": "PASS_CHATGPT_ONLY"
     },
-    "handover_log": [],
+    "handover_log": [
+      {
+        "type": "documentation_only_rehearsal",
+        "task": "rehearsal-v1",
+        "wip_commit": "a2bedf9c3f53c0f647f4e6eaddd7ea9bde2d2c74",
+        "readback_commit": "2bfdd5632b7ae96edc2a2a6661f6d8b3d143a8f1",
+        "actor": "ChatGPT (both simulated phases)",
+        "branch": "coordination/jojo-handover-20261220",
+        "scope": [
+          "docs/project/PROJECT_MASTER.md",
+          "docs/project/SHARED_AGENT_PROTOCOL.md",
+          "docs/project/WORK_STATUS.json"
+        ],
+        "result": "PASS_READBACK_AND_DIFF_SCOPE",
+        "safe_to_merge": false,
+        "safe_to_deploy": false,
+        "next_step": "Verify protection, independent backups and actual agent transfer"
+      }
+    ],
     "notes": "Observed new commits and CI from another session during setup, no ownership assumed. Do not overwrite WORK_STATUS on shared branch; merge only this object after latest-content review. No counter or prior release evidence changed."
   }
 }

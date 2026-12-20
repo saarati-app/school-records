@@ -206,19 +206,19 @@
   "owner_record_delivery": {
     "priority": "before secondary programming",
     "signature_mode": "central-sequential-only for new requested records",
-    "candidate": "d36e43d27a2334cd41ad10e1e1e33f1fc9823be1",
+    "candidate": "388ee8383925a387a7a1c8883d001790bfabf2a5",
     "items": [
       {
         "id": "meeting-form-live",
         "label": "عرض 16 اجتماعًا داخل V5 مع محضر قابل للتعبئة",
         "agent": "ChatGPT",
-        "status": "candidate_uploaded_not_deployed"
+        "status": "candidate_under_test_not_deployed"
       },
       {
         "id": "manager-portal-access",
         "label": "الدخول إلى بوابة المدير من V5 واسترداد الحساب",
         "agent": "ChatGPT",
-        "status": "candidate_uploaded_not_deployed"
+        "status": "candidate_under_test_not_deployed"
       },
       {
         "id": "sequential-all-records",

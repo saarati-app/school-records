@@ -754,14 +754,16 @@
         "label": "عرض 16 اجتماعًا داخل V5 مع محضر قابل للتعبئة",
         "agent": "ChatGPT",
         "kind": "feature",
-        "commit": "d36e43d27a2334cd41ad10e1e1e33f1fc9823be1"
+        "commit": "388ee8383925a387a7a1c8883d001790bfabf2a5",
+        "test": 50585431163
       },
       {
         "id": "manager-portal-access",
         "label": "الدخول إلى بوابة المدير من V5 واسترداد الحساب",
         "agent": "ChatGPT",
         "kind": "feature",
-        "commit": "d36e43d27a2334cd41ad10e1e1e33f1fc9823be1"
+        "commit": "388ee8383925a387a7a1c8883d001790bfabf2a5",
+        "test": 50585431163
       },
       {
         "id": "sequential-all-records",
@@ -868,9 +870,21 @@
   },
   "meeting_sequential_candidate": {
     "branch": "hani-v5-meetings-sequential-20261220",
-    "commit": "d36e43d27a2334cd41ad10e1e1e33f1fc9823be1",
-    "status": "candidate-uploaded-local-syntax-passed",
+    "commit": "388ee8383925a387a7a1c8883d001790bfabf2a5",
+    "status": "CI in progress; fixes to synthetic fixture and mobile overlay; Arabic approved meeting export added",
     "deployed": false,
-    "scope": "16 meeting cards, explicit attendance, decisions blank by default, direct portal/recovery, central sequential request with manual account selection; generic central PDF only; real identity matching and full end-to-end return not verified"
+    "scope": "16 meeting cards, explicit attendance, decisions blank by default, direct portal/recovery, central sequential request with manual account selection; generic central PDF only; real identity matching and full end-to-end return not verified",
+    "test_run": 50585431163,
+    "previous_failed_runs": [
+      {
+        "id": 50585107775,
+        "reason": "clean synthetic fixture lacked teacher"
+      },
+      {
+        "id": 50585233981,
+        "reason": "mobile overlay intercepted button"
+      }
+    ],
+    "local_policy_html_test": "1/1 passed"
   }
 }

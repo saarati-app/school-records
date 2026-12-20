@@ -11,6 +11,14 @@ test('manager provisions bound accounts and controls one shared supervisor gate'
  const teacher=await legacy.bindTeacher(m,teacherReq);
  assert.equal(teacher.generated,true);assert.equal((await auth.verify(await auth.login(teacher.target,teacher.password))).id,teacher.target);
  await assert.rejects(legacy.bindTeacher(m,teacherReq),{status:409});
+ const ledger=require('../server-development/staff-ledger.cjs').open(pool);
+ const absence={expectedAccount:m.id,teacher:teacher.target,sourceStaff:'staff-a',day:'2026-12-20',note:'Synthetic reason'};
+ await assert.rejects(ledger.addLegacyAbsence(m,{...absence,sourceStaff:'not-a-staff'}),{status:409});
+ await assert.rejects(ledger.addLegacyAbsence(m,{...absence,teacher:'generated-old-sup'}),{status:409});
+ assert.equal((await ledger.addLegacyAbsence(m,absence)).created,true);
+ assert.equal((await ledger.addLegacyAbsence(m,absence)).created,false);
+ assert.equal((await ledger.list(m,teacher.target,absence.day,absence.day)).events.length,1);
+
  const parentReq={action:'generate-parent',expectedManager:m.id,student:'generated-st'};
  await assert.rejects(admin.change(m,{...parentReq,student:'generated-other-st'}),{status:404});
  await assert.rejects(admin.change({id:teacher.target},parentReq),{status:403});

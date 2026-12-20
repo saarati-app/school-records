@@ -88,16 +88,16 @@
   resetLedger();nativeSource=source;
   if(source){
    dateInput.value=source.day;nativeReview.hidden=false;
-   nativeReview.textContent='الاسم في المسودة المحلية: '+(source.localLabel||'غير محدد')+'؛ اختر حساب المعلم المركزي بنفسك. '+(source.note?'سينتقل السبب / الإفادة عند الحفظ.':'لم يُكتب سبب أو إفادة.');
+   nativeReview.textContent='الاسم في المسودة المحلية: '+(source.localLabel||'غير محدد')+'؛ سيُستخدم الحساب المركزي المرتبط فقط. '+(source.note?'سينتقل السبب / الإفادة عند الحفظ.':'لم يُكتب سبب أو إفادة.');
   }
   ledgerPanel.hidden=false;const owner=account,g=ledgerEpoch;
   try{
    if(!(await sameAccount(owner))){resetLedger();return}
    const directory=await ledgerJson('staff-directory');
    if(!ledgerValid(g,owner)||!(await sameAccount(owner))||!ledgerValid(g,owner))return;
-   if(source)teacherInput.append(new Option('اختر حساب المعلم المركزي',''));
+   let bound=null;if(source&&isHosted){const map=await ledgerJson('legacy-stage/bindings');if(!ledgerValid(g,owner)||!await sameAccount(owner)||!ledgerValid(g,owner))return;bound=map.bindings.find(x=>x.source===String(source.localId)&&x.active===true);if(!bound||!directory.some(x=>x.id===bound.target&&x.role==='teacher')){ledgerStatus.textContent='المعلم غير مرتبط بحساب نشط؛ ثبّت الربط الدائم أولًا';return}source.bound=bound.target;}else if(source)teacherInput.append(new Option('اختر حساب المعلم المركزي',''));
    directory.filter(x=>x.role==='teacher'&&typeof x.id==='string').forEach((x,i)=>{const option=document.createElement('option');option.value=x.id;option.textContent=safeTeacher(x.id,i);teacherInput.append(option)});
-   teacherInput.disabled=!teacherInput.options.length;dateInput.disabled=!!source;enableChoices();ledgerStatus.textContent='اختر المعلم واليوم؛ الحفظ المركزي لا يغير سجلات V5 المحلية';
+   if(bound)teacherInput.value=bound.target;teacherInput.disabled=!!bound||!teacherInput.options.length;dateInput.disabled=!!source;enableChoices();ledgerStatus.textContent=bound?'تم تثبيت المعلم من الربط الدائم؛ الحفظ المركزي لا يكرر المسودة المحلية':'اختر المعلم واليوم؛ الحفظ المركزي لا يغير سجلات V5 المحلية';
    teacherInput.focus({preventScroll:true});
   }catch(e){if(ledgerValid(g,owner))ledgerStatus.textContent=e.message}
  }
@@ -109,7 +109,7 @@
   let message='';
   try{
    if(!ledgerValid(g,owner)||!(await sameAccount(owner))||!ledgerValid(g,owner)){if(g===ledgerEpoch)resetLedger();return}
-   const r=await request('legacy-stage/staff-absence',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expectedAccount:owner,teacher,day,note:source?.note||''})});
+   const r=await request('legacy-stage/staff-absence',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expectedAccount:owner,teacher,day,note:source?.note||'',...(isHosted&&source?{sourceStaff:String(source.localId)}:{})})});
    if(!ledgerValid(g,owner))return;
    if(r.status===401||r.status===403||r.status===409){resetLedger();return}
    if(!r.ok){message='لم يُسجل الغياب. راجع المعلم والتاريخ أو افتح السجل المركزي.';return}
@@ -120,7 +120,7 @@
   finally{
    ledgerSaving=false;
    if(ledgerValid(g,owner)){
-    teacherInput.disabled=false;dateInput.disabled=!!source;enableChoices();
+    teacherInput.disabled=!!source?.bound;dateInput.disabled=!!source;enableChoices();
     if(message.startsWith('سُجّل')||message.startsWith('الغياب مسجل')){
      const next=ledgerEpoch+1;await readLedger();if(ledgerValid(next,owner))ledgerStatus.textContent=message;
     }else ledgerStatus.textContent=message;
@@ -148,7 +148,7 @@
    if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||(!isBatch&&fields.namedItem('status').value!=='غياب')){hint.textContent='هذا الربط مخصص لغياب يوم واحد بتاريخ صالح';return}
    if(fields.namedItem('directorOpinion')?.value.trim()||fields.namedItem('number')?.value.trim()||note.length>2000){hint.textContent='هذا المسار لا ينقل رأي المدير أو رقم المعاملة أو إفادة تتجاوز ٢٠٠٠ حرف؛ لم يُرسل شيء';return}
    hint.textContent='';
-   void showLedger({button,day,note,localLabel:isBatch?(checked[0].closest('label')?.textContent.trim()||''):(teacher.selectedOptions[0]?.textContent||'')});
+   void showLedger({button,day,note,localId:isBatch?checked[0].value:teacher.value,localLabel:isBatch?(checked[0].closest('label')?.textContent.trim()||''):(teacher.selectedOptions[0]?.textContent||'')});
   };
   const actions=form.querySelector('button[type=submit]');if(actions)actions.before(button,hint);
  }

@@ -17,7 +17,11 @@ function open(pool){return {async summary(session){const response=await this.lis
        AND next_slot.slot->'delegation'->>'account'=$2
        AND next_slot.slot->'delegation'->>'authorizedBy'=next_slot.slot->>'account')
    OR ($3='manager' AND next_slot.slot IS NULL AND
-       (NOT (r.state ? 'appreciation') OR
+       (NOT (r.state ? 'paperAttendance') OR EXISTS (
+           SELECT 1 FROM jsonb_array_elements(r.state->'slots') AS pm(slot)
+           WHERE pm.slot->>'id'='manager' AND pm.slot->>'role'='manager'
+             AND pm.slot->>'account'=$2 AND pm.slot->>'signedBy'=$2))
+         AND (NOT (r.state ? 'appreciation') OR
          (r.state->'appreciation'->>'issuer'=$2 AND r.state->'slots'->0->>'signedBy'=$2)))
  ) ORDER BY r.id LIMIT 500`,[a.school,a.id,a.role])).rows;await c.query('COMMIT');return {channel:'internal',externalDelivery:false,items:[...signing,...messages,...replies,...alerts].map(notificationIdentity)}}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}}}}
 module.exports={open};

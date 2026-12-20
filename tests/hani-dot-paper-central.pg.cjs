@@ -1,0 +1,44 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),{Pool}=require('pg');
+const signing=require('../server-development/sequential-store.cjs'),inbox=require('../server-development/notification-inbox.cjs');
+test('paper attendance returns to the assigned manager, archives real PDF, and can be reopened only by that manager',async()=>{
+ const db=new URL(process.env.HANI_TEST_DB);
+ assert.equal(db.hostname,'127.0.0.1');assert.equal(db.pathname,'/hani_test');
+ const p=new Pool({connectionString:db.href}),s=signing.open(p,{paperAttendance:true}),n=inbox.open(p);
+ const manager={id:'paper-manager'},other={id:'paper-other-manager'},teacher={id:'acceptance-teacher'},foreign={id:'paper-foreign'};
+ const ink={version:1,strokes:[{width:.02,points:[[.1,.2],[.3,.4]]}]},date='2026-12-20';
+ try{
+  await p.query("INSERT INTO hani_sign_accounts (id,school,role) VALUES ('paper-manager','paper-school','manager'),('paper-other-manager','paper-school','manager'),('acceptance-teacher','paper-school','teacher'),('paper-foreign','other-school','manager')");
+  const created=await s.createPaperAttendance(manager,{teacher:teacher.id,date});
+  const id=created.id;
+  assert.equal((await s.createPaperAttendance(manager,{teacher:teacher.id,date})).id,id);
+  await assert.rejects(s.read(foreign,id),e=>e.status===404);
+  const notices=async actor=>(await n.list(actor)).items.filter(x=>x.id===id);
+  assert.deepEqual(await notices(teacher),[{id,kind:'signature-request'}]);
+  await assert.rejects(s.change(other,id,created.version,'sign',{slot:'arrival',ink,attendanceTime:'06:50'}),e=>e.status===403);
+  const arrived=await s.change(teacher,id,created.version,'sign',{slot:'arrival',ink,attendanceTime:'٠٦:٥٠'});
+  await assert.rejects(s.change(teacher,id,arrived.version,'sign',{slot:'departure',ink,attendanceTime:'06:49'}),e=>e.status===400);
+  const departed=await s.change(teacher,id,arrived.version,'sign',{slot:'departure',ink,attendanceTime:'11:33'});
+  const signed=await s.change(manager,id,departed.version,'sign',{slot:'manager',ink});
+  assert.deepEqual(await notices(manager),[{id,kind:'signature-approval'}]);
+  assert.deepEqual(await notices(other),[]);
+  assert.equal((await s.list(other)).find(x=>x.id===id).canApprove,false);
+  assert.equal((await s.list(manager)).find(x=>x.id===id).canApprove,true);
+  await assert.rejects(s.change(other,id,signed.version,'approve'),e=>e.status===403);
+  await assert.rejects(s.pdf(manager,id),e=>e.status===409);
+  const approved=await s.change(manager,id,signed.version,'approve');
+  const pdf=await s.pdf(manager,id);
+  assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
+  assert.deepEqual(approved.slots.map(x=>x.signedBy),[teacher.id,teacher.id,manager.id]);
+  assert.equal(approved.approval.by,manager.id);
+  assert.equal(approved.paperAttendance.arrival,'06:50');
+  assert.equal(approved.paperAttendance.departure,'11:33');
+  assert.deepEqual(await notices(manager),[]);
+  await assert.rejects(s.change(other,id,approved.version,'reopen',{reason:'test only'}),e=>e.status===403);
+  await s.change(manager,id,approved.version,'reopen',{reason:'test only'});
+  assert.deepEqual(await s.pdf(manager,id,approved.version),pdf);
+  const archive=(await s.archiveIndex(manager)).filter(x=>x.record===id);
+  assert.equal(archive.length,1);assert.equal(archive[0].category,'paper-attendance');
+  console.log('HANI_PAPER_ASSIGNED_MANAGER_TEACHER_TIMES_ARCHIVE_REOPEN_OK');
+ }finally{await p.end()}
+});

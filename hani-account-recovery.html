@@ -18,10 +18,10 @@ form{display:grid;gap:.75rem}label{display:grid;gap:.3rem}input,button{min-heigh
 <form id="username"><label>اسم المستخدم الجديد<input id="loginName" type="text" dir="ltr" autocomplete="off" spellcheck="false" autocapitalize="none" minlength="3" maxlength="64" required></label>
 <label>كلمة المرور الحالية<input id="namePassword" type="password" autocomplete="current-password" maxlength="128" required></label><button>حفظ اسم المستخدم</button></form></section>
 <section id="redemption"><h2>نسيت اسم المستخدم أو كلمة المرور؟</h2>
-<p>استخدم رمزًا جهزته مسبقًا. إذا لم تحتفظ برمز، تحتاج إلى مراجعة الجهة المسؤولة عن حسابك للتحقق من هويتك.</p>
+<p>إذا كنت قد حفظت أحد رموز الاسترداد، أدخله لتعيين كلمة مرور جديدة ومعرفة اسم المستخدم الحالي. لا يمكن عرض كلمة المرور القديمة.</p>
 <form id="recover"><label>رمز الاسترداد<input id="code" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" minlength="22" maxlength="22" required></label>
 <label>كلمة مرور جديدة (٨ خانات على الأقل)<input id="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
 <label>تأكيد كلمة المرور<input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
-<button>استرداد الحساب</button></form></section>
+<button>استرداد الحساب</button></form><details><summary>ليس لدي رمز استرداد</summary><p>إذا بقي حسابك مفتوحًا في جهاز آخر وتعرف كلمة المرور، يمكنك إعداد رموز جديدة من صفحة الحساب. وإذا نسيت كلمة المرور ولم تحفظ رمزًا: يحتاج حساب المعلم أو ولي الأمر إلى مراجعة مدير المدرسة، أما حساب المدير أو مالك المشروع فيحتاج إلى إجراء تحقق خاص مع مسؤول الخدمة. لا ترسل كلمة المرور أو رموز الاسترداد في الرسائل، ولا يمكن تجاوز التحقق من الهوية.</p></details></section>
 <p id="status" role="status"></p></main><script src="/hani-account-recovery.js" defer></script></body></html>
 

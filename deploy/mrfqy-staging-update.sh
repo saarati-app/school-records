@@ -136,6 +136,33 @@ if [[ -f deploy/staff-binding-release.txt ]]; then
   done
 fi
 
+device_env=()
+device_migrate=false
+device_prepared=false
+device_marker="$state/daily-device-stage.sha"
+if [[ -f deploy/daily-device-release.txt ]]; then
+  [[ "$(cat deploy/daily-device-release.txt)" == SYNTHETIC_DAILY_DEVICE_V1 && -f deploy/staff-binding-release.txt ]] || exit 8
+  device_env=(-e HANI_DAILY_DEVICE_SYNTHETIC=ENABLE_SYNTHETIC_DAILY_DEVICE_V1)
+  device_sql=server-development/daily-device.sql
+  device_hash=$(sha256sum "$device_sql" | cut -d' ' -f1)
+  grep -Fxq "$device_hash  ./daily-device.sql" "$work/new.schema" || exit 8
+  if grep -Fq '  ./daily-device.sql' "$work/old.schema"; then grep -Fxq "$device_hash  ./daily-device.sql" "$work/old.schema" || exit 8; fi
+  device_ready(){
+    [[ "$(account_query "$1" "SELECT to_regclass('public.hani_document_numbers') IS NOT NULL AND to_regclass('public.hani_push_keys') IS NOT NULL AND to_regclass('public.hani_push_devices') IS NOT NULL AND has_table_privilege('hani','hani_document_numbers','SELECT') AND has_table_privilege('hani','hani_document_numbers','INSERT') AND NOT has_table_privilege('hani','hani_document_numbers','UPDATE') AND NOT has_table_privilege('hani','hani_document_numbers','DELETE') AND has_table_privilege('hani','hani_push_keys','SELECT') AND has_table_privilege('hani','hani_push_keys','INSERT') AND NOT has_table_privilege('hani','hani_push_keys','UPDATE') AND NOT has_table_privilege('hani','hani_push_keys','DELETE') AND has_table_privilege('hani','hani_push_devices','SELECT,INSERT,UPDATE,DELETE')")" == t ]]
+  }
+  if [[ -e "$device_marker" ]]; then
+    [[ -f "$device_marker" && ! -L "$device_marker" && "$(cat "$device_marker")" == "$device_hash" ]] || exit 8
+    device_ready hani_acceptance || exit 8
+    device_prepared=true
+  else
+    [[ "$(account_query hani_acceptance "SELECT to_regclass('public.hani_document_numbers') IS NULL AND to_regclass('public.hani_push_keys') IS NULL AND to_regclass('public.hani_push_devices') IS NULL")" == t ]] || exit 8
+    device_migrate=true
+  fi
+  for file in "$work/old.schema" "$work/new.schema"; do
+    grep -Ev '  \./daily-device\.sql$' "$file" > "$file.core"; mv "$file.core" "$file"
+  done
+fi
+
 # Owner preparation is separate; preserve the exact core digest and private guard.
 owner_prepared=false
 if [[ -f deploy/owner-dashboard-release.txt ]]; then
@@ -186,7 +213,7 @@ if [[ -f deploy/reconciliation-preview-release.txt ]]; then
   if [[ "$table_count" == 18 ]]; then
     [[ "$old" == 60949786a8c7a8827c86985c142b4f39e11478d6 ]] || { echo 'Unsupported original staging release'; exit 8; }
     HANI_RECONCILIATION_MIGRATE_CONFIRM=MIGRATE_SYNTHETIC_RECONCILIATION_ONLY bash deploy/mrfqy-reconciliation-migration.sh "$1"
-  elif [[ ! -f "$state/reconciliation-migration.sha" ]] || { [[ "$table_count" != 23 ]] && ! { [[ "$table_count" == 24 && "$owner_prepared" == true ]] || [[ "$table_count" == 26 && "$owner_prepared" == true && "$native_prepared" == true ]] || [[ "$table_count" == 28 && "$account_prepared" == true ]] || [[ "$table_count" == 29 && "$binding_prepared" == true && "$account_prepared" == true ]]; }; }; then
+  elif [[ ! -f "$state/reconciliation-migration.sha" ]] || { [[ "$table_count" != 23 ]] && ! { [[ "$table_count" == 24 && "$owner_prepared" == true ]] || [[ "$table_count" == 26 && "$owner_prepared" == true && "$native_prepared" == true ]] || [[ "$table_count" == 28 && "$account_prepared" == true ]] || [[ "$table_count" == 29 && "$binding_prepared" == true && "$account_prepared" == true ]] || [[ "$table_count" == 32 && "$device_prepared" == true && "$binding_prepared" == true ]]; }; }; then
     echo 'Unexpected reconciliation migration state; refusal'; exit 8
   fi
   reconciliation_env=(-e HANI_STAFF_RECONCILIATION_SYNTHETIC=ENABLE_SYNTHETIC_RECONCILIATION_PREVIEW)
@@ -300,6 +327,32 @@ if [[ "$binding_migrate" == true ]]; then
   printf '%s\n' "$binding_hash" > "$binding_marker.new"; mv -T "$binding_marker.new" "$binding_marker"
   echo HANI_STAFF_BINDING_MIGRATION_PRESERVED_ALL_ROWS
 fi
+if [[ "$device_migrate" == true ]]; then
+  [[ "$(account_query hani_acceptance "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" == 29 ]] || exit 8
+  device_apply(){
+    { cat "$device_sql"; printf '%s\n' 'GRANT SELECT, INSERT ON public.hani_document_numbers,public.hani_push_keys TO hani;' 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.hani_push_devices TO hani;'; } | podman exec -i "$db" psql -X -1 -v ON_ERROR_STOP=1 -U postgres -d "$1" -f - >/dev/null
+    device_ready "$1"
+  }
+  device_apply "$verify"
+  test "$(account_query "$verify" "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 32
+  for table in "${tables[@]}"; do
+    account_query "$verify" "SELECT row_to_json(t)::text FROM public.$table t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/device-restored.$table"
+    cmp "$work/hani_acceptance.$table" "$work/device-restored.$table"
+  done
+  device_apply hani_acceptance
+  for table in "${tables[@]}"; do
+    account_query hani_acceptance "SELECT row_to_json(t)::text FROM public.$table t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/device-live.$table"
+    cmp "$work/hani_acceptance.$table" "$work/device-live.$table"
+  done
+  account_query hani_acceptance "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename" > "$work/hani_acceptance.tables"
+  mapfile -t tables < "$work/hani_acceptance.tables"; test "${#tables[@]}" = 32
+  for table in hani_document_numbers hani_push_keys hani_push_devices; do
+    test "$(account_query hani_acceptance "SELECT count(*) FROM public.$table")" = 0
+    account_query hani_acceptance "SELECT row_to_json(t)::text FROM public.$table t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/hani_acceptance.$table"
+  done
+  printf '%s\n' "$device_hash" > "$device_marker.new"; mv -T "$device_marker.new" "$device_marker"
+  echo HANI_DAILY_DEVICE_MIGRATION_PRESERVED_ALL_ROWS
+fi
 podman exec "$db" dropdb -U postgres "$verify"
 verify_created=false
 echo HANI_STAGE_BACKUP_RESTORE_VERIFIED
@@ -319,7 +372,7 @@ renamed=true
 new_attempted=true
 published_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 podman run -d --init --name "$app" --restart=unless-stopped --pod "$pod" \
-  --env-file "$state/app.env" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
+  --env-file "$state/app.env" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" "${device_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
   -v "$state/tls.crt:/app/.hani-tls/cert.pem:ro" --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop=ALL --security-opt=no-new-privileges "$newimage" >/dev/null
 for i in $(seq 1 60); do

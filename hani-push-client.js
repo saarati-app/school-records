@@ -1,0 +1,13 @@
+'use strict';
+(()=>{let registration=null;const req=async(path,method='GET',data)=>{const r=await fetch('/api/signing/push/'+path,{method,credentials:'same-origin',cache:'no-store',headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined});if(!r.ok)throw Error('خدمة التنبيهات غير متاحة لهذا الحساب');return r.json()};
+ const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
+ async function reg(){return registration||(registration=await navigator.serviceWorker.register('/hani-push-worker.js',{scope:'/'}))}
+ async function mount(container){if(!container||container.querySelector('[data-push-control]'))return;const box=document.createElement('div');box.dataset.pushControl='1';const b=document.createElement('button'),msg=document.createElement('p');b.type='button';b.textContent='تفعيل إشعارات الجوال';msg.setAttribute('role','status');box.append(b,msg);container.append(box);
+ if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){b.disabled=true;msg.textContent='في iPhone وiPad أضف سجلاتي للشاشة الرئيسية ثم افتحه من الأيقونة لتفعيل التنبيهات.';return}
+ let config;try{config=await req('config');await reg();}catch{b.disabled=true;msg.textContent='لم تتوفر خدمة التنبيهات الخارجية لهذا الحساب.';return}
+ b.onclick=async()=>{b.disabled=true;try{const permission=await Notification.requestPermission();if(permission!=='granted')throw Error('تم رفض إذن الإشعارات. يمكنك تعديله من إعدادات الجهاز.');await navigator.serviceWorker.ready;const r=await reg();let s=await r.pushManager.getSubscription();if(!s)s=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes(config.publicKey)});const result=await req('subscribe','POST',{subscription:s.toJSON()});msg.textContent=result.testAccepted?'قبلت خدمة الإرسال رسالة الاختبار. تحقق من وصولها ثم اختبر قفل الشاشة.':'تم تسجيل الجهاز، لكن لم يؤكد مزود الإشعارات قبول رسالة الاختبار بعد.';b.textContent='إعادة تفعيل إشعارات الجوال'}catch(e){msg.textContent=e.message}finally{b.disabled=false}};
+ const off=document.createElement('button');off.type='button';off.textContent='إيقاف إشعارات هذا الجهاز';off.onclick=async()=>{try{await disable();msg.textContent='توقفت إشعارات هذا الجهاز.'}catch{msg.textContent='تعذر إيقاف الاشتراك؛ حاول مرة أخرى.'}};box.append(off);
+ }
+ async function disable(){if(!('serviceWorker' in navigator))return;const r=await navigator.serviceWorker.getRegistration('/');const s=await r?.pushManager?.getSubscription();if(s){try{await req('unsubscribe','POST',{subscription:s.toJSON()})}finally{await s.unsubscribe()}}}
+ window.HaniDevicePush={mount,disable};
+})();

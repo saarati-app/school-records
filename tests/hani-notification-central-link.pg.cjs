@@ -14,10 +14,11 @@ test('current delegated manager receives only actionable central notices and tea
   await p.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ('notice-owner','notice-school','manager'),('notice-delegate','notice-school','manager'),('notice-other','notice-school','manager'),('notice-teacher','notice-school','teacher'),('notice-foreign','notice-foreign-school','manager')");
   await s.create(manager,task,'سجل اختبار اصطناعي',[{id:'manager-slot',account:manager.id,role:'manager'},{id:'teacher-slot',account:teacher.id,role:'teacher'}]);
   const notices=async a=>(await n.list(a)).items;
-  assert.deepEqual(await notices(manager),[{id:task,kind:'signature-request'}]);
+  const key=(version,slot,kind='signature-request')=>({id:task,version,slot,kind});
+  assert.deepEqual(await notices(manager),[key(1,'manager-slot')]);
   assert.deepEqual(await notices(teacher),[]);
   const delegated=await s.change(manager,task,1,'delegate',{slot:'manager-slot',account:delegate.id,reason:'تكليف تجريبي'});
-  assert.deepEqual(await notices(delegate),[{id:task,kind:'signature-request'}]);
+  assert.deepEqual(await notices(delegate),[key(delegated.version,'manager-slot')]);
   assert.deepEqual(await notices(other),[]);
   assert.deepEqual(await notices(foreign),[]);
   assert.equal((await n.summary(delegate)).count,1);
@@ -26,10 +27,10 @@ test('current delegated manager receives only actionable central notices and tea
   const reissued=await s.change(manager,task,canceled.version,'delegate',{slot:'manager-slot',account:delegate.id,reason:'تكليف تجريبي'});
   const first=await s.change(delegate,task,reissued.version,'sign',{slot:'manager-slot',ink,method:'proxy'});
   assert.deepEqual(await notices(delegate),[]);
-  assert.deepEqual(await notices(teacher),[{id:task,kind:'signature-request'}]);
+  assert.deepEqual(await notices(teacher),[key(first.version,'teacher-slot')]);
   const second=await s.change(teacher,task,first.version,'sign',{slot:'teacher-slot',ink});
   assert.deepEqual(await notices(teacher),[]);
-  assert.deepEqual(await notices(manager),[{id:task,kind:'signature-approval'}]);
+  assert.deepEqual(await notices(manager),[key(second.version,null,'signature-approval')]);
   // The certificate approval policy is limited to its issuer. Do not create
   // a fake action in another manager's inbox even though both read the record.
   const cert={id:'notice-certificate',school:'notice-school',version:1,slots:[{account:manager.id,role:'manager',ink,signedBy:manager.id}],appreciation:{issuer:manager.id}};

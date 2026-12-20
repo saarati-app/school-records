@@ -23,7 +23,7 @@ function overlayHtml(d,rects,r){
  field('date',d.date,0);field('number',d.number,0);field('place',d.place+' · '+d.period+(d.time==='—'?'':' · '+d.time),0);field('person',d.director,0);
  field('agenda_heading','محاور الاجتماع',0,{heading:true});field('recommendations_heading','توصيات مقترحة للمناقشة والاعتماد',0,{heading:true});
  field('agenda',d.agenda,0,{long:true});field('meeting_recommendations',d.recommendations,0,{long:true});field('actual_decisions',d.decisions,0,{long:true});
- dst[0].push('<div class="field status" style="left:150pt;top:156pt;width:295pt;height:18pt">محضر معتمد بالتوقيع التتابعي · النسخة التجريبية</div>');
+ dst[0].push('<div class="field status" style="left:150pt;top:156pt;width:295pt;height:18pt">'+(r.transactionNumber?'رقم المعاملة: '+esc(r.transactionNumber)+' · ':'')+'محضر معتمد بالتوقيع التتابعي · النسخة التجريبية</div>');
  const teachers=r.slots.filter(x=>x.role==='teacher'),manager=r.slots.find(x=>x.role==='manager');if(!manager||teachers.length!==d.people.length)throw Error('Attendance and signer mismatch');
  if(d.people.length>6||teachers.length>6||d.next!=='—')annex=true;
  for(let i=0;i<6;i++){
@@ -37,7 +37,7 @@ function overlayHtml(d,rects,r){
 }
 async function identityPdf(r){
  if(!policy.verify(r)||r.slots.some(x=>!x.ink))throw Error('Approved meeting required');
- const d=parse(r.body);if(!d||r.slots.filter(x=>x.role==='teacher').length!==d.people.length)return null;
+ const d=parse(r.body);if(d&&r.transactionNumber)d.number=r.transactionNumber;if(!d||r.slots.filter(x=>x.role==='teacher').length!==d.people.length)return null;
  const source=await PDFDocument.load(fs.readFileSync(path.join(__dirname,'..','templates4985','identity-'+d.id+'.pdf')),{updateMetadata:false});
  if(source.getPageCount()!==2||source.getPages().some(p=>Math.abs(p.getWidth()-595)>1||Math.abs(p.getHeight()-842)>1))throw Error('Unexpected identity dimensions');
  const form=source.getForm(),rects=new Map();

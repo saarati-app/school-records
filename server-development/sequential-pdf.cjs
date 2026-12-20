@@ -25,7 +25,7 @@ async function exportApproved(record,version){
  for(let i=0;i<r.slots.length;i++){
   const slot=r.slots[i],page=pdf.addPage([595.28,841.89]);
   text(page,40,795,'APPROVED SIGNING APPENDIX - DEVELOPMENT',14);
-  text(page,40,766,'Record: '+r.id+' / Version: '+r.version);
+  text(page,40,766,'Record: '+r.id+' / Version: '+r.version);if(r.transactionNumber)text(page,240,780,'Transaction no. '+r.transactionNumber,11);
   text(page,40,746,'Approval SHA-256: '+r.approval.digest,9);
   text(page,40,726,'Slot '+(i+1)+' of '+r.slots.length+' / '+slot.role);
   text(page,40,706,'Assigned: '+slot.account+' / Actual signer: '+slot.signedBy);

@@ -1010,7 +1010,7 @@
   "collaboration_setup": {
     "version": 1,
     "phase": "PILOT_PASSED_SHARED_CODE_BLOCKED",
-    "recorded_at_utc": "2026-12-20T16:20:47.061Z",
+    "recorded_at_utc": "2026-12-20T16:39:42.445Z",
     "coordination_branch": "coordination/jojo-handover-20261220",
     "pr": 2,
     "allowed_scope": "Read-only gap analysis and planning by Jojo, ChatGPT and Dot; pilot verified and closed; no further pilot writes, shared code changes, permissions, merges or deploys until Mohammed approves and gates clear.",
@@ -1058,7 +1058,8 @@
       "memory_reconciliation": "PENDING_STALE_RELEASE_FIELDS_AND_LEGACY_ROLE_TEXT",
       "exclusive_shared_lease": "BLOCKED_PENDING_MOHAMMED_ASSIGNMENT_AND_NO_OVERLAPPING_WRITER",
       "shared_code_authorization": "NOT_AUTHORIZED",
-      "thumbnail_readonly_analysis": "PASS_REVIEWED_NO_CODE"
+      "thumbnail_readonly_analysis": "PASS_REVIEWED_NO_CODE",
+      "jojo_thumbnail_coordination_ack": "PASS_RELAYED_ACK_MATCHES_REPOSITORY"
     },
     "handover_log": [
       {
@@ -1247,9 +1248,9 @@
       "decision": "Older release fields remain historical until targeted reconciliation is reviewed; V5 continuation applies to hosted development without touching original main."
     },
     "next_actions": {
-      "Jojo": "Read the coordination decision, confirm narrow frontend scope and wait for gate closure, explicit Mohammed assignment, and verified Dot API task handoff; no code/commit/branch/deploy yet.",
+      "Jojo": "Scope acknowledgment received and checked; wait for gate closure, explicit Mohammed assignment and verified Dot handoff. No further read-only confirmation loop required; no branch, code, commit or deploy yet.",
       "ChatGPT": "Coordinate gate evidence, targeted stale-memory reconciliation and viable PR CI; review Dot's proposed contract and synthetic evidence then Jojo's work; no merge/deploy or shared app write without authorization.",
-      "Dot": "Before assignment: read-only verify recovery plan and independent protected workbook/attachment backup, confirm no overlapping writer, propose isolated bounded renderer and endpoint authorization contract. Await Mohammed and generation 1 lease before code; no live restore/migration/purchase.",
+      "Dot": "Provide one read-only gate evidence report: current HEAD/any active overlapping writer or unpushed work, isolated full host restoration plan (no live restoration), independent encrypted attachment/private workbook backup and verification status, costs/resources requiring approval, and bounded renderer/API contract proposal with auth and integrity tests. Do not modify project or host; await explicit generation 1 assignment.",
       "Mohammed": "Confirm identity/access and outstanding gate evidence, no competing writer, approve safe isolated resources if required; explicitly approve and assign first scoped Dot task. No permission changes, merge or deploy implied."
     },
     "thumbnail_proposal": {
@@ -1297,6 +1298,25 @@
         "service worker changes unless demonstrated necessary"
       ],
       "verification": "Role/school/grant/session/version/integrity tests; malformed/protected/large/rotated PDF and renderer resource limits; 50+ synthetic records, lazy fetch/no full PDF per thumbnail, account switch/logout, no cache; existing download/share and 16 template cards unaffected; actual iPad/iPhone acceptance later with synthetic data only.",
+      "safe_to_merge": false,
+      "safe_to_deploy": false
+    },
+    "thumbnail_acknowledgment": {
+      "source": "Jojo's two-part confirmation relayed by Mohammed in chat",
+      "acknowledged_coordination_head": "9f26bf820d5470be0cb9ef873a44a06c9992dec3",
+      "checked_by": "ChatGPT",
+      "checked_development_head": "d4ab122104b4e041a425dc8120cdecc2238df832",
+      "result": "MATCHES_REPOSITORY_AND_PROPOSED_SCOPE",
+      "understood_phase": "PILOT_PASSED_SHARED_CODE_BLOCKED",
+      "understood_shared_lease": {
+        "owner": null,
+        "generation": 0,
+        "status": "BLOCKED"
+      },
+      "understood_sequence": "Dot generation 1 proposed; Jojo generation 2 proposed after verified handoff and Mohammed approval",
+      "reported_no_changes": true,
+      "identity_or_effective_permission_proof": false,
+      "authorization_granted": false,
       "safe_to_merge": false,
       "safe_to_deploy": false
     }

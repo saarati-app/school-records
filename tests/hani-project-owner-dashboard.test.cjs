@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {open,collect,normalizeCounters}=require('../server-development/project-owner-dashboard.cjs');
+const {open,collect,normalizeCounters,normalizeAudit,liveWork}=require('../server-development/project-owner-dashboard.cjs');
 const {serve}=require('../server-development/sequential-http.cjs');
 const MAIN='a'.repeat(40),DOT='b'.repeat(40),CHAT='c'.repeat(40),BASE='d'.repeat(40);
 const NOW=Date.parse('2026-12-19T11:15:00Z'),when='2026-12-19T11:10:00Z';
@@ -13,7 +13,7 @@ function fakeSource({unavailable=false,old=false,partial=false,overlap=true,adva
   const at=old?'2026-12-18T10:00:00Z':when;
   const reply=v=>new Response(JSON.stringify(v),{status:200,headers:{'content-type':'application/json'}});
   if(url.includes('/git/ref/heads/'))return reply({object:{sha:url.endsWith('hani-v5-6-development')?MAIN:advanced?BASE:CHAT}});
-  if(url.endsWith('/WORK_STATUS.json'))return reply(work);
+  if(url.includes('/WORK_STATUS.json'))return reply(work);
   if(url.includes('/PROGRESS.json?minute='))return reply({...progress,counters:{...progress.counters,principal:{done:liveDone,total:25}}});
   if(url.includes('/actions/runs?'))return reply({total_count:liveRuns,workflow_runs:[{id:987,created_at:when,status:'completed',conclusion:'success'}]});
   if(url.endsWith('/PROGRESS.json'))return reply(progress);
@@ -59,7 +59,7 @@ test('cache preserves evidence, reclassifies stale data, checks local readiness 
  let now=NOW,ready=true;const pool=poolFixture(),source=fakeSource();
  const dashboard=open({pool,env,fetcher:source.fetcher,readiness:async()=>{if(!ready)throw Error('private');},clock:()=>now});
  let d=await dashboard.data({id:'owner'});assert.equal(d.sourceStatus,'fresh');assert.equal(d.server.status,'ready');assert.equal(d.server.releaseMatch,true);
- const calls=source.calls.length;assert.equal(d.live.progress.counters.principal.done,6);assert.equal(d.live.activity.total,1);source.change();now+=10_000;d=await dashboard.data({id:'owner'});assert.equal(source.calls.length,calls+1);assert.equal(d.live.progress.counters.principal.done,7);assert.equal(d.live.activity.total,1);assert.equal(d.snapshot.counters.principal.done,6);now+=170_000;d=await dashboard.data({id:'owner'});assert.equal(d.live.activity.total,2);assert.equal(d.live.activity.counts.success,1);
+ const calls=source.calls.length;assert.equal(d.live.progress.counters.principal.done,6);assert.equal(d.live.activity.total,1);source.change();now+=10_000;d=await dashboard.data({id:'owner'});assert.equal(source.calls.length,calls+2);assert.equal(d.live.progress.counters.principal.done,7);assert.equal(d.live.activity.total,1);assert.equal(d.snapshot.counters.principal.done,6);now+=170_000;d=await dashboard.data({id:'owner'});assert.equal(d.live.activity.total,2);assert.equal(d.live.activity.counts.success,1);
  now=NOW+61*60_000;ready=false;source.break();d=await dashboard.data({id:'owner'});
  assert.equal(d.sourceStatus,'stale');assert.equal(d.snapshot.scopes[1].state,'stale');assert.equal(d.server.status,'not-ready');assert.equal(d.live.progress.status,'stale');assert.equal(d.live.activity.status,'stale');assert.doesNotMatch(JSON.stringify(d),/private/);
  let unavailable=open({pool,env,fetcher:fakeSource({unavailable:true}).fetcher,readiness:async()=>{},clock:()=>now});
@@ -98,3 +98,12 @@ test('a verified release checkpoint supersedes older work status without reassig
  assert.equal(data.documentedRelease.sha,MAIN);assert.equal(data.tests.external.id,109);assert.equal(data.tests.publishedRegression.expectedCommit,DOT);
 });
 
+
+
+
+test('audit subdivisions retain distinct historic evidence and reject inconsistent counts',()=>{
+ const keys=['partial','review','missing','automated','deferred'];
+ const groups=Array.from({length:12},(_,i)=>({id:'إغلاق-'+String(i+1).padStart(2,'0'),label:'مسار '+(i+1),priority:'P0',total:2,counts:Object.fromEntries(keys.map(k=>[k,k==='partial'?1:k==='automated'?1:0]))}));
+ const audit={as_of:'2026-12-19',source:'synthetic fixture',total:24,groups};
+ const r=normalizeAudit(audit);assert.equal(r.total,24);assert.equal(r.counts.partial,12);assert.equal(r.counts.automated,12);assert.equal(r.groups.length,12);assert.equal(normalizeAudit({...audit,total:25}),null);assert.equal(normalizeAudit({...audit,groups:[groups[0],...groups.slice(0,11)]}),null);assert.equal(liveWork({shared_branch:'other'}),null);assert.equal(liveWork({...work,active_checkpoint:{commit:CHAT,branch:'test-branch',run:14,status:'recorded'}}).agentRuntime,'unknown');
+});

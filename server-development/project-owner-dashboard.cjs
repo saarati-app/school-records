@@ -37,6 +37,23 @@ function normalizeCounters(progress){
   return [k,{done:percent===null?null:done,total:percent===null?null:total,remaining:percent===null?null:total-done,percent}];
  }));
 }
+const AUDIT_KEYS=['partial','review','missing','automated','deferred'];
+function normalizeAudit(audit){
+ if(!audit||!day(audit.as_of)||!Array.isArray(audit.groups)||audit.groups.length!==12||num(audit.total)===null)return null;
+ const seen=new Set(),groups=[];const counts=Object.fromEntries(AUDIT_KEYS.map(k=>[k,0]));
+ for(const g of audit.groups){
+  if(!g||typeof g.id!=='string'||!/^إغلاق-(0[1-9]|1[0-2])$/.test(g.id)||seen.has(g.id)||!['P0','P1','مؤجل'].includes(g.priority)||num(g.total)===null||!g.label||!g.counts)return null;
+  const c=Object.fromEntries(AUDIT_KEYS.map(k=>[k,num(g.counts[k])]));if(AUDIT_KEYS.some(k=>c[k]===null)||Object.values(c).reduce((a,b)=>a+b,0)!==g.total)return null;
+  seen.add(g.id);for(const k of AUDIT_KEYS)counts[k]+=c[k];groups.push({id:g.id,label:safeText(g.label),priority:g.priority,total:g.total,counts:c});
+ }
+ if(groups.reduce((sum,g)=>sum+g.total,0)!==audit.total)return null;
+ return {asOf:audit.as_of,source:safeText(audit.source),total:audit.total,counts,groups};
+}
+function liveWork(work){
+ if(work?.shared_branch!==SHARED)return null;
+ const rel=work.verified_release||{},candidate=work.native_v5_canonical_checkpoint||{};const x=work.active_checkpoint||(iso(rel.verified_at_utc)&&(!iso(candidate.verified_at)||Date.parse(rel.verified_at_utc)>=Date.parse(candidate.verified_at))?{commit:rel.sha,branch:SHARED,run:rel.full,recorded_at:rel.verified_at_utc,status:work.status}:candidate);
+ return {recordDay:day(work.last_verified),scope:safeText(work.active_scope),status:safeText(work.status),checkpoint:sha(x.commit),branch:branch(x.branch),run:runId(x.run),recordedAt:iso(x.verified_at||x.recorded_at),recordedStatus:safeText(x.status),agentRuntime:'unknown'};
+}
 function documentedTest({passed,failed,run,expectedCommit},actual){
  const p=num(passed),f=num(failed),count=p!==null&&f!==null?p+f:null;
  // Stored counts describe the recorded test, not the current rerun. On mismatch do not equate the evidence.
@@ -104,7 +121,7 @@ async function collect(fetcher,now){
   retestFailed:num(ret.failed),resolution:ret.failed===0&&runs[ret.run]?.conclusion==='success'?'retest-passed':'not-verified'
  }:null,openCount:null};
  const tests={
-  publishedRegression:documentedTest({passed:release.regression_passed,failed:release.regression_failed,run:release.full,expectedCommit:release.sha},runs[release.full]),
+  publishedRegression:documentedTest({passed:release.regression_passed??release.browser_passed,failed:release.regression_failed??release.browser_failed,run:release.full,expectedCommit:release.sha},runs[release.full]),
   postgresWebkit:documentedTest({passed:release.webkit_pg_passed,failed:release.webkit_pg_failed,run:release.webkit_pg,expectedCommit:release.sha},runs[release.webkit_pg]),
   publishedNotification:documentedTest({passed:release.notification_passed,failed:release.notification_failed,run:release.notification,expectedCommit:release.sha},runs[release.notification]),
   stagingRehearsal:runs[release.rehearsal]||null,
@@ -116,7 +133,7 @@ async function collect(fetcher,now){
   previousRegression:documentedTest({passed:ret.passed,failed:ret.failed,run:ret.run,expectedCommit:ret.commit},runs[ret.run])
  };
  return {source:{repository:REPO,branch:SHARED,head,recordDay:day(work.last_verified),progressDay:day(progress.as_of),githubCheckedAt:new Date(now).toISOString(),warnings},scopes:details,overlap,overlapBranch,
-  counters,historicalGeneralPct:historical,programmingCompletionPct:null,tests,errors,handovers:history,handoverLog,
+  counters,audit:normalizeAudit(progress.audit_snapshot),historicalGeneralPct:historical,programmingCompletionPct:null,tests,errors,handovers:history,handoverLog,
   documentedRelease:{sha:currentSha,at:iso(current?.closed_at_utc)||iso(release.verified_at_utc),scope:'synthetic staging only'},
   links:{repository:fixedUrl(''),master:fixedUrl('blob/'+head+'/docs/project/PROJECT_MASTER.md'),workStatus:fixedUrl('blob/'+head+'/docs/project/WORK_STATUS.json'),progress:fixedUrl('blob/'+head+'/docs/project/PROGRESS.json'),tests:fixedUrl('blob/'+head+'/docs/project/TEST_RESULTS.md'),handover:fixedUrl('blob/'+head+'/docs/project/HANDOVER.md')}};
 }
@@ -128,9 +145,9 @@ function riyadhDayStart(now){
 }
 async function collectLiveProgress(fetcher,now){
  const minute=Math.floor(now/PROGRESS_MS); // cache-busting 10-second window, not a REST request
- const progress=await jsonFrom(fetcher,RAW+'/'+SHARED+'/docs/project/PROGRESS.json?minute='+minute);
+ const [progress,work]=await Promise.all([jsonFrom(fetcher,RAW+'/'+SHARED+'/docs/project/PROGRESS.json?minute='+minute),jsonFrom(fetcher,RAW+'/'+SHARED+'/docs/project/WORK_STATUS.json?minute='+minute).catch(()=>null)]);
  if(!progress?.counters||typeof progress.counters!=='object')throw Error('Invalid progress');
- return {checkedAt:new Date(now).toISOString(),recordDay:day(progress.as_of),counters:normalizeCounters(progress),historicalGeneralPct:typeof progress.historical_general_pct==='number'&&progress.historical_general_pct>=0&&progress.historical_general_pct<=100?progress.historical_general_pct:null};
+ return {checkedAt:new Date(now).toISOString(),recordDay:day(progress.as_of),counters:normalizeCounters(progress),audit:normalizeAudit(progress.audit_snapshot),work:liveWork(work),historicalGeneralPct:typeof progress.historical_general_pct==='number'&&progress.historical_general_pct>=0&&progress.historical_general_pct<=100?progress.historical_general_pct:null};
 }
 async function collectActivity(fetcher,now){
  const start=riyadhDayStart(now);
@@ -138,14 +155,16 @@ async function collectActivity(fetcher,now){
  if(!Array.isArray(data?.workflow_runs)||!Number.isSafeInteger(data.total_count)||data.total_count<0)throw Error('Invalid activity');
  const rows=data.workflow_runs.slice(0,30).filter(r=>runId(r?.id)&&iso(r.created_at)&&Date.parse(r.created_at)>=Date.parse(start)&&Date.parse(r.created_at)<=now+60000);
  const distinct=[...new Map(rows.map(r=>[r.id,r])).values()];
- const counts={success:0,failure:0,active:0,other:0};
+ const counts={success:0,failure:0,active:0,other:0},workflows=new Map();
  for(const r of distinct){
-  if(['queued','in_progress','waiting','requested','pending'].includes(r.status))counts.active++;
-  else if(r.status==='completed'&&r.conclusion==='success')counts.success++;
-  else if(r.status==='completed'&&['failure','timed_out','startup_failure'].includes(r.conclusion))counts.failure++;
-  else counts.other++;
+  const state=['queued','in_progress','waiting','requested','pending'].includes(r.status)?'active':r.status==='completed'&&r.conclusion==='success'?'success':r.status==='completed'&&['failure','timed_out','startup_failure'].includes(r.conclusion)?'failure':'other';
+  counts[state]++;const key=num(r.workflow_id)??safeText(r.name)??'unknown';
+  if(!workflows.has(key))workflows.set(key,{key:String(key),name:safeText(r.name)||'اختبار غير مسمى',total:0,counts:{success:0,failure:0,active:0,other:0},latest:null});
+  const g=workflows.get(key);g.total++;g.counts[state]++;const at=iso(r.updated_at)||iso(r.created_at);
+  if(!g.latest||Date.parse(at)>Date.parse(g.latest.at))g.latest={id:r.id,at,commit:sha(r.head_sha),state,url:fixedUrl('actions/runs/'+r.id)};
  }
- return {checkedAt:new Date(now).toISOString(),dayStart:start,total:data.total_count,sampleSize:distinct.length,distinctCommits:new Set(distinct.map(r=>sha(r.head_sha)).filter(Boolean)).size,counts};
+
+ return {checkedAt:new Date(now).toISOString(),dayStart:start,total:data.total_count,sampleSize:distinct.length,distinctCommits:new Set(distinct.map(r=>sha(r.head_sha)).filter(Boolean)).size,counts,workflows:[...workflows.values()]};
 }
 function liveCache(read,interval,clock){
  let value=null,attempt=null,pending=null,failed=false;
@@ -215,5 +234,6 @@ function open({pool,env={},readiness,fetcher=globalThis.fetch,clock=Date.now}){
  }
  return {configured,allowed,data,summary,needsActivation,activate};
 }
-module.exports={open,collect,normalizeCounters,collectLiveProgress,collectActivity};
+module.exports={open,collect,normalizeCounters,normalizeAudit,liveWork,collectLiveProgress,collectActivity};
+
 

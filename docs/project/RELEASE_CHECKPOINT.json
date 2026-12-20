@@ -1,34 +1,32 @@
 {
   "intent": "native-v5-canonical-absence-exact-shared-ci",
-  "candidate_application_sha": "401d62f0840f86300e942e7c6f39c24bd9a66307",
+  "candidate_application_sha": "aa79849539026b4e0330ab6ed36ff87029aec18c",
   "previously_verified_staging_sha": "ab540a5c3806235038ed99229744fed8ddd394c2",
   "application_flow_evidence": [
-    50531706228,
-    50531706212,
-    50531706327,
-    50531706447,
-    50531706205,
-    50531706325,
-    50531706289,
-    50531706448,
-    50531706231,
-    50531706291,
-    50531706352
+    50556678627,
+    50556678630,
+    50556678631,
+    50556678632,
+    50556678601,
+    50556678593,
+    50556678629
   ],
   "observed_failed_deployment": 50483441372,
-  "scope": "Native original V5 owner-only synthetic HTTPS interface, centralized PostgreSQL snapshot sync at 10 seconds once baseline confirmed, conflict/draft guard, real owner counters, password self-change, central notification refresh; no real-school acceptance, no official release",
+  "scope": "Synthetic Mrfqy native V5 owner-only canonical absence sync and permission-scoped expandable counters; no account migration, real school data, physical-device acceptance or official release.",
   "shared_ref_lease": {
     "owner": "ChatGPT",
     "purpose": "Native V5 canonical absence integrated synthetic release",
-    "status": "active",
+    "status": "closed",
     "started_at_utc": "2026-12-19T20:34:32.750Z",
     "expires_at_utc": "2026-12-19T21:04:32.751Z",
-    "instruction": "No unrelated shared edits or deployment until exact full/rehearsal and affected suites pass; close or recover only."
+    "instruction": "No unrelated shared edits or deployment until exact full/rehearsal and affected suites pass; close or recover only.",
+    "closed_at_utc": "2026-12-20T00:07:18Z",
+    "closure": "Reserved candidate verified, expired prior lease, staged and independently verified by Dot."
   },
-  "note": "Actual staging additive migration, backup restoration, database restart persistence, denied anonymous native and owner paths, public certificate and HTTPS externally verified. All 11 exact workflows succeed, 54/54 full browser regression. Acceptance counters unchanged.",
-  "exact_live_release": "84bf81b69a0daf3aa167eb25ada9860e6701a3c4",
-  "deployment_run": 50532283091,
-  "external_verification_run": 50532469068,
+  "note": "Controlled staging update verified backup restoration, persistence after restart, anonymous denial and exact edition shown; independent public HTTPS confirmed the same commit.",
+  "exact_live_release": "aa79849539026b4e0330ab6ed36ff87029aec18c",
+  "deployment_run": 50557264471,
+  "external_verification_run": 50557447252,
   "candidate_scope": "guarded original V5 native absence to canonical centralized staff ledger and existing accountability/waiting engine",
   "candidate_test_note": "Updated expanded browser fixture to enforce the new authenticated roster shape and intended-manager marker; runtime unchanged.",
   "closed_at_utc": "2026-12-19T19:54:43Z",
@@ -94,13 +92,12 @@
     "status": "verified-live-synthetic"
   },
   "previous_shared_ref_lease": {
-    "owner": "Dot",
-    "purpose": "School day synthetic release: V5 Hijri calendar in central staff ledger and timetable conflict scope",
-    "status": "closed",
-    "started_at_utc": "2026-12-19T19:04:00Z",
-    "expires_at_utc": "2026-12-19T19:45:00Z",
-    "instruction": "Keep unrelated work on independent refs until verification, explicit rollback or expiry. Use existing exact release gates only.",
-    "closed_at_utc": "2026-12-19T19:11:49Z"
+    "owner": "ChatGPT",
+    "purpose": "Native V5 canonical absence integrated synthetic release",
+    "status": "active",
+    "started_at_utc": "2026-12-19T20:34:32.750Z",
+    "expires_at_utc": "2026-12-19T21:04:32.751Z",
+    "instruction": "No unrelated shared edits or deployment until exact full/rehearsal and affected suites pass; close or recover only."
   },
   "next_candidate": {
     "status": "verified live on synthetic Mrfqy only",
@@ -123,25 +120,21 @@
     "external": 50528111639
   },
   "native_v5_live": {
-    "sha": "84bf81b69a0daf3aa167eb25ada9860e6701a3c4",
-    "scope": "Native original V5 owner-only synthetic HTTPS interface, centralized PostgreSQL snapshot sync at 10 seconds once baseline confirmed, conflict/draft guard, real owner counters, password self-change, central notification refresh; no real-school acceptance, no official release",
+    "sha": "aa79849539026b4e0330ab6ed36ff87029aec18c",
+    "scope": "Synthetic Mrfqy native V5 owner-only canonical absence sync and permission-scoped expandable counters; no account migration, real school data, physical-device acceptance or official release.",
     "runs": {
-      "full": 50531706228,
-      "rehearsal": 50531706212,
-      "native": 50531706327,
-      "owner": 50531706447,
-      "permission": 50531706205,
-      "calendar": 50531706325,
-      "expanded": 50531706289,
-      "absence": 50531706448,
-      "account": 50531706231,
-      "notification": 50531706291,
-      "hodoor": 50531706352
+      "full": 50556678627,
+      "rehearsal": 50556678630,
+      "owner": 50556678631,
+      "permission": 50556678632,
+      "two_device": 50556678601,
+      "native": 50556678593,
+      "expanded": 50556678629
     },
-    "deployment": 50532283091,
-    "external": 50532469068,
-    "verified_at_utc": "2026-12-19T19:54:43Z",
-    "next": "Prioritize Dot native absence handoff 1b4672eba657fec9765dea684534bf080633c63a with conflict guards; then individual V5 form/record central parity, signature/archiving links, evidence-backed upload task ledger, remaining Excel P0/P1 requirements; physical iPhone/iPad acceptance pending. Keep stable V5 main untouched."
+    "deployment": 50557264471,
+    "external": 50557447252,
+    "verified_at_utc": "2026-12-20T00:07:18Z",
+    "next": "Leave account recovery and username changes local-only pending guarded additive migration, rate-limit and synthetic hosted tests. Physical iPad/iPhone acceptance and master workbook drill-down pending."
   },
   "native_v5_canonical_candidate": {
     "commit": "401d62f0840f86300e942e7c6f39c24bd9a66307",
@@ -149,5 +142,6 @@
     "pass": 2,
     "fail": 0,
     "status": "candidate verified"
-  }
+  },
+  "previous_verified_staging_sha": "84bf81b69a0daf3aa167eb25ada9860e6701a3c4"
 }

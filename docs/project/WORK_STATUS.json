@@ -16,8 +16,7 @@
     "remaining principal 19",
     "new request acceptance 12",
     "official approval",
-    "hosted account recovery and login-name migration",
-    "workbook nested counters"
+    "hosted account recovery and login-name migration"
   ],
   "rules": "No overwrite; isolated branches; real test evidence; no confidential data; no background execution implied.",
   "parallel_chatgpt_checkpoint": {
@@ -66,7 +65,7 @@
     "verified_at_utc": "2026-12-20T00:07:18Z",
     "scope": "Published synthetic V5 canonical absence synchronization and expandable owner counters; authorization and no-overwrite boundaries unchanged."
   },
-  "private_workbook_version": 13,
+  "private_workbook_version": 14,
   "owner_dashboard_checkpoint": {
     "owner": "ChatGPT",
     "branch": "hani-v6-owner-permissions-integrated-20261219",
@@ -370,5 +369,6 @@
     "commit": "6608b3c87fa6f657840c947b28f21318c4d94cce",
     "rehearsal": 50557554383,
     "result": "Failed later disposable owner-dashboard HTTPS assertions; exact deployed application rehearsal and independent live verification passed before this documentation-only commit."
-  }
+  },
+  "private_workbook_counter_note": "Added collapsible evidence tab and verified all 82 original sheets retain their cell values. Spreadsheet snapshot only; no acceptance count changed."
 }

@@ -1,0 +1,206 @@
+{
+  "as_of": "2026-12-20",
+  "source": "Private workbook v14: سجل تدقيق 347 and خطة إغلاق النواقص; attached alpha.5 cross-checked; historical audit not current closure claim",
+  "release": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+  "total": 347,
+  "counts": {
+    "partial": 209,
+    "review": 80,
+    "missing": 42,
+    "automated_scope_only": 13,
+    "deferred": 3
+  },
+  "groups": [
+    {
+      "id": "إغلاق-01",
+      "priority": "P0",
+      "label": "الحساب والواجهة والتواريخ",
+      "total": 23,
+      "partial": 20,
+      "review": 0,
+      "missing": 1,
+      "automated": 2,
+      "deferred": 0
+    },
+    {
+      "id": "إغلاق-02",
+      "priority": "P0",
+      "label": "المستندات والتوقيع والاعتماد",
+      "total": 44,
+      "partial": 24,
+      "review": 0,
+      "missing": 12,
+      "automated": 8,
+      "deferred": 0
+    },
+    {
+      "id": "إغلاق-03",
+      "priority": "P0",
+      "label": "بيانات المدرسة والجدول والربط",
+      "total": 10,
+      "partial": 9,
+      "review": 0,
+      "missing": 1,
+      "automated": 0,
+      "deferred": 0
+    },
+    {
+      "id": "إغلاق-04",
+      "priority": "P0",
+      "label": "السجلات اليومية ومتابعة الطلاب",
+      "total": 34,
+      "partial": 19,
+      "review": 12,
+      "missing": 1,
+      "automated": 2,
+      "deferred": 0
+    },
+    {
+      "id": "إغلاق-05",
+      "priority": "P0",
+      "label": "البوابات والمزامنة والإشعارات",
+      "total": 30,
+      "partial": 23,
+      "review": 2,
+      "missing": 4,
+      "automated": 1,
+      "deferred": 0
+    },
+    {
+      "id": "إغلاق-06",
+      "priority": "P1",
+      "label": "مكتبي اليومي والمهام والخطط",
+      "total": 46,
+      "partial": 27,
+      "review": 13,
+      "missing": 6,
+      "automated": 0,
+      "deferred": 0
+    },
+    {
+      "id": "إغلاق-07",
+      "priority": "P1",
+      "label": "الاجتماعات واللجان والأوصاف والتكاليف",
+      "total": 51,
+      "partial": 24,
+      "review": 24,
+      "missing": 3,
+      "automated": 0,
+      "deferred": 0
+    },
+    {
+      "id": "إغلاق-08",
+      "priority": "P1",
+      "label": "التحصيل ونافس والكنترول والشهادات",
+      "total": 52,
+      "partial": 50,
+      "review": 0,
+      "missing": 2,
+      "automated": 0,
+      "deferred": 0
+    },
+    {
+      "id": "إغلاق-09",
+      "priority": "P1",
+      "label": "الوحدات المتبقية",
+      "total": 35,
+      "partial": 6,
+      "review": 28,
+      "missing": 1,
+      "automated": 0,
+      "deferred": 0
+    },
+    {
+      "id": "إغلاق-10",
+      "priority": "P0",
+      "label": "التخزين والأرشفة وiCloud",
+      "total": 11,
+      "partial": 4,
+      "review": 0,
+      "missing": 7,
+      "automated": 0,
+      "deferred": 0
+    },
+    {
+      "id": "إغلاق-11",
+      "priority": "P0",
+      "label": "الأمان والأداء والقبول",
+      "total": 8,
+      "partial": 3,
+      "review": 1,
+      "missing": 4,
+      "automated": 0,
+      "deferred": 0
+    },
+    {
+      "id": "إغلاق-12",
+      "priority": "deferred",
+      "label": "صانع السجلات العام",
+      "total": 3,
+      "partial": 0,
+      "review": 0,
+      "missing": 0,
+      "automated": 0,
+      "deferred": 3
+    }
+  ],
+  "milestones": [
+    {
+      "order": 1,
+      "scope": [
+        "إغلاق-03",
+        "إغلاق-02",
+        "إغلاق-06",
+        "إغلاق-07"
+      ],
+      "purpose": "Meeting-first V5 integration: validate roster and roles, exact identity export, explicit attendance, real central signature and four cycles; first fulfill blocked dependencies without rewriting proven engines",
+      "acceptance": "16 template cases, actual populated PDF per case, selected teacher/role IDs, no assumed attendance, separate teacher signature, central sync and decision tracking",
+      "owner": "next exclusive development lease"
+    },
+    {
+      "order": 2,
+      "scope": [
+        "إغلاق-01",
+        "إغلاق-04",
+        "إغلاق-05"
+      ],
+      "purpose": "Complete missing daily and account/portal workflows and affected parity; retain successful account recovery and absence engines",
+      "acceptance": "Exact per-item tests and real synthetic two-session server proof"
+    },
+    {
+      "order": 3,
+      "scope": [
+        "إغلاق-10",
+        "إغلاق-02"
+      ],
+      "purpose": "Durable record-specific task upload evidence, archive, attachment and authorized backup/integration",
+      "acceptance": "Task ID to verified central record evidence without sensitive details in GitHub; durable restore and signed PDF revision"
+    },
+    {
+      "order": 4,
+      "scope": [
+        "إغلاق-08",
+        "إغلاق-09"
+      ],
+      "purpose": "Remaining results, NAFS, reports and school modules",
+      "acceptance": "Workbook item-level comparison, source-complete tests and reviewed reports"
+    },
+    {
+      "order": 5,
+      "scope": [
+        "إغلاق-11"
+      ],
+      "purpose": "Final synthetic full acceptance and real iPhone/iPad review with owner; formal release only by owner",
+      "acceptance": "No open required failure, all device journeys evidenced; authority for real data and official launch"
+    },
+    {
+      "order": 6,
+      "scope": [
+        "إغلاق-12"
+      ],
+      "purpose": "Previously deferred general builder only after school acceptance",
+      "acceptance": "Separate future scope"
+    }
+  ],
+  "notes": "Milestone order, not promised clock dates. Scope counts overlap distinct acceptance trackers; do not add to principal 25 or change historical 84.1%. If a source or real device is unavailable, retain unknown and document blocker."
+}

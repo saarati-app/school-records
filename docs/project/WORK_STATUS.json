@@ -1,16 +1,16 @@
 {
   "last_verified": "2026-12-20",
   "owner": "Muhammad and main ChatGPT conversation (primary development); Dot independent read-only monitoring",
-  "status": "Published and externally verified synthetic hosted V5 account recovery and username self-service",
+  "status": "Published task evidence dashboard, source audit meetings and remaining schedule recorded; ready for handover",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "2605cbed0dde3fca109b59de0986277c0f75b2b7",
-  "staging_deployed_sha": "2605cbed0dde3fca109b59de0986277c0f75b2b7",
-  "infra_ref": "9aafba7c9d334bf70df3274fb142f9c3b82186ea",
-  "deployment_run": 50582298680,
-  "external_acceptance_run": 50582503049,
+  "verified_code_base": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+  "staging_deployed_sha": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+  "infra_ref": "e23d9e73e6310c803180b0d4a3fa57c9bd9bccc3",
+  "deployment_run": 50583626648,
+  "external_acceptance_run": 50583819991,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Retest task evidence with distinct historical Dot scope and existing 28-table application update rehearsal",
-  "next": "Continue V5 canonical forms, signature/archive links and evidence-linked task upload ledger; physical iPad/iPhone acceptance and remaining workbook requirements still pending. Owner must enroll backup recovery codes while signed in. No real school data or official launch yet.",
+  "active_scope": "Verified release; next priority V5 meetings and identity-linked roster/central signatures; no active development lease",
+  "next": "Read MEETINGS_V5_AUDIT.md and REMAINING_SCHEDULE.json; finish meeting form and identity export, central roster mapping and signatures, then linked school-record upload evidence; schedule in milestone order; do not use real data in synthetic staging or infer attendance. Dot may take the next exclusive write lease when assigned; no concurrent deployment.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -49,34 +49,33 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "02acc9078093eb4fbc26ff1f432b011538dc3e48",
+  "previous_staging_deployed_sha": "2605cbed0dde3fca109b59de0986277c0f75b2b7",
   "verified_release": {
-    "sha": "2605cbed0dde3fca109b59de0986277c0f75b2b7",
-    "full": 50581907479,
-    "rehearsal": 50581907493,
-    "native": 50581907532,
-    "owner": 50581907507,
-    "permission": 50581907487,
-    "two_device": 50581907480,
-    "counters": 50581907502,
-    "account": 50581907588,
-    "account_privacy": 50581907569,
-    "calendar": 50581907537,
-    "expanded": 50581907497,
-    "notification": 50581907533,
-    "hodoor": 50581907490,
+    "sha": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+    "full": 50583188447,
+    "rehearsal": 50583188369,
+    "native": 50583188426,
+    "owner": 50583188378,
+    "permission": 50583188414,
+    "two_device": 50583188434,
+    "counters": 50583188407,
+    "account": 50583188406,
+    "task": 50583188401,
+    "expanded": 50583188412,
     "regression_passed": 54,
     "regression_failed": 0,
     "browser_passed": 54,
     "browser_failed": 0,
-    "workflow_groups_passed": 13,
+    "workflow_groups_passed": 10,
     "workflow_groups_failed": 0,
     "account_tests_passed": 6,
     "account_tests_failed": 0,
-    "deployment": 50582298680,
-    "external": 50582503049,
-    "verified_at_utc": "2026-12-20T04:47:30Z",
-    "scope": "Synthetic hosted V5 account recovery and username self-service, exact additive 26-to-28 PostgreSQL migration, verified owner grant survives rename and recovery; original V5, counters, records, credentials and role IDs preserved. No real-device or official school acceptance."
+    "task_evidence_tests_passed": 13,
+    "task_evidence_tests_failed": 0,
+    "deployment": 50583626648,
+    "external": 50583819991,
+    "verified_at_utc": "2026-12-20T05:03:19Z",
+    "scope": "Synthetic V5 owner task-by-task evidence dashboard with distinct GitHub, CI, current Mrfqy release and school-record upload stages; explicit unknown for unlinked records, correct ChatGPT primary and Dot monitoring evidence. No repeat migration, no real school data or physical acceptance."
   },
   "private_workbook_version": 14,
   "owner_dashboard_checkpoint": {
@@ -249,6 +248,14 @@
       "at": "2026-12-20T04:47:30Z",
       "branch": "hani-v5-6-development",
       "scope": "Synthetic hosted V5 account recovery and username self-service, exact additive 26-to-28 PostgreSQL migration, verified owner grant survives rename and recovery; original V5, counters, records, credentials and role IDs preserved. No real-device or official school acceptance."
+    },
+    {
+      "agent": "ChatGPT",
+      "kind": "staging-deployed",
+      "commit": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+      "at": "2026-12-20T05:03:19Z",
+      "branch": "hani-v5-6-development",
+      "scope": "Synthetic V5 owner task-by-task evidence dashboard with distinct GitHub, CI, current Mrfqy release and school-record upload stages; explicit unknown for unlinked records, correct ChatGPT primary and Dot monitoring evidence. No repeat migration, no real school data or physical acceptance."
     }
   ],
   "owner_compact_checkpoint": {
@@ -263,25 +270,32 @@
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   },
   "previous_verified_release": {
-    "sha": "02acc9078093eb4fbc26ff1f432b011538dc3e48",
-    "full": 50568975502,
-    "rehearsal": 50568975484,
-    "native": 50568975481,
-    "owner": 50568975489,
-    "permission": 50568975483,
-    "two_device": 50568975566,
-    "counters": 50568975496,
+    "sha": "2605cbed0dde3fca109b59de0986277c0f75b2b7",
+    "full": 50581907479,
+    "rehearsal": 50581907493,
+    "native": 50581907532,
+    "owner": 50581907507,
+    "permission": 50581907487,
+    "two_device": 50581907480,
+    "counters": 50581907502,
+    "account": 50581907588,
+    "account_privacy": 50581907569,
+    "calendar": 50581907537,
+    "expanded": 50581907497,
+    "notification": 50581907533,
+    "hodoor": 50581907490,
     "regression_passed": 54,
     "regression_failed": 0,
     "browser_passed": 54,
     "browser_failed": 0,
-    "webkit_pg": 50568975481,
-    "webkit_pg_passed": 2,
-    "webkit_pg_failed": 0,
-    "deployment": 50569422794,
-    "external": 50569576850,
-    "verified_at_utc": "2026-12-20T02:18:33Z",
-    "scope": "Synthetic V5 original owner-only hosted release: nested expandable counters, twelve Excel audit pathways, actual GitHub workflow groups, real ten-second owner evidence refresh, protected V5 toolbar; preserve central absence and PostgreSQL sync. No real student data or physical-device acceptance."
+    "workflow_groups_passed": 13,
+    "workflow_groups_failed": 0,
+    "account_tests_passed": 6,
+    "account_tests_failed": 0,
+    "deployment": 50582298680,
+    "external": 50582503049,
+    "verified_at_utc": "2026-12-20T04:47:30Z",
+    "scope": "Synthetic hosted V5 account recovery and username self-service, exact additive 26-to-28 PostgreSQL migration, verified owner grant survives rename and recovery; original V5, counters, records, credentials and role IDs preserved. No real-device or official school acceptance."
   },
   "chatgpt_v5_continuity": {
     "owner": "ChatGPT",
@@ -307,7 +321,7 @@
   "primary_development_handoff": {
     "mode": "ChatGPT-primary; Dot-monitor-only",
     "no_dot_shared_writes_or_deploys": true,
-    "verified_base": "2605cbed0dde3fca109b59de0986277c0f75b2b7",
+    "verified_base": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
     "stable_v5": "d8d753e5c9a615ebdd1df3edfd8f903d2343b305",
     "staging_url": "https://91.226.221.62/",
     "local_v5_parity": {
@@ -404,18 +418,18 @@
   },
   "private_workbook_counter_note": "Added collapsible evidence tab and verified all 82 original sheets retain their cell values. Spreadsheet snapshot only; no acceptance count changed.",
   "handoff": {
-    "at_utc": "2026-12-20T02:10:07Z",
-    "primary": "Muhammad/ChatGPT",
-    "dot": "Independent read-only monitoring; no open development lease",
+    "at_utc": "2026-12-20T05:03:19Z",
+    "primary": "Muhammad/ChatGPT; safe checkpoint ready for Dot if assigned",
+    "dot": "Independent monitor until exclusive next task lease; no open development lease",
     "handover_sha": "88467a02cfa9d9794339e2ce29f96098726522e2"
   },
   "active_checkpoint": {
     "owner": "ChatGPT",
     "branch": "hani-v5-6-development",
-    "commit": "2605cbed0dde3fca109b59de0986277c0f75b2b7",
-    "run": 50581907479,
-    "recorded_at": "2026-12-20T04:47:30Z",
-    "status": "Published; 54/54 regression, 13/13 exact workflows, account 6/6, external HTTPS verified"
+    "commit": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+    "run": 50583188447,
+    "recorded_at": "2026-12-20T05:03:19Z",
+    "status": "Published 54/54; 10/10 exact groups; task 13/13, public HTTPS verified"
   },
   "counter_evidence_checkpoint": {
     "owner": "ChatGPT",
@@ -517,13 +531,222 @@
         "label": "عداد مراحل رفع المهام",
         "agent": "ChatGPT",
         "kind": "feature",
-        "commit": "be0fd2d3047b79dda893025a27e02815b977f758",
-        "test": 50582775327
+        "commit": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "test": 50583188401,
+        "release": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "deployment": 50583626648,
+        "external": 50583819991
       },
       {
         "id": "school-record-upload",
         "label": "ربط رفع السجلات المدرسية بمهمة محددة",
         "agent": "ChatGPT",
+        "kind": "school-record"
+      },
+      {
+        "id": "meeting-12",
+        "label": "اجتماع استراتيجيات التعليم والتعلم — قالب الهوية فقط",
+        "agent": "shared",
+        "kind": "school-record",
+        "commit": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "test": 50583188447,
+        "release": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "deployment": 50583626648,
+        "external": 50583819991
+      },
+      {
+        "id": "meeting-13",
+        "label": "اجتماع الاختبارات النهائية — قالب الهوية فقط",
+        "agent": "shared",
+        "kind": "school-record",
+        "commit": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "test": 50583188447,
+        "release": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "deployment": 50583626648,
+        "external": 50583819991
+      },
+      {
+        "id": "meeting-14",
+        "label": "اجتماع التعريف بالأوصاف الوظيفية — قالب الهوية فقط",
+        "agent": "shared",
+        "kind": "school-record",
+        "commit": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "test": 50583188447,
+        "release": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "deployment": 50583626648,
+        "external": 50583819991
+      },
+      {
+        "id": "meeting-15",
+        "label": "اجتماع التهيئة وبداية الفصل الدراسي — قالب الهوية فقط",
+        "agent": "shared",
+        "kind": "school-record",
+        "commit": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "test": 50583188447,
+        "release": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "deployment": 50583626648,
+        "external": 50583819991
+      },
+      {
+        "id": "meeting-16",
+        "label": "اجتماع اللجنة الإدارية — قالب الهوية فقط",
+        "agent": "shared",
+        "kind": "school-record",
+        "commit": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "test": 50583188447,
+        "release": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "deployment": 50583626648,
+        "external": 50583819991
+      },
+      {
+        "id": "meeting-17",
+        "label": "اجتماع بداية العام واستقبال طلاب الصف الأول — قالب الهوية فقط",
+        "agent": "shared",
+        "kind": "school-record",
+        "commit": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "test": 50583188447,
+        "release": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "deployment": 50583626648,
+        "external": 50583819991
+      },
+      {
+        "id": "meeting-18",
+        "label": "اجتماع تشكيل اللجان المدرسية — قالب الهوية فقط",
+        "agent": "shared",
+        "kind": "school-record",
+        "commit": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "test": 50583188447,
+        "release": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "deployment": 50583626648,
+        "external": 50583819991
+      },
+      {
+        "id": "meeting-19",
+        "label": "اجتماع تشكيل فرق العمل — قالب الهوية فقط",
+        "agent": "shared",
+        "kind": "school-record",
+        "commit": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "test": 50583188447,
+        "release": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "deployment": 50583626648,
+        "external": 50583819991
+      },
+      {
+        "id": "meeting-20",
+        "label": "اجتماع توزيع المهام الإدارية — قالب الهوية فقط",
+        "agent": "shared",
+        "kind": "school-record",
+        "commit": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "test": 50583188447,
+        "release": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "deployment": 50583626648,
+        "external": 50583819991
+      },
+      {
+        "id": "meeting-21",
+        "label": "اجتماع فريق الأمن والسلامة والمرافق — قالب الهوية فقط",
+        "agent": "shared",
+        "kind": "school-record",
+        "commit": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "test": 50583188447,
+        "release": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "deployment": 50583626648,
+        "external": 50583819991
+      },
+      {
+        "id": "meeting-22",
+        "label": "اجتماع فريق الصندوق المدرسي — قالب الهوية فقط",
+        "agent": "shared",
+        "kind": "school-record",
+        "commit": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "test": 50583188447,
+        "release": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "deployment": 50583626648,
+        "external": 50583819991
+      },
+      {
+        "id": "meeting-23",
+        "label": "اجتماع فريق عمل الطلاب ذوي الإعاقة — قالب الهوية فقط",
+        "agent": "shared",
+        "kind": "school-record",
+        "commit": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "test": 50583188447,
+        "release": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "deployment": 50583626648,
+        "external": 50583819991
+      },
+      {
+        "id": "meeting-24",
+        "label": "اجتماع لجنة التحصيل الدراسي — قالب الهوية فقط",
+        "agent": "shared",
+        "kind": "school-record",
+        "commit": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "test": 50583188447,
+        "release": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "deployment": 50583626648,
+        "external": 50583819991
+      },
+      {
+        "id": "meeting-25",
+        "label": "اجتماع لجنة التميز — قالب الهوية فقط",
+        "agent": "shared",
+        "kind": "school-record",
+        "commit": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "test": 50583188447,
+        "release": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "deployment": 50583626648,
+        "external": 50583819991
+      },
+      {
+        "id": "meeting-26",
+        "label": "اجتماع لجنة التوجيه الطلابي — قالب الهوية فقط",
+        "agent": "shared",
+        "kind": "school-record",
+        "commit": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "test": 50583188447,
+        "release": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "deployment": 50583626648,
+        "external": 50583819991
+      },
+      {
+        "id": "meeting-27",
+        "label": "اجتماع متابعة الأداء والأعمال التحريرية — قالب الهوية فقط",
+        "agent": "shared",
+        "kind": "school-record",
+        "commit": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "test": 50583188447,
+        "release": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+        "deployment": 50583626648,
+        "external": 50583819991
+      },
+      {
+        "id": "meeting-roster",
+        "label": "ربط مسميات المعلمين الفعلية بالمحاضر",
+        "agent": "unassigned",
+        "kind": "school-record"
+      },
+      {
+        "id": "meeting-pdf",
+        "label": "تعبئة محضر معتمد تلقائيًا بقالب الهوية",
+        "agent": "unassigned",
+        "kind": "school-record"
+      },
+      {
+        "id": "meeting-signatures",
+        "label": "إرسال توقيعات الاجتماع واستلامها في مرفقي",
+        "agent": "unassigned",
+        "kind": "school-record"
+      },
+      {
+        "id": "meeting-cycles",
+        "label": "الدورات الأربع والتذكيرات والقرارات",
+        "agent": "unassigned",
+        "kind": "school-record"
+      },
+      {
+        "id": "committee-packets",
+        "label": "حزم اللجان والتكاليف والأوصاف والأرشفة",
+        "agent": "unassigned",
         "kind": "school-record"
       }
     ]
@@ -535,11 +758,56 @@
     "run": 50582775327,
     "passed": 12,
     "failed": 0,
-    "status": "Correction prepared; retest required",
+    "status": "Published and independently verified",
     "next": "Publish exact tested bundle; actual per-school-record task linking not yet implemented",
     "integrated_failure": {
       "run": 50582936576,
       "reason": "Live source expected both agents; primary changed to ChatGPT and historical Dot scope was omitted. Correction restores Dot historical monitoring scope without inferring runtime."
-    }
+    },
+    "corrected_commit": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+    "exact_runs": {
+      "full": 50583188447,
+      "rehearsal": 50583188369,
+      "native": 50583188426,
+      "owner": 50583188378,
+      "permission": 50583188414,
+      "two_device": 50583188434,
+      "counters": 50583188407,
+      "account": 50583188406,
+      "task": 50583188401,
+      "expanded": 50583188412
+    },
+    "corrected_retest": 50583188378,
+    "task_tests_passed": 13,
+    "task_tests_failed": 0,
+    "deployment": 50583626648,
+    "external": 50583819991,
+    "verified_at": "2026-12-20T05:03:19Z",
+    "remaining": "Durable task-to-school-record binding not implemented; unknown explicitly shown."
+  },
+  "meetings_audit": {
+    "source": "School-Records-Master-2026-12-19-Verified.xlsx v14; original attached alpha.5 retained",
+    "release": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+    "identity_templates_in_catalog": 16,
+    "catalog_total": 38,
+    "automated_catalog_test": 50583188447,
+    "meeting_rows": [
+      35,
+      36,
+      37,
+      38,
+      39
+    ],
+    "closure_07": {
+      "total": 51,
+      "partial": 24,
+      "individual_review": 24,
+      "missing": 3
+    },
+    "meeting_full_acceptance_verified": 0,
+    "real_roster_verified": false,
+    "reason": "Published evaluation is synthetic; current actual staff roster not inspected. V5 form selects stored staff IDs and names/roles; template library explicitly manual; legacy remote signature guard prevents real send.",
+    "audit_doc": "docs/project/MEETINGS_V5_AUDIT.md",
+    "schedule": "docs/project/REMAINING_SCHEDULE.json"
   }
 }

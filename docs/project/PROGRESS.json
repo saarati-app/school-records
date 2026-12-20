@@ -228,21 +228,33 @@
     ]
   },
   "last_verified_release": {
-    "sha": "2605cbed0dde3fca109b59de0986277c0f75b2b7",
-    "verified_at_utc": "2026-12-20T04:47:30Z",
+    "sha": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+    "verified_at_utc": "2026-12-20T05:03:19Z",
     "workflow_groups": {
-      "passed": 13,
-      "total": 13
+      "passed": 10,
+      "total": 10
     },
     "browser": {
       "passed": 54,
       "total": 54
     },
-    "account": {
-      "passed": 6,
-      "total": 6
+    "task_evidence": {
+      "passed": 13,
+      "total": 13
     },
     "deployed": true,
     "acceptance_counter_change": false
+  },
+  "meetings_audit": {
+    "source": "Excel v14; catalog verification 50583188447",
+    "identity_templates_available": 16,
+    "full_meeting_acceptance_verified": 0,
+    "actual_roster_verified": null,
+    "closure_07": {
+      "total": 51,
+      "partial": 24,
+      "review": 24,
+      "missing": 3
+    }
   }
 }

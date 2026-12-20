@@ -1,0 +1,54 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),{PDFDocument}=require('pdf-lib'),policy=require('./sequential-policy.cjs');
+const {renderHtml,vectors}=require('./accountability-pdf.cjs'),{meetingHtml}=require('./v5-meeting-pdf.cjs');
+const catalog=require('../hani-v6-catalog.json').filter(c=>/^t(1[2-9]|2[0-7])$/.test(c.id));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+function parse(body){
+ const m=String(body).match(/^([^\n]+)\nالمدرسة: ([^\n]*)\nرئيس الاجتماع: ([^\n]*)\nالتاريخ: (\d{4}-\d{2}-\d{2})\nرقم الاجتماع: ([^\n]*)\nالفصل والفترة: ([^\n]*)\nالمكان: ([^\n]*)\nالوقت: ([^\n]*)\nجدول الأعمال:\n([\s\S]*?)\nالتوصيات المقترحة:\n([\s\S]*?)\nالقرارات المعتمدة:\n([\s\S]*?)\nموعد الاجتماع القادم: ([^\n]*)\nالحاضرون:\n([\s\S]*)$/);
+ if(!m)return null;
+ const [,title,school,director,date,number,period,place,time,agenda,recommendations,decisions,next,people]=m;
+ const item=catalog.find(c=>c.title===title);if(!item)return null;
+ return {title,school,director,date,number,period,place,time,agenda,recommendations,decisions,next,people:people.split('\n').filter(Boolean),id:Number(item.id.slice(1))};
+}
+function overlayHtml(d,rects,r){
+ let annex=false;
+ const dst=[[],[]];
+ function field(name,value,page,opts={}){
+  const q=rects.get(name);if(!q)throw Error('Missing identity field '+name);
+  const {x,y,width,height}=q;let text=String(value??'');const limit=opts.long?Math.floor(width/7)*Math.max(1,Math.floor(height/16)):Math.floor(width/5.4)*Math.max(1,Math.floor(height/16));
+  if(!opts.svg&&(text.length>limit||text.split('\n').length>Math.floor(height/13))){annex=true;text='انظر النص الكامل في المرفق المعتمد';}
+  dst[page].push('<div class="field'+(opts.long?' long':'')+(opts.svg?' ink':'')+(opts.heading?' heading':'')+'" style="left:'+(x+1)+'pt;top:'+(842-y-height+1)+'pt;width:'+(width-2)+'pt;height:'+(height-2)+'pt">'+(opts.svg?value:esc(text))+'</div>');
+ }
+ for(let p=0;p<2;p++){const suffix=p+1;field('header_number_'+suffix,d.number,p);field('header_date_'+suffix,d.date,p);field('school_name_'+suffix,d.school,p)}
+ field('date',d.date,0);field('number',d.number,0);field('place',d.place+' · '+d.period+(d.time==='—'?'':' · '+d.time),0);field('person',d.director,0);
+ field('agenda_heading','محاور الاجتماع',0,{heading:true});field('recommendations_heading','توصيات مقترحة للمناقشة والاعتماد',0,{heading:true});
+ field('agenda',d.agenda,0,{long:true});field('meeting_recommendations',d.recommendations,0,{long:true});field('actual_decisions',d.decisions,0,{long:true});
+ dst[0].push('<div class="field status" style="left:150pt;top:156pt;width:295pt;height:18pt">محضر معتمد بالتوقيع التتابعي · النسخة التجريبية</div>');
+ const teachers=r.slots.filter(x=>x.role==='teacher'),manager=r.slots.find(x=>x.role==='manager');if(!manager||teachers.length!==d.people.length)throw Error('Attendance and signer mismatch');
+ if(d.people.length>6||teachers.length>6||d.next!=='—')annex=true;
+ for(let i=0;i<6;i++){
+   field('person_'+(i+1),d.people[i]||'',1);
+   if(teachers[i])field('signature_slot_'+(i+1),vectors(teachers[i]),1,{svg:true});
+   else field('signature_slot_'+(i+1),d.people[i]?'حضور دون توقيع إلكتروني':'',1);
+ }
+ field('director_signature_slot',vectors(manager),1,{svg:true});
+ // The physical school stamp is not simulated or inserted.
+ return {annex,html:'<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><style>@page{size:595pt 842pt;margin:0}html,body{margin:0;padding:0;font:11pt/1.3 "Noto Naskh Arabic","DejaVu Sans",sans-serif;color:#173d34}.sheet{position:relative;width:595pt;height:842pt;break-after:page}.sheet:last-child{break-after:auto}.field{position:absolute;background:white;box-sizing:border-box;padding:1pt 3pt;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;text-align:right;display:block}.field.heading{background:transparent;font-size:11pt}.field.long{line-height:1.35;font-size:11pt}.field.ink{padding:2pt;text-align:center}.ink svg{width:100%;height:100%;max-height:100%;direction:ltr}.status{text-align:center;color:#176b60;font-size:10pt}</style><body>'+dst.map(p=>'<div class="sheet">'+p.join('')+'</div>').join('')+'</body></html>'};
+}
+async function identityPdf(r){
+ if(!policy.verify(r)||r.slots.some(x=>!x.ink))throw Error('Approved meeting required');
+ const d=parse(r.body);if(!d||r.slots.filter(x=>x.role==='teacher').length!==d.people.length)return null;
+ const source=await PDFDocument.load(fs.readFileSync(path.join(__dirname,'..','templates4985','identity-'+d.id+'.pdf')),{updateMetadata:false});
+ if(source.getPageCount()!==2||source.getPages().some(p=>Math.abs(p.getWidth()-595)>1||Math.abs(p.getHeight()-842)>1))throw Error('Unexpected identity dimensions');
+ const form=source.getForm(),rects=new Map();
+ for(const f of form.getFields()){const widgets=f.acroField.getWidgets();if(widgets.length!==1)throw Error('Unexpected identity field widgets');rects.set(f.getName(),widgets[0].getRectangle());}
+ const rendered=overlayHtml(d,rects,r);
+ for(const f of [...form.getFields()])form.removeField(f);
+ const overlay=await PDFDocument.load(await renderHtml(rendered.html));if(overlay.getPageCount()!==2)throw Error('Identity overlay pagination error');
+ for(let i=0;i<2;i++){const p=source.getPage(i),cover=await source.embedPage(overlay.getPage(i));p.drawPage(cover,{x:0,y:0,width:p.getWidth(),height:p.getHeight()});}
+ // Preserve every approved field in a complete appendix when any cannot fit the original form.
+ if(rendered.annex){const extra=await PDFDocument.load(await renderHtml(meetingHtml(r)));for(const page of await source.copyPages(extra,extra.getPageIndices()))source.addPage(page);}
+ source.setTitle(d.title);source.setSubject('Approved identity '+d.id+' · '+r.approval.digest);source.setCreationDate(new Date(r.approval.at));source.setModificationDate(new Date(r.approval.at));
+ return Buffer.from(await source.save());
+}
+module.exports={parse,overlayHtml,identityPdf};

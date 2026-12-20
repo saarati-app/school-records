@@ -32,9 +32,14 @@ test('approved class periods, waiting cover and parent inquiry share the same da
   const rev=(await s.read(m,first,day)).version;
   await assert.rejects(s.change(t,first,day,rev,'period',{period:1,status:'absent'}),e=>e.status===403);
   const period=await s.change(c,first,day,rev,'period',{period:1,status:'absent'});
+  assert.deepEqual((await n.list(parent)).items,[]);
+  assert.equal((await n.list(m)).items.some(x=>x.kind==='attendance-review'&&x.student===first&&x.period===1),true);
+  await assert.rejects(s.releaseParent(c,first,day,period.version,1,'approved'),e=>e.status===403);
+  const released=await s.releaseParent(m,first,day,period.version,1,'approved');
   assert.deepEqual((await n.list(parent)).items.map(x=>x.kind),['period-absence']);
   assert.deepEqual((await n.list(other)).items,[]);
-  const all=await s.change(m,first,day,period.version,'day',{status:'absent'});
+  assert.equal((await n.list(m)).items.some(x=>x.kind==='attendance-review'&&x.student===first&&x.period===1),false);
+  const all=await s.change(m,first,day,released.version,'day',{status:'absent'});
   assert.deepEqual((await n.list(parent)).items.map(x=>x.kind),['day-inquiry']);
   await s.absenceSeen(parent,first,day);
   const reply=await s.absenceReply(parent,first,day,{body:'إفادة اصطناعية'});

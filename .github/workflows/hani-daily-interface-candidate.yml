@@ -1,0 +1,78 @@
+name: Hani isolated daily interface candidate
+on:
+  push:
+    branches: [hani-v5-daily-workflow-20261220]
+permissions:
+  contents: read
+jobs:
+  timetable:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U hani_test -d hani_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_TEST_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @playwright/test@1.58.2
+      - run: npx playwright install --with-deps webkit
+      - run: |
+          for schema in schema sessions student-schema; do
+            psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"
+          done
+          node --check hani-timetable.js
+          node --test tests/hani-timetable-conflicts.pg.test.cjs
+          node --check hani-attendance-ui.js
+          npx playwright test tests/hani-timetable-ui.spec.cjs --workers=1
+          node <<'JS'
+          const {Pool}=require('pg');
+          const s=require('./server-development/student-store.cjs');
+          (async()=>{const p=new Pool({connectionString:process.env.HANI_TEST_DB});try{
+            await p.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ('m','daily-ci','manager'),('t','daily-ci','teacher'),('stu-ci','daily-ci','student')");
+            await s.open(p).create({id:'m'},'stu-ci','2026-12-16',[{period:1,start:420,end:465,teacher:'t',subject:'Math'},{period:2,start:465,end:510,teacher:'m',subject:'Science'}]);
+          }finally{await p.end()}})().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+          npx playwright test tests/hani-attendance-ui.spec.cjs --workers=1
+  generated-accounts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U hani_test -d hani_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_TEST_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: |
+          for schema in schema sessions student-schema legacy-stage staff-account-binding; do
+            psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"
+          done
+          node --test tests/hani-generated-portal-accounts.pg.test.cjs tests/hani-staff-account-binding.pg.test.cjs tests/hani-account-panel-session.test.cjs tests/hani-account-notification.test.cjs

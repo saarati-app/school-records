@@ -108,8 +108,35 @@ if [[ -f deploy/account-recovery-release.txt ]]; then
   account_env=(-e HANI_ACCOUNT_RECOVERY_SYNTHETIC=ENABLE_SYNTHETIC_ACCOUNT_RECOVERY_V1)
 fi
 
-# The owner migration is separate and has a private, restored-backup preparation marker.
-# Permit only this exact additive SQL file; never accept changed core schema or unapproved migration.
+# Reviewed, additive binding table only. Its mapping cannot be changed by the app role.
+binding_env=()
+binding_migrate=false
+binding_prepared=false
+binding_marker="$state/staff-binding-stage.sha"
+if [[ -f deploy/staff-binding-release.txt ]]; then
+  [[ "$(cat deploy/staff-binding-release.txt)" == SYNTHETIC_STAFF_BINDING_V1 ]] || exit 8
+  binding_env=(-e HANI_STAFF_BINDING_SYNTHETIC=ENABLE_SYNTHETIC_STAFF_BINDING_V1)
+  binding_sql=server-development/staff-account-binding.sql
+  binding_hash=$(sha256sum "$binding_sql" | cut -d' ' -f1)
+  grep -Fxq "$binding_hash  ./staff-account-binding.sql" "$work/new.schema" || exit 8
+  if grep -Fq '  ./staff-account-binding.sql' "$work/old.schema"; then grep -Fxq "$binding_hash  ./staff-account-binding.sql" "$work/old.schema" || exit 8; fi
+  binding_ready(){
+    [[ "$(account_query "$1" "SELECT to_regclass('public.hani_staff_account_bindings') IS NOT NULL AND has_table_privilege('hani','hani_staff_account_bindings','SELECT') AND has_table_privilege('hani','hani_staff_account_bindings','INSERT') AND NOT has_table_privilege('hani','hani_staff_account_bindings','UPDATE') AND NOT has_table_privilege('hani','hani_staff_account_bindings','DELETE')")" == t ]]
+  }
+  if [[ -e "$binding_marker" ]]; then
+    [[ -f "$binding_marker" && ! -L "$binding_marker" && "$(cat "$binding_marker")" == "$binding_hash" ]] || exit 8
+    binding_ready hani_acceptance || exit 8
+    binding_prepared=true
+  else
+    [[ "$(account_query hani_acceptance "SELECT to_regclass('public.hani_staff_account_bindings') IS NULL")" == t ]] || exit 8
+    binding_migrate=true
+  fi
+  for file in "$work/old.schema" "$work/new.schema"; do
+    grep -Ev '  \./staff-account-binding\.sql$' "$file" > "$file.core"; mv "$file.core" "$file"
+  done
+fi
+
+# Owner preparation is separate; preserve the exact core digest and private guard.
 owner_prepared=false
 if [[ -f deploy/owner-dashboard-release.txt ]]; then
   [[ "$(cat deploy/owner-dashboard-release.txt)" == SYNTHETIC_EXCLUSIVE_OWNER_V1 ]] || exit 8
@@ -159,7 +186,7 @@ if [[ -f deploy/reconciliation-preview-release.txt ]]; then
   if [[ "$table_count" == 18 ]]; then
     [[ "$old" == 60949786a8c7a8827c86985c142b4f39e11478d6 ]] || { echo 'Unsupported original staging release'; exit 8; }
     HANI_RECONCILIATION_MIGRATE_CONFIRM=MIGRATE_SYNTHETIC_RECONCILIATION_ONLY bash deploy/mrfqy-reconciliation-migration.sh "$1"
-  elif [[ ! -f "$state/reconciliation-migration.sha" ]] || { [[ "$table_count" != 23 ]] && ! { [[ "$table_count" == 24 && "$owner_prepared" == true ]] || [[ "$table_count" == 26 && "$owner_prepared" == true && "$native_prepared" == true ]] || [[ "$table_count" == 28 && "$account_prepared" == true ]]; }; }; then
+  elif [[ ! -f "$state/reconciliation-migration.sha" ]] || { [[ "$table_count" != 23 ]] && ! { [[ "$table_count" == 24 && "$owner_prepared" == true ]] || [[ "$table_count" == 26 && "$owner_prepared" == true && "$native_prepared" == true ]] || [[ "$table_count" == 28 && "$account_prepared" == true ]] || [[ "$table_count" == 29 && "$binding_prepared" == true && "$account_prepared" == true ]]; }; }; then
     echo 'Unexpected reconciliation migration state; refusal'; exit 8
   fi
   reconciliation_env=(-e HANI_STAFF_RECONCILIATION_SYNTHETIC=ENABLE_SYNTHETIC_RECONCILIATION_PREVIEW)
@@ -246,6 +273,33 @@ if [[ "$account_migrate" == true ]]; then
   account_prepared=true
   echo HANI_ACCOUNT_HOSTED_MIGRATION_PRESERVED_ALL_ROWS
 fi
+if [[ "$binding_migrate" == true ]]; then
+  [[ "$account_prepared" == true && "$native_prepared" == true && "$owner_prepared" == true ]] || exit 8
+  test "${#tables[@]}" = 28
+  [[ "$(account_query hani_acceptance "SELECT count(*)>0 AND bool_and(school='hani-acceptance-synthetic') FROM hani_sign_accounts")" == t ]] || exit 8
+  binding_apply(){
+    { cat "$binding_sql"; printf '%s\n' 'GRANT SELECT, INSERT ON public.hani_staff_account_bindings TO hani;'; } | podman exec -i "$db" psql -X -1 -v ON_ERROR_STOP=1 -U postgres -d "$1" -f - >/dev/null
+    binding_ready "$1"
+  }
+  binding_apply "$verify"
+  test "$(account_query "$verify" "SELECT count(*) FROM hani_staff_account_bindings")" = 0
+  test "$(account_query "$verify" "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 29
+  for table in "${tables[@]}"; do
+    account_query "$verify" "SELECT row_to_json(t)::text FROM public.$table t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/binding-restored.$table"
+    cmp "$work/hani_acceptance.$table" "$work/binding-restored.$table"
+  done
+  binding_apply hani_acceptance
+  for table in "${tables[@]}"; do
+    account_query hani_acceptance "SELECT row_to_json(t)::text FROM public.$table t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/binding-live.$table"
+    cmp "$work/hani_acceptance.$table" "$work/binding-live.$table"
+  done
+  test "$(account_query hani_acceptance "SELECT count(*) FROM hani_staff_account_bindings")" = 0
+  account_query hani_acceptance "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename" > "$work/hani_acceptance.tables"
+  mapfile -t tables < "$work/hani_acceptance.tables"; test "${#tables[@]}" = 29
+  account_query hani_acceptance "SELECT row_to_json(t)::text FROM public.hani_staff_account_bindings t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/hani_acceptance.hani_staff_account_bindings"
+  printf '%s\n' "$binding_hash" > "$binding_marker.new"; mv -T "$binding_marker.new" "$binding_marker"
+  echo HANI_STAFF_BINDING_MIGRATION_PRESERVED_ALL_ROWS
+fi
 podman exec "$db" dropdb -U postgres "$verify"
 verify_created=false
 echo HANI_STAGE_BACKUP_RESTORE_VERIFIED
@@ -265,7 +319,7 @@ renamed=true
 new_attempted=true
 published_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 podman run -d --init --name "$app" --restart=unless-stopped --pod "$pod" \
-  --env-file "$state/app.env" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
+  --env-file "$state/app.env" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
   -v "$state/tls.crt:/app/.hani-tls/cert.pem:ro" --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop=ALL --security-opt=no-new-privileges "$newimage" >/dev/null
 for i in $(seq 1 60); do
@@ -307,5 +361,3 @@ mv -T "$state/release.sha.new" "$state/release.sha"
 committed=true
 podman rm "$rollback" >/dev/null || echo 'Previous stopped container retained for review'
 echo HANI_STAGE_UPDATE_OK
-
-

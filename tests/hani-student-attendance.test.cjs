@@ -3,3 +3,18 @@ test('independent attendance per student and period; no default present',()=>{co
 test('whole day absence requests one guardian response and locks ordinary changes',()=>{const r=fresh(),n=a.setDay(r,'absent');assert.ok(n.slots.every(p=>p.status==='absent'));assert.deepEqual(a.notifications(r,n).map(x=>x.type),['day-inquiry']);assert.throws(()=>a.setPeriod(n,1,'present'));});
 test('leave preserves earlier periods and marks attended partial period then excused leave',()=>{const r=a.setPeriod(a.setPeriod(fresh(),1,'present'),3,'present'),n=a.leave(r,520,'guardian','appointment');assert.equal(n.slots[0].status,'present');assert.equal(n.slots[1].status,'unrecorded');assert.equal(n.slots[2].status,'partial');assert.ok(n.slots.slice(3).every(p=>p.status==='excused-leave'));assert.equal(a.notifications(r,n)[0].type,'leave');assert.throws(()=>a.setDay(n,'absent'));});
 test('leave must not fabricate prior attendance and boundary applies to next period',()=>{const r=fresh(),n=a.leave(r,510,'guardian','appointment');assert.equal(n.slots[1].status,'unrecorded');assert.equal(n.slots[2].status,'excused-leave');assert.throws(()=>a.leave(r,735,'guardian','appointment'));assert.throws(()=>a.dayRecord('s','2026-02-30',periods));});
+test('late attendance marks before departure preserve the signed-out periods',()=>{
+ const left=a.leave(fresh(),520,'guardian','appointment');
+ const early=a.setPeriod(left,1,'absent');
+ assert.equal(early.slots[0].status,'absent');
+ assert.deepEqual(a.notifications(left,early).map(e=>[e.type,e.period]),[['period-absence',1]]);
+ const partial=a.setPeriod(early,3,'present');
+ assert.equal(partial.slots[2].status,'partial');
+ assert.ok(partial.slots[2].leftDuring);
+ assert.ok(partial.slots.slice(3).every(p=>p.status==='excused-leave'));
+ assert.throws(()=>a.setPeriod(partial,4,'present'),/Administrative decision locked/);
+ assert.throws(()=>a.setPeriod(partial,1,'excused-leave'),/Administrative decision locked/);
+ const boundary=a.leave(fresh(),510,'guardian','appointment');
+ assert.equal(a.setPeriod(boundary,2,'present').slots[1].status,'present');
+ assert.throws(()=>a.setPeriod(boundary,3,'absent'),/Administrative decision locked/);
+});

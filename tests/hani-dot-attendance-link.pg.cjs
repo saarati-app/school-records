@@ -46,6 +46,14 @@ test('approved class periods, waiting cover and parent inquiry share the same da
   const exit=await s.change(m,late,day,1,'leave',{minute:450,recipient:'اختبار',reason:'اختبار'});
   assert.equal(exit.state.slots[0].leftDuring,true);
   assert.equal(exit.state.slots[1].status,'excused-leave');
+  await p.query("INSERT INTO hani_sign_parent_links(parent,student,school,approved_by) VALUES('day-parent','day-late','day-school','day-manager')");
+  const afterExit=await s.change(c,late,day,exit.version,'period',{period:1,status:'present'});
+  assert.equal(afterExit.state.slots[0].status,'partial');
+  await assert.rejects(s.change(t,late,day,afterExit.version,'period',{period:2,status:'absent'}),/Administrative decision locked/);
+  assert.deepEqual((await s.read(m,late,day)).state.slots.map(x=>x.status),['partial','excused-leave']);
+  assert.deepEqual((await n.list(parent)).items.filter(x=>x.student===late).map(x=>x.kind),['leave']);
+  assert.equal((await s.read(m,late,day)).version,afterExit.version);
+
   assert.equal((await s.read(m,first,day)).version,all.version+1);
   assert.equal((await p.query("SELECT count(*)::int AS total FROM hani_student_audit WHERE school='day-school' AND day=$1 AND action='prepare'",[day])).rows[0].total,2);
   await s.prepare(m,next);

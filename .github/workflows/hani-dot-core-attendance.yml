@@ -4,6 +4,8 @@ on:
     branches: [hani-v5-dot-core-infrastructure]
     paths:
       - 'server-development/student-store.cjs'
+      - 'server-development/student-attendance.cjs'
+      - 'tests/hani-student-attendance.test.cjs'
       - 'server-development/student-day-preparation.cjs'
       - 'tests/hani-dot-attendance-link.pg.cjs'
       - '.github/workflows/hani-dot-core-attendance.yml'
@@ -38,4 +40,4 @@ jobs:
           for schema in schema sessions student-schema; do
             psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"
           done
-          node --test tests/hani-dot-attendance-link.pg.cjs
+          node --test tests/hani-student-attendance.test.cjs tests/hani-dot-attendance-link.pg.cjs

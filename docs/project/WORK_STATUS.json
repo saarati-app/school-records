@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-20",
   "owner": "Muhammad and main ChatGPT conversation (primary development); Dot independent read-only monitoring",
-  "status": "Latest V5 nested counters published and externally verified; account-recovery integration verified separately, not deployed",
+  "status": "Nested owner counters live; account recovery hosted candidate under CI",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "02acc9078093eb4fbc26ff1f432b011538dc3e48",
   "staging_deployed_sha": "02acc9078093eb4fbc26ff1f432b011538dc3e48",
@@ -9,7 +9,7 @@
   "deployment_run": 50569422794,
   "external_acceptance_run": 50569576850,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Verified publication of nested owner counters; next integrated account recovery migration rehearsal remains separate",
+  "active_scope": "Account hosted migration candidate pushed; CI in progress at checkpoint; deployed V5 unchanged",
   "next": "Complete safe hosted account-recovery migration rehearsal and explicit scope, then exact gates and independent staging verification; central parity and evidence-linked upload ledger still open. Physical iPhone/iPad acceptance pending. No real school data or official launch yet.",
   "pending": [
     "physical device acceptance",
@@ -430,5 +430,18 @@
     "status": "CI verified isolated local acceptance only, no hosted database migration",
     "next": "Dedicated hosted synthetic account migration marker and exact backup/restore with privileges; preserve all records and existing credential/immutable account IDs; actual HTTPS acceptance before publishing.",
     "source_dot": "877a87b56de3b5bfae2f449f468f21d0097f1da2"
+  },
+  "account_hosted_candidate": {
+    "owner": "ChatGPT",
+    "branch": "hani-v5-account-integration-20261220",
+    "commit": "342ce1cad49fbf710e7669c3966db3845627a0d7",
+    "base": "02acc9078093eb4fbc26ff1f432b011538dc3e48",
+    "workflows": [
+      50581639188,
+      50581639127
+    ],
+    "status": "CI in progress when recorded; no hosted deployment",
+    "scope": "Atomic 26-to-28 table migration; private independent restore; preserved original rows and account IDs; synthetic HTTPS recovery/rename and role boundary verification",
+    "next": "Review actual workflow outcomes, correct failures, run integrated exact gates and only then consider staging publication. No change in acceptance counters."
   }
 }

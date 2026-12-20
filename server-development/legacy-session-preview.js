@@ -215,8 +215,35 @@
   const b=document.createElement('button');b.type='button';b.className='primary';b.dataset.centralMeetingSign='1';b.textContent='إرسال ومتابعة التوقيع التتابعي';b.onclick=()=>showMeetingSigning(b).catch(()=>alert('تعذر الاتصال بالتوقيع المركزي'));root.prepend(b);
  }
 
+
+ // Existing V6 central workflows, exposed directly from the original V5.
+ // All destination pages keep their own authenticated role checks.
+ function mountDailyLinks(){
+  if(!isHosted||typeof route!=='string')return;
+  const root=document.getElementById('app');if(!root)return;
+  const home=[
+   ['حضور وغياب الطلاب حسب الحصص','/hani-attendance-ui.html?portal=1'],
+   ['جدول الحصص المركزي','/hani-timetable.html?portal=1'],
+   ['إحصائيات حضور وغياب الطلاب','/hani-student-statistics.html?portal=1'],
+   ['سجل غياب وتأخر واستئذان المعلمين','/hani-staff-ledger.html?portal=1'],
+   ['الحضور البديل عند تعطل حضوري','/hani-sequential-ui.html?portal=1'],
+   ['التوقيع التتابعي والسجلات','/hani-sequential-ui.html?portal=1'],
+   ['طلبات ومراسلات البوابات','/hani-messages.html?portal=1'],
+   ['إدارة حسابات المعلمين والبوابات','/hani-account-admin.html'],
+   ['بوابات المدير والمعلم وولي الأمر','/hani-portal.html'],
+   ['استعادة الحساب','/hani-account-recovery.html']
+  ];
+  const items=route==='home'?home:route==='schedule'?[home[1]]:route==='attendance'||route==='cat0'?[home[0],home[2],home[3],home[4]]:route==='staff'?[home[7],home[1]]:[];
+  const old=root.querySelector('[data-v5-central-daily]');if(old||!items.length)return;
+  const section=document.createElement('section');section.className='panel';section.dataset.v5CentralDaily='1';
+  const h=document.createElement('h3');h.textContent='السجلات والخدمات اليومية المركزية';section.append(h);
+  const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px';
+  for(const [label,url] of items){const a=document.createElement('a');a.href=url;a.textContent=label;a.style.cssText='display:flex;align-items:center;min-height:48px;padding:10px;border:1px solid #cde1d7;border-radius:12px;color:#174c43;background:#f4f8f6;text-decoration:none;font-weight:600';grid.append(a)}
+  section.append(grid);root.prepend(section);
+ }
+
  const v5App=document.getElementById('app');
- if(v5App){new MutationObserver(()=>{mountNativeEntry();mountMeetingSigning()}).observe(v5App,{childList:true,subtree:true});mountNativeEntry();mountMeetingSigning();}
+ if(v5App){new MutationObserver(()=>{mountNativeEntry();mountMeetingSigning();mountDailyLinks()}).observe(v5App,{childList:true,subtree:true});mountNativeEntry();mountMeetingSigning();mountDailyLinks();}
  window.addEventListener('offline',resetLedger);window.addEventListener('pagehide',resetLedger);
  window.addEventListener('pageshow',refresh);window.addEventListener('focus',refresh);refresh();
 })();

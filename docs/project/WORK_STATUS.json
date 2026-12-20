@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-20",
   "owner": "ChatGPT visible school-record delivery and UI; Dot independent core/server/database development when assigned",
-  "status": "Meeting sequential candidate integrated; CI full regression and rehearsal pending; last verified release remains 87710be",
+  "status": "Latest owner school workflow package: V5 direct navigation into existing central attendance/timetable/portals; exact head CI pending; previous stable staging unchanged",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
   "staging_deployed_sha": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
@@ -9,7 +9,7 @@
   "deployment_run": 50583626648,
   "external_acceptance_run": 50583819991,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "ChatGPT exact-head release qualification; no shared ref changes until controlled deployment completes. Dot isolated core work only.",
+  "active_scope": "No shared ref changes until exact-head CI+staging complete. Dot core-only isolated; ChatGPT UI and records.",
   "next": "Test candidate branch; no shared merge/deployment before evidence. Complete all 16 identity-populated minutes, central sign sequence and return/archive, teacher-account mappings; Dot attendance independent. Do not use old remote signing or register real data in synthetic.",
   "pending": [
     "physical device acceptance",
@@ -848,6 +848,42 @@
         "label": "آلية استعادة آمنة دون كشف كلمة مرور أو تجاوز التحقق",
         "agent": "Dot",
         "kind": "feature"
+      },
+      {
+        "id": "portal-manager-workflow",
+        "label": "بوابة المدير: الطلبات والتوقيعات وإدارة السجلات",
+        "agent": "ChatGPT",
+        "kind": "school-record"
+      },
+      {
+        "id": "portal-teacher-workflow",
+        "label": "بوابة المعلم: حصصه والحضور وتوقيع الطلبات",
+        "agent": "ChatGPT",
+        "kind": "school-record"
+      },
+      {
+        "id": "portal-parent-workflow",
+        "label": "بوابة ولي الأمر: الغياب والإفادة والرسائل",
+        "agent": "ChatGPT",
+        "kind": "school-record"
+      },
+      {
+        "id": "lesson-leave-notification",
+        "label": "استئذان حسب وقت الخروج وغياب يوم كامل وإفادة ولي الأمر",
+        "agent": "ChatGPT",
+        "kind": "school-record"
+      },
+      {
+        "id": "staff-assignment-subject-grade",
+        "label": "ربط المعلم بالمادة والصفوف والمسمى الوظيفي",
+        "agent": "ChatGPT",
+        "kind": "school-record"
+      },
+      {
+        "id": "staff-alternate-attendance-proof",
+        "label": "حضوري البديل: الاسم والهوية والتوقيع ووقت الدخول والخروج",
+        "agent": "ChatGPT",
+        "kind": "school-record"
       }
     ]
   },

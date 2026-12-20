@@ -113,11 +113,11 @@ summary{cursor:pointer;font-size:14px;font-weight:650}
       <label>اسم الحساب<input id="account" autocomplete="username" required></label>
       <label>كلمة المرور<input id="password" type="password" autocomplete="current-password" required></label>
       <button id="enter">تسجيل الدخول</button>
-    </form>
+    </form><!-- HANI_ACCOUNT_RECOVERY_LINK -->
     <form id="ownerActivateForm" hidden>
       <label>كلمة المرور المؤقتة<input id="ownerTempPassword" type="password" autocomplete="current-password"></label>
-      <label>كلمة المرور الجديدة (16 حرفًا فأكثر)<input id="ownerNewPassword" type="password" minlength="16" maxlength="128" autocomplete="new-password"></label>
-      <label>تأكيد كلمة المرور الجديدة<input id="ownerConfirmPassword" type="password" minlength="16" maxlength="128" autocomplete="new-password"></label>
+      <label>كلمة المرور الجديدة (٨ خانات فأكثر)<input id="ownerNewPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password"></label>
+      <label>تأكيد كلمة المرور الجديدة<input id="ownerConfirmPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password"></label>
       <button id="ownerActivate">تغيير كلمة المرور وتفعيل الدخول</button>
     </form>
     <button id="supervisorEnter" hidden>دخول المشرف بالرابط</button>
@@ -125,7 +125,7 @@ summary{cursor:pointer;font-size:14px;font-weight:650}
 </section>
 <section id="home" hidden>
   <div class="home-header"><div><h2 id="welcome"></h2><p>بوابة مدرسة الحني الابتدائية</p></div><button id="logout">تسجيل الخروج</button></div>
-  <div id="ownerQuickLink" hidden></div><div id="ownerCounters" hidden aria-live="polite" style="padding:12px 16px;margin-bottom:16px;background:#f1f8f4;border:1px solid #b5d7c6;border-radius:12px;line-height:1.75"></div><details id="passwordControls" hidden><summary>تغيير كلمة المرور</summary><form id="passwordChangeForm"><label>كلمة المرور الحالية<input id="currentPassword" type="password" autocomplete="current-password" required></label><label>كلمة المرور الجديدة (٨ أحرف فأكثر)<input id="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><label>تأكيد كلمة المرور<input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><button type="submit">حفظ كلمة المرور</button></form></details>
+  <!-- HANI_ACCOUNT_RECOVERY_LINK --><div id="ownerQuickLink" hidden></div><div id="ownerCounters" hidden aria-live="polite" style="padding:12px 16px;margin-bottom:16px;background:#f1f8f4;border:1px solid #b5d7c6;border-radius:12px;line-height:1.75"></div><details id="passwordControls" hidden><summary>تغيير كلمة المرور</summary><form id="passwordChangeForm"><label>كلمة المرور الحالية<input id="currentPassword" type="password" autocomplete="current-password" required></label><label>كلمة المرور الجديدة (٨ أحرف فأكثر)<input id="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><label>تأكيد كلمة المرور<input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><button type="submit">حفظ كلمة المرور</button></form></details>
   <details><summary>تخصيص المفضلة على هذا الجهاز</summary><div id="favoriteControls"></div></details>
   <h3 class="module-heading">السجلات والخدمات</h3>
   <div id="links"></div>
@@ -143,4 +143,5 @@ summary{cursor:pointer;font-size:14px;font-weight:650}
 <script src="/hani-qr.js"></script><script src="/hani-visual-status.js"></script><script src="/hani-portal.js"></script>
 </body>
 </html>
+
 

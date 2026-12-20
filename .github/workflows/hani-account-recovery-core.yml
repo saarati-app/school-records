@@ -1,0 +1,55 @@
+name: Hani isolated account recovery browser and database
+on:
+  push:
+    branches: [hani-v5-account-recovery-preview, hani-v5-account-integration-20261220]
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: recovery_test
+          POSTGRES_PASSWORD: synthetic_only
+          POSTGRES_DB: hani_recovery
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U recovery_test -d hani_recovery"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      HANI_RECOVERY_DB: postgresql://recovery_test:synthetic_only@127.0.0.1:5432/hani_recovery
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright
+      - run: npx playwright install --with-deps webkit
+      - run: |
+          bash server-development/ci-account-recovery-migration.sh
+          psql "$HANI_RECOVERY_DB" -v ON_ERROR_STOP=1 -f server-development/migrations/project-owner-grant.sql
+          node --test tests/hani-account-recovery-rate.pg.cjs
+          node --test tests/hani-account-recovery.pg.test.cjs tests/hani-account-recovery-browser.cjs
+      - name: Rehearse recovery over trusted local TLS with scoped database privileges
+        run: |
+          set -euo pipefail
+          umask 077
+          cert_dir="$(mktemp -d)"
+          trap 'rm -rf -- "$cert_dir"' EXIT
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' -addext 'subjectAltName=IP:127.0.0.1' -keyout "$cert_dir/key.pem" -out "$cert_dir/cert.pem" >/dev/null 2>&1
+          psql "$HANI_RECOVERY_DB" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE recovery_runtime LOGIN PASSWORD 'disposable_tls_fixture' NOSUPERUSER NOCREATEDB NOCREATEROLE;
+          GRANT USAGE ON SCHEMA public TO recovery_runtime;
+          GRANT SELECT,UPDATE(login_name) ON hani_sign_accounts TO recovery_runtime;
+          GRANT SELECT,UPDATE ON hani_sign_credentials TO recovery_runtime;
+          GRANT SELECT,INSERT,DELETE ON hani_sign_sessions,hani_account_recovery_codes TO recovery_runtime;
+          GRANT SELECT,INSERT,UPDATE ON hani_account_recovery_rate TO recovery_runtime;
+          SQL
+          HANI_RECOVERY_RUNTIME_DB=postgresql://recovery_runtime:disposable_tls_fixture@127.0.0.1:5432/hani_recovery \
+            HANI_RECOVERY_KEY="$cert_dir/key.pem" HANI_RECOVERY_CERT="$cert_dir/cert.pem" node --test tests/hani-account-recovery-tls.cjs
+

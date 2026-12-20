@@ -11,7 +11,10 @@ async function req(path,data){
  if(!r.ok)throw Error('تعذر الإجراء أو انتهت الجلسة');
  return r.json();
 }
+function clearGenerated(){$('generatedCredentials').value='';$('generated').hidden=true;}
+function clearShared(){$('sharedLink').value='';$('sharedBox').hidden=true;const c=$('sharedQr');c.getContext?.('2d')?.clearRect(0,0,c.width,c.height);}
 function clear(){
+ clearGenerated();clearShared();
  epoch++;owner=null;
  $('panel').hidden=true;$('rows').replaceChildren();$('password').value='';$('id').value='';
 }
@@ -25,7 +28,7 @@ async function load(g){
  if(!current(g))return false;
  if(!same(me,again)||roster?.manager!==me.id||!Array.isArray(roster.accounts))throw Error('تغيرت الجلسة؛ حدّث الصفحة');
  if(owner&&!same(owner,me)){$('id').value='';$('password').value='';}
- owner=me;$('rows').replaceChildren();
+ owner=me;$('rows').replaceChildren();$('parentStudent').replaceChildren(...([{id:'',name:'اختر الطالب'},...(roster.students||[]).filter(s=>!s.linked)].map(s=>{const o=document.createElement('option');o.value=s.id;o.textContent=s.id?s.name+' — '+s.grade+' / '+s.section:s.name;return o})));
  for(const r of roster.accounts){
   const item=document.createElement('article');
   item.textContent=r.id+' — '+r.role+' — '+(r.active?'نشط':'موقوف');
@@ -69,6 +72,10 @@ async function act(action){
   if(recheck){recheck=false;if(current(epoch))act();}
  }
 }
+async function shared(enabled){if(busy||!current(epoch)||!confirm(enabled?'فتح البوابة المشتركة وإلغاء روابط المشرفين السابقة؟':'إغلاق البوابة وإلغاء جميع جلسات المشرفين؟'))return;const g=epoch;busy=true;clearShared();$('openShared').disabled=$('closeShared').disabled=true;try{const me=await req('me');if(!current(g)||!same(me,owner))return;const v=await req('account-admin',{action:'shared-supervisor',expectedManager:me.id,enabled});if(!current(g)||!same(await req('me'),me)||!current(g))return;if(v.enabled){const u=new URL('/hani-portal.html',location.origin);u.hash=new URLSearchParams({supervisor:v.account,code:v.code}).toString();$('sharedLink').value=u.href;window.haniQr.draw($('sharedQr'),u.href);$('sharedBox').hidden=false;}notice(v.enabled?'تم فتح بوابة المشرفين':'تم إغلاق البوابة وإلغاء جلسات المشرفين','success');}catch(e){if(current(g))notice('تعذر استكمال الإجراء؛ تحقق من حالة البوابة قبل مشاركة أي رابط','error')}finally{busy=false;$('openShared').disabled=$('closeShared').disabled=false;if(recheck){recheck=false;if(current(epoch))act();}}}
+$('openShared').onclick=()=>shared(true);$('closeShared').onclick=()=>shared(false);
+$('clearGenerated').onclick=clearGenerated;
+$('generateParent').onclick=async()=>{if(busy||!current(epoch)||!$('parentStudent').value)return;const student=$('parentStudent').value;if(!confirm('إنشاء حساب ولي أمر وربطه بالطالب المحدد؟'))return;const g=epoch;busy=true;clearGenerated();$('generateParent').disabled=true;try{const me=await req('me');if(!current(g)||!same(me,owner))return;const v=await req('account-admin',{action:'generate-parent',expectedManager:me.id,student});if(current(g)&&same(await req('me'),me)&&current(g)){$('generatedCredentials').value='اسم المستخدم: '+v.id+'\nكلمة المرور: '+v.password;$('generated').hidden=false;await load(g);notice('تم توليد حساب ولي الأمر وربطه بالطالب','success');}}catch(e){if(current(g))notice(e.message,'error')}finally{busy=false;$('generateParent').disabled=false;if(recheck){recheck=false;if(current(epoch))act();}}};
 $('create').onclick=()=>act('create');$('passwordChange').onclick=()=>act('password');
 $('enable').onclick=()=>act('enable');$('disable').onclick=()=>act('disable');$('refresh').onclick=()=>act();
 window.addEventListener('pagehide',()=>{active=false;clear();});

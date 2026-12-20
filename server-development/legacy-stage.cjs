@@ -1,7 +1,7 @@
 'use strict';
 // Explicit development-only staging area. Never imports or overwrites V6 records.
 const {inventory}=require('./legacy-inventory.cjs');
-const {plan}=require('./legacy-mapping.cjs');
+const {plan}=require('./legacy-mapping.cjs'),{provision}=require('./generated-account.cjs');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 function open(pool){
  async function actor(c,a){const q=await c.query("SELECT id,school FROM hani_sign_accounts WHERE id=$1 AND active=true AND role='manager' FOR SHARE",[a.id]);if(q.rowCount!==1)fail(403,'Manager only');return q.rows[0]}
@@ -16,9 +16,10 @@ function open(pool){
   return {revision:staged?.revision||0,staff:staff.filter(x=>x.id&&counts.get(x.id)===1),accounts,bindings:rows.map(x=>({...x,active:x.active&&counts.get(x.source)===1}))};
  })},
  bindTeacher(a,b){return transaction(a,async(c,w)=>{
-  if(!b||b.expectedAccount!==w.id||!Number.isSafeInteger(b.revision)||typeof b.source!=='string'||!b.source||b.source.length>128||typeof b.target!=='string'||!b.target||b.target.length>128)fail(400,'Invalid binding');
+  if(!b||b.expectedAccount!==w.id||!Number.isSafeInteger(b.revision)||typeof b.source!=='string'||!b.source||b.source.length>128||(b.generate!==true&&(typeof b.target!=='string'||!b.target||b.target.length>128)))fail(400,'Invalid binding');
   const stage=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[w.school])).rows[0];
   if(!stage||stage.revision!==b.revision||(stage.payload.staff||[]).filter(x=>String(x.id??'')===b.source).length!==1)fail(409,'Snapshot or staff identity changed');
+  if(b.generate===true){const old=await c.query('SELECT 1 FROM hani_staff_account_bindings WHERE school=$1 AND source_staff_id=$2',[w.school,b.source]);if(old.rowCount)fail(409,'Staff account already bound');const created=await provision(c,w.school,'teacher');await c.query('INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,$2,$3,$4)',[w.school,b.source,created.id,w.id]);return {source:b.source,target:created.id,password:created.password,generated:true};}
   const target=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role='teacher' AND active=true FOR SHARE",[b.target,w.school]);if(target.rowCount!==1)fail(400,'Active teacher account required');
   const existing=(await c.query('SELECT source_staff_id AS source,account AS target FROM hani_staff_account_bindings WHERE school=$1 AND (source_staff_id=$2 OR account=$3)',[w.school,b.source,b.target])).rows;
   if(existing.length){if(existing.length===1&&existing[0].source===b.source&&existing[0].target===b.target)return {source:b.source,target:b.target,existing:true};fail(409,'Binding already reserved; no overwrite allowed');}

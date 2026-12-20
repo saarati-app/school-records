@@ -12,10 +12,10 @@ test('synthetic WebKit paper fallback: distinct attendance signatures, scoped re
  try{
   await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ($1,$4,'manager'),($2,$4,'teacher'),($3,$4,'teacher'),($5,'paper-ui-foreign-school','teacher')",[manager,teacher,other,school,foreign]);
   const auth=sessions(pool),signing=open(pool,{paperAttendance:true}),assets={},root=path.resolve(__dirname,'../..');
-  for(const f of ['hani-portal.html','hani-portal.js','hani-qr.js','hani-visual-status.js','hani-sequential-ui.html','hani-sequential-ui.js','hani-notification-inbox.html','hani-notification-inbox.js','hani-archive.html','hani-archive.js','ink496.js']){
+  for(const f of ['hani-portal.html','hani-portal.js','hani-qr.js','hani-visual-status.js','hani-sequential-ui.html','hani-sequential-ui.js','hani-notification-inbox.html','hani-notification-inbox.js','hani-archive.html','hani-archive.js','hani-staff-ledger.html','hani-staff-ledger.js','hani-ledger-calendar.js','ink496.js']){
    assets['/'+f]={type:f.endsWith('.html')?'text/html; charset=utf-8':'application/javascript; charset=utf-8',body:fs.readFileSync(path.join(root,f))};
   }
-  server=serve(signing,auth,assets,{allowInsecureDevelopment:true,paperAttendance:true,staffReconciliation:openHttp(pool,{enableTransfer:true}),notificationInbox:require('../../server-development/notification-inbox.cjs').open(pool)});
+  server=serve(signing,auth,assets,{allowInsecureDevelopment:true,paperAttendance:true,staffLedger:require('../../server-development/staff-ledger.cjs').open(pool),staffReconciliation:openHttp(pool,{enableTransfer:true}),notificationInbox:require('../../server-development/notification-inbox.cjs').open(pool)});
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
   const url='http://127.0.0.1:'+server.address().port,endpoint='/api/signing/paper-attendance',prefix='/api/signing/records/';
   browser=await webkit.launch({headless:true});
@@ -32,10 +32,16 @@ test('synthetic WebKit paper fallback: distinct attendance signatures, scoped re
   const rosterData=await roster.json();
   assert.ok(rosterData.teachers.some(x=>x.id===teacher&&x.name.includes('تجريبي')));
   assert.equal(rosterData.teachers.some(x=>x.id===foreign),false);
-  await managerPage.locator('a[href^="/hani-sequential-ui.html"]').click();
+  await managerPage.goto(url+'/hani-staff-ledger.html');
+  await managerPage.locator('#panel').waitFor();
+  await managerPage.locator('#teacher').selectOption(teacher);
+  await managerPage.locator('#from').fill(date);
+  await managerPage.locator('#to').fill(date);
+  await managerPage.locator('#paperFallback').click();
   await managerPage.locator('#paper-attendance-create').waitFor();
-  await managerPage.locator('#paper-teacher').selectOption(teacher);
-  await managerPage.locator('#paper-date').fill(date);
+  assert.equal(await managerPage.locator('#paper-teacher').inputValue(),teacher);
+  assert.equal(await managerPage.locator('#paper-date').inputValue(),date);
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM hani_sign_records WHERE school=$1",[school])).rows[0].n,0);
   const [create]=await Promise.all([managerPage.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname===endpoint),managerPage.locator('#paper-create').click()]);
   assert.ok(create.ok(),'manager creates via portal');const created=await create.json();const id=created.id;assert.ok(id);
   await waitText(managerPage,'#status','تم فتح سجل الحضور الورقي');

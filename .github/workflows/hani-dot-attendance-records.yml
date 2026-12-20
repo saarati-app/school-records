@@ -34,4 +34,8 @@ jobs:
           for schema in schema sessions student-schema; do
             psql "$HANI_ATTENDANCE_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"
           done
+          for schema in hodoor-schema staff-evidence-schema; do
+            psql "$HANI_ATTENDANCE_DB" -v ON_ERROR_STOP=1 -f "drafts/staff-reconciliation/$schema.sql"
+          done
           node --test tests/hani-staff-ledger-xlsx.pg.cjs
+          HANI_DRAFT_DB="$HANI_ATTENDANCE_DB" node --test drafts/staff-reconciliation/paper-attendance-ui.pg.test.cjs

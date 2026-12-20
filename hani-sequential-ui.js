@@ -62,6 +62,16 @@ async function setupPaperCreate(){
  const list=$('#paper-teacher');list.append(new Option('اختر المعلم',''));
  for(const t of o.teachers)list.append(new Option(t.name||t.id,t.id));
  $('#paper-attendance-create').hidden=false;
+ // A staff-ledger handoff may suggest a date and a roster entry. It never
+ // creates a record until the manager presses the existing create control.
+ const suggested=new URLSearchParams(location.hash.slice(1));
+ if(suggested.get('mode')==='paper'){
+  const id=suggested.get('teacher'),date=suggested.get('date');
+  if(o.teachers.some(t=>t.id===id))list.value=id;
+  if(date&&/^\d{4}-\d{2}-\d{2}$/.test(date))$('#paper-date').value=date;
+  $('#paper-attendance-create').scrollIntoView({block:'start'});
+ }
+
 }
 $('#paper-create').onclick=()=>run(async()=>{
  if(actor?.role!=='manager'||$('#paper-attendance-create').hidden)return;

@@ -1,22 +1,23 @@
 {
   "last_verified": "2026-12-20",
   "owner": "Muhammad and main ChatGPT conversation (primary development); Dot independent read-only monitoring",
-  "status": "Nested owner counters live; account recovery hosted candidate under CI",
+  "status": "Published and externally verified synthetic hosted V5 account recovery and username self-service",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "02acc9078093eb4fbc26ff1f432b011538dc3e48",
-  "staging_deployed_sha": "02acc9078093eb4fbc26ff1f432b011538dc3e48",
-  "infra_ref": "8b382cd63b8761eb2b66633d6b3be25971105cdf",
-  "deployment_run": 50569422794,
-  "external_acceptance_run": 50569576850,
+  "verified_code_base": "2605cbed0dde3fca109b59de0986277c0f75b2b7",
+  "staging_deployed_sha": "2605cbed0dde3fca109b59de0986277c0f75b2b7",
+  "infra_ref": "9aafba7c9d334bf70df3274fb142f9c3b82186ea",
+  "deployment_run": 50582298680,
+  "external_acceptance_run": 50582503049,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Integrated account migration candidate, shared exact checks pending; staging remains 02acc90",
-  "next": "Complete safe hosted account-recovery migration rehearsal and explicit scope, then exact gates and independent staging verification; central parity and evidence-linked upload ledger still open. Physical iPhone/iPad acceptance pending. No real school data or official launch yet.",
+  "active_scope": "Verified account release; next central record parity and evidence-linked upload ledger",
+  "next": "Continue V5 canonical forms, signature/archive links and evidence-linked task upload ledger; physical iPad/iPhone acceptance and remaining workbook requirements still pending. Owner must enroll backup recovery codes while signed in. No real school data or official launch yet.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
     "new request acceptance 12",
     "official approval",
-    "hosted account recovery and login-name migration"
+    "owner private recovery enrollment and actual device use",
+    "per-record central parity and task-linked upload evidence"
   ],
   "rules": "No overwrite; isolated branches; real test evidence; no confidential data; no background execution implied.",
   "parallel_chatgpt_checkpoint": {
@@ -48,27 +49,34 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "aa79849539026b4e0330ab6ed36ff87029aec18c",
+  "previous_staging_deployed_sha": "02acc9078093eb4fbc26ff1f432b011538dc3e48",
   "verified_release": {
-    "sha": "02acc9078093eb4fbc26ff1f432b011538dc3e48",
-    "full": 50568975502,
-    "rehearsal": 50568975484,
-    "native": 50568975481,
-    "owner": 50568975489,
-    "permission": 50568975483,
-    "two_device": 50568975566,
-    "counters": 50568975496,
+    "sha": "2605cbed0dde3fca109b59de0986277c0f75b2b7",
+    "full": 50581907479,
+    "rehearsal": 50581907493,
+    "native": 50581907532,
+    "owner": 50581907507,
+    "permission": 50581907487,
+    "two_device": 50581907480,
+    "counters": 50581907502,
+    "account": 50581907588,
+    "account_privacy": 50581907569,
+    "calendar": 50581907537,
+    "expanded": 50581907497,
+    "notification": 50581907533,
+    "hodoor": 50581907490,
     "regression_passed": 54,
     "regression_failed": 0,
     "browser_passed": 54,
     "browser_failed": 0,
-    "webkit_pg": 50568975481,
-    "webkit_pg_passed": 2,
-    "webkit_pg_failed": 0,
-    "deployment": 50569422794,
-    "external": 50569576850,
-    "verified_at_utc": "2026-12-20T02:18:33Z",
-    "scope": "Synthetic V5 original owner-only hosted release: nested expandable counters, twelve Excel audit pathways, actual GitHub workflow groups, real ten-second owner evidence refresh, protected V5 toolbar; preserve central absence and PostgreSQL sync. No real student data or physical-device acceptance."
+    "workflow_groups_passed": 13,
+    "workflow_groups_failed": 0,
+    "account_tests_passed": 6,
+    "account_tests_failed": 0,
+    "deployment": 50582298680,
+    "external": 50582503049,
+    "verified_at_utc": "2026-12-20T04:47:30Z",
+    "scope": "Synthetic hosted V5 account recovery and username self-service, exact additive 26-to-28 PostgreSQL migration, verified owner grant survives rename and recovery; original V5, counters, records, credentials and role IDs preserved. No real-device or official school acceptance."
   },
   "private_workbook_version": 14,
   "owner_dashboard_checkpoint": {
@@ -233,6 +241,14 @@
       "at": "2026-12-20T02:18:33Z",
       "branch": "hani-v5-6-development",
       "scope": "Synthetic V5 original owner-only hosted release: nested expandable counters, twelve Excel audit pathways, actual GitHub workflow groups, real ten-second owner evidence refresh, protected V5 toolbar; preserve central absence and PostgreSQL sync. No real student data or physical-device acceptance."
+    },
+    {
+      "agent": "ChatGPT",
+      "kind": "staging-deployed",
+      "commit": "2605cbed0dde3fca109b59de0986277c0f75b2b7",
+      "at": "2026-12-20T04:47:30Z",
+      "branch": "hani-v5-6-development",
+      "scope": "Synthetic hosted V5 account recovery and username self-service, exact additive 26-to-28 PostgreSQL migration, verified owner grant survives rename and recovery; original V5, counters, records, credentials and role IDs preserved. No real-device or official school acceptance."
     }
   ],
   "owner_compact_checkpoint": {
@@ -247,20 +263,25 @@
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   },
   "previous_verified_release": {
-    "sha": "aa79849539026b4e0330ab6ed36ff87029aec18c",
-    "full": 50556678627,
-    "rehearsal": 50556678630,
-    "native": 50556678593,
-    "owner": 50556678631,
-    "permission": 50556678632,
-    "expanded": 50556678629,
-    "two_device": 50556678601,
+    "sha": "02acc9078093eb4fbc26ff1f432b011538dc3e48",
+    "full": 50568975502,
+    "rehearsal": 50568975484,
+    "native": 50568975481,
+    "owner": 50568975489,
+    "permission": 50568975483,
+    "two_device": 50568975566,
+    "counters": 50568975496,
+    "regression_passed": 54,
+    "regression_failed": 0,
     "browser_passed": 54,
     "browser_failed": 0,
-    "deployment": 50557264471,
-    "external": 50557447252,
-    "verified_at_utc": "2026-12-20T00:07:18Z",
-    "scope": "Published synthetic V5 canonical absence synchronization and expandable owner counters; authorization and no-overwrite boundaries unchanged."
+    "webkit_pg": 50568975481,
+    "webkit_pg_passed": 2,
+    "webkit_pg_failed": 0,
+    "deployment": 50569422794,
+    "external": 50569576850,
+    "verified_at_utc": "2026-12-20T02:18:33Z",
+    "scope": "Synthetic V5 original owner-only hosted release: nested expandable counters, twelve Excel audit pathways, actual GitHub workflow groups, real ten-second owner evidence refresh, protected V5 toolbar; preserve central absence and PostgreSQL sync. No real student data or physical-device acceptance."
   },
   "chatgpt_v5_continuity": {
     "owner": "ChatGPT",
@@ -286,7 +307,7 @@
   "primary_development_handoff": {
     "mode": "ChatGPT-primary; Dot-monitor-only",
     "no_dot_shared_writes_or_deploys": true,
-    "verified_base": "02acc9078093eb4fbc26ff1f432b011538dc3e48",
+    "verified_base": "2605cbed0dde3fca109b59de0986277c0f75b2b7",
     "stable_v5": "d8d753e5c9a615ebdd1df3edfd8f903d2343b305",
     "staging_url": "https://91.226.221.62/",
     "local_v5_parity": {
@@ -391,10 +412,10 @@
   "active_checkpoint": {
     "owner": "ChatGPT",
     "branch": "hani-v5-6-development",
-    "commit": "02acc9078093eb4fbc26ff1f432b011538dc3e48",
-    "run": 50568975502,
-    "recorded_at": "2026-12-20T02:18:33Z",
-    "status": "Published, full 54/54, 7/7 exact groups, external HTTPS verified"
+    "commit": "2605cbed0dde3fca109b59de0986277c0f75b2b7",
+    "run": 50581907479,
+    "recorded_at": "2026-12-20T04:47:30Z",
+    "status": "Published; 54/54 regression, 13/13 exact workflows, account 6/6, external HTTPS verified"
   },
   "counter_evidence_checkpoint": {
     "owner": "ChatGPT",
@@ -427,8 +448,8 @@
     "run": 50569077549,
     "tests_passed": 6,
     "tests_failed": 0,
-    "status": "CI verified isolated local acceptance only, no hosted database migration",
-    "next": "Dedicated hosted synthetic account migration marker and exact backup/restore with privileges; preserve all records and existing credential/immutable account IDs; actual HTTPS acceptance before publishing.",
+    "status": "Integrated hosted synthetic account migration externally verified",
+    "next": "Owner enrolls offline recovery codes privately; no real password change performed",
     "source_dot": "877a87b56de3b5bfae2f449f468f21d0097f1da2"
   },
   "account_hosted_candidate": {
@@ -440,12 +461,30 @@
       50581639188,
       50581639127
     ],
-    "status": "Passed isolated 6/6 and hosted disposable 26-to-28 rehearsal; exact shared branch gates required",
+    "status": "Published and externally verified",
     "scope": "Atomic 26-to-28 table migration; private independent restore; preserved original rows and account IDs; synthetic HTTPS recovery/rename and role boundary verification",
     "next": "Review actual workflow outcomes, correct failures, run integrated exact gates and only then consider staging publication. No change in acceptance counters.",
     "results": {
       "isolated": "6/6 passed",
       "hosted": "success; all original table rows preserved, backup restore and restart, trusted HTTPS teacher alias/recovery and owner denial"
-    }
+    },
+    "release": "2605cbed0dde3fca109b59de0986277c0f75b2b7",
+    "exact_runs": {
+      "full": 50581907479,
+      "rehearsal": 50581907493,
+      "native": 50581907532,
+      "owner": 50581907507,
+      "permission": 50581907487,
+      "two_device": 50581907480,
+      "counters": 50581907502,
+      "account": 50581907588,
+      "account_privacy": 50581907569,
+      "calendar": 50581907537,
+      "expanded": 50581907497,
+      "notification": 50581907533,
+      "hodoor": 50581907490
+    },
+    "deployment": 50582298680,
+    "external": 50582503049
   }
 }

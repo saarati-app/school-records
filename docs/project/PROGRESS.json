@@ -226,5 +226,23 @@
         }
       }
     ]
+  },
+  "last_verified_release": {
+    "sha": "2605cbed0dde3fca109b59de0986277c0f75b2b7",
+    "verified_at_utc": "2026-12-20T04:47:30Z",
+    "workflow_groups": {
+      "passed": 13,
+      "total": 13
+    },
+    "browser": {
+      "passed": 54,
+      "total": 54
+    },
+    "account": {
+      "passed": 6,
+      "total": 6
+    },
+    "deployed": true,
+    "acceptance_counter_change": false
   }
 }

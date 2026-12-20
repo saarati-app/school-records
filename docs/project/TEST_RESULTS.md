@@ -89,3 +89,10 @@
 
 ### 2026-12-20 — account hosted candidate checkpoint
 - Commit `342ce1cad49fbf710e7669c3966db3845627a0d7`, JS/Python/shell syntax checked locally. GitHub actual runs [hosted migration](https://github.com/saarati-app/school-records/actions/runs/50581639188) and [account recovery](https://github.com/saarati-app/school-records/actions/runs/50581639127), in progress at recording. Not a pass, not published, no acceptance count change.
+
+
+## تحديث موثق — ٢٠ ديسمبر ٢٠٢٦، ٠٧:٤٧ الرياض
+- نُشر على مرفقي الإصدار [2605cbe](https://github.com/saarati-app/school-records/commit/2605cbed0dde3fca109b59de0986277c0f75b2b7)، [النشر 50582298680](https://github.com/saarati-app/school-records/actions/runs/50582298680)، [التحقق الخارجي 50582503049](https://github.com/saarati-app/school-records/actions/runs/50582503049).
+- 13/13 مجموعات CI ناجحة؛ [54/54 اختبارات الواجهات](https://github.com/saarati-app/school-records/actions/runs/50581907479)، [6/6 اختبارات الحساب](https://github.com/saarati-app/school-records/actions/runs/50581907588)، [اختبار الترحيل الشامل](https://github.com/saarati-app/school-records/actions/runs/50581907493). تمت مطابقة بيانات الجداول القديمة الـ26 وترحيل إضافي إلى 28 جدولًا، والنسخ والاستعادة وإعادة التشغيل. استعادة وتغيير الاسم اختُبرا على مدير مالك ومعلم اصطناعيين؛ صلاحية المالك ثابتة بمعرّف الحساب لا باسمه. لا تغيير لكلمة مرور محمد ولا اختبار قبول على أجهزته الحقيقية.
+- استرداد الحساب يتطلب إعداد رموز استرداد خاصة بعد تسجيل الدخول، من [صفحة الحساب](https://91.226.221.62/hani-account-recovery.html). لا تُسجّل الرموز أو بيانات الدخول في GitHub.
+- استكمال العمل: مسارات V5 المركزية المتبقية وربط أدلة رفع السجلات بالمهام؛ لا تغيير في عدادات القبول التاريخية أو اعتماد رسمي. Dot للمراقبة المستقلة دون نشر متزامن.

@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-20",
   "owner": "Muhammad and main ChatGPT conversation (primary development); Dot independent read-only monitoring",
-  "status": "Published task evidence dashboard, source audit meetings and remaining schedule recorded; ready for handover",
+  "status": "Owner directed school-record delivery first and central sequential signing for all new records; meeting candidate committed on isolated branch, awaiting tests; Dot proposed independent attendance scope, not confirmed active",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
   "staging_deployed_sha": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
@@ -9,8 +9,8 @@
   "deployment_run": 50583626648,
   "external_acceptance_run": 50583819991,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Verified release; next priority V5 meetings and identity-linked roster/central signatures; no active development lease",
-  "next": "Read MEETINGS_V5_AUDIT.md and REMAINING_SCHEDULE.json; finish meeting form and identity export, central roster mapping and signatures, then linked school-record upload evidence; schedule in milestone order; do not use real data in synthetic staging or infer attendance. Dot may take the next exclusive write lease when assigned; no concurrent deployment.",
+  "active_scope": "ChatGPT: V5 meeting and central sequential signing candidate, exact identity export still pending. Dot: independent attendance and staff workflows only after owner forwards instructions. No concurrent shared deploy.",
+  "next": "Test candidate branch; no shared merge/deployment before evidence. Complete all 16 identity-populated minutes, central sign sequence and return/archive, teacher-account mappings; Dot attendance independent. Do not use old remote signing or register real data in synthetic.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -748,6 +748,62 @@
         "label": "حزم اللجان والتكاليف والأوصاف والأرشفة",
         "agent": "unassigned",
         "kind": "school-record"
+      },
+      {
+        "id": "meeting-form-live",
+        "label": "عرض 16 اجتماعًا داخل V5 مع محضر قابل للتعبئة",
+        "agent": "ChatGPT",
+        "kind": "feature",
+        "commit": "d36e43d27a2334cd41ad10e1e1e33f1fc9823be1"
+      },
+      {
+        "id": "manager-portal-access",
+        "label": "الدخول إلى بوابة المدير من V5 واسترداد الحساب",
+        "agent": "ChatGPT",
+        "kind": "feature",
+        "commit": "d36e43d27a2334cd41ad10e1e1e33f1fc9823be1"
+      },
+      {
+        "id": "sequential-all-records",
+        "label": "التوقيع التتابعي المركزي لجميع السجلات المطلوبة",
+        "agent": "shared",
+        "kind": "feature"
+      },
+      {
+        "id": "student-period-attendance",
+        "label": "حضور وغياب الطلاب حسب الحصص وربط التقارير",
+        "agent": "Dot",
+        "kind": "school-record"
+      },
+      {
+        "id": "staff-attendance-issue",
+        "label": "الحضور البديل ومشكلات حضوري للمعلمين",
+        "agent": "Dot",
+        "kind": "school-record"
+      },
+      {
+        "id": "staff-absence-sequential",
+        "label": "غياب وتأخر واستئذان المعلمين والمساءلات والانتظار بالتوقيع التتابعي",
+        "agent": "Dot",
+        "kind": "school-record"
+      },
+      {
+        "id": "excel-records-delivery",
+        "label": "تنزيل السجلات المطلوبة من Excel وربطها بالمعلمين",
+        "agent": "shared",
+        "kind": "school-record"
+      },
+      {
+        "id": "sequential-return-pdf",
+        "label": "عودة التوقيع واعتماد المدير وإصدار PDF مؤرشف مطابق للهوية",
+        "agent": "shared",
+        "kind": "school-record"
+      },
+      {
+        "id": "teacher-account-binding",
+        "label": "ربط معرف المعلم بحساب مركزي دون تخمين الاسم",
+        "agent": "shared",
+        "kind": "school-record"
       }
     ]
   },
@@ -809,5 +865,12 @@
     "reason": "Published evaluation is synthetic; current actual staff roster not inspected. V5 form selects stored staff IDs and names/roles; template library explicitly manual; legacy remote signature guard prevents real send.",
     "audit_doc": "docs/project/MEETINGS_V5_AUDIT.md",
     "schedule": "docs/project/REMAINING_SCHEDULE.json"
+  },
+  "meeting_sequential_candidate": {
+    "branch": "hani-v5-meetings-sequential-20261220",
+    "commit": "d36e43d27a2334cd41ad10e1e1e33f1fc9823be1",
+    "status": "candidate-uploaded-local-syntax-passed",
+    "deployed": false,
+    "scope": "16 meeting cards, explicit attendance, decisions blank by default, direct portal/recovery, central sequential request with manual account selection; generic central PDF only; real identity matching and full end-to-end return not verified"
   }
 }

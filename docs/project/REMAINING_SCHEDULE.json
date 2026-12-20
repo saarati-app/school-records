@@ -202,5 +202,67 @@
       "acceptance": "Separate future scope"
     }
   ],
-  "notes": "Milestone order, not promised clock dates. Scope counts overlap distinct acceptance trackers; do not add to principal 25 or change historical 84.1%. If a source or real device is unavailable, retain unknown and document blocker."
+  "notes": "Milestone order, not promised clock dates. Scope counts overlap distinct acceptance trackers; do not add to principal 25 or change historical 84.1%. If a source or real device is unavailable, retain unknown and document blocker.",
+  "owner_record_delivery": {
+    "priority": "before secondary programming",
+    "signature_mode": "central-sequential-only for new requested records",
+    "candidate": "d36e43d27a2334cd41ad10e1e1e33f1fc9823be1",
+    "items": [
+      {
+        "id": "meeting-form-live",
+        "label": "عرض 16 اجتماعًا داخل V5 مع محضر قابل للتعبئة",
+        "agent": "ChatGPT",
+        "status": "candidate_uploaded_not_deployed"
+      },
+      {
+        "id": "manager-portal-access",
+        "label": "الدخول إلى بوابة المدير من V5 واسترداد الحساب",
+        "agent": "ChatGPT",
+        "status": "candidate_uploaded_not_deployed"
+      },
+      {
+        "id": "sequential-all-records",
+        "label": "التوقيع التتابعي المركزي لجميع السجلات المطلوبة",
+        "agent": "shared",
+        "status": "pending"
+      },
+      {
+        "id": "student-period-attendance",
+        "label": "حضور وغياب الطلاب حسب الحصص وربط التقارير",
+        "agent": "Dot",
+        "status": "pending"
+      },
+      {
+        "id": "staff-attendance-issue",
+        "label": "الحضور البديل ومشكلات حضوري للمعلمين",
+        "agent": "Dot",
+        "status": "pending"
+      },
+      {
+        "id": "staff-absence-sequential",
+        "label": "غياب وتأخر واستئذان المعلمين والمساءلات والانتظار بالتوقيع التتابعي",
+        "agent": "Dot",
+        "status": "pending"
+      },
+      {
+        "id": "excel-records-delivery",
+        "label": "تنزيل السجلات المطلوبة من Excel وربطها بالمعلمين",
+        "agent": "shared",
+        "status": "pending"
+      },
+      {
+        "id": "sequential-return-pdf",
+        "label": "عودة التوقيع واعتماد المدير وإصدار PDF مؤرشف مطابق للهوية",
+        "agent": "shared",
+        "status": "pending"
+      },
+      {
+        "id": "teacher-account-binding",
+        "label": "ربط معرف المعلم بحساب مركزي دون تخمين الاسم",
+        "agent": "shared",
+        "status": "pending"
+      }
+    ],
+    "criteria": "GitHub commit, successful item-specific test, deployed release, and actual usable school record; do not increase acceptance counter without evidence."
+  }
 }

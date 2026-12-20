@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-20",
-  "owner": "Dot executing while Muhammad is away; GitHub coordinates overlapping work",
-  "status": "Verified synthetic staging publication; real device and official acceptance pending",
+  "owner": "Muhammad and main ChatGPT conversation (primary development); Dot independent read-only monitoring",
+  "status": "Handover complete: latest synthetic staging application and isolated account rehearsal are verified",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "aa79849539026b4e0330ab6ed36ff87029aec18c",
   "staging_deployed_sha": "aa79849539026b4e0330ab6ed36ff87029aec18c",
@@ -9,8 +9,8 @@
   "deployment_run": 50557264471,
   "external_acceptance_run": 50557447252,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Published synthetic V5 canonical absence synchronization and expandable owner counters; authorization and no-overwrite boundaries unchanged.",
-  "next": "Track detailed counter evidence, prepare isolated hosted account migration/rehearsal without bypassing release guards, and obtain genuine iPad/iPhone acceptance later.",
+  "active_scope": "Read-only monitoring by Dot during main ChatGPT development; no new Dot changes, migration, or deployment",
+  "next": "Main ChatGPT: prepare guarded hosted account-migration rehearsal; real iPad/iPhone acceptance and official release approval remain pending",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -361,14 +361,22 @@
   },
   "dot_account_preview": {
     "branch": "hani-v5-account-recovery-preview",
-    "commit": "115e74e698a0409f797e53802c296af4632e6300",
-    "run": 50548393780,
-    "scope": "Four local synthetic PostgreSQL and WebKit tests, not included in hosted release."
+    "commit": "877a87b56de3b5bfae2f449f468f21d0097f1da2",
+    "run": 50568111834,
+    "tests_passed": 6,
+    "tests_failed": 0,
+    "scope": "Local synthetic PostgreSQL/WebKit/TLS, private backup/restore, eight-character minimum, username change, durable rate limit and restricted role. Not deployed."
   },
   "documentation_followup": {
     "commit": "6608b3c87fa6f657840c947b28f21318c4d94cce",
     "rehearsal": 50557554383,
     "result": "Failed later disposable owner-dashboard HTTPS assertions; exact deployed application rehearsal and independent live verification passed before this documentation-only commit."
   },
-  "private_workbook_counter_note": "Added collapsible evidence tab and verified all 82 original sheets retain their cell values. Spreadsheet snapshot only; no acceptance count changed."
+  "private_workbook_counter_note": "Added collapsible evidence tab and verified all 82 original sheets retain their cell values. Spreadsheet snapshot only; no acceptance count changed.",
+  "handoff": {
+    "at_utc": "2026-12-20T02:10:07Z",
+    "primary": "Muhammad/ChatGPT",
+    "dot": "Independent read-only monitoring; no open development lease",
+    "handover_sha": "88467a02cfa9d9794339e2ce29f96098726522e2"
+  }
 }

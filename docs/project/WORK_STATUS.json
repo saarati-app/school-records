@@ -1017,10 +1017,10 @@
   "collaboration_setup": {
     "version": 1,
     "phase": "SETUP_BLOCKED",
-    "recorded_at_utc": "2026-12-20T15:14:15.929Z",
+    "recorded_at_utc": "2026-12-20T15:15:25.698Z",
     "coordination_branch": "coordination/jojo-handover-20261220",
     "pr": 2,
-    "allowed_scope": "Read-only onboarding; no shared code writes/deploy by Jojo until gates pass",
+    "allowed_scope": "Read-only onboarding; isolated documentation pilot only after Mohammed assigns Jojo; no shared code writes/deploy until remaining gates pass",
     "lease": {
       "owner": null,
       "generation": 0,
@@ -1043,21 +1043,24 @@
       "staging_external_run": 50639307626,
       "isolated_rehearsal_run": 50638457311,
       "verified_staging_database_backup_restore": true,
-      "new_full_host_offsite_snapshot_verified": false,
-      "attachments_and_private_workbook_snapshot_verified": false
+      "new_full_host_offsite_snapshot_verified": true,
+      "attachments_and_private_workbook_snapshot_verified": false,
+      "provider_offsite_backup_not_snapshot": true
     },
     "gates": {
       "git_checkpoint": "PASS",
       "documentation": "PASS_REMOTE_READBACK",
       "prior_live_database_restore_evidence": "PASS_SYNTHETIC_ONLY",
       "main_and_integration_branch_protection": "PASS_CORE_RULES_ACTIVE",
-      "current_full_host_and_independent_backup": "REQUESTED_PENDING_VENDOR_READBACK",
+      "current_full_host_and_independent_backup": "PASS_VENDOR_OFFSITE_BACKUP_VISIBLE",
       "jojo_identity_access": "UNVERIFIED",
       "real_two_agent_handover": "UNVERIFIED",
       "production_release": "NOT_AUTHORIZED",
       "isolated_handover_rehearsal": "PASS_CHATGPT_ONLY",
       "main_required_ci": "BLOCKED_NO_MAIN_WORKFLOW_AND_PR_CHECK_POLICY",
-      "hosting_identity": "PASS_DIRECT_MRFQY_PANEL"
+      "hosting_identity": "PASS_DIRECT_MRFQY_PANEL",
+      "full_host_restore_rehearsal": "NOT_TESTED_ON_ALTERNATE_HOST",
+      "independent_private_workbook_backup": "UNVERIFIED"
     },
     "handover_log": [
       {
@@ -1157,8 +1160,16 @@
       "snapshot_slots_total": 0,
       "request_name": "pre-jojo-coordination-2026-12-20",
       "request_ui_status": "Done",
-      "vendor_record_visible": false,
-      "restored": false
+      "vendor_record_visible": true,
+      "restored": false,
+      "visible_name": "pre-jojo-coordination-2026-12-20",
+      "displayed_date": "20 Dec 2026, 15:12",
+      "displayed_timezone": "unconfirmed",
+      "size_gb": 50,
+      "offsite_slots_used": 1,
+      "offsite_slots_free": 6,
+      "restore_available": true,
+      "host_running": true
     }
   }
 }

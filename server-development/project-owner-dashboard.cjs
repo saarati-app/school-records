@@ -136,7 +136,7 @@ async function collect(fetcher,now){
   previousRegression:documentedTest({passed:ret.passed,failed:ret.failed,run:ret.run,expectedCommit:ret.commit},runs[ret.run])
  };
  return {source:{repository:REPO,branch:SHARED,head,recordDay:day(work.last_verified),progressDay:day(progress.as_of),githubCheckedAt:new Date(now).toISOString(),warnings},scopes:details,overlap,overlapBranch,
-  counters,taskLedger:taskEvidence.assess(taskEvidence.normalize(work.upload_tasks),runs,current?.exact_live_release),audit:normalizeAudit(progress.audit_snapshot),historicalGeneralPct:historical,programmingCompletionPct:null,tests,errors,handovers:history,handoverLog,
+  counters,taskLedger:taskEvidence.assess(taskEvidence.normalize(work.upload_tasks),runs,current),audit:normalizeAudit(progress.audit_snapshot),historicalGeneralPct:historical,programmingCompletionPct:null,tests,errors,handovers:history,handoverLog,
   documentedRelease:{sha:currentSha,at:iso(current?.closed_at_utc)||iso(release.verified_at_utc),scope:'synthetic staging only'},
   links:{repository:fixedUrl(''),master:fixedUrl('blob/'+head+'/docs/project/PROJECT_MASTER.md'),workStatus:fixedUrl('blob/'+head+'/docs/project/WORK_STATUS.json'),progress:fixedUrl('blob/'+head+'/docs/project/PROGRESS.json'),tests:fixedUrl('blob/'+head+'/docs/project/TEST_RESULTS.md'),handover:fixedUrl('blob/'+head+'/docs/project/HANDOVER.md')}};
 }

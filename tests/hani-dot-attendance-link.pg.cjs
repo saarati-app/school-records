@@ -1,0 +1,55 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),{Pool}=require('pg');
+const attendance=require('../server-development/student-store.cjs');
+const inbox=require('../server-development/notification-inbox.cjs');
+
+test('approved class periods, waiting cover and parent inquiry share the same daily record',async()=>{
+ const db=new URL(process.env.HANI_TEST_DB);
+ assert.equal(db.hostname,'127.0.0.1');assert.equal(db.pathname,'/hani_test');
+ const p=new Pool({connectionString:db.href}),s=attendance.open(p),n=inbox.open(p);
+ const m={id:'day-manager'},t={id:'day-teacher'},c={id:'day-cover'},parent={id:'day-parent'},other={id:'day-other-parent'};
+ const day='2026-12-20',next='2026-12-27',first='day-first',late='day-late';
+ const slots=[{period:1,start:420,end:465,subject:'علوم',teacher:t.id},{period:2,start:465,end:510,subject:'رياضيات',teacher:t.id}];
+ try{
+  await p.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES('day-manager','day-school','manager'),('day-teacher','day-school','teacher'),('day-cover','day-school','teacher'),('day-parent','day-school','parent'),('day-other-parent','day-school','parent'),('day-first','day-school','student'),('day-late','day-school','student')");
+  await s.profile(m,first,'طالب اختبار أول',1,'أ');
+  await p.query("INSERT INTO hani_sign_parent_links(parent,student,school,approved_by) VALUES('day-parent','day-first','day-school','day-manager')");
+  await s.timetable(m,1,'أ',0,'2026-12-01',slots);
+  const prepared=await Promise.all([s.prepare(m,day),s.prepare(m,day)]);
+  assert.equal(prepared.reduce((sum,x)=>sum+x.created,0),1);
+  assert.equal((await s.read(m,first,day)).state.timetableEffective,'2026-12-01');
+  await s.assignWaiting(m,day,1,'أ',1,t.id,c.id,'synthetic-cover');
+  await s.timetable(m,1,'أ',0,day,[{...slots[0],subject:'الجدول الجديد'},slots[1]]);
+  await s.profile(m,late,'طالب اختبار ثانٍ',1,'أ');
+  assert.deepEqual(await s.prepare(m,day),{created:1,existing:1,missing:[]});
+  const later=(await s.read(m,late,day)).state;
+  assert.equal(later.timetableEffective,'2026-12-01');
+  assert.equal(later.slots[0].subject,'علوم');
+  assert.equal(later.slots[0].teacher,c.id);
+  assert.equal(later.slots[0].waiting.reference,'synthetic-cover');
+  assert.deepEqual(later.slots.map(x=>x.status),['unrecorded','unrecorded']);
+  assert.deepEqual((await s.read(c,first,day)).state.slots.map(x=>x.period),[1]);
+  const rev=(await s.read(m,first,day)).version;
+  await assert.rejects(s.change(t,first,day,rev,'period',{period:1,status:'absent'}),e=>e.status===403);
+  const period=await s.change(c,first,day,rev,'period',{period:1,status:'absent'});
+  assert.deepEqual((await n.list(parent)).items.map(x=>x.kind),['period-absence']);
+  assert.deepEqual((await n.list(other)).items,[]);
+  const all=await s.change(m,first,day,period.version,'day',{status:'absent'});
+  assert.deepEqual((await n.list(parent)).items.map(x=>x.kind),['day-inquiry']);
+  await s.absenceSeen(parent,first,day);
+  const reply=await s.absenceReply(parent,first,day,{body:'إفادة اصطناعية'});
+  assert.equal(reply.status,'pending');
+  assert.equal((await n.list(m)).items.some(x=>x.kind==='absence-review'),true);
+  await s.absenceDecision(m,first,day,parent.id,'approved');
+  assert.equal((await s.parentAlerts(parent,day,day))[0].status,'approved');
+  assert.deepEqual((await s.read(m,first,day)).state.slots.map(x=>x.status),['absent','absent']);
+  const exit=await s.change(m,late,day,1,'leave',{minute:450,recipient:'اختبار',reason:'اختبار'});
+  assert.equal(exit.state.slots[0].leftDuring,true);
+  assert.equal(exit.state.slots[1].status,'excused-leave');
+  assert.equal((await s.read(m,first,day)).version,all.version);
+  assert.equal((await p.query("SELECT count(*)::int AS total FROM hani_student_audit WHERE school='day-school' AND day=$1 AND action='prepare'",[day])).rows[0].total,2);
+  await s.prepare(m,next);
+  assert.equal((await s.read(m,first,next)).state.slots[0].subject,'الجدول الجديد');
+  console.log('HANI_APPROVED_TIMETABLE_COVER_PERIOD_DAY_LEAVE_PARENT_REPLY_OK');
+ }finally{await p.end();}
+});

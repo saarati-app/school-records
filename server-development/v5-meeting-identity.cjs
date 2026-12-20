@@ -37,7 +37,7 @@ function overlayHtml(d,rects,r){
 }
 async function identityPdf(r){
  if(!policy.verify(r)||r.slots.some(x=>!x.ink))throw Error('Approved meeting required');
- const d=parse(r.body);if(!d||r.slots.filter(x=>x.role==='teacher').length!==d.people.length)return null;
+ const d=parse(r.body);if(d&&r.transactionNumber)d.number=r.transactionNumber;if(!d||r.slots.filter(x=>x.role==='teacher').length!==d.people.length)return null;
  const source=await PDFDocument.load(fs.readFileSync(path.join(__dirname,'..','templates4985','identity-'+d.id+'.pdf')),{updateMetadata:false});
  if(source.getPageCount()!==2||source.getPages().some(p=>Math.abs(p.getWidth()-595)>1||Math.abs(p.getHeight()-842)>1))throw Error('Unexpected identity dimensions');
  const form=source.getForm(),rects=new Map();

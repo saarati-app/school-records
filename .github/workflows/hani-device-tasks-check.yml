@@ -1,0 +1,38 @@
+name: Hani device push and global transaction sequence
+on:
+  push:
+    branches: [hani-v5-device-tasks-20261220, hani-v5-6-development]
+permissions:
+  contents: read
+jobs:
+  device:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: device_test
+          POSTGRES_PASSWORD: isolated_synthetic_fixture
+          POSTGRES_DB: device_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U device_test -d device_test"
+          --health-interval 3s --health-timeout 3s --health-retries 15
+    env:
+      HANI_DEVICE_TEST_DB: postgresql://device_test:isolated_synthetic_fixture@127.0.0.1:5432/device_test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund
+      - run: |
+          set -euo pipefail
+          for f in schema sessions student-schema legacy-stage daily-device; do psql "$HANI_DEVICE_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$f.sql"; done
+          for f in hodoor-schema staff-evidence-schema; do psql "$HANI_DEVICE_TEST_DB" -v ON_ERROR_STOP=1 -f "drafts/staff-reconciliation/$f.sql"; done
+          node --test tests/hani-device-tasks.pg.test.cjs
+          for f in hani-push-client.js hani-push-worker.js server-development/push-notifications.cjs server-development/document-numbers.cjs server-development/legacy-session-preview.js; do node --check "$f"; done
+          bash -n deploy/mrfqy-staging-update.sh

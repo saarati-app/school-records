@@ -1,0 +1,5 @@
+# Dot V5 attendance and school records
+- Independent attendance-only branch from shared 0b87968. Meetings, linked teacher-role templates and their deployment remain with ChatGPT on `hani-v5-meetings-sequential-20261220`. No shared, main or Mrfqy changes.
+- Student attendance uses the existing per-period centralized records and now exposes grade+section filters and printable counts for the filtered pupils. Missing slots are not treated as attendance.
+- Manager staff ledger adds a scoped Excel export for the chosen teacher and range, with the recorded late/absence/early-departure events, separate waiting groups, dates and actual central accountability state. Notes, signed strokes and student IDs are omitted; an approved PDF link uses the existing central archive route, never the old V5 signing engine. Neither export approves nor creates any record.
+- Scope still open: independent tests, fallback when Hodoor is down, actual signed paper/evidence workflow review, further official identity forms and coordinated hosted release. No real student data or signature requests to real staff. No acceptance counter change.

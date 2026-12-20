@@ -1,0 +1,46 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {Pool}=require('pg'),ExcelJS=require('exceljs'),{webkit,devices}=require('playwright');
+const {start}=require('../server-development/start.cjs'),{sessions}=require('../server-development/sequential-http.cjs');
+test('central V5 staff ledger downloads scoped events and waiting in manager WebKit session',async()=>{
+ const dsn=new URL(process.env.HANI_ATTENDANCE_DB);
+ assert.equal(dsn.hostname,'127.0.0.1');assert.equal(dsn.pathname,'/hani_attendance_ci');
+ const pool=new Pool({connectionString:dsn.href});let app,browser;
+ try{
+  await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES('export-manager','export-school','manager'),('export-teacher','export-school','teacher'),('export-cover','export-school','teacher'),('export-student','export-school','student'),('other-manager','other-school','manager')");
+  const me=sessions(pool),manager=await me.issue('export-manager'),teacher=await me.issue('export-teacher'),other=await me.issue('other-manager'),date='2027-02-03';
+  const day={id:'export-student',school:'export-school',student:'export-student',date,version:1,profile:{grade:4,section:'أ'},slots:[{period:2,subject:'علوم',teacher:'export-cover',waiting:{original:'export-teacher',reference:'synthetic-cover'}}]};
+  await pool.query('INSERT INTO hani_student_days(school,student,day,state,version) VALUES($1,$2,$3,$4,1)',['export-school','export-student',date,JSON.stringify(day)]);
+  app=await start({HANI_DATABASE_URL:dsn.href,HANI_LOCAL_ACCEPTANCE:'1',PORT:'0'});
+  const base='http://127.0.0.1:'+app.server.address().port,api=base+'/api/signing/',query='?'+new URLSearchParams({teacher:'export-teacher',from:date,to:date});
+  const get=(route,token)=>fetch(api+route,{headers:token?{Cookie:'hani_session='+token}:{}});
+  const event=await fetch(api+'staff-ledger',{method:'POST',headers:{Cookie:'hani_session='+manager,'Content-Type':'application/json'},body:JSON.stringify({key:'late-record',teacher:'export-teacher',kind:'late',note:'NOT FOR XLSX',from:date,to:date})});
+  assert.equal(event.status,200);
+  assert.equal((await get('staff-ledger.xlsx'+query)).status,401);
+  assert.equal((await get('staff-ledger.xlsx'+query,teacher)).status,403);
+  assert.equal((await get('staff-ledger.xlsx'+query,other)).status,404);
+  const raw=await get('staff-ledger.xlsx'+query,manager);
+  assert.equal(raw.status,200);assert.equal(raw.headers.get('cache-control'),'no-store');
+  assert.match(raw.headers.get('content-disposition'),/attachment; filename="staff-ledger-/);
+  browser=await webkit.launch();
+  const context=await browser.newContext({...devices['iPad (gen 7)'],acceptDownloads:true});
+  await context.addCookies([{name:'hani_session',value:manager,url:base}]);
+  const page=await context.newPage();
+  await page.goto(base+'/hani-staff-ledger.html');
+  await page.getByText(/الوقائع 0 — الانتظار 0/).waitFor();
+  await page.locator('#teacher').selectOption('export-teacher');
+  await page.locator('#from').fill(date);await page.locator('#to').fill(date);
+  await page.locator('#load').click();
+  await page.getByText(/تأخر.*NOT FOR XLSX/).waitFor();
+  const waiting=page.waitForEvent('download');
+  await page.locator('#ledgerXlsx').click();
+  const download=await waiting;
+  const x=new ExcelJS.Workbook();await x.xlsx.readFile(await download.path());
+  assert.deepEqual(x.worksheets.map(s=>s.name),['وقائع المعلم','حصص الانتظار','حدود السجل']);
+  assert.equal(x.getWorksheet('وقائع المعلم').getCell('B3').value,'تأخر');
+  assert.equal(x.getWorksheet('حصص الانتظار').getCell('C3').value,2);
+  let all='';for(const sheet of x.worksheets)sheet.eachRow(row=>{all+=JSON.stringify(row.values)});
+  assert.doesNotMatch(all,/NOT FOR XLSX|export-student/);
+  console.log('HANI_STAFF_LEDGER_XLSX_WEBKIT_SCOPED_CENTRAL_ROWS_OK');
+ }finally{if(browser)await browser.close();if(app)await app.close();await pool.end()}
+});

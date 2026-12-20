@@ -41,3 +41,10 @@ jobs:
           done
           psql "$HANI_PRIVATE_RECOVERY_DB" -v ON_ERROR_STOP=1 -f server-development/migrations/project-owner-grant.sql
           node --test tests/hani-operator-owner-recovery.pg.test.cjs
+      - name: Verify explicit parent review and correction on isolated PostgreSQL
+        run: |
+          set -euo pipefail
+          createdb --maintenance-db="$HANI_NATIVE_TEST_DB" hani_parent_review
+          export HANI_TEST_DB="${HANI_NATIVE_TEST_DB%/*}/hani_parent_review"
+          for s in schema sessions student-schema; do psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$s.sql"; done
+          node --test tests/hani-parent-release.pg.test.cjs

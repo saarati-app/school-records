@@ -40,3 +40,30 @@ test('current delegated manager receives only actionable central notices and tea
   console.log('HANI_CENTRAL_SIGNATURE_NOTICE_MATCHES_ACTUAL_AUTHORITY_OK');
  }finally{await p.end()}
 });
+
+test('seen approved messages remain in the inbox but no longer count as unread',async()=>{
+ const dsn=new URL(process.env.HANI_NOTICE_DB);
+ assert.equal(dsn.hostname,'127.0.0.1');assert.equal(dsn.pathname,'/hani_notice_ci');
+ const p=new Pool({connectionString:dsn.href}),n=inbox.open(p);
+ const parent={id:'message-parent'},teacher={id:'message-teacher'},manager={id:'message-manager'};
+ const id='451dfed2-b4b3-4cac-bffa-4ae8f488e6e8';
+ const pending='551dfed2-b4b3-4cac-bffa-4ae8f488e6e8';
+ try{
+  await p.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ('message-manager','message-school','manager'),('message-teacher','message-school','teacher'),('message-parent','message-school','parent'),('message-student','message-school','student')");
+  await p.query("INSERT INTO hani_sign_parent_links(parent,student,school,approved_by) VALUES ('message-parent','message-student','message-school','message-manager')");
+  await p.query("INSERT INTO hani_student_days(school,student,day,state) VALUES ('message-school','message-student','2026-12-20','{}')");
+  await p.query("INSERT INTO hani_student_messages(id,school,student,day,period,sender,recipient,body,status) VALUES ($1,'message-school','message-student','2026-12-20',1,'message-teacher','message-parent','synthetic','approved'),($2,'message-school','message-student','2026-12-20',1,'message-teacher','message-parent','synthetic','pending')",[id,pending]);
+  assert.equal((await n.summary(parent)).count,1);
+  assert.equal((await n.summary(teacher)).count,0);
+  assert.equal((await n.summary(manager)).count,1);
+  const students=require('../server-development/student-store.cjs').open(p);
+  await students.seenMessage(parent,id);
+  assert.equal((await n.summary(parent)).count,0);
+  const retained=(await n.list(parent)).items;
+  assert.equal(retained.length,1);
+  assert.equal(retained[0].id,id);
+  assert.ok(retained[0].seen_at);
+  assert.equal((await n.summary(manager)).count,1);
+  console.log('HANI_SEEN_MESSAGE_RETAINS_HISTORY_WITHOUT_UNREAD_BADGE_OK');
+ }finally{await p.end()}
+});

@@ -1,8 +1,8 @@
 'use strict';
 (()=>{
  const bar=document.createElement('aside');bar.setAttribute('aria-label','الجلسة المركزية');bar.style.cssText='position:fixed;bottom:0;right:0;left:0;z-index:99998;background:#174c43;color:white;padding:8px;text-align:center;font:14px system-ui';
- const status=document.createElement('span');status.setAttribute('role','status');const link=document.createElement('a');link.href='/hani-portal.html';link.textContent='البوابة المركزية';link.style.cssText='color:white;margin-inline:12px;text-decoration:underline';
- const save=document.createElement('button'),download=document.createElement('button');save.textContent='حفظ نسخة تجريبية مركزية';download.textContent='تنزيل النسخة المركزية';save.hidden=download.hidden=true;save.disabled=download.disabled=true;const restore=document.createElement('button');restore.textContent='استعادة النسخة المركزية محليًا';restore.hidden=true;restore.disabled=true;const sync=document.createElement('button');sync.textContent='تفعيل الحفظ التلقائي التجريبي';sync.hidden=true;const rollback=document.createElement('button');rollback.textContent='استعادة النسخة المحلية السابقة';rollback.hidden=true;rollback.disabled=true;const review=document.createElement('a');review.href='/legacy-review.html';review.textContent='مراجعة الترحيل';review.style.cssText='color:white;margin-inline:12px';review.hidden=true;const checkButton=document.createElement('button');checkButton.textContent='تحقق من النسخة المركزية';checkButton.hidden=true;bar.append(status,link,save,download,restore,sync,rollback,review,checkButton);document.body.append(bar);const isHosted=!!document.querySelector('meta[name="hani-native-v5"]');const counters=document.createElement('summary'),counterDetails=document.createElement('details'),counterRows=document.createElement('div');if(isHosted){counterDetails.style.cssText='max-height:35vh;overflow:auto;text-align:start;margin-bottom:5px';counters.style.cssText='font-weight:700;cursor:pointer';const full=document.createElement('a');full.href='/api/signing/owner-project.html';full.textContent='تفاصيل عدادات التطوير';full.style.cssText='color:white;display:inline-block;text-decoration:underline;padding:6px';counterDetails.append(counters,counterRows,full);bar.prepend(counterDetails)}
+ const status=document.createElement('span');status.setAttribute('role','status');const link=document.createElement('a');link.href='/hani-portal.html';link.textContent='بوابة مدير المدرسة';link.style.cssText='color:white;margin-inline:12px;text-decoration:underline';
+ const save=document.createElement('button'),download=document.createElement('button');save.textContent='حفظ نسخة تجريبية مركزية';download.textContent='تنزيل النسخة المركزية';save.hidden=download.hidden=true;save.disabled=download.disabled=true;const restore=document.createElement('button');restore.textContent='استعادة النسخة المركزية محليًا';restore.hidden=true;restore.disabled=true;const sync=document.createElement('button');sync.textContent='تفعيل الحفظ التلقائي التجريبي';sync.hidden=true;const rollback=document.createElement('button');rollback.textContent='استعادة النسخة المحلية السابقة';rollback.hidden=true;rollback.disabled=true;const review=document.createElement('a');review.href='/legacy-review.html';review.textContent='مراجعة الترحيل';review.style.cssText='color:white;margin-inline:12px';review.hidden=true;const checkButton=document.createElement('button');checkButton.textContent='تحقق من النسخة المركزية';checkButton.hidden=true;const recovery=document.createElement('a');recovery.href='/hani-account-recovery.html';recovery.textContent='استعادة اسم المستخدم أو كلمة المرور';recovery.style.cssText='color:white;margin-inline:12px;text-decoration:underline';bar.append(status,link,recovery,save,download,restore,sync,rollback,review,checkButton);document.body.append(bar);bar.style.maxHeight='32vh';bar.style.overflowY='auto';const space=()=>{const h=Math.ceil(bar.getBoundingClientRect().height);document.documentElement.style.scrollPaddingBottom=(h+16)+'px';document.documentElement.style.scrollPaddingTop='100px';document.body.style.paddingBottom=(h+24)+'px'};if(window.ResizeObserver)new ResizeObserver(space).observe(bar);space();const isHosted=!!document.querySelector('meta[name="hani-native-v5"]');const counters=document.createElement('summary'),counterDetails=document.createElement('details'),counterRows=document.createElement('div');if(isHosted){counterDetails.style.cssText='max-height:35vh;overflow:auto;text-align:start;margin-bottom:5px';counters.style.cssText='font-weight:700;cursor:pointer';const full=document.createElement('a');full.href='/api/signing/owner-project.html';full.textContent='تفاصيل عدادات التطوير';full.style.cssText='color:white;display:inline-block;text-decoration:underline;padding:6px';counterDetails.append(counters,counterRows,full);bar.prepend(counterDetails)}
  let revision=null,busy=false,account=null,epoch=0,central=null,owned=null,autoOwner=null,autoRunning=false,autoPaused=false;
  const canonical=v=>Array.isArray(v)?'['+v.map(canonical).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}':JSON.stringify(v);
  async function request(path,options={}){return fetch('/api/signing/'+path,{credentials:'same-origin',cache:'no-store',...options})}
@@ -152,8 +152,71 @@
   };
   const actions=form.querySelector('button[type=submit]');if(actions)actions.before(button,hint);
  }
+ 
+ // Reuse the existing central sequential-signing engine. The saved local meeting
+ // is the source; never infer the teacher's central account from their name.
+ function currentMeeting(){
+  if(typeof route!=='string'||route!=='preview'||typeof db!=='object'||!draft?.path)return null;
+  return (db.meetings||[]).find(m=>draft.path.endsWith('/محاضر الاجتماعات/'+m.id+'.pdf')&&draft.title===m.title)||null;
+ }
+ function meetingBody(m){
+  const lines=s=>String(s||'').split('|').filter(Boolean).join('\n');
+  return [m.title,'المدرسة: '+db.school,'رئيس الاجتماع: '+db.director,'التاريخ: '+m.date,'رقم الاجتماع: '+(m.number||''),'الفصل والفترة: '+(m.period<2?'الأول':'الثاني')+' / '+(m.period%2?'الثانية':'الأولى'),'المكان: '+m.place,'الوقت: '+(m.time||'—'),'جدول الأعمال:\n'+lines(m.agenda),'التوصيات المقترحة:\n'+lines(m.recommendations4991),'القرارات المعتمدة:\n'+lines(m.decisions),'موعد الاجتماع القادم: '+(m.next||'—'),'الحاضرون:\n'+(m.people||[]).map(p=>p.name+' — '+p.role).join('\n')].join('\n');
+ }
+ async function meetingRecordId(owner,m){const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(owner+'\n'+m.id));return 'v5-meeting-'+Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('')}
+ async function showMeetingSigning(button){
+  const m=currentMeeting(),owner=account;if(!m||!owner||!(await sameAccount(owner))||currentMeeting()!==m)return;
+  const body=meetingBody(m),id=await meetingRecordId(owner,m),path='records/'+id;
+  const dialog=document.createElement('dialog');dialog.style.cssText='max-width:min(92vw,520px);max-height:85vh;overflow:auto;padding:20px;border-radius:16px';
+  const title=document.createElement('h2');title.textContent='التوقيع التتابعي المركزي — '+m.title;
+  const note=document.createElement('p');note.textContent='اختر حساب كل معلم بالترتيب. ينتقل الطلب إلى المعلم التالي بعد توقيع السابق ثم المدير. PDF المركزي يتضمن المحضر والتوقيعات بعد الاعتماد؛ مطابقة قالب الهوية المحدد ما زالت غير مثبتة.';
+  const result=document.createElement('p');result.setAttribute('role','status');
+  const close=document.createElement('button');close.textContent='إغلاق';close.onclick=()=>dialog.close();dialog.addEventListener('close',()=>{dialog.remove();if(button.isConnected)button.focus()});
+  const open=document.createElement('a');open.href='/hani-sequential-ui.html?record='+id;open.textContent='فتح الطلب والتوقيعات والتصدير';open.hidden=true;
+  dialog.append(title,note,result,open,close);document.body.append(dialog);dialog.showModal();
+  const valid=()=>dialog.open&&account===owner&&currentMeeting()===m&&meetingBody(m)===body;
+  try{
+   const prior=await request(path);
+   if(!valid()||!(await sameAccount(owner)))return;
+   if(prior.ok){const record=await prior.json();result.textContent=record.body===body?'الطلب محفوظ مركزيًا — '+record.slots.filter(s=>s.ink).length+' / '+record.slots.length+' توقيعات':'المحضر المحلي مختلف عن النسخة المركزية؛ لم يُستبدل الطلب؛ راجع النسخة الأصلية.';open.hidden=false;return;}
+   if(prior.status!==404)throw Error('تعذر التحقق من الطلب المركزي');
+   if(m.date>todayISO()||!m.review4991)throw Error('اعتمد محتوى الاجتماع الفعلي وتحقق من تاريخه قبل الإرسال.');
+   const people=(m.people||[]).filter(p=>p.id&&db.staff.some(s=>String(s.id)===String(p.id)));
+   if(!people.length)throw Error('لا يوجد معلم محدد في المحضر');
+   if(people.length>99)throw Error('عدد الموقّعين يتجاوز الحد');
+   const list=await ledgerJson('staff-directory');if(!valid()||!(await sameAccount(owner)))return;
+   const teachers=list.filter(a=>a.role==='teacher'),fields=[];
+   for(const p of people){
+    const label=document.createElement('label');label.style.display='block';label.textContent=p.name+' — '+p.role;
+    const select=document.createElement('select');select.setAttribute('aria-label','الحساب المركزي للمعلم '+p.name);select.append(new Option('اختر الحساب المؤكد',''));
+    teachers.forEach(a=>select.append(new Option(a.id,a.id)));label.append(select);fields.push(select);dialog.insertBefore(label,result);
+   }
+   const send=document.createElement('button');send.textContent='إنشاء طلب التوقيع التتابعي';dialog.insertBefore(send,close);
+   send.onclick=async()=>{
+    const accounts=fields.map(x=>x.value);if(accounts.some(x=>!x)||new Set(accounts).size!==accounts.length){result.textContent='اختر حسابًا مختلفًا ومؤكدًا لكل معلم';return;}
+    if(!valid()||!confirm('تأكيد إرسال المحضر إلى الحسابات المحددة بالتتابع؟'))return;
+    send.disabled=true;try{
+     if(!valid()||!(await sameAccount(owner))||!valid())throw Error('تغيرت الجلسة أو المحضر');
+     const slots=[...accounts.map((account,i)=>({id:'teacher-'+(i+1),account,role:'teacher'})),{id:'manager',account:owner,role:'manager'}];
+     const r=await request('records',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,body,slots})});
+     if(!valid())return;if(!r.ok)throw Error('لم يصل تأكيد الإنشاء؛ أغلق وافتح للتحقق قبل المحاولة');
+     const saved=await r.json();if(saved.id!==id)throw Error('تعذر التحقق من المرجع');result.textContent='حُفظ الطلب المركزي — ٠ / '+slots.length+' توقيعات';open.hidden=false;send.remove();fields.forEach(x=>x.disabled=true);
+    }catch(e){result.textContent=e.message;send.disabled=false;}
+   };
+  }catch(e){if(dialog.open)result.textContent=e.message}
+ }
+ function todayISO(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day}
+ function mountMeetingSigning(){
+  if(!isHosted)return;
+  const m=currentMeeting(),root=document.getElementById('app');
+  if(!m||!root)return;
+  const old=root.querySelector('[data-sign4951]');if(old)old.hidden=true;
+  if(root.querySelector('[data-central-meeting-sign]'))return;
+  const b=document.createElement('button');b.type='button';b.className='primary';b.dataset.centralMeetingSign='1';b.textContent='إرسال ومتابعة التوقيع التتابعي';b.onclick=()=>showMeetingSigning(b).catch(()=>alert('تعذر الاتصال بالتوقيع المركزي'));root.prepend(b);
+ }
+
  const v5App=document.getElementById('app');
- if(v5App){new MutationObserver(mountNativeEntry).observe(v5App,{childList:true,subtree:true});mountNativeEntry();}
+ if(v5App){new MutationObserver(()=>{mountNativeEntry();mountMeetingSigning()}).observe(v5App,{childList:true,subtree:true});mountNativeEntry();mountMeetingSigning();}
  window.addEventListener('offline',resetLedger);window.addEventListener('pagehide',resetLedger);
  window.addEventListener('pageshow',refresh);window.addEventListener('focus',refresh);refresh();
 })();

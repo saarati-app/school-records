@@ -51,4 +51,4 @@ function renderHtml(html){
   c.stdin.end(html);
  }).finally(()=>{active--});
 }
-module.exports={formHtml,renderHtml,renderForm:r=>renderHtml(formHtml(r))};
+module.exports={formHtml,renderHtml,vectors,renderForm:r=>renderHtml(formHtml(r))};

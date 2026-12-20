@@ -2,17 +2,17 @@
 (()=>{
  const bar=document.createElement('aside');bar.setAttribute('aria-label','الجلسة المركزية');bar.style.cssText='position:fixed;bottom:0;right:0;left:0;z-index:99998;background:#174c43;color:white;padding:8px;text-align:center;font:14px system-ui';
  const status=document.createElement('span');status.setAttribute('role','status');const link=document.createElement('a');link.href='/hani-portal.html';link.textContent='بوابة مدير المدرسة';link.style.cssText='color:white;margin-inline:12px;text-decoration:underline';
- const save=document.createElement('button'),download=document.createElement('button');save.textContent='حفظ نسخة تجريبية مركزية';download.textContent='تنزيل النسخة المركزية';save.hidden=download.hidden=true;save.disabled=download.disabled=true;const restore=document.createElement('button');restore.textContent='استعادة النسخة المركزية محليًا';restore.hidden=true;restore.disabled=true;const sync=document.createElement('button');sync.textContent='تفعيل الحفظ التلقائي التجريبي';sync.hidden=true;const rollback=document.createElement('button');rollback.textContent='استعادة النسخة المحلية السابقة';rollback.hidden=true;rollback.disabled=true;const review=document.createElement('a');review.href='/legacy-review.html';review.textContent='مراجعة الترحيل';review.style.cssText='color:white;margin-inline:12px';review.hidden=true;const checkButton=document.createElement('button');checkButton.textContent='تحقق من النسخة المركزية';checkButton.hidden=true;const recovery=document.createElement('a');recovery.href='/hani-account-recovery.html';recovery.textContent='استعادة اسم المستخدم أو كلمة المرور';recovery.style.cssText='color:white;margin-inline:12px;text-decoration:underline';bar.append(status,link,recovery,save,download,restore,sync,rollback,review,checkButton);document.body.append(bar);bar.style.maxHeight='32vh';bar.style.overflowY='auto';const space=()=>{const h=Math.ceil(bar.getBoundingClientRect().height);document.documentElement.style.scrollPaddingBottom=(h+16)+'px';document.documentElement.style.scrollPaddingTop='100px';document.body.style.paddingBottom=(h+24)+'px'};if(window.ResizeObserver)new ResizeObserver(space).observe(bar);space();const isHosted=!!document.querySelector('meta[name="hani-native-v5"]');if(isHosted)link.textContent='إدارة حسابي والخروج';const counters=document.createElement('summary'),counterDetails=document.createElement('details'),counterRows=document.createElement('div');if(isHosted){counterDetails.style.cssText='max-height:35vh;overflow:auto;text-align:start;margin-bottom:5px';counters.style.cssText='font-weight:700;cursor:pointer';const full=document.createElement('a');full.href='/api/signing/owner-project.html';full.textContent='تفاصيل عدادات التطوير';full.style.cssText='color:white;display:inline-block;text-decoration:underline;padding:6px';counterDetails.append(counters,counterRows,full);bar.prepend(counterDetails)}
+ const save=document.createElement('button'),download=document.createElement('button');save.textContent='حفظ نسخة تجريبية مركزية';download.textContent='تنزيل النسخة المركزية';save.hidden=download.hidden=true;save.disabled=download.disabled=true;const restore=document.createElement('button');restore.textContent='استعادة النسخة المركزية محليًا';restore.hidden=true;restore.disabled=true;const sync=document.createElement('button');sync.textContent='تفعيل الحفظ التلقائي التجريبي';sync.hidden=true;const rollback=document.createElement('button');rollback.textContent='استعادة النسخة المحلية السابقة';rollback.hidden=true;rollback.disabled=true;const review=document.createElement('a');review.href='/legacy-review.html';review.textContent='مراجعة الترحيل';review.style.cssText='color:white;margin-inline:12px';review.hidden=true;const checkButton=document.createElement('button');checkButton.textContent='تحقق من النسخة المركزية';checkButton.hidden=true;const recovery=document.createElement('a');recovery.href='/hani-account-recovery.html';recovery.textContent='استعادة اسم المستخدم أو كلمة المرور';recovery.style.cssText='color:white;margin-inline:12px;text-decoration:underline';bar.append(status,link,recovery,save,download,restore,sync,rollback,review,checkButton);document.body.append(bar);bar.style.maxHeight='32vh';bar.style.overflowY='auto';const space=()=>{if(document.querySelector('meta[name="hani-native-v5"]'))return;const h=Math.ceil(bar.getBoundingClientRect().height);document.documentElement.style.scrollPaddingBottom=(h+16)+'px';document.documentElement.style.scrollPaddingTop='100px';document.body.style.paddingBottom=(h+24)+'px'};if(window.ResizeObserver)new ResizeObserver(space).observe(bar);space();const isHosted=!!document.querySelector('meta[name="hani-native-v5"]');if(isHosted){link.textContent='إدارة حسابي والخروج';bar.hidden=true;bar.style.cssText='display:none;position:static;background:#174c43;color:white;padding:12px;border-radius:12px;text-align:start;font:14px system-ui';}const counters=document.createElement('summary'),counterDetails=document.createElement('details'),counterRows=document.createElement('div');if(isHosted){counterDetails.style.cssText='max-height:35vh;overflow:auto;text-align:start;margin-bottom:5px';counters.style.cssText='font-weight:700;cursor:pointer';const full=document.createElement('a');full.href='/api/signing/owner-project.html';full.textContent='تفاصيل عدادات التطوير';full.style.cssText='color:white;display:inline-block;text-decoration:underline;padding:6px';counterDetails.append(counters,counterRows,full);bar.prepend(counterDetails)}
  let revision=null,busy=false,account=null,epoch=0,central=null,owned=null,autoOwner=null,autoRunning=false,autoPaused=false;
  const canonical=v=>Array.isArray(v)?'['+v.map(canonical).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}':JSON.stringify(v);
  async function request(path,options={}){return fetch('/api/signing/'+path,{credentials:'same-origin',cache:'no-store',...options})}
  async function local(){const storage=window.schoolStorage492;await storage.idle();await storage.verify();const payload=storage.readInitial();if(!payload)throw Error('لا توجد نسخة محلية مؤكدة');return payload}
  async function sameAccount(owner){const me=await request('me');if(!me.ok)return false;const a=await me.json();return a.id===owner&&a.role==='manager'}
- function controls(){checkButton.disabled=busy||autoRunning||!account||navigator.onLine===false;save.disabled=busy||revision===null;download.disabled=busy||!central?.payload;restore.disabled=busy||!central?.payload;sync.disabled=busy||revision===null;rollback.disabled=busy||!account;sync.textContent=autoOwner===account&&account?'إيقاف الحفظ التلقائي التجريبي':'تفعيل الحفظ التلقائي التجريبي'}
+ function controls(){if(isHosted)mountSyncWarning();checkButton.disabled=busy||autoRunning||!account||navigator.onLine===false;save.disabled=busy||revision===null;download.disabled=busy||!central?.payload;restore.disabled=busy||!central?.payload;sync.disabled=busy||revision===null;rollback.disabled=busy||!account;sync.textContent=autoOwner===account&&account?'إيقاف الحفظ التلقائي التجريبي':'تفعيل الحفظ التلقائي التجريبي'}
  async function refresh(){if(busy)return;const generation=++epoch;revision=null;account=null;central=null;review.hidden=checkButton.hidden=viewLedger.hidden=true;resetLedger();save.hidden=download.hidden=restore.hidden=sync.hidden=rollback.hidden=true;controls();status.textContent='معاينة محلية — البيانات غير متزامنة';try{
  const r=await request('me');if(!r.ok)return;const a=await r.json();if(generation!==epoch)return;if(a.role!=='manager'){status.textContent='جلسة مركزية أخرى — لا يوجد ربط ببيانات المعاينة';return}
  status.textContent='جلسة المدير المركزية متصلة — المعاينة محلية فقط';const stage=await request('legacy-stage');if(!stage.ok)return;const snapshot=await stage.json();if(generation!==epoch)return;
- account=a.id;mountDailyLinks();central=snapshot;review.hidden=checkButton.hidden=viewLedger.hidden=false;rollback.hidden=false;if(autoOwner&&autoOwner!==account)autoOwner=null;save.hidden=sync.hidden=false;download.hidden=restore.hidden=!snapshot.payload;
+ account=a.id;central=snapshot;mountDailyLinks();mountPlannerBadge();review.hidden=checkButton.hidden=viewLedger.hidden=false;rollback.hidden=false;if(autoOwner&&autoOwner!==account)autoOwner=null;save.hidden=sync.hidden=false;download.hidden=restore.hidden=!snapshot.payload;
  if(snapshot.revision===0||(owned?.account===a.id&&owned.revision===snapshot.revision))revision=snapshot.revision;
  else{try{if(canonical(await local())===canonical(snapshot.payload)){revision=snapshot.revision;if(isHosted&&!autoPaused)autoOwner=account}}catch{}}
  if(generation!==epoch)return;if(isHosted)void refreshOwnerCounters();if(revision===null)status.textContent='نسخة مركزية مختلفة — الحفظ محظور حتى مراجعتها';controls();
@@ -369,13 +369,30 @@
   }
   d.showModal();render();
  }
- function mountPlannerBadge(){
-  if(!isHosted||typeof db!=='object'||!['home','records','cat0','cat1','meetings'].includes(route))return;
-  const root=document.getElementById('app');if(!root)return;
-  let section=root.querySelector('[data-admin-planner]');if(!section){section=pnode('section');section.className='panel';section.dataset.adminPlanner='1';root.prepend(section)}
-  const today=todayISO(),p=plannerData(),due=plannerTasks(today,p).filter(t=>!t.done).length,overdue=p.meetings.filter(m=>m.date<today&&!db.meetings.some(x=>x.id===m.id)).length,summary='مهام اليوم: '+due+' · اجتماعات فائتة دون محضر: '+overdue+(p.weekly===null?' · حدد يوم المتابعة الأسبوعية':'');
-  if(section.dataset.summary===summary)return;section.dataset.summary=summary;const info=pnode('p',summary);info.setAttribute('role','status');const b=pbutton('تقويم الأعمال والتذكيرات',()=>void showPlanner(b));const e=pbutton('سجل متابعة الأعمال التحريرية',()=>void showEditorial(e,today));const tasks=pnode('div');tasks.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:6px;text-align:right';for(const t of plannerTasks(today,p).filter(x=>!x.done)){const task=pbutton(t.label,()=>{if(t.key==='students'||t.key==='staff'){const url=(t.key==='students'?'/hani-attendance-ui.html?portal=1&daily=1':'/hani-staff-ledger.html?portal=1&daily=1')+'&date='+encodeURIComponent(today);void openCentralWorkspace(t.label,url,task)}else if(t.key==='editorial')void showEditorial(task,today);else void showPlanner(task,today)});tasks.append(task)}section.replaceChildren(pnode('h3','مهامي اليوم'),info,tasks,b,e);
+ function mountSyncWarning(){
+ if(!isHosted)return;const header=document.querySelector('body>header');if(!header)return;
+ const conflict=!!(account&&central?.payload&&revision===null);let b=header.querySelector('[data-central-sync-warning]');
+ if(!conflict){b?.remove();return}if(!b){b=pbutton('⚠',()=>go('settings'));b.dataset.centralSyncWarning='1';b.setAttribute('aria-label','المزامنة تحتاج إلى مراجعة');b.title='النسخة المركزية مختلفة؛ راجع المزامنة من الإعدادات';header.append(b)}
  }
+ function mountPlannerBadge(){
+  if(!isHosted)return;
+  window.HaniNativeTaskRefresh?.();
+ }
+ // Augment the one pre-existing V5 "أعمال اليوم" button, not a second dashboard.
+ if(isHosted)window.HaniDailyTasks={
+ merge(legacy,closed){
+  if(typeof db!=='object')return legacy;
+  const day=todayISO(),p=plannerData();
+  const out=legacy.filter(t=>!['attendance','writing'].includes(t.id));
+  for(const t of plannerTasks(day,p)){
+   if(t.done||t.key==='next'||(closed&&['students','staff','editorial'].includes(t.key)))continue;
+   const id='central:'+t.key+(t.meeting?':'+t.meeting.id:'');
+   out.push({id,name:t.label,owner:'director',open:()=>{if(t.key==='students'||t.key==='staff'){const url=(t.key==='students'?'/hani-attendance-ui.html?portal=1&daily=1':'/hani-staff-ledger.html?portal=1&daily=1')+'&date='+encodeURIComponent(day);void openCentralWorkspace(t.label,url,null)}else if(t.key==='editorial')void showEditorial(null,day);else void showPlanner(null,day)}});
+  }
+  return out;
+ },
+ calendar:()=>void showPlanner(null,todayISO())
+ };
  async function showEditorial(anchor,date){
   if(!account||!await sameAccount(account))return;
   const owner=account,d=pnode('dialog');d.dir='rtl';d.style.cssText='width:min(96vw,900px);max-height:88vh;overflow:auto;padding:16px;border-radius:16px;border:1px solid #cde1d7';
@@ -403,37 +420,73 @@
   }catch(e){if(valid())msg.textContent='تعذر تحميل الحسابات المرتبطة؛ لم يُحفظ سجل جديد'}
  }
 
- function mountDailyLinks(){
-  if(!isHosted||typeof route!=='string')return;
-  const root=document.getElementById('app');if(!root)return;
-  const home=[
-   ['حضور وغياب الطلاب حسب الحصص','/hani-attendance-ui.html?portal=1'],
-   ['جدول الحصص المركزي','/hani-timetable.html?portal=1'],
-   ['إحصائيات حضور وغياب الطلاب','/hani-student-statistics.html?portal=1'],
-   ['سجل غياب وتأخر واستئذان المعلمين','/hani-staff-ledger.html?portal=1'],
-   ['سجل الحضور عند تعطل نظام حضوري للمعلم','/hani-sequential-ui.html?portal=1&paper=1'],
-   ['التوقيع التتابعي والسجلات','/hani-sequential-ui.html?portal=1'],
-   ['طلبات ومراسلات البوابات','/hani-messages.html?portal=1'],
-   ['إدارة حسابات المعلمين والبوابات','/hani-account-admin.html'],
-   ['إدارة حسابي والخروج','/hani-portal.html'],
-   ['مركز الإشعارات','/hani-notification-inbox.html'],
-   ['أرشيف المستندات المعتمدة','/hani-archive.html'],
-   ['استعادة الحساب','/hani-account-recovery.html']
-  ];
-  const items=route==='home'?home.filter((_,i)=>[0,3,4,5,6,9].includes(i)):route==='schedule'?[home[1]]:route==='attendance'||route==='cat0'?[home[0],home[2],home[3],home[4]]:route==='staff'?[home[7],home[1]]:[];
-  const old=root.querySelector('[data-v5-central-daily]');const favoriteOwner=account||'';if(old&&old.dataset.favoriteOwner===favoriteOwner)return;if(old)old.remove();if(!items.length)return;
-  const section=document.createElement('section');section.className='panel';section.dataset.v5CentralDaily='1';section.dataset.favoriteOwner=favoriteOwner;
-  const h=document.createElement('h3');h.textContent='سجلاتي اليومية';section.append(h);
-  const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px';
-  for(const [label,url] of items){const a=document.createElement('a');a.href=url;a.textContent=label;if(workspacePaths.has(new URL(url,location.origin).pathname))a.onclick=e=>{e.preventDefault();void openCentralWorkspace(label,url,a)};a.style.cssText='display:flex;align-items:center;min-height:48px;padding:10px;border:1px solid #cde1d7;border-radius:12px;color:#174c43;background:#f4f8f6;text-decoration:none;font-weight:600';grid.append(a)}
-  if(route==='staff'){const bind=document.createElement('button');bind.type='button';bind.textContent='ربط حسابات المعلمين الدائم';bind.onclick=()=>void showTeacherBindings(bind).catch(()=>alert('تعذر تحميل الربط المركزي'));grid.append(bind)}section.append(grid);if(route==='home'){const settings=document.createElement('details');settings.append(pnode('summary','الإعدادات والخدمات الأخرى'));for(const [label,url] of home.filter((_,i)=>[1,2,7,8,10,11].includes(i))){const a=pnode('a',label);a.href=url;a.style.cssText='display:block;padding:8px';if(workspacePaths.has(new URL(url,location.origin).pathname))a.onclick=e=>{e.preventDefault();void openCentralWorkspace(label,url,a)};settings.append(a)}const bindSettings=pbutton('ربط حسابات المعلمين الدائم',()=>void showTeacherBindings(bindSettings).catch(()=>alert('تعذر تحميل الربط المركزي')));settings.append(bindSettings);section.append(settings);const fav=pnode('details');fav.append(pnode('summary','المفضلة'));let chosen=[];try{chosen=JSON.parse(localStorage.getItem('hani-native-favorites:'+favoriteOwner)||'[]')}catch{}for(const [label,url] of home){const l=pnode('label');const checkbox=pnode('input');checkbox.type='checkbox';checkbox.checked=chosen.includes(url);checkbox.disabled=!favoriteOwner;checkbox.onchange=()=>{if(!favoriteOwner||account!==favoriteOwner)return;chosen=checkbox.checked?[...new Set([...chosen,url])]:chosen.filter(x=>x!==url);localStorage.setItem('hani-native-favorites:'+favoriteOwner,JSON.stringify(chosen));section.remove();mountDailyLinks()};l.style.display='block';l.append(checkbox,document.createTextNode(label));fav.append(l)}section.append(fav);for(const [label,url] of home.filter(x=>chosen.includes(x[1]))){const a=pnode('a','★ '+label);a.href=url;a.style.cssText='display:block;padding:8px';if(workspacePaths.has(new URL(url,location.origin).pathname))a.onclick=e=>{e.preventDefault();void openCentralWorkspace(label,url,a)};section.insertBefore(a,grid)}const push=pnode('div');section.append(push);void window.HaniDevicePush?.mount(push);}root.prepend(section);
+ const centralTiles=[
+ ['students','كشف حضور وغياب الطلاب','سجل يومي حسب الحصص','✓','/hani-attendance-ui.html?portal=1'],
+ ['timetable','جدول الحصص المركزي','الجدول الأسبوعي','▦','/hani-timetable.html?portal=1'],
+ ['statistics','إحصائيات حضور وغياب الطلاب','تقارير الحضور والغياب','▥','/hani-student-statistics.html?portal=1'],
+ ['staff','الغياب والتأخر والاستئذان','سجل المعلمين','◷','/hani-staff-ledger.html?portal=1'],
+ ['paper','سجل الحضور عند تعطل نظام حضوري للمعلم','تسجيل الدخول والخروج والتوقيع','✎','/hani-sequential-ui.html?portal=1&paper=1'],
+ ['signature','التوقيع التتابعي والسجلات','المعاملات والتوقيعات','✎','/hani-sequential-ui.html?portal=1'],
+ ['messages','طلبات ومراسلات البوابات','المراسلات والاعتمادات','✉','/hani-messages.html?portal=1'],
+ ['accounts','إدارة حسابات المعلمين والبوابات','الحسابات والصلاحيات','♙','/hani-account-admin.html'],
+ ['inbox','مركز الإشعارات','الإشعارات والردود','🔔','/hani-notification-inbox.html'],
+ ['archive','أرشيف المستندات المعتمدة','المستندات النهائية','▤','/hani-archive.html'],
+ ['editorial','سجل متابعة الأعمال التحريرية','متابعة أسبوعية','▤',null],
+ ['calendar','تقويم الأعمال والتذكيرات','المواعيد والمهام','▦',null]
+ ];
+ function centralLaunch(id,anchor){const t=centralTiles.find(x=>x[0]===id);if(!t)return;if(id==='editorial')void showEditorial(anchor,todayISO());else if(id==='calendar')void showPlanner(anchor);else void openCentralWorkspace(t[1],t[4],anchor)}
+ if(isHosted)window.HaniCentralTiles={options:()=>centralTiles.map(t=>({id:'c:'+t[0],label:t[1]})),launch:centralLaunch};
+ function nativeTile(t,existing){const [id,label,sub,icon,url]=t,b=existing||pnode('button');b.type='button';b.className='tile';b.removeAttribute('data-go');b.removeAttribute('data-act');b.dataset.centralTile=id;const ico=pnode('span',icon);ico.className='ico';b.replaceChildren(ico,pnode('b',label),pnode('small',sub));b.onclick=e=>{e.stopPropagation();centralLaunch(id,b)};return b}
+ function mountRecordThumbnails(root){
+ const list=window.schoolCatalog4990;if(!Array.isArray(list))return;
+ const mapping={waiting:1,inquiries:7,ledger:4};
+ const centralMap={students:3,staff:4,editorial:5};
+ for(const b of root.querySelectorAll('#meetingCatalog4991 button,.tile[data-go],.tile[data-central-tile]')){
+  if(b.querySelector('[data-pdf-thumb]'))continue;
+  const title=b.querySelector('b')?.textContent?.trim()||'';
+  const id=centralMap[b.dataset.centralTile]||mapping[b.dataset.go];
+  const item=id?list.find(x=>x.id===id):b.closest('#meetingCatalog4991')?list.find(x=>x.id>=12&&x.id<=27&&x.name===title):null;
+  if(!item||!['cat0','cat1','meetings','period0','period1','period2','period3'].includes(route))continue;
+  const img=pnode('img');img.dataset.pdfThumb='1';img.alt='مصغر نموذج '+item.name;img.src=item.thumbNew||item.thumbOriginal;img.loading='lazy';img.style.cssText='display:block;width:min(100%,165px);height:auto;aspect-ratio:210/297;object-fit:contain;margin:0 auto 10px;border:1px solid #dce5e1;border-radius:5px;background:white';b.prepend(img);
  }
-
+ }
+ function mountDailyLinks(){
+ if(!isHosted||typeof route!=='string')return;const root=document.getElementById('app');if(!root)return;
+ // Home uses only the original V5 search, hero, tasks and navigation cards.
+ const bell=document.getElementById('bell49');if(bell&&!bell.dataset.centralInbox){bell.dataset.centralInbox='1';bell.setAttribute('aria-label','الإشعارات');bell.onclick=()=>centralLaunch('inbox',bell)}
+ const offline=document.getElementById('offline19');if(offline)offline.style.display=route==='settings'?'':'none';
+ if(route==='home'){
+  root.querySelector('#portalBadge47')?.remove();
+  const supervisor=root.querySelector('[data-go="portal16"]');if(supervisor)supervisor.closest('.panel')?.remove();
+ }
+ if(route==='settings'){
+   if(!root.contains(bar)){const target=root.querySelector('.g87tech')||root;target.append(bar)}bar.hidden=false;bar.style.display='block';
+ }else{if(bar.parentNode!==document.body)document.body.append(bar);bar.hidden=true;bar.style.display='none';}
+ const rows=route==='cat0'?['students','staff','paper']:route==='cat1'?['editorial']:route==='cat4'?['signature','messages','archive','statistics']:route==='schedule'?['timetable']:route==='staff'?['accounts']:route==='settings'?['accounts','calendar','inbox']:route==='attendance'?['staff']:route==='ledger'?['staff']:[];
+ if(!rows.length){mountRecordThumbnails(root);return;}
+ const existing=root.querySelector('[data-central-section]');if(existing){mountRecordThumbnails(root);return;}
+ let grid=(['cat0','cat1','cat4'].includes(route)?root.querySelector('.grid'):null);
+ if(!grid){grid=pnode('div');grid.className='grid';root.append(grid)}grid.dataset.centralSection='1';
+ for(const id of rows){const t=centralTiles.find(x=>x[0]===id);
+ let old=null;
+ if(route==='cat0'&&id==='students')old=[...root.querySelectorAll('button')].find(x=>x.textContent.includes('كشف حضور وغياب الطلاب')&&(x.matches('.tile')||x.closest('[data-pilot494]')));
+ if(route==='cat0'&&id==='staff')old=grid.querySelector('[data-go="ledger"]');
+ if(route==='cat1'&&id==='editorial')old=[...root.querySelectorAll('button')].find(x=>/متابعة الأعمال التحريرية/.test(x.textContent)&&(x.matches('.tile')||x.closest('[data-pilot494]')));
+ const legacyPanel=old?.closest('[data-pilot494]');const el=nativeTile(t,old);if(!old||legacyPanel){grid.append(el);if(legacyPanel&&!legacyPanel.children.length)legacyPanel.remove()}
+ }
+ if(route==='settings'){
+  const opts=pnode('section');opts.className='panel';opts.append(pnode('h3','إعدادات الحساب والإشعارات'));
+  const bind=pbutton('ربط حسابات المعلمين الدائم',()=>void showTeacherBindings(bind).catch(()=>alert('تعذر تحميل الربط المركزي')));opts.append(bind);
+  const push=pnode('div');opts.append(push);void window.HaniDevicePush?.mount(push);root.append(opts);const previous=pnode('details');previous.append(pnode('summary','السجلات المحلية السابقة'));previous.append(pbutton('كشف حضور الطلاب السابق',()=>window.HaniLegacyRecordOpen?.daily()),pbutton('متابعة الأعمال التحريرية السابقة',()=>window.HaniLegacyRecordOpen?.weekly()),pbutton('ملف الغياب والتأخر السابق',()=>go('ledger')));opts.append(previous);
+ }
+ if(route==='staff'){const bind=pbutton('ربط حسابات المعلمين الدائم',()=>void showTeacherBindings(bind).catch(()=>alert('تعذر تحميل الربط المركزي')));grid.append(bind)}
+ mountRecordThumbnails(root);
+ }
  let shownNative=null;const oldShowDoc=window.showDoc;if(typeof oldShowDoc==='function'){window.showDoc=function(kind,d){shownNative={kind,id:String(d?.id||'')};const result=oldShowDoc.apply(this,arguments);mountTransactionNumber();if(isHosted&&['meetings','letters','duties'].includes(kind)&&account&&!central?.payload?.[kind]?.some(x=>String(x.id)===String(d.id))&&!d.transactionNumber){const owner=account;void (async()=>{try{const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(owner+'\n'+(kind==='meetings'?'':kind+'\n')+d.id));const ref=(kind==='meetings'?'v5-meeting-':'v5-native-')+Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');const r=await request('document-number',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reference:ref})});if(r.ok&&await sameAccount(owner)){const n=await r.json();const live=db[kind]?.find(x=>String(x.id)===String(d.id));if(live&&n.number){live.transactionNumber=n.number;await writeSchool49(db);mountTransactionNumber()}}}catch{}})()}return result;}}
  function mountTransactionNumber(){if(!isHosted||route!=='preview'||!shownNative)return;const root=document.getElementById('app'),doc=db[shownNative.kind]?.find(x=>String(x.id)===shownNative.id);if(!root||!doc)return;const label=doc.transactionNumber?'رقم المعاملة: '+doc.transactionNumber:'رقم المعاملة المركزي: بانتظار المزامنة';let b=root.querySelector('[data-transaction-number]');if(!b){b=pnode('p');b.dataset.transactionNumber='1';b.style.cssText='text-align:center;font-weight:bold;padding:8px';root.prepend(b)}if(b.textContent!==label)b.textContent=label}
- let pushRoute=new URLSearchParams(location.search).get('push');async function openPushRoute(){if(!pushRoute||!account||!await sameAccount(account))return;const mode=pushRoute;pushRoute=null;history.replaceState(null,'',location.pathname);if(mode==='inbox')void openCentralWorkspace('مركز الإشعارات','/hani-notification-inbox.html');else if(mode==='tasks')void showPlanner(null,todayISO())}
+ let pushRoute=new URLSearchParams(location.search).get('push');async function openPushRoute(){if(!pushRoute||!account||!await sameAccount(account))return;const mode=pushRoute;pushRoute=null;history.replaceState(null,'',location.pathname);if(mode==='inbox')void openCentralWorkspace('مركز الإشعارات','/hani-notification-inbox.html');else if(mode==='tasks'){if(route!=='home')go('home');window.HaniNativeOpenTasks?.()}}
  const v5App=document.getElementById('app');
- if(v5App){new MutationObserver(()=>{mountNativeEntry();mountMeetingSigning();mountDailyLinks();mountPlannerBadge();mountTransactionNumber()}).observe(v5App,{childList:true,subtree:true});mountNativeEntry();mountMeetingSigning();mountDailyLinks();mountPlannerBadge();}
+ if(v5App){new MutationObserver(()=>{mountNativeEntry();mountMeetingSigning();mountDailyLinks();mountPlannerBadge();mountTransactionNumber();mountSyncWarning()}).observe(v5App,{childList:true,subtree:true});mountNativeEntry();mountMeetingSigning();mountDailyLinks();mountPlannerBadge();}
  setInterval(()=>{mountPlannerBadge();void openPushRoute()},60000);setTimeout(()=>void openPushRoute(),1500);window.addEventListener('offline',()=>plannerDialog?.close());window.addEventListener('offline',resetLedger);window.addEventListener('pagehide',resetLedger);
  window.addEventListener('pageshow',refresh);window.addEventListener('focus',refresh);refresh();
 })();

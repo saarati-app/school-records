@@ -9,7 +9,7 @@
   "deployment_run": 50583626648,
   "external_acceptance_run": 50583819991,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "ChatGPT: visible forms, records, teacher binding, portal, UI/device tests and integrated release; Dot: underlying DB/API/auth/sync/notification/signing infrastructure in isolated branch. Dot actual activity unknown until new evidence.",
+  "active_scope": "ChatGPT exact-head release qualification; no shared ref changes until controlled deployment completes. Dot isolated core work only.",
   "next": "Test candidate branch; no shared merge/deployment before evidence. Complete all 16 identity-populated minutes, central sign sequence and return/archive, teacher-account mappings; Dot attendance independent. Do not use old remote signing or register real data in synthetic.",
   "pending": [
     "physical device acceptance",
@@ -913,7 +913,7 @@
   "meeting_sequential_candidate": {
     "branch": "hani-v5-meetings-sequential-20261220",
     "commit": "388ee8383925a387a7a1c8883d001790bfabf2a5",
-    "status": "integrated-6-of-8-groups-success-at-checkpoint-not-deployed",
+    "status": "all eight integrated checks passed; deployment rejected because owner work-split docs advanced development head; requalifying exact head",
     "deployed": false,
     "scope": "16 meeting cards, explicit attendance, decisions blank by default, direct portal/recovery, central sequential request with manual account selection; generic central PDF only; real identity matching and full end-to-end return not verified",
     "test_run": 50585431163,
@@ -940,7 +940,9 @@
       "owner": 50585604234
     },
     "meeting_browser": "passed iPad and iPhone WebKit mock central request, no actual device",
-    "pdf": "approved real Arabic PDF test passed; exact identity template parity pending"
+    "pdf": "approved real Arabic PDF test passed; exact identity template parity pending",
+    "initial_deployment_rejected": 50586055973,
+    "initial_deployment_reason": "Release is not the current development head; server unchanged"
   },
   "owner_work_split": {
     "chatgpt": [

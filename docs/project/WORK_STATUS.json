@@ -1,15 +1,15 @@
 {
   "last_verified": "2026-12-20",
   "owner": "ChatGPT visible school-record delivery and UI; Dot independent core/server/database development when assigned",
-  "status": "Synthetic V5 device tasks, global transaction sequence, simplified daily workflow deployed and independently verified; real device and official approval pending",
+  "status": "Native V5 compact dashboard correction deployed and independently verified; synthetic only. Physical device and official approval pending.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "db9274e8fd0ff6de5f3cd4da29077a4a1bce540e",
-  "staging_deployed_sha": "db9274e8fd0ff6de5f3cd4da29077a4a1bce540e",
-  "infra_ref": "63819d8bf0ce933064fa9d90b52bb3e52e47a8a9",
-  "deployment_run": 50633886223,
-  "external_acceptance_run": 50634137937,
+  "verified_code_base": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
+  "staging_deployed_sha": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
+  "infra_ref": "44b33c6d4349ec29bebad4fb5c54b11fbbd3b584",
+  "deployment_run": 50639081285,
+  "external_acceptance_run": 50639307626,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "ChatGPT visible daily workflow published to synthetic staging; no active deployment lease",
+  "active_scope": "ChatGPT UI correction accepted in synthetic CI and deployed, no active deployment lease",
   "next": "Physical iPhone/iPad opt-in and notification receipt; verified private email recovery; exact record-specific native PDF identity, actual school stamp; new timetable images and remaining records.",
   "pending": [
     "physical device acceptance",
@@ -55,22 +55,21 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "f15e65c712933676f93aa41e7b0e619d2700b129",
+  "previous_staging_deployed_sha": "db9274e8fd0ff6de5f3cd4da29077a4a1bce540e",
   "verified_release": {
-    "sha": "db9274e8fd0ff6de5f3cd4da29077a4a1bce540e",
-    "full": 50633406841,
-    "rehearsal": 50633406821,
-    "device": 50633406893,
-    "native": 50633406903,
-    "meeting": 50633406878,
-    "unified": 50633406829,
-    "hodoor": 50633406850,
-    "workflow_groups_passed": 16,
+    "sha": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
+    "full": 50638457286,
+    "rehearsal": 50638457311,
+    "native": 50638457320,
+    "two_device": 50638457307,
+    "unified": 50638457279,
+    "device": 50638457349,
+    "workflow_groups_passed": 8,
     "workflow_groups_failed": 0,
-    "deployment": 50633886223,
-    "external": 50634137937,
-    "verified_at_utc": "2026-12-20T13:57:01Z",
-    "scope": "Synthetic staging: Web Push durable opt-in and generic privacy-preserving notifications, daily tasks separated from inbox, global transaction number via PostgreSQL advisory locks, owner-specific favorites, paper attendance arrival/departure signature, simpler student/staff daily forms; additive migration preserved existing rows, backup restore checked. Real device push unverified; no official use or real data."
+    "deployment": 50639081285,
+    "external": 50639307626,
+    "verified_at_utc": "2026-12-20T14:45:55Z",
+    "scope": "Original V5 home restored without extra daily lists or obsolete manager re-login. Existing red/green works-today popup merges central tasks, native tile categories and favorites preserved, official PDF template thumbnails for matching daily and all 16 meeting cards, technical staging controls placed inside settings, sync-conflict warning retained. Synthetic only; actual saved-document thumbnails not implemented."
   },
   "private_workbook_version": 14,
   "owner_dashboard_checkpoint": {
@@ -265,25 +264,20 @@
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   },
   "previous_verified_release": {
-    "sha": "f15e65c712933676f93aa41e7b0e619d2700b129",
-    "full": 50630475578,
-    "rehearsal": 50630475626,
-    "meeting": 50630475568,
-    "native": 50630475573,
-    "account": 50630475629,
-    "counters": 50630475576,
-    "two_device": 50630475559,
-    "owner": 50630475627,
-    "hodoor": 50630475564,
-    "unified": 50630475599,
-    "regression_passed": 54,
-    "regression_failed": 0,
+    "sha": "db9274e8fd0ff6de5f3cd4da29077a4a1bce540e",
+    "full": 50633406841,
+    "rehearsal": 50633406821,
+    "device": 50633406893,
+    "native": 50633406903,
+    "meeting": 50633406878,
+    "unified": 50633406829,
+    "hodoor": 50633406850,
     "workflow_groups_passed": 16,
     "workflow_groups_failed": 0,
-    "deployment": 50631083786,
-    "external": 50631273051,
-    "verified_at_utc": "2026-12-20T13:28:53Z",
-    "scope": "Synthetic: 16 exact-title original meeting templates, duty link central signing, actual bound teacher paper attendance, 28→29 table additive migration preserving all original rows, manager approval before teacher followup parent projection, weekly and daily reminders in native V5, generated teacher/parent accounts and supervisor QR; no real person enrollment, email recovery or external push."
+    "deployment": 50633886223,
+    "external": 50634137937,
+    "verified_at_utc": "2026-12-20T13:57:01Z",
+    "scope": "Synthetic staging: Web Push durable opt-in and generic privacy-preserving notifications, daily tasks separated from inbox, global transaction number via PostgreSQL advisory locks, owner-specific favorites, paper attendance arrival/departure signature, simpler student/staff daily forms; additive migration preserved existing rows, backup restore checked. Real device push unverified; no official use or real data."
   },
   "chatgpt_v5_continuity": {
     "owner": "ChatGPT",
@@ -412,12 +406,11 @@
     "handover_sha": "88467a02cfa9d9794339e2ce29f96098726522e2"
   },
   "active_checkpoint": {
-    "sha": "db9274e8fd0ff6de5f3cd4da29077a4a1bce540e",
+    "sha": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
     "branch": "hani-v5-6-development",
     "status": "published-synthetic-verified",
-    "verified_at_utc": "2026-12-20T13:57:01Z",
-    "deployment": 50633886223,
-    "external": 50634137937
+    "deployment": 50639081285,
+    "external": 50639307626
   },
   "counter_evidence_checkpoint": {
     "owner": "ChatGPT",

@@ -25,7 +25,7 @@ function formHtml(record){
  '<header><div class="pilot">بيانات تدريبية · غير صالح للإرسال الرسمي</div><h1>سجل الحضور عند تعطل نظام حضوري للمعلم</h1><p>توثيق الدخول والخروج عند تعذر استخدام حضوري</p>'+(record.transactionNumber?'<p style="text-align:center;font-weight:bold">رقم المعاملة: '+escape(record.transactionNumber)+'</p>':'')+'</header>'+
  '<table><tr><th>المعلم</th><td>'+escape(a.displayName)+'</td></tr><tr><th>تاريخ الواقعة</th><td>'+num([date.year,date.month,date.day],'-')+' هـ / '+num(a.date.split('-'),'-')+' م</td></tr>'+
  '<tr><th>الدخول</th><td>'+num(a.arrival.split(':'),':')+'</td></tr><tr><th>الخروج</th><td>'+num(a.departure.split(':'),':')+'</td></tr></table>'+
- '<p class="small">وقت الدخول والخروج مدخل من المعلم؛ وقت التوقيع مسجّل تلقائيًا بتوقيت الرياض.</p><h2>التوقيعات المعتمدة</h2><table><tr>'+signs+'</tr></table>'+
+ '<p class="small">وقت الدخول والخروج مدخل من المعلم؛ وقت التوقيع مسجّل تلقائيًا بتوقيت الرياض.</p><h2>التوقيعات المعتمدة</h2><table><tr>'+signs+'</tr></table><p style="margin-top:3mm;border:1px solid #c6dacf;min-height:18mm;padding:2mm">ختم المدرسة بعد الاعتماد:</p>'+
  '<footer class="print-meta">مرجع السجل: <bdi dir="ltr">'+escape(record.id)+'</bdi> · الإصدار '+escape(record.version)+'<br>بصمة الاعتماد: <bdi dir="ltr">'+escape(record.approval.digest)+'</bdi><div dir="ltr" class="machine-reference">'+escape(printReference)+'</div></footer></body></html>';
 }
 module.exports={formHtml};

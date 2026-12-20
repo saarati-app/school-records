@@ -67,3 +67,33 @@ test('seen approved messages remain in the inbox but no longer count as unread',
   console.log('HANI_SEEN_MESSAGE_RETAINS_HISTORY_WITHOUT_UNREAD_BADGE_OK');
  }finally{await p.end()}
 });
+
+test('correcting full-day absence removes the pending action but preserves the guardian response',async()=>{
+ const dsn=new URL(process.env.HANI_NOTICE_DB);
+ assert.equal(dsn.hostname,'127.0.0.1');assert.equal(dsn.pathname,'/hani_notice_ci');
+ const p=new Pool({connectionString:dsn.href}),n=inbox.open(p);
+ const s=require('../server-development/student-store.cjs').open(p);
+ const manager={id:'correction-manager'},parent={id:'correction-parent'},student='correction-student',day='2026-12-20';
+ try{
+  await p.query("INSERT INTO hani_sign_accounts (id,school,role) VALUES('correction-manager','correction-school','manager'),('correction-parent','correction-school','parent'),('correction-student','correction-school','student')");
+  await p.query("INSERT INTO hani_sign_parent_links(parent,student,school,approved_by) VALUES('correction-parent','correction-student','correction-school','correction-manager')");
+  const initial=await s.create(manager,student,day,[{period:1,start:420,end:465,teacher:manager.id}]);
+  await s.change(manager,student,day,initial.version,'day',{status:'absent'});
+  await s.absenceSeen(parent,student,day);
+  const reply=await s.absenceReply(parent,student,day,{body:'إفادة محفوظة للاختبار'});
+  const notices=async a=>(await n.list(a)).items.map(x=>x.kind);
+  assert.deepEqual(await notices(manager),['absence-review']);
+  await p.query("UPDATE hani_sign_accounts SET active=false WHERE id=$1",[student]);
+  assert.deepEqual(await notices(manager),[]);
+  await p.query("UPDATE hani_sign_accounts SET active=true WHERE id=$1",[student]);
+  const afterReply=await s.read(manager,student,day);
+  await s.change(manager,student,day,afterReply.version,'day',{status:'present'});
+  assert.deepEqual(await notices(manager),[]);
+  assert.deepEqual(await notices(parent),[]);
+  assert.deepEqual(await s.absenceReplies(manager,day),[]);
+  await assert.rejects(s.absenceDecision(manager,student,day,parent.id,'approved'),e=>e.status===409);
+  const saved=(await p.query("SELECT body,status FROM hani_absence_replies WHERE school='correction-school'")).rows;
+  assert.deepEqual(saved,[{body:reply.body,status:'pending'}]);
+  console.log('HANI_CORRECTED_ABSENCE_CLEARS_ACTION_KEEPS_RESPONSE_OK');
+ }finally{await p.end()}
+});

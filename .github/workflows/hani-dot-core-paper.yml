@@ -42,4 +42,5 @@ jobs:
             psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"
           done
           psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f drafts/staff-reconciliation/hodoor-schema.sql
+          psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f drafts/staff-reconciliation/staff-evidence-schema.sql
           node --test tests/hani-dot-paper-central.pg.cjs

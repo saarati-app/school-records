@@ -1010,7 +1010,7 @@
   "collaboration_setup": {
     "version": 1,
     "phase": "PILOT_PASSED_SHARED_CODE_BLOCKED",
-    "recorded_at_utc": "2026-12-20T17:25:39.624Z",
+    "recorded_at_utc": "2026-12-20T17:26:10.024Z",
     "coordination_branch": "coordination/jojo-handover-20261220",
     "pr": 2,
     "allowed_scope": "Read-only gap analysis and planning by Jojo, ChatGPT and Dot; pilot verified and closed; no further pilot writes, shared code changes, permissions, merges or deploys until Mohammed approves and gates clear.",
@@ -1050,7 +1050,7 @@
       "real_two_agent_handover": "PASS_ACTUAL_ISOLATED_HANDOVER",
       "production_release": "NOT_AUTHORIZED",
       "isolated_handover_rehearsal": "PASS_CHATGPT_ONLY",
-      "main_required_ci": "AGGREGATE_FAILED_CLOSED_CANCELLED_JOBS_RETRY_IN_PROGRESS_NOT_ENFORCED",
+      "main_required_ci": "ISOLATED_PR_GATE_SUCCESS_11_GROUPS_PLUS_GATE_VALIDATED_NOT_ENFORCED",
       "hosting_identity": "PASS_DIRECT_MRFQY_PANEL",
       "full_host_restore_rehearsal": "NOT_TESTED_ON_ALTERNATE_HOST",
       "independent_private_workbook_backup": "UNVERIFIED",
@@ -1261,7 +1261,7 @@
     },
     "next_actions": {
       "Jojo": "May analyze a blank/redacted record form and provide an independent synthetic mockup and field/identity/signing mapping; no app repository writes until explicit lease. Recommend independent GitHub account Write-only, reconnect and repeat isolated access test; identity scope not closed.",
-      "ChatGPT": "Check draft PR #4 exact head and aggregate CI outcomes. All 11 individual groups succeeded across push and PR on same head; aggregate not yet verified unless current_runs says success. After gate completion and remaining safety gates, request explicit permission for targeted integration and required-check rule; no merge/deploy until authorized.",
+      "ChatGPT": "PR #4 exact head validated: run 50654157295 attempt 2 all 11 groups plus gate successful. Do not merge or enforce required check without explicit authorization and other shared-code gates; preserve tested head.",
       "Dot": "Provider inquiry only for clone/export to isolated target, exact quote and prerequisites; no purchase/restore/transfer. Identify independent encrypted backup destination; no source modifications. Core branch preserved, isolated candidate draft #4 tests and next decision coordinated by ChatGPT.",
       "Mohammed": "Decide whether to authorize isolated backup destination and test after confirmed costs, and separate least-privilege access if required; authorize CI-only implementation and explicit sequencing before shared lease generation 1."
     },
@@ -1389,7 +1389,7 @@
       "source": "https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks"
     },
     "isolated_ci_authorization": {
-      "status": "AGGREGATE_FAILED_CLOSED_AFTER_CANCELLED_JOBS_PR_RETRY_STARTED",
+      "status": "ISOLATED_PR_GATE_VALIDATED_SUCCESS_PENDING_APPROVED_INTEGRATION_AND_ENFORCEMENT",
       "owner": "ChatGPT",
       "scope": "Create isolated integration and CI candidate, validate synthetic checks; no merge, deploy, production changes, permission changes or actual school data. Mohammed approved explicitly in chat.",
       "branch": "integration/dot-core-ci-20261220",
@@ -1480,8 +1480,12 @@
       "retry": {
         "run": 50654157295,
         "attempt": 2,
-        "status": "IN_PROGRESS",
-        "reason": "Retry unsuccessful/cancelled CI jobs on same candidate; no code changes."
+        "status": "SUCCESS",
+        "head": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
+        "groups_passed": 11,
+        "gate": "success",
+        "all_jobs_passed": 12,
+        "verified_at_utc": "2026-12-20T17:26:10.024Z"
       }
     },
     "jojo_access_report": {

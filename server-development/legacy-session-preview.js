@@ -441,12 +441,12 @@
  const list=window.schoolCatalog4990;if(!Array.isArray(list))return;
  const mapping={waiting:1,inquiries:7,ledger:4};
  const centralMap={students:3,staff:4,editorial:5};
- for(const b of root.querySelectorAll('#meetingCatalog4991 button,.tile[data-go],.tile[data-central-tile]')){
+ for(const b of root.querySelectorAll('#meetingCatalog4991 button,.tile[data-go],.tile[data-central-tile],.tile')){
   if(b.querySelector('[data-pdf-thumb]'))continue;
-  const title=b.querySelector('b')?.textContent?.trim()||'';
+  const title=b.querySelector('b')?.textContent?.trim()||b.textContent.trim();
   const id=centralMap[b.dataset.centralTile]||mapping[b.dataset.go];
-  const item=id?list.find(x=>x.id===id):b.closest('#meetingCatalog4991')?list.find(x=>x.id>=12&&x.id<=27&&x.name===title):null;
-  if(!item||!['cat0','cat1','meetings','period0','period1','period2','period3'].includes(route))continue;
+  const item=id?list.find(x=>x.id===id):(b.closest('#meetingCatalog4991')||route==='packs4998')?list.find(x=>x.id>=12&&x.id<=27&&(x.name===title||title.startsWith(x.name+' — '))):null;
+  if(!item||!['cat0','cat1','meetings','period0','period1','period2','period3','packs4998'].includes(route))continue;
   const img=pnode('img');img.dataset.pdfThumb='1';img.alt='مصغر نموذج '+item.name;img.src=item.thumbNew||item.thumbOriginal;img.loading='lazy';img.style.cssText='display:block;width:min(100%,165px);height:auto;aspect-ratio:210/297;object-fit:contain;margin:0 auto 10px;border:1px solid #dce5e1;border-radius:5px;background:white';b.prepend(img);
  }
  }

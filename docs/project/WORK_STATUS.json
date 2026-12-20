@@ -1009,11 +1009,11 @@
   },
   "collaboration_setup": {
     "version": 1,
-    "phase": "PILOT_READY_CODE_BLOCKED",
-    "recorded_at_utc": "2026-12-20T15:17:01.896Z",
+    "phase": "PILOT_PASSED_SHARED_CODE_BLOCKED",
+    "recorded_at_utc": "2026-12-20T15:44:05.627Z",
     "coordination_branch": "coordination/jojo-handover-20261220",
     "pr": 2,
-    "allowed_scope": "Read-only onboarding; isolated documentation pilot only after Mohammed assigns Jojo; no shared code writes/deploy until remaining gates pass",
+    "allowed_scope": "Read-only gap analysis and planning by Jojo, ChatGPT and Dot; pilot verified and closed; no further pilot writes, shared code changes, permissions, merges or deploys until Mohammed approves and gates clear.",
     "lease": {
       "owner": null,
       "generation": 0,
@@ -1024,7 +1024,7 @@
       "remote_head": null,
       "file_scope": [],
       "checkpoint": null,
-      "next_step": "Mohammed assigns Jojo only the isolated documentation pilot; shared development/deployment remains blocked until evidence and ownership confirmation."
+      "next_step": "Close outstanding gates, confirm no overlapping active writer, Mohammed explicitly approves and assigns first tightly scoped shared task; next shared generation=1."
     },
     "restore_points": {
       "original_main": "d8d753e5c9a615ebdd1df3edfd8f903d2343b305",
@@ -1046,14 +1046,18 @@
       "prior_live_database_restore_evidence": "PASS_SYNTHETIC_ONLY",
       "main_and_integration_branch_protection": "PASS_CORE_RULES_ACTIVE",
       "current_full_host_and_independent_backup": "PASS_VENDOR_OFFSITE_BACKUP_VISIBLE",
-      "jojo_identity_access": "UNVERIFIED",
-      "real_two_agent_handover": "WAITING_JOJO_ASSIGNED_BY_MOHAMMED",
+      "jojo_identity_access": "PILOT_WRITE_READBACK_VERIFIED_IDENTITY_AND_LEAST_PRIVILEGE_UNVERIFIED",
+      "real_two_agent_handover": "PASS_ACTUAL_ISOLATED_HANDOVER",
       "production_release": "NOT_AUTHORIZED",
       "isolated_handover_rehearsal": "PASS_CHATGPT_ONLY",
       "main_required_ci": "BLOCKED_NO_MAIN_WORKFLOW_AND_PR_CHECK_POLICY",
       "hosting_identity": "PASS_DIRECT_MRFQY_PANEL",
       "full_host_restore_rehearsal": "NOT_TESTED_ON_ALTERNATE_HOST",
-      "independent_private_workbook_backup": "UNVERIFIED"
+      "independent_private_workbook_backup": "UNVERIFIED",
+      "jojo_pilot_access": "PASS_READ_WRITE_EVIDENCE",
+      "memory_reconciliation": "PENDING_STALE_RELEASE_FIELDS_AND_LEGACY_ROLE_TEXT",
+      "exclusive_shared_lease": "BLOCKED_PENDING_MOHAMMED_ASSIGNMENT_AND_NO_OVERLAPPING_WRITER",
+      "shared_code_authorization": "NOT_AUTHORIZED"
     },
     "handover_log": [
       {
@@ -1072,9 +1076,48 @@
         "safe_to_merge": false,
         "safe_to_deploy": false,
         "next_step": "Verify protection, independent backups and actual agent transfer"
+      },
+      {
+        "type": "actual_isolated_jojo_handover",
+        "task": "pilot-v1",
+        "previous_owner": "ChatGPT",
+        "completed_by": "Jojo",
+        "generation": 1,
+        "lease_status": "VERIFIED_COMPLETE_RELEASED",
+        "branch": "handover-pilot/jojo-20261220",
+        "base_sha": "a65901a1e7e2c84bf57bf56699f56c6a6b84f5ee",
+        "wip_commit": "8174da0694928b2b12fa9417721ceab76c5609d0",
+        "receipt_commit": "dabecde90224d7b072227a12959ca672df5ff5b3",
+        "receipt_commit_at_utc": "2026-12-20T15:34:50Z",
+        "reviewed_by": "ChatGPT",
+        "reviewed_at_utc": "2026-12-20T15:44:05.627Z",
+        "scope": [
+          "docs/project/JOJO_PILOT.md"
+        ],
+        "commits_added": 1,
+        "added_lines": 9,
+        "deleted_lines": 0,
+        "original_bytes_preserved": true,
+        "checks": {
+          "exact_prefix_unchanged": true,
+          "append_heading": true,
+          "added_lines": 9,
+          "one_parent": true,
+          "one_commit": true,
+          "one_file": true,
+          "entire_pilot_only_file": true,
+          "coord_non_setup_matches_dev": true,
+          "both_checkpoints_protected": true
+        },
+        "pr": 3,
+        "pr_draft": true,
+        "result": "PASS_ACTUAL_ISOLATED_HANDOVER",
+        "application_tests": "NOT_APPLICABLE_DOCUMENTATION_ONLY",
+        "safe_to_merge": false,
+        "safe_to_deploy": false
       }
     ],
-    "notes": "Existing development status fields preserved exactly from d4ab122104b4e041a425dc8120cdecc2238df832. The collaboration_setup object is additive. No counter, code, runtime or release state changed. Merge remains blocked pending verified pilot/coordination and review of latest branch.",
+    "notes": "Actual isolated handover passed. No application, counters, release state, deployment or permissions changed. Existing development fields preserved from d4ab122104b4e041a425dc8120cdecc2238df832. The non-operational pilot is closed; shared lease remains blocked. Documentation only; PRs remain draft.",
     "protection_evidence": {
       "rulesets": [
         {
@@ -1172,12 +1215,41 @@
       "file_scope": [
         "docs/project/JOJO_PILOT.md"
       ],
-      "status": "WIP_SAVED_WAITING_MOHAMMED_ASSIGNMENT",
+      "status": "VERIFIED_COMPLETE_RELEASED",
       "owner": null,
       "success_condition": "Jojo independently read/push only pilot file, Mohammed reports commit, ChatGPT verifies diff",
       "safe_to_merge": false,
-      "safe_to_deploy": false
+      "safe_to_deploy": false,
+      "previous_owner": "ChatGPT",
+      "completed_by": "Jojo",
+      "generation": 1,
+      "receipt_head": "dabecde90224d7b072227a12959ca672df5ff5b3",
+      "verified_by": "ChatGPT",
+      "verified_at_utc": "2026-12-20T15:44:05.627Z",
+      "commits_added": 1,
+      "added_lines": 9,
+      "deleted_lines": 0,
+      "original_content_preserved": true
     },
-    "reconciled_work_status_with": "d4ab122104b4e041a425dc8120cdecc2238df832"
+    "reconciled_work_status_with": "d4ab122104b4e041a425dc8120cdecc2238df832",
+    "memory_consistency_review": {
+      "verified_development_head": "d4ab122104b4e041a425dc8120cdecc2238df832",
+      "latest_verified_staging_sha": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
+      "older_release_checkpoint_sha": "57047cd7035f9d9947afdd3cc6b998b3fad95613",
+      "older_progress_last_verified_release_sha": "57047cd7035f9d9947afdd3cc6b998b3fad95613",
+      "counters_unchanged": true,
+      "principal_done": 6,
+      "principal_total": 25,
+      "physical_done": 0,
+      "physical_total": 36,
+      "historical_pct": 84.1,
+      "decision": "Older release fields remain historical until targeted reconciliation is reviewed; V5 continuation applies to hosted development without touching original main."
+    },
+    "next_actions": {
+      "Jojo": "Read-only inspect actual saved-document thumbnail gap in hosted V5; report candidate files, dependencies, acceptance checks, HEAD and risks; no write or deploy.",
+      "ChatGPT": "Review stale release fields and legacy roles; propose targeted reconciliation and viable PR CI policy; review Jojo scope; no merge, publication or shared app write.",
+      "Dot": "Read-only review existing backup/restore evidence; propose isolated restoration target, database and attachment/private-workbook checks and cost if any; confirm no overlapping write/deploy lease; no live restore or migration.",
+      "Mohammed": "Confirm Jojo identity and existing least-privilege access; approve gate closure, isolated recovery resources if needed and first exclusive shared task before owner assignment."
+    }
   }
 }

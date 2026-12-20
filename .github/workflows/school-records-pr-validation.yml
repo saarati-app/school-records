@@ -3,7 +3,6 @@ on:
   push:
     branches:
       - integration/dot-core-ci-20261220
-      - integration/ci-negative-probe-20261220
   pull_request:
     branches: [main, hani-v5-6-development]
 permissions:
@@ -28,10 +27,7 @@ jobs:
           node -e 'for (const file of ["WORK_STATUS.json", "PROGRESS.json", "RELEASE_CHECKPOINT.json"]) JSON.parse(require("fs").readFileSync("docs/project/"+file,"utf8"))'
           for file in server-development/{student-store,student-attendance,student-day-preparation,sequential-store,sequential-policy,notification-inbox,project-owner-dashboard,project-owner-engine-counters,project-task-evidence}.cjs hani-archive.js hani-sequential-ui.js; do node --check "$file"; done
           node --test tests/hani-student-attendance.test.cjs tests/hani-task-evidence.test.cjs tests/hani-project-owner-dashboard.test.cjs tests/hani-archive-scope.test.cjs tests/hani-service-worker.test.cjs tests/hani-server-policy.test.cjs tests/hani-central-link.test.cjs
-          bash -n server-development/ci-backup-restore.sh server-development/ci-verify-restored-sequences.sh
-      - name: Verify failure propagation on disposable negative probe only
-        if: github.ref == 'refs/heads/integration/ci-negative-probe-20261220'
-        run: exit 1
+          for script in server-development/ci-backup-restore.sh server-development/ci-verify-restored-sequences.sh; do bash -n "$script"; done
   integration:
     name: Synthetic integration (${{ matrix.group }})
     runs-on: ubuntu-24.04
@@ -54,7 +50,7 @@ jobs:
     env:
       GROUP: ${{ matrix.group }}
       HANI_TEST_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_test
-      HANI_NOTICE_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_test
+      HANI_NOTICE_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_notice_ci
       HANI_NATIVE_TEST_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_test
       HANI_PDF_PYTHON: /usr/bin/python3
     steps:
@@ -82,7 +78,7 @@ jobs:
           case "$GROUP" in
             attendance) init schema sessions student-schema; node --test tests/hani-student-attendance.test.cjs tests/hani-dot-attendance-link.pg.cjs ;;
             counters) init schema sessions student-schema; psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f server-development/migrations/project-owner-grant.sql; node --test tests/hani-dot-owner-engine-counters.pg.cjs ;;
-            notification) init schema sessions student-schema; node --test tests/hani-notification-central-link.pg.cjs ;;
+            notification) psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE hani_notice_ci'; HANI_TEST_DB="$HANI_NOTICE_DB" init schema sessions student-schema; node --test tests/hani-notification-central-link.pg.cjs ;;
             paper) init schema sessions student-schema; psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f drafts/staff-reconciliation/hodoor-schema.sql; psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f drafts/staff-reconciliation/staff-evidence-schema.sql; node --test tests/hani-dot-paper-central.pg.cjs ;;
             sync) init schema sessions legacy-stage student-schema; node --test tests/hani-v5-central-revision.pg.test.cjs ;;
             native) node --test tests/hani-native-v5-hosted-browser.cjs ;;

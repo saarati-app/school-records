@@ -223,46 +223,78 @@
       {
         "id": "sequential-all-records",
         "label": "التوقيع التتابعي المركزي لجميع السجلات المطلوبة",
-        "agent": "shared",
+        "agent": "ChatGPT",
         "status": "pending"
       },
       {
         "id": "student-period-attendance",
         "label": "حضور وغياب الطلاب حسب الحصص وربط التقارير",
-        "agent": "Dot",
+        "agent": "ChatGPT",
         "status": "pending"
       },
       {
         "id": "staff-attendance-issue",
         "label": "الحضور البديل ومشكلات حضوري للمعلمين",
-        "agent": "Dot",
+        "agent": "ChatGPT",
         "status": "pending"
       },
       {
         "id": "staff-absence-sequential",
         "label": "غياب وتأخر واستئذان المعلمين والمساءلات والانتظار بالتوقيع التتابعي",
-        "agent": "Dot",
+        "agent": "ChatGPT",
         "status": "pending"
       },
       {
         "id": "excel-records-delivery",
         "label": "تنزيل السجلات المطلوبة من Excel وربطها بالمعلمين",
-        "agent": "shared",
+        "agent": "ChatGPT",
         "status": "pending"
       },
       {
         "id": "sequential-return-pdf",
         "label": "عودة التوقيع واعتماد المدير وإصدار PDF مؤرشف مطابق للهوية",
-        "agent": "shared",
+        "agent": "ChatGPT",
         "status": "pending"
       },
       {
         "id": "teacher-account-binding",
         "label": "ربط معرف المعلم بحساب مركزي دون تخمين الاسم",
-        "agent": "shared",
+        "agent": "ChatGPT",
         "status": "pending"
       }
     ],
     "criteria": "GitHub commit, successful item-specific test, deployed release, and actual usable school record; do not increase acceptance counter without evidence."
+  },
+  "owner_work_split": {
+    "chatgpt": [
+      "Visible V5 records and new Excel forms",
+      "Attendance by lesson, school scheduling interface and teacher view",
+      "Teacher identity binding, sequential signing workflow, returned approved PDF, UI and portal recovery journey",
+      "Record-specific evidence and iPad/iPhone WebKit then owner physical acceptance"
+    ],
+    "dot": [
+      "Database schemas and migrations",
+      "Server upkeep, backup/restore, sync, API/security and core signing/notification/account engines",
+      "Run independent CI and resolve infrastructure issues"
+    ],
+    "rule": "No simultaneous shared branch deployment; component contracts reviewed and smoke-tested together. No claim of 24/7 activity unless actual scheduler/log evidence. Prioritise visible usable releases; actual record/feature acceptance only."
+  },
+  "record_progress_contract": {
+    "parent": "each requested record or visible feature, not one global counter",
+    "children": [
+      "template_visible",
+      "teacher_identity_mapping",
+      "form_input",
+      "central_persistence",
+      "sequential_signing",
+      "returned_approval",
+      "identity_pdf",
+      "github",
+      "browser_test",
+      "mrfqy",
+      "physical_acceptance"
+    ],
+    "calculation": "only count distinct passed stages with matched evidence; N/A explicit, unknown excluded from completed numerator, stage denominator only required declared stages; no time-based fake progress; add subtask when work begins; refresh local counters every 10 seconds, GitHub rate limits respected",
+    "status": "requested; dashboard nested task-specific stage presentation and durable per-record links pending"
   }
 }

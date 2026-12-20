@@ -1,6 +1,6 @@
 {
   "last_verified": "2026-12-20",
-  "owner": "Muhammad and main ChatGPT conversation (primary development); Dot independent read-only monitoring",
+  "owner": "ChatGPT visible school-record delivery and UI; Dot independent core/server/database development when assigned",
   "status": "Meeting sequential candidate integrated; CI full regression and rehearsal pending; last verified release remains 87710be",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
@@ -9,7 +9,7 @@
   "deployment_run": 50583626648,
   "external_acceptance_run": 50583819991,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "ChatGPT integration and deployment gate; Dot independent attendance scope only, do not concurrently deploy",
+  "active_scope": "ChatGPT: visible forms, records, teacher binding, portal, UI/device tests and integrated release; Dot: underlying DB/API/auth/sync/notification/signing infrastructure in isolated branch. Dot actual activity unknown until new evidence.",
   "next": "Test candidate branch; no shared merge/deployment before evidence. Complete all 16 identity-populated minutes, central sign sequence and return/archive, teacher-account mappings; Dot attendance independent. Do not use old remote signing or register real data in synthetic.",
   "pending": [
     "physical device acceptance",
@@ -722,31 +722,31 @@
       {
         "id": "meeting-roster",
         "label": "ربط مسميات المعلمين الفعلية بالمحاضر",
-        "agent": "unassigned",
+        "agent": "ChatGPT",
         "kind": "school-record"
       },
       {
         "id": "meeting-pdf",
         "label": "تعبئة محضر معتمد تلقائيًا بقالب الهوية",
-        "agent": "unassigned",
+        "agent": "ChatGPT",
         "kind": "school-record"
       },
       {
         "id": "meeting-signatures",
         "label": "إرسال توقيعات الاجتماع واستلامها في مرفقي",
-        "agent": "unassigned",
+        "agent": "ChatGPT",
         "kind": "school-record"
       },
       {
         "id": "meeting-cycles",
         "label": "الدورات الأربع والتذكيرات والقرارات",
-        "agent": "unassigned",
+        "agent": "ChatGPT",
         "kind": "school-record"
       },
       {
         "id": "committee-packets",
         "label": "حزم اللجان والتكاليف والأوصاف والأرشفة",
-        "agent": "unassigned",
+        "agent": "ChatGPT",
         "kind": "school-record"
       },
       {
@@ -768,44 +768,86 @@
       {
         "id": "sequential-all-records",
         "label": "التوقيع التتابعي المركزي لجميع السجلات المطلوبة",
-        "agent": "shared",
+        "agent": "ChatGPT",
         "kind": "feature"
       },
       {
         "id": "student-period-attendance",
         "label": "حضور وغياب الطلاب حسب الحصص وربط التقارير",
-        "agent": "Dot",
+        "agent": "ChatGPT",
         "kind": "school-record"
       },
       {
         "id": "staff-attendance-issue",
         "label": "الحضور البديل ومشكلات حضوري للمعلمين",
-        "agent": "Dot",
+        "agent": "ChatGPT",
         "kind": "school-record"
       },
       {
         "id": "staff-absence-sequential",
         "label": "غياب وتأخر واستئذان المعلمين والمساءلات والانتظار بالتوقيع التتابعي",
-        "agent": "Dot",
+        "agent": "ChatGPT",
         "kind": "school-record"
       },
       {
         "id": "excel-records-delivery",
         "label": "تنزيل السجلات المطلوبة من Excel وربطها بالمعلمين",
-        "agent": "shared",
+        "agent": "ChatGPT",
         "kind": "school-record"
       },
       {
         "id": "sequential-return-pdf",
         "label": "عودة التوقيع واعتماد المدير وإصدار PDF مؤرشف مطابق للهوية",
-        "agent": "shared",
+        "agent": "ChatGPT",
         "kind": "school-record"
       },
       {
         "id": "teacher-account-binding",
         "label": "ربط معرف المعلم بحساب مركزي دون تخمين الاسم",
-        "agent": "shared",
+        "agent": "ChatGPT",
         "kind": "school-record"
+      },
+      {
+        "id": "teacher-timetable-ui",
+        "label": "جدول المعلمين V5 بآلية V6 وعرض الحصة في بوابة المعلم",
+        "agent": "ChatGPT",
+        "kind": "feature"
+      },
+      {
+        "id": "teacher-account-ui",
+        "label": "إدارة حسابات المعلمين وتوليد بيانات الدخول واستعادتها بأمان",
+        "agent": "ChatGPT",
+        "kind": "feature"
+      },
+      {
+        "id": "owner-recovery-ui",
+        "label": "استعادة حساب سجلاتي وبوابة المدير من مسار موحد",
+        "agent": "ChatGPT",
+        "kind": "feature"
+      },
+      {
+        "id": "record-nested-progress",
+        "label": "عداد لكل سجل ومراحل التعبئة والربط والتوقيع وPDF والنشر",
+        "agent": "ChatGPT",
+        "kind": "feature"
+      },
+      {
+        "id": "core-db-integrity",
+        "label": "سلامة قاعدة البيانات والمهاجرات والنسخ والاستعادة",
+        "agent": "Dot",
+        "kind": "feature"
+      },
+      {
+        "id": "core-sync-api",
+        "label": "محركات المزامنة والإشعارات والتوقيع والصلاحيات والخادم",
+        "agent": "Dot",
+        "kind": "feature"
+      },
+      {
+        "id": "core-account-recovery",
+        "label": "آلية استعادة آمنة دون كشف كلمة مرور أو تجاوز التحقق",
+        "agent": "Dot",
+        "kind": "feature"
       }
     ]
   },
@@ -899,5 +941,19 @@
     },
     "meeting_browser": "passed iPad and iPhone WebKit mock central request, no actual device",
     "pdf": "approved real Arabic PDF test passed; exact identity template parity pending"
+  },
+  "owner_work_split": {
+    "chatgpt": [
+      "Visible V5 records and new Excel forms",
+      "Attendance by lesson, school scheduling interface and teacher view",
+      "Teacher identity binding, sequential signing workflow, returned approved PDF, UI and portal recovery journey",
+      "Record-specific evidence and iPad/iPhone WebKit then owner physical acceptance"
+    ],
+    "dot": [
+      "Database schemas and migrations",
+      "Server upkeep, backup/restore, sync, API/security and core signing/notification/account engines",
+      "Run independent CI and resolve infrastructure issues"
+    ],
+    "rule": "No simultaneous shared branch deployment; component contracts reviewed and smoke-tested together. No claim of 24/7 activity unless actual scheduler/log evidence. Prioritise visible usable releases; actual record/feature acceptance only."
   }
 }

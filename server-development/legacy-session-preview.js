@@ -219,6 +219,7 @@
    if(m.date>todayISO()||!m.review4991)throw Error('اعتمد محتوى الاجتماع الفعلي وتحقق من تاريخه قبل الإرسال.');
    const people=(m.people||[]).filter(p=>p.id&&db.staff.some(s=>String(s.id)===String(p.id)));
    if(!people.length)throw Error('لا يوجد معلم محدد في المحضر');
+   if(people.length!==(m.people||[]).length)throw Error('يلزم ربط جميع الحاضرين بملفات المعلمين حتى لا يُنسب توقيع إلى شخص آخر.');
    if(people.length>99)throw Error('عدد الموقّعين يتجاوز الحد');
    const bindings=await ledgerJson('legacy-stage/bindings');if(!valid()||!(await sameAccount(owner)))return;
    const teachers=bindings.accounts,fields=[];

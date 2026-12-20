@@ -31,8 +31,18 @@ jobs:
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright
       - run: npx playwright install --with-deps webkit
       - run: |
-          for schema in schema sessions student-schema account-recovery account-login-name; do
+          for schema in schema sessions student-schema; do
             psql "$HANI_RECOVERY_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"
           done
+          psql "$HANI_RECOVERY_DB" -v ON_ERROR_STOP=1 -c "INSERT INTO hani_sign_accounts(id,school,role) VALUES('migration-existing','migration-school','teacher')"
+          baseline=$(psql "$HANI_RECOVERY_DB" -Atqc 'SELECT id,school,role,active FROM hani_sign_accounts ORDER BY id')
+          for pass in 1 2; do
+            for schema in account-recovery account-login-name account-recovery-rate; do
+              psql "$HANI_RECOVERY_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"
+            done
+            test "$baseline" = "$(psql "$HANI_RECOVERY_DB" -Atqc 'SELECT id,school,role,active FROM hani_sign_accounts ORDER BY id')"
+          done
+          echo HANI_ACCOUNT_MIGRATIONS_IDEMPOTENT_SYNTHETIC_ROWS_PRESERVED
           psql "$HANI_RECOVERY_DB" -v ON_ERROR_STOP=1 -f server-development/migrations/project-owner-grant.sql
+          node --test tests/hani-account-recovery-rate.pg.cjs
           node --test tests/hani-account-recovery.pg.test.cjs tests/hani-account-recovery-browser.cjs

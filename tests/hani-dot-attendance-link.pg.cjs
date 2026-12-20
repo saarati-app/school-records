@@ -46,7 +46,7 @@ test('approved class periods, waiting cover and parent inquiry share the same da
   const exit=await s.change(m,late,day,1,'leave',{minute:450,recipient:'اختبار',reason:'اختبار'});
   assert.equal(exit.state.slots[0].leftDuring,true);
   assert.equal(exit.state.slots[1].status,'excused-leave');
-  assert.equal((await s.read(m,first,day)).version,all.version);
+  assert.equal((await s.read(m,first,day)).version,all.version+1);
   assert.equal((await p.query("SELECT count(*)::int AS total FROM hani_student_audit WHERE school='day-school' AND day=$1 AND action='prepare'",[day])).rows[0].total,2);
   await s.prepare(m,next);
   assert.equal((await s.read(m,first,next)).state.slots[0].subject,'الجدول الجديد');

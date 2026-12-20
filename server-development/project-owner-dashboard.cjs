@@ -192,7 +192,8 @@ function open({pool,env={},readiness,fetcher=globalThis.fetch,clock=Date.now}){
   return q.rowCount===1;
  }
  async function activate(actor,newPassword){
-  if(!initialHash||!await allowed(actor)||typeof newPassword!=='string'||newPassword.length<16||newPassword.length>128)throw fail(403,'Owner activation refused');
+  if(!initialHash||!await allowed(actor))throw fail(403,'Owner activation refused');
+  require('./password-policy.cjs').validatePassword(newPassword,account);
   const {randomBytes,scrypt}=require('node:crypto'),derive=require('node:util').promisify(scrypt);
   const salt=randomBytes(24).toString('hex'),hash=(await derive(newPassword,salt,64)).toString('hex');
   const c=await pool.connect();
@@ -235,5 +236,6 @@ function open({pool,env={},readiness,fetcher=globalThis.fetch,clock=Date.now}){
  return {configured,allowed,data,summary,needsActivation,activate};
 }
 module.exports={open,collect,normalizeCounters,normalizeAudit,liveWork,collectLiveProgress,collectActivity};
+
 
 

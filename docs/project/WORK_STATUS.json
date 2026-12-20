@@ -9,7 +9,7 @@
   "deployment_run": 50569422794,
   "external_acceptance_run": 50569576850,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Account hosted migration candidate pushed; CI in progress at checkpoint; deployed V5 unchanged",
+  "active_scope": "Integrated account migration candidate, shared exact checks pending; staging remains 02acc90",
   "next": "Complete safe hosted account-recovery migration rehearsal and explicit scope, then exact gates and independent staging verification; central parity and evidence-linked upload ledger still open. Physical iPhone/iPad acceptance pending. No real school data or official launch yet.",
   "pending": [
     "physical device acceptance",
@@ -440,8 +440,12 @@
       50581639188,
       50581639127
     ],
-    "status": "CI in progress when recorded; no hosted deployment",
+    "status": "Passed isolated 6/6 and hosted disposable 26-to-28 rehearsal; exact shared branch gates required",
     "scope": "Atomic 26-to-28 table migration; private independent restore; preserved original rows and account IDs; synthetic HTTPS recovery/rename and role boundary verification",
-    "next": "Review actual workflow outcomes, correct failures, run integrated exact gates and only then consider staging publication. No change in acceptance counters."
+    "next": "Review actual workflow outcomes, correct failures, run integrated exact gates and only then consider staging publication. No change in acceptance counters.",
+    "results": {
+      "isolated": "6/6 passed",
+      "hosted": "success; all original table rows preserved, backup restore and restart, trusted HTTPS teacher alias/recovery and owner denial"
+    }
   }
 }

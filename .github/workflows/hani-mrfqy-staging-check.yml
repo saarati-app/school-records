@@ -10,6 +10,9 @@ on:
       - 'deploy/mrfqy-owner-private-enroll.py'
       - 'deploy/owner-dashboard-release.txt'
       - 'deploy/native-v5-release.txt'
+      - 'deploy/account-recovery-release.txt'
+      - 'deploy/mrfqy-account-migration-functions.sh'
+      - 'tests/hani-account-hosted-https.py'
       - '.github/workflows/hani-mrfqy-staging-check.yml'
       - 'docs/project/RELEASE_CHECKPOINT.json'
       - 'Dockerfile'
@@ -87,6 +90,12 @@ jobs:
           HANI_STAGING_CONFIRM: INITIALIZE_SYNTHETIC_MRFQY_ONLY
         run: |
           set -euo pipefail
+          if [[ -f deploy/account-recovery-release.txt ]]; then
+            baseline=02acc9078093eb4fbc26ff1f432b011538dc3e48
+            git worktree add --detach "$RUNNER_TEMP/hani-account-baseline" "$baseline"
+            (cd "$RUNNER_TEMP/hani-account-baseline"; bash deploy/mrfqy-staging-update.sh "$baseline") | tee "$RUNNER_TEMP/account-baseline.log"
+            grep -qx HANI_NATIVE_V5_ADDITIVE_MIGRATION_VERIFIED "$RUNNER_TEMP/account-baseline.log"
+          fi
           bash deploy/mrfqy-staging-update.sh "$GITHUB_SHA" | tee "$RUNNER_TEMP/update.log"
           grep -qx HANI_STAGE_BACKUP_RESTORE_VERIFIED "$RUNNER_TEMP/update.log"
           grep -qx HANI_STAGE_DATABASE_RESTART_PERSISTENCE_OK "$RUNNER_TEMP/update.log"
@@ -100,7 +109,12 @@ jobs:
           done
           curl -fsS --max-time 4 --cacert "$HOME/.hani-mrfqy-staging/tls.crt" https://127.0.0.1:18443/readyz >/dev/null
           test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc 'SELECT count(*) FROM hani_student_profiles')" = 13
-          expected_tables=23; if [[ -f deploy/owner-dashboard-release.txt ]]; then expected_tables=24; fi; if [[ -f deploy/native-v5-release.txt ]]; then expected_tables=26; grep -qx HANI_NATIVE_V5_ADDITIVE_MIGRATION_VERIFIED "$RUNNER_TEMP/update.log"; grep -qx HANI_NATIVE_V5_ANONYMOUS_DENIED "$RUNNER_TEMP/update.log"; fi
+          expected_tables=23; if [[ -f deploy/owner-dashboard-release.txt ]]; then expected_tables=24; fi; if [[ -f deploy/native-v5-release.txt ]]; then expected_tables=26; if [[ ! -f deploy/account-recovery-release.txt ]]; then grep -qx HANI_NATIVE_V5_ADDITIVE_MIGRATION_VERIFIED "$RUNNER_TEMP/update.log"; fi; grep -qx HANI_NATIVE_V5_ANONYMOUS_DENIED "$RUNNER_TEMP/update.log"; fi
+          if [[ -f deploy/account-recovery-release.txt ]]; then
+            expected_tables=28
+            grep -qx HANI_ACCOUNT_HOSTED_MIGRATION_PRESERVED_ALL_ROWS "$RUNNER_TEMP/update.log"
+            grep -qx HANI_ACCOUNT_HOSTED_READY "$RUNNER_TEMP/update.log"
+          fi
           test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = "$expected_tables"
           echo HANI_STAGE_UPDATE_REHEARSAL_OK
       - name: Verify actual HTTPS preview, synthetic manager and teacher restriction
@@ -211,7 +225,7 @@ jobs:
           jq -nc --arg a owner-ci-fixture --arg p "$old_password" '{account:$a,password:$p}' > "$tmp/login.json"
           test "$(curl -sS "${ca[@]}" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data-binary @"$tmp/login.json" "$root/login")" = 401
           login owner-ci-fixture "$new_password"
-          unset old_password new_password
+          unset old_password
           echo HANI_OWNER_FIRST_LOGIN_ROTATION_OK
           curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/project-owner/access" | jq -e '.allowed==true'
           curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/project-owner/dashboard" > "$tmp/dashboard.json"
@@ -240,3 +254,8 @@ jobs:
             fi
           done
           echo HANI_OWNER_HTTPS_ROLE_ISOLATION_OK
+          if [[ -f deploy/account-recovery-release.txt ]]; then
+            export HANI_ACCEPTANCE_TEACHER_PASSWORD
+            HANI_CI_ACTIVATED_OWNER_PASSWORD="$new_password" python3 tests/hani-account-hosted-https.py
+          fi
+          unset new_password

@@ -23,13 +23,13 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U hani_test -d hani_test"
           --health-interval 5s --health-timeout 5s --health-retries 12
-    env:
-      HANI_CI_PG_CONTAINER: ${{ job.services.postgres.id }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Restore seeded audit IDs and reject sequence drift
+        env:
+          HANI_CI_PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
           pg() { docker exec -i "$HANI_CI_PG_CONTAINER" "$@"; }

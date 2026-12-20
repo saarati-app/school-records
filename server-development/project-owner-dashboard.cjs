@@ -4,6 +4,7 @@ const REPO='saarati-app/school-records', SHARED='hani-v5-6-development';
 const API='https://api.github.com/repos/'+REPO, RAW='https://raw.githubusercontent.com/'+REPO;
 const REF=/^[a-zA-Z0-9][a-zA-Z0-9/_-]{0,99}$/, SHA=/^[a-f0-9]{40}$/, ID=/^[a-zA-Z0-9_-]{1,128}$/;
 const taskEvidence=require('./project-task-evidence.cjs');
+const engineCounters=require('./project-owner-engine-counters.cjs');
 const COUNTERS=['principal','corrections','infrastructure','prior_deployment','new_requests','physical_device_acceptance','student_historical','base_paths_historical'];
 const CACHE_MS=60*60*1000, RETRY_MS=10*60*1000, RECENT_MS=30*60*1000, MAX_BYTES=768*1024;
 const PROGRESS_MS=10000, ACTIVITY_MS=3*60000;
@@ -220,7 +221,7 @@ function open({pool,env={},readiness,fetcher=globalThis.fetch,clock=Date.now}){
    }
    await pending;
   }
-  const [progress,activity]=await livePending;const uploads=await records();
+  const [[progress,activity],uploads,engines]=await Promise.all([livePending,records(),engineCounters.read(pool,school)]);
   // Recheck authorization after the asynchronous source fetch, including account deactivation.
   if(!await allowed(actor)||await needsActivation(actor))throw fail(403,'Forbidden');
   let health='unknown';
@@ -233,7 +234,7 @@ function open({pool,env={},readiness,fetcher=globalThis.fetch,clock=Date.now}){
    return {...s,recentEvidence:recent,state:!s.lastEvidenceAt?'unknown':!recent||sourceError||age>=CACHE_MS?'stale':s.test?.status==='in_progress'?'test-in-progress':'recent-evidence'}
   })}:null;
   return {checkedAt:new Date(now2).toISOString(),sourceStatus:!cache?'unavailable':sourceError||age>=CACHE_MS?'stale':cache.source.warnings.length?'partial':'fresh',
-   sourceAgeMs:age,live:{progress,activity},records:uploads,server:{status:health,checkedAt:new Date(now2).toISOString(),release:liveRelease,deployedAt,
+   sourceAgeMs:age,live:{progress,activity},records:uploads,engines,server:{status:health,checkedAt:new Date(now2).toISOString(),release:liveRelease,deployedAt,
     recordedRelease:snapshot?.documentedRelease?.sha||null,releaseMatch:liveRelease&&snapshot?.documentedRelease?.sha?liveRelease===snapshot.documentedRelease.sha:null},snapshot};
  }
  return {configured,allowed,data,summary,needsActivation,activate};

@@ -9,7 +9,7 @@
   "deployment_run": 50582298680,
   "external_acceptance_run": 50582503049,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Verified account release; next central record parity and evidence-linked upload ledger",
+  "active_scope": "Task-linked upload evidence candidate; isolated CI 12/12 passed, shared exact gates pending",
   "next": "Continue V5 canonical forms, signature/archive links and evidence-linked task upload ledger; physical iPad/iPhone acceptance and remaining workbook requirements still pending. Owner must enroll backup recovery codes while signed in. No real school data or official launch yet.",
   "pending": [
     "physical device acceptance",
@@ -486,5 +486,56 @@
     },
     "deployment": 50582298680,
     "external": 50582503049
+  },
+  "upload_tasks": {
+    "version": 1,
+    "tasks": [
+      {
+        "id": "owner-counters",
+        "label": "العدادات الرئيسية والفرعية المتوسعة",
+        "agent": "ChatGPT",
+        "kind": "feature",
+        "commit": "02acc9078093eb4fbc26ff1f432b011538dc3e48",
+        "test": 50568975502,
+        "release": "02acc9078093eb4fbc26ff1f432b011538dc3e48",
+        "deployment": 50569422794,
+        "external": 50569576850
+      },
+      {
+        "id": "account-recovery",
+        "label": "استعادة الحساب وتغيير اسم المستخدم",
+        "agent": "shared",
+        "kind": "feature",
+        "commit": "2605cbed0dde3fca109b59de0986277c0f75b2b7",
+        "test": 50581907588,
+        "release": "2605cbed0dde3fca109b59de0986277c0f75b2b7",
+        "deployment": 50582298680,
+        "external": 50582503049
+      },
+      {
+        "id": "task-upload-dashboard",
+        "label": "عداد مراحل رفع المهام",
+        "agent": "ChatGPT",
+        "kind": "feature",
+        "commit": "be0fd2d3047b79dda893025a27e02815b977f758",
+        "test": 50582775327
+      },
+      {
+        "id": "school-record-upload",
+        "label": "ربط رفع السجلات المدرسية بمهمة محددة",
+        "agent": "ChatGPT",
+        "kind": "school-record"
+      }
+    ]
+  },
+  "task_evidence_checkpoint": {
+    "owner": "ChatGPT",
+    "branch": "hani-v5-task-evidence-20261220",
+    "commit": "be0fd2d3047b79dda893025a27e02815b977f758",
+    "run": 50582775327,
+    "passed": 12,
+    "failed": 0,
+    "status": "isolated verified; shared exact gate pending, not deployed",
+    "next": "Publish exact tested bundle; actual per-school-record task linking not yet implemented"
   }
 }

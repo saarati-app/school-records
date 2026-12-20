@@ -60,6 +60,27 @@ function render(result){
  const audit=current.audit||snap?.audit;
  const auditGroup=group('audit','تدقيق Excel المرجعي',n(audit?.total),[...(audit?countRows(audit.counts,auditLabels):[]),...(audit?.groups||[]).map(g=>group('audit-'+g.id,g.label,n(g.total),[row('الأولوية',g.priority),...countRows(g.counts,auditLabels)],opened)),row('تاريخ المرجع',audit?.asOf||'غير موثق'),node('p','نتائج التدقيق التاريخية، لا تمثل إنجازًا أو قبولًا جديدًا.','sub')],opened);
  const w=current.work;
+ const labels={verified:'مؤكد بالدليل',recorded:'مسجل؛ التحقق المستقل غير متاح',unknown:'غير موثق',failed:'فشل الاختبار', 'in-progress':'الاختبار جارٍ','not-applicable':'غير مطلوب'};
+ const loggedTasks=current.taskLedger||snap?.taskLedger;
+ const taskRows=Array.isArray(loggedTasks)?loggedTasks.map(t=>{
+   const proof=(snap?.taskLedger||[]).find(p=>p.id===t.id&&p.commit===t.commit&&p.test===t.test&&p.deployment===t.deployment&&p.external===t.external&&p.release===t.release);
+   const freshProof=proof&&['fresh','partial'].includes(result.sourceStatus);
+   const github=freshProof?proof.github:t.commit?'recorded':'unknown';
+   const tested=freshProof?proof.tested:t.test?'recorded':'unknown';
+   const hosted=freshProof&&server.release===t.release&&server.status==='ready'?proof.server:t.release?'recorded':'unknown';
+   return {...t,github,tested,hosted,school:t.kind==='school-record'?'unknown':'not-applicable'};
+ }):null;
+ const taskGroup=group('task-upload','متابعة رفع المهام',taskRows?n(taskRows.length):'غير موثق',[
+   ...(taskRows||[]).map(t=>group('task-'+t.id,t.label,t.hosted==='verified'?'منشور':t.tested==='verified'?'مختبر':t.github==='verified'?'مرفوع':'غير مؤكد',[
+     row('المسؤول',t.agent),row('GitHub',labels[t.github]),row('الاختبار',labels[t.tested]),row('مرفقي',labels[t.hosted]),row('سجلات المدرسة',labels[t.school]),
+     t.commit?link('https://github.com/saarati-app/school-records/commit/'+t.commit,'دليل Commit'):null,
+     t.test?link('https://github.com/saarati-app/school-records/actions/runs/'+t.test,'دليل الاختبار'):null,
+     t.deployment?link('https://github.com/saarati-app/school-records/actions/runs/'+t.deployment,'دليل النشر'):null,
+     t.external?link('https://github.com/saarati-app/school-records/actions/runs/'+t.external,'التحقق الخارجي'):null
+   ],opened)),
+   node('p','الرفع والاختبار والنشر منفصلة؛ لا يُحسب رفع سجل مدرسي من عدد السجلات الإجمالي أو من نجاح البرمجة.','sub')
+ ],opened);
+
 
  append(root,section('العدادات الرئيسية',[
  group('acceptance','عدادات الإنجاز والقبول',freshest?.principal?n(freshest.principal.done)+' / '+n(freshest.principal.total):'غير موثق',[
@@ -67,6 +88,7 @@ function render(result){
   ...acceptance,row('آخر قراءة',date(current.checkedAt||snap?.source?.githubCheckedAt))
  ],opened),
  auditGroup,
+ taskGroup,
  group('records','السجلات المحفوظة على الخادم',n(records.saved),[
   row('السجلات المركزية',n(records.saved)),row('نسخ PDF المؤرشفة',n(records.archived)),
   node('p','أعداد من قاعدة بيانات المدرسة. النسخ المؤرشفة ليست بنود قبول.','sub')
@@ -80,7 +102,7 @@ function render(result){
  group('agents','التزامات Dot وChatGPT الموثقة',logged.length?n(new Set(logged.map(h=>h.commit).filter(Boolean)).size):'غير موثق',[
   row('Dot · التزامات فريدة في سجل التسليم',attributed('Dot')),
   row('ChatGPT · التزامات فريدة في سجل التسليم',attributed('ChatGPT')),
-  row('رفع مرتبط بمهمة محددة','غير موثق'),w?group('work-checkpoint','آخر حزمة موثقة',short(w.checkpoint),[row('الحالة المسجلة',w.recordedStatus||w.status),row('الفرع',w.branch||'غير موثق'),row('وقت الدليل',date(w.recordedAt)),node('p',w.scope||'غير موثق','sub'),w.run?link('https://github.com/saarati-app/school-records/actions/runs/'+w.run,'دليل الاختبار'):null,node('p','لا يعني سجل العمل أن الوكيل يعمل الآن.','sub')],opened):null,
+  row('مهام مسجلة بأدلة مستقلة',taskRows?n(taskRows.length):'غير موثق'),w?group('work-checkpoint','آخر حزمة موثقة',short(w.checkpoint),[row('الحالة المسجلة',w.recordedStatus||w.status),row('الفرع',w.branch||'غير موثق'),row('وقت الدليل',date(w.recordedAt)),node('p',w.scope||'غير موثق','sub'),w.run?link('https://github.com/saarati-app/school-records/actions/runs/'+w.run,'دليل الاختبار'):null,node('p','لا يعني سجل العمل أن الوكيل يعمل الآن.','sub')],opened):null,
   node('p','من أحدث سجل تسليم متاح فقط، لا ننسب رفعًا إلى وكيل من التخمين. لا تجمع العددين إذا ظهر الالتزام عند الجهتين.','sub')
  ],opened),
  group('server','خادم مرفقي',server.release?short(server.release):'غير موثق',[

@@ -1,0 +1,29 @@
+name: Hani task-linked upload evidence
+on:
+  push:
+    branches: [hani-v5-task-evidence-20261220, hani-v5-6-development]
+    paths:
+      - 'server-development/project-task-evidence.cjs'
+      - 'server-development/project-owner-dashboard.cjs'
+      - 'owner-project.js'
+      - 'tests/hani-task-evidence.test.cjs'
+      - 'tests/hani-project-owner-browser.cjs'
+      - '.github/workflows/hani-task-upload-evidence.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/hani-task-evidence.test.cjs tests/hani-project-owner-dashboard.test.cjs
+      - run: |
+          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+          npx playwright install --with-deps webkit
+          node --test tests/hani-project-owner-browser.cjs

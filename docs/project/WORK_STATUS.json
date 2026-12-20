@@ -1,21 +1,23 @@
 {
-  "last_verified": "2026-12-19",
-  "owner": "Muhammad and main ChatGPT conversation (primary development); Dot independent read-only monitoring",
-  "status": "Canonical V5 absence branch verified; exact shared release tests pending before any publish",
+  "last_verified": "2026-12-20",
+  "owner": "Dot executing while Muhammad is away; GitHub coordinates overlapping work",
+  "status": "Verified synthetic staging publication; real device and official acceptance pending",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "84bf81b69a0daf3aa167eb25ada9860e6701a3c4",
-  "staging_deployed_sha": "84bf81b69a0daf3aa167eb25ada9860e6701a3c4",
-  "infra_ref": "fcee8ea13437845c0eaec4e76d93ca6acd1e05af",
-  "deployment_run": 50532283091,
-  "external_acceptance_run": 50532469068,
+  "verified_code_base": "aa79849539026b4e0330ab6ed36ff87029aec18c",
+  "staging_deployed_sha": "aa79849539026b4e0330ab6ed36ff87029aec18c",
+  "infra_ref": "86a862c622affe42559fa90aa82462edbe9f2f39",
+  "deployment_run": 50557264471,
+  "external_acceptance_run": 50557447252,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "ChatGPT primary: integrate guarded original V5 teacher absence to central record, test hosted owner permissions and two device contexts; Dot read-only monitoring",
-  "next": "Exact shared full and rehearsal and all affected tests; controlled staging only after successful CI; verify externally; retain 84bf81b until then.",
+  "active_scope": "Published synthetic V5 canonical absence synchronization and expandable owner counters; authorization and no-overwrite boundaries unchanged.",
+  "next": "Track detailed counter evidence, prepare isolated hosted account migration/rehearsal without bypassing release guards, and obtain genuine iPad/iPhone acceptance later.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
     "new request acceptance 12",
-    "official approval"
+    "official approval",
+    "hosted account recovery and login-name migration",
+    "workbook nested counters"
   ],
   "rules": "No overwrite; isolated branches; real test evidence; no confidential data; no background execution implied.",
   "parallel_chatgpt_checkpoint": {
@@ -47,26 +49,22 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "ab540a5c3806235038ed99229744fed8ddd394c2",
+  "previous_staging_deployed_sha": "84bf81b69a0daf3aa167eb25ada9860e6701a3c4",
   "verified_release": {
-    "sha": "84bf81b69a0daf3aa167eb25ada9860e6701a3c4",
-    "full": 50531706228,
-    "rehearsal": 50531706212,
-    "native": 50531706327,
-    "owner": 50531706447,
-    "permission": 50531706205,
-    "calendar": 50531706325,
-    "expanded": 50531706289,
-    "absence": 50531706448,
-    "account": 50531706231,
-    "notification": 50531706291,
-    "hodoor": 50531706352,
+    "sha": "aa79849539026b4e0330ab6ed36ff87029aec18c",
+    "full": 50556678627,
+    "rehearsal": 50556678630,
+    "native": 50556678593,
+    "owner": 50556678631,
+    "permission": 50556678632,
+    "expanded": 50556678629,
+    "two_device": 50556678601,
     "browser_passed": 54,
     "browser_failed": 0,
-    "deployment": 50532283091,
-    "external": 50532469068,
-    "verified_at_utc": "2026-12-19T19:54:43Z",
-    "scope": "Native original V5 owner-only synthetic HTTPS interface, centralized PostgreSQL snapshot sync at 10 seconds once baseline confirmed, conflict/draft guard, real owner counters, password self-change, central notification refresh; no real-school acceptance, no official release"
+    "deployment": 50557264471,
+    "external": 50557447252,
+    "verified_at_utc": "2026-12-20T00:07:18Z",
+    "scope": "Published synthetic V5 canonical absence synchronization and expandable owner counters; authorization and no-overwrite boundaries unchanged."
   },
   "private_workbook_version": 13,
   "owner_dashboard_checkpoint": {
@@ -237,18 +235,24 @@
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   },
   "previous_verified_release": {
-    "sha": "ab540a5c3806235038ed99229744fed8ddd394c2",
-    "full": 50527363714,
-    "rehearsal": 50527363777,
-    "calendar": 50527363768,
-    "timetable": 50527363713,
-    "expanded": 50527363692,
-    "owner_permission": 50527363708,
-    "owner": 50527363712,
-    "deployment": 50527942177,
-    "external": 50528111639,
-    "verified_at_utc": "2026-12-19T19:11:49Z",
-    "scope": "synthetic central date picker and safe timetable updates only; no new completion counts"
+    "sha": "84bf81b69a0daf3aa167eb25ada9860e6701a3c4",
+    "full": 50531706228,
+    "rehearsal": 50531706212,
+    "native": 50531706327,
+    "owner": 50531706447,
+    "permission": 50531706205,
+    "calendar": 50531706325,
+    "expanded": 50531706289,
+    "absence": 50531706448,
+    "account": 50531706231,
+    "notification": 50531706291,
+    "hodoor": 50531706352,
+    "browser_passed": 54,
+    "browser_failed": 0,
+    "deployment": 50532283091,
+    "external": 50532469068,
+    "verified_at_utc": "2026-12-19T19:54:43Z",
+    "scope": "Native original V5 owner-only synthetic HTTPS interface, centralized PostgreSQL snapshot sync at 10 seconds once baseline confirmed, conflict/draft guard, real owner counters, password self-change, central notification refresh; no real-school acceptance, no official release"
   },
   "chatgpt_v5_continuity": {
     "owner": "ChatGPT",
@@ -355,5 +359,16 @@
     "passed": 2,
     "failed": 0,
     "verified_at": "2026-12-19T20:34:32.750Z"
+  },
+  "dot_account_preview": {
+    "branch": "hani-v5-account-recovery-preview",
+    "commit": "115e74e698a0409f797e53802c296af4632e6300",
+    "run": 50548393780,
+    "scope": "Four local synthetic PostgreSQL and WebKit tests, not included in hosted release."
+  },
+  "documentation_followup": {
+    "commit": "6608b3c87fa6f657840c947b28f21318c4d94cce",
+    "rehearsal": 50557554383,
+    "result": "Failed later disposable owner-dashboard HTTPS assertions; exact deployed application rehearsal and independent live verification passed before this documentation-only commit."
   }
 }

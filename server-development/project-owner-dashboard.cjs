@@ -4,6 +4,7 @@ const REPO='saarati-app/school-records', SHARED='hani-v5-6-development';
 const API='https://api.github.com/repos/'+REPO, RAW='https://raw.githubusercontent.com/'+REPO;
 const REF=/^[a-zA-Z0-9][a-zA-Z0-9/_-]{0,99}$/, SHA=/^[a-f0-9]{40}$/, ID=/^[a-zA-Z0-9_-]{1,128}$/;
 const taskEvidence=require('./project-task-evidence.cjs');
+const engineCounters=require('./project-owner-engine-counters.cjs');
 const COUNTERS=['principal','corrections','infrastructure','prior_deployment','new_requests','physical_device_acceptance','student_historical','base_paths_historical'];
 const CACHE_MS=60*60*1000, RETRY_MS=10*60*1000, RECENT_MS=30*60*1000, MAX_BYTES=768*1024;
 const PROGRESS_MS=10000, ACTIVITY_MS=3*60000;
@@ -136,7 +137,7 @@ async function collect(fetcher,now){
   previousRegression:documentedTest({passed:ret.passed,failed:ret.failed,run:ret.run,expectedCommit:ret.commit},runs[ret.run])
  };
  return {source:{repository:REPO,branch:SHARED,head,recordDay:day(work.last_verified),progressDay:day(progress.as_of),githubCheckedAt:new Date(now).toISOString(),warnings},scopes:details,overlap,overlapBranch,
-  counters,taskLedger:taskEvidence.assess(taskEvidence.normalize(work.upload_tasks),runs,current?.exact_live_release),audit:normalizeAudit(progress.audit_snapshot),historicalGeneralPct:historical,programmingCompletionPct:null,tests,errors,handovers:history,handoverLog,
+  counters,taskLedger:taskEvidence.assess(taskEvidence.normalize(work.upload_tasks),runs,current),audit:normalizeAudit(progress.audit_snapshot),historicalGeneralPct:historical,programmingCompletionPct:null,tests,errors,handovers:history,handoverLog,
   documentedRelease:{sha:currentSha,at:iso(current?.closed_at_utc)||iso(release.verified_at_utc),scope:'synthetic staging only'},
   links:{repository:fixedUrl(''),master:fixedUrl('blob/'+head+'/docs/project/PROJECT_MASTER.md'),workStatus:fixedUrl('blob/'+head+'/docs/project/WORK_STATUS.json'),progress:fixedUrl('blob/'+head+'/docs/project/PROGRESS.json'),tests:fixedUrl('blob/'+head+'/docs/project/TEST_RESULTS.md'),handover:fixedUrl('blob/'+head+'/docs/project/HANDOVER.md')}};
 }
@@ -220,7 +221,7 @@ function open({pool,env={},readiness,fetcher=globalThis.fetch,clock=Date.now}){
    }
    await pending;
   }
-  const [progress,activity]=await livePending;const uploads=await records();
+  const [[progress,activity],uploads,engines]=await Promise.all([livePending,records(),engineCounters.read(pool,school)]);
   // Recheck authorization after the asynchronous source fetch, including account deactivation.
   if(!await allowed(actor)||await needsActivation(actor))throw fail(403,'Forbidden');
   let health='unknown';
@@ -233,7 +234,7 @@ function open({pool,env={},readiness,fetcher=globalThis.fetch,clock=Date.now}){
    return {...s,recentEvidence:recent,state:!s.lastEvidenceAt?'unknown':!recent||sourceError||age>=CACHE_MS?'stale':s.test?.status==='in_progress'?'test-in-progress':'recent-evidence'}
   })}:null;
   return {checkedAt:new Date(now2).toISOString(),sourceStatus:!cache?'unavailable':sourceError||age>=CACHE_MS?'stale':cache.source.warnings.length?'partial':'fresh',
-   sourceAgeMs:age,live:{progress,activity},records:uploads,server:{status:health,checkedAt:new Date(now2).toISOString(),release:liveRelease,deployedAt,
+   sourceAgeMs:age,live:{progress,activity},records:uploads,engines,server:{status:health,checkedAt:new Date(now2).toISOString(),release:liveRelease,deployedAt,
     recordedRelease:snapshot?.documentedRelease?.sha||null,releaseMatch:liveRelease&&snapshot?.documentedRelease?.sha?liveRelease===snapshot.documentedRelease.sha:null},snapshot};
  }
  return {configured,allowed,data,summary,needsActivation,activate};

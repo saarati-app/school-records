@@ -1,0 +1,57 @@
+name: Hani Dot PostgreSQL restore continuity
+on:
+  push:
+    branches: [hani-v5-dot-core-infrastructure]
+    paths:
+      - 'server-development/ci-restore-sequences.sql'
+      - 'server-development/ci-verify-restored-sequences.sh'
+      - 'server-development/ci-backup-restore.sh'
+      - '.github/workflows/hani-dot-core-restore-sequences.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_test
+        options: >-
+          --health-cmd "pg_isready -U hani_test -d hani_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore seeded audit IDs and reject sequence drift
+        env:
+          HANI_CI_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          pg() { docker exec -i "$HANI_CI_PG_CONTAINER" "$@"; }
+          pg psql -X -v ON_ERROR_STOP=1 -U hani_test -d hani_test < server-development/schema.sql
+          pg psql -X -v ON_ERROR_STOP=1 -U hani_test -d hani_test <<'SQL'
+          INSERT INTO hani_sign_records (id,school,version,state)
+          VALUES ('test','synthetic',1,'{"id":"test","school":"synthetic","version":1}');
+          INSERT INTO hani_sign_audit (record,school,actor,action,version)
+          VALUES ('test','synthetic','tester','first',1),('test','synthetic','tester','second',2);
+          SQL
+          pg createdb -U hani_test hani_restore_test
+          pg pg_dump -U hani_test -Fc --no-owner --no-acl hani_test |
+            pg pg_restore -U hani_test --exit-on-error --no-owner --no-acl -d hani_restore_test
+          verify() { bash server-development/ci-verify-restored-sequences.sh hani_test hani_restore_test; }
+          verify
+          pg psql -X -v ON_ERROR_STOP=1 -U hani_test -d hani_restore_test \
+            -c "SELECT setval(pg_get_serial_sequence('hani_sign_audit','id'),2,false)" >/dev/null
+          if verify; then echo 'restore check ignored drift in next audit ID' >&2; exit 1; fi
+          pg psql -X -v ON_ERROR_STOP=1 -U hani_test -d hani_restore_test \
+            -c "SELECT setval(pg_get_serial_sequence('hani_sign_audit','id'),2,true)" >/dev/null
+          verify
+          pg psql -X -qAt -v ON_ERROR_STOP=1 -U hani_test -d hani_restore_test \
+            -c "INSERT INTO hani_sign_audit(record,school,actor,action,version) VALUES ('test','synthetic','tester','after-restore',3) RETURNING id" |
+            grep -qx 3
+          echo HANI_CI_RESTORE_CONTINUES_AUDIT_IDS_WITHOUT_COLLISION

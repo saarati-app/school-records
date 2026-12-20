@@ -18,14 +18,22 @@ function normalize(raw){
  }
  return out;
 }
-function assess(tasks,runs,currentRelease){
+function assess(tasks,runs,checkpoint){
+ const exactRelease=safeSha(checkpoint?.exact_live_release);
+ const deployment=run(checkpoint?.deployment_run),external=run(checkpoint?.external_verification_run);
+ const isLive=checkpoint?.intent==='synthetic-staging-release-verified'&&exactRelease&&deployment&&external&&deployment!==external;
+ const finished=(actual,key)=>actual?.id===key&&actual.status==='completed'&&actual.conclusion==='success';
  if(!tasks)return null;
  return tasks.map(t=>{
   const r=runs?.[t.test],d=runs?.[t.deployment],x=runs?.[t.external];
-  const same=!!t.commit&&r?.commit===t.commit;
+  const same=!!t.commit&&!!t.test&&r?.id===t.test&&r.commit===t.commit;
   const success=same&&r.status==='completed'&&r.conclusion==='success';
-  const tested=same?r.status==='completed'?(success?'verified':r.conclusion==='failure'?'failed':'unknown'):'in-progress':t.test?'recorded':'unknown';
-  const published=success&&!!t.release&&currentRelease===t.release&&d?.status==='completed'&&d.conclusion==='success'&&x?.status==='completed'&&x.conclusion==='success';
+  const tested=same?r.status==='completed'?(success?'verified':r.conclusion==='failure'?'failed':'unknown'):['queued','in_progress','waiting','requested','pending'].includes(r.status)?'in-progress':'unknown':t.test?'recorded':'unknown';
+  // Infra workflow commits differ from the application commit. Require the
+  // exact two run IDs on the accepted release checkpoint, not any green pair.
+  const published=success&&isLive&&exactRelease===t.release
+   &&t.deployment===deployment&&t.external===external&&t.test!==deployment&&t.test!==external
+   &&finished(d,deployment)&&finished(x,external);
   return {...t,github:same?'verified':t.commit?'recorded':'unknown',tested,server:published?'verified':t.release?'recorded':'unknown',school:t.kind==='school-record'?'unknown':'not-applicable'};
  });
 }

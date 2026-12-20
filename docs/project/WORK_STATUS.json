@@ -1010,7 +1010,7 @@
   "collaboration_setup": {
     "version": 1,
     "phase": "PILOT_PASSED_SHARED_CODE_BLOCKED",
-    "recorded_at_utc": "2026-12-20T17:00:37.965Z",
+    "recorded_at_utc": "2026-12-20T17:04:27.081Z",
     "coordination_branch": "coordination/jojo-handover-20261220",
     "pr": 2,
     "allowed_scope": "Read-only gap analysis and planning by Jojo, ChatGPT and Dot; pilot verified and closed; no further pilot writes, shared code changes, permissions, merges or deploys until Mohammed approves and gates clear.",
@@ -1389,7 +1389,7 @@
       "source": "https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks"
     },
     "isolated_ci_authorization": {
-      "status": "AUTHORIZED_ISOLATED_REVIEW_WIP",
+      "status": "ISOLATED_CANDIDATE_RETEST_IN_PROGRESS",
       "owner": "ChatGPT",
       "scope": "Create isolated integration and CI candidate, validate synthetic checks; no merge, deploy, production changes, permission changes or actual school data. Mohammed approved explicitly in chat.",
       "branch": "integration/dot-core-ci-20261220",
@@ -1398,7 +1398,23 @@
       "checkpoint": "checkpoint/pre-jojo-latest-development-20261220",
       "shared_lease_unchanged": true,
       "safe_to_merge": false,
-      "safe_to_deploy": false
+      "safe_to_deploy": false,
+      "initial_head": "1a17ab13a0898bc5e147e1519657b93a6dc6410e",
+      "remote_head": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
+      "pr": 4,
+      "pr_draft": true,
+      "tree_verified_dot26_exact": true,
+      "tree_verified_dev_unchanged_outside_dot_scope": true,
+      "additional_file": ".github/workflows/school-records-pr-validation.yml",
+      "first_run": {
+        "id": 50653916567,
+        "groups_passed": 10,
+        "groups_failed": 1,
+        "gate": "failure",
+        "cause": "Notification fixture guard expected hani_notice_ci but used hani_test; workflow setting corrected without changing application files."
+      },
+      "current_push_run": 50654134903,
+      "current_pr_run": 50654157295
     },
     "jojo_access_report": {
       "source": "Jojo's report relayed by Mohammed",
@@ -1420,6 +1436,12 @@
       "proposed_provider_inquiry": "Ask only whether offsite 50 GB can be cloned/exported to isolated VPS, required resources and total quote; no purchase/restore or source modification.",
       "cost": "UNVERIFIED_FINAL_QUOTE",
       "destination": "UNAPPROVED_PRIVATE_ENCRYPTED_STORAGE"
+    },
+    "record_intake_workflow": {
+      "status": "DOCUMENTED_PREPARATION_ALLOWED_ONLY",
+      "protocol": "SHARED_AGENT_PROTOCOL.md",
+      "prepare_before_gates": "Review blank/redacted user-supplied record, map fields and propose approved-identity layout or isolated synthetic draft; no shared code branch or real data in public repository.",
+      "after_gates": "Lease per record, stable teacher account ID and school scope, centralized sequential signing, verified exact PDF/archive, synthetic tests and owner device acceptance, draft PR and WIP handoff; do not reuse actual signature as new approval."
     }
   }
 }

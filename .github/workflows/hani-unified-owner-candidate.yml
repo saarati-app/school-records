@@ -1,0 +1,43 @@
+name: Hani unified owner workspace and private recovery candidate
+on:
+  push:
+    branches: [hani-v5-daily-workflow-20261220]
+permissions:
+  contents: read
+jobs:
+  native-v5:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: native_test
+          POSTGRES_PASSWORD: isolated_synthetic_fixture
+          POSTGRES_DB: native_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U native_test -d native_test"
+          --health-interval 3s --health-timeout 3s --health-retries 15
+    env:
+      HANI_NATIVE_TEST_DB: postgresql://native_test:isolated_synthetic_fixture@127.0.0.1:5432/native_test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: npx playwright install --with-deps webkit
+      - run: node --test tests/hani-native-v5-hosted-browser.cjs
+      - name: Verify private operator recovery without changing owner ID or other accounts
+        run: |
+          set -euo pipefail
+          createdb --maintenance-db="$HANI_NATIVE_TEST_DB" hani_acceptance
+          export HANI_PRIVATE_RECOVERY_DB="${HANI_NATIVE_TEST_DB%/*}/hani_acceptance"
+          for s in schema sessions account-recovery account-login-name; do
+            psql "$HANI_PRIVATE_RECOVERY_DB" -v ON_ERROR_STOP=1 -f "server-development/$s.sql"
+          done
+          psql "$HANI_PRIVATE_RECOVERY_DB" -v ON_ERROR_STOP=1 -f server-development/migrations/project-owner-grant.sql
+          node --test tests/hani-operator-owner-recovery.pg.test.cjs

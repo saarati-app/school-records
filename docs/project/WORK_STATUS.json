@@ -1010,7 +1010,7 @@
   "collaboration_setup": {
     "version": 1,
     "phase": "PILOT_PASSED_SHARED_CODE_BLOCKED",
-    "recorded_at_utc": "2026-12-20T16:39:42.445Z",
+    "recorded_at_utc": "2026-12-20T16:51:40.263Z",
     "coordination_branch": "coordination/jojo-handover-20261220",
     "pr": 2,
     "allowed_scope": "Read-only gap analysis and planning by Jojo, ChatGPT and Dot; pilot verified and closed; no further pilot writes, shared code changes, permissions, merges or deploys until Mohammed approves and gates clear.",
@@ -1046,20 +1046,21 @@
       "prior_live_database_restore_evidence": "PASS_SYNTHETIC_ONLY",
       "main_and_integration_branch_protection": "PASS_CORE_RULES_ACTIVE",
       "current_full_host_and_independent_backup": "PASS_VENDOR_OFFSITE_BACKUP_VISIBLE",
-      "jojo_identity_access": "PILOT_WRITE_READBACK_VERIFIED_IDENTITY_AND_LEAST_PRIVILEGE_UNVERIFIED",
+      "jojo_identity_access": "BLOCKED_PILOT_ATTRIBUTED_TO_ADMIN_ACCOUNT_EFFECTIVE_APP_SCOPE_UNVERIFIED",
       "real_two_agent_handover": "PASS_ACTUAL_ISOLATED_HANDOVER",
       "production_release": "NOT_AUTHORIZED",
       "isolated_handover_rehearsal": "PASS_CHATGPT_ONLY",
-      "main_required_ci": "BLOCKED_NO_MAIN_WORKFLOW_AND_PR_CHECK_POLICY",
+      "main_required_ci": "POLICY_PROPOSED_NOT_CONFIGURED",
       "hosting_identity": "PASS_DIRECT_MRFQY_PANEL",
       "full_host_restore_rehearsal": "NOT_TESTED_ON_ALTERNATE_HOST",
       "independent_private_workbook_backup": "UNVERIFIED",
       "jojo_pilot_access": "PASS_READ_WRITE_EVIDENCE",
-      "memory_reconciliation": "PENDING_STALE_RELEASE_FIELDS_AND_LEGACY_ROLE_TEXT",
+      "memory_reconciliation": "COORDINATION_BRANCH_TARGETED_RECONCILIATION_VERIFIED_PENDING_APPROVED_INTEGRATION",
       "exclusive_shared_lease": "BLOCKED_PENDING_MOHAMMED_ASSIGNMENT_AND_NO_OVERLAPPING_WRITER",
       "shared_code_authorization": "NOT_AUTHORIZED",
       "thumbnail_readonly_analysis": "PASS_REVIEWED_NO_CODE",
-      "jojo_thumbnail_coordination_ack": "PASS_RELAYED_ACK_MATCHES_REPOSITORY"
+      "jojo_thumbnail_coordination_ack": "PASS_RELAYED_ACK_MATCHES_REPOSITORY",
+      "dot_inventory_report": "PASS_REMOTE_HEAD_DIFF_CI_CONFIRMED_READ_ONLY"
     },
     "handover_log": [
       {
@@ -1245,13 +1246,24 @@
       "physical_done": 0,
       "physical_total": 36,
       "historical_pct": 84.1,
-      "decision": "Older release fields remain historical until targeted reconciliation is reviewed; V5 continuation applies to hosted development without touching original main."
+      "decision": "Current release fields corrected and V5/roles explicitly clarified on coordination branch only; historical entries and counters retained. Requires reviewed targeted integration, not wholesale replacement.",
+      "coordination_reconciled_files": [
+        "RELEASE_CHECKPOINT.json",
+        "PROGRESS.json",
+        "DEVELOPMENT_RULES.md",
+        "HANDOVER.md",
+        "NEXT_TASKS.md"
+      ],
+      "reconciled_current_release": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
+      "release_current_fields_consistent": true,
+      "older_daily_release_preserved": true,
+      "development_and_main_unchanged": true
     },
     "next_actions": {
-      "Jojo": "Scope acknowledgment received and checked; wait for gate closure, explicit Mohammed assignment and verified Dot handoff. No further read-only confirmation loop required; no branch, code, commit or deploy yet.",
-      "ChatGPT": "Coordinate gate evidence, targeted stale-memory reconciliation and viable PR CI; review Dot's proposed contract and synthetic evidence then Jojo's work; no merge/deploy or shared app write without authorization.",
-      "Dot": "Provide one read-only gate evidence report: current HEAD/any active overlapping writer or unpushed work, isolated full host restoration plan (no live restoration), independent encrypted attachment/private workbook backup and verification status, costs/resources requiring approval, and bounded renderer/API contract proposal with auth and integrity tests. Do not modify project or host; await explicit generation 1 assignment.",
-      "Mohammed": "Confirm identity/access and outstanding gate evidence, no competing writer, approve safe isolated resources if required; explicitly approve and assign first scoped Dot task. No permission changes, merge or deploy implied."
+      "Jojo": "Wait for gate closure and assignment. When asked, identify actual authenticated GitHub principal/app and effective repository access without transmitting credentials, and confirm no competing writer; pilot is attributed to admin account, not verified independent least privilege.",
+      "ChatGPT": "Review Dot core dependency/scope before thumbnail implementation; verify the memory reconciliation draft, and plan minimal main PR-only CI. Request explicit approval for any workflow/protection or code changes; no merge/deploy.",
+      "Dot": "Read-only obtain provider confirmation whether full offsite backup can be cloned/exported to isolated target; obtain concrete cost and prerequisites, inventory encrypted independent attachments/workbook backup locations without copying real data or secrets. Preserve core branch and examine overlap/semantic compatibility plan, no merges or code changes.",
+      "Mohammed": "Decide whether to authorize isolated backup destination and test after confirmed costs, and separate least-privilege access if required; authorize CI-only implementation and explicit sequencing before shared lease generation 1."
     },
     "thumbnail_proposal": {
       "status": "PROPOSED_NOT_AUTHORIZED",
@@ -1319,6 +1331,62 @@
       "authorization_granted": false,
       "safe_to_merge": false,
       "safe_to_deploy": false
+    },
+    "dot_inventory_review": {
+      "status": "READ_ONLY_REPORT_REVIEWED",
+      "reported_by": "Dot via Mohammed",
+      "reviewed_by": "ChatGPT",
+      "dot_branch": "hani-v5-dot-core-infrastructure",
+      "dot_head": "604822133539e1bbb402b9654f5b50da0d641792",
+      "shared_development_head": "d4ab122104b4e041a425dc8120cdecc2238df832",
+      "merge_base": "91545633a3be9c2b4cec055e1fba6743b49533bd",
+      "dot_commits": 17,
+      "dot_files": 26,
+      "development_commits": 7,
+      "development_files": 8,
+      "intersection": [],
+      "diverged": true,
+      "paper_ci": {
+        "run": 50637611277,
+        "head_verified": true,
+        "result": "success"
+      },
+      "prior_ci": [
+        {
+          "run": 50634585431,
+          "result": "success",
+          "scope": "two-device",
+          "head_match_to_current": false
+        },
+        {
+          "run": 50634585436,
+          "result": "success",
+          "scope": "notification",
+          "head_match_to_current": false
+        }
+      ],
+      "historical_branches_no_bulk_merge": true,
+      "local_unpushed_work": "Dot reports no unsaved new feature after checking three working copies; not independently verified by ChatGPT",
+      "backup": "Vendor record visible historically; no isolated full host restoration or independently verified complete private workbook/attachment backup. Dot did not re-check provider panel during this report.",
+      "thumbnail_renderer": "Poppler/pdftoppm candidate only; review current dependency, isolation, resource/benchmark and license before approving installation or Dockerfile change.",
+      "integration_warning": "Zero exact filename overlap with latest shared changes since common base does not prove semantic compatibility. Dot core changes sequential-store.cjs also needed by proposed thumbnail task. Preserve and review Dot core separately before implementing overlapping thumbnail code. Do not automatically rebase/merge or reorder assigned generations; seek Mohammed approval to set sequence.",
+      "identity_warning": {
+        "pilot_commit": "dabecde90224d7b072227a12959ca672df5ff5b3",
+        "commit_author_login": "saarati-app",
+        "commit_committer_login": "saarati-app",
+        "repo_account_permission": "admin",
+        "actual_app_token_scope": "UNVERIFIED",
+        "conclusion": "Proven isolated collaboration, not proof of independent minimum access. Verify authenticated principal and effective app/installation permission without secrets; approval required before changing permissions."
+      },
+      "safe_to_merge": false,
+      "safe_to_deploy": false
+    },
+    "ci_policy_proposal": {
+      "status": "POLICY_PROPOSED_NOT_CONFIGURED",
+      "main_workflows_path_observed": "404",
+      "proposed_check": "school-records-pr-gate",
+      "policy": "An always-triggered pull_request gate for main and tested integration candidate; synthetic data only; read-only contents permission, no hosting credentials, no deploy, no private data, no path exclusion that leaves a required check pending. Validate JSON/docs, relevant syntax and safe synthetic checks on exact PR candidate; aggregate required check fails if a required job fails/cancels/skips inappropriately. Bootstrap on a separate authorized CI-only branch and draft PR, validate successful and intentional failing synthetic examples, then request Mohammed approval before requiring the named check. No new rule or workflow installed in this report.",
+      "source": "https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks"
     }
   }
 }

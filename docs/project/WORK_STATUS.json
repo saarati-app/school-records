@@ -1013,5 +1013,50 @@
       "Run independent CI and resolve infrastructure issues"
     ],
     "rule": "No simultaneous shared branch deployment; component contracts reviewed and smoke-tested together. No claim of 24/7 activity unless actual scheduler/log evidence. Prioritise visible usable releases; actual record/feature acceptance only."
+  },
+  "collaboration_setup": {
+    "version": 1,
+    "phase": "SETUP_BLOCKED",
+    "recorded_at_utc": "2026-12-20T14:48:36.206Z",
+    "coordination_branch": "coordination/jojo-handover-20261220",
+    "pr": 2,
+    "allowed_scope": "Read-only onboarding; no shared code writes/deploy by Jojo until gates pass",
+    "lease": {
+      "owner": null,
+      "generation": 0,
+      "status": "BLOCKED",
+      "task": null,
+      "branch": null,
+      "base_sha": null,
+      "remote_head": null,
+      "file_scope": [],
+      "checkpoint": null,
+      "next_step": "Complete onboarding gates; verify active agent has stopped before claiming a task."
+    },
+    "restore_points": {
+      "original_main": "d8d753e5c9a615ebdd1df3edfd8f903d2343b305",
+      "verified_staging": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
+      "verified_staging_checkpoint_branch": "checkpoint/pre-jojo-20261220",
+      "observed_later_development": "d4ab122104b4e041a425dc8120cdecc2238df832",
+      "later_development_checkpoint_branch": "checkpoint/pre-jojo-latest-development-20261220",
+      "staging_deploy_run": 50639081285,
+      "staging_external_run": 50639307626,
+      "isolated_rehearsal_run": 50638457311,
+      "verified_staging_database_backup_restore": true,
+      "new_full_host_offsite_snapshot_verified": false,
+      "attachments_and_private_workbook_snapshot_verified": false
+    },
+    "gates": {
+      "git_checkpoint": "PASS",
+      "documentation": "WIP",
+      "prior_live_database_restore_evidence": "PASS_SYNTHETIC_ONLY",
+      "main_and_integration_branch_protection": "BLOCKED_AUTH",
+      "current_full_host_and_independent_backup": "BLOCKED_ACCESS",
+      "jojo_identity_access": "UNVERIFIED",
+      "real_two_agent_handover": "UNVERIFIED",
+      "production_release": "NOT_AUTHORIZED"
+    },
+    "handover_log": [],
+    "notes": "Observed new commits and CI from another session during setup, no ownership assumed. Do not overwrite WORK_STATUS on shared branch; merge only this object after latest-content review. No counter or prior release evidence changed."
   }
 }

@@ -48,3 +48,7 @@
 ## تحديث وتسليم — ٢٠ ديسمبر ٢٠٢٦، ٠٨:٠٣ الرياض
 - الإصدار الفعلي [87710be](https://github.com/saarati-app/school-records/commit/87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba) منشور؛ [النشر 50583626648](https://github.com/saarati-app/school-records/actions/runs/50583626648)، [التحقق الخارجي 50583819991](https://github.com/saarati-app/school-records/actions/runs/50583819991)، 10/10 مجموعات ناجحة، [54/54](https://github.com/saarati-app/school-records/actions/runs/50583188447)، [13/13 عدادات المهام](https://github.com/saarati-app/school-records/actions/runs/50583188401). فشل [50582936576](https://github.com/saarati-app/school-records/actions/runs/50582936576) في تمييز Dot بعد نقل المسؤولية، وصحح وأعيد اختباره [50583188378](https://github.com/saarati-app/school-records/actions/runs/50583188378) بنجاح. لم يعد ترحيل قاعدة الحساب. لا قبول جديد للمدرسة الفعلية. 
 - راجع [تدقيق الاجتماعات V5](MEETINGS_V5_AUDIT.md) و[جدولة النواقص 347](REMAINING_SCHEDULE.json). يظل ربط المحضر المولد بالقالب والموظفين الفعليين والتوقيع المركزي ودليل رفع سجل معين مهام مفتوحة، دون تغيير العدادات التاريخية. أول دفعة تالية الاجتماعات واعتماد تبعياتها. لا توجد دفعة نشر جارية، نقطة استئناف آمنة لـDot عند تسليم المسؤولية.
+
+
+## تأسيس التنسيق الثلاثي — 20 ديسمبر 2026
+راجع [SHARED_AGENT_PROTOCOL.md](SHARED_AGENT_PROTOCOL.md) قبل أي تسليم إلى جوجو. هذه دفعة توثيق معزولة للمراجعة، لا تصريح بالكتابة أو النشر حتى إغلاق بوابة التأسيس.

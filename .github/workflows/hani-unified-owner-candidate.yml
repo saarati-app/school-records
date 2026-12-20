@@ -31,6 +31,11 @@ jobs:
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: npx playwright install --with-deps webkit
       - run: node --test tests/hani-native-v5-hosted-browser.cjs
+      - name: Verify approved meeting and editorial PDFs
+        run: |
+          python3 -m venv "$RUNNER_TEMP/hani-pdf-venv"
+          "$RUNNER_TEMP/hani-pdf-venv/bin/pip" install 'weasyprint==65.1'
+          HANI_PDF_PYTHON="$RUNNER_TEMP/hani-pdf-venv/bin/python" HANI_MEETING_REAL_PDF=1 node --test tests/hani-v5-meeting-pdf.test.cjs tests/hani-v5-editorial-pdf.test.cjs
       - name: Verify private operator recovery without changing owner ID or other accounts
         run: |
           set -euo pipefail

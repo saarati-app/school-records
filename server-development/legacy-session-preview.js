@@ -277,6 +277,100 @@
  window.addEventListener('pagehide',()=>workspace?.close());
  // Existing V6 central workflows, exposed directly from the original V5.
  // All destination pages keep their own authenticated role checks.
+
+ // Daily and weekly planner is stored in the existing V5 revisioned snapshot.
+ const taskNames={students:'مراجعة حضور وغياب الطلاب',staff:'مراجعة حضور وغياب المعلمين',editorial:'متابعة الأعمال التحريرية'};
+ const weekdayNames=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+ const dateAdd=(d,n)=>new Date(Date.parse(d+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
+ const weekday=d=>new Date(d+'T12:00:00Z').getUTCDay();
+ function plannerData(){return db.adminPlanner2026||{weekly:null,checked:{},meetings:[],editorial:[]}}
+ function plannerTasks(date,p=plannerData()){
+  const list=[];if(weekday(date)<5)for(const key of ['students','staff'])list.push({key,label:taskNames[key],done:!!p.checked[date+':'+key]});
+  if(p.weekly===weekday(date))list.push({key:'editorial',label:taskNames.editorial,done:p.editorial.some(x=>x.date===date)});
+  for(const m of p.meetings.filter(m=>m.date===date))list.push({key:'meeting',label:m.title,done:db.meetings.some(x=>x.id===m.id),meeting:m});
+  for(const m of db.meetings.filter(m=>m.next===date&&!p.meetings.some(x=>x.date===date&&x.title===m.title)))list.push({key:'next',label:'متابعة اجتماع: '+m.title,done:false});
+  return list;
+ }
+ function pnode(tag,label){const e=document.createElement(tag);if(label)e.textContent=label;return e}
+ function pbutton(label,fn){const b=pnode('button',label);b.type='button';b.style.minHeight='44px';b.onclick=fn;return b}
+ function pfield(label,input){const l=pnode('label',label);l.style.display='block';l.append(input);return l}
+ let plannerBusy=false,plannerDialog=null;
+ async function persistPlanner(next,owner){
+  if(plannerBusy||!owner||account!==owner)throw Error('جلسة المدير غير مؤكدة');
+  plannerBusy=true;const before=db.adminPlanner2026;try{if(!await sameAccount(owner)||account!==owner)throw Error('جلسة المدير غير مؤكدة');db.adminPlanner2026=next;db.dirty=true;await writeSchool49(db);}
+  catch(e){db.adminPlanner2026=before;throw e}finally{plannerBusy=false}
+  if(account===owner&&revision!==null&&!busy&&!autoRunning)await pushSnapshot(false);
+ }
+ function clonePlanner(){return JSON.parse(JSON.stringify(plannerData()))}
+ async function showPlanner(anchor,initial=todayISO()){
+  if(plannerDialog?.open||!account||!await sameAccount(account))return;
+  const owner=account,d=pnode('dialog');plannerDialog=d;d.dir='rtl';d.style.cssText='width:min(96vw,850px);max-height:88vh;overflow:auto;border:1px solid #cde1d7;border-radius:16px;padding:16px';
+  let date=initial,month=date.slice(0,7);
+  const h=pnode('h2','تقويم الأعمال المدرسية'),body=pnode('div'),msg=pnode('p');msg.setAttribute('role','status');
+  const close=pbutton('إغلاق التقويم',()=>d.close());d.append(h,msg,body,close);document.body.append(d);d.addEventListener('close',()=>{d.remove();if(plannerDialog===d)plannerDialog=null;anchor?.focus()});
+  const valid=()=>d.open&&account===owner;
+  async function update(fn,success){if(!valid())return;try{const p=clonePlanner();fn(p);await persistPlanner(p,owner);if(!valid())return;render();msg.textContent=success+(central?.payload&&canonical(central.payload.adminPlanner2026)===canonical(db.adminPlanner2026)?' — محفوظ مركزيًا':' — محفوظ في سجلاتي؛ تحقق من حالة المزامنة المركزية');mountPlannerBadge()}catch(e){if(valid())msg.textContent=e.message}}
+  function render(){
+   if(!valid())return;body.replaceChildren();
+   const p=plannerData(),settings=pnode('section');settings.className='panel';
+   const daySelect=pnode('select');daySelect.setAttribute('aria-label','يوم متابعة الأعمال التحريرية');daySelect.append(new Option('اختر يومًا أسبوعيًا',''),...weekdayNames.slice(0,5).map((n,i)=>new Option(n,String(i))));daySelect.value=p.weekly===null?'':String(p.weekly);
+   settings.append(pfield('يوم متابعة الأعمال التحريرية الأسبوعي',daySelect),pbutton('حفظ يوم المتابعة',()=>update(x=>{x.weekly=daySelect.value===''?null:Number(daySelect.value)},'تم حفظ موعد المتابعة الأسبوعية')));body.append(settings);
+   const bar=pnode('div');bar.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:8px';const move=n=>{const a=new Date(month+'-01T12:00:00Z');a.setUTCMonth(a.getUTCMonth()+n);month=a.toISOString().slice(0,7);date=month+'-01';render()};
+   bar.append(pbutton('الشهر السابق',()=>move(-1)),pnode('strong',new Intl.DateTimeFormat('ar-SA',{month:'long',year:'numeric',calendar:'gregory',timeZone:'Asia/Riyadh'}).format(new Date(month+'-01T12:00:00Z'))),pbutton('الشهر التالي',()=>move(1)));body.append(bar);
+   const grid=pnode('div');grid.style.cssText='display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:12px 0';
+   for(const day of weekdayNames)grid.append(pnode('small',day));const first=month+'-01';for(let i=0;i<weekday(first);i++)grid.append(pnode('span'));
+   for(let i=0;dateAdd(first,i).slice(0,7)===month;i++){const day=dateAdd(first,i),tasks=plannerTasks(day,p),pending=tasks.filter(x=>!x.done).length,b=pbutton(String(i+1)+(pending?' •':''),()=>{date=day;render()});b.setAttribute('aria-label',day+' — '+pending+' مهام');b.setAttribute('aria-pressed',String(date===day));b.style.cssText='min-height:40px;padding:4px;'+(day===date?'background:#176b60;color:white;':'')+(day===todayISO()?'border:2px solid #df9b36;':'');grid.append(b)}
+   body.append(grid,pnode('h3',date+' · '+weekdayNames[weekday(date)]));const overdue=p.meetings.filter(m=>m.date<todayISO()&&!db.meetings.some(x=>x.id===m.id));if(overdue.length)body.append(pnode('p','اجتماعات سابقة لم يسجل محضرها: '+overdue.length));
+   for(const t of plannerTasks(date,p)){const row=pnode('section');row.className='panel';row.append(pnode('strong',t.label+' — '+(t.done?'تم التسجيل / المراجعة':'مطلوب')));
+    if(t.key==='students'||t.key==='staff'){const url=(t.key==='students'?'/hani-attendance-ui.html?portal=1':'/hani-staff-ledger.html?portal=1')+'&date='+encodeURIComponent(date);row.append(pbutton('فتح السجل المركزي',()=>{d.close();void openCentralWorkspace(t.label,url,anchor)}));if(date<=todayISO())row.append(pbutton(t.done?'إلغاء تأكيد المراجعة':'تأكيد تمت مراجعة السجل',()=>{if(!confirm('هل راجعت الكشف المركزي لهذا التاريخ؟ هذا الإقرار لا يغير الحضور أو الغياب.'))return;return update(x=>{const k=date+':'+t.key;if(x.checked[k])delete x.checked[k];else x.checked[k]=new Date().toISOString()},'تم تحديث حالة مراجعة السجل')}))}
+    if(t.key==='editorial')row.append(pbutton('فتح متابعة الأعمال التحريرية',()=>{d.close();void showEditorial(anchor,date)}));
+    if(t.key==='meeting'){const m=t.meeting;if(t.done){row.append(pbutton('فتح المحضر والتوقيعات',()=>{d.close();showDoc('meetings',db.meetings.find(x=>x.id===m.id))}))}else if(date<=todayISO()){row.append(pbutton('بدء المحضر الفعلي',()=>{const i=library32.findIndex(x=>x[0]===m.title);if(i<0){msg.textContent='لم يوجد القالب المحدد؛ راجع دليل الاجتماعات';return}d.close();draft={id:m.id,period:m.period,date:m.date,template4991:i};go('meetingForm')}))}
+      if(!t.done)row.append(pbutton('حذف الموعد',()=>{if(confirm('حذف موعد الاجتماع فقط؟'))void update(x=>{x.meetings=x.meetings.filter(v=>v.id!==m.id)},'تم حذف الموعد')}));
+    }
+    body.append(row);
+   }
+   if(!plannerTasks(date,p).length)body.append(pnode('p','لا توجد أعمال مجدولة لهذا اليوم.'));
+   const meeting=pnode('section');meeting.className='panel';const select=pnode('select');select.setAttribute('aria-label','نوع الاجتماع');for(const c of (window.schoolCatalog4990||[]).filter(c=>c.id>=12&&c.id<=27))select.append(new Option(c.name,c.name));
+   const period=pnode('select');period.setAttribute('aria-label','فترة الاجتماع');for(let i=0;i<4;i++)period.append(new Option('الفصل '+(i<2?'الأول':'الثاني')+' — الفترة '+(i%2?'الثانية':'الأولى'),String(i)));
+   period.value=db.sem12===2?'2':'0';meeting.append(pnode('h3','جدولة اجتماع'),pfield('المحضر',select),pfield('الفترة',period),pbutton('إضافة موعد الاجتماع',()=>update(x=>{if(!select.value)throw Error('اختر نموذج الاجتماع');if(x.meetings.some(m=>m.date===date&&m.title===select.value&&m.period===Number(period.value)))throw Error('الموعد مسجل مسبقًا');x.meetings.push({id:uid(),date,title:select.value,period:Number(period.value)})},'تمت جدولة الاجتماع دون إثبات انعقاده')));body.append(meeting);
+   body.append(pbutton('متابعة الأعمال التحريرية لهذا التاريخ',()=>{d.close();void showEditorial(anchor,date)}));
+  }
+  d.showModal();render();
+ }
+ function mountPlannerBadge(){
+  if(!isHosted||typeof db!=='object'||!['home','records','cat0','cat1','meetings'].includes(route))return;
+  const root=document.getElementById('app');if(!root)return;
+  let section=root.querySelector('[data-admin-planner]');if(!section){section=pnode('section');section.className='panel';section.dataset.adminPlanner='1';root.prepend(section)}
+  const today=todayISO(),p=plannerData(),due=plannerTasks(today,p).filter(t=>!t.done).length,overdue=p.meetings.filter(m=>m.date<today&&!db.meetings.some(x=>x.id===m.id)).length,summary='مهام اليوم: '+due+' · اجتماعات فائتة دون محضر: '+overdue+(p.weekly===null?' · حدد يوم المتابعة الأسبوعية':'');
+  if(section.dataset.summary===summary)return;section.dataset.summary=summary;const info=pnode('p',summary);info.setAttribute('role','status');const b=pbutton('تقويم الأعمال والتذكيرات',()=>void showPlanner(b));const e=pbutton('سجل متابعة الأعمال التحريرية',()=>void showEditorial(e,today));section.replaceChildren(pnode('h3','الأعمال المدرسية اليومية والأسبوعية'),info,b,e);
+ }
+ async function showEditorial(anchor,date){
+  if(!account||!await sameAccount(account))return;
+  const owner=account,d=pnode('dialog');d.dir='rtl';d.style.cssText='width:min(96vw,900px);max-height:88vh;overflow:auto;padding:16px;border-radius:16px;border:1px solid #cde1d7';
+  const h=pnode('h2','سجل متابعة الأعمال التحريرية'),msg=pnode('p');msg.setAttribute('role','status');const form=pnode('div'),close=pbutton('إغلاق المتابعة',()=>d.close());d.append(h,pnode('p',date),msg,form,close);document.body.append(d);d.addEventListener('close',()=>{d.remove();anchor?.focus()});d.showModal();
+  const valid=()=>d.open&&account===owner;
+  try{
+   const roster=await ledgerJson('account-admin'),binding=await ledgerJson('legacy-stage/bindings');
+   if(!valid()||!await sameAccount(owner)||roster.manager!==owner)return;
+   const teachers=db.staff.filter(x=>binding.bindings.some(b=>b.source===String(x.id)&&b.active)),students=roster.students||[];
+   if(!teachers.length||!students.length){msg.textContent='يلزم ربط حسابات المعلمين وإضافة الطلاب مركزيًا قبل تعبئة السجل';return}
+   const teacher=pnode('select');teacher.setAttribute('aria-label','المعلم');teacher.append(new Option('اختر المعلم',''),...teachers.map(t=>new Option(t.name,String(t.id))));
+   const rows=pnode('div'),records=pnode('div');form.append(pfield('المعلم',teacher),rows,records);
+   const fields=[['subject','المادة'],['homeworkCount','عدد الواجبات'],['homeworkFit','مناسبة الواجبات'],['continuity','تتابع التصحيح'],['accuracy','دقة التصحيح'],['errors','معالجة الأخطاء'],['reinforce','التعزيز'],['recommendation','التوصيات والتوجيهات']];
+   let inputs=[];
+   function addRow(){if(inputs.length>=30)return;const section=pnode('section');section.className='panel';const student=pnode('select');student.append(new Option('اختر الطالب',''),...students.map(s=>new Option(s.name+' — صف '+s.grade,s.id)));section.append(pfield('اسم الطالب والصف',student));const values={};for(const [key,label] of fields){const inp=pnode(key==='recommendation'?'textarea':'input');inp.maxLength=500;section.append(pfield(label,inp));values[key]=inp}const item={student,values};inputs.push(item);section.append(pbutton('إزالة صف الطالب',()=>{inputs=inputs.filter(x=>x!==item);section.remove()}));rows.append(section)}
+   const renderRecords=()=>{records.replaceChildren();for(const entry of plannerData().editorial.filter(x=>x.date===date)){const card=pnode('section');card.className='panel';card.append(pnode('strong',entry.teacherName+' — '+entry.rows.length+' طلاب'));const preview=pnode('details');preview.append(pnode('summary','عرض البيانات المحفوظة'),pnode('pre',entry.rows.map(r=>r.studentName+' / '+r.grade+' — '+fields.map(([k,l])=>l+': '+r[k]).join(' · ')).join('\n')));preview.style.whiteSpace='pre-wrap';card.append(preview,pbutton('إرسال ومتابعة التوقيع التتابعي',async()=>{try{
+      if(!valid()||!await sameAccount(owner))return;const map=await ledgerJson('legacy-stage/bindings'),target=map.bindings.find(b=>b.source===entry.teacher&&b.active)?.target;if(!target)throw Error('الحساب غير مربوط');
+      const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(owner+'\n'+entry.id));const id='v5-editorial-'+Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+      const body=['سجل متابعة الأعمال التحريرية',db.school,'المعلم: '+entry.teacherName,'تاريخ المتابعة: '+entry.date,...entry.rows.map(r=>'الطالب: '+r.studentName+' — الصف '+r.grade+'\n'+fields.map(([k,l])=>l+': '+r[k]).join('\n'))].join('\n');
+      const prior=await request('records/'+id);if(!valid())return;if(prior.status===404){if(!confirm('إرسال السجل إلى المعلم ثم المدير للاعتماد؟'))return;if(!await sameAccount(owner)||!valid())return;const result=await request('records',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,body,slots:[{id:'teacher-1',account:target,role:'teacher'},{id:'manager',account:owner,role:'manager'}]})});if(!result.ok)throw Error('تعذر إنشاء الطلب؛ تحقق قبل إعادة المحاولة')}else if(!prior.ok)throw Error('تعذر التحقق من الطلب');else if((await prior.json()).body!==body)throw Error('السجل المركزي مختلف؛ لم يُستبدل');
+      if(valid()){d.close();void openCentralWorkspace('توقيع متابعة الأعمال التحريرية','/hani-sequential-ui.html?portal=1&record='+id,anchor)}
+    }catch(e){if(valid())msg.textContent=e.message}}));records.append(card)}};
+   form.append(pbutton('إضافة صف طالب',addRow),pbutton('حفظ سجل المتابعة',async()=>{try{if(date>todayISO())throw Error('لا تسجل متابعة قبل تاريخها');const t=teachers.find(x=>String(x.id)===teacher.value);if(!t||!inputs.length)throw Error('اختر المعلم والطلاب');if(plannerData().editorial.some(x=>x.date===date&&x.teacher===String(t.id)))throw Error('سجل هذا المعلم موجود في التاريخ نفسه؛ لم يُستبدل');const values=inputs.map(x=>{const s=students.find(s=>s.id===x.student.value);if(!s)throw Error('اختر الطالب لكل صف');const r={student:s.id,studentName:s.name,grade:s.grade};for(const [k] of fields){r[k]=x.values[k].value.trim();if(!r[k])throw Error('أكمل حقول المتابعة لكل طالب')}return r});if(new Set(values.map(r=>r.student+'|'+r.subject)).size!==values.length)throw Error('هناك صف مكرر');const p=clonePlanner();p.editorial.push({id:uid(),date,teacher:String(t.id),teacherName:t.name,rows:values});await persistPlanner(p,owner);if(valid()){msg.textContent='تم حفظ المتابعة؛ افتح التوقيع التتابعي من السجل المحفوظ';teacher.value='';rows.replaceChildren();inputs=[];addRow();renderRecords();mountPlannerBadge()}}catch(e){if(valid())msg.textContent=e.message}}));
+   addRow();renderRecords();const template=pnode('a','عرض النموذج الأصلي لمتابعة الأعمال التحريرية');template.href='templates-v6/05.pdf';template.target='_blank';template.rel='noopener';form.append(template);
+  }catch(e){if(valid())msg.textContent='تعذر تحميل الحسابات المرتبطة؛ لم يُحفظ سجل جديد'}
+ }
+
  function mountDailyLinks(){
   if(!isHosted||typeof route!=='string')return;
   const root=document.getElementById('app');if(!root)return;
@@ -304,8 +398,8 @@
  }
 
  const v5App=document.getElementById('app');
- if(v5App){new MutationObserver(()=>{mountNativeEntry();mountMeetingSigning();mountDailyLinks()}).observe(v5App,{childList:true,subtree:true});mountNativeEntry();mountMeetingSigning();mountDailyLinks();}
- window.addEventListener('offline',resetLedger);window.addEventListener('pagehide',resetLedger);
+ if(v5App){new MutationObserver(()=>{mountNativeEntry();mountMeetingSigning();mountDailyLinks();mountPlannerBadge()}).observe(v5App,{childList:true,subtree:true});mountNativeEntry();mountMeetingSigning();mountDailyLinks();mountPlannerBadge();}
+ setInterval(()=>mountPlannerBadge(),60000);window.addEventListener('offline',()=>plannerDialog?.close());window.addEventListener('offline',resetLedger);window.addEventListener('pagehide',resetLedger);
  window.addEventListener('pageshow',refresh);window.addEventListener('focus',refresh);refresh();
 })();
 

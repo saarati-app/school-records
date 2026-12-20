@@ -14,13 +14,16 @@ test('paper attendance returns to the assigned manager, archives real PDF, and c
   assert.equal((await s.createPaperAttendance(manager,{teacher:teacher.id,date})).id,id);
   await assert.rejects(s.read(foreign,id),e=>e.status===404);
   const notices=async actor=>(await n.list(actor)).items.filter(x=>x.id===id);
-  assert.deepEqual(await notices(teacher),[{id,kind:'signature-request'}]);
+  assert.deepEqual(await notices(teacher),[{id,version:created.version,slot:'arrival',kind:'signature-request'}]);
   await assert.rejects(s.change(other,id,created.version,'sign',{slot:'arrival',ink,attendanceTime:'06:50'}),e=>e.status===403);
   const arrived=await s.change(teacher,id,created.version,'sign',{slot:'arrival',ink,attendanceTime:'٠٦:٥٠'});
   await assert.rejects(s.change(teacher,id,arrived.version,'sign',{slot:'departure',ink,attendanceTime:'06:49'}),e=>e.status===400);
+  assert.deepEqual(await notices(teacher),[{id,version:arrived.version,slot:'departure',kind:'signature-request'}]);
   const departed=await s.change(teacher,id,arrived.version,'sign',{slot:'departure',ink,attendanceTime:'11:33'});
+  assert.deepEqual(await notices(manager),[{id,version:departed.version,slot:'manager',kind:'signature-request'}]);
+  assert.deepEqual(await notices(other),[]);
   const signed=await s.change(manager,id,departed.version,'sign',{slot:'manager',ink});
-  assert.deepEqual(await notices(manager),[{id,kind:'signature-approval'}]);
+  assert.deepEqual(await notices(manager),[{id,version:signed.version,slot:null,kind:'signature-approval'}]);
   assert.deepEqual(await notices(other),[]);
   assert.equal((await s.list(other)).find(x=>x.id===id).canApprove,false);
   assert.equal((await s.list(manager)).find(x=>x.id===id).canApprove,true);

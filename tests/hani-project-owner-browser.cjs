@@ -12,8 +12,8 @@ test('owner-only WebKit dashboard at iPad/iPhone viewport uses real HTTP boundar
  const dashboard=open({pool,env:{HANI_PROJECT_OWNER_ACCOUNT:'owner',HANI_PROJECT_OWNER_SCHOOL:'synthetic',HANI_PILOT_RELEASE_SHA:B,HANI_PILOT_DEPLOYED_AT:T},readiness:async()=>{},clock:()=>NOW,fetcher:async url=>{
   const response=v=>new Response(JSON.stringify(v));
   if(url.includes('/git/ref/heads/'))return response({object:{sha:url.endsWith('hani-v5-6-development')?A:C}});
-  if(url.endsWith('/WORK_STATUS.json'))return response(work);
-  if(url.includes('/PROGRESS.json'))return response(progress);
+  if(url.includes('/WORK_STATUS.json'))return response(work);
+  if(url.includes('/PROGRESS.json'))return response({...progress,audit_snapshot:{as_of:'2026-12-20',source:'synthetic fixture',total:12,groups:Array.from({length:12},(_,i)=>({id:'إغلاق-'+String(i+1).padStart(2,'0'),label:'مسار '+(i+1),priority:'P0',total:1,counts:{partial:1,review:0,missing:0,automated:0,deferred:0}}))}});
   if(url.includes('/actions/runs?'))return response({total_count:1,workflow_runs:[{id:42,status:'in_progress',created_at:T}]});
   if(url.endsWith('/RELEASE_CHECKPOINT.json'))return response({});
   if(url.includes('/actions/runs/')){const id=Number(url.split('/').pop());return response({id,head_sha:id===14?C:B,status:'completed',conclusion:'success',updated_at:T})}
@@ -46,16 +46,18 @@ test('owner-only WebKit dashboard at iPad/iPhone viewport uses real HTTP boundar
     assert.match(content,/عدادات الإنجاز والقبول/);assert.match(content,/نشاط GitHub الفعلي اليوم/);assert.equal(await page.locator('.details-panel').getAttribute('open'),null);assert.match(content,/ChatGPT وDot/);assert.match(content,/جاهز حسب الفحص الحالي/);assert.match(content,/حالة تشغيل الجهة نفسها: غير مؤكدة/);
     assert.match(content,/اكتمال البرمجة/);assert.match(content,/غير موثق/);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-    const groups=page.locator('details[data-counter-group]');
-    assert.equal(await groups.count(),5);
+    const groups=page.locator('#dashboard > section').first().locator(':scope > .cards > details');
+    assert.equal(await groups.count(),6);
     for(const box of await groups.all())assert.equal(await box.getAttribute('open'),null);
     const github=page.locator('[data-counter-group=github]');
-    await github.locator('summary').click();
+    await github.locator(':scope > summary').click();
     assert.match(await github.innerText(),/حجم العينة/);
     assert.equal(await github.evaluate(el=>el.open),true);
+    const audit=page.locator('[data-counter-group=audit]');await audit.locator(':scope > summary').click();const detail=page.locator('[data-counter-group="audit-إغلاق-01"]');await detail.locator(':scope > summary').click();assert.match(await detail.innerText(),/دليل جزئي مرتبط/);
+    const accept=page.locator('[data-counter-group=acceptance]');await accept.locator(':scope > summary').click();const principal=page.locator('[data-counter-group=acceptance-principal]');await principal.locator(':scope > summary').click();assert.match(await principal.innerText(),/المتبقي/);
     await page.locator('#refresh').click();
     await page.waitForFunction(()=>document.querySelector('#refresh')?.disabled===false);
-    assert.equal(await github.evaluate(el=>el.open),true);
+    assert.equal(await github.evaluate(el=>el.open),true);assert.equal(await detail.evaluate(el=>el.open),true);assert.equal(await principal.evaluate(el=>el.open),true);
     assert.match(await page.locator('[data-counter-group=agents]').textContent(),/غير موثق/);
 
     await context.setOffline(true);await page.waitForFunction(()=>document.querySelector('#dashboard')?.hidden===true);
@@ -72,4 +74,5 @@ test('owner-only WebKit dashboard at iPad/iPhone viewport uses real HTTP boundar
   }finally{await other.close()}
  }finally{await browser?.close();await new Promise(r=>srv.close(r))}
 });
+
 

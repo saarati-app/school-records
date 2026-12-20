@@ -36,6 +36,9 @@ function group(id,title,value,items,opened){
  const sum=append(node('summary'),node('span',title),node('strong',value,'metric'));
  return append(box,sum,...items);
 }
+const auditLabels={partial:'دليل جزئي مرتبط',review:'تدقيق فردي مطلوب',missing:'نقص مثبت',automated:'نجاح آلي ضمن النطاق فقط',deferred:'مؤجل'};
+const activityLabels={success:'ناجحة',failure:'فاشلة',active:'قيد التنفيذ / الانتظار',other:'أخرى'};
+const countRows=(counts,labels)=>Object.entries(labels).map(([k,l])=>row(l,n(counts?.[k])));
 function render(result){
  const detailsOpen=root.querySelector('.details-panel')?.open===true;
  const opened=new Set([...root.querySelectorAll('details[data-counter-group][open]')].map(e=>e.dataset.counterGroup));
@@ -53,12 +56,17 @@ function render(result){
   const commits=new Set(logged.filter(x=>x.agent===agent).map(x=>x.commit).filter(Boolean));
   return commits.size?n(commits.size):'غير موثق';
  };
- const acceptance=Object.entries(freshest||{}).map(([k,c])=>row(counterLabels[k]||k,n(c?.done)+' / '+n(c?.total)));
+ const acceptance=Object.entries(freshest||{}).map(([k,c])=>group('acceptance-'+k,counterLabels[k]||k,n(c?.done)+' / '+n(c?.total),[row('المقبول',n(c?.done)),row('المتبقي',n(c?.remaining)),row('الإجمالي',n(c?.total)),row('نسبة القبول',percent(c?.percent))],opened));
+ const audit=current.audit||snap?.audit;
+ const auditGroup=group('audit','تدقيق Excel المرجعي',n(audit?.total),[...(audit?countRows(audit.counts,auditLabels):[]),...(audit?.groups||[]).map(g=>group('audit-'+g.id,g.label,n(g.total),[row('الأولوية',g.priority),...countRows(g.counts,auditLabels)],opened)),row('تاريخ المرجع',audit?.asOf||'غير موثق'),node('p','نتائج التدقيق التاريخية، لا تمثل إنجازًا أو قبولًا جديدًا.','sub')],opened);
+ const w=current.work;
+
  append(root,section('العدادات الرئيسية',[
  group('acceptance','عدادات الإنجاز والقبول',freshest?.principal?n(freshest.principal.done)+' / '+n(freshest.principal.total):'غير موثق',[
   row('المؤشر التاريخي (ليس جاهزية الإطلاق)',percent(current.historicalGeneralPct??snap?.historicalGeneralPct)),
   ...acceptance,row('آخر قراءة',date(current.checkedAt||snap?.source?.githubCheckedAt))
  ],opened),
+ auditGroup,
  group('records','السجلات المحفوظة على الخادم',n(records.saved),[
   row('السجلات المركزية',n(records.saved)),row('نسخ PDF المؤرشفة',n(records.archived)),
   node('p','أعداد من قاعدة بيانات المدرسة. النسخ المؤرشفة ليست بنود قبول.','sub')
@@ -66,13 +74,13 @@ function render(result){
  group('github','نشاط GitHub الفعلي اليوم',n(activity.total),[
   row('نسخ مختلفة خضعت للتشغيل في العينة',n(activity.distinctCommits)),
   row('ناجحة',n(counts.success)),row('فاشلة',n(counts.failure)),row('قيد التنفيذ / الانتظار',n(counts.active)),row('أخرى',n(counts.other)),
-  row('حجم العينة',n(activity.sampleSize)),row('آخر قراءة',date(activity.checkedAt)),
+  row('حجم العينة',n(activity.sampleSize)),...(activity.workflows||[]).map(g=>group('workflow-'+encodeURIComponent(g.key),g.name,n(g.total),[...countRows(g.counts,activityLabels),row('آخر تحديث',date(g.latest?.at)),link(g.latest?.url,'دليل التشغيل')],opened)),row('آخر قراءة',date(activity.checkedAt)),
   node('p','تشغيلات GitHub وليست عدد مرات الرفع أو المهام المكتملة.','sub')
  ],opened),
  group('agents','التزامات Dot وChatGPT الموثقة',logged.length?n(new Set(logged.map(h=>h.commit).filter(Boolean)).size):'غير موثق',[
   row('Dot · التزامات فريدة في سجل التسليم',attributed('Dot')),
   row('ChatGPT · التزامات فريدة في سجل التسليم',attributed('ChatGPT')),
-  row('رفع مرتبط بمهمة محددة','غير موثق'),
+  row('رفع مرتبط بمهمة محددة','غير موثق'),w?group('work-checkpoint','آخر حزمة موثقة',short(w.checkpoint),[row('الحالة المسجلة',w.recordedStatus||w.status),row('الفرع',w.branch||'غير موثق'),row('وقت الدليل',date(w.recordedAt)),node('p',w.scope||'غير موثق','sub'),w.run?link('https://github.com/saarati-app/school-records/actions/runs/'+w.run,'دليل الاختبار'):null,node('p','لا يعني سجل العمل أن الوكيل يعمل الآن.','sub')],opened):null,
   node('p','من أحدث سجل تسليم متاح فقط، لا ننسب رفعًا إلى وكيل من التخمين. لا تجمع العددين إذا ظهر الالتزام عند الجهتين.','sub')
  ],opened),
  group('server','خادم مرفقي',server.release?short(server.release):'غير موثق',[
@@ -82,9 +90,9 @@ function render(result){
   snap?.tests?.external?.actual?.url?link(snap.tests.external.actual.url,'دليل التحقق الخارجي'):null
  ],opened)
  ]));
- if(focus)root.querySelector('details[data-counter-group="'+focus+'"] > summary')?.focus({preventScroll:true});
+ if(focus)[...root.querySelectorAll('details[data-counter-group]')].find(e=>e.dataset.counterGroup===focus)?.querySelector('summary')?.focus({preventScroll:true});
  const verifiedTests=Object.entries(snap?.tests||{}).filter(([,t])=>t?.verified===true&&Number.isFinite(t.passed)&&Number.isFinite(t.total));
- if(verifiedTests.length)append(root,section('أعداد الاختبارات المثبتة',verifiedTests.map(([key,t])=>metric(testLabels[key]||key,n(t.passed)+' / '+n(t.total),'آخر نتيجة موثقة · '+short(t.expectedCommit)))));
+ if(verifiedTests.length)append(root,section('أعداد الاختبارات المثبتة',verifiedTests.map(([key,t])=>group('test-'+key,testLabels[key]||key,n(t.passed)+' / '+n(t.total),[row('ناجح',n(t.passed)),row('فاشل',n(t.failed)),row('نسبة النجاح',percent(t.passPercent)),row('الإصدار',short(t.expectedCommit)),link(t.actual?.url,'دليل الاختبار')],opened))));
  if(current.status!=='fresh'||activity.status!=='fresh')append(root,notice('قد تتأخر المصادر أو تتعذر؛ لا تزيد العدادات دون تغيّر الدليل الحقيقي.'));
  const details=node('details',undefined,'details-panel');details.open=detailsOpen;details.append(node('summary','الأدلة والتفاصيل الفنية'));root.append(details);
  // Build preserved technical evidence in a closed panel, not the main screen.
@@ -150,4 +158,5 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)clear('تم
 setInterval(load,10000);
 load();
 })();
+
 

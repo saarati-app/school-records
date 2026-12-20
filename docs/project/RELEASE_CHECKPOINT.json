@@ -1,6 +1,6 @@
 {
-  "intent": "native-v5-canonical-absence-exact-shared-ci",
-  "candidate_application_sha": "aa79849539026b4e0330ab6ed36ff87029aec18c",
+  "intent": "synthetic-v5-counter-evidence-candidate",
+  "candidate_application_sha": "dc480edfc936deb1d1a265308585c6cf89d77242",
   "previously_verified_staging_sha": "ab540a5c3806235038ed99229744fed8ddd394c2",
   "application_flow_evidence": [
     50556678627,
@@ -15,19 +15,17 @@
   "scope": "Synthetic Mrfqy native V5 owner-only canonical absence sync and permission-scoped expandable counters; no account migration, real school data, physical-device acceptance or official release.",
   "shared_ref_lease": {
     "owner": "ChatGPT",
-    "purpose": "Native V5 canonical absence integrated synthetic release",
-    "status": "closed",
-    "started_at_utc": "2026-12-19T20:34:32.750Z",
-    "expires_at_utc": "2026-12-19T21:04:32.751Z",
-    "instruction": "No unrelated shared edits or deployment until exact full/rehearsal and affected suites pass; close or recover only.",
-    "closed_at_utc": "2026-12-20T00:07:18Z",
-    "closure": "Reserved candidate verified, expired prior lease, staged and independently verified by Dot."
+    "purpose": "Exact synthetic counter evidence release",
+    "status": "active",
+    "started_at_utc": "2026-12-20T02:11:33.055Z",
+    "expires_at_utc": "2026-12-20T02:41:33.055Z",
+    "instruction": "No unrelated shared or infra publication until close; retain Dot isolated account branch and original V5 main."
   },
   "note": "Controlled staging update verified backup restoration, persistence after restart, anonymous denial and exact edition shown; independent public HTTPS confirmed the same commit.",
   "exact_live_release": "aa79849539026b4e0330ab6ed36ff87029aec18c",
   "deployment_run": 50557264471,
   "external_verification_run": 50557447252,
-  "candidate_scope": "guarded original V5 native absence to canonical centralized staff ledger and existing accountability/waiting engine",
+  "candidate_scope": "preserve Dot published group UI, nested 347 historical Excel v14 audit rows across 12 paths, GitHub groups, 10-second work-record polling, V5 protected strip",
   "candidate_test_note": "Updated expanded browser fixture to enforce the new authenticated roster shape and intended-manager marker; runtime unchanged.",
   "closed_at_utc": "2026-12-19T19:54:43Z",
   "pending_owner_candidate": "b39d62691631ab1aafa0d509ad2ac7a297ee8238",
@@ -94,10 +92,12 @@
   "previous_shared_ref_lease": {
     "owner": "ChatGPT",
     "purpose": "Native V5 canonical absence integrated synthetic release",
-    "status": "active",
+    "status": "closed",
     "started_at_utc": "2026-12-19T20:34:32.750Z",
     "expires_at_utc": "2026-12-19T21:04:32.751Z",
-    "instruction": "No unrelated shared edits or deployment until exact full/rehearsal and affected suites pass; close or recover only."
+    "instruction": "No unrelated shared edits or deployment until exact full/rehearsal and affected suites pass; close or recover only.",
+    "closed_at_utc": "2026-12-20T00:07:18Z",
+    "closure": "Reserved candidate verified, expired prior lease, staged and independently verified by Dot."
   },
   "next_candidate": {
     "status": "verified live on synthetic Mrfqy only",
@@ -143,5 +143,13 @@
     "fail": 0,
     "status": "candidate verified"
   },
-  "previous_verified_staging_sha": "84bf81b69a0daf3aa167eb25ada9860e6701a3c4"
+  "previous_verified_staging_sha": "84bf81b69a0daf3aa167eb25ada9860e6701a3c4",
+  "counter_evidence_candidate": {
+    "commit": "dc480edfc936deb1d1a265308585c6cf89d77242",
+    "run": 50568692945,
+    "unit_passed": 8,
+    "browser_passed": 2,
+    "failed": 0,
+    "skipped_pending_exact_pg": 1
+  }
 }

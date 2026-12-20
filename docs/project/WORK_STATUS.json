@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-20",
   "owner": "Muhammad and main ChatGPT conversation (primary development); Dot independent read-only monitoring",
-  "status": "Handover complete: latest synthetic staging application and isolated account rehearsal are verified",
+  "status": "Prior V5 remains published; independent nested counter evidence passed 10 targeted tests; exact integrated gates pending",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "aa79849539026b4e0330ab6ed36ff87029aec18c",
   "staging_deployed_sha": "aa79849539026b4e0330ab6ed36ff87029aec18c",
@@ -10,7 +10,7 @@
   "external_acceptance_run": 50557447252,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "Read-only monitoring by Dot during main ChatGPT development; no new Dot changes, migration, or deployment",
-  "next": "Main ChatGPT: prepare guarded hosted account-migration rehearsal; real iPad/iPhone acceptance and official release approval remain pending",
+  "next": "Run exact shared full/rehearsal/native/owner affected tests; publish only after success and externally verify. Then integrate Dot account-recovery with dedicated migration rehearsal.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -378,5 +378,23 @@
     "primary": "Muhammad/ChatGPT",
     "dot": "Independent read-only monitoring; no open development lease",
     "handover_sha": "88467a02cfa9d9794339e2ce29f96098726522e2"
+  },
+  "active_checkpoint": {
+    "owner": "ChatGPT",
+    "branch": "hani-v5-counter-evidence-20261220",
+    "commit": "dc480edfc936deb1d1a265308585c6cf89d77242",
+    "run": 50568692945,
+    "recorded_at": "2026-12-20T02:11:33.055Z",
+    "status": "10 focused passes, 1 native PostgreSQL test deferred to exact shared workflow; not published"
+  },
+  "counter_evidence_checkpoint": {
+    "owner": "ChatGPT",
+    "branch": "hani-v5-counter-evidence-20261220",
+    "commit": "dc480edfc936deb1d1a265308585c6cf89d77242",
+    "run": 50568692945,
+    "recorded_at": "2026-12-20T02:11:33.055Z",
+    "status": "10 focused passes, 1 native PostgreSQL test deferred to exact shared workflow; not published",
+    "scope": "preserve Dot published group UI, nested 347 historical Excel v14 audit rows across 12 paths, GitHub groups, 10-second work-record polling, V5 protected strip",
+    "base": "319e75702f658e1f767a59e466408add5c581da1"
   }
 }

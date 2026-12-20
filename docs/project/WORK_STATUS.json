@@ -1010,7 +1010,7 @@
   "collaboration_setup": {
     "version": 1,
     "phase": "PILOT_PASSED_SHARED_CODE_BLOCKED",
-    "recorded_at_utc": "2026-12-20T16:51:40.263Z",
+    "recorded_at_utc": "2026-12-20T17:00:37.965Z",
     "coordination_branch": "coordination/jojo-handover-20261220",
     "pr": 2,
     "allowed_scope": "Read-only gap analysis and planning by Jojo, ChatGPT and Dot; pilot verified and closed; no further pilot writes, shared code changes, permissions, merges or deploys until Mohammed approves and gates clear.",
@@ -1046,11 +1046,11 @@
       "prior_live_database_restore_evidence": "PASS_SYNTHETIC_ONLY",
       "main_and_integration_branch_protection": "PASS_CORE_RULES_ACTIVE",
       "current_full_host_and_independent_backup": "PASS_VENDOR_OFFSITE_BACKUP_VISIBLE",
-      "jojo_identity_access": "BLOCKED_PILOT_ATTRIBUTED_TO_ADMIN_ACCOUNT_EFFECTIVE_APP_SCOPE_UNVERIFIED",
+      "jojo_identity_access": "IDENTITY_REPORTED_CONFIRMED_OWNER_LOGIN_BUT_LEAST_PRIVILEGE_UNVERIFIED",
       "real_two_agent_handover": "PASS_ACTUAL_ISOLATED_HANDOVER",
       "production_release": "NOT_AUTHORIZED",
       "isolated_handover_rehearsal": "PASS_CHATGPT_ONLY",
-      "main_required_ci": "POLICY_PROPOSED_NOT_CONFIGURED",
+      "main_required_ci": "AUTHORIZED_ISOLATED_VALIDATION_WIP_NOT_ENFORCED",
       "hosting_identity": "PASS_DIRECT_MRFQY_PANEL",
       "full_host_restore_rehearsal": "NOT_TESTED_ON_ALTERNATE_HOST",
       "independent_private_workbook_backup": "UNVERIFIED",
@@ -1387,6 +1387,39 @@
       "proposed_check": "school-records-pr-gate",
       "policy": "An always-triggered pull_request gate for main and tested integration candidate; synthetic data only; read-only contents permission, no hosting credentials, no deploy, no private data, no path exclusion that leaves a required check pending. Validate JSON/docs, relevant syntax and safe synthetic checks on exact PR candidate; aggregate required check fails if a required job fails/cancels/skips inappropriately. Bootstrap on a separate authorized CI-only branch and draft PR, validate successful and intentional failing synthetic examples, then request Mohammed approval before requiring the named check. No new rule or workflow installed in this report.",
       "source": "https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks"
+    },
+    "isolated_ci_authorization": {
+      "status": "AUTHORIZED_ISOLATED_REVIEW_WIP",
+      "owner": "ChatGPT",
+      "scope": "Create isolated integration and CI candidate, validate synthetic checks; no merge, deploy, production changes, permission changes or actual school data. Mohammed approved explicitly in chat.",
+      "branch": "integration/dot-core-ci-20261220",
+      "base_dev": "d4ab122104b4e041a425dc8120cdecc2238df832",
+      "source_dot": "604822133539e1bbb402b9654f5b50da0d641792",
+      "checkpoint": "checkpoint/pre-jojo-latest-development-20261220",
+      "shared_lease_unchanged": true,
+      "safe_to_merge": false,
+      "safe_to_deploy": false
+    },
+    "jojo_access_report": {
+      "source": "Jojo's report relayed by Mohammed",
+      "authenticated_login_reported": "saarati-app",
+      "app_reported": "Muse GitHub App OAuth",
+      "account_permission_verified": "admin",
+      "app_effective_permissions": "NOT_EXPOSED_NOT_VERIFIED",
+      "write_confirmations_reported": true,
+      "independent_account": false,
+      "recommendation": "Separate GitHub account with Write-only repo collaborator, restrict app installation to single repository, reassess pilot with distinct author. Do not create/change access without specific account setup and authorization.",
+      "no_credentials_requested": true
+    },
+    "recovery_report": {
+      "source": "Dot report relayed by Mohammed",
+      "status": "PROVIDER_CLONE_EXPORT_UNCONFIRMED",
+      "backup_size_gb": 50,
+      "full_host_restore": false,
+      "private_backup_verified": false,
+      "proposed_provider_inquiry": "Ask only whether offsite 50 GB can be cloned/exported to isolated VPS, required resources and total quote; no purchase/restore or source modification.",
+      "cost": "UNVERIFIED_FINAL_QUOTE",
+      "destination": "UNAPPROVED_PRIVATE_ENCRYPTED_STORAGE"
     }
   }
 }

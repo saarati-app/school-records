@@ -1970,6 +1970,39 @@
           "marker": "HANI_TIMETABLE_ASSIGNMENT_ABSENCE_AUTO_WAITING_CUMULATIVE_PASS",
           "scope": "Actual PostgreSQL 16: generic private timetable parse, manual assignment to actual synthetic teacher account, class schedule, staff absence, automatic cover, actual student absence by authorized cover, duplicate key replay and overlap rejection, cumulative staff count and waiting link."
         }
+      },
+      "weekly_timetable_view_task": {
+        "owner": "ChatGPT",
+        "status": "ISOLATED_WEEKLY_VIEW_IMPLEMENTED_UNIT_PASS_BROWSER_CI_RUNNING",
+        "source": "Mohammed reported missing timetable and pinch on staging and explicitly requested immediate implementation.",
+        "branch": "integration/timetable-week-view-20261221",
+        "base_sha": "ee61b18e39fb6a5869d31014766afcff6c28bfcd",
+        "remote_head": "78dc24e3b3e7dd4c606d2fae1001f073cd9dba7c",
+        "pr": 9,
+        "pr_draft": true,
+        "scope": [
+          ".github/workflows/timetable-week-view-isolated.yml",
+          "hani-timetable.html",
+          "hani-timetable.js",
+          "tests/hani-timetable-week-view.browser.cjs",
+          "tests/hani-timetable-week-view.test.cjs"
+        ],
+        "purpose": "V5 manager timetable private-draft or approved weekly display by class or assigned teacher; no inferred identity; explicit break, vertically stacked start/end, no eighth column, touch zoom scoped to table, one/four per landscape A4 and copies. Existing timetable import and attendance logic retained. Server assets unchanged.",
+        "nonoverlap": "Separate candidate starts from exact completed timetable task checkpoint; edits only the two existing timetable UI files plus three new test/workflow files. No changes to Dot/Jojo, shared, or source task branches. Remote base head was unchanged when verified; no assertion about hidden local work.",
+        "evidence": {
+          "local_node_tests_passed": 3,
+          "failed": 0,
+          "remote_readback": "All five files match prepared local content; compare lists exactly five files.",
+          "previous_postgres": "Earlier task CI result preserved, not repeated.",
+          "local_browser": "Attempt blocked before browser launch by missing Chromium binary; no local browser acceptance claimed.",
+          "ci_run": 50881446428,
+          "ci_state": "running",
+          "ci_url": "https://github.com/saarati-app/school-records/actions/runs/50881446428"
+        },
+        "next": "Review actual browser workflow outcome; fix failures only in isolated candidate. Physical iPhone/iPad, actual private timetable import and account binding, and all release gates remain pending. No provider contact.",
+        "safe_to_merge": false,
+        "safe_to_deploy": false,
+        "shared_lease_unchanged": true
       }
     }
   }

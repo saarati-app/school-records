@@ -1,0 +1,22 @@
+name: Isolated timetable weekly display and touch
+on:
+  push:
+    branches: [integration/timetable-week-view-20261221]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/hani-timetable-week-view.test.cjs
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get install -y poppler-utils fonts-noto-core
+      - run: node tests/hani-timetable-week-view.browser.cjs

@@ -1043,7 +1043,7 @@
     "gates": {
       "git_checkpoint": "PASS",
       "documentation": "PASS_REMOTE_READBACK",
-      "prior_live_database_restore_evidence": "PASS_SYNTHETIC_ONLY",
+      "prior_live_database_restore_evidence": "PASS_ACTUAL_ENCRYPTED_STAGING_LOGICAL_RESTORE_SAME_HOST",
       "main_and_integration_branch_protection": "PASS_CORE_RULES_ACTIVE",
       "current_full_host_and_independent_backup": "PASS_VENDOR_OFFSITE_BACKUP_VISIBLE",
       "jojo_identity_access": "IDENTITY_REPORTED_CONFIRMED_OWNER_LOGIN_BUT_LEAST_PRIVILEGE_UNVERIFIED",
@@ -1052,7 +1052,7 @@
       "isolated_handover_rehearsal": "PASS_CHATGPT_ONLY",
       "main_required_ci": "ISOLATED_PR_GATE_SUCCESS_11_GROUPS_PLUS_GATE_VALIDATED_NOT_ENFORCED",
       "hosting_identity": "PASS_DIRECT_MRFQY_PANEL",
-      "full_host_restore_rehearsal": "NOT_TESTED_ON_ALTERNATE_HOST",
+      "full_host_restore_rehearsal": "NOT_TESTED_ON_ALTERNATE_HOST_PROVIDER_REPLY_PENDING",
       "independent_private_workbook_backup": "UNVERIFIED",
       "jojo_pilot_access": "PASS_READ_WRITE_EVIDENCE",
       "memory_reconciliation": "COORDINATION_BRANCH_TARGETED_RECONCILIATION_VERIFIED_PENDING_APPROVED_INTEGRATION",
@@ -1560,13 +1560,23 @@
       "local_synthetic_encryption_roundtrip": "PASS",
       "external_cloud_synthetic_upload_download_restore": "PASS",
       "staging_logical_encrypted_backup": "CREATED_AND_ARCHIVE_INTEGRITY_VERIFIED_ON_SOURCE_HOST_ONLY",
-      "full_staging_logical_restore_from_that_archive": "NOT_TESTED",
+      "full_staging_logical_restore_from_that_archive": "PASS_ACTUAL_RESTORE_IN_EPHEMERAL_NETWORK_ISOLATED_POSTGRESQL16_ON_SOURCE_HOST",
       "full_host_restore_on_alternate_host": "NOT_TESTED",
       "independent_private_workbook_and_actual_attachment_backup": "NOT_VERIFIED",
       "independent_key_custody": "NOT_VERIFIED",
       "production_data_transfer": "NONE",
       "provider_clone_quote": "PENDING",
-      "public_repository_note": "No private data, backup files, key material or storage paths are included here."
+      "public_repository_note": "No private data, backup files, key material or storage paths are included here.",
+      "restore_validation": {
+        "sha256": "PASS",
+        "exit_code": 0,
+        "public_tables_restored": 32,
+        "expected_public_tables": 32,
+        "restore_options": "no-owner/no-acl; no source writes; PostgreSQL16; no external network",
+        "temporary_container_removed": "VERIFIED_ABSENT_AFTER_TEST",
+        "source_app_and_database": "VERIFIED_STILL_RUNNING",
+        "scope_limit": "This is actual logical restore of the staging archive, not provider full-host restore or independently held backup/key."
+      }
     },
     "timetable_preparation_20261221": {
       "source": "Latest privately retained timetable preparation derived from supplied source images; do not commit actual school timetable to public repository.",
@@ -1583,6 +1593,17 @@
       "existing_isolated_editor_branch": "hani-v6-timetable-scope-preview",
       "release_gate": "BLOCKED",
       "next": "Resolve actual account and class scope mapping; validate overlaps, preserve existing attendance history, import privately via authorized manager flow only after readiness gates."
+    },
+    "owner_direction_20261221": {
+      "coordination": "OWNER_REQUESTED_AUTONOMOUS_COMPLETION",
+      "repeated_approval": "Not needed for ordinary isolated verification within existing scope",
+      "sequence": "ChatGPT coordinates; Dot first scoped shared task only after explicit no-overlap acknowledgement and remaining safety gates; Jojo independently reviews after separate access is verified.",
+      "writes": "No active shared lease, do not merge or deploy; no owner credentials or private records in repository.",
+      "pending_external_dependencies": [
+        "provider alternate-host recovery confirmation and cost if any",
+        "approved independent private backup with separately recoverable key custody",
+        "distinct least-privilege Jojo identity and no-overlap acknowledgement"
+      ]
     }
   }
 }

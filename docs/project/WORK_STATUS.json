@@ -1886,6 +1886,21 @@
           ]
         },
         "next": "Review PR #7 on isolated candidate. Need real synthetic PostgreSQL and supported sandbox validation; no unrestricted renderer fallback, no purchase, no production changes. Run new changed-code/browser acceptance only with available environment; physical devices later."
+      },
+      "thumbnail_validation_task": {
+        "owner": "ChatGPT",
+        "status": "IN_PROGRESS_ISOLATED_VALIDATION",
+        "branch": "integration/pdf-thumbnail-validation-20261221",
+        "base_sha": "b2e213354a1624a7b7123738f0e16db1d8287795",
+        "remote_head": "b2e213354a1624a7b7123738f0e16db1d8287795",
+        "scope": [
+          "tests/hani-thumbnail-real-pg.test.cjs",
+          "tests/hani-thumbnail-real-sandbox.test.cjs",
+          ".github/workflows/pdf-thumbnail-isolated-validation.yml"
+        ],
+        "purpose": "Real disposable PostgreSQL and session validation using synthetic fixtures and injected raster renderer, separate actual sandbox test with synthetic PDFs, no production or shared deployment. CI branch only, read-only workflow permission, no secrets or production host.",
+        "safe_to_merge": false,
+        "safe_to_deploy": false
       }
     }
   }

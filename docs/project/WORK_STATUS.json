@@ -1659,6 +1659,21 @@
         "supersedes": "Earlier Jojo read-only limitation for isolated task work only. Independent identity, production and shared release gates remain open.",
         "safe_to_merge": false,
         "safe_to_deploy": false
+      },
+      "chatgpt_fixture_task": {
+        "owner": "ChatGPT",
+        "status": "IN_PROGRESS_ISOLATED",
+        "branch": "task/pdf-thumbnail-fixtures-chatgpt-20261221",
+        "base_sha": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
+        "remote_head": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
+        "file_scope": [
+          "tests/fixtures/pdf-thumbnail-synthetic.cjs",
+          "tests/pdf-thumbnail-fixtures-contract.test.cjs"
+        ],
+        "purpose": "Shared deterministic synthetic PDF fixtures and fixture integrity tests for Dot backend and Jojo UI. Neither application code nor existing test files modified.",
+        "nonoverlap": "Disjoint from recorded Dot backend and Jojo UI scopes; both their remote branches currently unchanged from base. Not proof of hidden local changes. No writes to their branches.",
+        "safe_to_merge": false,
+        "safe_to_deploy": false
       }
     }
   }

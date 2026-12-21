@@ -1671,8 +1671,8 @@
         "technical_identity": "No separate account provisioned. Previous pilot proved write access via shared owner identity; actual app scope and least privilege remain unverified. This is task authorization, not a technical permission grant, and does not prove individual attribution.",
         "branch": "task/pdf-archive-thumbnails-jojo-ui-preview-20261221",
         "base_sha": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
-        "remote_head": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
-        "status_of_branch": "CREATED_AND_VERIFIED_IDENTICAL; AWAITING_JOJO_TASK_RECEIPT_AND_NO_OVERLAP_ACK; NO_CODE_WRITTEN",
+        "remote_head": "fd73f146aafe5ff31439bdb4d5c6817f613d296f",
+        "status_of_branch": "HANDOVER_RECEIVED_VERIFIED_SCOPE_CHANGES_REQUESTED",
         "owner": "Jojo",
         "file_scope": [
           "hani-archive.js",
@@ -1683,7 +1683,53 @@
         "coordination": "Dot writes backend on own branch; Jojo writes only UI on own branch after acknowledging exclusive scope and checking current HEAD and local/remote work; ChatGPT leads review, verifies diffs and changed-code tests, coordinates reviewed candidate from Dot's verified head. No bulk merge, no real school data, no direct writes to shared branches, no permissions change or use of administrative access.",
         "supersedes": "Earlier Jojo read-only limitation for isolated task work only. Independent identity, production and shared release gates remain open.",
         "safe_to_merge": false,
-        "safe_to_deploy": false
+        "safe_to_deploy": false,
+        "receipt": {
+          "source": "Jojo's two-part acknowledgement and handover relayed by Mohammed",
+          "coordination_read_at": "1f860f2981c51e7b17aac076408b76c1ab71e952",
+          "no_local_or_remote_overlap_reported": true,
+          "remote_scope_verified": true
+        },
+        "review": {
+          "reviewer": "ChatGPT",
+          "commit": "fd73f146aafe5ff31439bdb4d5c6817f613d296f",
+          "remote_commits": 1,
+          "verified_changed_files": [
+            "hani-archive.js",
+            "hani-archive.html",
+            "tests/hani-archive-thumbnail-ui.test.cjs"
+          ],
+          "static_checks_reported_by_jojo": "8/8 source regex checks and node syntax; reviewed source, not repeated; does not prove UI runtime behavior",
+          "new_runtime_review": "Exact remote JS evaluated in a synthetic Node VM DOM/fetch/observer adapter, not a physical browser; 4 issues reproduced.",
+          "changes_required": [
+            {
+              "issue": "Without IntersectionObserver, pump skips figures not connected at queue time; two rows yielded zero thumbnail requests.",
+              "fix": "Schedule fallback after DOM insertion; add executable fallback test."
+            },
+            {
+              "issue": "SVG image/svg+xml is accepted by image/* rule; Dot produces PNG only.",
+              "fix": "Whitelist expected image/png MIME, handle image decode error and bound response; add SVG rejection and object URL cleanup tests."
+            },
+            {
+              "issue": "On later 401, previously displayed image stays visible and existing object URL is not revoked.",
+              "fix": "On 401/session invalidation clear sensitive rows/images, abort queue, revoke object URLs, and recheck current session; handle revoked grant/403/404 conservatively without exposing prior previews. Revalidate on visibility/focus and account/session-change signal; test an already displayed image followed by 401."
+            },
+            {
+              "issue": "Filter redraw leaves untriggered old IntersectionObservers connected.",
+              "fix": "Track/disconnect observers on redraw, clear and page/session change; guard stale callbacks by render generation and connected state. Add runtime stale callback test."
+            },
+            {
+              "issue": "Jojo queue concurrency 3 vs Dot render capacity 2 and no retry on 503.",
+              "fix": "Align client limit to 2 and use bounded retry/backoff for temporary 503 with current generation/session guard, never retry authorization failures."
+            },
+            {
+              "issue": "Number coercion and Number.isInteger permit noncanonical or unsafe versions.",
+              "fix": "Require explicit positive safe integer (or canonical decimal string converted safely) before request; no latest/default."
+            }
+          ],
+          "acceptance": "Existing static source checks insufficient alone; add executable synthetic DOM/browser tests for listed cases. No actual integration or device acceptance yet.",
+          "status": "CHANGES_REQUESTED_NO_INTEGRATION_YET"
+        }
       },
       "chatgpt_fixture_task": {
         "owner": "ChatGPT",
@@ -1767,6 +1813,24 @@
           ]
         },
         "next": "Dot can import verifyThumbnailHttp and use the synthetic request adapter against his disposable test server after implementing the endpoint. Supply actual approved image resource bounds, two distinct version fixtures, missing version, denied actors including foreign school, revoked grant, invalid session. Jojo can use same contract for synthetic preview cases. ChatGPT reviews actual endpoint tests later; no school data and no shared merge."
+      },
+      "integration_review_20261221": {
+        "status": "DOT_HTTP_CROSS_CONTRACT_PASS_MOCKED_UI_CHANGES_REQUESTED_SANDBOX_UNAVAILABLE",
+        "dot_head": "d6a1e964c1cd764f466221f5e5eb27de238e2749",
+        "dot_pr": 6,
+        "dot_remote_scope": "4 allowed files only; remote ref matches reported head",
+        "jojo_head": "fd73f146aafe5ff31439bdb4d5c6817f613d296f",
+        "chatgpt_harness_head": "1a556aacffd61bb6c5d9e1bcb02329dc8462f89c",
+        "new_http_verification": {
+          "actual_dot_http_and_store_code": "PASS",
+          "scope": "Local disposable HTTP loopback. Synthetic mocked DB and auth, injected renderer returning real first-page PNGs generated from distinct ChatGPT PDF fixtures. Cross-harness test 1/1; two distinct image byte digests, eight invalid versions rejected, one missing version rejected, four denied actors including revoked supervisor. Not real DB or renderer.",
+          "image_mime": "image/png",
+          "dimensions": "240x160"
+        },
+        "sandbox": "Local independent capability check bwrap unshare-all failed EPERM (network namespace setup); aligns with Dot's report, no unrestricted fallback or actual production sandbox test",
+        "next": "Jojo fixes runtime issues on her same isolated branch, then submits new head and executable verification. Dot preserves strict fail-closed sandbox and may evaluate existing isolated synthetic runtime capable of namespace restrictions; no purchase, permission change or support. After corrected UI and reviewed backend, ChatGPT coordinates isolated synthetic integration candidate only. Shared release stays blocked.",
+        "safe_to_merge": false,
+        "safe_to_deploy": false
       }
     }
   }

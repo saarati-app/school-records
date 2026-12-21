@@ -1,0 +1,54 @@
+name: Isolated PDF thumbnail validation
+on:
+  push:
+    branches:
+      - integration/pdf-thumbnail-validation-20261221
+permissions:
+  contents: read
+jobs:
+  real-pg:
+    name: Real synthetic PostgreSQL and session checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_thumbnail_ci
+          POSTGRES_PASSWORD: synthetic_fixture_only
+          POSTGRES_DB: hani_thumbnail_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U hani_thumbnail_ci -d hani_thumbnail_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_THUMBNAIL_TEST_DB: postgresql://hani_thumbnail_ci:synthetic_fixture_only@127.0.0.1:5432/hani_thumbnail_ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund
+      - name: Initialize disposable schema and validate real DB
+        run: |
+          set -euo pipefail
+          psql "$HANI_THUMBNAIL_TEST_DB" -v ON_ERROR_STOP=1 -f server-development/schema.sql
+          psql "$HANI_THUMBNAIL_TEST_DB" -v ON_ERROR_STOP=1 -f server-development/sessions.sql
+          node --test tests/hani-thumbnail-real-pg.test.cjs
+  sandbox:
+    name: Default isolated sandbox renderer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install disposable runner test utilities
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends bubblewrap poppler-utils qpdf
+      - name: Validate sandbox only, without fallback
+        run: node --test tests/hani-thumbnail-real-sandbox.test.cjs

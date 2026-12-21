@@ -1013,7 +1013,7 @@
     "recorded_at_utc": "2026-12-20T17:26:10.024Z",
     "coordination_branch": "coordination/jojo-handover-20261220",
     "pr": 2,
-    "allowed_scope": "Owner's latest direction: isolated synthetic task preparation and development on explicitly assigned separate task branches, with nonoverlap/ownership checks, coordinated by ChatGPT; Jojo read-only until distinct access verified. No shared branch writes, merging, deployment, production data movement, purchases or permission changes without applicable evidence and authorization.",
+    "allowed_scope": "Owner authorizes ChatGPT, Dot and Jojo to perform isolated synthetic development on separate task branches with disjoint scopes and explicit task receipts. Jojo may use existing legitimate connected access for isolated branch work only; independent least-privilege identity remains unverified. No shared branch writes, merging, deployment, production data movement, purchases or permission changes without applicable evidence and authorization.",
     "lease": {
       "owner": null,
       "generation": 0,
@@ -1610,8 +1610,8 @@
       "mode": "ISOLATED_SYNTHETIC_DEVELOPMENT_PREPARATION_AUTHORIZED_SHARED_RELEASE_BLOCKED",
       "provider": "DEFERRED_NOT_CLOSED; no more support follow-up or waiting; full alternate-host recovery remains untested",
       "backup": "Use available independent local/private storage only within authorized scope; actual complete independent backup and separately recoverable key remain unverified; do not transfer school data or simulate closure",
-      "identity": "Independent Jojo account does not exist according to owner. Connected GitHub principal is saarati-app with admin repository permission; no separate account provisioned or connected. Jojo may read/review and report, not write code using the shared owner identity; no permissions changed.",
-      "coordination": "One source of truth: this coordination branch and task receipts. One writer per non-overlapping task; remote HEAD and branch scope verified before writing; human/agent acknowledgement of no local or remote overlapping work required; no inference from lack of remote commits. Sequential Dot back-end, ChatGPT integration review, Jojo read-only independent UI review until access verified, then ChatGPT implements UI or Jojo receives a separate authorized task if identity verified. No simultaneous edits to shared files.",
+      "identity": "Independent Jojo account has not been created; owner explicitly authorizes limited task work using existing legitimate access as described in jojo_write_authorization_20261221. No permissions changed; least privilege remains unverified.",
+      "coordination": "One source of truth: task receipts in this coordination record. Dot backend on own branch; Jojo authorized UI-only synthetic preview on separate branch with existing legitimate access, after acknowledgement; ChatGPT coordinates/reviews and integrates only in isolated candidate after verified handoff. One writer per disjoint scope, no shared branch writes and no simultaneous editing of overlapping files. Lack of remote commits does not confirm local work absent.",
       "first_isolated_task": {
         "status": "BRANCH_CREATED_AWAITING_DOT_NO_OVERLAP_ACK_BEFORE_CODE_WRITE",
         "proposed_owner": "Dot",
@@ -1628,7 +1628,7 @@
         ],
         "contract": "GET /api/signing/records/:id/thumbnail?version=explicit-positive-integer; archive-index entitlement AND existing exact-version PDF authorization and integrity verification; manager own school or supervisor with matching grant only; fixed bounded raster image, private no-store, no public ETag or link; bounded isolated on-demand renderer, synthetic tests only; no persistent cache or schema migration",
         "tests": "Existing contract acceptance suite; synthetic only. No repeat of successful prior CI; new changed-code tests required.",
-        "next": "Dot reads this record, confirms no local or remote overlapping writes, then records exclusive isolated task receipt and works on this branch only. ChatGPT reviews WIP and test evidence; Jojo reviews synthetic results/read-only."
+        "next": "Dot acknowledges no local or remote overlapping writes and records exclusive task receipt, then works on backend branch only; Jojo may prepare disjoint mocked UI on separate authorized branch; ChatGPT reviews both WIP and test evidence."
       },
       "remote_readback": {
         "development": "d4ab122104b4e041a425dc8120cdecc2238df832",
@@ -1639,7 +1639,27 @@
       },
       "shared_lease_unchanged": true,
       "safe_to_merge": false,
-      "safe_to_deploy": false
+      "safe_to_deploy": false,
+      "jojo_write_authorization_20261221": {
+        "source": "Mohammed explicitly requested Jojo be allowed to edit and complement ChatGPT and Dot using existing capabilities",
+        "status": "OWNER_AUTHORIZED_ISOLATED_SYNTHETIC_CODE_WRITE_WITH_EXISTING_ACCESS",
+        "technical_identity": "No separate account provisioned. Previous pilot proved write access via shared owner identity; actual app scope and least privilege remain unverified. This is task authorization, not a technical permission grant, and does not prove individual attribution.",
+        "branch": "task/pdf-archive-thumbnails-jojo-ui-preview-20261221",
+        "base_sha": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
+        "remote_head": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
+        "status_of_branch": "CREATED_AND_VERIFIED_IDENTICAL; AWAITING_JOJO_TASK_RECEIPT_AND_NO_OVERLAP_ACK; NO_CODE_WRITTEN",
+        "owner": "Jojo",
+        "file_scope": [
+          "hani-archive.js",
+          "hani-archive.html",
+          "new focused synthetic archive UI tests (distinct from Dot's backend test)"
+        ],
+        "contract": "Prepare authenticated lazy thumbnail UI against proposed exact-version API contract using synthetic mocked responses only until Dot's verified backend handoff. Preserve current functionality; never download full PDF for thumbnails; cancel stale requests and revoke URLs; no persistent cache; no backend/dependency changes.",
+        "coordination": "Dot writes backend on own branch; Jojo writes only UI on own branch after acknowledging exclusive scope and checking current HEAD and local/remote work; ChatGPT leads review, verifies diffs and changed-code tests, coordinates reviewed candidate from Dot's verified head. No bulk merge, no real school data, no direct writes to shared branches, no permissions change or use of administrative access.",
+        "supersedes": "Earlier Jojo read-only limitation for isolated task work only. Independent identity, production and shared release gates remain open.",
+        "safe_to_merge": false,
+        "safe_to_deploy": false
+      }
     }
   }
 }

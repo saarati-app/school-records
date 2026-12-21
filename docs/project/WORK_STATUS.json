@@ -1013,16 +1013,22 @@
     "pr": 2,
     "allowed_scope": "Mohammed's latest direction supersedes active Jojo/Dot write coordination: ChatGPT solely owns execution, review, backup preparation and release coordination. Dot monitor/read-only unless separately assigned by Mohammed; Jojo removed from all project work, no task assignments or access use under prior task authorization. Preserve historical branches and evidence; no technical access changes based on presumed identity. Isolated synthetic work only until release gates verified; no purchases, provider contact or real data transfer without applicable controls.",
     "lease": {
-      "owner": null,
-      "generation": 0,
-      "status": "BLOCKED",
-      "task": null,
-      "branch": null,
-      "base_sha": null,
-      "remote_head": null,
-      "file_scope": [],
-      "checkpoint": null,
-      "next_step": "ChatGPT is sole intended future writer under latest owner direction; shared lease remains BLOCKED generation 0 until verified readiness and no overlapping active writer. No further Jojo task assignments. No technical access revocation inferred."
+      "owner": "ChatGPT",
+      "generation": 1,
+      "status": "ACTIVE_EXCLUSIVE_NARROW_SYNTHETIC_TIMETABLE_CI_ONLY",
+      "task": "Timetable-only controlled synthetic staging exception",
+      "branch": "hani-v5-6-development",
+      "base_sha": "d4ab122104b4e041a425dc8120cdecc2238df832",
+      "remote_head": "d4ab122104b4e041a425dc8120cdecc2238df832",
+      "file_scope": [
+        ".github/workflows/timetable-deployed-base-compat.yml",
+        "hani-timetable.html",
+        "hani-timetable.js",
+        "tests/hani-timetable-deployed-base-compat.pg.cjs",
+        "docs/project/RELEASE_CHECKPOINT.json"
+      ],
+      "checkpoint": "1c21b62767b9fa94d67da778d257580e9e3faa49",
+      "next_step": "Acquire only the narrow PR #10 exact head; no unrelated merge or code changes. Run exact full/rehearsal, inspect results before stage-update. Any failure stops; no independent backup/restore or real-school acceptance claim."
     },
     "restore_points": {
       "original_main": "d8d753e5c9a615ebdd1df3edfd8f903d2343b305",
@@ -1605,7 +1611,7 @@
     },
     "owner_operating_direction_20261221": {
       "source": "Mohammed's explicit chat instruction 2026-12-21; continue using available capabilities; no further provider contact or dependency on provider response for safe isolated development.",
-      "mode": "CHATGPT_SOLE_DELIVERY_ISOLATED_PREPARATION_SHARED_RELEASE_BLOCKED",
+      "mode": "CHATGPT_SOLE_CONDITIONAL_SYNTHETIC_TIMETABLE_RELEASE_EXCEPTION",
       "provider": "DEFERRED_NOT_CLOSED; no more support follow-up or waiting; full alternate-host recovery remains untested",
       "backup": "Use available independent local/private storage only within authorized scope; actual complete independent backup and separately recoverable key remain unverified; do not transfer school data or simulate closure",
       "identity": "Jojo project participation and previous task write authorization cancelled by Mohammed. Independent identity was never proved; no separate account can be safely revoked by name, and shared owner account/connector permissions must not be changed blindly. Verify actual external access cessation separately. No new independent Jojo identity provisioning required; historical access uncertainty remains.",
@@ -1660,7 +1666,7 @@
         "new_task_branch_head": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
         "result": "All comparisons identical; no new remote commits in these refs; does not confirm local work absent."
       },
-      "shared_lease_unchanged": true,
+      "shared_lease_unchanged": false,
       "safe_to_merge": false,
       "safe_to_deploy": false,
       "jojo_write_authorization_20261221": {
@@ -2043,7 +2049,7 @@
       },
       "timetable_only_release_candidate_20261221": {
         "owner": "ChatGPT",
-        "status": "ISOLATED_NARROW_CANDIDATE_COMPAT_PASS_PENDING_EXACT_RELEASE_REHEARSAL",
+        "status": "OWNER_AUTHORIZED_NARROW_SYNTHETIC_INTEGRATION_EXACT_CI_PENDING",
         "branch": "integration/timetable-only-deployed-base-20261221",
         "base_sha": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
         "remote_head": "1c21b62767b9fa94d67da778d257580e9e3faa49",
@@ -2086,10 +2092,17 @@
           }
         },
         "next": "Use narrow PR #10 for timetable-only controlled release after independent backup/key/distinct recovery and release readiness. Initial user-supplied private workbook not confirmed as current private v14, no independent actual attachment export or key custody evidence; do not assume existing vendor offsite backups meet independent restore requirements. Existing broader staff ledger candidate remains separate. No provider contact/purchase.",
-        "safe_to_merge": false,
+        "safe_to_merge": true,
         "safe_to_deploy": false,
         "tested_ui_candidate_sha": "cab06679760dc3798de1efdc6b7456835503f487",
-        "release_path": "Existing restricted stage-update demands current hani-v5-6-development exact head and success of exact push full signature workflow 456464363 and rootless rehearsal 459580375. Isolated pending release checkpoint added to narrow candidate to trigger exact rehearsal when authorized. No server or permission changes. Await owner scope-specific decision on unresolved independent restore for synthetic UI-only staging release; no real data."
+        "release_path": "Existing restricted stage-update demands current hani-v5-6-development exact head and success of exact push full signature workflow 456464363 and rootless rehearsal 459580375. Isolated pending release checkpoint added to narrow candidate to trigger exact rehearsal when authorized. No server or permission changes. Await owner scope-specific decision on unresolved independent restore for synthetic UI-only staging release; no real data.",
+        "owner_limited_staging_exception": {
+          "source": "Mohammed explicitly approved the offered exception to publish only timetable UI on existing synthetic staging without changing the database or entering real data, after verified release/rollback checks.",
+          "status": "AUTHORIZED_CONDITIONAL_SYNTHETIC_UI_ONLY",
+          "independent_backup_restore": "OPEN_NOT_WAIVED_FOR_REAL_DATA_OR_PRODUCTION",
+          "deployment": "Requires current exact development ref, successful full and rootless rehearsal at exact SHA, current readiness, controlled backup/rollback guard success; no unrelated code or permission changes.",
+          "real_school_data": "NOT_AUTHORIZED"
+        }
       }
     }
   }

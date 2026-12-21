@@ -1847,7 +1847,7 @@
         "status": "IN_PROGRESS_SYNTHETIC_ONLY",
         "branch": "integration/pdf-archive-thumbnails-synthetic-20261221",
         "base_sha": "d6a1e964c1cd764f466221f5e5eb27de238e2749",
-        "remote_head": "d6a1e964c1cd764f466221f5e5eb27de238e2749",
+        "remote_head": "4c796f82c9ea1d0b16819c30055264069938e7f2",
         "source_dot": "d6a1e964c1cd764f466221f5e5eb27de238e2749",
         "source_jojo": "6605eeb7193719dd8c6302fa66ff2dbf35a72949",
         "source_fixtures": "1a556aacffd61bb6c5d9e1bcb02329dc8462f89c",
@@ -1858,9 +1858,10 @@
           "tests/fixtures/pdf-thumbnail-synthetic.cjs",
           "tests/pdf-thumbnail-fixtures-contract.test.cjs",
           "tests/fixtures/pdf-thumbnail-http-contract.cjs",
-          "tests/pdf-thumbnail-http-contract-harness.test.cjs"
+          "tests/pdf-thumbnail-http-contract-harness.test.cjs",
+          "tests/hani-thumbnail-ui-http-cross.test.cjs"
         ],
-        "plan": "Prepare isolated candidate from exact Dot head, exact Jojo HTML and exact test fixtures, with two reviewed UI adjustments (render generation and 512 KiB bound matching Dot). No shared merge; no production sandbox or deployment.",
+        "plan": "Prepare isolated candidate from exact Dot head, exact Jojo HTML and exact test fixtures, with two reviewed UI adjustments (render generation and 512 KiB bound matching Dot). No shared merge; no production sandbox or deployment. Add a reproducible new VM UI-to-HTTP synthetic cross test with actual Dot HTTP/store, injected fake DB/auth/renderer, and deterministic first-page PNGs; no live data.",
         "safe_to_merge": false,
         "safe_to_deploy": false
       }

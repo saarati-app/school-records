@@ -1,0 +1,32 @@
+name: Published timetable exact public asset readback
+on:
+  push:
+    branches: [verification/timetable-public-readback-20261221]
+    paths: [.github/workflows/timetable-public-readback.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify TLS, exact assets and unauthenticated denial (read-only)
+        run: |
+          set -euo pipefail
+          origin=https://91.226.221.62
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          for file in hani-timetable.html hani-timetable.js; do
+            curl --fail --silent --show-error --connect-timeout 15 --max-time 30 "$origin/$file" -o "$d/$file"
+            cmp "$file" "$d/$file"
+          done
+          grep -F 'tvPreview' "$d/hani-timetable.html" >/dev/null
+          grep -F 'touchmove' "$d/hani-timetable.js" >/dev/null
+          curl -fsS --max-time 20 "$origin/readyz" >/dev/null
+          for path in /api/signing/me /api/signing/attendance/timetable-directory; do
+            test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$origin$path")" = 401
+          done
+          echo HANI_TIMETABLE_EXACT_PUBLIC_ASSETS_TLS_DENIAL_PASS

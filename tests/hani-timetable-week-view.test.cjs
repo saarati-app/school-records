@@ -1,0 +1,8 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {buildCards,bound,clock,parsePrivateTimetable}=require('../hani-timetable.js');
+const make=()=>({schema:'hani-timetable-preparation-v2',days:['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس'],periods:[{slot:1,kind:'assembly',period:null,start:'06:45',end:'07:00'},{slot:2,kind:'lesson',period:1,start:'07:00',end:'07:35'},{slot:3,kind:'break',period:null,start:'07:35',end:'07:45'},{slot:4,kind:'lesson',period:2,start:'07:45',end:'08:20'}],grades:[{grade:1,lessons:Array.from({length:5},()=>[null,'a',null,'b'])}],subjects:{a:{name:'رياضيات'},b:{name:'علوم'}}});
+test('week preserves explicit break and vertical time values; no inferred teachers',()=>{const d=parsePrivateTimetable(make());assert.deepEqual(d.slots.map(s=>s.kind),['lesson','break','lesson']);assert.equal(clock(d.slots[0].start),'07:00');assert.equal(d.days.get('1:0')[0].teacher,null);});
+test('class and teacher views partition assigned lessons only',()=>{const d=parsePrivateTimetable(make());const data={classes:[{label:'1 / A',days:Array.from({length:5},(_,i)=>d.days.get('1:'+i).map((p,j)=>({...p,teacher:j===0?'T1':null})))}],teachers:[{id:'T1',label:'Synthetic A'},{id:'T2',label:'Synthetic B'}]};assert.equal(buildCards(data,'class')[0].rows[0].lessons[1].teacherLabel,'غير مسند');assert.equal(buildCards(data,'teacher','T1')[0].rows.length,5);assert.equal(buildCards(data,'teacher','T1')[0].rows[0].lessons.length,1);assert.equal(buildCards(data,'teacher','T2')[0].rows[0].lessons.length,0);});
+test('zoom bounded',()=>{assert.equal(bound(0),.65);assert.equal(bound(7),3);assert.equal(bound(1.5),1.5)});
+module.exports={make};

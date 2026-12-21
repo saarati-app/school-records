@@ -1019,7 +1019,7 @@
       "task": "Timetable-only controlled synthetic staging exception",
       "branch": "hani-v5-6-development",
       "base_sha": "d4ab122104b4e041a425dc8120cdecc2238df832",
-      "remote_head": "28bbbd7ede948620d94f0f6d7888a3278f5cc2a9",
+      "remote_head": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8",
       "file_scope": [
         ".github/workflows/timetable-deployed-base-compat.yml",
         "hani-timetable.html",
@@ -2049,7 +2049,7 @@
       },
       "timetable_only_release_candidate_20261221": {
         "owner": "ChatGPT",
-        "status": "MERGED_AUTHORIZED_NARROW_SYNTHETIC_CANDIDATE_EXACT_CI_PENDING",
+        "status": "MERGED_NARROW_CORRECTED_SYNTHETIC_CANDIDATE_EXACT_CI_PENDING",
         "branch": "integration/timetable-only-deployed-base-20261221",
         "base_sha": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
         "remote_head": "1c21b62767b9fa94d67da778d257580e9e3faa49",
@@ -2103,8 +2103,22 @@
           "deployment": "Requires current exact development ref, successful full and rootless rehearsal at exact SHA, current readiness, controlled backup/rollback guard success; no unrelated code or permission changes.",
           "real_school_data": "NOT_AUTHORIZED"
         },
-        "integrated_exact_sha": "28bbbd7ede948620d94f0f6d7888a3278f5cc2a9",
-        "integration_readback": "PR #10 merged; exact development ref and only five expected files compared to preceding development head. No server/schema changes. Deployment remains pending."
+        "integrated_exact_sha": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8",
+        "integration_readback": "PR #10 merged; exact development ref and only five expected files compared to preceding development head. No server/schema changes. Deployment remains pending.",
+        "regression_correction": {
+          "previous_sha": "28bbbd7ede948620d94f0f6d7888a3278f5cc2a9",
+          "run": 50885682527,
+          "job": 157068561093,
+          "observed": "Existing WebKit manual timetable test expected manager fallback, got choose active teacher error. Corrected visibly selected active manager for manually created rows only; imported rows remain unassigned pending explicit account. No server change.",
+          "fix_pr": 11,
+          "fix_branch": "integration/timetable-manual-fallback-fix-20261221",
+          "fix_head": "c6b630190567ac10d85843784d29667af9d56a07",
+          "new_exact_sha": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8",
+          "local_syntax": "pass",
+          "changed_ui_tests": 3,
+          "failed": 0,
+          "remote_readback": "Exact five-file cumulative diff remains within scope; correction only two UI and checkpoint files. New exact CI pending."
+        }
       }
     }
   }

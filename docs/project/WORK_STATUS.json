@@ -1,15 +1,15 @@
 {
-  "last_verified": "2026-12-20",
+  "last_verified": "2026-12-21",
   "owner": "ChatGPT visible school-record delivery and UI; Dot independent core/server/database development when assigned",
-  "status": "Native V5 compact dashboard correction deployed and independently verified; synthetic only. Physical device and official approval pending.",
+  "status": "Narrow synthetic V5 weekly timetable update deployed and exact public assets verified; actual private schedule not imported and independent recovery/physical acceptance pending.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
-  "staging_deployed_sha": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
-  "infra_ref": "44b33c6d4349ec29bebad4fb5c54b11fbbd3b584",
-  "deployment_run": 50639081285,
-  "external_acceptance_run": 50639307626,
+  "verified_code_base": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8",
+  "staging_deployed_sha": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8",
+  "infra_ref": "a75f9ae6fa0d372add1bce4edde9b057a41b0ac3",
+  "deployment_run": 50887381424,
+  "external_acceptance_run": 50887798436,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "ChatGPT UI correction accepted in synthetic CI and deployed, no active deployment lease",
+  "active_scope": "No active deployment lease; verified synthetic timetable-only site update",
   "next": "Physical iPhone/iPad opt-in and notification receipt; verified private email recovery; exact record-specific native PDF identity, actual school stamp; new timetable images and remaining records.",
   "pending": [
     "physical device acceptance",
@@ -55,21 +55,17 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "db9274e8fd0ff6de5f3cd4da29077a4a1bce540e",
+  "previous_staging_deployed_sha": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
   "verified_release": {
-    "sha": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
-    "full": 50638457286,
-    "rehearsal": 50638457311,
-    "native": 50638457320,
-    "two_device": 50638457307,
-    "unified": 50638457279,
-    "device": 50638457349,
-    "workflow_groups_passed": 8,
+    "sha": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8",
+    "scope": "Synthetic timetable-only UI: class/teacher week view, scoped touch zoom, local draft import, explicit teacher assignment, original manual manager default, time and A4 layouts; no core or schema changes or real school data.",
+    "full": 50886198578,
+    "rehearsal": 50886198569,
+    "timetable_webkit": 50886198585,
+    "workflow_groups_passed": 10,
     "workflow_groups_failed": 0,
-    "deployment": 50639081285,
-    "external": 50639307626,
-    "verified_at_utc": "2026-12-20T14:45:55Z",
-    "scope": "Original V5 home restored without extra daily lists or obsolete manager re-login. Existing red/green works-today popup merges central tasks, native tile categories and favorites preserved, official PDF template thumbnails for matching daily and all 16 meeting cards, technical staging controls placed inside settings, sync-conflict warning retained. Synthetic only; actual saved-document thumbnails not implemented."
+    "deployment": 50887381424,
+    "external": 50887798436
   },
   "private_workbook_version": 14,
   "owner_dashboard_checkpoint": {
@@ -264,20 +260,19 @@
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   },
   "previous_verified_release": {
-    "sha": "db9274e8fd0ff6de5f3cd4da29077a4a1bce540e",
-    "full": 50633406841,
-    "rehearsal": 50633406821,
-    "device": 50633406893,
-    "native": 50633406903,
-    "meeting": 50633406878,
-    "unified": 50633406829,
-    "hodoor": 50633406850,
-    "workflow_groups_passed": 16,
+    "sha": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
+    "full": 50638457286,
+    "rehearsal": 50638457311,
+    "native": 50638457320,
+    "two_device": 50638457307,
+    "unified": 50638457279,
+    "device": 50638457349,
+    "workflow_groups_passed": 8,
     "workflow_groups_failed": 0,
-    "deployment": 50633886223,
-    "external": 50634137937,
-    "verified_at_utc": "2026-12-20T13:57:01Z",
-    "scope": "Synthetic staging: Web Push durable opt-in and generic privacy-preserving notifications, daily tasks separated from inbox, global transaction number via PostgreSQL advisory locks, owner-specific favorites, paper attendance arrival/departure signature, simpler student/staff daily forms; additive migration preserved existing rows, backup restore checked. Real device push unverified; no official use or real data."
+    "deployment": 50639081285,
+    "external": 50639307626,
+    "verified_at_utc": "2026-12-20T14:45:55Z",
+    "scope": "Original V5 home restored without extra daily lists or obsolete manager re-login. Existing red/green works-today popup merges central tasks, native tile categories and favorites preserved, official PDF template thumbnails for matching daily and all 16 meeting cards, technical staging controls placed inside settings, sync-conflict warning retained. Synthetic only; actual saved-document thumbnails not implemented."
   },
   "chatgpt_v5_continuity": {
     "owner": "ChatGPT",
@@ -406,11 +401,11 @@
     "handover_sha": "88467a02cfa9d9794339e2ce29f96098726522e2"
   },
   "active_checkpoint": {
-    "sha": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
+    "sha": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8",
     "branch": "hani-v5-6-development",
     "status": "published-synthetic-verified",
-    "deployment": 50639081285,
-    "external": 50639307626
+    "deployment": 50887381424,
+    "external": 50887798436
   },
   "counter_evidence_checkpoint": {
     "owner": "ChatGPT",
@@ -1013,22 +1008,16 @@
     "pr": 2,
     "allowed_scope": "Mohammed's latest direction supersedes active Jojo/Dot write coordination: ChatGPT solely owns execution, review, backup preparation and release coordination. Dot monitor/read-only unless separately assigned by Mohammed; Jojo removed from all project work, no task assignments or access use under prior task authorization. Preserve historical branches and evidence; no technical access changes based on presumed identity. Isolated synthetic work only until release gates verified; no purchases, provider contact or real data transfer without applicable controls.",
     "lease": {
-      "owner": "ChatGPT",
+      "owner": null,
       "generation": 1,
-      "status": "ACTIVE_NARROW_SYNTHETIC_STAGING_DEPLOYMENT",
-      "task": "Timetable-only controlled synthetic staging exception",
-      "branch": "hani-v5-6-development",
-      "base_sha": "d4ab122104b4e041a425dc8120cdecc2238df832",
-      "remote_head": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8",
-      "file_scope": [
-        ".github/workflows/timetable-deployed-base-compat.yml",
-        "hani-timetable.html",
-        "hani-timetable.js",
-        "tests/hani-timetable-deployed-base-compat.pg.cjs",
-        "docs/project/RELEASE_CHECKPOINT.json"
-      ],
-      "checkpoint": "1c21b62767b9fa94d67da778d257580e9e3faa49",
-      "next_step": "Acquire only the narrow PR #10 exact head; no unrelated merge or code changes. Run exact full/rehearsal, inspect results before stage-update. Any failure stops; no independent backup/restore or real-school acceptance claim."
+      "status": "RELEASED_AFTER_VERIFIED_SYNTHETIC_TIMETABLE_PUBLICATION",
+      "task": null,
+      "branch": null,
+      "base_sha": null,
+      "remote_head": null,
+      "file_scope": [],
+      "checkpoint": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8",
+      "next_step": "No open shared lease. Independent full recovery/key/attachments and production data gates remain open; only exact limited synthetic update was authorized."
     },
     "restore_points": {
       "original_main": "d8d753e5c9a615ebdd1df3edfd8f903d2343b305",
@@ -1611,7 +1600,7 @@
     },
     "owner_operating_direction_20261221": {
       "source": "Mohammed's explicit chat instruction 2026-12-21; continue using available capabilities; no further provider contact or dependency on provider response for safe isolated development.",
-      "mode": "CHATGPT_SOLE_CONDITIONAL_SYNTHETIC_TIMETABLE_RELEASE_EXCEPTION",
+      "mode": "CHATGPT_SOLE_CONDITIONAL_SYNTHETIC_TIMETABLE_RELEASE_COMPLETE_REAL_DATA_BLOCKED",
       "provider": "DEFERRED_NOT_CLOSED; no more support follow-up or waiting; full alternate-host recovery remains untested",
       "backup": "Use available independent local/private storage only within authorized scope; actual complete independent backup and separately recoverable key remain unverified; do not transfer school data or simulate closure",
       "identity": "Jojo project participation and previous task write authorization cancelled by Mohammed. Independent identity was never proved; no separate account can be safely revoked by name, and shared owner account/connector permissions must not be changed blindly. Verify actual external access cessation separately. No new independent Jojo identity provisioning required; historical access uncertainty remains.",
@@ -2049,7 +2038,7 @@
       },
       "timetable_only_release_candidate_20261221": {
         "owner": "ChatGPT",
-        "status": "AUTHORIZED_EXACT_CI_PASS_STAGING_DEPLOYMENT_REQUESTED",
+        "status": "PUBLISHED_SYNTHETIC_TIMETABLE_ONLY_EXACT_PUBLIC_ASSET_VERIFIED",
         "branch": "integration/timetable-only-deployed-base-20261221",
         "base_sha": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
         "remote_head": "1c21b62767b9fa94d67da778d257580e9e3faa49",
@@ -2091,9 +2080,9 @@
             }
           }
         },
-        "next": "Use narrow PR #10 for timetable-only controlled release after independent backup/key/distinct recovery and release readiness. Initial user-supplied private workbook not confirmed as current private v14, no independent actual attachment export or key custody evidence; do not assume existing vendor offsite backups meet independent restore requirements. Existing broader staff ledger candidate remains separate. No provider contact/purchase.",
-        "safe_to_merge": true,
-        "safe_to_deploy": true,
+        "next": "Owner can open the synthetic site and use the private-file local draft preview feature. No actual timetable import to server or real accounts until independent backup/recovery and account mapping controls are verified. Cumulative staff ledger remains isolated. No more active release lease.",
+        "safe_to_merge": false,
+        "safe_to_deploy": false,
         "tested_ui_candidate_sha": "cab06679760dc3798de1efdc6b7456835503f487",
         "release_path": "Existing restricted stage-update demands current hani-v5-6-development exact head and success of exact push full signature workflow 456464363 and rootless rehearsal 459580375. Isolated pending release checkpoint added to narrow candidate to trigger exact rehearsal when authorized. No server or permission changes. Await owner scope-specific decision on unresolved independent restore for synthetic UI-only staging release; no real data.",
         "owner_limited_staging_exception": {
@@ -2133,6 +2122,28 @@
         "deployment_request": {
           "infra_commit": "a75f9ae6fa0d372add1bce4edde9b057a41b0ac3",
           "status": "requested, not yet verified"
+        },
+        "deployment": {
+          "run": 50887381424,
+          "job": 157074455368,
+          "infra_commit": "a75f9ae6fa0d372add1bce4edde9b057a41b0ac3",
+          "release_sha": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8",
+          "conclusion": "success",
+          "markers": [
+            "HANI_STAGE_RELEASE_CI_VERIFIED",
+            "HANI_STAGE_BACKUP_RESTORE_VERIFIED",
+            "HANI_STAGE_UPDATE_OK",
+            "HANI_STAGE_READY 360e9fbe4df4636aac661d84ab4b9eaaa64926f8"
+          ],
+          "scope": "Actual staging deployment and backup/restore on source host through controlled existing dispatcher; no schema/server changes in candidate. No independently restored full host/key/attachments claimed."
+        },
+        "external_verification": {
+          "run": 50887798436,
+          "job": 157075879082,
+          "commit": "dbc3ecd9d4eb07a0f7a37b1b9571acebed41a081",
+          "conclusion": "success",
+          "marker": "HANI_TIMETABLE_EXACT_PUBLIC_ASSETS_TLS_DENIAL_PASS",
+          "scope": "TLS public address, downloaded hani-timetable.html/js byte-for-byte match deployed expected version; readyz accessible and manager-only APIs return 401 without auth. No real account/session or physical-device acceptance."
         }
       }
     }

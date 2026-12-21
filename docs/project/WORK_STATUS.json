@@ -995,16 +995,1081 @@
   },
   "owner_work_split": {
     "chatgpt": [
-      "Visible V5 records and new Excel forms",
-      "Attendance by lesson, school scheduling interface and teacher view",
-      "Teacher identity binding, sequential signing workflow, returned approved PDF, UI and portal recovery journey",
-      "Record-specific evidence and iPad/iPhone WebKit then owner physical acceptance"
+      "Sole execution, review, backup and recovery preparation, core and UI records, integration, tests, controlled upload and release after gates"
     ],
     "dot": [
-      "Database schemas and migrations",
-      "Server upkeep, backup/restore, sync, API/security and core signing/notification/account engines",
-      "Run independent CI and resolve infrastructure issues"
+      "Read-only monitoring only; no active implementation or release assignment unless owner later explicitly assigns one"
     ],
-    "rule": "No simultaneous shared branch deployment; component contracts reviewed and smoke-tested together. No claim of 24/7 activity unless actual scheduler/log evidence. Prioritise visible usable releases; actual record/feature acceptance only."
+    "jojo": [
+      "Removed from project by owner; historical evidence retained, prior task authorization canceled"
+    ],
+    "rule": "Latest owner direction supersedes earlier division of active responsibilities. Shared lease remains blocked until applicable release gates clear; no unsupported identity/access claims."
+  },
+  "collaboration_setup": {
+    "version": 1,
+    "phase": "PILOT_PASSED_SHARED_CODE_BLOCKED",
+    "recorded_at_utc": "2026-12-20T17:26:10.024Z",
+    "coordination_branch": "coordination/jojo-handover-20261220",
+    "pr": 2,
+    "allowed_scope": "Mohammed's latest direction supersedes active Jojo/Dot write coordination: ChatGPT solely owns execution, review, backup preparation and release coordination. Dot monitor/read-only unless separately assigned by Mohammed; Jojo removed from all project work, no task assignments or access use under prior task authorization. Preserve historical branches and evidence; no technical access changes based on presumed identity. Isolated synthetic work only until release gates verified; no purchases, provider contact or real data transfer without applicable controls.",
+    "lease": {
+      "owner": null,
+      "generation": 0,
+      "status": "BLOCKED",
+      "task": null,
+      "branch": null,
+      "base_sha": null,
+      "remote_head": null,
+      "file_scope": [],
+      "checkpoint": null,
+      "next_step": "ChatGPT is sole intended future writer under latest owner direction; shared lease remains BLOCKED generation 0 until verified readiness and no overlapping active writer. No further Jojo task assignments. No technical access revocation inferred."
+    },
+    "restore_points": {
+      "original_main": "d8d753e5c9a615ebdd1df3edfd8f903d2343b305",
+      "verified_staging": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
+      "verified_staging_checkpoint_branch": "checkpoint/pre-jojo-20261220",
+      "observed_later_development": "d4ab122104b4e041a425dc8120cdecc2238df832",
+      "later_development_checkpoint_branch": "checkpoint/pre-jojo-latest-development-20261220",
+      "staging_deploy_run": 50639081285,
+      "staging_external_run": 50639307626,
+      "isolated_rehearsal_run": 50638457311,
+      "verified_staging_database_backup_restore": true,
+      "new_full_host_offsite_snapshot_verified": true,
+      "attachments_and_private_workbook_snapshot_verified": false,
+      "provider_offsite_backup_not_snapshot": true
+    },
+    "gates": {
+      "git_checkpoint": "PASS",
+      "documentation": "PASS_REMOTE_READBACK",
+      "prior_live_database_restore_evidence": "PASS_ACTUAL_ENCRYPTED_STAGING_LOGICAL_RESTORE_SAME_HOST",
+      "main_and_integration_branch_protection": "PASS_CORE_RULES_ACTIVE",
+      "current_full_host_and_independent_backup": "PASS_VENDOR_OFFSITE_BACKUP_VISIBLE",
+      "jojo_identity_access": "IDENTITY_REPORTED_CONFIRMED_OWNER_LOGIN_BUT_LEAST_PRIVILEGE_UNVERIFIED",
+      "real_two_agent_handover": "PASS_ACTUAL_ISOLATED_HANDOVER",
+      "production_release": "NOT_AUTHORIZED",
+      "isolated_handover_rehearsal": "PASS_CHATGPT_ONLY",
+      "main_required_ci": "ISOLATED_PR_GATE_SUCCESS_11_GROUPS_PLUS_GATE_VALIDATED_NOT_ENFORCED",
+      "hosting_identity": "PASS_DIRECT_MRFQY_PANEL",
+      "full_host_restore_rehearsal": "NOT_TESTED_ON_ALTERNATE_HOST_PROVIDER_REPLY_PENDING",
+      "independent_private_workbook_backup": "UNVERIFIED",
+      "jojo_pilot_access": "PASS_READ_WRITE_EVIDENCE",
+      "memory_reconciliation": "COORDINATION_BRANCH_TARGETED_RECONCILIATION_VERIFIED_PENDING_APPROVED_INTEGRATION",
+      "exclusive_shared_lease": "BLOCKED_PENDING_MOHAMMED_ASSIGNMENT_AND_NO_OVERLAPPING_WRITER",
+      "shared_code_authorization": "NOT_AUTHORIZED",
+      "thumbnail_readonly_analysis": "PASS_REVIEWED_NO_CODE",
+      "jojo_thumbnail_coordination_ack": "PASS_RELAYED_ACK_MATCHES_REPOSITORY",
+      "dot_inventory_report": "PASS_REMOTE_HEAD_DIFF_CI_CONFIRMED_READ_ONLY"
+    },
+    "handover_log": [
+      {
+        "type": "documentation_only_rehearsal",
+        "task": "rehearsal-v1",
+        "wip_commit": "a2bedf9c3f53c0f647f4e6eaddd7ea9bde2d2c74",
+        "readback_commit": "2bfdd5632b7ae96edc2a2a6661f6d8b3d143a8f1",
+        "actor": "ChatGPT (both simulated phases)",
+        "branch": "coordination/jojo-handover-20261220",
+        "scope": [
+          "docs/project/PROJECT_MASTER.md",
+          "docs/project/SHARED_AGENT_PROTOCOL.md",
+          "docs/project/WORK_STATUS.json"
+        ],
+        "result": "PASS_READBACK_AND_DIFF_SCOPE",
+        "safe_to_merge": false,
+        "safe_to_deploy": false,
+        "next_step": "Verify protection, independent backups and actual agent transfer"
+      },
+      {
+        "type": "actual_isolated_jojo_handover",
+        "task": "pilot-v1",
+        "previous_owner": "ChatGPT",
+        "completed_by": "Jojo",
+        "generation": 1,
+        "lease_status": "VERIFIED_COMPLETE_RELEASED",
+        "branch": "handover-pilot/jojo-20261220",
+        "base_sha": "a65901a1e7e2c84bf57bf56699f56c6a6b84f5ee",
+        "wip_commit": "8174da0694928b2b12fa9417721ceab76c5609d0",
+        "receipt_commit": "dabecde90224d7b072227a12959ca672df5ff5b3",
+        "receipt_commit_at_utc": "2026-12-20T15:34:50Z",
+        "reviewed_by": "ChatGPT",
+        "reviewed_at_utc": "2026-12-20T15:44:05.627Z",
+        "scope": [
+          "docs/project/JOJO_PILOT.md"
+        ],
+        "commits_added": 1,
+        "added_lines": 9,
+        "deleted_lines": 0,
+        "original_bytes_preserved": true,
+        "checks": {
+          "exact_prefix_unchanged": true,
+          "append_heading": true,
+          "added_lines": 9,
+          "one_parent": true,
+          "one_commit": true,
+          "one_file": true,
+          "entire_pilot_only_file": true,
+          "coord_non_setup_matches_dev": true,
+          "both_checkpoints_protected": true
+        },
+        "pr": 3,
+        "pr_draft": true,
+        "result": "PASS_ACTUAL_ISOLATED_HANDOVER",
+        "application_tests": "NOT_APPLICABLE_DOCUMENTATION_ONLY",
+        "safe_to_merge": false,
+        "safe_to_deploy": false
+      }
+    ],
+    "notes": "Actual isolated handover passed. No application, counters, release state, deployment or permissions changed. Existing development fields preserved from d4ab122104b4e041a425dc8120cdecc2238df832. The non-operational pilot is closed; shared lease remains blocked. Documentation only; PRs remain draft. Read-only saved-PDF thumbnail analysis accepted with narrowed central archive scope and revised security plan; no shared assignment or code authorization. See thumbnail_proposal.",
+    "protection_evidence": {
+      "rulesets": [
+        {
+          "id": 30051792,
+          "name": "Protect integration and stable refs",
+          "rules": [
+            "deletion",
+            "non_fast_forward"
+          ],
+          "scope": [
+            "main",
+            "hani-v5-6-development",
+            "checkpoint/*"
+          ]
+        },
+        {
+          "id": 30051887,
+          "name": "Freeze recovery checkpoints",
+          "rules": [
+            "deletion",
+            "non_fast_forward",
+            "update"
+          ],
+          "scope": [
+            "checkpoint/*"
+          ]
+        },
+        {
+          "id": 30051945,
+          "name": "Main only via pull requests",
+          "rules": [
+            "pull_request",
+            "conversation_resolution",
+            "deletion",
+            "non_fast_forward"
+          ],
+          "scope": [
+            "main"
+          ]
+        }
+      ],
+      "all_active": true,
+      "bypass_count": 0,
+      "verified_protected": [
+        "main",
+        "hani-v5-6-development",
+        "checkpoint/pre-jojo-20261220",
+        "checkpoint/pre-jojo-latest-development-20261220"
+      ],
+      "direct_development_push_remains_allowed": true,
+      "ci_requirement_on_main": false,
+      "second_reviewer_required": false
+    },
+    "later_development_ci": {
+      "sha": "d4ab122104b4e041a425dc8120cdecc2238df832",
+      "successful_runs": [
+        50639419017,
+        50639419081,
+        50639418947,
+        50639419076,
+        50639418917,
+        50639419034,
+        50639418919
+      ],
+      "release_verified": false,
+      "commit_scope": "docs/project/WORK_STATUS.json only (recorded live release and user feedback correction)"
+    },
+    "host_backup": {
+      "host": "hani-school-pilot",
+      "provider": "Mrfqy",
+      "host_state": "running",
+      "plan": "Value S+",
+      "os": "Ubuntu 24.04",
+      "offsite_slots_total": 7,
+      "offsite_slots_before": 0,
+      "snapshot_slots_total": 0,
+      "request_name": "pre-jojo-coordination-2026-12-20",
+      "request_ui_status": "Done",
+      "vendor_record_visible": true,
+      "restored": false,
+      "visible_name": "pre-jojo-coordination-2026-12-20",
+      "displayed_date": "20 Dec 2026, 15:12",
+      "displayed_timezone": "unconfirmed",
+      "size_gb": 50,
+      "offsite_slots_used": 1,
+      "offsite_slots_free": 6,
+      "restore_available": true,
+      "host_running": true
+    },
+    "isolated_pilot": {
+      "branch": "handover-pilot/jojo-20261220",
+      "base_sha": "a65901a1e7e2c84bf57bf56699f56c6a6b84f5ee",
+      "wip_head": "8174da0694928b2b12fa9417721ceab76c5609d0",
+      "pr": 3,
+      "file_scope": [
+        "docs/project/JOJO_PILOT.md"
+      ],
+      "status": "VERIFIED_COMPLETE_RELEASED",
+      "owner": null,
+      "success_condition": "Jojo independently read/push only pilot file, Mohammed reports commit, ChatGPT verifies diff",
+      "safe_to_merge": false,
+      "safe_to_deploy": false,
+      "previous_owner": "ChatGPT",
+      "completed_by": "Jojo",
+      "generation": 1,
+      "receipt_head": "dabecde90224d7b072227a12959ca672df5ff5b3",
+      "verified_by": "ChatGPT",
+      "verified_at_utc": "2026-12-20T15:44:05.627Z",
+      "commits_added": 1,
+      "added_lines": 9,
+      "deleted_lines": 0,
+      "original_content_preserved": true
+    },
+    "reconciled_work_status_with": "d4ab122104b4e041a425dc8120cdecc2238df832",
+    "memory_consistency_review": {
+      "verified_development_head": "d4ab122104b4e041a425dc8120cdecc2238df832",
+      "latest_verified_staging_sha": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
+      "older_release_checkpoint_sha": "57047cd7035f9d9947afdd3cc6b998b3fad95613",
+      "older_progress_last_verified_release_sha": "57047cd7035f9d9947afdd3cc6b998b3fad95613",
+      "counters_unchanged": true,
+      "principal_done": 6,
+      "principal_total": 25,
+      "physical_done": 0,
+      "physical_total": 36,
+      "historical_pct": 84.1,
+      "decision": "Current release fields corrected and V5/roles explicitly clarified on coordination branch only; historical entries and counters retained. Requires reviewed targeted integration, not wholesale replacement.",
+      "coordination_reconciled_files": [
+        "RELEASE_CHECKPOINT.json",
+        "PROGRESS.json",
+        "DEVELOPMENT_RULES.md",
+        "HANDOVER.md",
+        "NEXT_TASKS.md"
+      ],
+      "reconciled_current_release": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
+      "release_current_fields_consistent": true,
+      "older_daily_release_preserved": true,
+      "development_and_main_unchanged": true
+    },
+    "next_actions": {
+      "Jojo": "CANCELLED_BY_OWNER; cease all project work, no writes, no review, no future task assignment. Preserve prior evidence, no branch deletion. Actual external app access cessation not verified.",
+      "ChatGPT": "Sole execution and release owner; reconcile and review existing PRs #8/#9, complete independent backup and distinct recovery evidence before release, then verify existing site and actual private timetable binding.",
+      "Dot": "Monitor/read-only; no active implementation or deployment task, no provider contact, no purchase or transfer.",
+      "Mohammed": "Physical device acceptance and private account mapping when release is ready; provide only any genuinely missing authorized independent destination or custody decision."
+    },
+    "thumbnail_proposal": {
+      "status": "PROPOSED_NOT_AUTHORIZED",
+      "reviewed_by": "ChatGPT",
+      "reviewed_against": "d4ab122104b4e041a425dc8120cdecc2238df832",
+      "surface": "Central approved PDF archive only",
+      "first_task": {
+        "owner": "Dot",
+        "generation": 1,
+        "branch": "task/pdf-archive-thumbnails-dot-20261220",
+        "branch_created": false,
+        "base_sha": "d4ab122104b4e041a425dc8120cdecc2238df832",
+        "checkpoint": "checkpoint/pre-jojo-latest-development-20261220",
+        "staging_rollback": "checkpoint/pre-jojo-20261220",
+        "file_scope": [
+          "server-development/sequential-http.cjs",
+          "server-development/sequential-store.cjs",
+          "server-development/pdf-thumbnail.cjs (proposed new module)",
+          "tests/hani-archive-thumbnail.test.cjs (proposed new test)",
+          "Dockerfile and package.json/dependency lockfile only if approved and necessary"
+        ],
+        "contract": "GET /api/signing/records/:id/thumbnail?version=explicit-positive-integer; archive-index entitlement AND existing exact-version PDF authorization and integrity verification; manager own school or supervisor with matching grant only; fixed bounded raster image, private no-store, no public ETag or link; bounded isolated on-demand renderer, synthetic tests only; no persistent cache or schema migration",
+        "handoff": "Push checkpoints to task branch; draft PR; disclose exact head/tests/unfinished work; no merge or deploy; release lease after review."
+      },
+      "second_task": {
+        "owner": "Jojo",
+        "generation": 2,
+        "branch": "task/pdf-archive-thumbnails-jojo-20261220",
+        "branch_created": false,
+        "base_sha": "PENDING_VERIFIED_DOT_TASK_HEAD_AND_APPROVAL",
+        "file_scope": [
+          "hani-archive.js",
+          "hani-archive.html",
+          "focused archive UI tests"
+        ],
+        "contract": "Authenticated lazy bounded fetch, cancel stale requests, revoke object URLs, remove on logout/session invalidation, clear indication of an actual saved document, safe icon fallback, no persistent client cache, preserve filters/download/share and templates."
+      },
+      "reviewer": "ChatGPT read-only review and coordination; no shared app write.",
+      "deferred": [
+        "cloud/history and local PDF lists",
+        "saved meeting cards until exact central linkage proven",
+        "persistent thumbnail storage and migrations",
+        "catalog/template changes",
+        "service worker changes unless demonstrated necessary"
+      ],
+      "verification": "Role/school/grant/session/version/integrity tests; malformed/protected/large/rotated PDF and renderer resource limits; 50+ synthetic records, lazy fetch/no full PDF per thumbnail, account switch/logout, no cache; existing download/share and 16 template cards unaffected; actual iPad/iPhone acceptance later with synthetic data only.",
+      "safe_to_merge": false,
+      "safe_to_deploy": false
+    },
+    "thumbnail_acknowledgment": {
+      "source": "Jojo's two-part confirmation relayed by Mohammed in chat",
+      "acknowledged_coordination_head": "9f26bf820d5470be0cb9ef873a44a06c9992dec3",
+      "checked_by": "ChatGPT",
+      "checked_development_head": "d4ab122104b4e041a425dc8120cdecc2238df832",
+      "result": "MATCHES_REPOSITORY_AND_PROPOSED_SCOPE",
+      "understood_phase": "PILOT_PASSED_SHARED_CODE_BLOCKED",
+      "understood_shared_lease": {
+        "owner": null,
+        "generation": 0,
+        "status": "BLOCKED"
+      },
+      "understood_sequence": "Dot generation 1 proposed; Jojo generation 2 proposed after verified handoff and Mohammed approval",
+      "reported_no_changes": true,
+      "identity_or_effective_permission_proof": false,
+      "authorization_granted": false,
+      "safe_to_merge": false,
+      "safe_to_deploy": false
+    },
+    "dot_inventory_review": {
+      "status": "READ_ONLY_REPORT_REVIEWED",
+      "reported_by": "Dot via Mohammed",
+      "reviewed_by": "ChatGPT",
+      "dot_branch": "hani-v5-dot-core-infrastructure",
+      "dot_head": "604822133539e1bbb402b9654f5b50da0d641792",
+      "shared_development_head": "d4ab122104b4e041a425dc8120cdecc2238df832",
+      "merge_base": "91545633a3be9c2b4cec055e1fba6743b49533bd",
+      "dot_commits": 17,
+      "dot_files": 26,
+      "development_commits": 7,
+      "development_files": 8,
+      "intersection": [],
+      "diverged": true,
+      "paper_ci": {
+        "run": 50637611277,
+        "head_verified": true,
+        "result": "success"
+      },
+      "prior_ci": [
+        {
+          "run": 50634585431,
+          "result": "success",
+          "scope": "two-device",
+          "head_match_to_current": false
+        },
+        {
+          "run": 50634585436,
+          "result": "success",
+          "scope": "notification",
+          "head_match_to_current": false
+        }
+      ],
+      "historical_branches_no_bulk_merge": true,
+      "local_unpushed_work": "Dot reports no unsaved new feature after checking three working copies; not independently verified by ChatGPT",
+      "backup": "Vendor record visible historically; no isolated full host restoration or independently verified complete private workbook/attachment backup. Dot did not re-check provider panel during this report.",
+      "thumbnail_renderer": "Poppler/pdftoppm candidate only; review current dependency, isolation, resource/benchmark and license before approving installation or Dockerfile change.",
+      "integration_warning": "Zero exact filename overlap with latest shared changes since common base does not prove semantic compatibility. Dot core changes sequential-store.cjs also needed by proposed thumbnail task. Preserve and review Dot core separately before implementing overlapping thumbnail code. Do not automatically rebase/merge or reorder assigned generations; seek Mohammed approval to set sequence.",
+      "identity_warning": {
+        "pilot_commit": "dabecde90224d7b072227a12959ca672df5ff5b3",
+        "commit_author_login": "saarati-app",
+        "commit_committer_login": "saarati-app",
+        "repo_account_permission": "admin",
+        "actual_app_token_scope": "UNVERIFIED",
+        "conclusion": "Proven isolated collaboration, not proof of independent minimum access. Verify authenticated principal and effective app/installation permission without secrets; approval required before changing permissions."
+      },
+      "safe_to_merge": false,
+      "safe_to_deploy": false
+    },
+    "ci_policy_proposal": {
+      "status": "POLICY_PROPOSED_NOT_CONFIGURED",
+      "main_workflows_path_observed": "404",
+      "proposed_check": "school-records-pr-gate",
+      "policy": "An always-triggered pull_request gate for main and tested integration candidate; synthetic data only; read-only contents permission, no hosting credentials, no deploy, no private data, no path exclusion that leaves a required check pending. Validate JSON/docs, relevant syntax and safe synthetic checks on exact PR candidate; aggregate required check fails if a required job fails/cancels/skips inappropriately. Bootstrap on a separate authorized CI-only branch and draft PR, validate successful and intentional failing synthetic examples, then request Mohammed approval before requiring the named check. No new rule or workflow installed in this report.",
+      "source": "https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks"
+    },
+    "isolated_ci_authorization": {
+      "status": "ISOLATED_PR_GATE_VALIDATED_SUCCESS_PENDING_APPROVED_INTEGRATION_AND_ENFORCEMENT",
+      "owner": "ChatGPT",
+      "scope": "Create isolated integration and CI candidate, validate synthetic checks; no merge, deploy, production changes, permission changes or actual school data. Mohammed approved explicitly in chat.",
+      "branch": "integration/dot-core-ci-20261220",
+      "base_dev": "d4ab122104b4e041a425dc8120cdecc2238df832",
+      "source_dot": "604822133539e1bbb402b9654f5b50da0d641792",
+      "checkpoint": "checkpoint/pre-jojo-latest-development-20261220",
+      "shared_lease_unchanged": true,
+      "safe_to_merge": false,
+      "safe_to_deploy": false,
+      "initial_head": "1a17ab13a0898bc5e147e1519657b93a6dc6410e",
+      "remote_head": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
+      "pr": 4,
+      "pr_draft": true,
+      "tree_verified_dot26_exact": true,
+      "tree_verified_dev_unchanged_outside_dot_scope": true,
+      "additional_file": ".github/workflows/school-records-pr-validation.yml",
+      "first_run": {
+        "id": 50653916567,
+        "groups_passed": 10,
+        "groups_failed": 1,
+        "gate": "failure",
+        "cause": "Notification fixture guard expected hani_notice_ci but used hani_test; workflow setting corrected without changing application files."
+      },
+      "current_push_run": 50654134903,
+      "current_pr_run": 50654157295,
+      "individual_group_union_success_count": 11,
+      "current_runs": [
+        {
+          "id": 50654134903,
+          "groups_succeeded": [
+            "Synthetic unit and policy",
+            "Synthetic PostgreSQL restore and audit sequence",
+            "Synthetic integration (sync)",
+            "Synthetic integration (permission-browser)",
+            "Synthetic integration (owner-browser)",
+            "Synthetic integration (counters)",
+            "Synthetic integration (permission-account)",
+            "Synthetic integration (notification)",
+            "Synthetic integration (attendance)",
+            "Synthetic integration (paper)"
+          ],
+          "groups_failed": [],
+          "pending": [
+            "Synthetic integration (native)"
+          ],
+          "gate": "PENDING"
+        },
+        {
+          "id": 50654157295,
+          "groups_succeeded": [
+            "Synthetic PostgreSQL restore and audit sequence",
+            "Synthetic unit and policy",
+            "Synthetic integration (native)",
+            "Synthetic integration (counters)",
+            "Synthetic integration (attendance)",
+            "Synthetic integration (sync)",
+            "Synthetic integration (permission-browser)",
+            "Synthetic integration (notification)"
+          ],
+          "groups_failed": [],
+          "pending": [
+            "Synthetic integration (permission-account)",
+            "Synthetic integration (paper)",
+            "Synthetic integration (owner-browser)"
+          ],
+          "gate": "PENDING"
+        }
+      ],
+      "ci_enforced_on_main": false,
+      "final_first_attempt": [
+        {
+          "run": 50654134903,
+          "gate": "failure",
+          "cancelled": [
+            "native"
+          ]
+        },
+        {
+          "run": 50654157295,
+          "gate": "failure",
+          "cancelled": [
+            "permission-account",
+            "paper",
+            "owner-browser"
+          ]
+        }
+      ],
+      "retry": {
+        "run": 50654157295,
+        "attempt": 2,
+        "status": "SUCCESS",
+        "head": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
+        "groups_passed": 11,
+        "gate": "success",
+        "all_jobs_passed": 12,
+        "verified_at_utc": "2026-12-20T17:26:10.024Z"
+      }
+    },
+    "jojo_access_report": {
+      "source": "Jojo's report relayed by Mohammed",
+      "authenticated_login_reported": "saarati-app",
+      "app_reported": "Muse GitHub App OAuth",
+      "account_permission_verified": "admin",
+      "app_effective_permissions": "NOT_EXPOSED_NOT_VERIFIED",
+      "write_confirmations_reported": true,
+      "independent_account": false,
+      "recommendation": "Separate GitHub account with Write-only repo collaborator, restrict app installation to single repository, reassess pilot with distinct author. Do not create/change access without specific account setup and authorization.",
+      "no_credentials_requested": true
+    },
+    "recovery_report": {
+      "source": "Dot report relayed by Mohammed",
+      "status": "PROVIDER_CLONE_EXPORT_UNCONFIRMED",
+      "backup_size_gb": 50,
+      "full_host_restore": false,
+      "private_backup_verified": false,
+      "proposed_provider_inquiry": "Ask only whether offsite 50 GB can be cloned/exported to isolated VPS, required resources and total quote; no purchase/restore or source modification.",
+      "cost": "UNVERIFIED_FINAL_QUOTE",
+      "destination": "UNAPPROVED_PRIVATE_ENCRYPTED_STORAGE"
+    },
+    "record_intake_workflow": {
+      "status": "DOCUMENTED_PREPARATION_ALLOWED_ONLY",
+      "protocol": "SHARED_AGENT_PROTOCOL.md",
+      "prepare_before_gates": "Review blank/redacted user-supplied record, map fields and propose approved-identity layout or isolated synthetic draft; no shared code branch or real data in public repository.",
+      "after_gates": "Lease per record, stable teacher account ID and school scope, centralized sequential signing, verified exact PDF/archive, synthetic tests and owner device acceptance, draft PR and WIP handoff; do not reuse actual signature as new approval.",
+      "latest_proposal": {
+        "intake_id": "staff-tardiness-warning-01-009",
+        "title": "تنبيه عن تأخير وخروج قبل أو أثناء الدوام",
+        "source": "Jojo analysis relayed by Mohammed, no original blank PDF verified by ChatGPT",
+        "status": "ANALYSIS_ACCEPTED_WITH_DEPENDENCIES_NOT_ASSIGNED",
+        "record_type": "staff warning / accountability, not a payroll execution",
+        "owner_proposed": "Jojo UI/template after explicit lease; Dot only for separately authorized backend gaps",
+        "base_reviewed": "d4ab122104b4e041a425dc8120cdecc2238df832",
+        "existing": {
+          "staff_ledger": "Supports absence, late, early-leave, accountability against stable teacher account; existing generic ledger row has dates and note, not verified duration ledger or four incident types.",
+          "account_binding": "Existing hani_staff_account_bindings with school-scoped permanent teacher link; hani_sign_accounts has id, school, role, active; account-admin.list does not prove a complete personnel profile or full civil ID.",
+          "signature": "sequential-policy existing accountability has two fixed slots manager then teacher and manager approval/decision; third personal signature and binding of final decision to digest require explicit contract extension, no simulated or proxy signature.",
+          "templates": "Catalog includes templates-v6/04.pdf (absence/tardiness/permission pages) and 07.pdf (absence accountability). Exact official 01/009 layout unverified; inspect original redacted template before claiming fidelity.",
+          "archive": "Existing signed PDF version archive with approval_digest and byte_digest; saved PDF thumbnail not implemented."
+        },
+        "requirements": [
+          "Use school-scoped stable teacher ID; fill only authorized verified profile fields, masked sensitive civil ID in UI; full official PDF restricted by separate authorization, never public repo/log/cache.",
+          "Server-generated unique yearly number and authoritative dated issuance after verifying existing numbering semantics; attachments authorized and hashed. Verify Hijri date conversion and fiscal-year boundary.",
+          "Use reviewed attendance evidence and official approved schedules/calendar, exclude approved leave/permissions and overlap; propose four incident types, compute integer minutes with source IDs and prevent duplicate counting; manager confirms.",
+          "Manager issues/signs → teacher writes own response and attachments/signs → legitimate direct supervisor makes decision/signs as distinct final stage even if same manager account; approved/rejected reason, revision invalidation, immutable evidence and audit, no reuse/proxy of signature.",
+          "Separate actual recorded duration, approved/excused, pending review, eligible reviewed unexcused minutes, referred/approved deductions. Never auto-deduct salary. 420 minutes is a candidate warning threshold only until current authoritative scope and fiscal rollover/expiry validated; preserve audit history, no deletion on year-end.",
+          "Central export with exact approved blank template, draft watermark, version-specific authorized archive, double digests; future thumbnail dependent on separately accepted feature."
+        ],
+        "legal_evidence": {
+          "historical_moe_guide": "https://departments.moe.gov.sa/EducationAgency/RelatedDepartments/ESUPERVISION/girls/Shared%20Documents/%D8%A7%D9%84%D8%AF%D9%84%D9%8A%D9%84%20%D8%A7%D9%84%D8%A7%D8%AC%D8%B1%D8%A7%D8%A6%D9%8A%20Print.pdf#page=32",
+          "finding": "Historical 1436–1437 general-school guide describes preparing a deduction request at seven hours of unauthorized exit and approval/forwarding to education administration; it is not verification of current 01/009 rule, all event types, monthly carry-forward, year-end expiry or actual automatic payroll deduction.",
+          "current_local_policy": "UNVERIFIED_NEEDS_MOHAMMED_OFFICIAL_CURRENT_FORM_OR_PAYROLL_CIRCULAR",
+          "deduction_execution": "DISABLED_NOT_AUTHORIZED"
+        },
+        "tests": [
+          "synthetic 419/420/421 bounds, no repeated/overlapping intervals, approved excuse excluded, correction audited",
+          "distinct roles/teacher self-response, same account manager two distinct stages, reject skipped stage and wrong school, full ID masked and export permission",
+          "official blank template field mapping, draft watermark, exact version PDF digest, redacted thumbnail policy"
+        ],
+        "safe_to_merge": false,
+        "safe_to_deploy": false
+      }
+    },
+    "backup_rehearsal_20261221": {
+      "provider_offsite_backup": "SECOND_COMPLETED_VENDOR_BACKUP_VISIBLE",
+      "vendor_slots_used": 2,
+      "vendor_slots_total": 7,
+      "local_isolated_postgresql16_synthetic_restore": "PASS",
+      "local_synthetic_encryption_roundtrip": "PASS",
+      "external_cloud_synthetic_upload_download_restore": "PASS",
+      "staging_logical_encrypted_backup": "CREATED_AND_ARCHIVE_INTEGRITY_VERIFIED_ON_SOURCE_HOST_ONLY",
+      "full_staging_logical_restore_from_that_archive": "PASS_ACTUAL_RESTORE_IN_EPHEMERAL_NETWORK_ISOLATED_POSTGRESQL16_ON_SOURCE_HOST",
+      "full_host_restore_on_alternate_host": "NOT_TESTED",
+      "independent_private_workbook_and_actual_attachment_backup": "NOT_VERIFIED",
+      "independent_key_custody": "NOT_VERIFIED",
+      "production_data_transfer": "NONE",
+      "provider_clone_quote": "PENDING",
+      "public_repository_note": "No private data, backup files, key material or storage paths are included here.",
+      "restore_validation": {
+        "sha256": "PASS",
+        "exit_code": 0,
+        "public_tables_restored": 32,
+        "expected_public_tables": 32,
+        "restore_options": "no-owner/no-acl; no source writes; PostgreSQL16; no external network",
+        "temporary_container_removed": "VERIFIED_ABSENT_AFTER_TEST",
+        "source_app_and_database": "VERIFIED_STILL_RUNNING",
+        "scope_limit": "This is actual logical restore of the staging archive, not provider full-host restore or independently held backup/key."
+      }
+    },
+    "timetable_preparation_20261221": {
+      "source": "Latest privately retained timetable preparation derived from supplied source images; do not commit actual school timetable to public repository.",
+      "structure_validation": "PASS",
+      "grades_count": 4,
+      "days_count": 5,
+      "lesson_slots_per_day_max": 7,
+      "scheduled_lessons": 128,
+      "assembly_and_break_excluded": true,
+      "simultaneous_core_subject_slots": 9,
+      "simultaneous_mathematics_slots": 4,
+      "actual_teacher_account_binding": "UNVERIFIED_DO_NOT_INFER_FROM_SUBJECT_OR_SOURCE_IMAGES",
+      "production_import": "NOT_DONE",
+      "existing_isolated_editor_branch": "hani-v6-timetable-scope-preview",
+      "release_gate": "BLOCKED",
+      "next": "Resolve actual account and class scope mapping; validate overlaps, preserve existing attendance history, import privately via authorized manager flow only after readiness gates."
+    },
+    "owner_direction_20261221": {
+      "coordination": "OWNER_REQUESTED_AUTONOMOUS_COMPLETION",
+      "repeated_approval": "Not needed for ordinary isolated verification within existing scope",
+      "sequence": "ChatGPT coordinates; Dot first scoped shared task only after explicit no-overlap acknowledgement and remaining safety gates; Jojo independently reviews after separate access is verified.",
+      "writes": "No active shared lease, do not merge or deploy; no owner credentials or private records in repository.",
+      "pending_external_dependencies": [
+        "provider alternate-host recovery confirmation and cost if any",
+        "approved independent private backup with separately recoverable key custody",
+        "distinct least-privilege Jojo identity and no-overlap acknowledgement"
+      ]
+    },
+    "owner_operating_direction_20261221": {
+      "source": "Mohammed's explicit chat instruction 2026-12-21; continue using available capabilities; no further provider contact or dependency on provider response for safe isolated development.",
+      "mode": "CHATGPT_SOLE_DELIVERY_ISOLATED_PREPARATION_SHARED_RELEASE_BLOCKED",
+      "provider": "DEFERRED_NOT_CLOSED; no more support follow-up or waiting; full alternate-host recovery remains untested",
+      "backup": "Use available independent local/private storage only within authorized scope; actual complete independent backup and separately recoverable key remain unverified; do not transfer school data or simulate closure",
+      "identity": "Jojo project participation and previous task write authorization cancelled by Mohammed. Independent identity was never proved; no separate account can be safely revoked by name, and shared owner account/connector permissions must not be changed blindly. Verify actual external access cessation separately. No new independent Jojo identity provisioning required; historical access uncertainty remains.",
+      "coordination": "ChatGPT sole execution and delivery; Dot monitor/read-only unless Mohammed later assigns a separate task. Jojo removed from project; preserve all previous commits and reviews as historical evidence, no new Jojo work, review or access authorization. Keep existing release gates and no concurrent shared writes.",
+      "first_isolated_task": {
+        "status": "DOT_BACKEND_DRAFT_READY_FOR_REVIEW_SANDBOX_HOST_VALIDATION_PENDING",
+        "proposed_owner": "Dot",
+        "branch": "task/pdf-archive-thumbnails-dot-20261221",
+        "base_sha": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
+        "remote_head": "d6a1e964c1cd764f466221f5e5eb27de238e2749",
+        "base_reason": "PR #4 tested isolated integration candidate contains existing Dot core changes; use it instead of older d4ab122 base to avoid redoing or conflicting with sequential-store changes. PR #4 remains draft; no merge.",
+        "scope": [
+          "server-development/sequential-http.cjs",
+          "server-development/sequential-store.cjs",
+          "server-development/pdf-thumbnail.cjs (proposed new module)",
+          "tests/hani-archive-thumbnail.test.cjs (proposed new test)",
+          "Dockerfile and package.json/dependency lockfile only if approved and necessary"
+        ],
+        "contract": "GET /api/signing/records/:id/thumbnail?version=explicit-positive-integer; archive-index entitlement AND existing exact-version PDF authorization and integrity verification; manager own school or supervisor with matching grant only; fixed bounded raster image, private no-store, no public ETag or link; bounded isolated on-demand renderer, synthetic tests only; no persistent cache or schema migration",
+        "tests": "Existing contract acceptance suite; synthetic only. No repeat of successful prior CI; new changed-code tests required.",
+        "next": "ChatGPT can review draft #6 and Jojo can use the exact-version contract on its separate UI branch. First validate bwrap/pdftoppm/prlimit in an appropriately isolated synthetic runtime; no production or dependency changes, shared merge, or deploy authorized.",
+        "receipt": {
+          "owner": "Dot",
+          "authorization": "Mohammed directly authorized isolated Dot development, synthetic tests, and coordination updates on 2026-12-21; no merge/deploy.",
+          "overlap": "Dot and Jojo remote refs matched base; ChatGPT fixture scope is separate. Historical Dot worktrees contain old uncommitted changes and are parked and untouched; active Dot task uses a fresh clean checkout.",
+          "shared_lease": "BLOCKED_GENERATION_0"
+        },
+        "pr": 6,
+        "pr_draft": true,
+        "safe_to_merge": false,
+        "safe_to_deploy": false,
+        "verified_changed_files": 4,
+        "evidence": {
+          "focused_http_store_renderer_mock_tests": "7/7 pass on Node 24",
+          "policy_regression_tests": "10/10 pass on Node 24",
+          "native_poppler_smoke": "Four deterministic synthetic PDFs confirmed first-page pixels and bounded dimensions; malformed rejected. Standalone executable only, not the production sandbox.",
+          "production_sandbox": "Default launcher failed closed with 503 in Dot computer because namespace isolation is unavailable. No unrestricted fallback.",
+          "verified_remote": "Single commit based on tested PR #4 candidate; exact four authorized files and remote tree byte-matched to tested local tree.",
+          "not_validated": [
+            "Real synthetic PostgreSQL end-to-end",
+            "Sandbox on intended isolated runtime",
+            "Password-protected PDF acceptance case",
+            "Jojo UI integration and devices",
+            "Deployment"
+          ]
+        }
+      },
+      "remote_readback": {
+        "development": "d4ab122104b4e041a425dc8120cdecc2238df832",
+        "dot_core": "604822133539e1bbb402b9654f5b50da0d641792",
+        "tested_integration": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
+        "new_task_branch_head": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
+        "result": "All comparisons identical; no new remote commits in these refs; does not confirm local work absent."
+      },
+      "shared_lease_unchanged": true,
+      "safe_to_merge": false,
+      "safe_to_deploy": false,
+      "jojo_write_authorization_20261221": {
+        "source": "Mohammed explicitly requested Jojo be allowed to edit and complement ChatGPT and Dot using existing capabilities",
+        "status": "CANCELLED_BY_OWNER_NO_FUTURE_PROJECT_TASKS",
+        "technical_identity": "No separate account provisioned. Previous pilot proved write access via shared owner identity; actual app scope and least privilege remain unverified. This is task authorization, not a technical permission grant, and does not prove individual attribution.",
+        "branch": "task/pdf-archive-thumbnails-jojo-ui-preview-20261221",
+        "base_sha": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
+        "remote_head": "6605eeb7193719dd8c6302fa66ff2dbf35a72949",
+        "status_of_branch": "CORRECTED_HANDOVER_SOURCE_VERIFIED_AND_CARRIED_TO_ISOLATED_INTEGRATION_WITH_REVIEW_FIX",
+        "owner": "Jojo",
+        "file_scope": [
+          "hani-archive.js",
+          "hani-archive.html",
+          "new focused synthetic archive UI tests (distinct from Dot's backend test)"
+        ],
+        "contract": "Prepare authenticated lazy thumbnail UI against proposed exact-version API contract using synthetic mocked responses only until Dot's verified backend handoff. Preserve current functionality; never download full PDF for thumbnails; cancel stale requests and revoke URLs; no persistent cache; no backend/dependency changes.",
+        "coordination": "Dot writes backend on own branch; Jojo writes only UI on own branch after acknowledging exclusive scope and checking current HEAD and local/remote work; ChatGPT leads review, verifies diffs and changed-code tests, coordinates reviewed candidate from Dot's verified head. No bulk merge, no real school data, no direct writes to shared branches, no permissions change or use of administrative access.",
+        "supersedes": "Earlier Jojo read-only limitation for isolated task work only. Independent identity, production and shared release gates remain open.",
+        "safe_to_merge": false,
+        "safe_to_deploy": false,
+        "receipt": {
+          "source": "Jojo's two-part acknowledgement and handover relayed by Mohammed",
+          "coordination_read_at": "1f860f2981c51e7b17aac076408b76c1ab71e952",
+          "no_local_or_remote_overlap_reported": true,
+          "remote_scope_verified": true
+        },
+        "review": {
+          "reviewer": "ChatGPT",
+          "commit": "fd73f146aafe5ff31439bdb4d5c6817f613d296f",
+          "remote_commits": 1,
+          "verified_changed_files": [
+            "hani-archive.js",
+            "hani-archive.html",
+            "tests/hani-archive-thumbnail-ui.test.cjs"
+          ],
+          "static_checks_reported_by_jojo": "8/8 source regex checks and node syntax; reviewed source, not repeated; does not prove UI runtime behavior",
+          "new_runtime_review": "Exact remote JS evaluated in a synthetic Node VM DOM/fetch/observer adapter, not a physical browser; 4 issues reproduced.",
+          "changes_required": [
+            {
+              "issue": "Without IntersectionObserver, pump skips figures not connected at queue time; two rows yielded zero thumbnail requests.",
+              "fix": "Schedule fallback after DOM insertion; add executable fallback test."
+            },
+            {
+              "issue": "SVG image/svg+xml is accepted by image/* rule; Dot produces PNG only.",
+              "fix": "Whitelist expected image/png MIME, handle image decode error and bound response; add SVG rejection and object URL cleanup tests."
+            },
+            {
+              "issue": "On later 401, previously displayed image stays visible and existing object URL is not revoked.",
+              "fix": "On 401/session invalidation clear sensitive rows/images, abort queue, revoke object URLs, and recheck current session; handle revoked grant/403/404 conservatively without exposing prior previews. Revalidate on visibility/focus and account/session-change signal; test an already displayed image followed by 401."
+            },
+            {
+              "issue": "Filter redraw leaves untriggered old IntersectionObservers connected.",
+              "fix": "Track/disconnect observers on redraw, clear and page/session change; guard stale callbacks by render generation and connected state. Add runtime stale callback test."
+            },
+            {
+              "issue": "Jojo queue concurrency 3 vs Dot render capacity 2 and no retry on 503.",
+              "fix": "Align client limit to 2 and use bounded retry/backoff for temporary 503 with current generation/session guard, never retry authorization failures."
+            },
+            {
+              "issue": "Number coercion and Number.isInteger permit noncanonical or unsafe versions.",
+              "fix": "Require explicit positive safe integer (or canonical decimal string converted safely) before request; no latest/default."
+            }
+          ],
+          "acceptance": "Existing static source checks insufficient alone; add executable synthetic DOM/browser tests for listed cases. No actual integration or device acceptance yet.",
+          "status": "CHANGES_REQUESTED_NO_INTEGRATION_YET"
+        },
+        "corrected_receipt": {
+          "source": "Jojo corrected two-part handover relayed by Mohammed",
+          "head": "6605eeb7193719dd8c6302fa66ff2dbf35a72949",
+          "exact_delta_files": [
+            "hani-archive.js",
+            "tests/hani-archive-thumbnail-ui.test.cjs"
+          ],
+          "reported_checks": 7,
+          "review": "Remote source verified; additional VM test reproduced stale object URL after filter redo because render generation did not advance. ChatGPT owns minimal follow-up patch only in separate integration candidate; no edits to Jojo branch."
+        },
+        "historical_status_before_cancellation": "OWNER_AUTHORIZED_ISOLATED_SYNTHETIC_CODE_WRITE_WITH_EXISTING_ACCESS",
+        "cancellation": {
+          "scope": "All project participation, task authorizations, reviews and future work; no revocation of presumed shared owner identity, no deletion of historical branches",
+          "technical_access_revocation": "NOT_VERIFIED_NO_PROVEN_SEPARATE_IDENTITY"
+        }
+      },
+      "chatgpt_fixture_task": {
+        "owner": "ChatGPT",
+        "status": "HANDOVER_READY_ISOLATED_FIXTURES_LOCAL_VERIFIED",
+        "branch": "task/pdf-thumbnail-fixtures-chatgpt-20261221",
+        "base_sha": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
+        "remote_head": "da8dd43ee783867d1b9af0f4be5e0a3e286229f1",
+        "file_scope": [
+          "tests/fixtures/pdf-thumbnail-synthetic.cjs",
+          "tests/pdf-thumbnail-fixtures-contract.test.cjs"
+        ],
+        "purpose": "Shared deterministic synthetic PDF fixtures and fixture integrity tests for Dot backend and Jojo UI. Neither application code nor existing test files modified.",
+        "nonoverlap": "Disjoint from recorded Dot backend and Jojo UI scopes; both their remote branches currently unchanged from base. Not proof of hidden local changes. No writes to their branches.",
+        "safe_to_merge": false,
+        "safe_to_deploy": false,
+        "pr": 5,
+        "pr_draft": true,
+        "write_complete": true,
+        "verified_changed_files": 2,
+        "remote_readback": "Both files byte-for-byte identical to locally tested files; compare shows only 2 new files",
+        "tests": {
+          "local_node_version": "24.24.0",
+          "fixture_contract_passed": 7,
+          "fixture_contract_failed": 0,
+          "independent_local_pdf_parser": "PyMuPDF ordinary v1/v2 and rotated rendered and center pixel/geometry checked; large page geometry checked without rasterization; malformed rejected",
+          "not_run": [
+            "actual project thumbnail API",
+            "actual role and version authorization",
+            "resource limits in renderer",
+            "encrypted PDF case",
+            "UI integration",
+            "Node 22 CI",
+            "device acceptance",
+            "deployment"
+          ]
+        },
+        "next": "Dot and Jojo may read fixtures from exact branch head or use the same fixture definitions for their distinct local tests; do not modify this scope or copy app files. ChatGPT integrates this two-file candidate only in reviewed isolated task chain; no shared merge or deploy.",
+        "current_pr_head": "1a556aacffd61bb6c5d9e1bcb02329dc8462f89c"
+      },
+      "chatgpt_http_contract_task": {
+        "owner": "ChatGPT",
+        "status": "HANDOVER_READY_ISOLATED_HARNESS_SELF_TESTED",
+        "branch": "task/pdf-thumbnail-fixtures-chatgpt-20261221",
+        "base_sha": "da8dd43ee783867d1b9af0f4be5e0a3e286229f1",
+        "remote_head": "1a556aacffd61bb6c5d9e1bcb02329dc8462f89c",
+        "file_scope": [
+          "tests/fixtures/pdf-thumbnail-http-contract.cjs",
+          "tests/pdf-thumbnail-http-contract-harness.test.cjs"
+        ],
+        "purpose": "Reusable HTTP acceptance harness, request adapter supplied by synthetic integration tests only. Self-test against a fake in-memory response; actual endpoint acceptance remains pending Dot implementation.",
+        "nonoverlap": "New test-only files disjoint from Dot and Jojo assigned task scopes; no writes to their branches.",
+        "safe_to_merge": false,
+        "safe_to_deploy": false,
+        "pr": 5,
+        "pr_draft": true,
+        "write_complete": true,
+        "verified_changed_files": 2,
+        "remote_readback": "Both new files byte-for-byte identical to local tested versions; draft PR #5 now contains four new test/fixture files total.",
+        "tests": {
+          "local_node_version": "24.24.0",
+          "harness_self_tests_passed": 8,
+          "failed": 0,
+          "synthetic_negative_cases": [
+            "wrong version",
+            "public cache",
+            "ETag",
+            "oversized dimensions",
+            "PDF output",
+            "unauthorized actor"
+          ],
+          "real_sample_header_check": "PIL-generated PNG and baseline/progressive JPEG dimensions verified 17x29; header parsing is not full image decode",
+          "not_run": [
+            "actual application HTTP endpoint",
+            "actual role or version enforcement",
+            "renderer resource enforcement",
+            "UI integration",
+            "encrypted PDFs",
+            "Node 22 CI",
+            "device acceptance",
+            "deployment"
+          ]
+        },
+        "next": "Dot can import verifyThumbnailHttp and use the synthetic request adapter against his disposable test server after implementing the endpoint. Supply actual approved image resource bounds, two distinct version fixtures, missing version, denied actors including foreign school, revoked grant, invalid session. Jojo can use same contract for synthetic preview cases. ChatGPT reviews actual endpoint tests later; no school data and no shared merge."
+      },
+      "integration_review_20261221": {
+        "status": "ISOLATED_SYNTHETIC_CANDIDATE_PASS_PENDING_REAL_RUNTIME",
+        "dot_head": "d6a1e964c1cd764f466221f5e5eb27de238e2749",
+        "dot_pr": 6,
+        "dot_remote_scope": "4 allowed files only; remote ref matches reported head",
+        "jojo_head": "fd73f146aafe5ff31439bdb4d5c6817f613d296f",
+        "chatgpt_harness_head": "1a556aacffd61bb6c5d9e1bcb02329dc8462f89c",
+        "new_http_verification": {
+          "actual_dot_http_and_store_code": "PASS",
+          "scope": "Local disposable HTTP loopback. Synthetic mocked DB and auth, injected renderer returning real first-page PNGs generated from distinct ChatGPT PDF fixtures. Cross-harness test 1/1; two distinct image byte digests, eight invalid versions rejected, one missing version rejected, four denied actors including revoked supervisor. Not real DB or renderer.",
+          "image_mime": "image/png",
+          "dimensions": "240x160"
+        },
+        "sandbox": "Local independent capability check bwrap unshare-all failed EPERM (network namespace setup); aligns with Dot's report, no unrestricted fallback or actual production sandbox test",
+        "next": "Review PR #7 on isolated candidate. Need real synthetic PostgreSQL and supported sandbox validation; no unrestricted renderer fallback, no purchase, no production changes. Run new changed-code/browser acceptance only with available environment; physical devices later.",
+        "safe_to_merge": false,
+        "safe_to_deploy": false
+      },
+      "chatgpt_thumbnail_integration_candidate": {
+        "owner": "ChatGPT",
+        "status": "SYNTHETIC_INTEGRATION_DRAFT_VERIFIED_PENDING_REAL_DB_RENDERER_AND_DEVICE_TESTS",
+        "branch": "integration/pdf-archive-thumbnails-synthetic-20261221",
+        "base_sha": "d6a1e964c1cd764f466221f5e5eb27de238e2749",
+        "remote_head": "b2e213354a1624a7b7123738f0e16db1d8287795",
+        "source_dot": "d6a1e964c1cd764f466221f5e5eb27de238e2749",
+        "source_jojo": "6605eeb7193719dd8c6302fa66ff2dbf35a72949",
+        "source_fixtures": "1a556aacffd61bb6c5d9e1bcb02329dc8462f89c",
+        "scope": [
+          "hani-archive.js",
+          "hani-archive.html",
+          "tests/hani-archive-thumbnail-ui.test.cjs",
+          "tests/fixtures/pdf-thumbnail-synthetic.cjs",
+          "tests/pdf-thumbnail-fixtures-contract.test.cjs",
+          "tests/fixtures/pdf-thumbnail-http-contract.cjs",
+          "tests/pdf-thumbnail-http-contract-harness.test.cjs",
+          "tests/hani-thumbnail-ui-http-cross.test.cjs"
+        ],
+        "plan": "Prepare isolated candidate from exact Dot head, exact Jojo HTML and exact test fixtures, with two reviewed UI adjustments (render generation and 512 KiB bound matching Dot). No shared merge; no production sandbox or deployment. Add a reproducible new VM UI-to-HTTP synthetic cross test with actual Dot HTTP/store, injected fake DB/auth/renderer, and deterministic first-page PNGs; no live data.",
+        "safe_to_merge": false,
+        "safe_to_deploy": false,
+        "pr": 7,
+        "pr_draft": true,
+        "verified_delta_files": 8,
+        "readback": "Only expected eight files above exact Dot head; every remote file byte-identical to prepared content. Dot and Jojo task branches not changed.",
+        "corrections": "Increment epoch before clear/redraw; require connected figure when dispatching and receiving image; prevent late aborted response creating stale URL; align client PNG byte budget to server 512 KiB; two new regression checks.",
+        "tests": {
+          "changed_ui_vm_checks_passed": 9,
+          "failed": 0,
+          "new_cross_ui_http_test_passed": 1,
+          "first_attempt_harness_syntax_error": "Duplicate fixture identifier in temporary review script corrected before saved test; final saved test passed.",
+          "environment": "Node 24, synthetic VM DOM/me/archive/auth/DB and injected renderer; actual Dot HTTP and store code serving real loopback HTTP, two deterministic first-page PNGs generated locally from synthetic PDFs, no full PDF fetch; revoked session 401 cleared rows and URLs.",
+          "prior_evidence": "Prior successful fixture and backend checks not rerun; source blobs verified.",
+          "not_run": [
+            "Real PostgreSQL end-to-end",
+            "Actual sandbox renderer on supported isolated runtime",
+            "Password-protected PDF case",
+            "Browser/WebKit or physical iPhone/iPad",
+            "Node 22 CI",
+            "Deployment"
+          ]
+        },
+        "next": "Review PR #7 on isolated candidate. Need real synthetic PostgreSQL and supported sandbox validation; no unrestricted renderer fallback, no purchase, no production changes. Run new changed-code/browser acceptance only with available environment; physical devices later."
+      },
+      "thumbnail_validation_task": {
+        "owner": "ChatGPT",
+        "status": "REAL_POSTGRESQL_PASS_DEFAULT_SANDBOX_FAIL_CLOSED",
+        "branch": "integration/pdf-thumbnail-validation-20261221",
+        "base_sha": "b2e213354a1624a7b7123738f0e16db1d8287795",
+        "remote_head": "6b8b1ba68c2176f458cd1d9ba95d9c38c0aa4939",
+        "scope": [
+          "tests/hani-thumbnail-real-pg.test.cjs",
+          "tests/hani-thumbnail-real-sandbox.test.cjs",
+          ".github/workflows/pdf-thumbnail-isolated-validation.yml"
+        ],
+        "purpose": "Real disposable PostgreSQL and session validation using synthetic fixtures and injected raster renderer, separate actual sandbox test with synthetic PDFs, no production or shared deployment. CI branch only, read-only workflow permission, no secrets or production host.",
+        "safe_to_merge": false,
+        "safe_to_deploy": false,
+        "verified_changed_files": 3,
+        "local_syntax": "Both new Node test files syntax checked; workflow YAML parsed; no real PG or sandbox run locally.",
+        "workflow_run": 50875045452,
+        "workflow_url": "https://github.com/saarati-app/school-records/actions/runs/50875045452",
+        "next": "The full candidate cannot be declared renderer-ready. Do not repeat real PostgreSQL success. Review a distinct safe isolation mechanism in disposable environment without production privileges or relaxed namespace protections; keep existing version intact. Synthetic device/browser test and release authorization remain separate.",
+        "results": {
+          "real_pg": {
+            "job": 157031636661,
+            "conclusion": "success",
+            "marker": "REAL_PG_SESSION_VERSION_GRANT_DIGEST_PASS",
+            "passed": 1,
+            "failed": 0,
+            "evidence": "Actual PostgreSQL 16 and session SQL queries on synthetic database; explicit version, revoked supervisor, role/school/session denial and corrupted stored digest rejected; injected raster renderer."
+          },
+          "sandbox": {
+            "job": 157031637179,
+            "conclusion": "failure",
+            "failure": "Thumbnail renderer unavailable; default sandbox failed before success evidence; encrypted/malformed validation not reached in this run. No unrestricted fallback.",
+            "passed": 0,
+            "failed": 1
+          }
+        }
+      },
+      "timetable_priority_task": {
+        "owner": "ChatGPT",
+        "status": "REAL_SYNTHETIC_PG_CHAIN_PASS_PRIVATE_IMPORT_NOT_PUBLISHED",
+        "branch": "task/timetable-import-staff-ledger-20261221",
+        "base_sha": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
+        "remote_head": "ee61b18e39fb6a5869d31014766afcff6c28bfcd",
+        "scope": [
+          "hani-timetable.js",
+          "hani-timetable.html",
+          "hani-staff-ledger.js",
+          "hani-staff-ledger.html",
+          "server-development/staff-ledger.cjs",
+          "tests/hani-timetable-private-import.test.cjs",
+          "tests/hani-staff-ledger-cumulative.test.cjs",
+          "tests/hani-timetable-ledger-waiting-real-pg.test.cjs",
+          ".github/workflows/timetable-ledger-isolated-validation.yml"
+        ],
+        "purpose": "Manager private timetable import draft without inferred teacher identity; explicitly bind actual teacher accounts before per-day approval, preserve existing prior attendance; show cumulative absence/late/waiting totals, prevent duplicate overlapping absence in manager paths, retain existing waiting engine. Synthetic tests only. School source data stays private, no production import.",
+        "safe_to_merge": false,
+        "safe_to_deploy": false,
+        "pr": 8,
+        "pr_draft": true,
+        "local_checks": {
+          "passed": 7,
+          "failed": 0,
+          "private_shape": "4 grades, 20 day scopes, 128 lessons validated locally, no actual data committed",
+          "not_run": [
+            "actual browser acceptance",
+            "real DB for this changed task",
+            "actual school import",
+            "deployment"
+          ]
+        },
+        "next": "Review draft PR #8 and actual browser/device acceptance, select teacher accounts in private manager flow after safe release. No actual school timetable persisted; private source locally validated only, no private data in repo, no merge/deploy.",
+        "verified_changed_files": 9,
+        "ci_run": 50877577131,
+        "ci_url": "https://github.com/saarati-app/school-records/actions/runs/50877577131",
+        "ci_result": {
+          "run": 50877577131,
+          "job": 157040418945,
+          "head": "ee61b18e39fb6a5869d31014766afcff6c28bfcd",
+          "passed": 1,
+          "failed": 0,
+          "marker": "HANI_TIMETABLE_ASSIGNMENT_ABSENCE_AUTO_WAITING_CUMULATIVE_PASS",
+          "scope": "Actual PostgreSQL 16: generic private timetable parse, manual assignment to actual synthetic teacher account, class schedule, staff absence, automatic cover, actual student absence by authorized cover, duplicate key replay and overlap rejection, cumulative staff count and waiting link."
+        }
+      },
+      "weekly_timetable_view_task": {
+        "owner": "ChatGPT",
+        "status": "ISOLATED_WEEKLY_VIEW_CHROMIUM_TOUCH_PRINT_CI_PASS_NOT_DEPLOYED",
+        "source": "Mohammed reported missing timetable and pinch on staging and explicitly requested immediate implementation.",
+        "branch": "integration/timetable-week-view-20261221",
+        "base_sha": "ee61b18e39fb6a5869d31014766afcff6c28bfcd",
+        "remote_head": "78dc24e3b3e7dd4c606d2fae1001f073cd9dba7c",
+        "pr": 9,
+        "pr_draft": true,
+        "scope": [
+          ".github/workflows/timetable-week-view-isolated.yml",
+          "hani-timetable.html",
+          "hani-timetable.js",
+          "tests/hani-timetable-week-view.browser.cjs",
+          "tests/hani-timetable-week-view.test.cjs"
+        ],
+        "purpose": "V5 manager timetable private-draft or approved weekly display by class or assigned teacher; no inferred identity; explicit break, vertically stacked start/end, no eighth column, touch zoom scoped to table, one/four per landscape A4 and copies. Existing timetable import and attendance logic retained. Server assets unchanged.",
+        "nonoverlap": "Separate candidate starts from exact completed timetable task checkpoint; edits only the two existing timetable UI files plus three new test/workflow files. No changes to Dot/Jojo, shared, or source task branches. Remote base head was unchanged when verified; no assertion about hidden local work.",
+        "evidence": {
+          "local_node_tests_passed": 3,
+          "failed": 0,
+          "remote_readback": "All five files match prepared local content; compare lists exactly five files.",
+          "previous_postgres": "Earlier task CI result preserved, not repeated.",
+          "local_browser": "Attempt blocked before browser launch by missing Chromium binary; no local browser acceptance claimed.",
+          "ci_run": 50881446428,
+          "ci_state": "success",
+          "ci_url": "https://github.com/saarati-app/school-records/actions/runs/50881446428",
+          "ci_job": 157053812147,
+          "ci_marker": "TIMETABLE_WEEK_BROWSER_PINCH_PRINT_PASS",
+          "ci_tests": "3/3 Node 22 focused unit tests and one Chromium touch-emulation browser flow with synthetic mock HTTP: draft four classes, teacher assignment display, two-touch zoom changes grid but not viewport, reset, one/four A4 PDF page counts and size, approved weekly view, scope change clears view; browser test job completed with success. Not WebKit/physical device or live host acceptance."
+        },
+        "next": "Review isolated PR #9 and previous #8; confirm physical Safari/iPhone/iPad behavior and private actual timetable/account binding after release gates. No shared merge or deployment authorized. No provider contact.",
+        "safe_to_merge": false,
+        "safe_to_deploy": false,
+        "shared_lease_unchanged": true,
+        "owner_release_request": {
+          "source": "Mohammed explicitly requested publication to the existing School Records website after successful synthetic weekly timetable validation.",
+          "status": "OWNER_REQUEST_RECORDED_RELEASE_READINESS_BLOCKED",
+          "release_scope": "Existing site, weekly timetable view and underlying import task only; no implied real data import, permission change, purchase or bypass of earlier safety requirements.",
+          "open_gates": [
+            "Independent full recovery on distinct target not tested",
+            "Independent private workbook/attachment backup and independently recoverable key not verified",
+            "Independent Jojo identity/least privilege unverified",
+            "Shared lease generation 0 blocked; no-overlap handover and exact release review not complete",
+            "Physical iPhone/iPad acceptance and real school account binding pending"
+          ],
+          "next": "Obtain evidence against the existing safety gates without contacting provider; prepare exact reviewed candidate and release checklist. Do not mark deployed or change shared branch or real school data until gates are satisfied."
+        }
+      },
+      "chatgpt_sole_delivery_direction_20261221": {
+        "source": "Mohammed latest chat expressly canceled Jojo from entire project and requested return to original ChatGPT-only execution, upload and completion of outstanding independent readiness/backup work before timetable on existing website.",
+        "active_execution_owner": "ChatGPT",
+        "dot": "monitor/read-only unless separately assigned",
+        "jojo": "REMOVED_FROM_PROJECT_NO_TASK_AUTHORIZATION",
+        "preserve_history": true,
+        "technical_revocation": "No separate identity established; actual external app access cessation not verified. No connector/owner account permission changes made.",
+        "release": "Existing site remains target; completion of independently recoverable backups/key and distinct recovery evidence plus exact candidate review and no overlapping writer required. Do not claim it is published.",
+        "safe_to_merge": false,
+        "safe_to_deploy": false,
+        "jojo_pilot_pr": {
+          "pr": 3,
+          "state": "closed",
+          "merged": false,
+          "branch_retained": true,
+          "technical_access_revocation": "not performed; no independently proven identity"
+        }
+      },
+      "timetable_only_release_candidate_20261221": {
+        "owner": "ChatGPT",
+        "status": "ISOLATED_NARROW_CANDIDATE_DEPLOYED_BASE_REAL_PG_COMPAT_PASS_NOT_PUBLISHED",
+        "branch": "integration/timetable-only-deployed-base-20261221",
+        "base_sha": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
+        "remote_head": "cab06679760dc3798de1efdc6b7456835503f487",
+        "pr": 10,
+        "pr_draft": true,
+        "scope": [
+          ".github/workflows/timetable-deployed-base-compat.yml",
+          "hani-timetable.html",
+          "hani-timetable.js",
+          "tests/hani-timetable-deployed-base-compat.pg.cjs"
+        ],
+        "rationale": "Previous weekly branch differs by 40 files from installed release including Dot core and server changes. New candidate takes exactly the two tested timetable UI blobs on documented installed base, plus new PG compatibility test and isolated workflow. Four total files, no server/DB/schema changes; staff ledger cumulative feature remains on broader isolated task and is not included.",
+        "shared_base": "Shared development is one documentation-only commit ahead of installed base; unchanged. No branch merge.",
+        "verification": {
+          "remote_readback": "All four files exact content; UI blobs match passing Chromium CI from PR #9, no repeat of that successful check.",
+          "ci_run": 50883585391,
+          "ci_url": "https://github.com/saarati-app/school-records/actions/runs/50883585391",
+          "state": "success",
+          "job": 157061265339,
+          "marker": "DEPLOYED_BASE_TIMETABLE_ASSET_WEEK_VERSION_ROLE_PASS",
+          "evidence": "Actual PostgreSQL 16 disposable synthetic database on installed code base, exact UI assets from its real server asset allowlist, manual active teacher assignment across five days, teacher weekly display model, dated revision preserves previous version, foreign school isolation and denied teacher manager-only operations. 1/1 passed; earlier successful touch/PDF CI reused by exact blob hash. Not actual live server, physical device, real data, or deployment."
+        },
+        "next": "Use narrow PR #10 for timetable-only controlled release after independent backup/key/distinct recovery and release readiness. Initial user-supplied private workbook not confirmed as current private v14, no independent actual attachment export or key custody evidence; do not assume existing vendor offsite backups meet independent restore requirements. Existing broader staff ledger candidate remains separate. No provider contact/purchase.",
+        "safe_to_merge": false,
+        "safe_to_deploy": false
+      }
+    }
   }
 }

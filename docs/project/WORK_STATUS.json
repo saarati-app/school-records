@@ -1929,7 +1929,7 @@
         "status": "IN_PROGRESS_ISOLATED_SYNTHETIC",
         "branch": "task/timetable-import-staff-ledger-20261221",
         "base_sha": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
-        "remote_head": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
+        "remote_head": "1f11045cd9bcda033ab71f4cda899a93c3078d78",
         "scope": [
           "hani-timetable.js",
           "hani-timetable.html",
@@ -1937,11 +1937,27 @@
           "hani-staff-ledger.html",
           "server-development/staff-ledger.cjs",
           "tests/hani-timetable-private-import.test.cjs",
-          "tests/hani-staff-ledger-cumulative.test.cjs"
+          "tests/hani-staff-ledger-cumulative.test.cjs",
+          "tests/hani-timetable-ledger-waiting-real-pg.test.cjs",
+          ".github/workflows/timetable-ledger-isolated-validation.yml"
         ],
         "purpose": "Manager private timetable import draft without inferred teacher identity; explicitly bind actual teacher accounts before per-day approval, preserve existing prior attendance; show cumulative absence/late/waiting totals, prevent duplicate overlapping absence in manager paths, retain existing waiting engine. Synthetic tests only. School source data stays private, no production import.",
         "safe_to_merge": false,
-        "safe_to_deploy": false
+        "safe_to_deploy": false,
+        "pr": 8,
+        "pr_draft": true,
+        "local_checks": {
+          "passed": 7,
+          "failed": 0,
+          "private_shape": "4 grades, 20 day scopes, 128 lessons validated locally, no actual data committed",
+          "not_run": [
+            "actual browser acceptance",
+            "real DB for this changed task",
+            "actual school import",
+            "deployment"
+          ]
+        },
+        "next": "Run new isolated PostgreSQL workflow for changed manager timetable/absence/waiting chain; no deployment."
       }
     }
   }

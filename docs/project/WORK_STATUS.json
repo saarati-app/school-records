@@ -2076,7 +2076,13 @@
               "HANI_EXTERNAL_PORTAL_AND_PORT_CHECK_OK",
               "HANI_STAGE_READY"
             ],
-            "scope": "Read-only existing controlled admin workflow verified HTTPS to configured staging host, protected APIs, internal ports not externally reachable, and exact currently installed revision; separate cloud browser on documented IP reported certificate-name mismatch; address comparison requested, no bypass."
+            "scope": "Read-only existing controlled admin workflow verified HTTPS to configured staging host, protected APIs, internal ports not externally reachable, and exact currently installed revision; separate cloud browser on documented IP reported certificate-name mismatch; address comparison requested, no bypass.",
+            "address_comparison": {
+              "run": 50885068604,
+              "job": 157066424873,
+              "marker": "HANI_PREVIOUS_PUBLIC_ADDRESS_MATCHED",
+              "result": "Configured host resolves to documented previously verified public address fingerprint; exact installed SHA still 5356d4c0. CI HTTPS succeeded but cloud browser certificate failure remains unresolved in that browser; do not bypass."
+            }
           }
         },
         "next": "Use narrow PR #10 for timetable-only controlled release after independent backup/key/distinct recovery and release readiness. Initial user-supplied private workbook not confirmed as current private v14, no independent actual attachment export or key custody evidence; do not assume existing vendor offsite backups meet independent restore requirements. Existing broader staff ledger candidate remains separate. No provider contact/purchase.",

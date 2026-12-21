@@ -2043,17 +2043,18 @@
       },
       "timetable_only_release_candidate_20261221": {
         "owner": "ChatGPT",
-        "status": "ISOLATED_NARROW_CANDIDATE_DEPLOYED_BASE_REAL_PG_COMPAT_PASS_NOT_PUBLISHED",
+        "status": "ISOLATED_NARROW_CANDIDATE_COMPAT_PASS_PENDING_EXACT_RELEASE_REHEARSAL",
         "branch": "integration/timetable-only-deployed-base-20261221",
         "base_sha": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
-        "remote_head": "cab06679760dc3798de1efdc6b7456835503f487",
+        "remote_head": "1c21b62767b9fa94d67da778d257580e9e3faa49",
         "pr": 10,
         "pr_draft": true,
         "scope": [
           ".github/workflows/timetable-deployed-base-compat.yml",
           "hani-timetable.html",
           "hani-timetable.js",
-          "tests/hani-timetable-deployed-base-compat.pg.cjs"
+          "tests/hani-timetable-deployed-base-compat.pg.cjs",
+          "docs/project/RELEASE_CHECKPOINT.json"
         ],
         "rationale": "Previous weekly branch differs by 40 files from installed release including Dot core and server changes. New candidate takes exactly the two tested timetable UI blobs on documented installed base, plus new PG compatibility test and isolated workflow. Four total files, no server/DB/schema changes; staff ledger cumulative feature remains on broader isolated task and is not included.",
         "shared_base": "Shared development is one documentation-only commit ahead of installed base; unchanged. No branch merge.",
@@ -2064,11 +2065,25 @@
           "state": "success",
           "job": 157061265339,
           "marker": "DEPLOYED_BASE_TIMETABLE_ASSET_WEEK_VERSION_ROLE_PASS",
-          "evidence": "Actual PostgreSQL 16 disposable synthetic database on installed code base, exact UI assets from its real server asset allowlist, manual active teacher assignment across five days, teacher weekly display model, dated revision preserves previous version, foreign school isolation and denied teacher manager-only operations. 1/1 passed; earlier successful touch/PDF CI reused by exact blob hash. Not actual live server, physical device, real data, or deployment."
+          "evidence": "Actual PostgreSQL 16 disposable synthetic database on installed code base, exact UI assets from its real server asset allowlist, manual active teacher assignment across five days, teacher weekly display model, dated revision preserves previous version, foreign school isolation and denied teacher manager-only operations. 1/1 passed; earlier successful touch/PDF CI reused by exact blob hash. Not actual live server, physical device, real data, or deployment.",
+          "readiness_live": {
+            "run": 50884818587,
+            "job": 157065554885,
+            "state": "success",
+            "exact_installed_sha": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
+            "markers": [
+              "HANI_PREMIUM_PORTAL_EXTERNAL_OK",
+              "HANI_EXTERNAL_PORTAL_AND_PORT_CHECK_OK",
+              "HANI_STAGE_READY"
+            ],
+            "scope": "Read-only existing controlled admin workflow verified HTTPS to configured staging host, protected APIs, internal ports not externally reachable, and exact currently installed revision; separate cloud browser on documented IP reported certificate-name mismatch; address comparison requested, no bypass."
+          }
         },
         "next": "Use narrow PR #10 for timetable-only controlled release after independent backup/key/distinct recovery and release readiness. Initial user-supplied private workbook not confirmed as current private v14, no independent actual attachment export or key custody evidence; do not assume existing vendor offsite backups meet independent restore requirements. Existing broader staff ledger candidate remains separate. No provider contact/purchase.",
         "safe_to_merge": false,
-        "safe_to_deploy": false
+        "safe_to_deploy": false,
+        "tested_ui_candidate_sha": "cab06679760dc3798de1efdc6b7456835503f487",
+        "release_path": "Existing restricted stage-update demands current hani-v5-6-development exact head and success of exact push full signature workflow 456464363 and rootless rehearsal 459580375. Isolated pending release checkpoint added to narrow candidate to trigger exact rehearsal when authorized. No server or permission changes. Await owner scope-specific decision on unresolved independent restore for synthetic UI-only staging release; no real data."
       }
     }
   }

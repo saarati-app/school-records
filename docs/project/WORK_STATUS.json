@@ -2032,6 +2032,39 @@
         "technical_revocation": "No separate identity established; actual external app access cessation not verified. No connector/owner account permission changes made.",
         "release": "Existing site remains target; completion of independently recoverable backups/key and distinct recovery evidence plus exact candidate review and no overlapping writer required. Do not claim it is published.",
         "safe_to_merge": false,
+        "safe_to_deploy": false,
+        "jojo_pilot_pr": {
+          "pr": 3,
+          "state": "closed",
+          "merged": false,
+          "branch_retained": true,
+          "technical_access_revocation": "not performed; no independently proven identity"
+        }
+      },
+      "timetable_only_release_candidate_20261221": {
+        "owner": "ChatGPT",
+        "status": "ISOLATED_NARROW_RELEASE_CANDIDATE_NEW_PG_COMPAT_CI_RUNNING",
+        "branch": "integration/timetable-only-deployed-base-20261221",
+        "base_sha": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
+        "remote_head": "cab06679760dc3798de1efdc6b7456835503f487",
+        "pr": 10,
+        "pr_draft": true,
+        "scope": [
+          ".github/workflows/timetable-deployed-base-compat.yml",
+          "hani-timetable.html",
+          "hani-timetable.js",
+          "tests/hani-timetable-deployed-base-compat.pg.cjs"
+        ],
+        "rationale": "Previous weekly branch differs by 40 files from installed release including Dot core and server changes. New candidate takes exactly the two tested timetable UI blobs on documented installed base, plus new PG compatibility test and isolated workflow. Four total files, no server/DB/schema changes; staff ledger cumulative feature remains on broader isolated task and is not included.",
+        "shared_base": "Shared development is one documentation-only commit ahead of installed base; unchanged. No branch merge.",
+        "verification": {
+          "remote_readback": "All four files exact content; UI blobs match passing Chromium CI from PR #9, no repeat of that successful check.",
+          "ci_run": 50883585391,
+          "ci_url": "https://github.com/saarati-app/school-records/actions/runs/50883585391",
+          "state": "running"
+        },
+        "next": "Verify new distinct real synthetic PostgreSQL compatibility and asset allowlist on installed base. Continue independent backup/key custody and distinct restore evidence before deployment; obtain actual private timetable account mapping after release. No provider contact, no purchase, no production data moved.",
+        "safe_to_merge": false,
         "safe_to_deploy": false
       }
     }

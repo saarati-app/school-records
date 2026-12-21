@@ -1696,6 +1696,21 @@
           ]
         },
         "next": "Dot and Jojo may read fixtures from exact branch head or use the same fixture definitions for their distinct local tests; do not modify this scope or copy app files. ChatGPT integrates this two-file candidate only in reviewed isolated task chain; no shared merge or deploy."
+      },
+      "chatgpt_http_contract_task": {
+        "owner": "ChatGPT",
+        "status": "IN_PROGRESS_ISOLATED",
+        "branch": "task/pdf-thumbnail-fixtures-chatgpt-20261221",
+        "base_sha": "da8dd43ee783867d1b9af0f4be5e0a3e286229f1",
+        "remote_head": "da8dd43ee783867d1b9af0f4be5e0a3e286229f1",
+        "file_scope": [
+          "tests/fixtures/pdf-thumbnail-http-contract.cjs",
+          "tests/pdf-thumbnail-http-contract-harness.test.cjs"
+        ],
+        "purpose": "Reusable HTTP acceptance harness, request adapter supplied by synthetic integration tests only. Self-test against a fake in-memory response; actual endpoint acceptance remains pending Dot implementation.",
+        "nonoverlap": "New test-only files disjoint from Dot and Jojo assigned task scopes; no writes to their branches.",
+        "safe_to_merge": false,
+        "safe_to_deploy": false
       }
     }
   }

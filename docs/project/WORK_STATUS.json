@@ -1672,7 +1672,7 @@
         "branch": "task/pdf-archive-thumbnails-jojo-ui-preview-20261221",
         "base_sha": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
         "remote_head": "6605eeb7193719dd8c6302fa66ff2dbf35a72949",
-        "status_of_branch": "CORRECTED_HANDOVER_VERIFIED_SCOPE; ADDITIONAL_REVIEW_FIX_IN_CHATGPT_INTEGRATION_ONLY",
+        "status_of_branch": "CORRECTED_HANDOVER_SOURCE_VERIFIED_AND_CARRIED_TO_ISOLATED_INTEGRATION_WITH_REVIEW_FIX",
         "owner": "Jojo",
         "file_scope": [
           "hani-archive.js",
@@ -1825,7 +1825,7 @@
         "next": "Dot can import verifyThumbnailHttp and use the synthetic request adapter against his disposable test server after implementing the endpoint. Supply actual approved image resource bounds, two distinct version fixtures, missing version, denied actors including foreign school, revoked grant, invalid session. Jojo can use same contract for synthetic preview cases. ChatGPT reviews actual endpoint tests later; no school data and no shared merge."
       },
       "integration_review_20261221": {
-        "status": "DOT_HTTP_CROSS_CONTRACT_PASS_MOCKED_UI_CHANGES_REQUESTED_SANDBOX_UNAVAILABLE",
+        "status": "ISOLATED_SYNTHETIC_CANDIDATE_PASS_PENDING_REAL_RUNTIME",
         "dot_head": "d6a1e964c1cd764f466221f5e5eb27de238e2749",
         "dot_pr": 6,
         "dot_remote_scope": "4 allowed files only; remote ref matches reported head",
@@ -1838,16 +1838,16 @@
           "dimensions": "240x160"
         },
         "sandbox": "Local independent capability check bwrap unshare-all failed EPERM (network namespace setup); aligns with Dot's report, no unrestricted fallback or actual production sandbox test",
-        "next": "Jojo fixes runtime issues on her same isolated branch, then submits new head and executable verification. Dot preserves strict fail-closed sandbox and may evaluate existing isolated synthetic runtime capable of namespace restrictions; no purchase, permission change or support. After corrected UI and reviewed backend, ChatGPT coordinates isolated synthetic integration candidate only. Shared release stays blocked.",
+        "next": "Review PR #7 on isolated candidate. Need real synthetic PostgreSQL and supported sandbox validation; no unrestricted renderer fallback, no purchase, no production changes. Run new changed-code/browser acceptance only with available environment; physical devices later.",
         "safe_to_merge": false,
         "safe_to_deploy": false
       },
       "chatgpt_thumbnail_integration_candidate": {
         "owner": "ChatGPT",
-        "status": "IN_PROGRESS_SYNTHETIC_ONLY",
+        "status": "SYNTHETIC_INTEGRATION_DRAFT_VERIFIED_PENDING_REAL_DB_RENDERER_AND_DEVICE_TESTS",
         "branch": "integration/pdf-archive-thumbnails-synthetic-20261221",
         "base_sha": "d6a1e964c1cd764f466221f5e5eb27de238e2749",
-        "remote_head": "4c796f82c9ea1d0b16819c30055264069938e7f2",
+        "remote_head": "b2e213354a1624a7b7123738f0e16db1d8287795",
         "source_dot": "d6a1e964c1cd764f466221f5e5eb27de238e2749",
         "source_jojo": "6605eeb7193719dd8c6302fa66ff2dbf35a72949",
         "source_fixtures": "1a556aacffd61bb6c5d9e1bcb02329dc8462f89c",
@@ -1863,7 +1863,29 @@
         ],
         "plan": "Prepare isolated candidate from exact Dot head, exact Jojo HTML and exact test fixtures, with two reviewed UI adjustments (render generation and 512 KiB bound matching Dot). No shared merge; no production sandbox or deployment. Add a reproducible new VM UI-to-HTTP synthetic cross test with actual Dot HTTP/store, injected fake DB/auth/renderer, and deterministic first-page PNGs; no live data.",
         "safe_to_merge": false,
-        "safe_to_deploy": false
+        "safe_to_deploy": false,
+        "pr": 7,
+        "pr_draft": true,
+        "verified_delta_files": 8,
+        "readback": "Only expected eight files above exact Dot head; every remote file byte-identical to prepared content. Dot and Jojo task branches not changed.",
+        "corrections": "Increment epoch before clear/redraw; require connected figure when dispatching and receiving image; prevent late aborted response creating stale URL; align client PNG byte budget to server 512 KiB; two new regression checks.",
+        "tests": {
+          "changed_ui_vm_checks_passed": 9,
+          "failed": 0,
+          "new_cross_ui_http_test_passed": 1,
+          "first_attempt_harness_syntax_error": "Duplicate fixture identifier in temporary review script corrected before saved test; final saved test passed.",
+          "environment": "Node 24, synthetic VM DOM/me/archive/auth/DB and injected renderer; actual Dot HTTP and store code serving real loopback HTTP, two deterministic first-page PNGs generated locally from synthetic PDFs, no full PDF fetch; revoked session 401 cleared rows and URLs.",
+          "prior_evidence": "Prior successful fixture and backend checks not rerun; source blobs verified.",
+          "not_run": [
+            "Real PostgreSQL end-to-end",
+            "Actual sandbox renderer on supported isolated runtime",
+            "Password-protected PDF case",
+            "Browser/WebKit or physical iPhone/iPad",
+            "Node 22 CI",
+            "Deployment"
+          ]
+        },
+        "next": "Review PR #7 on isolated candidate. Need real synthetic PostgreSQL and supported sandbox validation; no unrestricted renderer fallback, no purchase, no production changes. Run new changed-code/browser acceptance only with available environment; physical devices later."
       }
     }
   }

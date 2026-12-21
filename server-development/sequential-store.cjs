@@ -1,6 +1,7 @@
 'use strict';
 // PostgreSQL transaction adapter. Pool must be server-owned; actor from verified session only.
 const policy=require('./sequential-policy.cjs');
+const {MAX_PDF_BYTES}=require('./pdf-thumbnail.cjs');
 const {createHash,randomUUID}=require('node:crypto');
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
@@ -14,6 +15,15 @@ function open(pool,{paperAttendance=false,appreciation=false,paperBoundRoster=fa
  const assigned=(a,r)=>r.slots.some(s=>s.account===a.id&&s.role===a.role);
  const readable=(a,r)=>a.role==='parent'?!!r.student&&a.children?.includes(r.student)&&assigned(a,r):a.role==='manager'||assigned(a,r)||(a.role==='supervisor'&&(r.readGrants||[]).some(g=>g.account===a.id));
  async function read(c,a,id,lock=false){const q=await c.query('SELECT state FROM hani_sign_records WHERE id=$1 AND school=$2'+(lock?' FOR UPDATE':''),[id,a.school]);if(!q.rowCount)fail(404,'Not found');const r=q.rows[0].state;if(r.approval&&!policy.verify(r))fail(409,'Approval integrity conflict');if(!readable(a,r))fail(404,'Not found');return r;}
+ async function thumbnailSnapshot(c,a,id,version){
+  if(!['manager','supervisor'].includes(a.role))fail(403,'Archive access denied');
+  const r=await read(c,a,id);
+  // Archive entitlement is narrower than being a signer on the document.
+  if(a.role==='supervisor'&&!(r.readGrants||[]).some(g=>g.account===a.id))fail(404,'Not found');
+  const snapshot=[r,...(r.history||[]).map(h=>h.snapshot)].find(x=>x.version===version);
+  if(!snapshot||!policy.verify(snapshot))fail(404,'Archived version not found');
+  return snapshot;
+ }
  async function audit(c,a,r,action){await c.query('INSERT INTO hani_sign_audit(record,school,actor,action,version) VALUES($1,$2,$3,$4,$5)',[r.id,a.school,a.id,action,r.version]);}
  async function paperRoster(c,a){
   const q=await c.query("SELECT id FROM hani_sign_accounts WHERE school=$1 AND active=true AND role='teacher' AND id=ANY($2::text[]) ORDER BY id",[a.school,Object.keys(paperAliases)]);
@@ -65,6 +75,19 @@ function open(pool,{paperAttendance=false,appreciation=false,paperBoundRoster=fa
  });},
  create(session,id,body,slots,source=null,student=null){return tx(async c=>{const a=await actor(c,session);if(typeof id==='string'&&(id.startsWith(paperPrefix)||id.startsWith(certPrefix)))fail(400,'Reserved document reference');const r=policy.create(a,id,body,slots,source,student);if(student){const q=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role='student' AND active=true FOR SHARE",[student,a.school]);if(q.rowCount!==1)fail(400,'Invalid student');}for(const slot of r.slots.filter(s=>s.role==='parent')){const q=await c.query('SELECT student FROM hani_sign_parent_links WHERE parent=$1 AND student=$2 AND school=$3 FOR SHARE',[slot.account,student,a.school]);if(q.rowCount!==1)fail(400,'Parent relationship required');}if(source)await require('./sequential-pdf.cjs').validateSource(r.source);for(const s of r.slots){const q=await c.query('SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role=$3 AND active=true FOR SHARE',[s.account,a.school,s.role]);if(q.rowCount!==1)fail(400,'Invalid signer account');}if(numbering)r.transactionNumber=await require('./document-numbers.cjs').assign(c,a,r.id);await c.query('INSERT INTO hani_sign_records(id,school,version,state) VALUES($1,$2,$3,$4::jsonb)',[r.id,r.school,r.version,JSON.stringify(r)]);await audit(c,a,r,'create');return r;});},
  archiveIndex(session){return tx(async c=>{const a=await actor(c,session);if(!['manager','supervisor'].includes(a.role))fail(403,'Archive access denied');const q=await c.query('SELECT p.record,p.version,p.byte_digest,p.created_at,octet_length(p.pdf) AS bytes,r.state FROM hani_sign_pdf_archive p JOIN hani_sign_records r ON r.id=p.record WHERE r.school=$1 ORDER BY p.record,p.version',[a.school]);return q.rows.filter(x=>a.role==='manager'||readable(a,x.state)).map(({state,...x})=>({...x,category:state.appreciation?.schema===1?'appreciation':state.paperAttendance?.schema===1?'paper-attendance':state.accountability?.schema===1?'accountability':'document',filename:x.record+'-v'+x.version+'.pdf'}));});},
+ thumbnailPdf(session,id,version){return tx(async c=>{
+  const a=await actor(c,session), snapshot=await thumbnailSnapshot(c,a,id,version);
+  const q=await c.query('SELECT approval_digest,byte_digest,CASE WHEN octet_length(pdf) <= $3 THEN pdf END AS pdf FROM hani_sign_pdf_archive WHERE record=$1 AND version=$2',[id,snapshot.version,MAX_PDF_BYTES]);
+  if(!q.rowCount)fail(404,'Archived version not found');
+  const row=q.rows[0];
+  if(row.approval_digest!==snapshot.approval.digest)fail(409,'Archive integrity conflict');
+  if(row.pdf===null)fail(413,'Archived PDF is too large');
+  if(row.byte_digest!==sha(row.pdf))fail(409,'Archive integrity conflict');
+  return row.pdf;
+ });},
+ async assertThumbnailAccess(session,id,version){await tx(async c=>{
+  const a=await actor(c,session);await thumbnailSnapshot(c,a,id,version);
+ });},
  pdf(session,id,version){return tx(async c=>{const a=await actor(c,session),r=await read(c,a,id);const snapshot=version===undefined?r:[r,...(r.history||[]).map(h=>h.snapshot)].find(x=>x.version===version);if(!snapshot||!policy.verify(snapshot))fail(409,'Approved snapshot required');const q=await c.query('SELECT approval_digest,byte_digest,pdf FROM hani_sign_pdf_archive WHERE record=$1 AND version=$2',[id,snapshot.version]);if(!q.rowCount)fail(409,'Archived PDF missing');const row=q.rows[0];if(row.approval_digest!==snapshot.approval.digest||row.byte_digest!==sha(row.pdf))fail(409,'Archive integrity conflict');return row.pdf;});},
  read(session,id){return tx(async c=>{const a=await actor(c,session);return read(c,a,id);});},
  parentDirectory(session){return tx(async c=>{const a=await actor(c,session);if(a.role!=='manager')fail(403,'Manager only');const accounts=(await c.query("SELECT id,role FROM hani_sign_accounts WHERE school=$1 AND active=true AND role IN ('manager','teacher','supervisor','parent','student') ORDER BY id",[a.school])).rows;const links=(await c.query("SELECT l.parent,l.student FROM hani_sign_parent_links l JOIN hani_sign_accounts p ON p.id=l.parent JOIN hani_sign_accounts s ON s.id=l.student WHERE l.school=$1 AND p.active=true AND s.active=true AND p.school=$1 AND s.school=$1 AND p.role='parent' AND s.role='student' ORDER BY l.parent,l.student",[a.school])).rows;return {accounts,links};});},

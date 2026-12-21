@@ -1013,7 +1013,7 @@
     "recorded_at_utc": "2026-12-20T17:26:10.024Z",
     "coordination_branch": "coordination/jojo-handover-20261220",
     "pr": 2,
-    "allowed_scope": "Read-only gap analysis and planning by Jojo, ChatGPT and Dot; pilot verified and closed; no further pilot writes, shared code changes, permissions, merges or deploys until Mohammed approves and gates clear.",
+    "allowed_scope": "Owner's latest direction: isolated synthetic task preparation and development on explicitly assigned separate task branches, with nonoverlap/ownership checks, coordinated by ChatGPT; Jojo read-only until distinct access verified. No shared branch writes, merging, deployment, production data movement, purchases or permission changes without applicable evidence and authorization.",
     "lease": {
       "owner": null,
       "generation": 0,
@@ -1024,7 +1024,7 @@
       "remote_head": null,
       "file_scope": [],
       "checkpoint": null,
-      "next_step": "Close outstanding gates, confirm no overlapping active writer, Mohammed explicitly approves and assigns first tightly scoped shared task; next shared generation=1."
+      "next_step": "Shared lease remains blocked; do not wait for provider to prepare isolated synthetic work. Confirm ownership and no overlapping active writer before any task-branch code write; preserve shared generation 0 until shared gates clear."
     },
     "restore_points": {
       "original_main": "d8d753e5c9a615ebdd1df3edfd8f903d2343b305",
@@ -1604,6 +1604,42 @@
         "approved independent private backup with separately recoverable key custody",
         "distinct least-privilege Jojo identity and no-overlap acknowledgement"
       ]
+    },
+    "owner_operating_direction_20261221": {
+      "source": "Mohammed's explicit chat instruction 2026-12-21; continue using available capabilities; no further provider contact or dependency on provider response for safe isolated development.",
+      "mode": "ISOLATED_SYNTHETIC_DEVELOPMENT_PREPARATION_AUTHORIZED_SHARED_RELEASE_BLOCKED",
+      "provider": "DEFERRED_NOT_CLOSED; no more support follow-up or waiting; full alternate-host recovery remains untested",
+      "backup": "Use available independent local/private storage only within authorized scope; actual complete independent backup and separately recoverable key remain unverified; do not transfer school data or simulate closure",
+      "identity": "Independent Jojo account does not exist according to owner. Connected GitHub principal is saarati-app with admin repository permission; no separate account provisioned or connected. Jojo may read/review and report, not write code using the shared owner identity; no permissions changed.",
+      "coordination": "One source of truth: this coordination branch and task receipts. One writer per non-overlapping task; remote HEAD and branch scope verified before writing; human/agent acknowledgement of no local or remote overlapping work required; no inference from lack of remote commits. Sequential Dot back-end, ChatGPT integration review, Jojo read-only independent UI review until access verified, then ChatGPT implements UI or Jojo receives a separate authorized task if identity verified. No simultaneous edits to shared files.",
+      "first_isolated_task": {
+        "status": "BRANCH_CREATED_AWAITING_DOT_NO_OVERLAP_ACK_BEFORE_CODE_WRITE",
+        "proposed_owner": "Dot",
+        "branch": "task/pdf-archive-thumbnails-dot-20261221",
+        "base_sha": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
+        "remote_head": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
+        "base_reason": "PR #4 tested isolated integration candidate contains existing Dot core changes; use it instead of older d4ab122 base to avoid redoing or conflicting with sequential-store changes. PR #4 remains draft; no merge.",
+        "scope": [
+          "server-development/sequential-http.cjs",
+          "server-development/sequential-store.cjs",
+          "server-development/pdf-thumbnail.cjs (proposed new module)",
+          "tests/hani-archive-thumbnail.test.cjs (proposed new test)",
+          "Dockerfile and package.json/dependency lockfile only if approved and necessary"
+        ],
+        "contract": "GET /api/signing/records/:id/thumbnail?version=explicit-positive-integer; archive-index entitlement AND existing exact-version PDF authorization and integrity verification; manager own school or supervisor with matching grant only; fixed bounded raster image, private no-store, no public ETag or link; bounded isolated on-demand renderer, synthetic tests only; no persistent cache or schema migration",
+        "tests": "Existing contract acceptance suite; synthetic only. No repeat of successful prior CI; new changed-code tests required.",
+        "next": "Dot reads this record, confirms no local or remote overlapping writes, then records exclusive isolated task receipt and works on this branch only. ChatGPT reviews WIP and test evidence; Jojo reviews synthetic results/read-only."
+      },
+      "remote_readback": {
+        "development": "d4ab122104b4e041a425dc8120cdecc2238df832",
+        "dot_core": "604822133539e1bbb402b9654f5b50da0d641792",
+        "tested_integration": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
+        "new_task_branch_head": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
+        "result": "All comparisons identical; no new remote commits in these refs; does not confirm local work absent."
+      },
+      "shared_lease_unchanged": true,
+      "safe_to_merge": false,
+      "safe_to_deploy": false
     }
   }
 }

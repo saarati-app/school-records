@@ -1662,10 +1662,10 @@
       },
       "chatgpt_fixture_task": {
         "owner": "ChatGPT",
-        "status": "IN_PROGRESS_ISOLATED",
+        "status": "HANDOVER_READY_ISOLATED_FIXTURES_LOCAL_VERIFIED",
         "branch": "task/pdf-thumbnail-fixtures-chatgpt-20261221",
         "base_sha": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
-        "remote_head": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
+        "remote_head": "da8dd43ee783867d1b9af0f4be5e0a3e286229f1",
         "file_scope": [
           "tests/fixtures/pdf-thumbnail-synthetic.cjs",
           "tests/pdf-thumbnail-fixtures-contract.test.cjs"
@@ -1673,7 +1673,29 @@
         "purpose": "Shared deterministic synthetic PDF fixtures and fixture integrity tests for Dot backend and Jojo UI. Neither application code nor existing test files modified.",
         "nonoverlap": "Disjoint from recorded Dot backend and Jojo UI scopes; both their remote branches currently unchanged from base. Not proof of hidden local changes. No writes to their branches.",
         "safe_to_merge": false,
-        "safe_to_deploy": false
+        "safe_to_deploy": false,
+        "pr": 5,
+        "pr_draft": true,
+        "write_complete": true,
+        "verified_changed_files": 2,
+        "remote_readback": "Both files byte-for-byte identical to locally tested files; compare shows only 2 new files",
+        "tests": {
+          "local_node_version": "24.24.0",
+          "fixture_contract_passed": 7,
+          "fixture_contract_failed": 0,
+          "independent_local_pdf_parser": "PyMuPDF ordinary v1/v2 and rotated rendered and center pixel/geometry checked; large page geometry checked without rasterization; malformed rejected",
+          "not_run": [
+            "actual project thumbnail API",
+            "actual role and version authorization",
+            "resource limits in renderer",
+            "encrypted PDF case",
+            "UI integration",
+            "Node 22 CI",
+            "device acceptance",
+            "deployment"
+          ]
+        },
+        "next": "Dot and Jojo may read fixtures from exact branch head or use the same fixture definitions for their distinct local tests; do not modify this scope or copy app files. ChatGPT integrates this two-file candidate only in reviewed isolated task chain; no shared merge or deploy."
       }
     }
   }

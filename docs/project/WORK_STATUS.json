@@ -1695,14 +1695,15 @@
             "deployment"
           ]
         },
-        "next": "Dot and Jojo may read fixtures from exact branch head or use the same fixture definitions for their distinct local tests; do not modify this scope or copy app files. ChatGPT integrates this two-file candidate only in reviewed isolated task chain; no shared merge or deploy."
+        "next": "Dot and Jojo may read fixtures from exact branch head or use the same fixture definitions for their distinct local tests; do not modify this scope or copy app files. ChatGPT integrates this two-file candidate only in reviewed isolated task chain; no shared merge or deploy.",
+        "current_pr_head": "1a556aacffd61bb6c5d9e1bcb02329dc8462f89c"
       },
       "chatgpt_http_contract_task": {
         "owner": "ChatGPT",
-        "status": "IN_PROGRESS_ISOLATED",
+        "status": "HANDOVER_READY_ISOLATED_HARNESS_SELF_TESTED",
         "branch": "task/pdf-thumbnail-fixtures-chatgpt-20261221",
         "base_sha": "da8dd43ee783867d1b9af0f4be5e0a3e286229f1",
-        "remote_head": "da8dd43ee783867d1b9af0f4be5e0a3e286229f1",
+        "remote_head": "1a556aacffd61bb6c5d9e1bcb02329dc8462f89c",
         "file_scope": [
           "tests/fixtures/pdf-thumbnail-http-contract.cjs",
           "tests/pdf-thumbnail-http-contract-harness.test.cjs"
@@ -1710,7 +1711,37 @@
         "purpose": "Reusable HTTP acceptance harness, request adapter supplied by synthetic integration tests only. Self-test against a fake in-memory response; actual endpoint acceptance remains pending Dot implementation.",
         "nonoverlap": "New test-only files disjoint from Dot and Jojo assigned task scopes; no writes to their branches.",
         "safe_to_merge": false,
-        "safe_to_deploy": false
+        "safe_to_deploy": false,
+        "pr": 5,
+        "pr_draft": true,
+        "write_complete": true,
+        "verified_changed_files": 2,
+        "remote_readback": "Both new files byte-for-byte identical to local tested versions; draft PR #5 now contains four new test/fixture files total.",
+        "tests": {
+          "local_node_version": "24.24.0",
+          "harness_self_tests_passed": 8,
+          "failed": 0,
+          "synthetic_negative_cases": [
+            "wrong version",
+            "public cache",
+            "ETag",
+            "oversized dimensions",
+            "PDF output",
+            "unauthorized actor"
+          ],
+          "real_sample_header_check": "PIL-generated PNG and baseline/progressive JPEG dimensions verified 17x29; header parsing is not full image decode",
+          "not_run": [
+            "actual application HTTP endpoint",
+            "actual role or version enforcement",
+            "renderer resource enforcement",
+            "UI integration",
+            "encrypted PDFs",
+            "Node 22 CI",
+            "device acceptance",
+            "deployment"
+          ]
+        },
+        "next": "Dot can import verifyThumbnailHttp and use the synthetic request adapter against his disposable test server after implementing the endpoint. Supply actual approved image resource bounds, two distinct version fixtures, missing version, denied actors including foreign school, revoked grant, invalid session. Jojo can use same contract for synthetic preview cases. ChatGPT reviews actual endpoint tests later; no school data and no shared merge."
       }
     }
   }

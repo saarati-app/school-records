@@ -1015,7 +1015,7 @@
     "lease": {
       "owner": "ChatGPT",
       "generation": 1,
-      "status": "ACTIVE_EXCLUSIVE_NARROW_SYNTHETIC_TIMETABLE_EXACT_CI",
+      "status": "ACTIVE_NARROW_SYNTHETIC_STAGING_DEPLOYMENT",
       "task": "Timetable-only controlled synthetic staging exception",
       "branch": "hani-v5-6-development",
       "base_sha": "d4ab122104b4e041a425dc8120cdecc2238df832",
@@ -2049,7 +2049,7 @@
       },
       "timetable_only_release_candidate_20261221": {
         "owner": "ChatGPT",
-        "status": "MERGED_NARROW_CORRECTED_SYNTHETIC_CANDIDATE_EXACT_CI_PENDING",
+        "status": "AUTHORIZED_EXACT_CI_PASS_STAGING_DEPLOYMENT_REQUESTED",
         "branch": "integration/timetable-only-deployed-base-20261221",
         "base_sha": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
         "remote_head": "1c21b62767b9fa94d67da778d257580e9e3faa49",
@@ -2093,7 +2093,7 @@
         },
         "next": "Use narrow PR #10 for timetable-only controlled release after independent backup/key/distinct recovery and release readiness. Initial user-supplied private workbook not confirmed as current private v14, no independent actual attachment export or key custody evidence; do not assume existing vendor offsite backups meet independent restore requirements. Existing broader staff ledger candidate remains separate. No provider contact/purchase.",
         "safe_to_merge": true,
-        "safe_to_deploy": false,
+        "safe_to_deploy": true,
         "tested_ui_candidate_sha": "cab06679760dc3798de1efdc6b7456835503f487",
         "release_path": "Existing restricted stage-update demands current hani-v5-6-development exact head and success of exact push full signature workflow 456464363 and rootless rehearsal 459580375. Isolated pending release checkpoint added to narrow candidate to trigger exact rehearsal when authorized. No server or permission changes. Await owner scope-specific decision on unresolved independent restore for synthetic UI-only staging release; no real data.",
         "owner_limited_staging_exception": {
@@ -2118,6 +2118,21 @@
           "changed_ui_tests": 3,
           "failed": 0,
           "remote_readback": "Exact five-file cumulative diff remains within scope; correction only two UI and checkpoint files. New exact CI pending."
+        },
+        "exact_ci": {
+          "sha": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8",
+          "groups_passed": 10,
+          "groups_failed": 0,
+          "full": 50886198578,
+          "rehearsal": 50886198569,
+          "timetable_webkit": 50886198585,
+          "full_browser_passed": 54,
+          "explicit_rehearsal_markers": "HANI_STAGE_BACKUP_RESTORE_VERIFIED; HANI_STAGE_UPDATE_OK",
+          "remaining": "Actual staging command outcome and exact live verification pending."
+        },
+        "deployment_request": {
+          "infra_commit": "a75f9ae6fa0d372add1bce4edde9b057a41b0ac3",
+          "status": "requested, not yet verified"
         }
       }
     }

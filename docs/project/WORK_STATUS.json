@@ -1926,7 +1926,7 @@
       },
       "timetable_priority_task": {
         "owner": "ChatGPT",
-        "status": "LOCAL_SYNTHETIC_PASS_REAL_PG_CI_IN_PROGRESS",
+        "status": "REAL_SYNTHETIC_PG_CHAIN_PASS_PRIVATE_IMPORT_NOT_PUBLISHED",
         "branch": "task/timetable-import-staff-ledger-20261221",
         "base_sha": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
         "remote_head": "ee61b18e39fb6a5869d31014766afcff6c28bfcd",
@@ -1957,10 +1957,19 @@
             "deployment"
           ]
         },
-        "next": "Check exact CI run; browser UI test and actual teacher binding/import remain pending. Actual timetable file stays private and is not in GitHub.",
+        "next": "Review draft PR #8 and actual browser/device acceptance, select teacher accounts in private manager flow after safe release. No actual school timetable persisted; private source locally validated only, no private data in repo, no merge/deploy.",
         "verified_changed_files": 9,
         "ci_run": 50877577131,
-        "ci_url": "https://github.com/saarati-app/school-records/actions/runs/50877577131"
+        "ci_url": "https://github.com/saarati-app/school-records/actions/runs/50877577131",
+        "ci_result": {
+          "run": 50877577131,
+          "job": 157040418945,
+          "head": "ee61b18e39fb6a5869d31014766afcff6c28bfcd",
+          "passed": 1,
+          "failed": 0,
+          "marker": "HANI_TIMETABLE_ASSIGNMENT_ABSENCE_AUTO_WAITING_CUMULATIVE_PASS",
+          "scope": "Actual PostgreSQL 16: generic private timetable parse, manual assignment to actual synthetic teacher account, class schedule, staff absence, automatic cover, actual student absence by authorized cover, duplicate key replay and overlap rejection, cumulative staff count and waiting link."
+        }
       }
     }
   }

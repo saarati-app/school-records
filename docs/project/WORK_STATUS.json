@@ -1889,7 +1889,7 @@
       },
       "thumbnail_validation_task": {
         "owner": "ChatGPT",
-        "status": "CI_IN_PROGRESS_NOT_PASSED",
+        "status": "REAL_POSTGRESQL_PASS_DEFAULT_SANDBOX_FAIL_CLOSED",
         "branch": "integration/pdf-thumbnail-validation-20261221",
         "base_sha": "b2e213354a1624a7b7123738f0e16db1d8287795",
         "remote_head": "6b8b1ba68c2176f458cd1d9ba95d9c38c0aa4939",
@@ -1905,7 +1905,24 @@
         "local_syntax": "Both new Node test files syntax checked; workflow YAML parsed; no real PG or sandbox run locally.",
         "workflow_run": 50875045452,
         "workflow_url": "https://github.com/saarati-app/school-records/actions/runs/50875045452",
-        "next": "Check exact run jobs and actual logs; record results; no deploy. Real Pg uses genuine sessions/store with synthetic record and injected raster; sandbox job tests actual default renderer, encrypted and malformed PDF, no fallback."
+        "next": "The full candidate cannot be declared renderer-ready. Do not repeat real PostgreSQL success. Review a distinct safe isolation mechanism in disposable environment without production privileges or relaxed namespace protections; keep existing version intact. Synthetic device/browser test and release authorization remain separate.",
+        "results": {
+          "real_pg": {
+            "job": 157031636661,
+            "conclusion": "success",
+            "marker": "REAL_PG_SESSION_VERSION_GRANT_DIGEST_PASS",
+            "passed": 1,
+            "failed": 0,
+            "evidence": "Actual PostgreSQL 16 and session SQL queries on synthetic database; explicit version, revoked supervisor, role/school/session denial and corrupted stored digest rejected; injected raster renderer."
+          },
+          "sandbox": {
+            "job": 157031637179,
+            "conclusion": "failure",
+            "failure": "Thumbnail renderer unavailable; default sandbox failed before success evidence; encrypted/malformed validation not reached in this run. No unrestricted fallback.",
+            "passed": 0,
+            "failed": 1
+          }
+        }
       }
     }
   }

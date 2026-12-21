@@ -995,17 +995,15 @@
   },
   "owner_work_split": {
     "chatgpt": [
-      "Visible V5 records and new Excel forms",
-      "Attendance by lesson, school scheduling interface and teacher view",
-      "Teacher identity binding, sequential signing workflow, returned approved PDF, UI and portal recovery journey",
-      "Record-specific evidence and iPad/iPhone WebKit then owner physical acceptance"
+      "Sole execution, review, backup and recovery preparation, core and UI records, integration, tests, controlled upload and release after gates"
     ],
     "dot": [
-      "Database schemas and migrations",
-      "Server upkeep, backup/restore, sync, API/security and core signing/notification/account engines",
-      "Run independent CI and resolve infrastructure issues"
+      "Read-only monitoring only; no active implementation or release assignment unless owner later explicitly assigns one"
     ],
-    "rule": "No simultaneous shared branch deployment; component contracts reviewed and smoke-tested together. No claim of 24/7 activity unless actual scheduler/log evidence. Prioritise visible usable releases; actual record/feature acceptance only."
+    "jojo": [
+      "Removed from project by owner; historical evidence retained, prior task authorization canceled"
+    ],
+    "rule": "Latest owner direction supersedes earlier division of active responsibilities. Shared lease remains blocked until applicable release gates clear; no unsupported identity/access claims."
   },
   "collaboration_setup": {
     "version": 1,
@@ -1013,7 +1011,7 @@
     "recorded_at_utc": "2026-12-20T17:26:10.024Z",
     "coordination_branch": "coordination/jojo-handover-20261220",
     "pr": 2,
-    "allowed_scope": "Owner authorizes ChatGPT, Dot and Jojo to perform isolated synthetic development on separate task branches with disjoint scopes and explicit task receipts. Jojo may use existing legitimate connected access for isolated branch work only; independent least-privilege identity remains unverified. No shared branch writes, merging, deployment, production data movement, purchases or permission changes without applicable evidence and authorization.",
+    "allowed_scope": "Mohammed's latest direction supersedes active Jojo/Dot write coordination: ChatGPT solely owns execution, review, backup preparation and release coordination. Dot monitor/read-only unless separately assigned by Mohammed; Jojo removed from all project work, no task assignments or access use under prior task authorization. Preserve historical branches and evidence; no technical access changes based on presumed identity. Isolated synthetic work only until release gates verified; no purchases, provider contact or real data transfer without applicable controls.",
     "lease": {
       "owner": null,
       "generation": 0,
@@ -1024,7 +1022,7 @@
       "remote_head": null,
       "file_scope": [],
       "checkpoint": null,
-      "next_step": "Shared lease remains blocked; do not wait for provider to prepare isolated synthetic work. Confirm ownership and no overlapping active writer before any task-branch code write; preserve shared generation 0 until shared gates clear."
+      "next_step": "ChatGPT is sole intended future writer under latest owner direction; shared lease remains BLOCKED generation 0 until verified readiness and no overlapping active writer. No further Jojo task assignments. No technical access revocation inferred."
     },
     "restore_points": {
       "original_main": "d8d753e5c9a615ebdd1df3edfd8f903d2343b305",
@@ -1260,10 +1258,10 @@
       "development_and_main_unchanged": true
     },
     "next_actions": {
-      "Jojo": "May analyze a blank/redacted record form and provide an independent synthetic mockup and field/identity/signing mapping; no app repository writes until explicit lease. Recommend independent GitHub account Write-only, reconnect and repeat isolated access test; identity scope not closed.",
-      "ChatGPT": "PR #4 exact head validated: run 50654157295 attempt 2 all 11 groups plus gate successful. Do not merge or enforce required check without explicit authorization and other shared-code gates; preserve tested head.",
-      "Dot": "Provider inquiry only for clone/export to isolated target, exact quote and prerequisites; no purchase/restore/transfer. Identify independent encrypted backup destination; no source modifications. Core branch preserved, isolated candidate draft #4 tests and next decision coordinated by ChatGPT.",
-      "Mohammed": "Decide whether to authorize isolated backup destination and test after confirmed costs, and separate least-privilege access if required; authorize CI-only implementation and explicit sequencing before shared lease generation 1."
+      "Jojo": "CANCELLED_BY_OWNER; cease all project work, no writes, no review, no future task assignment. Preserve prior evidence, no branch deletion. Actual external app access cessation not verified.",
+      "ChatGPT": "Sole execution and release owner; reconcile and review existing PRs #8/#9, complete independent backup and distinct recovery evidence before release, then verify existing site and actual private timetable binding.",
+      "Dot": "Monitor/read-only; no active implementation or deployment task, no provider contact, no purchase or transfer.",
+      "Mohammed": "Physical device acceptance and private account mapping when release is ready; provide only any genuinely missing authorized independent destination or custody decision."
     },
     "thumbnail_proposal": {
       "status": "PROPOSED_NOT_AUTHORIZED",
@@ -1607,11 +1605,11 @@
     },
     "owner_operating_direction_20261221": {
       "source": "Mohammed's explicit chat instruction 2026-12-21; continue using available capabilities; no further provider contact or dependency on provider response for safe isolated development.",
-      "mode": "ISOLATED_SYNTHETIC_DEVELOPMENT_PREPARATION_AUTHORIZED_SHARED_RELEASE_BLOCKED",
+      "mode": "CHATGPT_SOLE_DELIVERY_ISOLATED_PREPARATION_SHARED_RELEASE_BLOCKED",
       "provider": "DEFERRED_NOT_CLOSED; no more support follow-up or waiting; full alternate-host recovery remains untested",
       "backup": "Use available independent local/private storage only within authorized scope; actual complete independent backup and separately recoverable key remain unverified; do not transfer school data or simulate closure",
-      "identity": "Independent Jojo account has not been created; owner explicitly authorizes limited task work using existing legitimate access as described in jojo_write_authorization_20261221. No permissions changed; least privilege remains unverified.",
-      "coordination": "One source of truth: task receipts in this coordination record. Dot backend on own branch; Jojo authorized UI-only synthetic preview on separate branch with existing legitimate access, after acknowledgement; ChatGPT coordinates/reviews and integrates only in isolated candidate after verified handoff. One writer per disjoint scope, no shared branch writes and no simultaneous editing of overlapping files. Lack of remote commits does not confirm local work absent.",
+      "identity": "Jojo project participation and previous task write authorization cancelled by Mohammed. Independent identity was never proved; no separate account can be safely revoked by name, and shared owner account/connector permissions must not be changed blindly. Verify actual external access cessation separately. No new independent Jojo identity provisioning required; historical access uncertainty remains.",
+      "coordination": "ChatGPT sole execution and delivery; Dot monitor/read-only unless Mohammed later assigns a separate task. Jojo removed from project; preserve all previous commits and reviews as historical evidence, no new Jojo work, review or access authorization. Keep existing release gates and no concurrent shared writes.",
       "first_isolated_task": {
         "status": "DOT_BACKEND_DRAFT_READY_FOR_REVIEW_SANDBOX_HOST_VALIDATION_PENDING",
         "proposed_owner": "Dot",
@@ -1667,7 +1665,7 @@
       "safe_to_deploy": false,
       "jojo_write_authorization_20261221": {
         "source": "Mohammed explicitly requested Jojo be allowed to edit and complement ChatGPT and Dot using existing capabilities",
-        "status": "OWNER_AUTHORIZED_ISOLATED_SYNTHETIC_CODE_WRITE_WITH_EXISTING_ACCESS",
+        "status": "CANCELLED_BY_OWNER_NO_FUTURE_PROJECT_TASKS",
         "technical_identity": "No separate account provisioned. Previous pilot proved write access via shared owner identity; actual app scope and least privilege remain unverified. This is task authorization, not a technical permission grant, and does not prove individual attribution.",
         "branch": "task/pdf-archive-thumbnails-jojo-ui-preview-20261221",
         "base_sha": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
@@ -1739,6 +1737,11 @@
           ],
           "reported_checks": 7,
           "review": "Remote source verified; additional VM test reproduced stale object URL after filter redo because render generation did not advance. ChatGPT owns minimal follow-up patch only in separate integration candidate; no edits to Jojo branch."
+        },
+        "historical_status_before_cancellation": "OWNER_AUTHORIZED_ISOLATED_SYNTHETIC_CODE_WRITE_WITH_EXISTING_ACCESS",
+        "cancellation": {
+          "scope": "All project participation, task authorizations, reviews and future work; no revocation of presumed shared owner identity, no deletion of historical branches",
+          "technical_access_revocation": "NOT_VERIFIED_NO_PROVEN_SEPARATE_IDENTITY"
         }
       },
       "chatgpt_fixture_task": {
@@ -2019,6 +2022,17 @@
           ],
           "next": "Obtain evidence against the existing safety gates without contacting provider; prepare exact reviewed candidate and release checklist. Do not mark deployed or change shared branch or real school data until gates are satisfied."
         }
+      },
+      "chatgpt_sole_delivery_direction_20261221": {
+        "source": "Mohammed latest chat expressly canceled Jojo from entire project and requested return to original ChatGPT-only execution, upload and completion of outstanding independent readiness/backup work before timetable on existing website.",
+        "active_execution_owner": "ChatGPT",
+        "dot": "monitor/read-only unless separately assigned",
+        "jojo": "REMOVED_FROM_PROJECT_NO_TASK_AUTHORIZATION",
+        "preserve_history": true,
+        "technical_revocation": "No separate identity established; actual external app access cessation not verified. No connector/owner account permission changes made.",
+        "release": "Existing site remains target; completion of independently recoverable backups/key and distinct recovery evidence plus exact candidate review and no overlapping writer required. Do not claim it is published.",
+        "safe_to_merge": false,
+        "safe_to_deploy": false
       }
     }
   }

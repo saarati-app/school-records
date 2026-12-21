@@ -1613,11 +1613,11 @@
       "identity": "Independent Jojo account has not been created; owner explicitly authorizes limited task work using existing legitimate access as described in jojo_write_authorization_20261221. No permissions changed; least privilege remains unverified.",
       "coordination": "One source of truth: task receipts in this coordination record. Dot backend on own branch; Jojo authorized UI-only synthetic preview on separate branch with existing legitimate access, after acknowledgement; ChatGPT coordinates/reviews and integrates only in isolated candidate after verified handoff. One writer per disjoint scope, no shared branch writes and no simultaneous editing of overlapping files. Lack of remote commits does not confirm local work absent.",
       "first_isolated_task": {
-        "status": "DOT_RECEIPT_EXCLUSIVE_ISOLATED_BACKEND_IN_PROGRESS",
+        "status": "DOT_BACKEND_DRAFT_READY_FOR_REVIEW_SANDBOX_HOST_VALIDATION_PENDING",
         "proposed_owner": "Dot",
         "branch": "task/pdf-archive-thumbnails-dot-20261221",
         "base_sha": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
-        "remote_head": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
+        "remote_head": "d6a1e964c1cd764f466221f5e5eb27de238e2749",
         "base_reason": "PR #4 tested isolated integration candidate contains existing Dot core changes; use it instead of older d4ab122 base to avoid redoing or conflicting with sequential-store changes. PR #4 remains draft; no merge.",
         "scope": [
           "server-development/sequential-http.cjs",
@@ -1628,12 +1628,31 @@
         ],
         "contract": "GET /api/signing/records/:id/thumbnail?version=explicit-positive-integer; archive-index entitlement AND existing exact-version PDF authorization and integrity verification; manager own school or supervisor with matching grant only; fixed bounded raster image, private no-store, no public ETag or link; bounded isolated on-demand renderer, synthetic tests only; no persistent cache or schema migration",
         "tests": "Existing contract acceptance suite; synthetic only. No repeat of successful prior CI; new changed-code tests required.",
-        "next": "Dot operates only the listed backend files; no changes to Jojo, fixture, development, or main branches. Report exact tested head and remaining gates.",
+        "next": "ChatGPT can review draft #6 and Jojo can use the exact-version contract on its separate UI branch. First validate bwrap/pdftoppm/prlimit in an appropriately isolated synthetic runtime; no production or dependency changes, shared merge, or deploy authorized.",
         "receipt": {
           "owner": "Dot",
           "authorization": "Mohammed directly authorized isolated Dot development, synthetic tests, and coordination updates on 2026-12-21; no merge/deploy.",
           "overlap": "Dot and Jojo remote refs matched base; ChatGPT fixture scope is separate. Historical Dot worktrees contain old uncommitted changes and are parked and untouched; active Dot task uses a fresh clean checkout.",
           "shared_lease": "BLOCKED_GENERATION_0"
+        },
+        "pr": 6,
+        "pr_draft": true,
+        "safe_to_merge": false,
+        "safe_to_deploy": false,
+        "verified_changed_files": 4,
+        "evidence": {
+          "focused_http_store_renderer_mock_tests": "7/7 pass on Node 24",
+          "policy_regression_tests": "10/10 pass on Node 24",
+          "native_poppler_smoke": "Four deterministic synthetic PDFs confirmed first-page pixels and bounded dimensions; malformed rejected. Standalone executable only, not the production sandbox.",
+          "production_sandbox": "Default launcher failed closed with 503 in Dot computer because namespace isolation is unavailable. No unrestricted fallback.",
+          "verified_remote": "Single commit based on tested PR #4 candidate; exact four authorized files and remote tree byte-matched to tested local tree.",
+          "not_validated": [
+            "Real synthetic PostgreSQL end-to-end",
+            "Sandbox on intended isolated runtime",
+            "Password-protected PDF acceptance case",
+            "Jojo UI integration and devices",
+            "Deployment"
+          ]
         }
       },
       "remote_readback": {

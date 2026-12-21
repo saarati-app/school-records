@@ -1671,8 +1671,8 @@
         "technical_identity": "No separate account provisioned. Previous pilot proved write access via shared owner identity; actual app scope and least privilege remain unverified. This is task authorization, not a technical permission grant, and does not prove individual attribution.",
         "branch": "task/pdf-archive-thumbnails-jojo-ui-preview-20261221",
         "base_sha": "6c7fbc928638ac59887b41879d5c0c4d70fac4ee",
-        "remote_head": "fd73f146aafe5ff31439bdb4d5c6817f613d296f",
-        "status_of_branch": "HANDOVER_RECEIVED_VERIFIED_SCOPE_CHANGES_REQUESTED",
+        "remote_head": "6605eeb7193719dd8c6302fa66ff2dbf35a72949",
+        "status_of_branch": "CORRECTED_HANDOVER_VERIFIED_SCOPE; ADDITIONAL_REVIEW_FIX_IN_CHATGPT_INTEGRATION_ONLY",
         "owner": "Jojo",
         "file_scope": [
           "hani-archive.js",
@@ -1729,6 +1729,16 @@
           ],
           "acceptance": "Existing static source checks insufficient alone; add executable synthetic DOM/browser tests for listed cases. No actual integration or device acceptance yet.",
           "status": "CHANGES_REQUESTED_NO_INTEGRATION_YET"
+        },
+        "corrected_receipt": {
+          "source": "Jojo corrected two-part handover relayed by Mohammed",
+          "head": "6605eeb7193719dd8c6302fa66ff2dbf35a72949",
+          "exact_delta_files": [
+            "hani-archive.js",
+            "tests/hani-archive-thumbnail-ui.test.cjs"
+          ],
+          "reported_checks": 7,
+          "review": "Remote source verified; additional VM test reproduced stale object URL after filter redo because render generation did not advance. ChatGPT owns minimal follow-up patch only in separate integration candidate; no edits to Jojo branch."
         }
       },
       "chatgpt_fixture_task": {
@@ -1829,6 +1839,28 @@
         },
         "sandbox": "Local independent capability check bwrap unshare-all failed EPERM (network namespace setup); aligns with Dot's report, no unrestricted fallback or actual production sandbox test",
         "next": "Jojo fixes runtime issues on her same isolated branch, then submits new head and executable verification. Dot preserves strict fail-closed sandbox and may evaluate existing isolated synthetic runtime capable of namespace restrictions; no purchase, permission change or support. After corrected UI and reviewed backend, ChatGPT coordinates isolated synthetic integration candidate only. Shared release stays blocked.",
+        "safe_to_merge": false,
+        "safe_to_deploy": false
+      },
+      "chatgpt_thumbnail_integration_candidate": {
+        "owner": "ChatGPT",
+        "status": "IN_PROGRESS_SYNTHETIC_ONLY",
+        "branch": "integration/pdf-archive-thumbnails-synthetic-20261221",
+        "base_sha": "d6a1e964c1cd764f466221f5e5eb27de238e2749",
+        "remote_head": "d6a1e964c1cd764f466221f5e5eb27de238e2749",
+        "source_dot": "d6a1e964c1cd764f466221f5e5eb27de238e2749",
+        "source_jojo": "6605eeb7193719dd8c6302fa66ff2dbf35a72949",
+        "source_fixtures": "1a556aacffd61bb6c5d9e1bcb02329dc8462f89c",
+        "scope": [
+          "hani-archive.js",
+          "hani-archive.html",
+          "tests/hani-archive-thumbnail-ui.test.cjs",
+          "tests/fixtures/pdf-thumbnail-synthetic.cjs",
+          "tests/pdf-thumbnail-fixtures-contract.test.cjs",
+          "tests/fixtures/pdf-thumbnail-http-contract.cjs",
+          "tests/pdf-thumbnail-http-contract-harness.test.cjs"
+        ],
+        "plan": "Prepare isolated candidate from exact Dot head, exact Jojo HTML and exact test fixtures, with two reviewed UI adjustments (render generation and 512 KiB bound matching Dot). No shared merge; no production sandbox or deployment.",
         "safe_to_merge": false,
         "safe_to_deploy": false
       }

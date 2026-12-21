@@ -1973,7 +1973,7 @@
       },
       "weekly_timetable_view_task": {
         "owner": "ChatGPT",
-        "status": "ISOLATED_WEEKLY_VIEW_IMPLEMENTED_UNIT_PASS_BROWSER_CI_RUNNING",
+        "status": "ISOLATED_WEEKLY_VIEW_CHROMIUM_TOUCH_PRINT_CI_PASS_NOT_DEPLOYED",
         "source": "Mohammed reported missing timetable and pinch on staging and explicitly requested immediate implementation.",
         "branch": "integration/timetable-week-view-20261221",
         "base_sha": "ee61b18e39fb6a5869d31014766afcff6c28bfcd",
@@ -1996,10 +1996,13 @@
           "previous_postgres": "Earlier task CI result preserved, not repeated.",
           "local_browser": "Attempt blocked before browser launch by missing Chromium binary; no local browser acceptance claimed.",
           "ci_run": 50881446428,
-          "ci_state": "running",
-          "ci_url": "https://github.com/saarati-app/school-records/actions/runs/50881446428"
+          "ci_state": "success",
+          "ci_url": "https://github.com/saarati-app/school-records/actions/runs/50881446428",
+          "ci_job": 157053812147,
+          "ci_marker": "TIMETABLE_WEEK_BROWSER_PINCH_PRINT_PASS",
+          "ci_tests": "3/3 Node 22 focused unit tests and one Chromium touch-emulation browser flow with synthetic mock HTTP: draft four classes, teacher assignment display, two-touch zoom changes grid but not viewport, reset, one/four A4 PDF page counts and size, approved weekly view, scope change clears view; browser test job completed with success. Not WebKit/physical device or live host acceptance."
         },
-        "next": "Review actual browser workflow outcome; fix failures only in isolated candidate. Physical iPhone/iPad, actual private timetable import and account binding, and all release gates remain pending. No provider contact.",
+        "next": "Review isolated PR #9 and previous #8; confirm physical Safari/iPhone/iPad behavior and private actual timetable/account binding after release gates. No shared merge or deployment authorized. No provider contact.",
         "safe_to_merge": false,
         "safe_to_deploy": false,
         "shared_lease_unchanged": true

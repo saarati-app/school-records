@@ -149,7 +149,7 @@ if(typeof module!=='undefined'&&module.exports){module.exports={...module.export
   const td=node('td'),sel=node('select');sel.dataset.field='teacher';option(sel,'','غير مسند — اختر المعلم');
   for(const t of teachers)option(sel,t.id,(teacherNames.get(t.id)||t.id)+(t.role==='manager'?' (مدير)':''));
   if(p.teacher&&!teachers.some(x=>x.id===p.teacher))option(sel,p.teacher,p.teacher+' (غير نشط)');
-  sel.value=p.teacher||'';sel.onchange=()=>{if(loadedDraft){importAssignments.set(assignmentKey(scope(),n+1),sel.value);weekly.clear()}};td.append(sel);tr.append(td);$('rows').append(tr);
+  sel.value=p.teacher||(!loadedDraft&&teachers.some(t=>t.id===manager&&t.role==='manager')?manager:'');sel.onchange=()=>{if(loadedDraft){importAssignments.set(assignmentKey(scope(),n+1),sel.value);weekly.clear()}};td.append(sel);tr.append(td);$('rows').append(tr);
  }
  async function load(){
   weekly.clear();

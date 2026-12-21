@@ -1,0 +1,147 @@
+name: School records isolated PR validation
+on:
+  push:
+    branches:
+      - integration/dot-core-ci-20261220
+  pull_request:
+    branches: [main, hani-v5-6-development]
+permissions:
+  contents: read
+concurrency:
+  group: school-records-pr-validation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  unit:
+    name: Synthetic unit and policy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          set -euo pipefail
+          node -e 'for (const file of ["WORK_STATUS.json", "PROGRESS.json", "RELEASE_CHECKPOINT.json"]) JSON.parse(require("fs").readFileSync("docs/project/"+file,"utf8"))'
+          for file in server-development/{student-store,student-attendance,student-day-preparation,sequential-store,sequential-policy,notification-inbox,project-owner-dashboard,project-owner-engine-counters,project-task-evidence}.cjs hani-archive.js hani-sequential-ui.js; do node --check "$file"; done
+          node --test tests/hani-student-attendance.test.cjs tests/hani-task-evidence.test.cjs tests/hani-project-owner-dashboard.test.cjs tests/hani-archive-scope.test.cjs tests/hani-service-worker.test.cjs tests/hani-server-policy.test.cjs tests/hani-central-link.test.cjs
+          for script in server-development/ci-backup-restore.sh server-development/ci-verify-restored-sequences.sh; do bash -n "$script"; done
+  integration:
+    name: Synthetic integration (${{ matrix.group }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [attendance, counters, notification, paper, sync, native, permission-account, permission-browser, owner-browser]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U hani_test -d hani_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      GROUP: ${{ matrix.group }}
+      HANI_TEST_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_test
+      HANI_NOTICE_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_notice_ci
+      HANI_NATIVE_TEST_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_test
+      HANI_PDF_PYTHON: /usr/bin/python3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install synthetic test dependencies
+        run: |
+          set -euo pipefail
+          case "$GROUP" in
+            native|owner-browser) npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2; npx playwright install --with-deps webkit ;;
+            sync|permission-account|permission-browser) npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.51.1; npx playwright install --with-deps webkit ;;
+            *) npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund ;;
+          esac
+      - name: Install PDF test renderer for paper signature
+        if: matrix.group == 'paper'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends weasyprint fonts-noto-core
+      - name: Execute exact candidate tests against isolated synthetic database
+        run: |
+          set -euo pipefail
+          init() { for schema in "$@"; do psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"; done; }
+          case "$GROUP" in
+            attendance) init schema sessions student-schema; node --test tests/hani-student-attendance.test.cjs tests/hani-dot-attendance-link.pg.cjs ;;
+            counters) init schema sessions student-schema; psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f server-development/migrations/project-owner-grant.sql; node --test tests/hani-dot-owner-engine-counters.pg.cjs ;;
+            notification) psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE hani_notice_ci'; HANI_TEST_DB="$HANI_NOTICE_DB" init schema sessions student-schema; node --test tests/hani-notification-central-link.pg.cjs ;;
+            paper) init schema sessions student-schema; psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f drafts/staff-reconciliation/hodoor-schema.sql; psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f drafts/staff-reconciliation/staff-evidence-schema.sql; node --test tests/hani-dot-paper-central.pg.cjs ;;
+            sync) init schema sessions legacy-stage student-schema; node --test tests/hani-v5-central-revision.pg.test.cjs ;;
+            native) node --test tests/hani-native-v5-hosted-browser.cjs ;;
+            permission-account) init schema sessions student-schema; node --test tests/hani-owner-account-integration.test.cjs ;;
+            permission-browser) init schema sessions student-schema; psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f server-development/migrations/project-owner-grant.sql; node --test tests/hani-permissions-release-browser.cjs ;;
+            owner-browser) node --test tests/hani-project-owner-browser.cjs ;;
+            *) exit 1 ;;
+          esac
+  restore:
+    name: Synthetic PostgreSQL restore and audit sequence
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_test
+        options: >-
+          --health-cmd "pg_isready -U hani_test -d hani_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore seeded audit IDs and reject sequence drift
+        env:
+          HANI_CI_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_ACTIONS" == true && "$HANI_CI_PG_CONTAINER" =~ ^[a-f0-9]{64}$ ]]
+          pg() { docker exec -i "$HANI_CI_PG_CONTAINER" "$@"; }
+          pg psql -X -v ON_ERROR_STOP=1 -U hani_test -d hani_test < server-development/schema.sql
+          pg psql -X -v ON_ERROR_STOP=1 -U hani_test -d hani_test <<'SQL'
+          INSERT INTO hani_sign_records (id,school,version,state)
+          VALUES ('test','synthetic',1,'{"id":"test","school":"synthetic","version":1}');
+          INSERT INTO hani_sign_audit (record,school,actor,action,version)
+          VALUES ('test','synthetic','tester','first',1),('test','synthetic','tester','second',2);
+          SQL
+          pg createdb -U hani_test hani_restore_test
+          pg pg_dump -U hani_test -Fc --no-owner --no-acl hani_test |
+            pg pg_restore -U hani_test --exit-on-error --no-owner --no-acl -d hani_restore_test
+          verify() { bash server-development/ci-verify-restored-sequences.sh hani_test hani_restore_test; }
+          verify
+          pg psql -X -v ON_ERROR_STOP=1 -U hani_test -d hani_restore_test -c "SELECT setval(pg_get_serial_sequence('hani_sign_audit','id'),2,false)" >/dev/null
+          if verify; then echo 'restore check ignored drift' >&2; exit 1; fi
+          pg psql -X -v ON_ERROR_STOP=1 -U hani_test -d hani_restore_test -c "SELECT setval(pg_get_serial_sequence('hani_sign_audit','id'),2,true)" >/dev/null
+          verify
+          pg psql -X -qAt -v ON_ERROR_STOP=1 -U hani_test -d hani_restore_test -c "INSERT INTO hani_sign_audit(record,school,actor,action,version) VALUES ('test','synthetic','tester','after-restore',3) RETURNING id" | grep -qx 3
+  gate:
+    name: school-records-pr-gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    needs: [unit, integration, restore]
+    if: ${{ always() }}
+    steps:
+      - name: Fail closed unless every required group actually succeeded
+        env:
+          UNIT: ${{ needs.unit.result }}
+          INTEGRATION: ${{ needs.integration.result }}
+          RESTORE: ${{ needs.restore.result }}
+        run: |
+          set -euo pipefail
+          printf 'unit=%s integration=%s restore=%s\n' "$UNIT" "$INTEGRATION" "$RESTORE"
+          [[ "$UNIT" == success && "$INTEGRATION" == success && "$RESTORE" == success ]]

@@ -36,6 +36,7 @@ for table in "${tables[@]}"; do
 done
 [[ "$verified" -eq "${#tables[@]}" && "$verified" -ge 18 ]]
 echo "Verified all public tables: $verified"
+bash "$GITHUB_WORKSPACE/server-development/ci-verify-restored-sequences.sh" hani_test hani_restore_test
 pg psql -X -v ON_ERROR_STOP=1 -U hani_test -d hani_restore_test -Atc "SELECT count(*) FROM hani_sign_pdf_archive WHERE encode(sha256(pdf),'hex') <> byte_digest" | grep -qx 0
 pg psql -X -v ON_ERROR_STOP=1 -U hani_test -d hani_restore_test -Atc "SELECT count(*) > 0 FROM hani_sign_pdf_archive" | grep -qx t
 # Validate application-level access and archived PDF bytes in the restored database.

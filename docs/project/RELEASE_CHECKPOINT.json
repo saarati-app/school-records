@@ -237,7 +237,7 @@
     "scope": "16 directly accessible V5 meeting templates; selected attendees, no assumed decisions; manual explicit account selection into central sequential request; approved Arabic PDF with signatures (not exact identity template); direct V5 links to existing central daily workflows, account and portals; synthetic checks only; school records not accepted"
   },
   "pending_timetable_only_release": {
-    "state": "ISOLATED_PENDING_RELEASE_GATE",
+    "state": "REGRESSION_FIX_PENDING_EXACT_CI",
     "base_installed_sha": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
     "tested_ui_candidate": "cab06679760dc3798de1efdc6b7456835503f487",
     "scope": "Two timetable UI files only; no server, schema or staff-ledger changes. No actual school data, no deployment yet.",
@@ -246,6 +246,11 @@
       "real_pg_compatibility": 50883585391
     },
     "required_before_deployment": "Exact head full signature and rootless staging rehearsal success; verified current live revision/HTTPS and applicable backup, rollback and release authorization. Keep independent restore open unless verified.",
-    "safe_to_deploy": false
+    "safe_to_deploy": false,
+    "manual_entry_regression": {
+      "observed_run": 50885682527,
+      "reason": "Old manual timetable entry expected default manager. Preserve visible manager fallback for manual rows only, imported rows still require explicit assignment.",
+      "previous_exact_sha": "28bbbd7ede948620d94f0f6d7888a3278f5cc2a9"
+    }
   }
 }

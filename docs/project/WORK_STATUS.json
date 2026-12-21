@@ -2005,7 +2005,20 @@
         "next": "Review isolated PR #9 and previous #8; confirm physical Safari/iPhone/iPad behavior and private actual timetable/account binding after release gates. No shared merge or deployment authorized. No provider contact.",
         "safe_to_merge": false,
         "safe_to_deploy": false,
-        "shared_lease_unchanged": true
+        "shared_lease_unchanged": true,
+        "owner_release_request": {
+          "source": "Mohammed explicitly requested publication to the existing School Records website after successful synthetic weekly timetable validation.",
+          "status": "OWNER_REQUEST_RECORDED_RELEASE_READINESS_BLOCKED",
+          "release_scope": "Existing site, weekly timetable view and underlying import task only; no implied real data import, permission change, purchase or bypass of earlier safety requirements.",
+          "open_gates": [
+            "Independent full recovery on distinct target not tested",
+            "Independent private workbook/attachment backup and independently recoverable key not verified",
+            "Independent Jojo identity/least privilege unverified",
+            "Shared lease generation 0 blocked; no-overlap handover and exact release review not complete",
+            "Physical iPhone/iPad acceptance and real school account binding pending"
+          ],
+          "next": "Obtain evidence against the existing safety gates without contacting provider; prepare exact reviewed candidate and release checklist. Do not mark deployed or change shared branch or real school data until gates are satisfied."
+        }
       }
     }
   }

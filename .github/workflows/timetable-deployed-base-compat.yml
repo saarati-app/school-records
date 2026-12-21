@@ -1,0 +1,35 @@
+name: Timetable-only candidate deployed base compatibility
+on:
+  push:
+    branches: [integration/timetable-only-deployed-base-20261221]
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_timetable_ci
+          POSTGRES_PASSWORD: synthetic_fixture_only
+          POSTGRES_DB: hani_timetable_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U hani_timetable_ci -d hani_timetable_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_TIMETABLE_TEST_DB: postgresql://hani_timetable_ci:synthetic_fixture_only@127.0.0.1:5432/hani_timetable_ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund
+      - run: |
+          set -euo pipefail
+          for schema in schema sessions student-schema; do psql "$HANI_TIMETABLE_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"; done
+          node --test tests/hani-timetable-deployed-base-compat.pg.cjs

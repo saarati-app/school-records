@@ -1551,6 +1551,38 @@
         "safe_to_merge": false,
         "safe_to_deploy": false
       }
+    },
+    "backup_rehearsal_20261221": {
+      "provider_offsite_backup": "SECOND_COMPLETED_VENDOR_BACKUP_VISIBLE",
+      "vendor_slots_used": 2,
+      "vendor_slots_total": 7,
+      "local_isolated_postgresql16_synthetic_restore": "PASS",
+      "local_synthetic_encryption_roundtrip": "PASS",
+      "external_cloud_synthetic_upload_download_restore": "PASS",
+      "staging_logical_encrypted_backup": "CREATED_AND_ARCHIVE_INTEGRITY_VERIFIED_ON_SOURCE_HOST_ONLY",
+      "full_staging_logical_restore_from_that_archive": "NOT_TESTED",
+      "full_host_restore_on_alternate_host": "NOT_TESTED",
+      "independent_private_workbook_and_actual_attachment_backup": "NOT_VERIFIED",
+      "independent_key_custody": "NOT_VERIFIED",
+      "production_data_transfer": "NONE",
+      "provider_clone_quote": "PENDING",
+      "public_repository_note": "No private data, backup files, key material or storage paths are included here."
+    },
+    "timetable_preparation_20261221": {
+      "source": "Latest privately retained timetable preparation derived from supplied source images; do not commit actual school timetable to public repository.",
+      "structure_validation": "PASS",
+      "grades_count": 4,
+      "days_count": 5,
+      "lesson_slots_per_day_max": 7,
+      "scheduled_lessons": 128,
+      "assembly_and_break_excluded": true,
+      "simultaneous_core_subject_slots": 9,
+      "simultaneous_mathematics_slots": 4,
+      "actual_teacher_account_binding": "UNVERIFIED_DO_NOT_INFER_FROM_SUBJECT_OR_SOURCE_IMAGES",
+      "production_import": "NOT_DONE",
+      "existing_isolated_editor_branch": "hani-v6-timetable-scope-preview",
+      "release_gate": "BLOCKED",
+      "next": "Resolve actual account and class scope mapping; validate overlaps, preserve existing attendance history, import privately via authorized manager flow only after readiness gates."
     }
   }
 }

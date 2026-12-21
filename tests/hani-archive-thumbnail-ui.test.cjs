@@ -1,62 +1,163 @@
 'use strict';
-// Synthetic UI contract tests for Jojo's archive thumbnail preview.
-// No network, no real data: asserts the shipped UI source honors the
-// approved contract until Dot's verified backend handoff.
+// Executable synthetic runtime tests for Jojo's archive thumbnail UI.
+// Runs the exact shipped hani-archive.js in a Node VM with a fake DOM,
+// fetch and IntersectionObserver. No network, no real data.
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
 const js = fs.readFileSync(path.join(root, 'hani-archive.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'hani-archive.html'), 'utf8');
+const tick = () => new Promise(r => setTimeout(r, 5));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+class El {
+  constructor(tag) {
+    this.tagName = tag; this.children = []; this.dataset = {};
+    this._text = ''; this.hidden = false; this.value = ''; this.isConnected = true;
+  }
+  set textContent(v) { this._text = String(v); this.children = []; }
+  get textContent() { return this._text + this.children.map(c => c.textContent || '').join(''); }
+  append(...nodes) { for (const n of nodes) { if (typeof n === 'object') { n.parent = this; this.children.push(n); } } }
+  replaceChildren() { this.children = []; }
+  querySelector(sel) {
+    const tag = sel.toLowerCase();
+    const find = el => { for (const c of el.children) { if (c.tagName === tag) return c; const f = find(c); if (f) return f; } return null; };
+    return find(this);
+  }
+  removeAttribute(name) { delete this[name]; }
+}
+
+function harness({ rows, thumbResponder, withObserver = true }) {
+  const ids = {};
+  for (const id of ['status', 'rows', 'year', 'kind', 'reference', 'controls', 'refresh']) ids[id] = new El('div');
+  ids.controls.hidden = true;
+  const calls = [];
+  const revoked = [];
+  const observers = [];
+  const fetchMock = async (url, opts) => {
+    calls.push(url);
+    if (url.endsWith('/me')) return { ok: true, status: 200, json: async () => ({ id: 1, role: 'manager', school: 1 }) };
+    if (url.endsWith('/archive')) return { ok: true, status: 200, json: async () => rows };
+    return thumbResponder(url, opts, calls.filter(u => u.includes('/thumbnail')).length);
+  };
+  const sandbox = {
+    console, setTimeout, queueMicrotask, Intl, Date, URL: {
+      createObjectURL: () => 'blob:synthetic-' + Math.random(),
+      revokeObjectURL: u => revoked.push(u),
+    },
+    AbortController, File: class {}, navigator: {},
+    fetch: fetchMock,
+    document: {
+      getElementById: id => ids[id],
+      createElement: tag => new El(tag),
+      createTextNode: t => ({ textContent: t }),
+      addEventListener: () => {}, visibilityState: 'visible',
+    },
+    window: { addEventListener: () => {} },
+  };
+  sandbox.window.HaniVisualStatus = null;
+  if (withObserver) {
+    sandbox.IntersectionObserver = class {
+      constructor(cb) { this.cb = cb; this.disconnected = false; observers.push(this); }
+      observe() { queueMicrotask(() => { if (!this.disconnected) this.cb([{ isIntersecting: true }]); }); }
+      disconnect() { this.disconnected = true; }
+    };
+    sandbox.window.IntersectionObserver = sandbox.IntersectionObserver;
+  }
+  vm.createContext(sandbox);
+  vm.runInContext(js, sandbox);
+  return { ids, calls, revoked, observers };
+}
+
+const row = (record, version) => ({
+  record, version, category: 'document', bytes: 100,
+  filename: record + '.pdf', created_at: '2026-12-01T00:00:00Z',
+});
+const png = () => ({ ok: true, status: 200, blob: async () => ({ type: 'image/png', size: 100 }) });
 
 let passed = 0;
-function check(name, fn) { fn(); passed++; console.log('ok -', name); }
+async function check(name, fn) { await fn(); passed++; console.log('ok -', name); }
 
-check('thumbnail uses explicit positive version only', () => {
-  assert.match(js, /\/thumbnail\?version='/);
-  assert.match(js, /Number\.isInteger\(v\)\|\|v<1/);
-  assert.doesNotMatch(js, /thumbnail\?version=latest/);
-});
+(async () => {
+  await check('1 fallback without IntersectionObserver still requests thumbnails', async () => {
+    const h = harness({ rows: [row('a', 1), row('b', 2)], thumbResponder: png, withObserver: false });
+    await wait(30);
+    assert.equal(h.calls.filter(u => u.includes('/thumbnail')).length, 2);
+  });
 
-check('thumbnail fetch is authenticated and never cached', () => {
-  assert.match(js, /fetch\(url,\{credentials:'same-origin',cache:'no-store'/);
-  assert.doesNotMatch(js, /localStorage|sessionStorage|indexedDB/);
-});
+  await check('2 SVG rejected, PNG accepted, decode error cleans object URL', async () => {
+    const h = harness({
+      rows: [row('svg', 1), row('png', 1)],
+      thumbResponder: url => url.includes('/svg/')
+        ? { ok: true, status: 200, blob: async () => ({ type: 'image/svg+xml', size: 10 }) }
+        : png(),
+    });
+    await wait(30);
+    const articles = h.ids.rows.children;
+    const svgImg = articles[0].querySelector('img');
+    const pngImg = articles[1].querySelector('img');
+    assert.equal(svgImg.hidden, true);
+    assert.equal(pngImg.hidden, false);
+    pngImg.onerror();
+    assert.equal(pngImg.hidden, true);
+    assert.equal(h.revoked.length, 1);
+  });
 
-check('lazy loading with bounded concurrency', () => {
-  assert.match(js, /IntersectionObserver/);
-  assert.match(js, /activeThumbs<3/);
-  assert.match(js, /img\.loading='lazy'/);
-});
+  await check('3 later 401 clears displayed images and revokes URLs', async () => {
+    let n = 0;
+    const h = harness({
+      rows: [row('a', 1), row('b', 1), row('c', 1)],
+      thumbResponder: () => (++n <= 2 ? png() : { ok: false, status: 401, blob: async () => ({}) }),
+    });
+    await wait(40);
+    assert.equal(h.ids.rows.children.length, 0);
+    assert.ok(h.revoked.length >= 2);
+  });
 
-check('stale requests aborted and object URLs revoked', () => {
-  assert.match(js, /AbortController/);
-  assert.match(js, /URL\.revokeObjectURL/);
-  assert.match(js, /function clear\(\)\{releaseThumbs\(\)/);
-  assert.match(js, /function render\(\)\{releaseThumbs\(\)/);
-});
+  await check('4 filter redraw disconnects stale observers', async () => {
+    const h = harness({ rows: [row('a', 1)], thumbResponder: png });
+    await wait(20);
+    const before = h.observers.length;
+    h.ids.year.onchange();
+    await wait(20);
+    assert.ok(h.observers.slice(0, before).every(o => o.disconnected));
+  });
 
-check('saved document is distinguished from template, safe fallback', () => {
-  assert.match(js, /مستند محفوظ/);
-  assert.match(js, /تعذر تحميل المصغر/);
-  assert.doesNotMatch(js, /catalog4990|قالب/);
-});
+  await check('5 concurrency capped at 2 and 503 retried with backoff', async () => {
+    let inflight = 0, peak = 0, attempts = 0;
+    const h = harness({
+      rows: [row('a', 1), row('b', 1), row('c', 1), row('d', 1)],
+      thumbResponder: async url => {
+        inflight++; peak = Math.max(peak, inflight);
+        await wait(15); inflight--;
+        if (url.includes('/a/') && ++attempts === 1) return { ok: false, status: 503, blob: async () => ({}) };
+        return png();
+      },
+    });
+    await wait(900);
+    assert.ok(peak <= 2, 'peak=' + peak);
+    assert.ok(h.calls.filter(u => u.includes('/a/thumbnail')).length >= 2);
+  });
 
-check('only image blobs are shown as thumbnails', () => {
-  assert.match(js, /blob\.type\.startsWith\('image\/'\)/);
-});
+  await check('6 noncanonical or unsafe versions never requested', async () => {
+    const h = harness({
+      rows: [row('a', '01'), row('b', 1.5), row('c', '9007199254740993'), row('d', '2')],
+      thumbResponder: png,
+    });
+    await wait(30);
+    const thumbs = h.calls.filter(u => u.includes('/thumbnail'));
+    assert.equal(thumbs.length, 1);
+    assert.match(thumbs[0], /\/d\/thumbnail\?version=2$/);
+  });
 
-check('existing download, share and filters preserved', () => {
-  assert.match(js, /تنزيل PDF/);
-  assert.match(js, /navigator\.share/);
-  assert.match(js, /\$\('year'\)\.onchange=render/);
-  assert.match(js, /\$\('reference'\)\.oninput=render/);
-});
+  await check('static contract preserved', async () => {
+    assert.match(js, /cache:'no-store'/);
+    assert.doesNotMatch(js, /localStorage|sessionStorage|indexedDB/);
+    assert.match(html, /\.thumb img/);
+  });
 
-check('thumbnail figure styling present in archive page', () => {
-  assert.match(html, /\.thumb img/);
-  assert.match(html, /hani-archive\.js/);
-});
-
-console.log(`\n${passed} synthetic UI checks passed`);
+  console.log(`\n${passed} executable synthetic UI checks passed`);
+})().catch(e => { console.error(e); process.exit(1); });

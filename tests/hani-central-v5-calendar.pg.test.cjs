@@ -18,7 +18,7 @@ test('central ledger uses V5 Hijri picker and shares its saved day across indepe
    await context.addCookies([{name:'hani_session',value:await auth.issue(id),url,httpOnly:true,sameSite:'Strict'}]);
    const page=await context.newPage();await page.clock.setFixedTime(new Date('2026-12-19T09:00:00Z'));
    page.on('request',r=>{if(r.method()==='POST'&&new URL(r.url()).pathname==='/api/signing/staff-ledger')posts++});
-   await page.goto(url+'/hani-staff-ledger.html');
+   await page.goto(url+'/hani-staff-ledger.html?portal=1&view=ledger');
    await page.getByRole('button',{name:'عرض السجل التراكمي'}).waitFor();
    return page;
   }
@@ -29,13 +29,13 @@ test('central ledger uses V5 Hijri picker and shares its saved day across indepe
   assert.equal(await phone.getByRole('button',{name:'إضافة واقعة'}).count(),0);
   const chosen='2026-12-20',initial='2026-12-19';
   async function choose(page,start,end=chosen){
-   await page.getByRole('button',{name:start?'اختيار بداية الفترة هجريًا':'اختيار نهاية الفترة هجريًا'}).click();
+   await page.locator('[data-ledger-calendar="'+(start?'from':'to')+'"]').click();
    const dialog=page.getByRole('dialog');
    await dialog.locator('button[data-date="'+end+'"]').click();
    await dialog.waitFor({state:'hidden'});
   }
   await tablet.bringToFront();
-  await tablet.getByRole('button',{name:'اختيار بداية الفترة هجريًا'}).click();
+  await tablet.locator('[data-ledger-calendar="from"]').click();
   const dialog=tablet.getByRole('dialog');
   const initialMonth=await dialog.locator('#ledgerCalendarMonth').innerText();
   await dialog.getByRole('button',{name:'التالي',exact:true}).click();

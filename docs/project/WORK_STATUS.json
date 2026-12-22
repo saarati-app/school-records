@@ -10,7 +10,7 @@
   "external_acceptance_run": 50990500269,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "OWNER STOP: Remaining modified V5 tasks and release suspended; only restoration of original V5 raw preview permitted. Do not deploy pending modified candidate(s), do not restart automatic development. No deletion of records or accounts.",
-  "next": "Wait for clean original V5 route candidate 6d06ae8af1b0bdcd2071241732bf723d8f3df276 exact CI and existing-host staging rehearsal, then verified deployment only with no concurrent release. Restore user workflow one record at a time on explicit owner instruction after clean original acceptance. No other development.",
+  "next": "Only deploy caebafbd48df2a7d586c7aae6ffb45481cec8656 after mandatory exact normal CI/rehearsal. Do not deploy previous candidates or resume development. User will test individual records on the clean V5 and specify changes.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3294,7 +3294,7 @@
     ]
   },
   "owner_reset_20261222": {
-    "status": "OWNER_STOP_AND_ORIGINAL_V5_RESTORE",
+    "status": "ORIGINAL_V5_CURRENT_DEVELOPMENT_HEAD_AWAITING_REQUIRED_DEPLOYMENT",
     "time": "2026-12-22T07:57:30Z",
     "last_recorded_deployed_sha": "52b398452811686857528dea6ef83b2d64bac047",
     "original_main": "d8d753e5c9a615ebdd1df3edfd8f903d2343b305",
@@ -3306,9 +3306,14 @@
       "workflow44.js"
     ],
     "dot_automations_paused": true,
-    "clean_candidate": "6d06ae8af1b0bdcd2071241732bf723d8f3df276",
-    "candidate_branch": "task/dot-v5-original-mrfqy-20261222",
+    "clean_candidate": "caebafbd48df2a7d586c7aae6ffb45481cec8656",
+    "candidate_branch": "hani-v5-6-development",
     "candidate_path": "/api/signing/v5-original/index.html",
-    "scope": "Original asset tree identical to original main. Existing authentication retained, legacy external cloud config and SW not served; local-only clean review to avoid data loss/transfer. Prior server database and release preserved. Not deployed yet."
+    "scope": "Original asset tree identical to original main. Existing authentication retained, legacy external cloud config and SW not served; local-only clean review to avoid data loss/transfer. Prior server database and release preserved. Not deployed yet.",
+    "previous_isolated_candidate": "6d06ae8af1b0bdcd2071241732bf723d8f3df276",
+    "previous_rehearsal": 51006256175,
+    "previous_full": 51006256141,
+    "rejected_deploy": 51007372134,
+    "reason": "Host requires exact current development head. New owner reset commit replaces modified hosted workspace with exact V5 original on both previous and new URLs; gateway redirects to raw V5. No account or database deletion; previous code preserved in Git history. Only owner requests one record at a time; user performs acceptance testing. No further automatic development."
   }
 }

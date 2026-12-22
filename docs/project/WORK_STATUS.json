@@ -10,7 +10,7 @@
   "external_acceptance_run": 50887798436,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "No active deployment lease; verified synthetic timetable-only site update",
-  "next": "Continue V5 records and daily workflows in restored work split; review exact PR #12 and normal integration/release checks; independent recovery risks tracked separately. Physical device and actual account binding remain unverified.",
+  "next": "Exact post-merge aggregate CI and rootless rehearsal for be042a6bef36f791ae280c8f44b5ab844ebc1772; then standard checked V5 release. Continue daily school records, portal and teacher linkage under restored owner role split.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -2149,12 +2149,12 @@
       "complete_timetable_native_entry_20261222": {
         "owner": "ChatGPT",
         "source": "Owner reported broken static class preview and empty legacy teacher PDF on actual iPhone Safari and requested complete timetable inside existing V5 website.",
-        "status": "ISOLATED_CHROMIUM_WEBKIT_REAL_PG_PASS_RELEASE_PENDING",
+        "status": "MERGED_DEVELOPMENT_STANDARD_RELEASE_CHECKS_RUNNING_NOT_DEPLOYED",
         "branch": "integration/timetable-complete-ui-20261222",
         "base_sha": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8",
         "remote_head": "82ea2ccae870a416e173391ea33c3c5395f674cd",
         "pr": 12,
-        "pr_draft": true,
+        "pr_draft": false,
         "scope": [
           "hani-timetable.html",
           "hani-timetable.js",
@@ -2174,7 +2174,7 @@
           "scope": "Actual Chromium mobile-emulated browser with mocked synthetic HTTP: safe HTML parsing, no upload on preview, unified and individual views/subject color, explicit synthetic teacher binding, approved-day request/readback, A4 PDF header and dimensions, stale old-route replacement block. Not full native V5 live browser, real database, visual PDF acceptance, physical iPhone or production deployment."
         },
         "live_browser": "Cloud browser refused TLS certificate common-name mismatch; no bypass. Owner screenshots are evidence of legacy defect, not acceptance of fix.",
-        "next": "Exact full and rootless rehearsal at reviewed integration head plus controlled release/rollback; scoped synthetic UI release authorization required under outstanding independent full restore/backup/key gates. Actual school timetable cannot be approved without verified teacher bindings and real-data controls. Existing day-at-a-time approval preserved; no atomic full-school import claim.",
+        "next": "Wait for exact post-merge CI and standard rootless rehearsal, then ordinary controlled existing-site release if passing; no independent-host recovery prerequisite. No actual private timetable import without correct teacher bindings and authenticated school workflow.",
         "safe_to_merge": false,
         "safe_to_deploy": false,
         "previous_candidate_head": "d524df40fa174767d8f1e523e9a7bb975e6e9bd3",
@@ -2205,7 +2205,98 @@
             "scope": "Actual disposable PostgreSQL 16 schedule revision, account assignment, protected school scope and deployed asset allowlist using changed candidate parser."
           }
         },
-        "shared_branch_still": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8"
+        "shared_branch_still": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8",
+        "integration_20261222": {
+          "owner": "ChatGPT",
+          "pr": 12,
+          "merged": true,
+          "head": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
+          "candidate": "82ea2ccae870a416e173391ea33c3c5395f674cd",
+          "base": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8",
+          "verified_files": [
+            ".github/workflows/timetable-complete-ui-candidate.yml",
+            "hani-timetable.html",
+            "hani-timetable.js",
+            "server-development/legacy-session-preview.js",
+            "tests/timetable-complete-ui.browser.cjs"
+          ],
+          "scope": "Development integration only; no live release, real data, permissions or schema change. Owner removed extra administrative gate; normal release checks remain.",
+          "workflow_runs": [
+            {
+              "id": 50955723170,
+              "name": "V5 meeting sequential candidate",
+              "status": "in_progress",
+              "conclusion": null
+            },
+            {
+              "id": 50955723016,
+              "name": "Hani V5 two-device central snapshot boundary",
+              "status": "in_progress",
+              "conclusion": null
+            },
+            {
+              "id": 50955722952,
+              "name": "Hani timetable scope and connection safety",
+              "status": "in_progress",
+              "conclusion": null
+            },
+            {
+              "id": 50955723436,
+              "name": "Hani expanded status browser check",
+              "status": "in_progress",
+              "conclusion": null
+            },
+            {
+              "id": 50955723022,
+              "name": "Hani V5 expandable real-evidence counters",
+              "status": "in_progress",
+              "conclusion": null
+            },
+            {
+              "id": 50955722983,
+              "name": "Hani device push and global transaction sequence",
+              "status": "in_progress",
+              "conclusion": null
+            },
+            {
+              "id": 50955723256,
+              "name": "Hani native V5 hosted synthetic preview",
+              "status": "in_progress",
+              "conclusion": null
+            },
+            {
+              "id": 50955723061,
+              "name": "Mrfqy rootless staging rehearsal",
+              "status": "in_progress",
+              "conclusion": null
+            },
+            {
+              "id": 50955723204,
+              "name": "Hani unified owner workspace and private recovery candidate",
+              "status": "in_progress",
+              "conclusion": null
+            },
+            {
+              "id": 50955723082,
+              "name": "Hani isolated account recovery browser and database",
+              "status": "in_progress",
+              "conclusion": null
+            },
+            {
+              "id": 50955723114,
+              "name": "Hani project owner dashboard integrated check",
+              "status": "in_progress",
+              "conclusion": null
+            },
+            {
+              "id": 50955723056,
+              "name": "Hani isolated signature checks",
+              "status": "in_progress",
+              "conclusion": null
+            }
+          ],
+          "safe_to_deploy": false
+        }
       }
     },
     "prior_administrative_phase": "PILOT_PASSED_SHARED_CODE_BLOCKED",
@@ -2220,7 +2311,7 @@
       "school_data": "Only through authorized private authenticated school workflow, correct verified account mapping and existing role controls; never GitHub, synthetic fixtures, public links, unverified destinations, or secrets in logs. Do not bypass login, TLS, access control, backup mechanism or branch protection.",
       "provider": "No contact, purchase, server relocation or restore required as prerequisite.",
       "baseline": "Keep original V5 and current verified site; do not roll back or rebuild merely to remove administrative gate.",
-      "current_candidate": "PR #12, 82ea2ccae870a416e173391ea33c3c5395f674cd, verified isolated Chromium/WebKit and disposable PostgreSQL; normal review/integration and exact release checks remain, not published yet."
+      "current_candidate": "PR #12 integrated into hani-v5-6-development at be042a6bef36f791ae280c8f44b5ab844ebc1772; exact five-file diff verified; standard post-merge CI and rootless rehearsal running; not deployed."
     }
   }
 }

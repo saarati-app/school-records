@@ -2,10 +2,11 @@
 // Transform only the authenticated hosted V5 copy; preserve checked-in historical HTML byte-for-byte.
 function identityLetterPages(d,p,logo){
  return (async()=>{
-  const m=p.letterIdentity,images=[],width=595,height=842;let c,x,y;
-  if(m.assignment)d.letterSigningPositions=[];
-  function signingPosition(slot,left,top,w,h){if(!m.assignment)return;d.letterSigningPositions.push({slot,page:images.length+1,x:left/width,y:top/height,w:w/width,h:h/height});}
-  const ink='#173e39',green='#168574',light='#e4f0ec',border='#a8c8bf',isDraft=!!m.draft||(m.assignment&&!(m.centralSource&&d.letterUnsignedSource));
+  const m=p.letterIdentity,images=[],width=595,height=842,table=!m.assignment&&m.tableV1?.version===1?m.tableV1:null;let c,x,y;
+  const tableSignatures=!!table?.rows.some(row=>row.some(cell=>cell.signer));
+  if(m.assignment||table)d.letterSigningPositions=[];
+  function signingPosition(slot,left,top,w,h){if(!m.assignment&&!table)return;d.letterSigningPositions.push({slot,page:images.length+1,x:left/width,y:top/height,w:w/width,h:h/height});}
+  const ink='#173e39',green='#168574',light='#e4f0ec',border='#a8c8bf',isDraft=!!m.draft||((m.assignment||tableSignatures)&&!(m.centralSource&&d.letterUnsignedSource));
   const numeric=v=>String(v??'').replace(/([٠-٩]{2})-([٠-٩]{2})-([٠-٩]{4})/g,'\u2066$3/$2/$1\u2069');
   function t(value,right,top,size=12,bold=false,align='right'){
    x.direction='rtl';x.textAlign=align;x.font=(bold?'bold ':'')+size+'px Arial';x.fillStyle=ink;
@@ -35,6 +36,25 @@ function identityLetterPages(d,p,logo){
    const rows=wrap(value,520,size);
    for(const v of rows){ensure(22);t(v,560,y,size,bold);if(dotted)line(35,y+6,560,y+6,true);y+=22;}y+=gap;
   }
+  function renderLetterTable(){
+   if(!table)return;
+   const rows=table.rows,cols=rows[0]?.length;
+   if(!Number.isInteger(cols)||cols<1||cols>6||rows.length>20||rows.some(row=>row.length!==cols))throw Error('أبعاد جدول الخطاب غير صالحة');
+   const cw=535/cols,cellSize=10,lineHeight=15;
+   for(let ri=0;ri<rows.length;ri++){
+    const cells=rows[ri],wrapped=cells.map(cell=>wrap(cell.text||'',cw-12,cellSize)),heights=wrapped.map((lines,i)=>Math.max(1,lines.length)*lineHeight+14+(cells[i].signer?45:0)),rh=Math.max(36,...heights);
+    if(rh>600)throw Error('قسّم النص الطويل على أكثر من صف قبل إصدار الخطاب');
+    ensure(rh+4);
+    for(let ci=0;ci<cols;ci++){
+     const cell=cells[ci],left=565-(ci+1)*cw,right=left+cw;
+     box(left,y,cw,rh,ri===0);
+     wrapped[ci].forEach((value,k)=>t(value,right-6,y+15+k*lineHeight,cellSize,ri===0));
+     if(cell.signer){const sy=y+wrapped[ci].length*lineHeight+7; t('التوقيع',right-6,sy+8,8);line(left+6,sy+12,right-6,sy+12,true);signingPosition('cell-'+(ri+1)+'-'+(ci+1),left+6,sy+14,cw-12,28);}
+    }
+    y+=rh;
+   }
+   y+=15;
+  }
   async function mark(src,a,b,w,h){if(typeof src!=='string'||!/^data:image\/(?:png|jpeg|webp);base64,/.test(src))return;let im=new Image();im.src=src;try{await im.decode();drawMark496(x,im,a,b,w,h);}catch{}}
   async function signatureBlock(){
    ensure(m.assignment?245:105);const top=y;
@@ -63,7 +83,8 @@ function identityLetterPages(d,p,logo){
    paragraph('آمل مباشرة الأعمال الإدارية والإشراف على انتظام الدراسة ومتابعة المهام خلال مدة التكليف، وفق الصلاحيات المحددة، وإبلاغ مدير المدرسة بما يستجد من أمور تستلزم المتابعة.');
    paragraph('شاكرين لكم تعاونكم، ومتمنين لكم التوفيق.');
   }else{
-   if(m.body)paragraph(m.body,{gap:8});else{for(let i=0;i<8;i++){ensure(30);line(35,y+8,560,y+8,true);y+=30;}}
+   if(m.body)paragraph(m.body,{gap:8});else if(!table){for(let i=0;i<8;i++){ensure(30);line(35,y+8,560,y+8,true);y+=30;}}
+   renderLetterTable();
    paragraph('وتقبلوا خالص التحية والتقدير.');
   }
   await signatureBlock();end();return images;
@@ -71,12 +92,12 @@ function identityLetterPages(d,p,logo){
 }
 function apply(source){
  function swap(before,after){if(source.split(before).length!==2)throw Error('Hosted V5 letter integration anchor changed');source=source.replace(before,()=>after);}
- swap("function showDoc(kind,d){draft=doc(kind,d);go('preview')}","function showDoc(kind,d){if(kind==='letters'&&d.centralLetterNumberRequired&&!d.transactionNumber){void(async()=>{try{await window.HaniConfirmCentralLetter?.(d.id);if(!d.transactionNumber)throw Error('الخطاب محفوظ كمسودة. يلزم تأكيد الرقم المركزي قبل إصدار PDF.');showDoc(kind,d)}catch(e){alert(e.message)}})();return}draft=doc(kind,d);go('preview')}");
+ swap("function showDoc(kind,d){draft=doc(kind,d);go('preview')}","function showDoc(kind,d){if(kind==='letters'&&d.centralLetterNumberRequired&&(!d.transactionNumber||d.tableV1&&!d.centralLetterHash)){void(async()=>{try{await window.HaniConfirmCentralLetter?.(d.id);if(!d.transactionNumber||d.tableV1&&!d.centralLetterHash)throw Error('الخطاب محفوظ كمسودة. يلزم تأكيد الرقم المركزي قبل إصدار PDF.');showDoc(kind,d)}catch(e){alert(e.message)}})();return}draft=doc(kind,d);go('preview')}");
  swap("+' - '+hij(d.date),'رقم '+ar(d.number),`data-act=\"openDoc\" data-kind=\"letters\"","+' - '+hij(d.date),d.centralLetterNumberRequired&&!d.transactionNumber?'مسودة بانتظار الرقم المركزي':'رقم '+ar(d.transactionNumber||d.number),`data-act=\"openDoc\" data-kind=\"letters\"");
  swap("${field('الرقم','number',d.number,'number')}${field('التاريخ','date',d.date,'date')}","<p>الرقم: يُخصص مركزيًا عند الحفظ</p>${`<p>تاريخ الإصدار: ${hij(d.date)} هـ</p>`}");
  swap("let n=+v.number;if(!Number.isInteger(n)||n<1||db.letters.some(x=>x.number===n)||db.events.some(x=>x.number===n))throw Error('الرقم مستخدم أو غير صالح');if(draft.assignment&&v.from>v.to)throw Error('راجع فترة التكليف');let d={...draft,...v,number:n};db.serial=Math.max(db.serial,n+1);db.letters.push(d);if(!(await save()))return;back();showDoc('letters',d);if(d.assignment&&window.batch4952)await window.batch4952('letters',d);return;",
- "if(draft.assignment&&v.from>v.to)throw Error('راجع فترة التكليف');if(db.letters.some(x=>x.id===draft.id))throw Error('هذه المسودة محفوظة بالفعل');let d={...draft,...v,number:null,centralLetterNumberRequired:true};delete d.transactionNumber;db.letters.push(d);if(!(await save())){db.letters=db.letters.filter(x=>x.id!==d.id);return}back();if(window.HaniConfirmCentralLetter)try{await window.HaniConfirmCentralLetter(d.id)}catch(e){alert(e.message);return}showDoc('letters',d);if(d.assignment&&d.transactionNumber&&d.letterIdentityVersion!==1&&window.batch4952)await window.batch4952('letters',d);return;");
- swap("if(kind==='letters'){title=d.assignment?","if(kind==='letters'){if(d.centralLetterNumberRequired&&!d.transactionNumber)throw Error('لا يصدر خطاب دون الرقم المركزي');title=d.assignment?");
+ "if(draft.assignment&&v.from>v.to)throw Error('راجع فترة التكليف');let previous=db.letters.find(x=>x.id===draft.id);if(previous&&(!previous.tableV1||previous.centralLetterHash))throw Error('هذه المسودة محفوظة بالفعل');let d={...draft,...v,number:null,centralLetterNumberRequired:true};delete d.transactionNumber;delete d.centralLetterHash;if(previous)db.letters[db.letters.indexOf(previous)]=d;else db.letters.push(d);if(!(await save())){db.letters=db.letters.filter(x=>x.id!==d.id);if(previous)db.letters.push(previous);return}back();if(window.HaniConfirmCentralLetter)try{await window.HaniConfirmCentralLetter(d.id)}catch(e){alert(e.message);return}showDoc('letters',d);if(d.assignment&&d.transactionNumber&&d.letterIdentityVersion!==1&&window.batch4952)await window.batch4952('letters',d);return;");
+ swap("if(kind==='letters'){title=d.assignment?","if(kind==='letters'){if(d.centralLetterNumberRequired&&(!d.transactionNumber||d.tableV1&&!d.centralLetterHash))throw Error('لا يصدر خطاب دون الرقم المركزي');title=d.assignment?");
  swap("+' - '+d.date+' - '+d.number+'.pdf';return {title,path,pages:[{lines,signature:d.signature}]}}","+' - '+d.date+' - '+(d.transactionNumber||d.number)+'.pdf';return {title,path,pages:[{lines,signature:d.signature}]}}");
  swap("if(kind==='letters')p.header4955=['الرقم: '+ar(d.number),'التاريخ: '+hij(d.date)","if(kind==='letters')p.header4955=['الرقم: '+ar(d.transactionNumber||d.number),'التاريخ: '+hij(d.date)");
 
@@ -87,7 +108,7 @@ swap("field('من','from',d.from,'date')","field('من تاريخ','from',d.from
 swap("field('إلى','to',d.to,'date')","field('إلى تاريخ','to',d.to,'date')");
 swap("p('من: مدير '+db.school);p('إلى: '+d.recipient);p('السلام عليكم ورحمة الله وبركاته، وبعد:');if(d.assignment){p('نظرًا لـ '+d.reason+' '+(d.details||'')+'، خلال الفترة من '+fmt(d.from)+' إلى '+fmt(d.to)+'، فقد تم تكليف المعلم '+name(d.teacher)+' بالقيام بمهام مدير المدرسة إضافة إلى عمله.');p('إقرار المعلم بالاستلام: '+name(d.teacher));p('رقم الهوية: '+ar(db.staff.find(x=>x.id===d.teacher)?.civilId||''));p('توقيع المعلم: ..........................')}else (d.body||'').split('\\n').forEach(p);",
 "p('من: '+(d.letterIdentityVersion===1?'مدير مدرسة الحني الابتدائية':'مدير '+db.school));p('إلى: '+d.recipient);if(d.letterIdentityVersion===1&&!d.assignment)p('الموضوع: '+(d.title||''));p('السلام عليكم ورحمة الله وبركاته، وبعد:');if(d.assignment){if(d.letterIdentityVersion===1){p('نظرًا لـ '+d.reason+(d.details?'، '+d.details:'')+'، وحاجة العمل إلى استمرار انتظام سير العمل المدرسي، فقد تقرر تكليفكم بالقيام بأعمال مدير المدرسة، إضافةً إلى عملكم، خلال الفترة الموضحة أدناه.');p('المعلم المكلف: '+name(d.teacher));p('من تاريخ '+hij(d.from)+' هـ إلى تاريخ '+hij(d.to)+' هـ');p('آمل مباشرة الأعمال الإدارية والإشراف على انتظام الدراسة ومتابعة المهام خلال مدة التكليف، وفق الصلاحيات المحددة، وإبلاغ مدير المدرسة بما يستجد من أمور تستلزم المتابعة.');p('شاكرين لكم تعاونكم، ومتمنين لكم التوفيق.');p('إقرار المعلم المكلف بالاطلاع والاستلام');p('أقرّ بالاطلاع على التكليف واستلامه، والالتزام بتنفيذ المهام خلال المدة المحددة.')}else{p('نظرًا لـ '+d.reason+' '+(d.details||'')+'، خلال الفترة من '+fmt(d.from)+' إلى '+fmt(d.to)+'، فقد تم تكليف المعلم '+name(d.teacher)+' بالقيام بمهام مدير المدرسة إضافة إلى عمله.');p('إقرار المعلم بالاستلام: '+name(d.teacher));p('رقم الهوية: '+ar(db.staff.find(x=>x.id===d.teacher)?.civilId||''));p('توقيع المعلم: ..........................')}}else{(d.body||'').split('\\n').forEach(p);if(d.letterIdentityVersion===1)p('وتقبلوا خالص التحية والتقدير.')}");
-swap("return {title,path,pages:[{lines,signature:d.signature}]}}","return {title,path,...(d.letterIdentityVersion===1?{letterIdentityVersion:1,id:String(d.id),teacherSourceId:d.assignment?String(d.teacher||\'\'):\'\'}:{}),pages:[{lines,signature:d.signature,...(d.letterIdentityVersion===1?{letterIdentity:{assignment:!!d.assignment,recipient:d.recipient||'',topic:d.title||'',body:d.body||'',teacher:d.assignment?name(d.teacher):'',reason:d.reason||'',details:d.details||'',from:d.from?hij(d.from)+' هـ':'',to:d.to?hij(d.to)+' هـ':'',director:db.director||'',draft:!d.transactionNumber,ackDate:d.signatures4951?.['0']?.date?hij(String(d.signatures4951['0'].date).slice(0,10))+' هـ':''}}:{})}]}}");
+swap("return {title,path,pages:[{lines,signature:d.signature}]}}","return {title,path,...(d.letterIdentityVersion===1?{letterIdentityVersion:1,id:String(d.id),teacherSourceId:d.assignment?String(d.teacher||\'\'):\'\'}:{}),pages:[{lines,signature:d.signature,...(d.letterIdentityVersion===1?{letterIdentity:{assignment:!!d.assignment,recipient:d.recipient||'',topic:d.title||'',body:d.body||'',...(d.tableV1?{tableV1:d.tableV1}:{}),teacher:d.assignment?name(d.teacher):'',reason:d.reason||'',details:d.details||'',from:d.from?hij(d.from)+' هـ':'',to:d.to?hij(d.to)+' هـ':'',director:db.director||'',draft:!d.transactionNumber,ackDate:d.signatures4951?.['0']?.date?hij(String(d.signatures4951['0'].date).slice(0,10))+' هـ':''}}:{})}]}}");
 swap("for(let p of d.pages){if(p.official14)","for(let p of d.pages){if(p.letterIdentity){images.push(...await identityLetterPages(d,p,logo));continue;}if(p.official14)");
 swap("async function pdf(d){",identityLetterPages.toString()+"\nasync function pdf(d){");
 swap("d.querySelector('#edit35').onclick=()=>d.close();","if(out.pages[0]?.letterIdentity){let logo=new Image();logo.src='moe-logo4955.png';void logo.decode().then(()=>identityLetterPages(out,out.pages[0],logo)).then(images=>{if(!d.isConnected||!d.open)return;a.replaceChildren();for(const b of images){let im=new Image();im.alt='معاينة الخطاب';im.src='data:image/jpeg;base64,'+b;im.style.cssText='width:100%;height:auto;display:block';a.append(im)}d.querySelector('.marks35').replaceChildren()}).catch(()=>{})}d.querySelector('#edit35').onclick=()=>d.close();");

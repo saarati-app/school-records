@@ -4048,22 +4048,33 @@
     "status": "DEPLOYED actual host HANI_PILOT_RELEASE_VISIBLE_OK and exact authenticated raw rootless HANI_RAW_V5_VISIBLE_DEPLOYED_RELEASE_OK; physical user display pending"
   },
   "v5_approved_admin_forms_20261222": {
-    "status": "IMPLEMENTING_ON_ISOLATED_BRANCHES",
+    "status": "COMBINED_CANDIDATE_CI_PENDING",
     "base": "1120e8252febd9edcc55d0b52b15b235164d6b36",
     "integration_branch": "task/v5-approved-admin-models-20261222",
     "navigation_checkpoint": "ef13666836e7953f3a235841fab2d0f4a3afec46",
     "owner": "Dot",
-    "scope": "Owner approved revised three model preview; V5 hosted raw direct Hodoor entry, official high-quality teacher attendance/letter/acting principal assignment, From fixed and To free, preserve numbering, permissions, signatures and previous archive bytes.",
+    "scope": "Three approved Ministry models. Existing raw V5 source preserved; new letters canonical numbering, from fixed and To free, acting-principal assignment signed with central manager/teacher account binding / same transaction reference and exact archived source PDF. Paper attendance uses existing synthetic gate and three real vector slots; notes only, no new attachment uploader or actual stamp mechanism. Candidate tests pending. No new school data.",
     "preview": "معاينة_النماذج_بعد_التعديل.pdf",
     "school_data_mutated": false,
     "safe_to_deploy": false,
     "physical_acceptance": false,
-    "updated_at_utc": "2026-12-22T19:06:31.830Z",
+    "updated_at_utc": "2026-12-22T19:14:33.908Z",
     "navigation_ci": {
       "run": 51144136291,
       "job": 157947296868,
       "result": "success",
       "scope": "native iPad WebKit entry route; separate paper lifecycle checks still pending"
-    }
+    },
+    "candidate": "262a3fb3507cbcd43fae990a48cf509db715066d",
+    "paper_branch": "dot-paper-identity-20261222",
+    "paper_head": "b38d4843fe818c27080d77c8646ed4c98b4ea0c0",
+    "paper_ci": {
+      "run": 51145666238,
+      "job": 157952592161,
+      "conclusion": "success",
+      "marker": "HANI_PAPER_ATTENDANCE_THREE_SIGNATURES_ARCHIVE_OK"
+    },
+    "letter_branch": "dot-v5-letter-identity-20261222",
+    "letter_head": "d55134a3a1971624cfc45bb7a95394e9eac47829"
   }
 }

@@ -32,6 +32,13 @@ test('manager removes exact unbound duplicate, protects binding, edits central s
  await b.waitForFunction(()=>typeof db!=='undefined'&&db.staff.length===1,undefined,{timeout:25000});
  assert.deepEqual((await stage.read(owner)).payload.staff.map(x=>x.id),['keep']);
  assert.equal((await stage.read(owner)).payload.rawRemovalAudit2026[0].removedId,'duplicate');
+ // The reported iPad circumstance: an independently created same-name row
+ // never reached the server. Removing it uses its own immutable ID only.
+ await b.evaluate(async()=>{db.staff.push({id:'ipad-local-duplicate',name:'معلم محفوظ',roles:['معلم']});await save();draw();});
+ await b.locator('button[data-hani-destination="settings"]').click();await b.locator('#app [data-go="staff"]').click();
+ b.on('dialog',async d=>d.type()==='confirm'?d.accept():d.dismiss());await b.locator('[data-raw-delete-staff2026="ipad-local-duplicate"]').click();
+ await b.waitForFunction(()=>db.staff.length===1&&!db.staff.some(x=>x.id==='ipad-local-duplicate'));
+ assert.deepEqual((await stage.read(owner)).payload.staff.map(x=>x.id),['keep']);
  await a.goto(origin+'/hani-attendance-ui.html?portal=1&daily=1&date=2026-12-20');
  await a.locator('#attendance').waitFor({state:'visible'});await a.locator('#central-student-roster summary').click();
  await a.locator('#new-student-name').fill('طالب تجريبي');await a.locator('#register-student').click();await a.locator('#status').filter({hasText:'تم حفظ الطالب'}).waitFor();

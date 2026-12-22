@@ -9,8 +9,8 @@
   "deployment_run": 51078788390,
   "external_acceptance_run": 51079635396,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "80b94f1 live public verified. New shared candidate 7d246b8 includes tested maintenance/queue/supervisor + raw-central snapshot reconciliation and global navigation/timetable revisions from user's actual iPad feedback. No deployment yet; protect Windows local data.",
-  "next": "Check exact 7d246b8 full/rootless/PG staff and attendance, raw V5 Windows/iPad sync real Chromium+WebKit, timetable browser/PG, offline and supervisor focused where run. Rootless ba0156a succeeded actual maintenance+replay; full old supervisor browser expected one, and message reply click race fixed; no runtime regression. Deploy exact only when all relevant gates pass. Verify public HTTPS after deployment. User asked preserve Windows data; do not clear or reset.",
+  "active_scope": "80b94f1 live, current HEAD dea872d runtime same as 7d246b8; test fixture correction after functional raw sync passed. Full/rootless/related gates pending, no deployment yet.",
+  "next": "Exact dea872d full/rootless and raw sync, earlier 7d246b8 timetable/role focused valid if same runtime and passed. Check any new failures. Do not publish until verified maintenance and backup/replay proof + raw sync. User's Windows work must remain intact.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3664,6 +3664,12 @@
     "local": "13/13 model/maintenance/archive/offline static; nav VM 7/7; regression isolated real PG HTTP and VM race passed; local browser binary unavailable, real CI pending. Raw HTML unchanged.",
     "patch": "dot-ux-prepared/combined-raw-sync-ux.patch",
     "sha256": "30b182ace66cb9f0c680f96586cc25e9cce6c39ba399e78f6c172c0969b92b0b",
-    "status": "PUSHED SHARED, NOT DEPLOYED; user actual acceptance not confirmed"
+    "status": "PUSHED SHARED, NOT DEPLOYED; user actual acceptance not confirmed",
+    "latest_candidate": "dea872dbf4c62da4348a06d51b5d61b47e30908b",
+    "raw_sync_first_run": {
+      "run": 51083805985,
+      "job": 157735547643,
+      "result": "All raw Windows/iPad real PG data merge, distinct teacher IDs, actual server roundtrip, protected active draft, server reference preservation passed before final assertion. Fixture used Authorization bearer for original owner-protected HTML; it correctly returned 401 rather than expected cookie-authenticated other-school 403. Corrected fixture to verify both cookie 403 and bearer 401; runtime identical. Fresh exact gates pending."
+    }
   }
 }

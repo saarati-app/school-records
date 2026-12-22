@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Staff combined flow and atomic timetable swap merged after actual disposable PostgreSQL/WebKit tests; exact release held by failed Hodoor old-route regression and rehearsal owner-dashboard assertion. Previously verified host 98041e472aeddcc5d5e5ca518fce8ca6435ebced remains unchanged.",
+  "status": "Staff workflow and timetable swap merged; corrected cumulative review regression passed actual PG/WebKit and merged PR #29. Exact release 24bf657ec466c140a05da236ad0afb59c1574892 pending full/Hodoor/rehearsal; previous host release remains unchanged.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
   "staging_deployed_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
@@ -10,7 +10,7 @@
   "external_acceptance_run": 50966463219,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "No active shared release lease; latest existing-host release exact public readback verified. Preserve scope split; staff core issue #14 pending Dot.",
-  "next": "Await focused reviewed-calendar run 50985434680 on full synthetic schema, merge PR #29 only if passing. Dot issue #30 independently diagnoses actual owner HTTPS rehearsal failure. Then exact ordinary deployment checks; no production change yet.",
+  "next": "Check exact 24bf657ec466c140a05da236ad0afb59c1574892 full, Hodoor and rehearsal; Dot issue #30 if rehearsal failure reproduces; deploy routinely only after checks then externally verify. Continue independent owner-requested simple profiles and daily attendance without modifying Dot core.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3019,6 +3019,12 @@
     "previous_deployed_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
     "focused_first_result": "failure: focused runner omitted sessions.sql; no product conclusion",
     "focused_corrected_run": 50985434680,
-    "focused_corrected_head": "70bce610e2f1067044762d384a9f2f73f6a7c86e"
+    "focused_corrected_head": "70bce610e2f1067044762d384a9f2f73f6a7c86e",
+    "focused_corrected_result": "PASS",
+    "focused_job": 157403215696,
+    "focused_marker": "HANI_REVIEWED_CALENDAR_CANONICAL_LEDGER_AND_WAITING_OK",
+    "merged_sha": "24bf657ec466c140a05da236ad0afb59c1574892",
+    "focused_passed": 1,
+    "focused_failed": 0
   }
 }

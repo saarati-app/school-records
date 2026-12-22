@@ -3,14 +3,14 @@
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "Exact 4ca9cf7 STAGE_READY on Mrfqy; approved modern staff records preserved, teacher settings live draft and colors tested PG/HTTP/WebKit; owner real school import and device acceptance pending.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "19a14f7c084cd9a07dd1819af03e613c1e35bf11",
-  "staging_deployed_sha": "19a14f7c084cd9a07dd1819af03e613c1e35bf11",
-  "infra_ref": "d0ca578e66be487a947b6068ad03badd97db9bde",
-  "deployment_run": 51054630673,
+  "verified_code_base": "b72cd49764ff0f0272d057efb143c90bc1b39178",
+  "staging_deployed_sha": "b72cd49764ff0f0272d057efb143c90bc1b39178",
+  "infra_ref": "af0438d33b68435acc64578b5c97d5273af2c5ce",
+  "deployment_run": 51076659401,
   "external_acceptance_run": null,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Navigation b72cd49 full/focused/recovery passed; rootless retry after dashboard-only assertion failure; live 19a14f7. Offline and full document previews each pushed isolated, no deployment overlap.",
-  "next": "Check rootless exact 51073373665 attempt 2 and stage b72cd49 only when passed; check isolated full document 80b94f15 and offline fd0317dd automated tests. Merge only after navigation stage and no conflicts. Supervisor opt-out still open.",
+  "active_scope": "b72cd49 published at Mrfqy; exact host-ready proof. Offline and full document preview candidates isolated; supervisor role-scope patch local.",
+  "next": "Offline focused 51075024096; meeting full preview isolated 80b94f1 successfully tested; combine safely and publish next exact CI gates. Supervisor candidate with school official default/exclusions and private boundaries, actual PG and browser pending.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,15 +55,19 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "4ca9cf7e39d3c65f9a4d000c5ff3e27bca22375c",
+  "previous_staging_deployed_sha": "19a14f7c084cd9a07dd1819af03e613c1e35bf11",
   "verified_release": {
-    "sha": "19a14f7c084cd9a07dd1819af03e613c1e35bf11",
-    "scope": "Daily only PDF seven periods; manager own periods; teacher lessons incl waiting; manager-directed guardian notice and return; durable missing submission alerts; student performance history; additive migration 2 tables rehearsed before deployment; no real student data committed. Unified manager authenticated center and notification bell. Physical acceptance pending.",
-    "full": 51052669823,
-    "rehearsal": 51052669977,
-    "focused": 51052669850,
-    "deployment": 51054630673,
-    "external": null
+    "sha": "b72cd49764ff0f0272d057efb143c90bc1b39178",
+    "scope": "expanded full timetable, modal lock, back one step; recovery and current source assets preserved",
+    "full": 51073373485,
+    "rehearsal": 51073373665,
+    "focused": 51073373614,
+    "deployment": 51076659401,
+    "external": null,
+    "rehearsal_attempt": 2,
+    "account_recovery": 51073373469,
+    "verified_at_utc": "2026-12-22T14:04:44Z",
+    "physical_device_acceptance": false
   },
   "private_workbook_version": 14,
   "owner_dashboard_checkpoint": {
@@ -258,12 +262,12 @@
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   },
   "previous_verified_release": {
-    "sha": "4ca9cf7e39d3c65f9a4d000c5ff3e27bca22375c",
-    "scope": "Raw V5 teacher settings directly open exact bound central teacher timetable editor, secure minimal teacher account registration and provisioning, per grade/subject assignment saved centrally; deterministic teacher colors and own draft updates with clear distinction from approved canonical attendance/waiting. No guessed accounts or real school records committed.",
-    "full": 51038795004,
-    "rehearsal": 51038794952,
-    "focused": 51038794872,
-    "deployment": 51039837414,
+    "sha": "19a14f7c084cd9a07dd1819af03e613c1e35bf11",
+    "scope": "Daily only PDF seven periods; manager own periods; teacher lessons incl waiting; manager-directed guardian notice and return; durable missing submission alerts; student performance history; additive migration 2 tables rehearsed before deployment; no real student data committed. Unified manager authenticated center and notification bell. Physical acceptance pending.",
+    "full": 51052669823,
+    "rehearsal": 51052669977,
+    "focused": 51052669850,
+    "deployment": 51054630673,
     "external": null
   },
   "chatgpt_v5_continuity": {
@@ -3432,7 +3436,7 @@
     }
   },
   "v5_timetable_navigation_followup_20261222": {
-    "status": "candidate_on_shared_branch_validation_pending",
+    "status": "DEPLOYED_STAGE_READY",
     "scope": "Full width interactive teacher timetable default; remove subject legend only; preserve actual cell labels and teacher color key; modal inert + body scroll restore; one-step back, Home separate",
     "verification": "syntax only; browser not available locally; focused browser tests prepared, no deploy",
     "sha": "6f0d04577d78460145c0759ac48fbc387d8b1527",
@@ -3458,7 +3462,20 @@
       "rootless": 51073373665,
       "focused": 51073373614,
       "account_recovery": 51073373469
-    }
+    },
+    "infra_ref": "af0438d33b68435acc64578b5c97d5273af2c5ce",
+    "deployment_run": 51076659401,
+    "deployment_job": 157710747352,
+    "rehearsal_attempt": 2,
+    "host_ready_sha": "b72cd49764ff0f0272d057efb143c90bc1b39178",
+    "host_markers": [
+      "HANI_STAGE_RELEASE_CI_VERIFIED",
+      "HANI_STAGE_BACKUP_RESTORE_VERIFIED",
+      "HANI_STAGE_DATABASE_RESTART_PERSISTENCE_OK",
+      "HANI_STAGE_UPDATE_OK",
+      "HANI_STAGE_READY b72cd49764ff0f0272d057efb143c90bc1b39178"
+    ],
+    "user_acceptance": false
   },
   "v5_meeting_pdf_supervisor_followup_20261222": {
     "request": "16:41 Riyadh: confirm all 16 meetings exact approved identity and grouping/attachments; recipients receive full PDF document not text, complete signatures and return; supervisor sees completed and incomplete records school-wide except manager exclusions.",
@@ -3568,7 +3585,15 @@
       "status": "PUSHED ISOLATED, NOT DEPLOYED",
       "local": "6/6 actual identity PDFs incl drafted and all 16 approved templates; 3/3 actual meeting/accountability; no skipped. Authenticated draft PDF uses exact version, auto-opens teacher pane, approved archive exact, no false approval/ink; route denial tests in CI.",
       "run": 51074936231,
-      "remaining": "Other typed records and source PDFs before sign, supervisor default/exclusions and unexecuted catalogue; physical device not accepted."
+      "remaining": "Other typed records and source PDFs before sign, supervisor default/exclusions and unexecuted catalogue; physical device not accepted.",
+      "run_status": "SUCCESS job 157704796595 V5_MEETING_COMMITTEE_TWO_TEACHER_RETURN_IDENTITY_ARCHIVE_PASS, two synthetic meeting/committee types, draft PDF before signature, next teacher version, cross-school denial, archive exact"
+    },
+    "supervisor_local_candidate": {
+      "base": "b72cd49764ff0f0272d057efb143c90bc1b39178",
+      "patch": "dot-supervisor-prepared/official-scope.patch",
+      "sha256": "7c8fe932eb791cd5cd41633a85e9f81a44836a7c13c96bac6b528d7c6208113f",
+      "scope": "Official central records default school-scoped read; explicit prior grants preserved; per record hidden all or single-account exclusion; private family/paper/credential data not widened; not sent/uncentralized catalog remains pending.",
+      "local": "archive access 4/4; actual PG and UI test pending; not pushed"
     }
   },
   "v5_cross_device_confirmation_20261222": {

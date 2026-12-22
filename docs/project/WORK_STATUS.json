@@ -9,7 +9,7 @@
   "deployment_run": 50990127263,
   "external_acceptance_run": 50990500269,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "No active shared release lease; latest existing-host release exact public readback verified. Preserve scope split; staff core issue #14 pending Dot.",
+  "active_scope": "No active shared release lease. Staff core #20 integrated in #21 and included in verified current-host release; issue #14 remains open, actual school/device acceptance pending. No account mutation. Preserve ChatGPT/Dot scope split.",
   "next": "Continue independent teacher profile A4 and official private timetable/presentation verification, meeting and Hodoor exact PDF identity and actual portal/device/push acceptance. Never copy actual data into GitHub; no account deletion without owner decision. Monitor Dot scope and verify new release only after affected checks.",
   "pending": [
     "physical device acceptance",
@@ -3197,5 +3197,19 @@
         "scope": "Independent public HTTPS with normal certificate validation, exact byte comparisons for 8 staff/timetable/student/teacher/parent assets, readyz, five anonymous GET denials and unauthorized timetable-swap POST 401. No physical device or actual school data."
       }
     }
+  },
+  "supervisor_qr_checkpoint_20261222": {
+    "base_of_previous_test": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
+    "previous_initial_failure": 50964953431,
+    "previous_corrected_commit": "4ad2f282baa8ffbbd7abeaaeb8f981965b02bb3e",
+    "previous_corrected_run": 50965291485,
+    "previous_corrected_job": 157337338768,
+    "previous_result": "SUCCESS on isolated WebKit/PostgreSQL: generated link opens two supervisor sessions and closure revokes both; no physical camera scan or actual school acceptance.",
+    "candidate_base": "52b398452811686857528dea6ef83b2d64bac047",
+    "candidate_branch": "verification/v5-supervisor-qr-decode-20261222",
+    "candidate_sha": "10e43917aaf09c1f827f96b5bc3b5772b8c29831",
+    "candidate_run": 50996856887,
+    "candidate_status": "IN_PROGRESS; syntax check passed; workflow and test only, no application or deployed changes",
+    "new_assertion": "Decode actual QR canvas pixels using an independent decoder, compare exact private link in synthetic memory, then confirm supervisor-only access and revocation. No code logged, no real data."
   }
 }

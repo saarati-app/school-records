@@ -60,7 +60,7 @@ test('actual raw V5 Windows and iPad same account merge saved teacher registrati
   const paper=b.locator('#v5-paper-attendance-entry');
   await paper.waitFor();assert.equal(await paper.count(),1);
   assert.match(await paper.innerText(),/تعطل حضوري للمعلم/);
-  await Promise.all([b.waitForURL('**/hani-sequential-ui.html?portal=1&v5=1&paper=1'),paper.click()]);
+  await Promise.all([b.waitForURL('**/hani-sequential-ui.html?portal=1&paper=1'),paper.click()]);
   console.log('HANI_RAW_V5_HODOOR_DIRECT_ENTRY_IPAD_PASS');
  }finally{if(win)await win.close();if(ipad)await ipad.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
 });

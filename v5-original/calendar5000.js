@@ -21,7 +21,7 @@
 
  // Approved Hodoor exception record: a direct entry in the same V5 workspace.
  (()=>{'use strict';
-  const id='v5-paper-attendance-entry',url='/hani-sequential-ui.html?portal=1&v5=1&paper=1';
+  const id='v5-paper-attendance-entry',url='/hani-sequential-ui.html?portal=1&paper=1';
   function addPaperEntry(){
    if(!['home','all13'].includes(route))return;
    const app=document.getElementById('app');if(!app||app.querySelector('#'+id))return;

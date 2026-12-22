@@ -10,7 +10,7 @@
   "external_acceptance_run": 50887798436,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "No active deployment lease; verified synthetic timetable-only site update",
-  "next": "Exact post-merge aggregate CI and rootless rehearsal for be042a6bef36f791ae280c8f44b5ab844ebc1772; then standard checked V5 release. Continue daily school records, portal and teacher linkage under restored owner role split.",
+  "next": "Use existing primary server, keep current V5 and database; finish ordinary exact timetable release checks, then prioritize latest meetings, student absence and teacher Hodoor-failure records with verified staff/portal links. Do not create a new server or erase V5.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -990,15 +990,15 @@
   },
   "owner_work_split": {
     "chatgpt": [
-      "Sole execution, review, backup and recovery preparation, core and UI records, integration, tests, controlled upload and release after gates"
+      "Visible school records, uploads through authenticated private portal, teacher and portal mapping, forms, signatures, UI and daily work; prioritize new timetable, meetings, student absence, and teacher Hodoor failure record"
     ],
     "dot": [
-      "Read-only monitoring only; no active implementation or release assignment unless owner later explicitly assigns one"
+      "Core database, server infrastructure, migrations, API, sync and other hidden core programming in nonoverlapping assigned scopes"
     ],
     "jojo": [
-      "Removed from project by owner; historical evidence retained, prior task authorization canceled"
+      "Removed from project; historical evidence retained"
     ],
-    "rule": "Latest owner direction supersedes earlier division of active responsibilities. Shared lease remains blocked until applicable release gates clear; no unsupported identity/access claims."
+    "rule": "Owner restored original V5 division on 2026-12-22. Keep existing main and single existing server; extra administrative global hold removed. Existing technical controls and normal release checks remain."
   },
   "collaboration_setup": {
     "version": 1,
@@ -2311,7 +2311,14 @@
       "school_data": "Only through authorized private authenticated school workflow, correct verified account mapping and existing role controls; never GitHub, synthetic fixtures, public links, unverified destinations, or secrets in logs. Do not bypass login, TLS, access control, backup mechanism or branch protection.",
       "provider": "No contact, purchase, server relocation or restore required as prerequisite.",
       "baseline": "Keep original V5 and current verified site; do not roll back or rebuild merely to remove administrative gate.",
-      "current_candidate": "PR #12 integrated into hani-v5-6-development at be042a6bef36f791ae280c8f44b5ab844ebc1772; exact five-file diff verified; standard post-merge CI and rootless rehearsal running; not deployed."
+      "current_candidate": "PR #12 integrated into hani-v5-6-development at be042a6bef36f791ae280c8f44b5ab844ebc1772; exact five-file diff verified; standard post-merge CI and rootless rehearsal running; not deployed.",
+      "single_existing_server": "Use existing primary Mrfqy server only. No second server, clone, replacement, purchase, migration, or destructive rollback for the administrative gate; retain V5 original design and current database/workflows.",
+      "priority_order": [
+        "New timetable on existing V5 (PR #12 merged to development; exact release checks in progress)",
+        "Latest meetings records and templates with real teacher/portal linkage as authorized",
+        "Student absence by lesson, daily record and teacher links",
+        "Teacher record for Hodoor attendance app failure (تعطل حضوري للمعلم), not replacement workflow"
+      ]
     }
   }
 }

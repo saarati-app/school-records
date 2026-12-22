@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Combined staff absence manager UI and structured Dot core merged after real disposable PostgreSQL/WebKit acceptance; ordinary integrated release checks pending. Last verified deployed release remains 98041e472aeddcc5d5e5ca518fce8ca6435ebced.",
+  "status": "Staff UI+structured core, calendar route test fix, canonical day view and timetable-first UI merged; exact new combined release checks started. Existing host remains verified 98041e472aeddcc5d5e5ca518fce8ca6435ebced pending exact new release.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
   "staging_deployed_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
@@ -10,7 +10,7 @@
   "external_acceptance_run": 50966463219,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "No active shared release lease; latest existing-host release exact public readback verified. Preserve scope split; staff core issue #14 pending Dot.",
-  "next": "Check exact merged staff release 0d40513e72be72bfa691e275cb523ba16b85c8ce full/rehearsal and focused groups; ordinary existing host release only after pass. Continue owner timetable-first original layout acceptance and atomic conflict-reject swap (not yet verified), day-grouped staff ledger, simplified roster, physical portal/push and exact official PDF acceptance without school data in repository.",
+  "next": "Check 727828ad2ce195c0e764efbe56e29518e5ad42b8 exact full/rehearsal and focused workflows. Publish on existing host with usual release gate/backup only after success. Confirm exact external assets/TLS/denial. Timetable atomic swap #23, exact original visual parity, private official roster/import, daily inactive staff history, device/push, exact Hijri official PDF and owner acceptance remain open.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -2795,31 +2795,38 @@
     "exact_merged_runs": [
       {
         "id": 50980900437,
-        "name": "unified owner"
+        "name": "unified owner",
+        "conclusion": "success"
       },
       {
         "id": 50980900533,
-        "name": "owner dashboard"
+        "name": "owner dashboard",
+        "conclusion": "success"
       },
       {
         "id": 50980900530,
-        "name": "central ledger Hijri calendar"
+        "name": "central ledger Hijri calendar",
+        "conclusion": "failure"
       },
       {
         "id": 50980900465,
-        "name": "native V5"
+        "name": "native V5",
+        "conclusion": "success"
       },
       {
         "id": 50980900511,
-        "name": "account recovery"
+        "name": "account recovery",
+        "conclusion": "success"
       },
       {
         "id": 50980900536,
-        "name": "rehearsal"
+        "name": "rehearsal",
+        "conclusion": "success"
       },
       {
         "id": 50980900427,
-        "name": "full signature"
+        "name": "full signature",
+        "conclusion": "success"
       },
       {
         "id": 50980900448,
@@ -2828,13 +2835,27 @@
       },
       {
         "id": 50980900539,
-        "name": "expanded status"
+        "name": "expanded status",
+        "conclusion": "success"
       },
       {
         "id": 50980900454,
-        "name": "central snapshot"
+        "name": "central snapshot",
+        "conclusion": "success"
       }
-    ]
+    ],
+    "calendar_regression": {
+      "pr": 24,
+      "first_run": 50980900530,
+      "job": 157388485034,
+      "reason": "Bare route now intentionally opens daily form; old test awaited hidden cumulative control and used former date label. Explicit cumulative view and stable picker selectors retain every substantive assertion.",
+      "head": "7817c50ef6d99205448e7bc5b42ed5c819adb839",
+      "run": 50981507277,
+      "job_pass": 157390481122,
+      "marker": "HANI_CENTRAL_V5_HIJRI_TWO_ROLE_POSTGRES_OK",
+      "status": "PASS_MERGED",
+      "integrated_sha": "816fa65bce5d3f6a091da87fb87484ddc9d27f6e"
+    }
   },
   "timetable_first_view_20261222": {
     "owner": "ChatGPT",
@@ -2845,9 +2866,42 @@
     "run": 50980823842,
     "job": 157388233294,
     "marker": "TIMETABLE_DEFAULT_UNIFIED_TOOLBAR_PRIVATE_IMPORT_A4_PASS",
-    "status": "ISOLATED_SYNTHETIC_BROWSER_PASS_AWAIT_STAFF_RELEASE_BEFORE_MERGE",
+    "status": "ISOLATED_SYNTHETIC_BROWSER_PASS_MERGED_NOT_DEPLOYED",
     "scope": "Initial current approved central week in unified classes; four direct view buttons, source-inspired layout, collapsed setup, PDF panel; existing import and approval unchanged. Exact native approved source parity, official school data import and physical acceptance not verified.",
     "swap_core_issue": 23,
+    "deployed": false,
+    "integrated_sha": "727828ad2ce195c0e764efbe56e29518e5ad42b8"
+  },
+  "staff_day_view_20261222": {
+    "pr": 25,
+    "head": "d98b7df09a65f77c7bd06059b494088c000e361f",
+    "run": 50981331031,
+    "job": 157389900420,
+    "marker": "V5_STAFF_DAY_CANONICAL_RECORDS_WAITING_NO_DUPLICATE_PASS",
+    "passed": 1,
+    "failed": 0,
+    "integrated_sha": "56375ccf6c89e6e76c416c53e809d9b749137174",
+    "status": "ACTUAL_PG_WEBKIT_PASS_MERGED_NOT_DEPLOYED",
+    "scope": "Manager-only day view with two original record links and deduplicated two waiting rows; only active teachers; no actual attachments submitted, no real school or physical device."
+  },
+  "combined_staff_timetable_release_20261222": {
+    "sha": "727828ad2ce195c0e764efbe56e29518e5ad42b8",
+    "status": "MERGED_EXACT_RELEASE_CI_PENDING",
+    "preceding_deployed_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
+    "full": 50981858723,
+    "rehearsal": 50981858764,
+    "workflow_groups": [
+      50981858741,
+      50981858723,
+      50981858761,
+      50981858724,
+      50981858726,
+      50981858764,
+      50981858660,
+      50981858672,
+      50981858647,
+      50981858675
+    ],
     "deployed": false
   }
 }

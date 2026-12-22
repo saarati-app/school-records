@@ -20,3 +20,11 @@ const style=document.createElement('style');style.textContent='.ops91block{paddi
 let old=draw;draw=function(){old();decorate()};decorate();let queued=false;new MutationObserver(()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;decorateDates(document)})}).observe(document.body,{childList:true,subtree:true});
 window.schoolDate4991={dateDisplay,isoFromHijri};
 })();
+
+// Hosted V5 owner-directed staff records entry only. Central data/signatures
+// remain authoritative; the original standalone V5 continues unchanged.
+(()=>{'use strict';if(!location.pathname.startsWith('/api/signing/v5'))return;const previous=go;go=function(r){
+ const view={attendance:'absence',waiting:'waiting',ledger:'ledger',inquiries:'ledger'}[r];
+ if(view){location.assign('/hani-staff-ledger.html?portal=1&v5=1&view='+view);return}
+ return previous(r);
+};})();

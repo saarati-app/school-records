@@ -60,3 +60,27 @@ test('paper attendance binds the two typed teacher times and three personal sign
  assert.equal(newDraft.history[0].snapshot.paperAttendance.departure,'10:26');
  assert.equal(p.verify(newDraft.history[0].snapshot),true);
 });
+
+test('accountability reply attachments are signer-scoped, hashed into approval and retained in reopened history',()=>{
+ const f={name:'synthetic-proof.pdf',type:'application/pdf',data:Buffer.from('%PDF-1.4\nSynthetic only').toString('base64')};
+ let r=p.create(manager,'staff-attachment','Synthetic only',[{id:'manager',account:'m',role:'manager'},{id:'teacher',account:'t',role:'teacher'}],null,null,{schema:1,teacher:'t',from:'2026-12-22',to:'2026-12-22'});
+ r=p.sign(manager,r,1,'manager',ink);
+ assert.throws(()=>p.sign(other,r,2,'teacher',ink,'remote',1,'reply',undefined,[f]));
+ assert.throws(()=>p.sign(teacher,r,2,'teacher',ink,'remote',1,'reply',undefined,[{...f,type:'text/html'}]));
+ r=p.sign(teacher,r,2,'teacher',ink,'remote',1,'reply',undefined,[f]);
+ assert.equal(r.accountability.attachments[0].data,f.data);assert.match(r.accountability.attachments[0].sha,/^[a-f0-9]{64}$/);
+ r=p.approve(manager,r,3,'decision');assert.equal(p.verify(r),true);
+ const changed=JSON.parse(JSON.stringify(r));changed.accountability.attachments[0].data='changed';assert.equal(p.verify(changed),false);
+ const reopened=p.reopen(manager,r,4,'correction');assert.equal(reopened.accountability.attachments,undefined);assert.equal(reopened.history[0].snapshot.accountability.attachments[0].data,f.data);
+});
+
+test('accountability identity snapshots immutable bound names without changing historical schema',()=>{
+ const create=names=>p.create(manager,'named','Synthetic only',[{id:'manager',account:'m',role:'manager'},{id:'teacher',account:'t',role:'teacher'}],null,null,{schema:1,teacher:'t',from:'2026-12-22',to:'2026-12-22',...names});
+ assert.throws(()=>create({teacherName:'fake\nname'}),{status:400});
+ let r=create({teacherName:'معلم تجريبي',managerName:'مدير تجريبي'});
+ r=p.sign(manager,r,1,'manager',ink);r=p.sign(teacher,r,2,'teacher',ink,'remote',1,'reply');r=p.approve(manager,r,3,'decision');
+ assert.equal(p.verify(r),true);
+ assert.equal(p.verify({...r,accountability:{...r.accountability,teacherName:'اسم مختلف'}}),false);
+ const reopened=p.reopen(manager,r,4,'correction');assert.equal(reopened.accountability.teacherName,'معلم تجريبي');assert.equal(reopened.history[0].snapshot.accountability.managerName,'مدير تجريبي');
+ assert.equal(create({}).accountability.teacherName,undefined);
+});

@@ -55,6 +55,11 @@ function renderAccountability(a,next,own,approved){
   $('#accountability-'+k).value='';
  }
  $('#accountability-reply-area').hidden=!(a&&!approved&&own&&next?.role==='teacher'&&actor?.id===a.teacher);
+ const attachmentArea=$('#accountability-attachment-area'),attachmentList=$('#accountability-attachment-list');
+ attachmentArea.hidden=$('#accountability-reply-area').hidden;$('#accountability-attachments').value='';
+ attachmentList.hidden=!a?.attachments?.length;attachmentList.replaceChildren();
+ for(const f of a?.attachments||[]){const link=document.createElement('button');link.type='button';link.textContent='تنزيل المرفق: '+f.name;link.onclick=()=>{const bytes=Uint8Array.from(atob(f.data),c=>c.charCodeAt(0)),u=URL.createObjectURL(new Blob([bytes],{type:f.type})),a=document.createElement('a');a.href=u;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),10000)};attachmentList.append(link)}
+
  $('#accountability-decision-area').hidden=!(a&&!approved&&!next&&actor?.role==='manager');
 }
 function markAccountabilityStale(){
@@ -122,7 +127,7 @@ function roleHome(){const descriptions={manager:'إدارة المستندات �
 $('#go-inbox').onclick=()=>$('#inbox').scrollIntoView({block:'start'});$('#go-create').onclick=()=>$('#create-area').scrollIntoView({block:'start'});
 function hasDraft(){
  return !!pad?.vector()?.strokes?.length&&!$('#sign-area').hidden||
-  !!accountability(current)&&['reply','decision'].some(k=>!$('#accountability-'+k+'-area').hidden&&$('#accountability-'+k).value.length>0)||
+  !!accountability(current)&&(!$('#accountability-attachment-area').hidden&&$('#accountability-attachments').files?.length||['reply','decision'].some(k=>!$('#accountability-'+k+'-area').hidden&&$('#accountability-'+k).value.length>0))||
   !!paperAttendance(current)&&!$('#paper-time-area').hidden&&!!$('#paper-time').value;
 }
 async function syncOpen(){
@@ -188,7 +193,8 @@ $('#sign').onclick=()=>run(async()=>{
  const needsTime=!!paperAttendance(current)&&isPaperTimeSlot(next),attendanceTime=$('#paper-time').value;
  if(needsTime&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(attendanceTime))return status('حدد وقت '+paperSlotName(next)+' قبل التوقيع','error');
  const ink=pad?.vector();if(!ink?.strokes?.length||ink.legacy)return status('ارسم توقيعاً صالحاً أولاً','error');
- await change('sign',{slot:next.id,ink,method:$('#method').value,size:Number($('#signature-size').value)/100,...(needsReply?{reply}:{}),...(needsTime?{attendanceTime}:{})});
+ let replyAttachments=[];if(needsReply){const files=[...$('#accountability-attachments').files];if(files.length>3||files.reduce((n,f)=>n+f.size,0)>550*1024)return status('المرفقات لا تتجاوز ثلاثة ملفات وإجمالي 550 كيلوبايت','error');for(const f of files){if(!['application/pdf','image/png','image/jpeg'].includes(f.type))return status('اختر PDF أو صورة PNG أو JPEG','error');const bytes=new Uint8Array(await f.arrayBuffer());let data='';for(let i=0;i<bytes.length;i+=16384)data+=String.fromCharCode(...bytes.subarray(i,i+16384));replyAttachments.push({name:f.name,type:f.type,data:btoa(data)})}await verifyAccountabilitySession();}
+ await change('sign',{slot:next.id,ink,method:$('#method').value,size:Number($('#signature-size').value)/100,...(needsReply?{reply,replyAttachments}:{}),...(needsTime?{attendanceTime}:{})});
  status('تم حفظ التوقيع في الخادم','success');
 });
 $('#delegate').onclick=()=>run(async()=>{const account=$('#delegate-account').value.trim(),reason=$('#delegate-reason').value.trim();if(!account||!reason)return status('أدخل حساب المدير وسبب التفويض','error');await change('delegate',{slot:current.slots.find(s=>!s.ink).id,account,reason});status('تم توثيق التفويض','success');});$('#revoke-delegate').onclick=()=>run(async()=>{await change('delegate',{slot:current.slots.find(s=>!s.ink).id,account:null});status('تم إلغاء التفويض','success');});

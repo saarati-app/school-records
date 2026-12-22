@@ -18,10 +18,15 @@ test('daily batch creates per-teacher reply, prevents overlapping absence, cover
  let browser,server;
  try{
   for(const [id,role,scope] of [[m,'manager',school],[t1,'teacher',school],[t2,'teacher',school],[cover,'teacher',school],[foreign,'teacher',school+'-other'],[s1,'student',school],[s2,'student',school]])await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[id,scope,role]);
-  const staff=ledgerOpen(pool), student=studentOpen(pool),record=recordOpen(pool),auth=sessions(pool);
-  const assets={};for(const f of ['hani-sequential-ui.html','hani-sequential-ui.js','ink496.js','hani-visual-status.js']){
+  const fixtureRoster={schema:1,staff:[{id:'source-1',name:'معلم تجريبي أول'}],events:[],director:'مدير تجريبي'};
+  await pool.query('INSERT INTO hani_legacy_stage(school,revision,payload,updated_by) VALUES($1,1,$2,$3)',[school,fixtureRoster,m]);
+  await pool.query('INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,$2,$3,$4)',[school,'source-1',t1,m]);
+  const staff=ledgerOpen(pool,{boundRoster:true}), student=studentOpen(pool),record=recordOpen(pool),auth=sessions(pool);
+  const assets={};for(const f of ['hani-sequential-ui.html','hani-sequential-ui.js','ink496.js','hani-visual-status.js','hani-staff-ledger.html','hani-staff-ledger.js','hani-ledger-calendar.js']){
    assets['/'+f]={type:f.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(project,f))};
   }
+  assets['/hani-staff-cover-identity04.png']={type:'image/png',body:fs.readFileSync(path.join(project,'hani-staff-cover-identity04.png'))};
+  assets['/api/signing/v5-original/moe-logo4955.png']={type:'image/png',body:fs.readFileSync(path.join(project,'moe-logo4955.png'))};
   server=serve(record,auth,assets,{staffLedger:staff,studentStore:student,allowInsecureDevelopment:true});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const url='http://127.0.0.1:'+server.address().port;
@@ -40,12 +45,16 @@ test('daily batch creates per-teacher reply, prevents overlapping absence, cover
   assert.equal(payload.results.length,2);assert.ok(payload.results.every(e=>e.created&&e.draft.structured));
   const [r1,r2]=[t1,t2].map(id=>payload.results.find(e=>e.teacher===id).draft.id);
   for(const [teacher,id] of [[t1,r1],[t2,r2]]){
-   const state=await record.read({id:m},id);assert.deepEqual(state.accountability,{schema:1,teacher,from:fixtureDay,to:fixtureDay});
+   const state=await record.read({id:m},id);assert.deepEqual(state.accountability,{schema:1,teacher,from:fixtureDay,to:fixtureDay,managerName:'مدير تجريبي',...(teacher===t1?{teacherName:'معلم تجريبي أول'}:{})});
    assert.equal((await req(foreign,'records/'+id)).status,404);
    assert.equal((await req(cover,'records/'+id)).status,404);
    assert.equal((await req(teacher===t1?t2:t1,'records/'+id)).status,404);
    const signed=await req(m,'records/'+id+'/sign',{version:state.version,slot:'manager',ink});assert.equal(signed.status,200);
   }
+  // A subsequent roster name edit must not rewrite a signed historic snapshot.
+  fixtureRoster.staff[0].name='اسم لاحق';
+  await pool.query('UPDATE hani_legacy_stage SET revision=2,payload=$2 WHERE school=$1',[school,fixtureRoster]);
+  assert.equal((await record.read({id:m},r1)).accountability.teacherName,'معلم تجريبي أول');
   // Replay cannot reassign a lesson or add a new ledger or accountability row.
   const replay=await (await req(m,'staff-ledger/batch-absence',input)).json();
   assert.ok(replay.results.every(e=>!e.created&&!e.draft.created&&e.draft.structured));assert.deepEqual(replay.waiting,[]);
@@ -71,17 +80,58 @@ test('daily batch creates per-teacher reply, prevents overlapping absence, cover
   await teacher.locator('#accountability-reply').waitFor({state:'visible'});
   assert.equal(await teacher.locator('[data-record="'+r2+'"]').count(),0);
   await teacher.locator('#accountability-reply').fill('Synthetic teacher explanation');
+  const evidence=Buffer.from('%PDF-1.4\nSynthetic fixture only');await teacher.locator('#accountability-attachments').setInputFiles({name:'synthetic-proof.pdf',mimeType:'application/pdf',buffer:evidence});
   const pad=teacher.locator('#pad');await pad.scrollIntoViewIfNeeded();const b=await pad.boundingBox();assert.ok(b);
   await teacher.mouse.move(b.x+b.width*.2,b.y+b.height*.3);await teacher.mouse.down();
   await teacher.mouse.move(b.x+b.width*.6,b.y+b.height*.6,{steps:8});await teacher.mouse.up();
   await teacher.locator('#sign').click();
   await teacher.waitForFunction(()=>document.querySelector('#status')?.textContent==='تم حفظ التوقيع في الخادم');
-  const signed=await record.read({id:m},r1);assert.equal(signed.accountability.reply,'Synthetic teacher explanation');assert.equal(signed.slots[1].signedBy,t1);
+  const signed=await record.read({id:m},r1);assert.equal(signed.accountability.reply,'Synthetic teacher explanation');assert.equal(signed.slots[1].signedBy,t1);assert.equal(signed.accountability.attachments[0].data,evidence.toString('base64'));
   const noDecision=await req(m,'records/'+r1+'/approve',{version:signed.version});assert.equal(noDecision.status,400);
   const approved=await req(m,'records/'+r1+'/approve',{version:signed.version,decision:'Synthetic manager decision'});
   assert.equal(approved.status,200);const final=await approved.json();assert.ok(final.approval);
   assert.equal(final.accountability.decision,'Synthetic manager decision');
-  const pdf=await req(m,'records/'+r1+'/pdf?version='+final.version);assert.equal(pdf.status,200);assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0,5).toString(),'%PDF-');
+  const pdf=await req(m,'records/'+r1+'/pdf?version='+final.version);assert.equal(pdf.status,200);const approvedPdf=Buffer.from(await pdf.arrayBuffer());assert.equal(approvedPdf.subarray(0,5).toString(),'%PDF-');
+  const {PDFDocument}=require('pdf-lib'),doc=await PDFDocument.load(approvedPdf);assert.ok(doc.getPageCount()>=4);
+  const artifactDir=process.env.HANI_STAFF_ARTIFACTS;if(artifactDir){fs.mkdirSync(artifactDir,{recursive:true});fs.writeFileSync(path.join(artifactDir,'synthetic-approved-absence.pdf'),approvedPdf)}
+  const row=rows.find(w=>w.cover===cover)||rows[0],waitingInput={...row,date:fixtureDay,expectedAccount:m};
+  assert.equal((await req(t1,'staff-ledger/waiting-signature',waitingInput)).status,403);
+  const wRes=await req(m,'staff-ledger/waiting-signature',waitingInput);assert.equal(wRes.status,200);
+  const w=await wRes.json();assert.equal(w.created,true);
+  const again=await (await req(m,'staff-ledger/waiting-signature',waitingInput)).json();assert.equal(again.id,w.id);assert.equal(again.created,false);
+  assert.equal((await req(foreign,'records/'+w.id)).status,404);
+  const wPage=await browser.newPage({...devices['iPhone 13']});await wPage.goto(url+'/hani-sequential-ui.html');
+  await wPage.locator('#token').fill(tokens.get(row.cover));await wPage.locator('#record').fill(w.id);await wPage.locator('#open').click();
+  await wPage.locator('#sign-area').waitFor({state:'visible'});
+  if(artifactDir)await wPage.screenshot({path:path.join(artifactDir,'synthetic-waiting-cover.png'),fullPage:true});
+  await wPage.locator('#pad').scrollIntoViewIfNeeded();const wb=await wPage.locator('#pad').boundingBox();await wPage.mouse.move(wb.x+wb.width*.2,wb.y+wb.height*.25);await wPage.mouse.down();await wPage.mouse.move(wb.x+wb.width*.6,wb.y+wb.height*.6,{steps:5});await wPage.mouse.up();await wPage.locator('#sign').click();await wPage.waitForFunction(()=>document.querySelector('#status')?.textContent==='تم حفظ التوقيع في الخادم');
+  const coverSigned=await record.read({id:m},w.id);assert.equal(coverSigned.slots[0].signedBy,row.cover);
+  const second=await req(m,'records/'+w.id+'/sign',{version:coverSigned.version,slot:'manager',ink});assert.equal(second.status,200);
+  const waitingSigned=await second.json();const wApproved=await req(m,'records/'+w.id+'/approve',{version:waitingSigned.version});assert.equal(wApproved.status,200);
+  const wFinal=await wApproved.json();const wPdf=await req(m,'records/'+w.id+'/pdf?version='+wFinal.version);assert.equal(wPdf.status,200);const waitingPdf=Buffer.from(await wPdf.arrayBuffer());assert.ok((await PDFDocument.load(waitingPdf)).getPageCount()>=3);if(artifactDir)fs.writeFileSync(path.join(artifactDir,'synthetic-approved-waiting.pdf'),waitingPdf);
+  if(artifactDir){
+   const mp=await browser.newPage({...devices['iPad Mini']});await mp.context().addCookies([{name:'hani_session',value:tokens.get(m),url,httpOnly:true}]);
+   for(const mode of ['absence','waiting','ledger']){
+    await mp.goto(url+'/hani-staff-ledger.html?portal=1&v5=1&view='+mode+'&date='+fixtureDay);
+    await mp.locator('#panel').waitFor({state:'visible'});
+    if(mode==='waiting')await mp.getByText('حصص الانتظار لهذا اليوم',{exact:true}).waitFor();
+    if(mode==='ledger'){await mp.locator('#teacher').selectOption(t1);await mp.locator('#load').click();await mp.locator('#rows article').first().waitFor();}
+    await mp.evaluate(()=>{const el=document.createElement('div');el.textContent='معاينة اصطناعية فقط — ليست بيانات المدرسة';el.style.cssText='background:#fff3cd;padding:8px;text-align:center;font-weight:bold';document.querySelector('main').prepend(el)});
+    await mp.screenshot({path:path.join(artifactDir,'synthetic-'+mode+'.png'),fullPage:true});
+    if(mode==='ledger'){
+     const image=mp.locator('#ledgerPrintCover img');
+     await mp.waitForFunction(()=>document.querySelector('#ledgerPrintCover img')?.naturalWidth===1755);
+     await mp.evaluate(()=>{window.print=()=>{window.syntheticPrintRequested=true};});
+     await mp.locator('#print').click();
+     assert.equal(await mp.evaluate(()=>window.syntheticPrintRequested===true),true);
+     await mp.emulateMedia({media:'print'});assert.equal(await image.isVisible(),true);
+     assert.equal(await mp.locator('#ledgerPrintRange').isVisible(),true);
+     await mp.screenshot({path:path.join(artifactDir,'synthetic-cumulative-print-preview.png'),fullPage:true});
+     await mp.emulateMedia({media:'screen'});
+    }
+   }
+  }
+  console.log('DOT_RAW_STAFF_IDENTITY_ATTACHMENT_WAITING_SIGNATURE_PASS');
   assert.equal((await req(foreign,'records/'+r1+'/pdf?version='+final.version)).status,404);
   // Historical generic drafts: upgrade only pristine unsigned v1 under lock.
   const old=absence('generic-pristine',t1,'2027-02-14');

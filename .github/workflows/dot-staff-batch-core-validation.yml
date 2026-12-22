@@ -1,7 +1,8 @@
 name: Dot staff batch core isolated validation
 on:
   push:
-    branches: [task/dot-staff-absence-core-20261222]
+    branches: [task/dot-staff-absence-core-20261222, hani-v5-6-development]
+    paths: ['server-development/staff-ledger.cjs','server-development/v5-accountability-identity.cjs','server-development/v5-waiting-identity.cjs','tests/hani-dot-staff-batch-core.pg.test.cjs','.github/workflows/dot-staff-batch-core-validation.yml']
 permissions:
   contents: read
 jobs:
@@ -22,6 +23,7 @@ jobs:
     env:
       HANI_TEST_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_test
       HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_STAFF_ARTIFACTS: /tmp/hani-staff-artifacts
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,7 +35,13 @@ jobs:
       - run: npx playwright install --with-deps webkit
       - run: sudo apt-get update && sudo apt-get install -y weasyprint fonts-noto-core
       - run: |
-          for schema in schema sessions student-schema; do
+          for schema in schema sessions student-schema legacy-stage staff-account-binding; do
             psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"
           done
           node --test tests/hani-staff-ledger.test.cjs tests/hani-dot-staff-batch-core.pg.test.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-staff-identity-evidence
+          path: /tmp/hani-staff-artifacts
+          if-no-files-found: ignore

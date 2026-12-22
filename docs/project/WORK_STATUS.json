@@ -3442,11 +3442,106 @@
       "focused": 51071065758,
       "account_recovery": 51071065706
     },
-    "new_regression": "Portal mutation observer repeatedly writes hidden attribute even unchanged; fix c5f0fe3, root alias exclusion 42d5368. Exact candidate gates pending; current live remains 19a14f7."
+    "new_regression": "Portal mutation observer repeatedly writes hidden attribute even unchanged; fix c5f0fe3, root alias exclusion 42d5368. Exact candidate gates pending; current live remains 19a14f7.",
+    "exact_runs": {
+      "full": 51072804454,
+      "rootless": 51072804172,
+      "focused": 51072804293,
+      "account_recovery": 51072804235
+    }
   },
   "v5_meeting_pdf_supervisor_followup_20261222": {
     "request": "16:41 Riyadh: confirm all 16 meetings exact approved identity and grouping/attachments; recipients receive full PDF document not text, complete signatures and return; supervisor sees completed and incomplete records school-wide except manager exclusions.",
-    "catalog_verified": "At current candidate V5 catalog 38 entries, meeting IDs 12–27 point to identity-12.pdf...identity-27.pdf. Historical audit confirms 2-page originals; current actual filled identity parity not yet established. Raw reset index has no meeting-specific central binding. Existing central engine accepts exact source PDF/template and previews stored source conditionally; no-source body remains text. Existing supervisor read gate uses explicit per-record read grant or assignment; not default all, legacy paper attendance has restricted access. No school data or permissive blanket sharing changed.",
-    "required": "Reconcile actual filled PDFs, teacher preview current complete version before signing, existing sequential order and final PDF archive; map native record IDs and actual teachers, distinct docs per meeting/duty; supervisor school-scoped read-only default for school records with manager opt-out, no cross-school/family/private-account exposure; expose statuses and list. Keep completed vs pending separate; verify actual host. Do not restore abandoned V6 as baseline."
+    "catalog_verified": "All 16 actual identity PDF blobs match the historical approved release exactly; not a claim that generated filled PDFs or sequential signature return are complete.",
+    "required": "Reconcile actual filled PDFs, teacher preview current complete version before signing, existing sequential order and final PDF archive; map native record IDs and actual teachers, distinct docs per meeting/duty; supervisor school-scoped read-only default for school records with manager opt-out, no cross-school/family/private-account exposure; expose statuses and list. Keep completed vs pending separate; verify actual host. Do not restore abandoned V6 as baseline.",
+    "identity_blob_comparison": {
+      "historical_approved_ref": "87710be86dbf6d5f0dc970fac0ff0cffc8fa51ba",
+      "current_ref": "42d53682b45a1fa6d4616457d91a5cada7ef110e",
+      "method": "Git object IDs for complete PDF blobs under templates4985/ vs v5-original/templates4985/",
+      "matched": 16,
+      "total": 16,
+      "files": [
+        {
+          "id": 12,
+          "sha": "faa20bc75714376953dbab9778ad095c015f310b",
+          "match": true
+        },
+        {
+          "id": 13,
+          "sha": "451c5723f76d64a6c8370dbf23e7267ee8490ccc",
+          "match": true
+        },
+        {
+          "id": 14,
+          "sha": "b02b46b1cba0fb3eacf5a7212a53f8125325b96e",
+          "match": true
+        },
+        {
+          "id": 15,
+          "sha": "8f70b4a007c070741938912b881a1daf6447d689",
+          "match": true
+        },
+        {
+          "id": 16,
+          "sha": "232b9dc24b2db45c887c7a7035146c50de06f561",
+          "match": true
+        },
+        {
+          "id": 17,
+          "sha": "6125cb3d9f0f78b52ffcceca71e0de9f4e4f277b",
+          "match": true
+        },
+        {
+          "id": 18,
+          "sha": "9abf97e4298a67f227a93cb27e8d064543ae0a84",
+          "match": true
+        },
+        {
+          "id": 19,
+          "sha": "18a0ca912801cf60e65e800445c3c81c6c12c055",
+          "match": true
+        },
+        {
+          "id": 20,
+          "sha": "e90527628943cf07d33f3eebe04968b1c9d60792",
+          "match": true
+        },
+        {
+          "id": 21,
+          "sha": "5800026c4445ea9416855312df8fc9873d1724ff",
+          "match": true
+        },
+        {
+          "id": 22,
+          "sha": "3a58ab247780eac22a3ff1da129b941e122b8bbf",
+          "match": true
+        },
+        {
+          "id": 23,
+          "sha": "2d0a22d403106937354a41f4c4d196c157d293c7",
+          "match": true
+        },
+        {
+          "id": 24,
+          "sha": "164c4d4ae1991c6f83042eaeaa5783162f378919",
+          "match": true
+        },
+        {
+          "id": 25,
+          "sha": "9bb02d45e6b699cfddb8d98775d540fed8a63c1b",
+          "match": true
+        },
+        {
+          "id": 26,
+          "sha": "5bbff957e26aec3bce52cf1f41ad8c09f9d1a6b5",
+          "match": true
+        },
+        {
+          "id": 27,
+          "sha": "aeab3cb5191e16e22c690274ed50a053b6a8f9a0",
+          "match": true
+        }
+      ]
+    }
   }
 }

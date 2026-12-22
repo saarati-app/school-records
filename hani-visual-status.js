@@ -8,7 +8,9 @@
   .hani-visual-reopen{display:block!important;position:sticky;top:8px;z-index:19;background:#ffe7e7!important;color:#86242b!important;border:1px solid #b33b42!important;border-radius:10px;min-height:44px;padding:8px 14px;margin:8px 0;font:inherit;cursor:pointer}
   .hani-visual-status{position:sticky;top:max(8px,env(safe-area-inset-top));z-index:20;display:flex;gap:10px;align-items:flex-start;padding:14px 16px;margin:10px 0 14px;border:2px solid var(--notice-edge);border-inline-start-width:6px;border-radius:14px;background:var(--notice-bg);color:var(--notice-ink);box-shadow:0 3px 12px #16352b1c;min-width:0;text-align:start;overflow-wrap:anywhere}
   .hani-visual-status[data-kind=info]{--notice-bg:#e9f1fd;--notice-edge:#31639e;--notice-ink:#194779}
-  .hani-visual-status[data-kind=pending]{--notice-bg:#fff2d3;--notice-edge:#aa7416;--notice-ink:#704c08}
+  .hani-visual-status[data-kind=pending]{position:static;--notice-bg:#edf5f0;--notice-edge:#728e80;--notice-ink:#34564a;box-shadow:none;border-width:1px;padding:6px 10px;margin:6px 0}
+  .hani-visual-status[data-kind=pending] strong{display:none}
+  .hani-visual-status[data-kind=pending] output{font-size:13px;font-weight:500}
   .hani-visual-status[data-kind=success]{--notice-bg:#e1f4e8;--notice-edge:#2c8950;--notice-ink:#14532d}
   .hani-visual-status[data-kind=error]{--notice-bg:#ffe7e7;--notice-edge:#b33b42;--notice-ink:#86242b}
   .hani-visual-status .hani-visual-copy{flex:1;min-width:0}
@@ -44,5 +46,6 @@
     if(!entry)return;
     entry.reopen.hidden=true;entry.host.dataset.kind=kind;entry.title.textContent=labels[kind];entry.host.hidden=!text;
   }
-  window.HaniVisualStatus=Object.freeze({show});
+  function clearPending(output){const entry=output&&hosts.get(output);if(entry?.host.dataset.kind==='pending')show(output,'','info');}
+  window.HaniVisualStatus=Object.freeze({show,clearPending});
 })();

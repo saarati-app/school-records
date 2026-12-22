@@ -4147,13 +4147,13 @@
     "user_result_sent": "2026-12-22T19:27:52Z"
   },
   "v5_offline_one_tap_20261222": {
-    "status": "INTEGRATED_EXACT_RELEASE_CHECKS_PENDING",
+    "status": "EXACT_CI_PASSED_DEPLOYMENT_DISPATCHED",
     "base": "33ff972f29aea3c94d42ea87d236377d18a54bc6",
     "branch": "task/v5-offline-one-tap-20261222",
     "head": "b030163acc42743fbeef356c6a8f71d7351d9003",
     "owner_confirmed_live_sync": "Windows and iPad display same school records, reported explicitly at 22:30 Riyadh",
     "scope": "One click prepares today's supported offline workspace, browser nonexportable AES-GCM key persisted; no additional typed phrase for new vault. Legacy phrase only once to migrate, pending draft retention, same-account online re-auth and offline trust expiry, local login/logout trust suspension. Static shell only, no private response cache. No new general offline workflows or credentials cached; server required for official signature/approval/issuance and unsupported areas.",
-    "updated_at_utc": "2026-12-22T19:39:22.568Z",
+    "updated_at_utc": "2026-12-22T19:44:11.533Z",
     "deployed": false,
     "safe_to_deploy": false,
     "initial_ci": {
@@ -4180,6 +4180,12 @@
         "HANI_OFFLINE_ONE_TAP_DEVICE_KEY_MIGRATION_LOGOUT_PASS webkit"
       ],
       "scope": "Actual browser contexts, one click/no visible phrase, encrypted row key nonextractable, offline auto-open, queue replay, wrong account and explicit lock deny; logout observed without interception; old vault migration preserves queued item; same V5 return link."
-    }
+    },
+    "full": 51151542211,
+    "rootless": 51151542220,
+    "exact_offline_run": 51151542426,
+    "deploy_commit": "4bb33e77a020aefc3cfb89c569692a1a32d1206e",
+    "release_command": "stage-update b030163acc42743fbeef356c6a8f71d7351d9003 51151542211 51151542220",
+    "release_command_verified": true
   }
 }

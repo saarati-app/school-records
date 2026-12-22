@@ -1,0 +1,31 @@
+name: Dot responsive signing pad and actual portals
+on:
+  push:
+    branches: [dot-v5-responsive-signature-pad-20261223, hani-v5-6-development]
+    paths: ['ink496.js','v5-original/ink496.js','tests/hani-responsive-signature-pad.pg.browser.cjs','.github/workflows/dot-responsive-signing-pad.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_sign_view
+        options: --health-cmd "pg_isready -U hani_test -d hani_sign_view" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_SIGNATURE_VIEW_TEST_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_sign_view
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: node --test tests/hani-responsive-signature-pad.pg.browser.cjs

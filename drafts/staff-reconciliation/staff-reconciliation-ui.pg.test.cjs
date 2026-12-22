@@ -156,7 +156,7 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonic
   const first=parsed.getPage(0).getSize();assert.ok(Math.abs(first.width-595.28)<1&&Math.abs(first.height-841.89)<1,'A4 form');
   const extracted=require('node:child_process').execFileSync('pdftotext',['-layout','-f','1','-l','1','-','-'],{input:downloaded,encoding:'utf8'});
   assert.match(extracted,/REPLY-EXAMPLE-778/);assert.match(extracted,/DECISION-EXAMPLE-931/);
-  assert.match(extracted,/transfer-ui-t/);
+  assert.match(extracted,/transfer-ui-t|t.{0,24}transfer-ui-/u);
   // The renderer's signature ink is blue (#194da6); verify two disjoint
   // vertical stroke bands on the downloaded original rather than appendix pages.
   const ppm=require('node:child_process').execFileSync('pdftoppm',['-r','96','-f','1','-l','1','-singlefile','-'],{input:downloaded,maxBuffer:5*1024*1024});

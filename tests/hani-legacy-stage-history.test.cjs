@@ -15,10 +15,15 @@ test('private V5 timetable reference preserves prior data and gives a teacher on
   const d={schema:'hani-timetable-preparation-v2',days:['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس'],periods,subjects:{A:{name:'لغة',short:'لغة',color:'#fff',ink:'#123456'},M:{name:'رياضيات',short:'رياضيات',color:'#fff',ink:'#123456'}},grades:[{grade:1,label:'الصف الأول',lessons:Array.from({length:5},()=>[null,'A','M',null,null,null,null,null,null])},{grade:2,label:'الصف الثاني',lessons:Array.from({length:5},()=>[null,'M','A',null,null,null,null,null,null])}],assignments:[{account:t.id,grade:1,key:'A'},{account:u.id,grade:1,key:'M'},{account:t.id,grade:2,key:'A'},{account:u.id,grade:2,key:'M'}]};
   const saved=await store.saveTimetableReference(m,{expectedAccount:m.id,revision:1,reference:d});assert.equal(saved.revision,2);
   const owner=await store.timetableReference(m,true);assert.equal(owner.reference.grades.length,2);assert.equal(owner.accounts.length,3);
-  assert.equal((await store.timetableReference(t,false)).reference,null);
+  const ownDraft=await store.timetableReference(t,false);
+  assert.equal(ownDraft.draftPending,true);assert.equal(ownDraft.approvedReference,null);assert.equal(ownDraft.approvedEffective,null);
+  assert.deepEqual(ownDraft.reference.assignments,d.assignments.filter(a=>a.account===t.id));assert.deepEqual(Object.keys(ownDraft.reference.subjects),['A']);
+  assert.deepEqual(ownDraft.accounts.map(a=>a.id),[t.id]);assert.equal(JSON.stringify(ownDraft).includes(u.id),false);
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM hani_class_timetable WHERE school='reference-s'")).rows[0].n,0,'saved draft cannot affect attendance or waiting');
   const published=await store.publishTimetableReference(m,{expectedAccount:m.id,revision:2,sections:{1:'A',2:'A'},effective:'2035-01-01'});assert.equal(published.days,10);assert.equal(published.revision,3);
   const teacher=await store.timetableReference(t,false);assert.deepEqual(teacher.reference.grades[0].lessons[0],[null,'A',null,null,null,null,null,null,null]);assert.equal(teacher.reference.grades.length,2);assert.deepEqual(teacher.reference.grades[1].lessons[0],[null,null,'A',null,null,null,null,null,null]);assert.deepEqual(teacher.accounts.map(a=>a.id),[t.id]);
-  assert.equal((await store.timetableReference(x,false)).reference,null);
+  assert.equal(teacher.draftPending,false);assert.deepEqual(teacher.reference,teacher.approvedReference);assert.deepEqual(Object.keys(teacher.reference.subjects),['A']);
+  const isolated=await store.timetableReference(x,false);assert.equal(isolated.reference,null);assert.equal(isolated.approvedReference,null);assert.equal(isolated.draftPending,false);assert.deepEqual(isolated.accounts.map(a=>a.id),[x.id]);
   await assert.rejects(store.saveTimetableReference(t,{expectedAccount:t.id,revision:2,reference:d}),e=>e.status===403);
   await assert.rejects(store.saveTimetableReference(m,{expectedAccount:m.id,revision:1,reference:d}),e=>e.status===409);
   await assert.rejects(store.saveTimetableReference(m,{expectedAccount:m.id,revision:3,reference:{...d,assignments:[{account:x.id,grade:1,key:'A'}]}}),e=>e.status===400);
@@ -26,6 +31,13 @@ test('private V5 timetable reference preserves prior data and gives a teacher on
   assert.deepEqual((await store.read(m)).payload.events,payload.events);
   assert.equal((await pool.query("SELECT count(*)::int AS n FROM hani_legacy_stage_history WHERE school='reference-s'")).rows[0].n,3);
   assert.equal((await pool.query("SELECT count(*)::int AS n FROM hani_class_timetable WHERE school='reference-s'")).rows[0].n,10);
+  // A later saved assignment change is visible only as the teacher's own draft.
+  // The previously approved classroom timetable and approved teacher projection remain intact.
+  const next={...d,assignments:d.assignments.filter(a=>!(a.account===t.id&&a.grade===2))};
+  const revised=await store.saveTimetableReference(m,{expectedAccount:m.id,revision:3,reference:next});assert.equal(revised.revision,4);
+  const changed=await store.timetableReference(t,false);assert.equal(changed.draftPending,true);assert.deepEqual(changed.reference.assignments,[{account:t.id,grade:1,key:'A'}]);assert.equal(changed.reference.grades.length,1);assert.deepEqual(changed.approvedReference,teacher.reference);assert.equal(changed.approvedEffective,'2035-01-01');assert.deepEqual(changed.accounts.map(a=>a.id),[t.id]);assert.equal(JSON.stringify(changed).includes(u.id),false);
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM hani_class_timetable WHERE school='reference-s'")).rows[0].n,10);
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM hani_legacy_stage_history WHERE school='reference-s'")).rows[0].n,4);
   console.log('V5_PRIVATE_TIMETABLE_REFERENCE_ROLE_AND_PERSISTENCE_PASS');
  }finally{await pool.end();}
 });

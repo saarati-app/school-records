@@ -6,10 +6,45 @@ function select(root,label,options,value){const s=t('select');for(const [key,nam
 const marks={unrecorded:'لم يرصد',completed:'تم','not-completed':'لم يتم','not-applicable':'لا ينطبق'};
 const att={unrecorded:'لم يرصد',present:'حاضر',absent:'غائب','excused-leave':'مستأذن',partial:'حاضر جزئيًا'};
 const attach=async files=>{const list=[...files];if(list.length>3||list.reduce((n,f)=>n+f.size,0)>5*1024*1024)throw Error('حتى ثلاثة ملفات بإجمالي 5 ميغابايت');return Promise.all(list.map(f=>new Promise((resolve,reject)=>{const read=new FileReader();read.onerror=()=>reject(Error('تعذرت قراءة المرفق'));read.onload=()=>resolve({name:f.name,type:f.type,data:String(read.result).split(',')[1]});read.readAsDataURL(f)})))};
+const previewURLs=new Set();function revokePreviews(){for(const url of previewURLs)URL.revokeObjectURL(url);previewURLs.clear();}
+window.addEventListener('hani-offline-device-locked',revokePreviews);window.addEventListener('pagehide',revokePreviews);
+function addSequential(view,snap,queued,q){
+ const seq=snap.sequential;if(!seq)return;
+ const zone=t('section');zone.id='offlineSequential';zone.append(t('h2',snap.role==='manager'?'أوامر وطلبات توقيع المعلمين':'الطلبات والإفادات المستلمة'));view.append(zone);
+ if(snap.role==='manager'){
+  if(!seq.teachers.length){zone.append(t('p','لا توجد حسابات معلمين مرتبطة في النسخة المحفوظة.'));return;}
+  const teacher=t('select');teacher.id='offlineRequestTeacher';for(const p of seq.teachers){const o=t('option',p.displayName);o.value=p.account;teacher.append(o)}field(zone,'المعلم المستلم',teacher);
+  const body=field(zone,'محتوى طلب التوقيع',t('textarea'));body.id='offlineRequestBody';body.maxLength=4000;
+  zone.append(t('p','يُنشأ طلب التوقيع في الخادم عند عودة الاتصال، ويظهر للمعلم المعني. لا يُرسل قبل تأكيد الخادم.'));
+  const b=t('button','حفظ طلب التوقيع في الطابور'),note=t('p');note.setAttribute('role','status');b.type='button';b.id='offlineRequestQueue';b.onclick=async()=>{b.disabled=true;try{await q.enqueue({action:'record-create',teacher:teacher.value,body:body.value});body.value='';note.textContent='حُفظ الطلب محليًا، بانتظار الاتصال.';window.dispatchEvent(new Event('hani-offline-changed'));}catch(e){note.textContent=e.message;}finally{b.disabled=false}};zone.append(b,note);return;
+ }
+ if(!seq.records.length)zone.append(t('p','لا توجد طلبات توقيع شخصية مجهزة لهذا المعلم.'));
+ if(seq.omitted)zone.append(t('p','بعض المستندات لم تُجهّز بالكامل؛ تُفتح عند الاتصال.'));
+ for(const r of seq.records){
+  const card=t('article');card.className='offline-sequential-card';card.dataset.record=r.id;
+  const heading=t('h3',r.accountability?'مساءلة غياب — إفادة وتوقيع': 'طلب توقيع من المدير');const note=t('p');note.setAttribute('role','status');
+  card.append(heading,t('p',r.body));if(r.transactionNumber)card.append(t('p','رقم المعاملة: '+r.transactionNumber));
+  if(r.accountability){
+   card.append(t('p','الفترة: '+r.accountability.from+' إلى '+r.accountability.to));
+   if(r.preview){const details=t('details'),summary=t('summary','عرض المساءلة PDF المحفوظة (قبل الاعتماد)');details.append(summary);
+    details.addEventListener('toggle',()=>{if(!details.open||details.querySelector('iframe'))return;try{const bytes=Uint8Array.from(atob(r.preview),x=>x.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));previewURLs.add(url);const frame=t('iframe');frame.title='معاينة المساءلة المحفوظة';frame.src=url;frame.style.cssText='width:100%;min-height:420px;border:1px solid #c2cdca';const a=t('a','فتح الـPDF المحفوظ');a.href=url;a.target='_blank';a.rel='noopener';details.append(frame,a);}catch{note.textContent='تعذر فتح المستند المحفوظ.'}});card.append(details);}
+  }
+  if(queued.some(x=>x.recordId===r.id&&x.state!=='confirmed')){card.append(t('p','هذا الطلب محفوظ بالفعل في الطابور.'));zone.append(card);continue;}
+  let reply=null,files=null;
+  if(r.accountability){reply=field(card,'إفادة المعلم',t('textarea'));reply.maxLength=2000;files=field(card,'المرفقات (اختياري، PDF أو صور، حتى ٥٥٠ كيلوبايت)',t('input'));files.type='file';files.multiple=true;files.accept='application/pdf,image/png,image/jpeg';}
+  if(!window.SchoolInk496){card.append(t('p','لوحة التوقيع غير متاحة؛ افتح المستند بعد عودة الاتصال.'));zone.append(card);continue;}
+  const canvas=field(card,'التوقيع الشخصي',t('canvas'));canvas.width=640;canvas.height=240;canvas.style.cssText='width:100%;height:140px;max-width:100%;border:1px solid #afc6bd;touch-action:none';const pad=SchoolInk496.pad(canvas);
+  const clear=t('button','مسح التوقيع'),b=t('button',r.accountability?'حفظ الإفادة والتوقيع في الطابور':'حفظ التوقيع في الطابور');clear.type=b.type='button';clear.onclick=()=>pad.clear();
+  b.onclick=async()=>{b.disabled=true;try{const ink=pad.vector();if(!ink?.strokes?.length||ink.legacy)throw Error('ارسم توقيعك الشخصي');let attachments=[];if(files){const fs=[...files.files];if(fs.some(f=>!['application/pdf','image/png','image/jpeg'].includes(f.type))||fs.reduce((n,f)=>n+f.size,0)>550*1024)throw Error('المرفقات PDF أو صورة بإجمالي ٥٥٠ كيلوبايت');attachments=await attach(fs);}
+   await q.enqueue({action:'record-sign',recordId:r.id,version:r.version,slot:r.slot,ink,...(reply?{reply:reply.value,replyAttachments:attachments}:{})});note.textContent='حُفظ محليًا؛ لا يزال بانتظار تأكيد الخادم.';for(const el of card.querySelectorAll('input,textarea,button,canvas')){el.disabled=true;if(el.tagName==='CANVAS')el.style.pointerEvents='none'}window.dispatchEvent(new Event('hani-offline-changed'));
+  }catch(e){note.textContent=e.message;b.disabled=false}};
+  card.append(clear,b,note);zone.append(card);
+ }
+}
 async function mount(root){
  const q=window.HaniOfflineQueue;if(!q)return;
- root.replaceChildren();const heading=t('h2','متابعة اليوم دون اتصال'),status=t('p'),view=t('div'),grab=t('button','تجهيز بيانات اليوم لهذا الجهاز');status.setAttribute('role','status');root.append(heading,grab,status,view);
- const show=async()=>{const snap=await q.snapshot();if(!root.contains(view))return;view.replaceChildren();if(!snap)return view.append(t('p','جهّز بيانات اليوم وأنت متصل بالحساب المرتبط، ثم افتحها هنا دون إنترنت.'));view.append(t('p','نسخة مجمّدة بتاريخ '+snap.date+'؛ الحفظ هنا محلي حتى يؤكده الخادم.'));
+ revokePreviews();root.replaceChildren();const heading=t('h2','متابعة اليوم دون اتصال'),status=t('p'),view=t('div'),grab=t('button','تجهيز بيانات اليوم لهذا الجهاز');status.setAttribute('role','status');root.append(heading,grab,status,view);
+ const show=async()=>{const snap=await q.snapshot();if(!root.contains(view))return;revokePreviews();view.replaceChildren();if(!snap)return view.append(t('p','جهّز بيانات اليوم وأنت متصل بالحساب المرتبط، ثم افتحها هنا دون إنترنت.'));view.append(t('p','نسخة مجمّدة بتاريخ '+snap.date+'؛ الحفظ هنا محلي حتى يؤكده الخادم.'));
  const shownStudents=new Set();for(const r of snap.rows){const card=t('article');card.append(t('h3',r.name||'متابعة الطالب'),t('p',[r.grade!=null?'الصف '+r.grade:'',r.section||'',r.period?'الحصة '+r.period:'',r.subject||'',r.waiting?'انتظار':''].filter(Boolean).join(' · ')));const message=t('p');message.setAttribute('role','status');view.append(card);
  const base={date:snap.date};let produce;
  if(snap.role==='parent'){
@@ -40,7 +75,7 @@ async function mount(root){
  }
  const button=t('button','حفظ محلي دون اتصال');button.type='button';button.onclick=async()=>{button.disabled=true;try{await q.enqueue(await produce());if(!card.isConnected)return;message.textContent='حُفظ مشفرًا على هذا الجهاز. لم يُرسل إلى الخادم.';for(const el of card.querySelectorAll('input,select,textarea,button'))el.disabled=true;window.dispatchEvent(new Event('hani-offline-changed'));}catch(e){message.textContent=e.message;button.disabled=false}};card.append(button,message);
  }
- if(!snap.rows.length)view.append(t('p','لا توجد إجراءات مسندة لهذا الحساب في نسخة اليوم.'));
+ if(!snap.rows.length)view.append(t('p','لا توجد متابعة طلاب مسندة لهذا الحساب في نسخة اليوم.'));const queued=(await q.list()).items;if(root.contains(view))addSequential(view,snap,queued,q);
  };
  grab.type='button';grab.onclick=async()=>{grab.disabled=true;try{const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date());await q.capture(day);if(root.contains(view)){await show();status.textContent='جُهزت نسخة مشفرة من بيانات اليوم لهذا الحساب';}}catch(e){status.textContent=e.message}finally{grab.disabled=false}};
  try{await show()}catch(e){status.textContent=e.message;}

@@ -1,15 +1,22 @@
 'use strict';
 (()=>{
+if(window.HaniOfflineQueue)return;
+const preparedMarker='hani-offline-device-prepared-v1';const markPrepared=()=>{try{localStorage.setItem(preparedMarker,'1')}catch{}};
 const dbName='hani-private-offline-v1',lockName=dbName+':guard',trustKey='device-trust',trustDays=7*86400000,endpoint='/api/signing/attendance/period-workflow';
 const enc=new TextEncoder(),dec=new TextDecoder(),aad=enc.encode(dbName),maxBytes=25*1024*1024;
+const recordEndpoint='/api/signing/offline/records';
 const forms={mark:['date','student','version','period','status'],'mark-day':['date','student','version','status'],'mark-leave':['date','student','version','minute','recipient','reason'],'parent-reply':['date','noticeId','body','attachments','signature'],submit:['date','grade','section','period','student','version','attendanceStatus','fields','waitingNote','attachments','expectedWorkflowRevision']};
 let secret=null,generation=0;
 const same=(a,b)=>a&&b&&a.id===b.id&&a.school===b.school&&a.role===b.role;
 const bytes=n=>crypto.getRandomValues(new Uint8Array(n));
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date());
-function locked(fn){if(!navigator.locks||!crypto.subtle||!globalThis.indexedDB)throw Error('الحفظ دون اتصال غير متاح في هذا المتصفح');return navigator.locks.request(lockName,fn)}
-function db(){return new Promise((resolve,reject)=>{const q=indexedDB.open(dbName,1);q.onupgradeneeded=()=>q.result.createObjectStore('vault');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)})}
-async function record(value,entry='only'){const connection=await db();try{return await new Promise((resolve,reject)=>{const tx=connection.transaction('vault',value?'readwrite':'readonly'),store=tx.objectStore('vault'),q=value?store.put(value,entry):store.get(entry);tx.oncomplete=()=>resolve(q.result);tx.onerror=tx.onabort=()=>reject(tx.error||Error('تعذر حفظ الطابور محليًا'))})}finally{connection.close()}}
+function locked(fn){
+ if(!navigator.locks||!crypto.subtle||!globalThis.indexedDB)throw Error('الحفظ دون اتصال غير متاح في هذا المتصفح');
+ const control=new AbortController(),timer=setTimeout(()=>control.abort(),5000);
+ return navigator.locks.request(lockName,{signal:control.signal},async()=>{clearTimeout(timer);return fn()}).catch(e=>{if(control.signal.aborted)throw Error('الجهاز مشغول بعملية حفظ أخرى. أعد المحاولة بعد انتهاء الحفظ.');throw e}).finally(()=>clearTimeout(timer));
+}
+function db(){return new Promise((resolve,reject)=>{const q=indexedDB.open(dbName,1);let finished=false;const end=(err,value)=>{if(finished){value?.close();return;}finished=true;clearTimeout(timer);err?reject(err):resolve(value)};const timer=setTimeout(()=>end(Error('لم يفتح تخزين الجهاز خلال المهلة؛ حاول مجددًا دون مسح البيانات.')),5000);q.onupgradeneeded=()=>{if(!q.result.objectStoreNames.contains('vault'))q.result.createObjectStore('vault')};q.onsuccess=()=>end(null,q.result);q.onerror=()=>end(q.error);q.onblocked=()=>end(Error('تخزين الجهاز مشغول بتبويب آخر.'));})}
+async function record(value,entry='only'){const connection=await db();try{return await new Promise((resolve,reject)=>{const tx=connection.transaction('vault',value?'readwrite':'readonly'),store=tx.objectStore('vault'),q=value?store.put(value,entry):store.get(entry);const timer=setTimeout(()=>{try{tx.abort()}catch{}reject(Error('تخزين الجهاز استغرق وقتًا غير معتاد. لم تُمسح السجلات.'))},5000);tx.oncomplete=()=>{clearTimeout(timer);resolve(q.result)};tx.onerror=tx.onabort=()=>{clearTimeout(timer);reject(tx.error||Error('تعذر حفظ الطابور محليًا'))}})}finally{connection.close()}}
 async function keyFor(pass,salt){if(typeof pass!=='string'||[...pass].length<12||[...pass].length>256)throw Error('اختر عبارة محلية من 12 حرفًا على الأقل');const seed=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},seed,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 async function decrypt(row,key){if(!row)throw Error('لا يوجد طابور محلي مسجل');try{return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:row.iv,additionalData:aad},key,row.cipher)))}catch{throw Error('تعذر فتح نسخة العمل المحلية. لا تُحذف بيانات الجهاز.')}}
 async function save(v,salt,key,check,device=false){const bound=enc.encode(JSON.stringify(v));if(bound.byteLength>maxBytes)throw Error('مساحة الطابور المحلية ممتلئة');const iv=bytes(12),cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad},key,bound);if(check!==generation)throw Error('أُغلق الطابور');await record(device?{mode:'device',key,iv,cipher}:{salt,iv,cipher});}
@@ -18,7 +25,7 @@ const trustValid=t=>!!t?.enabled&&Number.isFinite(t.until)&&Date.now()<t.until;
 const marker=()=>record(undefined,trustKey);
 const disableTrust=async()=>{await record({enabled:false,until:0,epoch:crypto.randomUUID()},trustKey);lock();window.dispatchEvent(new Event('hani-offline-device-locked'));};
 async function renewTrust(expected){
- const d=await db();try{return await new Promise((resolve,reject)=>{const tx=d.transaction('vault','readwrite'),s=tx.objectStore('vault'),r=s.get(trustKey);let changed=false;r.onsuccess=()=>{const current=r.result;if((current?.epoch||'')!==(expected?.epoch||'')){changed=true;tx.abort();return;}s.put({enabled:true,until:Date.now()+trustDays,epoch:current?.epoch||crypto.randomUUID()},trustKey)};tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(changed?Error('تغيرت جلسة الجهاز أثناء التجهيز؛ حاول مرة أخرى.'):tx.error||Error('تعذر اعتماد تجهيز الجهاز'));})}finally{d.close()}
+ const d=await db();try{return await new Promise((resolve,reject)=>{const tx=d.transaction('vault','readwrite'),s=tx.objectStore('vault'),r=s.get(trustKey);let changed=false;const timer=setTimeout(()=>{try{tx.abort()}catch{}reject(Error('تأخر اعتماد الجهاز؛ حاول مرة أخرى.'))},5000);r.onsuccess=()=>{const current=r.result;if((current?.epoch||'')!==(expected?.epoch||'')){changed=true;tx.abort();return;}s.put({enabled:true,until:Date.now()+trustDays,epoch:current?.epoch||crypto.randomUUID()},trustKey)};tx.oncomplete=()=>{clearTimeout(timer);resolve()};tx.onerror=tx.onabort=()=>{clearTimeout(timer);reject(changed?Error('تغيرت جلسة الجهاز أثناء التجهيز؛ حاول مرة أخرى.'):tx.error||Error('تعذر اعتماد تجهيز الجهاز'))};})}finally{d.close()}
 }
 async function opened(fn){return locked(async()=>{const k=secret,g=generation;if(!k)throw Error('افتح العمل دون إنترنت أولًا');const row=await record(),device=deviceMode(row);if(device&&!trustValid(await marker())){lock();throw Error('انتهت صلاحية تجهيز الجهاز؛ افتح حسابك أثناء الاتصال ثم جهّز الجهاز مجددًا.')}const v=await decrypt(row,k);if(g!==generation)throw Error('أُغلق الطابور');return fn(v,()=>save(v,row.salt,k,g,device),g)})}
 async function verify(){let r;try{r=await fetch('/api/signing/me',{cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(6000)})}catch(e){throw Object.assign(Error('تعذر الاتصال بالخادم'),{network:true})}if(r.status===503&&r.headers.get('X-Hani-Maintenance')==='1')throw Object.assign(Error('الخادم في الصيانة'),{network:true});if(!r.ok)throw Object.assign(Error('سجّل الدخول بالحساب نفسه قبل الإرسال'),{status:r.status});const p=await r.json();if(!p.id||!p.school||!['manager','teacher','parent'].includes(p.role))throw Object.assign(Error('هوية الحساب غير متاحة للطابور'),{status:403});return {id:p.id,school:p.school,role:p.role};}
@@ -27,14 +34,14 @@ async function newDeviceKey(){return crypto.subtle.generateKey({name:'AES-GCM',l
 async function readDevice(row){if(!deviceMode(row)||!row.key||row.key.type!=='secret'||row.key.extractable!==false||row.key.algorithm?.name!=='AES-GCM')throw Error('لا يمكن فتح مفتاح الجهاز.');return decrypt(row,row.key);}
 async function prepareDevice(pass){
  lock();return locked(async()=>{
-  const g=generation,expectedTrust=await marker();let account;try{account=await verify();await eligible(account)}catch(e){if(e.status===401||e.status===403)await disableTrust();throw e;}let row=await record(),v,k;
+  const g=generation,expectedTrust=await marker();let account;try{account=await verify()}catch(e){if(e.status===401||e.status===403)await disableTrust();throw e;}let row=await record(),v,k;
   if(row){if(deviceMode(row)){v=await readDevice(row);k=row.key;}else{if(!pass)throw Error('لهذا الجهاز نسخة قديمة محمية. أدخل عبارتها السابقة مرة واحدة لترحيلها.');v=await decrypt(row,await keyFor(pass,row.salt));}
    if(!same(v.account,account)){await disableTrust();throw Error('هذه النسخة مرتبطة بحساب آخر؛ سجّل الدخول بالحساب نفسه.')}
   }else v={account,items:[]};
   const requestedPath=location.pathname==='/api/signing/v5-original/index.html'||location.pathname==='/api/signing/v5/index.html'?'/api/signing/v5-original/index.html':location.pathname==='/hani-portal.html'?'/hani-portal.html':null;
   const changedPath=!!requestedPath&&v.returnPath!==requestedPath;if(changedPath)v.returnPath=requestedPath;
   if(!k){k=await newDeviceKey();try{await save(v,null,k,g,true);const reread=await record();await readDevice(reread);k=reread.key;}catch(err){if(row)await record(row);throw err;}}else if(changedPath)await save(v,null,k,g,true);
-  if(g!==generation)throw Error('أُغلق الطابور');await renewTrust(expectedTrust);secret=k;return true;
+  if(g!==generation)throw Error('أُغلق الطابور');await renewTrust(expectedTrust);secret=k;markPrepared();return true;
  });
 }
 async function unlockDevice({reauthorize=false}={}){
@@ -43,7 +50,7 @@ async function unlockDevice({reauthorize=false}={}){
   if(!trusted&&!reauthorize)throw Error('الجهاز غير مجهز الآن. سجّل الدخول بالحساب نفسه وأعد التجهيز أثناء الاتصال.');
   if(navigator.onLine){try{const actor=await verify();if(!same(v.account,actor)){await disableTrust();throw Error('هذه نسخة جهاز تخص حسابًا مختلفًا.')}await renewTrust(expectedTrust);trusted=true;}catch(err){if(!err.network){await disableTrust();throw err;}}}
   if(!trusted||g!==generation)throw Error('الجهاز غير مجهز الآن. سجّل الدخول بالحساب نفسه وأعد التجهيز أثناء الاتصال.');
-  secret=row.key;
+  secret=row.key;markPrepared();
  });
 }
 function form(payload,role){if(!payload||!Object.hasOwn(forms,payload.action))throw Error('هذا الإجراء غير مدعوم دون اتصال');const {action}=payload;if((action==='parent-reply')!==(role==='parent')||action==='submit'&&role!=='teacher')throw Error('هذا الإجراء غير متاح لهذه البوابة');const data={action};for(const k of forms[action])if(Object.hasOwn(payload,k))data[k]=payload[k];if(!/^\d{4}-\d{2}-\d{2}$/.test(data.date||''))throw Error('التاريخ مطلوب');if(action==='parent-reply'?typeof data.noticeId!=='string':!Number.isSafeInteger(data.version)||!data.student)throw Error('مرجع النسخة المعروضة مطلوب ليُرسل الحفظ بأمان');if(action==='submit'&&!(typeof data.expectedWorkflowRevision==='string'||data.expectedWorkflowRevision===null))throw Error('مرجع المتابعة مطلوب');return data;}
@@ -59,72 +66,140 @@ window.HaniOfflineQueue=Object.freeze({lock,prepareDevice,unlockDevice,isOpen:()
  snapshot(){return opened(v=>v.snapshot&&Date.now()-v.snapshot.capturedAt<7*86400000?v.snapshot:null);},
  capture(date){return opened(async(v,save)=>{
  if(date!==today())throw Error('يُتاح تجهيز تاريخ اليوم فقط');if(v.items.some(i=>i.state!=='confirmed'))throw Error('أرسل العمليات المعلقة أو عالج التعارض قبل تجهيز كشف جديد');if(!same(v.account,await verify()))throw Error('تغير الحساب');
- const read=async path=>{const r=await fetch('/api/signing'+path,{cache:'no-store',credentials:'same-origin',redirect:'error'});if(!r.ok)throw Error('تعذر تجهيز نسخة اليوم');return r.json()};
- const [w,r]=await Promise.all([read('/attendance/period-workflow?date='+encodeURIComponent(date)),v.account.role==='teacher'?read('/attendance/lessons?date='+encodeURIComponent(date)):v.account.role==='manager'?read('/attendance?date='+encodeURIComponent(date)):Promise.resolve([])]);
- if(!same(v.account,await verify()))throw Error('تغير الحساب');
+ const read=async path=>{const r=await fetch('/api/signing'+path,{cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(7000)});if(!r.ok)throw Error('تعذر تجهيز نسخة اليوم');return r.json()};
+ const [w,r,planResponse]=await Promise.all([read('/attendance/period-workflow?date='+encodeURIComponent(date)),v.account.role==='teacher'?read('/attendance/lessons?date='+encodeURIComponent(date)):v.account.role==='manager'?read('/attendance?date='+encodeURIComponent(date)):Promise.resolve([]),['manager','teacher'].includes(v.account.role)?fetch(recordEndpoint,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)}).catch(()=>null):Promise.resolve(null)]);
+ if(!w.offlineReplay)throw Error('الخادم لم يؤكد تفعيل الاستئناف الآمن.');
  const selectFields=x=>({participation:x?.participation,homework:x?.homework,recitation:x?.recitation,note:x?.note,lateMinutes:x?.lateMinutes,attendanceStatus:x?.attendanceStatus});
  const rows=v.account.role==='manager'?r.flatMap(({state,version})=>(state?.slots||[]).filter(s=>s.teacher===v.account.id&&s.period>=1&&s.period<=7&&!state.leave&&!state.dayDecision).map(s=>({student:state.student,name:state.profile?.name||state.student,grade:state.profile?.grade,section:state.profile?.section,version,period:s.period,subject:s.subject,status:s.status}))):v.account.role==='teacher'?r.flatMap(l=>(l.students||[]).map(s=>{const item=w.items?.find(a=>a.teacher===v.account.id&&a.student===s.student&&a.period===l.period&&a.grade===l.grade&&a.section===l.section);return {student:s.student,name:s.name,grade:l.grade,section:l.section,version:s.version,period:l.period,subject:l.subject,status:s.status,locked:!!s.attendanceLocked,waiting:!!l.waiting,fields:selectFields(item?.fields),revision:item?String(item.revision):null,workflowStatus:item?.status||null};}).filter(s=>s.revision!=='undefined'&&(!s.workflowStatus||s.workflowStatus==='submitted'))):(w.items||[]).filter(a=>a.status==='parent-notified'&&a.id).map(a=>({noticeId:a.id,student:a.student,name:a.studentName||a.student,period:a.period,fields:selectFields(a.fields),notice:String(a.fields?.note||''),requiresSignature:a.requiresSignature===true}));
- v.snapshot={date,role:v.account.role,rows,capturedAt:Date.now()};await save();return v.snapshot;
+ // The server advertises the narrow sequential replay capability and returns
+ // only verified bound teachers or personal next-stage tasks.
+ let sequential=null;
+ if(['manager','teacher'].includes(v.account.role)){
+  try{
+   if(planResponse?.ok){const plan=await planResponse.json();if(plan.offlineReplay===true&&plan.role===v.account.role){
+    if(v.account.role==='manager'&&Array.isArray(plan.teachers))sequential={teachers:plan.teachers.filter(x=>typeof x.account==='string'&&typeof x.displayName==='string').slice(0,250).map(x=>({account:x.account,displayName:x.displayName})),records:[]};
+    if(v.account.role==='teacher'&&Array.isArray(plan.records)){
+     const records=[];let previewBytes=0;const previewDeadline=Date.now()+6500;
+     for(const r of plan.records.slice(0,24)){
+      if(typeof r.id!=='string'||!Number.isSafeInteger(r.version)||typeof r.body!=='string'||typeof r.slot!=='string')continue;
+      let preview=null;
+      // Accountability must be reviewed as the actual versioned form. Don't
+      // offer a signature offline if that exact PDF could not be saved.
+      if(r.accountability){if(Date.now()>=previewDeadline)continue;try{const res=await fetch('/api/signing/records/'+encodeURIComponent(r.id)+'/preview-pdf?version='+r.version,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(Math.max(1,previewDeadline-Date.now()))});if(!res.ok||!res.headers.get('content-type')?.includes('application/pdf'))continue;const blob=await res.blob();if(blob.size>2500000||!blob.size||previewBytes+blob.size>7500000)continue;previewBytes+=blob.size;preview=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(blob)});if(!preview)continue;}catch{continue;}}
+      records.push({id:r.id,version:r.version,body:r.body,slot:r.slot,accountability:r.accountability||null,transactionNumber:r.transactionNumber||null,...(preview?{preview}:{})});
+     }
+     sequential={teachers:[],records,omitted:Math.max(0,plan.records.length-records.length)};
+    }
+   }}
+  }catch{}
+ }
+ if(!same(v.account,await verify()))throw Error('تغير الحساب');
+ v.snapshot={date,role:v.account.role,rows,capturedAt:Date.now(),...(sequential?{sequential}:{})};await save();return v.snapshot;
  });},
- list(){return opened(v=>({account:v.account,returnPath:v.returnPath==='/api/signing/v5-original/index.html'?v.returnPath:'/hani-portal.html',items:v.items.map(({id,created,state,data})=>({id,created,state,action:data.action}))}));},
- enqueue(payload){return opened(async(v,save)=>{const data=form(payload,v.account.role);if(!v.snapshot||v.snapshot.date!==data.date||Date.now()-v.snapshot.capturedAt>=7*86400000)throw Error('جهّز نسخة متابعة حديثة أولًا');if(v.items.filter(i=>i.state!=='confirmed').length>=50)throw Error('الطابور ممتلئ');const prior=v.items.filter(i=>i.state!=='confirmed'&&(data.student&&i.data.student===data.student&&i.data.date===data.date||data.noticeId&&i.data.noticeId===data.noticeId));
+ list(){return opened(v=>({account:v.account,returnPath:v.returnPath==='/api/signing/v5-original/index.html'?v.returnPath:'/hani-portal.html',items:v.items.map(({id,created,state,data})=>({id,created,state,action:data.action,...(data.recordId?{recordId:data.recordId}:{}),...(data.action==='record-create'&&data.body?{label:data.body.slice(0,120)}:{})}))}));},
+ enqueue(payload){return opened(async(v,save)=>{
+ if(['record-create','record-sign'].includes(payload?.action)){
+  const snap=v.snapshot,seq=snap?.sequential;if(!seq||Date.now()-snap.capturedAt>=trustDays)throw Error('جهّز نسخة حديثة من الطلبات أثناء الاتصال');
+  if(v.items.filter(i=>i.state!=='confirmed').length>=50)throw Error('الطابور ممتلئ');
+  const id=crypto.randomUUID();let data;
+  if(payload.action==='record-create'){
+   if(v.account.role!=='manager'||!seq.teachers.some(t=>t.account===payload.teacher))throw Error('المعلم غير مرتبط بالنسخة المحفوظة');
+   const body=String(payload.body||'').trim();if(!body||body.length>4000)throw Error('اكتب طلب التوقيع بحد أقصى ٤٠٠٠ حرف');
+   data={action:'record-create',recordId:'offline-request-'+id.toLowerCase(),teacher:payload.teacher,body};
+  }else{
+   if(v.account.role!=='teacher')throw Error('الرد والتوقيع الشخصي للمعلم فقط');
+   const r=seq.records.find(x=>x.id===payload.recordId&&x.version===payload.version&&x.slot===payload.slot);if(!r)throw Error('لم يتم تجهيز النسخة المحددة من الطلب');
+   if(v.items.some(i=>i.state!=='confirmed'&&i.data.recordId===r.id))throw Error('هذا الطلب محفوظ بالفعل في الطابور');
+   if(!payload.ink||payload.ink.version!==1||!Array.isArray(payload.ink.strokes)||!payload.ink.strokes.length)throw Error('ارسم توقيعك الشخصي أولاً');
+   const reply=r.accountability?String(payload.reply||'').trim():null;if(r.accountability&&(!reply||reply.length>2000||!r.preview))throw Error('راجع المستند المحفوظ واكتب إفادتك');
+   data={action:'record-sign',recordId:r.id,version:r.version,slot:r.slot,ink:payload.ink,...(r.accountability?{reply,replyAttachments:payload.replyAttachments||[]}: {})};
+  }
+  v.items.push({id,data,created:new Date().toISOString(),state:'pending'});await save();return id;
+ }
+ const data=form(payload,v.account.role);if(!v.snapshot||v.snapshot.date!==data.date||Date.now()-v.snapshot.capturedAt>=7*86400000)throw Error('جهّز نسخة متابعة حديثة أولًا');if(v.items.filter(i=>i.state!=='confirmed').length>=50)throw Error('الطابور ممتلئ');const prior=v.items.filter(i=>i.state!=='confirmed'&&(data.student&&i.data.student===data.student&&i.data.date===data.date||data.noticeId&&i.data.noticeId===data.noticeId));
  if(prior.some(i=>i.state==='conflict'||i.state==='blocked'||data.noticeId||i.data.period===data.period||['mark-day','mark-leave'].includes(i.data.action)||['mark-day','mark-leave'].includes(data.action)))throw Error('توجد عملية محفوظة لهذا الإجراء أو تعارض. أرسلها أو عالجها أولًا.');
  if(data.student){const row=v.snapshot.rows.find(x=>x.student===data.student&&(!data.period||x.period===data.period));if(!row||row.version!==data.version)throw Error('تغيرت نسخة الطالب؛ أعد عرض كشف اليوم');data.version=row.version+prior.filter(i=>i.data.action==='mark'||i.data.action==='mark-day'||i.data.action==='mark-leave'||i.data.action==='submit'&&i.data.attendanceStatus!==undefined).length}
  const id=crypto.randomUUID();v.items.push({id,data,created:new Date().toISOString(),state:'pending'});await save();return id;});},
  discard(id){return opened(async(v,save)=>{const item=v.items.find(x=>x.id===id);if(item?.state==='sending')throw Error('لا تحذف عملية ربما وصلت للخادم؛ أعد المحاولة للتحقق');if(item?.data.student&&v.items.some(i=>i.id!==id&&i.state!=='confirmed'&&i.data.student===item.data.student&&i.data.date===item.data.date&&i.data.version>item.data.version))throw Error('ألغ العمليات التابعة الأحدث أولًا حتى لا تختلف النسخ');v.items=v.items.filter(i=>i.id!==id);await save();});},
- flush(){return opened(async(v,save,g)=>{let confirmed=0;for(const i of v.items){if(i.state==='confirmed')continue;if(['blocked','conflict'].includes(i.state))break;let actor;try{actor=await verify()}catch(e){if(!e.network&&deviceMode(await record()))await disableTrust();throw e;}if(!same(v.account,actor)||g!==generation){if(deviceMode(await record()))await disableTrust();throw Error('لم يُرسل شيء بالحساب المختلف؛ افتح البوابة بالحساب المرتبط');}i.state='sending';await save();if(g!==generation)break;let r;try{const {expectedWorkflowRevision,...body}=i.data;r=await fetch(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,replay:{key:i.id,actor:v.account.id,school:v.account.school,role:v.account.role,...(i.data.action==='parent-reply'?{expectedStatus:'parent-notified'}:{}),...(i.data.action==='submit'?{expectedWorkflowRevision}:{})}})});}catch{break;}
- if(r.ok&&r.headers.get('content-type')?.includes('application/json')){const ack=await r.json();if(ack.operationKey!==i.id)throw Error('لم يؤكد الخادم معرّف العملية');const d=i.data;if(v.snapshot?.date===d.date){if(d.noticeId)v.snapshot.rows=v.snapshot.rows.filter(x=>x.noticeId!==d.noticeId);if(d.student){const increments=d.action==='mark'||d.action==='mark-day'||d.action==='mark-leave'||d.action==='submit'&&d.attendanceStatus!==undefined;for(const row of v.snapshot.rows.filter(x=>x.student===d.student)){if(increments)row.version=d.version+1;if(row.period===d.period&&(d.status||d.attendanceStatus))row.status=d.status||d.attendanceStatus;}if(d.action==='submit')v.snapshot.rows=v.snapshot.rows.filter(x=>x.student!==d.student||x.period!==d.period);if(['mark-day','mark-leave'].includes(d.action))v.snapshot.rows=v.snapshot.rows.filter(x=>x.student!==d.student)}}i.state='confirmed';i.data={action:d.action};confirmed++;await save();continue;}
+ flush(){return opened(async(v,save,g)=>{let confirmed=0;for(const i of v.items){if(i.state==='confirmed')continue;if(['blocked','conflict'].includes(i.state))break;let actor;try{actor=await verify()}catch(e){if(!e.network&&deviceMode(await record()))await disableTrust();throw e;}if(!same(v.account,actor)||g!==generation){if(deviceMode(await record()))await disableTrust();throw Error('لم يُرسل شيء بالحساب المختلف؛ افتح البوابة بالحساب المرتبط');}i.state='sending';await save();if(g!==generation)break;let r;try{
+ const replay={key:i.id,actor:v.account.id,school:v.account.school,role:v.account.role};let target=endpoint,payload;
+ if(i.data.action==='record-create'){target='/api/signing/records';payload={id:i.data.recordId,body:i.data.body,slots:[{id:'teacher',account:i.data.teacher,role:'teacher'}],replay};}
+ else if(i.data.action==='record-sign'){target='/api/signing/records/'+encodeURIComponent(i.data.recordId)+'/sign';payload={version:i.data.version,slot:i.data.slot,ink:i.data.ink,method:'remote',size:1,...(i.data.reply!==undefined?{reply:i.data.reply,replyAttachments:i.data.replyAttachments}:{}),replay};}
+ else{const {expectedWorkflowRevision,...body}=i.data;payload={...body,replay:{...replay,...(i.data.action==='parent-reply'?{expectedStatus:'parent-notified'}:{}),...(i.data.action==='submit'?{expectedWorkflowRevision}:{})}};}
+ r=await fetch(target,{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(20000)});
+ }catch{break;}
+ if(r.ok&&r.headers.get('content-type')?.includes('application/json')){const ack=await r.json();if(ack.operationKey!==i.id)throw Error('لم يؤكد الخادم معرّف العملية');const d=i.data;if(d.action==='record-sign'&&v.snapshot?.sequential)v.snapshot.sequential.records=v.snapshot.sequential.records.filter(x=>x.id!==d.recordId);if(v.snapshot?.date===d.date){if(d.noticeId)v.snapshot.rows=v.snapshot.rows.filter(x=>x.noticeId!==d.noticeId);if(d.student){const increments=d.action==='mark'||d.action==='mark-day'||d.action==='mark-leave'||d.action==='submit'&&d.attendanceStatus!==undefined;for(const row of v.snapshot.rows.filter(x=>x.student===d.student)){if(increments)row.version=d.version+1;if(row.period===d.period&&(d.status||d.attendanceStatus))row.status=d.status||d.attendanceStatus;}if(d.action==='submit')v.snapshot.rows=v.snapshot.rows.filter(x=>x.student!==d.student||x.period!==d.period);if(['mark-day','mark-leave'].includes(d.action))v.snapshot.rows=v.snapshot.rows.filter(x=>x.student!==d.student)}}i.state='confirmed';i.data={action:d.action};confirmed++;await save();continue;}
  if(r.status===409){i.state='conflict';await save();}else if([400,403,404,422].includes(r.status)){i.state='blocked';await save();}break;
  }const old=v.items.filter(i=>i.state==='confirmed').slice(0,-50);if(old.length){v.items=v.items.filter(i=>!old.includes(i));await save()}return {confirmed};});}
 });
 
 const offlineURL='/hani-offline.html';
-let dialog=null;
+let preparing=false,preparationHost=null;
 async function shellReady(){
  if(!navigator.serviceWorker||!window.isSecureContext)throw Error('هذا المتصفح لا يدعم تجهيز الصفحة دون اتصال');
- await navigator.serviceWorker.register('/hani-push-worker.js',{scope:'/',updateViaCache:'none'});
- const deadline=Date.now()+20000;
- while(Date.now()<deadline){
-  const cacheNames=await caches.keys();
-  for(const name of cacheNames.filter(n=>n==='hani-offline-public-shell-v4')){
-   const cache=await caches.open(name);
-   const paths=['/hani-offline.html','/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js'];
-   if((await Promise.all(paths.map(path=>cache.match(new URL(path,location.origin).href)))).every(r=>r?.ok&&r.headers.get('X-Hani-Offline-Static')==='1'))return;
-  }
-  await new Promise(resolve=>setTimeout(resolve,250));
+ const version='hani-offline-public-shell-v5',paths=['/hani-offline.html','/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js'];
+ const bounded=(p,ms)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('انتهت مهلة تجهيز ملفات التشغيل')),ms);Promise.resolve(p).then(x=>{clearTimeout(timer);resolve(x)},e=>{clearTimeout(timer);reject(e)})});
+ async function ready(){
+  const worker=navigator.serviceWorker.controller;if(!worker)return false;
+  const ok=await new Promise(resolve=>{const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();resolve(false)},450);channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();resolve(e.data?.cacheVersion===version)};try{worker.postMessage({type:'hani-offline-cache-version'},[channel.port2])}catch{clearTimeout(timer);channel.port1.close();resolve(false)}});
+  if(!ok)return false;
+  try{const cache=await bounded(caches.open(version),2000);const responses=await bounded(Promise.all(paths.map(path=>cache.match(new URL(path,location.origin).href))),2000);return responses.every(r=>r?.ok&&r.headers.get('X-Hani-Offline-Static')==='1')}catch{return false}
  }
- throw Error('لم يكتمل تنزيل ملفات العمل دون اتصال. حاول مرة أخرى وأنت متصل.');
+ if(await ready())return; // The same version is already installed; never redownload it.
+ const deadline=Date.now()+14000;
+ await bounded(navigator.serviceWorker.register('/hani-push-worker.js',{scope:'/',updateViaCache:'none'}),7000);
+ while(Date.now()<deadline){if(await ready())return;await new Promise(resolve=>setTimeout(resolve,200))}
+ throw Error('لم يكتمل حفظ ملفات التشغيل خلال المهلة. لم تُمسح سجلاتك؛ اضغط إعادة المحاولة.');
 }
-function showPreparation(button){
+async function showPreparation(button){
  if(!navigator.onLine){location.href=offlineURL;return;}
- if(dialog?.isConnected){dialog.focus();return;}
+ if(preparing)return;preparing=true;
  const q=window.HaniOfflineQueue,el=(tag,caption)=>{const n=document.createElement(tag);if(caption!==undefined)n.textContent=caption;return n};
- dialog=el('dialog');dialog.className='hani-offline-preparation';dialog.dir='rtl';dialog.setAttribute('aria-labelledby','haniOfflineTitle');dialog.style.cssText='border:1px solid #b5cfbf;border-radius:16px;padding:20px;width:min(92vw,400px);max-height:80dvh;overflow:auto;color:#143d36;background:white;font:inherit;text-align:right';
- const title=el('h2','العمل دون إنترنت');title.id='haniOfflineTitle';title.style.margin='0 0 12px';
- const intro=el('p','حفظ نسخة اليوم على جهازك الشخصي بمفتاح محلي مشفّر، دون كلمة مرور إضافية. احمِ الجهاز بقفل الشاشة.');
- const form=el('form'),label=el('label'),pass=el('input');pass.type='password';pass.autocomplete='off';pass.maxLength=128;pass.id='haniOfflineLocalPass';label.htmlFor=pass.id;label.hidden=true;label.style.display='none';
- const save=el('button','تجهيز الجهاز'),close=el('button','إغلاق'),open=el('a','فتح مساحة العمل'),state=el('p','جارٍ تجهيز الجهاز…');save.type='submit';save.hidden=true;close.type='button';close.disabled=true;open.href=offlineURL;open.hidden=true;state.setAttribute('role','status');
- label.append(document.createTextNode('عبارة النسخة القديمة (مرة واحدة فقط للترحيل)'),pass);form.append(label,save,close);dialog.append(title,intro,form,state,open);document.body.append(dialog);
- let busy=false,disposed=false,mode='none';
- close.onclick=()=>{if(!busy)dialog.close()};
- dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
- dialog.addEventListener('close',()=>{disposed=true;pass.value='';q.lock();dialog.remove();dialog=null;button?.focus()},{once:true});
- dialog.showModal();
- async function prepare(){
-  if(busy||disposed)return;busy=true;save.disabled=close.disabled=true;state.textContent='جارٍ تنزيل النسخة الآمنة من الخادم…';const oldPass=pass.value;pass.value='';
+ if(preparationHost?.isConnected)preparationHost.remove();
+ const host=el('span');preparationHost=host;host.id='haniOfflineInline';host.dir='rtl';host.style.cssText='display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:min(100%,520px);padding:4px 7px;font:inherit;vertical-align:middle';
+ const progress=el('progress');progress.max=3;progress.value=0;progress.style.cssText='width:72px;height:12px;accent-color:#16804b';progress.setAttribute('aria-label','مراحل تجهيز الجهاز');
+ const percent=el('strong','٠٪'),state=el('span','جارٍ التحقق من الجهاز…');state.setAttribute('role','status');state.setAttribute('aria-live','polite');state.style.cssText='font-size:.86em;color:#46655b;';
+ const form=el('form'),pass=el('input'),send=el('button','ترحيل النسخة القديمة');form.hidden=true;form.style.cssText='display:none;gap:5px;align-items:center';pass.type='password';pass.autocomplete='off';pass.maxLength=128;pass.id='haniOfflineLocalPass';pass.placeholder='عبارة النسخة القديمة (مرة واحدة فقط)';pass.setAttribute('aria-label','عبارة النسخة القديمة');send.type='submit';form.append(pass,send);
+ const open=el('a','فتح الطابور');open.href=offlineURL;open.hidden=true;open.style.cssText='display:none;color:#145a39;font-weight:bold';
+ host.append(progress,percent,state,form,open);button.after(host);button.disabled=true;
+ delete button.dataset.offlineReady;button.textContent='جارٍ تجهيز العمل دون إنترنت';button.style.removeProperty('background');button.style.removeProperty('color');
+ let mode='none';
+ function stage(value,message){progress.value=value;percent.textContent=['٠٪','٣٣٪','٦٧٪','١٠٠٪'][value];state.textContent=message;}
+ function release(){q.lock();preparing=false;button.disabled=false;}
+ function fail(error){state.textContent=error?.message||'تعذر التجهيز؛ حاول مجددًا.';state.style.color='#a1192e';button.textContent='إعادة تجهيز العمل دون إنترنت';delete button.dataset.offlineReady;release();}
+ async function prepare(oldPass){
+  stage(0,'١. التحقق من الحساب وحماية الجهاز…');
+  const staticResult=shellReady().then(()=>({ok:true}),error=>({ok:false,error}));
   try{
-   await q.prepareDevice(oldPass);mode='device';label.hidden=save.hidden=true;label.style.display='none';pass.required=false;
-   await shellReady();open.hidden=false;
-   try{await q.flush()}catch{}
-   const snapshot=await q.capture(today());
-   if(disposed)return;state.textContent='تم تجهيز هذا الجهاز للعمل دون إنترنت حتى عودة الاتصال. نسخة اليوم: '+snapshot.date+'.';
-   button.textContent='جاهز للعمل دون إنترنت ✓';button.dataset.offlineReady='true';close.textContent='تم';
-  }catch(e){if(!disposed){state.textContent=e.message||'تعذر تجهيز النسخة؛ حاول مرة أخرى.';save.hidden=false;save.textContent='إعادة المحاولة';save.disabled=false;if(mode==='legacy'){label.hidden=false;label.style.display='block';}}}
-  finally{q.lock();busy=false;close.disabled=false;}
+   await q.prepareDevice(oldPass);mode='device';form.hidden=true;form.style.display='none';
+   stage(1,'٢. تجهيز بيانات اليوم والطلبات المدعومة…');
+   const current=await q.list(),pending=current.items.some(i=>i.state!=='confirmed');
+   const saved=await q.snapshot();const recent=!!saved&&saved.date===today()&&Date.now()-saved.capturedAt<120000;const snapshot=pending||recent?saved:await q.capture(today());
+   stage(2,'٣. التحقق من ملفات التشغيل المحفوظة…');const installed=await staticResult;if(!installed.ok)throw installed.error;
+   if(!snapshot){open.hidden=false;open.style.display='inline';throw Error('توجد عمليات معلقة محفوظة؛ افتح الطابور ثم جهّز نسخة جديدة.');}
+   if(pending){open.hidden=false;open.style.display='inline';}
+   stage(3,pending?'النسخة السابقة محفوظة، والطابور بانتظار الإرسال.':'تم حفظ نسخة اليوم على هذا الجهاز'+(recent?' (مجهزة مسبقًا).':'.'));
+   button.textContent='جاهز للعمل بدون إنترنت ✓';button.dataset.offlineReady='true';button.style.setProperty('background','#16794a','important');button.style.setProperty('color','#ffffff','important');state.style.color='#16794a';release();
+  }catch(e){if(mode==='legacy'){form.hidden=false;form.style.display='inline-flex';send.disabled=false;}fail(e);}
  }
- form.addEventListener('submit',async e=>{e.preventDefault();await prepare()});
- (async()=>{try{mode=await q.mode();if(disposed)return;if(mode==='legacy'){label.hidden=false;label.style.display='block';pass.required=true;save.hidden=false;save.textContent='ترحيل النسخة القديمة';state.textContent='أدخل عبارة الحماية السابقة مرة واحدة فقط للحفاظ على المسودات القديمة. لن تُطلب بعدها.';close.disabled=false;}else{pass.required=false;await prepare();}}catch(e){if(!disposed){state.textContent=e.message;close.disabled=false;}}})();
+ try{
+  mode=await q.mode();if(mode==='legacy'){
+   stage(0,'للنسخة القديمة فقط: أدخل عبارتها مرة واحدة لترحيل المسودات.');form.hidden=false;form.style.display='inline-flex';send.disabled=false;
+   form.addEventListener('submit',e=>{e.preventDefault();if(!preparing)preparing=true;button.disabled=send.disabled=true;const value=pass.value;pass.value='';void prepare(value)});
+   return;
+  }
+  await prepare('');
+ }catch(e){fail(e)}
 }
-window.HaniOfflinePrepare=Object.freeze({show:showPreparation});
+let backgroundBusy=false;
+async function resumePending(){
+ if(backgroundBusy||preparing||secret||!navigator.onLine||document.hidden||location.pathname==='/hani-offline.html'||document.getElementById('offlineWorkspace'))return;
+ try{if(localStorage.getItem(preparedMarker)!=='1')return;}catch{return;}
+ backgroundBusy=true;
+ try{if(await window.HaniOfflineQueue.mode()!=='device'||preparing||secret)return;await window.HaniOfflineQueue.unlockDevice();const before=await window.HaniOfflineQueue.list();if(before.items.some(x=>x.state==='pending'||x.state==='sending'))await window.HaniOfflineQueue.flush();const after=await window.HaniOfflineQueue.list();window.dispatchEvent(new CustomEvent('hani-offline-queue-summary',{detail:{pending:after.items.filter(x=>x.state==='pending'||x.state==='sending').length,needsReview:after.items.filter(x=>x.state==='conflict'||x.state==='blocked').length}}));}catch{}finally{if(!preparing)window.HaniOfflineQueue.lock();backgroundBusy=false;}
+}
+window.HaniOfflinePrepare=Object.freeze({show:showPreparation,resume:resumePending});
+if(location.pathname!=='/hani-offline.html'){window.addEventListener('online',()=>void resumePending());window.addEventListener('focus',()=>void resumePending());setTimeout(()=>void resumePending(),350);}
+
 const portalButton=document.getElementById("haniOfflinePrepareButton");if(portalButton)portalButton.onclick=()=>showPreparation(portalButton);
 })();

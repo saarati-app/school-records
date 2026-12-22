@@ -1,10 +1,12 @@
 name: Dot encrypted offline queue and atomic replay
 on:
   push:
-    branches: [hani-v5-6-development, task/v5-offline-one-tap-20261222, task/dot-offline-replay-20261222, task/dot-availability-offline-supervisor-20261222]
+    branches: [hani-v5-6-development, task/v5-offline-red-instructions-20261222, task/v5-offline-one-tap-20261222, task/dot-offline-replay-20261222, task/dot-availability-offline-supervisor-20261222]
     paths:
       - 'hani-offline*'
       - 'hani-push-worker.js'
+      - 'hani-view-guard.js'
+      - 'tests/hani-view-guard.browser.cjs'
       - 'server-development/student-period-replay.sql'
       - 'server-development/student-period-workflow.cjs'
       - 'server-development/offline-shell-assets.cjs'
@@ -51,4 +53,4 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
-      - run: node --test tests/hani-offline-queue.browser.cjs
+      - run: node --test tests/hani-offline-queue.browser.cjs tests/hani-view-guard.browser.cjs

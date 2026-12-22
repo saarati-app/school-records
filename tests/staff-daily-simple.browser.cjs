@@ -15,7 +15,7 @@ if(p.endsWith('/staff-ledger'))return json({events:[],waiting:[]});
 if(p.includes('/records/')){const id=p.split('/')[4],r=records.get(id);if(!r)return route.fulfill({status:404,json:{error:'not found'}});if(p.endsWith('/sign')){assert.equal(body.slot,'manager');assert.equal(body.version,r.version);assert.ok(body.ink.strokes[0].points.length>1);r.slots[0].ink=body.ink;r.slots[0].signedBy='manager-fixture';r.version++;signs.push(id)}return json(r);}
 return route.fulfill({status:404,json:{error:'unknown'}})
 });
-await page.goto('https://staff.test/hani-staff-ledger.html?daily=1&date=2026-12-22');await page.getByText('معلم اختبار أ',{exact:true}).waitFor();
+await page.goto('https://staff.test/hani-staff-ledger.html?daily=1&date=2026-12-22');await page.locator('#batchTeachers').getByText('معلم اختبار أ',{exact:true}).waitFor();
 assert.equal(await page.locator('#from').isVisible(),true);assert.equal(await page.locator('#to').isVisible(),true);
 await page.locator('#batchTeachers input').nth(0).check();await page.locator('#batchTeachers input').nth(1).check();
 await page.locator('#to').fill('2026-12-23');await page.locator('#batchSave').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('توقيعك'));assert.equal(batches,0);

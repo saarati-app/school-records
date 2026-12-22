@@ -177,7 +177,7 @@ if(typeof module!=='undefined'&&module.exports){module.exports={...module.export
  const notice=(text,kind='info')=>window.HaniVisualStatus?.show?window.HaniVisualStatus.show($('status'),text,kind):($('status').textContent=text);
  const weekly=window.HaniTimetableView.mount($('tvPreview'));
  const scopeIds=['grade','section','weekday','effective'],portalMode=new URLSearchParams(location.search).get('portal')==='1';
- let token='',busy=false,teachers=[],classes=[],manager=null,epoch=0,loaded=null,imported=null,importOwner=null,importAssignments=new Map(),loadedDraft=false,teacherNames=new Map();
+ let token='',busy=false,teachers=[],classes=[],manager=null,epoch=0,loaded=null,imported=null,importOwner=null,importAssignments=new Map(),loadedDraft=false,teacherNames=new Map(),swapOptions=[];
  const scope=()=>({grade:Number($('grade').value),section:$('section').value.trim(),weekday:Number($('weekday').value),effective:$('effective').value});
  const key=q=>JSON.stringify([q.grade,q.section,q.weekday,q.effective]);
  const current=e=>e===epoch&&navigator.onLine!==false;
@@ -185,10 +185,11 @@ if(typeof module!=='undefined'&&module.exports){module.exports={...module.export
  function controls(){
   document.querySelectorAll('button,input,select').forEach(el=>{el.disabled=busy});
   for(const id of ['save','add','remove'])$(id).disabled=busy||!canEdit();
+  $('swapToggle').disabled=busy||!manager||swapOptions.length<2;$('swapApply').disabled=busy||!manager||swapOptions.length<2;
   $('viewDraftWeek').disabled=busy||!manager||!imported; $('viewApprovedWeek').disabled=busy||!manager; $('draftOpen').disabled=busy||!manager||!imported; $('assignSubject').disabled=busy||!manager||!imported||!loadedDraft;
  }
  function empty(text='اختر النطاق ثم اعرض الجدول قبل تحريره'){
-  weekly.clear();epoch++;loaded=null;loadedDraft=false;$('rows').replaceChildren();$('revision').textContent=text;controls();
+  clearSwap();weekly.clear();epoch++;loaded=null;loadedDraft=false;$('rows').replaceChildren();$('revision').textContent=text;controls();
  }
  function clear(text){
   token='';manager=null;teachers=[];classes=[];imported=null;importOwner=null;importAssignments.clear();teacherNames.clear();$('draftFile').value='';$('draftInfo').textContent='';$('draftSubject').replaceChildren();$('draftTeacher').replaceChildren();$('class-list').replaceChildren();$('token').value='';$('portal').hidden=true;$('login').hidden=false;empty(text);
@@ -269,7 +270,7 @@ if(typeof module!=='undefined'&&module.exports){module.exports={...module.export
   for(const t of teachers)option(sel,t.id,(teacherNames.get(t.id)||t.id)+(t.role==='manager'?' (مدير)':''));
  }
  function showDraft(){
-  weekly.clear();
+  clearSwap();weekly.clear();
   if(!imported||importOwner!==manager)throw Error('استورد ملف الجدول أولاً');
   const q=scope();if(!q.section||!q.effective)throw Error('حدد الفصل وتاريخ السريان');
   const periods=imported.days.get(q.grade+':'+q.weekday);
@@ -299,7 +300,7 @@ if(typeof module!=='undefined'&&module.exports){module.exports={...module.export
  }
  function weekRoster(){return teachers.map(t=>({id:t.id,label:(teacherNames.get(t.id)||t.id)+(t.role==='manager'?' (مدير)':'')}));}
  async function previewDraftWeek(){
-  const e=epoch,q=scope();await check(e);
+  clearSwap();const e=epoch,q=scope();await check(e);
   if(!imported||importOwner!==manager)throw Error('استورد ملف الجدول أولاً');
   const groups=imported.grades.map(grade=>{
    const matches=classes.filter(c=>c.grade===grade);
@@ -314,17 +315,34 @@ if(typeof module!=='undefined'&&module.exports){module.exports={...module.export
  }
  async function previewApprovedWeek(){
   const e=epoch,q=scope();if(!q.effective)throw Error('حدد تاريخ السريان');await check(e);
-  const groups=[];
+  const groups=[],eligible=[];
   for(const c of classes){
    const days=[];
    for(let weekday=0;weekday<5;weekday++){
     const r=await req('/attendance/timetable?'+new URLSearchParams({grade:c.grade,section:c.section,weekday,effective:q.effective,date:q.effective}));
     if(!current(e))return;days.push(r?.periods||[]);
+    if(r?.effective)for(const p of r.periods||[])if(swapSubject(p.subject)&&teachers.some(t=>t.id===p.teacher&&t.role==='teacher'))eligible.push({grade:c.grade,section:c.section,weekday,period:p.period,teacher:p.teacher,subject:p.subject,expectedEffective:r.effective});
    }
    if(days.some(d=>d.length))groups.push({label:'الصف '+c.grade+' / '+c.section,days});
   }
-  await check(e);weekly.set({label:groups.length?'الجداول المعتمدة بتاريخ '+q.effective:'لا توجد جداول معتمدة بتاريخ '+q.effective,classes:groups,teachers:weekRoster(),slots:approvedSlots(groups)});
+  await check(e);setSwapOptions(eligible);weekly.set({label:groups.length?'الجداول المعتمدة بتاريخ '+q.effective:'لا توجد جداول معتمدة بتاريخ '+q.effective,classes:groups,teachers:weekRoster(),slots:approvedSlots(groups)});
  }
+ const swapSubject=s=>typeof s==='string'&&new Set(['لغة','لغة عربية','اللغة العربية','لغتي','لغتي الجميلة','رياضيات','الرياضيات','علوم','العلوم']).has(s.trim().replace(/\s+/g,' '));
+ const swapDays=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس'];
+ const swapLabel=s=>swapDays[s.weekday]+' — الصف '+s.grade+' / '+s.section+' — الحصة '+s.period+' — '+s.subject+' — '+(teacherNames.get(s.teacher)||s.teacher);
+ function clearSwap(){swapOptions=[];$('swapPanel').hidden=true;$('swapStatus').textContent='';$('swapToggle').disabled=true;$('swapFirst').replaceChildren();$('swapSecond').replaceChildren();}
+ function setSwapOptions(eligible){clearSwap();swapOptions=eligible;for(const id of ['swapFirst','swapSecond']){option($(id),'','اختر الحصة');eligible.forEach((s,i)=>option($(id),String(i),swapLabel(s)));}}
+ $('swapToggle').onclick=()=>{if(!manager||swapOptions.length<2)return;$('swapPanel').hidden=!$('swapPanel').hidden;$('swapStatus').textContent='';if(!$('swapPanel').hidden){$('swapEffective').value=$('effective').value; $('swapFirst').focus();}};
+ $('swapCancel').onclick=()=>{$('swapPanel').hidden=true;$('swapStatus').textContent='';};
+ $('swapApply').onclick=()=>act(async()=>{
+  const e=epoch;await check(e);const i=$('swapFirst').value,k=$('swapSecond').value,first=swapOptions[Number(i)],second=swapOptions[Number(k)],effective=$('swapEffective').value;
+  if(!i||!k||!first||!second||i===k||first.teacher===second.teacher){$('swapStatus').textContent='اختر حصتين مختلفتين لمعلّمين مختلفين.';return;}
+  if(!effective||effective<=first.expectedEffective||effective<=second.expectedEffective){$('swapStatus').textContent='حدد تاريخ سريان بعد نسختي الجدول الأصليتين.';return;}
+  if(!confirm('تبديل: '+swapLabel(first)+' ↔ '+swapLabel(second)+'، بدءًا من '+effective+'؟'))return;
+  try{await req('/attendance/timetable-swap','POST',{expectedAccount:manager,mode:'weekly-revision',effective,first,second});await check(e);}
+  catch(err){let message=err.message;for(const [id,name] of teacherNames)message=message.split(id).join(name);$('swapStatus').textContent=message;throw Object.assign(Error(message),{status:err.status});}
+  $('effective').value=effective;await previewApprovedWeek();$('swapStatus').textContent='تم اعتماد التبديل وحفظ النسخة الجديدة.';notice('تم اعتماد التبديل وحفظ النسخة الجديدة.','success');
+ });
  async function act(fn){
   if(busy||navigator.onLine===false)return;
   busy=true;controls();

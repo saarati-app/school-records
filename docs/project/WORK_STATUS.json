@@ -3832,14 +3832,28 @@
     "accountability_candidate": {
       "commit": "f1e01f8c59033fbae6836ae270fbc1b4588df79f",
       "status": "detached syntax-only; WebKit pending",
-      "finder": "true Hijri from/to already wired; attachment inside sign-area hidden during director review; move to saved reply, show original teacher and actual from/to in dual calendar, highlight current action by actor and stage."
+      "finder": "true Hijri from/to already wired; attachment inside sign-area hidden during director review; move to saved reply, show original teacher and actual from/to in dual calendar, highlight current action by actor and stage.",
+      "focused_run": 51099932636
     },
     "reminders_candidate": {
       "patch": "dot-record-reminders-3c990.patch",
       "sha256": "d9f905752d97964f2db6995392b3c5774d1345ad47834ef7c016f9963546b1b1",
       "status": "4/4 focused synthetic passed, browser pending; not published",
-      "scope": "extend native recordPilot494.schedules dueDate/tasksToday/scheduleSettings centrally via raw sync; existing adminPlanner2026 legacy push fallback; daily, weekly, monthly, term, custom date, stable aliases and custom record; no automated approval."
-    }
+      "scope": "extend native recordPilot494.schedules dueDate/tasksToday/scheduleSettings centrally via raw sync; existing adminPlanner2026 legacy push fallback; daily, weekly, monthly, term, custom date, stable aliases and custom record; no automated approval.",
+      "browser_patch": {
+        "path": "dot-ux-prepared/raw-reminder-browser.patch",
+        "sha256": "950573680eb36e7de79792a3b3dc2f86d27dabbc3ced05d90ceaddfb15077a40",
+        "scope": "real raw UI add custom date, same canonical snapshot across Windows/WebKit tablet"
+      }
+    },
+    "preview_candidate": {
+      "patch": "dot-record-preview-prepared/record-preview.patch",
+      "sha256": "b16c10b4217374c2a31da03cc2442eaba0eb0b9a69809c6eb84824245e38fd62",
+      "assets": 29,
+      "meetings": 16,
+      "status": "4/4 local unit and image source/hash pass; raw V5 entrypoint and Docker build integration being prepared, not published"
+    },
+    "integration_local": "9/9 local patch tests pass; raw original index unchanged; exact visual batch pending actual raw preview delta and browser focused."
   },
   "v5_timed_announcements_portfolio_daily_followup_20261222": {
     "request": "18:41 user asks timed school schedules/notices from/to for teacher/parent, director retained; central one teacher achievement portfolio with requirements/evidence attachments shared with director; daily teacher absence presentation grouping existing accountability and waiting canonically, never duplicate.",
@@ -3849,6 +3863,19 @@
       "notices": "notification inbox projects other alerts, no timed school-wide notice engine; candidate design central school/role scoped with inclusive Riyadh dates, own manager archive and controlled attachment access.",
       "portfolio": "legacy evidence.js 11 categories relies on disabled Supabase config, no central portal route; candidate central canonical evidence with immutable teacher binding and bounded attachment access, no unauthorized migration.",
       "absence_daily": "existing loadDay uses staff-ledger per teacher/date, original draft IDs and deduped waiting rows, verified historical PG fixture; need only filter absences, grouping by teacher, current date link refresh, no writes."
+    },
+    "daily_grouping": {
+      "patch": "dot-ux-prepared/daily-teacher-groups-3c990b1.patch",
+      "sha256": "39309311aaec764f5f15f4b7235345d32b31ffa775544482f3094723e0ade825",
+      "status": "unit renderer 1/1 pass; grouped absences, waiting canonical IDs, joint classes, date links, no writes; active roster limitation; WebKit PG test extended."
+    },
+    "notices_candidate": {
+      "branch": "hani-notices-isolated-3c990b1",
+      "commit": "809eb554904f08256cd910e623220594a5830efe",
+      "status": "isolated integration, input checks passed; actual HTTP/PG pending, feature flag off until migration."
+    },
+    "portfolio_candidate": {
+      "status": "local canonical append-only module 11 categories, role binding and bounded attachment evidence; PG test in progress; additive migration plan, no old Supabase reads."
     }
   }
 }

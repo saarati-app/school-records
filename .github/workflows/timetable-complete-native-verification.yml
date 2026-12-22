@@ -1,0 +1,62 @@
+name: Complete timetable native V5 and database compatibility
+on:
+  push:
+    branches: [verification/timetable-complete-native-20261222]
+permissions:
+  contents: read
+jobs:
+  native-v5:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: native_test
+          POSTGRES_PASSWORD: isolated_synthetic_fixture
+          POSTGRES_DB: native_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U native_test -d native_test"
+          --health-interval 3s --health-timeout 3s --health-retries 15
+    env:
+      HANI_NATIVE_TEST_DB: postgresql://native_test:isolated_synthetic_fixture@127.0.0.1:5432/native_test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: npx playwright install --with-deps webkit
+      - run: node --test tests/hani-native-v5-hosted-browser.cjs
+
+  compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_timetable_ci
+          POSTGRES_PASSWORD: synthetic_fixture_only
+          POSTGRES_DB: hani_timetable_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U hani_timetable_ci -d hani_timetable_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_TIMETABLE_TEST_DB: postgresql://hani_timetable_ci:synthetic_fixture_only@127.0.0.1:5432/hani_timetable_ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund
+      - run: |
+          set -euo pipefail
+          for schema in schema sessions student-schema; do psql "$HANI_TIMETABLE_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"; done
+          node --test tests/hani-timetable-deployed-base-compat.pg.cjs

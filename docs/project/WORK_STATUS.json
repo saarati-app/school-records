@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Staff absence/teacher response/notifications/day links and timetable-first view plus atomic swap merged after actual disposable PostgreSQL/WebKit tests. Exact combined release gate pending; host remains previously verified 98041e472aeddcc5d5e5ca518fce8ca6435ebced.",
+  "status": "Staff combined flow and atomic timetable swap merged after actual disposable PostgreSQL/WebKit tests; exact release held by failed Hodoor old-route regression and rehearsal owner-dashboard assertion. Previously verified host 98041e472aeddcc5d5e5ca518fce8ca6435ebced remains unchanged.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
   "staging_deployed_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
@@ -10,7 +10,7 @@
   "external_acceptance_run": 50966463219,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "No active shared release lease; latest existing-host release exact public readback verified. Preserve scope split; staff core issue #14 pending Dot.",
-  "next": "Verify exact merged 551b3eb67e90c35d246188e4c78bdbce3956018b full/rehearsal and impacted checks; routine existing-host update + external exact assets, TLS and denials if passing. Exact original timetable visual parity, real official timetable/private account/roster, physical device/push and owner PDF acceptance remain open.",
+  "next": "PR #29 adjusts existing cumulative-route regression without weakening assertions, plus rehearsal trigger coverage; await focused WebKit/PostgreSQL 50985177961 then merge if passing. Exact combined full/Hodoor/rehearsal must pass before ordinary current server deployment; investigate owner dashboard rehearsal failure in Dot's non-overlapping scope if reproducible.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -2991,5 +2991,30 @@
     "failed": 0,
     "status": "ACTUAL_PG_WEBKIT_CORE_AND_UI_PASS_MERGED_EXACT_RELEASE_PENDING",
     "scope": "Manager-only two approved lessons among Arabic/math/science and active teachers; explicit effective date creates weekly revision, retains historic attendance; successful nonconflicting cross-day/class swap, visible future class conflict rejected with no writes, excludes other subjects. No actual school data or physical device."
+  },
+  "combined_release_regression_20261222": {
+    "sha": "551b3eb67e90c35d246188e4c78bdbce3956018b",
+    "full": {
+      "run": 50984240797,
+      "result": "success"
+    },
+    "hodoor": {
+      "run": 50984240764,
+      "job": 157399339910,
+      "result": "failure",
+      "failure": "reviewed-calendar.pg.test.cjs line 52 waits for cumulative ledger from bare default day route; remaining 36 subtests including Hodoor PDF passed"
+    },
+    "rehearsal": {
+      "run": 50984240796,
+      "job": 157399342547,
+      "result": "failure",
+      "failure": "exclusive owner HTTPS step after first login and allowed=true; subsequent dashboard/snapshot assertions, exact specific predicate not isolated; backup/restore and staged update checks passed"
+    },
+    "fix_pr": 29,
+    "fix_head": "9fd6dc86daeb2dd1c214a56721791f8609b4bd6e",
+    "focused_head": "465907943cc77ecf3ce061e01156e8e9bdd47451",
+    "focused_run": 50985177961,
+    "release": "NOT_DEPLOYED",
+    "previous_deployed_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced"
   }
 }

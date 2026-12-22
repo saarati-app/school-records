@@ -9,8 +9,8 @@
   "deployment_run": 51098382237,
   "external_acceptance_run": 51098809797,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "3c990b1 deployed and public confirmed; new isolated six-part school UX follow-up in progress, no production changes.",
-  "next": "Collect isolated artifacts/test results; coordinate and integrate compatible hunks only after checking current head and actual scope; avoid simultaneous deployment.",
+  "active_scope": "3c990b1 live. Visual batch fd41433 now pushed shared, full and focused checks running; notices/portfolio remain isolated until current visual publication confirmed.",
+  "next": "Verify visual exact full/rootless, raw browser, staff/absence, accountability focused; publish and public verify, then coordinate additive notices/portfolio migration on newest verified base.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3833,7 +3833,9 @@
       "commit": "f1e01f8c59033fbae6836ae270fbc1b4588df79f",
       "status": "detached syntax-only; WebKit pending",
       "finder": "true Hijri from/to already wired; attachment inside sign-area hidden during director review; move to saved reply, show original teacher and actual from/to in dual calendar, highlight current action by actor and stage.",
-      "focused_run": 51099932636
+      "focused_run": 51099932636,
+      "fixture_followup": "8b6c30ed2628b6f020429ef79afd214cf8d286ed",
+      "focused_first_result": "51099932636 failed before new UI on document.hidden from multiple browser contexts; fixture corrected bringToFront; isolated rerun pending."
     },
     "reminders_candidate": {
       "patch": "dot-record-reminders-3c990.patch",
@@ -3851,9 +3853,30 @@
       "sha256": "b16c10b4217374c2a31da03cc2442eaba0eb0b9a69809c6eb84824245e38fd62",
       "assets": 29,
       "meetings": 16,
-      "status": "4/4 local unit and image source/hash pass; raw V5 entrypoint and Docker build integration being prepared, not published"
+      "status": "4/4 local unit and image source/hash pass; raw V5 entrypoint and Docker build integration being prepared, not published",
+      "raw_delta": {
+        "patch": "dot-record-preview-prepared/raw-entry-delta.patch",
+        "sha256": "7a61bfdf388e4360fc2837b0e510d33b3897399e9692fad97ee6485e70ccad3f",
+        "status": "Actual raw owner route and assets tested; 401 anonymous, 403 teacher, 200 owner no-store; Docker COPY; user actual visual acceptance pending."
+      }
     },
-    "integration_local": "9/9 local patch tests pass; raw original index unchanged; exact visual batch pending actual raw preview delta and browser focused."
+    "integration_local": "9/9 local patch tests pass; raw original index unchanged; exact visual batch pending actual raw preview delta and browser focused.",
+    "integrated_candidate": {
+      "sha": "fd4143364c2a26d979a6371196a1f0ba92aebef6",
+      "tree": "63b217a19c88eef40bdf7ef3dda2da2271ab4d6e",
+      "base": "3c990b125a0f6cd0f89fd5326124cb5972fc3595",
+      "status": "pushed shared; not deployed",
+      "scope": "Accountability visible teacher reply original dates/attachments with role-stage action; native reminders; daily canonical absence grouping; exact template first pages, owner-protected raw script/image + Docker COPY. 50 files incl 29 binary previews with source hashes; index unchanged.",
+      "local": "12/12 combined local tests incl raw access; 6/6 boot/offline/raw-preview retest; syntax; actual CI pending.",
+      "runs": {
+        "full": 51101336456,
+        "rootless": 51101336511,
+        "raw_browser": 51101336538,
+        "staff_daily_browser": 51101336533,
+        "hijri": 51101336425,
+        "account": 51101336579
+      }
+    }
   },
   "v5_timed_announcements_portfolio_daily_followup_20261222": {
     "request": "18:41 user asks timed school schedules/notices from/to for teacher/parent, director retained; central one teacher achievement portfolio with requirements/evidence attachments shared with director; daily teacher absence presentation grouping existing accountability and waiting canonically, never duplicate.",
@@ -3875,7 +3898,12 @@
       "status": "isolated integration, input checks passed; actual HTTP/PG pending, feature flag off until migration."
     },
     "portfolio_candidate": {
-      "status": "local canonical append-only module 11 categories, role binding and bounded attachment evidence; PG test in progress; additive migration plan, no old Supabase reads."
+      "patches": [
+        "teacher-portfolio-3c990.patch",
+        "teacher-portfolio-native-owner.patch",
+        "teacher-portfolio-migration.patch"
+      ],
+      "status": "REAL isolated PostgreSQL HTTP passed canonical shared row/bytes, school role denial, retry idempotency, MIME validation and same teacher account after username change; legacy 11 categories and 5 per category; additive migration pending coordination with notices; browser not verified."
     }
   }
 }

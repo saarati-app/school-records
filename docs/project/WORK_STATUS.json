@@ -3,14 +3,14 @@
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "Exact 4ca9cf7 STAGE_READY on Mrfqy; approved modern staff records preserved, teacher settings live draft and colors tested PG/HTTP/WebKit; owner real school import and device acceptance pending.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "b72cd49764ff0f0272d057efb143c90bc1b39178",
-  "staging_deployed_sha": "b72cd49764ff0f0272d057efb143c90bc1b39178",
-  "infra_ref": "af0438d33b68435acc64578b5c97d5273af2c5ce",
-  "deployment_run": 51076659401,
-  "external_acceptance_run": null,
+  "verified_code_base": "80b94f15ba7fc24433fcb6cc70491c4ea79d59dd",
+  "staging_deployed_sha": "80b94f15ba7fc24433fcb6cc70491c4ea79d59dd",
+  "infra_ref": "212a25541056185dd13e36eeec09df661c6ed2a6",
+  "deployment_run": 51078788390,
+  "external_acceptance_run": 51079635396,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "b72cd49 live verified; shared HEAD 80b94f1 meeting/accountability pre-sign PDF fast-forwarded and exact full/rootless/related tests running. Offline and supervisor isolated only.",
-  "next": "Meeting exact full 51077477014, rootless 51077477020, staff focused 51077477156, account 51077477073, permissions 51077476977; verify and publish exact before integrating next. Offline 98b62db workflow split jobs after 51075024096 canceled during browser installation. Supervisor 5d5336b scope PG pending. No overlapping deployment.",
+  "active_scope": "80b94f1 live and verified public HTTPS after 502 user report. Shared candidate e25d056 integrates offline replay + official supervisor scope + safe maintenance HTML/JSON and grouped backup digests; only CI, no deployment.",
+  "next": "Exact e25d056e51bfa5cc099041b4854333abab3f4fcf gates, full 51080402531, rootless 51080402410 includes maintenance marker and replay table. Check latest offline and supervisor PG/browser; no publish until actual maintenance and data integrity tests pass. Then verify real public HTTPS after deploy; still small port swap gap possible, not claim guaranteed zero downtime.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,19 +55,20 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "19a14f7c084cd9a07dd1819af03e613c1e35bf11",
+  "previous_staging_deployed_sha": "b72cd49764ff0f0272d057efb143c90bc1b39178",
   "verified_release": {
-    "sha": "b72cd49764ff0f0272d057efb143c90bc1b39178",
-    "scope": "expanded full timetable, modal lock, back one step; recovery and current source assets preserved",
-    "full": 51073373485,
-    "rehearsal": 51073373665,
-    "focused": 51073373614,
-    "deployment": 51076659401,
-    "external": null,
+    "sha": "80b94f15ba7fc24433fcb6cc70491c4ea79d59dd",
+    "scope": "meeting and accountability full PDF preview before signing, current archived PDF; timetable changes preserved. No physical device acceptance.",
+    "full": 51077477014,
+    "rehearsal": 51077477020,
+    "focused": 51077477156,
+    "deployment": 51078788390,
+    "external": 51079635396,
     "rehearsal_attempt": 2,
-    "account_recovery": 51073373469,
-    "verified_at_utc": "2026-12-22T14:04:44Z",
-    "physical_device_acceptance": false
+    "account_recovery": 51077477073,
+    "verified_at_utc": "2026-12-22T14:16:20Z",
+    "physical_device_acceptance": false,
+    "permissions": 51077476977
   },
   "private_workbook_version": 14,
   "owner_dashboard_checkpoint": {
@@ -262,13 +263,17 @@
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   },
   "previous_verified_release": {
-    "sha": "19a14f7c084cd9a07dd1819af03e613c1e35bf11",
-    "scope": "Daily only PDF seven periods; manager own periods; teacher lessons incl waiting; manager-directed guardian notice and return; durable missing submission alerts; student performance history; additive migration 2 tables rehearsed before deployment; no real student data committed. Unified manager authenticated center and notification bell. Physical acceptance pending.",
-    "full": 51052669823,
-    "rehearsal": 51052669977,
-    "focused": 51052669850,
-    "deployment": 51054630673,
-    "external": null
+    "sha": "b72cd49764ff0f0272d057efb143c90bc1b39178",
+    "scope": "expanded full timetable, modal lock, back one step; recovery and current source assets preserved",
+    "full": 51073373485,
+    "rehearsal": 51073373665,
+    "focused": 51073373614,
+    "deployment": 51076659401,
+    "external": null,
+    "rehearsal_attempt": 2,
+    "account_recovery": 51073373469,
+    "verified_at_utc": "2026-12-22T14:04:44Z",
+    "physical_device_acceptance": false
   },
   "chatgpt_v5_continuity": {
     "owner": "ChatGPT",
@@ -3426,15 +3431,19 @@
     "prepared": "Static shell+encrypted vault with role-bounded minimal snapshot and replay server candidate; local static cache tests 3/3; no real browser or PG/migration proof yet; no live publication.",
     "isolated_candidate": {
       "branch": "task/dot-offline-replay-20261222",
-      "commit": "98b62db38587595835b997795bc57e4451500a8e",
+      "commit": "220fb5e629691bffe25bb6985618f046565908a3",
       "tree": "82d97817a27002a0ef9176aaa6bc87ad6f8fcc9d",
       "base": "b72cd49764ff0f0272d057efb143c90bc1b39178",
-      "status": "PUSHED ISOLATED; prior canceled during playwright browser download; split PG and browser jobs, use preinstalled official Playwright container. No merge or deploy.",
+      "status": "INTEGRATED e25d056 exact combined checks pending; not deployed",
       "local": "Static offline/worker exact raw tests 3/3, syntax passed; focused CI pending",
       "patch": "dot-offline-prepared/rebased-offline-b72cd49.patch",
       "patchSha": "220170a4f1370603c17289293e83b2cf7bfdc72addb1a9477f1271016cef3509",
       "prior_commit": "fd0317dd1016d7f9372413efe064ffadc9b69faa",
-      "prior_run": 51075024096
+      "prior_run": 51075024096,
+      "run": 51078852254,
+      "pg_job": 157718354084,
+      "browser_job": 157718355182,
+      "result": "SUCCESS 4/4 PG/static, 2/2 actual Chromium & WebKit; simulated ack lost after committed side effect; actual WebKit network disconnect; no duplicate side effects and account switch denied"
     }
   },
   "v5_timetable_navigation_followup_20261222": {
@@ -3584,7 +3593,7 @@
       "commit": "80b94f15ba7fc24433fcb6cc70491c4ea79d59dd",
       "tree": "1de1554da10d40de1da6a754d412b593ee1bfbdd",
       "base": "b72cd49764ff0f0272d057efb143c90bc1b39178",
-      "status": "IN SHARED HEAD 80b94f1, exact publication gates pending",
+      "status": "DEPLOYED_STAGE_READY AND EXTERNAL_OK",
       "local": "6/6 actual identity PDFs incl drafted and all 16 approved templates; 3/3 actual meeting/accountability; no skipped. Authenticated draft PDF uses exact version, auto-opens teacher pane, approved archive exact, no false approval/ink; route denial tests in CI.",
       "run": 51074936231,
       "remaining": "Other typed records and source PDFs before sign, supervisor default/exclusions and unexecuted catalogue; physical device not accepted.",
@@ -3595,7 +3604,10 @@
         "staff": 51077477156,
         "account": 51077477073,
         "permissions": 51077476977
-      }
+      },
+      "deployment_run": 51078788390,
+      "deployment_job": 157718143920,
+      "external_run": 51079635396
     },
     "supervisor_local_candidate": {
       "base": "b72cd49764ff0f0272d057efb143c90bc1b39178",
@@ -3603,11 +3615,12 @@
       "sha256": "7c8fe932eb791cd5cd41633a85e9f81a44836a7c13c96bac6b528d7c6208113f",
       "scope": "Official central records default school-scoped read; explicit prior grants preserved; per record hidden all or single-account exclusion; private family/paper/credential data not widened; not sent/uncentralized catalog remains pending.",
       "local": "archive access 4/4; actual PG and UI test pending; not pushed",
-      "status": "PUSHED ISOLATED, NOT DEPLOYED",
+      "status": "ISOLATED PG 5/5 SUCCESS; integrated into e25d056 pending exact tests",
       "branch": "task/dot-supervisor-scope-20261222",
       "commit": "5d5336b8d4fa686a4761ac5dded9621d92e421e9",
       "tree": "9154d00419ffe8cc2160a4db0a511c6a19211026",
-      "run": 51077629838
+      "run": 51077629838,
+      "focused_job": 157714108015
     }
   },
   "v5_cross_device_confirmation_20261222": {
@@ -3622,5 +3635,16 @@
       "HANI_HOSTED_V5_CANONICAL_ABSENCE_OWNER_ONLY_TWO_DEVICES_OK"
     ],
     "summary": "Saved server records and protected local draft in isolated two-session test; no claim unsaved data or open route moves across device, no physical device acceptance. User advised to save first and log into same account."
+  },
+  "v5_502_deployment_availability_20261222": {
+    "reported": "2026-12-22 17:14 Riyadh: photo Safari 502 Bad Gateway nginx/1.24.0 Ubuntu",
+    "verified": "deploy 51078788390 logs backend restart connection reset and HANI_STAGE_READY 80b94f1 at 14:14:14; read-only public HTTPS verify 51079635396 job 157721047885 at 14:16:20 HANI_PUBLIC_CERT_PRESENT, HANI_CERT_AUTO_RENEW_ENABLED, HANI_PREMIUM_PORTAL_EXTERNAL_OK, HANI_EXTERNAL_PORTAL_AND_PORT_CHECK_OK, HANI_STAGE_READY exact; user notified",
+    "cause": "Deployment script stops app during exact backup/restore comparisons and DB volume restart, causing nginx upstream 502. No evidence of persistent failure after verified public check.",
+    "candidate": "e25d056e51bfa5cc099041b4854333abab3f4fcf",
+    "tree": "dc1d8932e647c2e173cf2044449b6ad8fbf725ec",
+    "mitigation": "Rootless no-data TLS maintenance responder on existing 8443 during freeze, Retry-After 503 GET auto refresh HTML, API no write/false ACK; worker falls back only tagged maintenance and network errors; grouped psql exact row SHA-256 streaming reduces time across restore/restart and replay migration while preserving comparisons. Brief bind-swap gap remains; true no downtime requires root-controlled Nginx fallback or stable proxy, not bypass current scoped admin. No new purchases/root permission change.",
+    "local": "9/9 static/archive/real TLS maintenance and digest tests; bash/node syntax passed; raw V5 index identical; rootless actual maintenance marker required",
+    "patch": "dot-supervisor-prepared/combined-availability-offline-supervisor.patch",
+    "patch_sha": "6fec9aeacf3dfc79316fe515ed342927c6d085f6452c7be7bfb74393b3a29243"
   }
 }

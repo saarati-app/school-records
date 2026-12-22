@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Staff workflow and timetable swap merged; corrected cumulative review regression passed actual PG/WebKit and merged PR #29. Exact release 24bf657ec466c140a05da236ad0afb59c1574892 pending full/Hodoor/rehearsal; previous host release remains unchanged.",
+  "status": "Exact 24bf657ec466c140a05da236ad0afb59c1574892 Hodoor/dashboard and impacted checks pass; ordinary staging rehearsal owner HTTPS assertion failed again (50985718159). No deploy. Dot issue #30 has repro. Previous exact live 98041e472aeddcc5d5e5ca518fce8ca6435ebced.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
   "staging_deployed_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
@@ -10,7 +10,7 @@
   "external_acceptance_run": 50966463219,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "No active shared release lease; latest existing-host release exact public readback verified. Preserve scope split; staff core issue #14 pending Dot.",
-  "next": "Check exact 24bf657ec466c140a05da236ad0afb59c1574892 full, Hodoor and rehearsal; Dot issue #30 if rehearsal failure reproduces; deploy routinely only after checks then externally verify. Continue independent owner-requested simple profiles and daily attendance without modifying Dot core.",
+  "next": "Dot #30 hosted rehearsal repro, preserve every authorization/snapshot predicate; continue independent profile, student daily and PDF presentation work, no direct account deletion, no actual data in GitHub. Full exact 50985718190 still in progress at observation. Retest exact candidate and deploy normally only after passing.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3025,6 +3025,52 @@
     "focused_marker": "HANI_REVIEWED_CALENDAR_CANONICAL_LEDGER_AND_WAITING_OK",
     "merged_sha": "24bf657ec466c140a05da236ad0afb59c1574892",
     "focused_passed": 1,
-    "focused_failed": 0
+    "focused_failed": 0,
+    "exact_merged_runs": {
+      "sha": "24bf657ec466c140a05da236ad0afb59c1574892",
+      "full": {
+        "run": 50985718190,
+        "result": "in_progress"
+      },
+      "hodoor": {
+        "run": 50985718253,
+        "result": "success"
+      },
+      "rehearsal": {
+        "run": 50985718159,
+        "job": 157404146570,
+        "result": "failure",
+        "reproduced": true,
+        "dot_issue": 30
+      },
+      "owner_dashboard": {
+        "run": 50985718065,
+        "result": "success"
+      },
+      "device": {
+        "run": 50985718160,
+        "result": "success"
+      },
+      "expanded": {
+        "run": 50985718154,
+        "result": "success"
+      },
+      "native": {
+        "run": 50985718094,
+        "result": "success"
+      },
+      "account_recovery": {
+        "run": 50985718172,
+        "result": "success"
+      },
+      "two_device": {
+        "run": 50985718152,
+        "result": "success"
+      },
+      "unified_owner": {
+        "run": 50985718135,
+        "result": "success"
+      }
+    }
   }
 }

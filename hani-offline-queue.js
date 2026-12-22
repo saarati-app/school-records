@@ -135,6 +135,15 @@ window.HaniOfflineQueue=Object.freeze({lock,prepareDevice,unlockDevice,isOpen:()
 
 const offlineURL='/hani-offline.html';
 let preparing=false,preparationHost=null;
+// One native registration job per page. Raw boot and push setup share this
+// promise; Chromium can serialize the jobs while an earlier install is pending.
+function requestRootRegistration(){
+ if(window.HaniRootWorkerRegistration)return window.HaniRootWorkerRegistration;
+ const p=Promise.resolve().then(()=>navigator.serviceWorker.register('/hani-push-worker.js?offline=6',{scope:'/',updateViaCache:'none'}));
+ window.HaniRootWorkerRegistration=p;
+ p.finally(()=>{if(window.HaniRootWorkerRegistration===p)delete window.HaniRootWorkerRegistration}).catch(()=>{});
+ return p;
+}
 async function shellReady(){
  if(!navigator.serviceWorker||!window.isSecureContext)throw Error('هذا المتصفح لا يدعم تجهيز الصفحة دون اتصال');
  const version='hani-offline-public-shell-v6',script='/hani-push-worker.js?offline=6',scriptURL=new URL(script,location.origin).href,rootScope=new URL('/',location.origin).href,paths=['/hani-offline.html','/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js'];
@@ -160,13 +169,23 @@ async function shellReady(){
  }
  const registrations=await bounded(navigator.serviceWorker.getRegistrations(),2500,'تعذر التحقق من التسجيلات السابقة');
  await bounded(Promise.all(registrations.filter(reg=>{const old=reg.active||reg.waiting||reg.installing;if(!old)return false;const u=new URL(old.scriptURL,location.origin);return u.origin===location.origin&&['/api/signing/v5-original/sw.js','/api/signing/v5/sw.js'].includes(u.pathname)}).map(reg=>reg.unregister())),4000,'تعذر إغلاق عامل التشغيل القديم');
+ // Do not block on register() resolving first. Edge can leave a prior
+ // registration job in flight beyond seven seconds even when installation
+ // later succeeds. Observe the actual versioned root independently, and
+ // finish immediately when the exact active version exists.
  let reg=await getRoot();
  if(!active(reg)){
-  reg=await bounded(navigator.serviceWorker.register(script,{scope:'/',updateViaCache:'none'}),7000,'تعذر بدء عامل التشغيل الجديد');
-  const deadline=Date.now()+12000;
-  while(!active(reg)&&Date.now()<deadline){await new Promise(resolve=>setTimeout(resolve,200));reg=await getRoot();}
+  let registrationError=null;
+  void requestRootRegistration().catch(error=>{registrationError=error});
+  const deadline=Date.now()+35000;
+  while(!active(reg)&&Date.now()<deadline){
+   if(registrationError&&!reg?.installing&&!reg?.waiting)break;
+   await new Promise(resolve=>setTimeout(resolve,200));
+   try{reg=await getRoot()}catch{if(Date.now()>=deadline)break;continue;}
+  }
+  if(!active(reg)&&registrationError)throw Error('تعذر تسجيل عامل التشغيل في المتصفح. البيانات محفوظة؛ أعد المحاولة.');
  }
- if(!active(reg))throw Error('لم يُفعّل Safari عامل التشغيل الجديد بعد. بياناتك محفوظة، اضغط إعادة المحاولة.');
+ if(!active(reg))throw Error('لم يكتمل تفعيل عامل التشغيل في المتصفح خلال المهلة. بياناتك محفوظة؛ أعد المحاولة.');
  await ensureCache();
  if(!active(await getRoot()))throw Error('تغيرت نسخة عامل التشغيل أثناء التجهيز. أعد المحاولة.');
 }
@@ -217,7 +236,7 @@ async function resumePending(){
  backgroundBusy=true;
  try{if(await window.HaniOfflineQueue.mode()!=='device'||preparing||secret)return;await window.HaniOfflineQueue.unlockDevice();const before=await window.HaniOfflineQueue.list();if(before.items.some(x=>x.state==='pending'||x.state==='sending'))await window.HaniOfflineQueue.flush();const after=await window.HaniOfflineQueue.list();window.dispatchEvent(new CustomEvent('hani-offline-queue-summary',{detail:{pending:after.items.filter(x=>x.state==='pending'||x.state==='sending').length,needsReview:after.items.filter(x=>x.state==='conflict'||x.state==='blocked').length}}));}catch{}finally{if(!preparing)window.HaniOfflineQueue.lock();backgroundBusy=false;}
 }
-window.HaniOfflinePrepare=Object.freeze({show:showPreparation,resume:resumePending});
+window.HaniOfflinePrepare=Object.freeze({show:showPreparation,resume:resumePending,registerWorker:requestRootRegistration});
 if(location.pathname!=='/hani-offline.html'){window.addEventListener('online',()=>void resumePending());window.addEventListener('focus',()=>void resumePending());setTimeout(()=>void resumePending(),350);}
 
 const portalButton=document.getElementById("haniOfflinePrepareButton");if(portalButton)portalButton.onclick=()=>showPreparation(portalButton);

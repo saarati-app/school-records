@@ -1,13 +1,13 @@
 {
-  "last_verified": "2026-12-22T19:26:21Z",
+  "last_verified": "2026-12-22T19:46:11Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "Exact 4ca9cf7 STAGE_READY on Mrfqy; approved modern staff records preserved, teacher settings live draft and colors tested PG/HTTP/WebKit; owner real school import and device acceptance pending.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "33ff972f29aea3c94d42ea87d236377d18a54bc6",
-  "staging_deployed_sha": "33ff972f29aea3c94d42ea87d236377d18a54bc6",
+  "verified_code_base": "b030163acc42743fbeef356c6a8f71d7351d9003",
+  "staging_deployed_sha": "b030163acc42743fbeef356c6a8f71d7351d9003",
   "infra_ref": "ec284315570059abb922365e45fefa8e7e384195",
-  "deployment_run": 51148218793,
-  "external_acceptance_run": 51148709589,
+  "deployment_run": 51152557574,
+  "external_acceptance_run": 51152898054,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "1120e82 live on Mرفقي and independently HTTPS verified at 20:32 Riyadh. User told to begin testing, no further unrequested development.",
   "next": "User-led acceptance of current release (same original V5 URL, refresh without clearing data). Follow specific new issues; existing offline scope limited and physical acceptance not yet evidenced.",
@@ -55,18 +55,16 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "1120e8252febd9edcc55d0b52b15b235164d6b36",
+  "previous_staging_deployed_sha": "33ff972f29aea3c94d42ea87d236377d18a54bc6",
   "verified_release": {
-    "sha": "33ff972f29aea3c94d42ea87d236377d18a54bc6",
-    "scope": "Owner-approved three Ministry models: direct focused paper attendance with recipient and notes, actual sequence and A4 archive; raw correspondence fixed sender/free To/high-density approved format and central number; assignment manager then linked teacher, one native reference/number, complete current PDF and archived vector actual signatures. No new paper file upload or applied stamp; previous records and school data preserved.",
-    "full": 51147058650,
-    "rehearsal": 51147058683,
-    "raw": 51147059047,
-    "letter": 51147058658,
-    "paper": 51146772064,
-    "deployment": 51148218793,
-    "external": 51148709589,
-    "verified_at_utc": "2026-12-22T19:26:21Z",
+    "sha": "b030163acc42743fbeef356c6a8f71d7351d9003",
+    "scope": "One-click trusted device offline without new phrase, device AES-GCM encrypted local queue and non-extractable key, logout/account switch suspension, legacy vault migration without discarding drafts, reconnect confirmed idempotent period ops, return to same V5 source. Supported existing offline attendance/teacher followup/parent response only. User confirmed Windows↔iPad sync.",
+    "full": 51151542211,
+    "rehearsal": 51151542220,
+    "offline": 51151542426,
+    "deployment": 51152557574,
+    "external": 51152898054,
+    "verified_at_utc": "2026-12-22T19:46:11Z",
     "physical_device_acceptance": false
   },
   "private_workbook_version": 14,
@@ -262,18 +260,16 @@
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   },
   "previous_verified_release": {
-    "sha": "1120e8252febd9edcc55d0b52b15b235164d6b36",
-    "scope": "Complete current user-requested V5 package: accountability original facts/reply/attachment & current-only actions, daily canonical absence/waiting, 16 approved meeting template previews, record reminders, central timed notices and canonical teacher portfolio, official letter sequence and numeric Hijri PDF, real raw owner release badge, prior navigation/sync and scoped encrypted offline preserved.",
-    "full": 51122214999,
-    "rehearsal": 51122214917,
-    "raw": 51122215042,
-    "account": 51122214826,
-    "combined_runtime": 51109759015,
-    "accountability": 51104000284,
-    "letter": 51104060195,
-    "deployment": 51123352421,
-    "external": 51123960173,
-    "verified_at_utc": "2026-12-22T17:32:37Z",
+    "sha": "33ff972f29aea3c94d42ea87d236377d18a54bc6",
+    "scope": "Owner-approved three Ministry models: direct focused paper attendance with recipient and notes, actual sequence and A4 archive; raw correspondence fixed sender/free To/high-density approved format and central number; assignment manager then linked teacher, one native reference/number, complete current PDF and archived vector actual signatures. No new paper file upload or applied stamp; previous records and school data preserved.",
+    "full": 51147058650,
+    "rehearsal": 51147058683,
+    "raw": 51147059047,
+    "letter": 51147058658,
+    "paper": 51146772064,
+    "deployment": 51148218793,
+    "external": 51148709589,
+    "verified_at_utc": "2026-12-22T19:26:21Z",
     "physical_device_acceptance": false
   },
   "chatgpt_v5_continuity": {
@@ -4147,15 +4143,15 @@
     "user_result_sent": "2026-12-22T19:27:52Z"
   },
   "v5_offline_one_tap_20261222": {
-    "status": "EXACT_CI_PASSED_DEPLOYMENT_DISPATCHED",
+    "status": "PUBLISHED_EXISTING_MRFQY_EXTERNALLY_VERIFIED",
     "base": "33ff972f29aea3c94d42ea87d236377d18a54bc6",
     "branch": "task/v5-offline-one-tap-20261222",
     "head": "b030163acc42743fbeef356c6a8f71d7351d9003",
     "owner_confirmed_live_sync": "Windows and iPad display same school records, reported explicitly at 22:30 Riyadh",
     "scope": "One click prepares today's supported offline workspace, browser nonexportable AES-GCM key persisted; no additional typed phrase for new vault. Legacy phrase only once to migrate, pending draft retention, same-account online re-auth and offline trust expiry, local login/logout trust suspension. Static shell only, no private response cache. No new general offline workflows or credentials cached; server required for official signature/approval/issuance and unsupported areas.",
-    "updated_at_utc": "2026-12-22T19:44:11.533Z",
+    "updated_at_utc": "2026-12-22T19:47:15.686Z",
     "deployed": false,
-    "safe_to_deploy": false,
+    "safe_to_deploy": true,
     "initial_ci": {
       "sha": "89724c3f9817d8eda26b251217abc5db089132a9",
       "run": 51150653271,
@@ -4186,6 +4182,21 @@
     "exact_offline_run": 51151542426,
     "deploy_commit": "4bb33e77a020aefc3cfb89c569692a1a32d1206e",
     "release_command": "stage-update b030163acc42743fbeef356c6a8f71d7351d9003 51151542211 51151542220",
-    "release_command_verified": true
+    "release_command_verified": true,
+    "deployment_run": 51152557574,
+    "deployment_job": 157976634051,
+    "external_commit": "664bddb8a2cf8bba0ea5bba69f5cf50c52424a31",
+    "external_run": 51152898054,
+    "external_job": 157977796576,
+    "verified_at_utc": "2026-12-22T19:46:11Z",
+    "user_result_sent": "2026-12-22T19:47:03Z",
+    "physical_offline_acceptance": false
+  },
+  "v5_red_offline_requests_20261222": {
+    "status": "IMPLEMENTING_ISOLATED",
+    "base": "b030163acc42743fbeef356c6a8f71d7351d9003",
+    "backend_branch": "dot-offline-messages-backend-20261222",
+    "user_request": "Red theme and explicit queue, manager requests and teacher replies safely replay on reconnect; no fabricated offline final issuance/approval.",
+    "updated_at_utc": "2026-12-22T19:47:15.686Z"
   }
 }

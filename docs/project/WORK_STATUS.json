@@ -4,9 +4,9 @@
   "status": "Exact 4ca9cf7 STAGE_READY on Mrfqy; approved modern staff records preserved, teacher settings live draft and colors tested PG/HTTP/WebKit; owner real school import and device acceptance pending.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "1120e8252febd9edcc55d0b52b15b235164d6b36",
-  "staging_deployed_sha": "1120e8252febd9edcc55d0b52b15b235164d6b36",
+  "staging_deployed_sha": "33ff972f29aea3c94d42ea87d236377d18a54bc6",
   "infra_ref": "ec284315570059abb922365e45fefa8e7e384195",
-  "deployment_run": 51123352421,
+  "deployment_run": 51148218793,
   "external_acceptance_run": 51123960173,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "1120e82 live on Mرفقي and independently HTTPS verified at 20:32 Riyadh. User told to begin testing, no further unrequested development.",
@@ -55,7 +55,7 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "3c990b125a0f6cd0f89fd5326124cb5972fc3595",
+  "previous_staging_deployed_sha": "1120e8252febd9edcc55d0b52b15b235164d6b36",
   "verified_release": {
     "sha": "1120e8252febd9edcc55d0b52b15b235164d6b36",
     "scope": "Complete current user-requested V5 package: accountability original facts/reply/attachment & current-only actions, daily canonical absence/waiting, 16 approved meeting template previews, record reminders, central timed notices and canonical teacher portfolio, official letter sequence and numeric Hijri PDF, real raw owner release badge, prior navigation/sync and scoped encrypted offline preserved.",
@@ -4048,7 +4048,7 @@
     "status": "DEPLOYED actual host HANI_PILOT_RELEASE_VISIBLE_OK and exact authenticated raw rootless HANI_RAW_V5_VISIBLE_DEPLOYED_RELEASE_OK; physical user display pending"
   },
   "v5_approved_admin_forms_20261222": {
-    "status": "EXACT_CI_VERIFIED_DEPLOYMENT_DISPATCHED",
+    "status": "ACTUAL_STAGE_DEPLOYED_EXTERNAL_VERIFICATION_PENDING",
     "base": "1120e8252febd9edcc55d0b52b15b235164d6b36",
     "integration_branch": "task/v5-approved-admin-models-20261222",
     "navigation_checkpoint": "ef13666836e7953f3a235841fab2d0f4a3afec46",
@@ -4058,7 +4058,7 @@
     "school_data_mutated": false,
     "safe_to_deploy": false,
     "physical_acceptance": false,
-    "updated_at_utc": "2026-12-22T19:23:43.513Z",
+    "updated_at_utc": "2026-12-22T19:26:02.469Z",
     "navigation_ci": {
       "run": 51144136291,
       "job": 157947296868,
@@ -4107,7 +4107,7 @@
       ],
       "result": "passed; only boot-mount corrective change from prior tested paper and native navigation candidate"
     },
-    "next": "Await real stage release HANI_STAGE_READY then public external check; no release success claimed yet.",
+    "next": "Observe external check only; no additional publish required.",
     "exact_full_run": 51147058650,
     "exact_rootless_run": 51147058683,
     "exact_letter_run": 51147058658,
@@ -4120,6 +4120,18 @@
       "notification_and_owner_dashboard": "5 vs 4 portal tile count, matching previous release 51122214853 job 157870553522",
       "old_native_route": "legacy /v5/index.html expectation, matching previous 51122215210 job 157870554262; actual raw route test passes",
       "visual_status": "legacy expanded status fixture synthetic-pass expected but blank; visual status sources unchanged"
-    }
+    },
+    "deployment_run": 51148218793,
+    "deployment_job": 157961431520,
+    "actual_deployed_at_utc": "2026-12-22T19:25:07Z",
+    "release_markers": [
+      "HANI_STAGE_RELEASE_CI_VERIFIED",
+      "HANI_STAGE_BACKUP_RESTORE_VERIFIED",
+      "HANI_STAGE_DATABASE_RESTART_PERSISTENCE_OK",
+      "HANI_PILOT_RELEASE_VISIBLE_OK",
+      "HANI_STAGE_UPDATE_OK",
+      "HANI_STAGE_READY 33ff972f29aea3c94d42ea87d236377d18a54bc6"
+    ],
+    "external_commit": "4d5168d679d283d67a15cc22d3a4f73555f5f1d0"
   }
 }

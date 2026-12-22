@@ -58,7 +58,7 @@ test('verified TLS with the restricted database role can recover and change user
   const back=await post('login',{account:'tls-teacher-alias',password:'86192573'});
   assert.equal(back.status,200);
   const profile=await req(prefix+'me',{cookie:back.headers['set-cookie'][0].split(';')[0]});
-  assert.deepEqual(profile.body,{id:'tls-teacher',role:'teacher'});
+  assert.deepEqual(profile.body,{id:'tls-teacher',role:'teacher',school:'tls-school'});
   console.log('HANI_RECOVERY_LOOPBACK_VERIFIED_TLS_LEAST_PRIVILEGE_OK');
  }finally{if(app)await app.close();await Promise.all([ownerPool.end(),restricted.end()])}
 });

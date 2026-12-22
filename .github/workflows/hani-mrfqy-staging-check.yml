@@ -16,6 +16,8 @@ on:
       - 'tests/hani-server-http.test.cjs'
       - 'tests/hani-deploy-maintenance.test.cjs'
       - 'tests/hani-raw-central-sync*.cjs'
+      - 'tests/hani-account-recovery-tls.cjs'
+      - 'hani-view-guard.js'
       - 'tests/hani-v5-central-revision.pg.test.cjs'
       - 'tests/hani-central-v5-calendar.pg.test.cjs'
       - 'tests/hani-timetable-ui.spec.cjs'

@@ -1,16 +1,16 @@
 {
-  "last_verified": "2026-12-22T15:41:07Z",
+  "last_verified": "2026-12-22T17:32:37Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "Exact 4ca9cf7 STAGE_READY on Mrfqy; approved modern staff records preserved, teacher settings live draft and colors tested PG/HTTP/WebKit; owner real school import and device acceptance pending.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "3c990b125a0f6cd0f89fd5326124cb5972fc3595",
-  "staging_deployed_sha": "3c990b125a0f6cd0f89fd5326124cb5972fc3595",
-  "infra_ref": "a2097474442eea4d462dd243ddc54668e4907311",
-  "deployment_run": 51098382237,
-  "external_acceptance_run": 51098809797,
+  "verified_code_base": "1120e8252febd9edcc55d0b52b15b235164d6b36",
+  "staging_deployed_sha": "1120e8252febd9edcc55d0b52b15b235164d6b36",
+  "infra_ref": "ec284315570059abb922365e45fefa8e7e384195",
+  "deployment_run": 51123352421,
+  "external_acceptance_run": 51123960173,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "1120e82 confirmed HANI_STAGE_READY on actual Mrfqy, migration preserved 35 original tables, external HTTPS pending.",
-  "next": "Verify external 51123960173 exact release, then user handoff all deployed, with URL and visible badge. Physical acceptance remains user-led.",
+  "active_scope": "1120e82 live on Mرفقي and independently HTTPS verified at 20:32 Riyadh. User told to begin testing, no further unrequested development.",
+  "next": "User-led acceptance of current release (same original V5 URL, refresh without clearing data). Follow specific new issues; existing offline scope limited and physical acceptance not yet evidenced.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,18 +55,20 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "77f1060449b12a0f034ed29efb4d1bd703880c64",
+  "previous_staging_deployed_sha": "3c990b125a0f6cd0f89fd5326124cb5972fc3595",
   "verified_release": {
-    "sha": "3c990b125a0f6cd0f89fd5326124cb5972fc3595",
-    "scope": "Original V5 nav compact bar, one-step Back, no login flash, concurrent script downloads preserving execution order, in-place scope-limited secure offline preparation; physical acceptance pending.",
-    "full": 51095898442,
-    "rehearsal": 51095898369,
-    "offline": 51094864438,
-    "focused": 51098090033,
-    "account_recovery": 51095898410,
-    "deployment": 51098382237,
-    "external": 51098809797,
-    "verified_at_utc": "2026-12-22T15:41:07Z",
+    "sha": "1120e8252febd9edcc55d0b52b15b235164d6b36",
+    "scope": "Complete current user-requested V5 package: accountability original facts/reply/attachment & current-only actions, daily canonical absence/waiting, 16 approved meeting template previews, record reminders, central timed notices and canonical teacher portfolio, official letter sequence and numeric Hijri PDF, real raw owner release badge, prior navigation/sync and scoped encrypted offline preserved.",
+    "full": 51122214999,
+    "rehearsal": 51122214917,
+    "raw": 51122215042,
+    "account": 51122214826,
+    "combined_runtime": 51109759015,
+    "accountability": 51104000284,
+    "letter": 51104060195,
+    "deployment": 51123352421,
+    "external": 51123960173,
+    "verified_at_utc": "2026-12-22T17:32:37Z",
     "physical_device_acceptance": false
   },
   "private_workbook_version": 14,
@@ -262,16 +264,16 @@
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   },
   "previous_verified_release": {
-    "sha": "77f1060449b12a0f034ed29efb4d1bd703880c64",
-    "scope": "Raw V5 central owner synchronization, expanded default class timetable without legend, fixed navigation, school-scoped central supervisor, limited encrypted offline replay and safer maintenance; original V5 preserved; actual user acceptance pending.",
-    "full": 51087746653,
-    "rehearsal": 51087746803,
-    "account_recovery": 51087746774,
-    "raw_sync": 51084225454,
-    "focused": 51084616211,
-    "deployment": 51089018957,
-    "external": 51089549389,
-    "verified_at_utc": "2026-12-22T15:00:53Z",
+    "sha": "3c990b125a0f6cd0f89fd5326124cb5972fc3595",
+    "scope": "Original V5 nav compact bar, one-step Back, no login flash, concurrent script downloads preserving execution order, in-place scope-limited secure offline preparation; physical acceptance pending.",
+    "full": 51095898442,
+    "rehearsal": 51095898369,
+    "offline": 51094864438,
+    "focused": 51098090033,
+    "account_recovery": 51095898410,
+    "deployment": 51098382237,
+    "external": 51098809797,
+    "verified_at_utc": "2026-12-22T15:41:07Z",
     "physical_device_acceptance": false
   },
   "chatgpt_v5_continuity": {
@@ -3867,7 +3869,7 @@
       "sha": "38e326b4289aed7b13fe84ad0e5b6c43ae3a9b18",
       "tree": "8c7eef1b107418f8977462d90bac5e769d827c62",
       "base": "3c990b125a0f6cd0f89fd5326124cb5972fc3595",
-      "status": "ALL GATES PASSED; ACTUAL DEPLOY TRIGGERED",
+      "status": "Superseded by complete 1120e82; visual runtime included and deployed/externally verified",
       "scope": "Accountability visible teacher reply original dates/attachments with role-stage action; native reminders; daily canonical absence grouping; exact template first pages, owner-protected raw script/image + Docker COPY. 50 files incl 29 binary previews with source hashes; index unchanged.",
       "local": "12/12 combined local tests incl raw access; 6/6 boot/offline/raw-preview retest; syntax; actual CI pending.",
       "runs": {
@@ -3938,7 +3940,8 @@
             "result": "Confirmed actual pinned text wrong digit; no evidence of host network/access failure. Wrong ID 404. Visual-only release superseded by combined; do not retry."
           }
         }
-      }
+      },
+      "final_deployed_sha": "1120e8252febd9edcc55d0b52b15b235164d6b36"
     }
   },
   "v5_timed_announcements_portfolio_daily_followup_20261222": {
@@ -3983,7 +3986,7 @@
       "focused_result": "SUCCESS",
       "rootless_run": 51107796848,
       "rootless_result": "in progress",
-      "status": "ACTUAL STAGE DEPLOY SUCCESS, external HTTPS check pending",
+      "status": "DEPLOYED STAGE READY AND EXTERNAL HTTPS VERIFIED; user physical test pending",
       "isolated_sha": "45e2ee6defd9f39f2eea7c69311f418b5760dd87",
       "isolated_rootless_result": "51107796848 failed at strict raw index bytes comparison after migration preserved all 35 tables and HOSTED_READY. Expected intentional served raw-only lettering transform; checked-in raw index still frozen. Corrected exact comparison to expected protected transforms (not weakened).",
       "tree": "b546d7a7b8b46b1f8a02fa61f3c8d045de39d18b",
@@ -4020,14 +4023,16 @@
         "result": "SUCCESS; HANI_STAGE_RELEASE_CI_VERIFIED, HANI_SCHOOL_FEATURES_MIGRATION_PRESERVED_ALL_35_TABLES, HANI_STAGE_BACKUP_RESTORE_VERIFIED, HANI_STAGE_DATABASE_RESTART_PERSISTENCE_OK, HANI_PILOT_RELEASE_VISIBLE_OK, HANI_SCHOOL_FEATURES_HOSTED_READY, HANI_STAGE_UPDATE_OK, HANI_STAGE_READY exact",
         "host_ready_at": "2026-12-22T17:30:36Z",
         "external_run": 51123960173,
-        "external_status": "pending"
+        "external_status": "SUCCESS HANI_PUBLIC_CERT_PRESENT HANI_CERT_AUTO_RENEW_ENABLED HANI_PREMIUM_PORTAL_EXTERNAL_OK HANI_EXTERNAL_PORTAL_AND_PORT_CHECK_OK exact HANI_STAGE_READY 1120e8252febd9edcc55d0b52b15b235164d6b36",
+        "external_job": 157876667089,
+        "external_verified_at": "2026-12-22T17:32:37Z"
       }
     }
   },
   "v5_correspondence_numbering_20261222": {
     "request": "18:53 user wants automatic sequential correspondence/letter number and today's numeric Hijri date, no names of months.",
     "finding": "Existing central document numbers (school lock/idempotent ref) assigns transactionNumber, but raw source letter form still editable local db.serial/number and PDF reads d.number; active raw route doesn't load legacy bridge.",
-    "status": "isolated tested, not published; integration with next combined notice/portfolio package underway",
+    "status": "DEPLOYED in 1120e8252febd9edcc55d0b52b15b235164d6b36; browser/PDF and underlying PG concurrent tests passed; user acceptance pending",
     "candidate": "5b29303cee34b838330b203571a1e84a19c7a7b8",
     "branch": "hani-letter-isolated-fd41433",
     "patch_sha256": "01141dcbd97328e554ab68ee27ea6903c8317cba09aa3bd5d70d10aa7a90051c",
@@ -4040,6 +4045,6 @@
     "requested": "19:24 Riyadh: actual release identifier and update date visible immediately on main V5 website, not fixed 5.0.0.0; to compare with completion message.",
     "candidate": "1120e8252febd9edcc55d0b52b15b235164d6b36",
     "implementation": "raw protected served HTML header injection of strict server HANI_PILOT_RELEASE_SHA and deployment timestamp, short SHA and numeric Riyadh time; unchanged on-disk V5 original, omitted if unavailable; invalid metadata rejected. Rootless verifies exact expected native letter transform + release badge and aliases/role denials, retains exact all other assets, account /me expects explicit portfolio capability only after migration. Bounded owner dashboard readiness retry preserves all exact assertions.",
-    "status": "shared candidate; final production release unconfirmed, user told wait until all published."
+    "status": "DEPLOYED actual host HANI_PILOT_RELEASE_VISIBLE_OK and exact authenticated raw rootless HANI_RAW_V5_VISIBLE_DEPLOYED_RELEASE_OK; physical user display pending"
   }
 }

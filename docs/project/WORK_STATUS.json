@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Teacher retirement isolated actual PostgreSQL/WebKit pass and integrated; student attendance and linked portal journey actual disposable PostgreSQL/WebKit passed and integrated. Staff absence awaits scoped Dot core #14. Routine release path correction merged; exact release CI and deployment pending.",
+  "status": "Account + parent portal verified development exact full/rehearsal 9/9 and existing host dispatch requested; not deployed until success. Meeting and Hodoor actual synthetic acceptance passed on isolated branches. Staff core #14 remains open.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
   "staging_deployed_sha": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
@@ -10,7 +10,7 @@
   "external_acceptance_run": 50957516272,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "ChatGPT scoped existing-host release in progress for account retirement and parent portal guard only. Do not move development or dispatcher until outcome recorded; no overlapping core writes. Staff PR #13, meeting PR #18 and Hodoor PR #19 remain isolated.",
-  "next": "Exact release full 50963477532 and rehearsal 50963477505 still running, publish existing server only if verified. Check focused Hodoor #19 exact 50963946604; meeting #18 actual test passed; keep those independent while release is running. Staff #14 core remains open with no new verified change.",
+  "next": "Read dispatcher run 50964292590, verify exact release and public assets/TLS/auth denial before marking deployed. Keep development unchanged until release outcome; then integrate Hodoor #19 and meeting test #18 with nonoverlap checks and normal release. Staff #14 remains core dependency.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -2552,8 +2552,11 @@
         "full": 50963477532,
         "release_intent": {
           "sha": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
-          "state": "COORDINATED_PENDING_DISPATCH",
-          "existing_host_only": true
+          "state": "DISPATCH_REQUESTED_NOT_YET_VERIFIED",
+          "existing_host_only": true,
+          "infra_commit": "56a314f833c2198dd5884385df1718e02d6a13fb",
+          "run": 50964292590,
+          "observed": "waiting"
         }
       },
       "meeting_committee_return_20261222": {
@@ -2576,10 +2579,15 @@
         "head": "7f2ad6eb87cd2c1e08031f4b45bb021b6d11225c",
         "base": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
         "branch": "task/v5-hodoor-focused-20261222",
-        "status": "ISOLATED_UI_CANDIDATE_CI_RUNNING",
+        "status": "ACTUAL_DISPOSABLE_PG_WEBKIT_A4_PASS_NOT_MERGED",
         "run": 50963946604,
         "local_syntax": "PASS",
-        "scope": "Focused paper=1 route from current V5, explicit unavailable or unlinked roster message, existing teacher/date/send, hide unrelated generic panels, full records link. No actual school account, evidence or DB changes; uses existing bound teacher core and signatures, updated real disposable PostgreSQL/WebKit and A4 archive browser test."
+        "scope": "Focused paper=1 route from current V5, explicit unavailable or unlinked roster message, existing teacher/date/send, hide unrelated generic panels, full records link. No actual school account, evidence or DB changes; uses existing bound teacher core and signatures, updated real disposable PostgreSQL/WebKit and A4 archive browser test.",
+        "job": 157332902529,
+        "marker": "HANI_PAPER_ATTENDANCE_THREE_SIGNATURES_ARCHIVE_OK",
+        "passed": 1,
+        "failed": 0,
+        "acceptance": "Actual focused manager route, linked teacher selection, two distinct teacher time/signatures, manager final approval, isolation, A4 PDF archive and retained prior version; no real school, physical-device or live acceptance."
       }
     }
   }

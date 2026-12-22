@@ -2,7 +2,7 @@ name: Hani teacher settings timetable and own draft
 on:
   push:
     branches: [hani-v5-6-development]
-    paths: ['v5-original/settings39.js','hani-v5-timetable.html','server-development/legacy-stage.cjs','server-development/v5-timetable-reference.cjs','server-development/sequential-http.cjs','tests/hani-teacher-settings-timetable*.cjs','.github/workflows/hani-teacher-settings-timetable.yml','.github/workflows/hani-mrfqy-staging-check.yml','hani-view-guard.js','tests/hani-v5-timetable-display.browser.cjs','tests/hani-view-guard.browser.cjs']
+    paths: ['v5-original/ui49.js','server-development/start.cjs','v5-original/settings39.js','hani-v5-timetable.html','server-development/legacy-stage.cjs','server-development/v5-timetable-reference.cjs','server-development/sequential-http.cjs','tests/hani-teacher-settings-timetable*.cjs','.github/workflows/hani-teacher-settings-timetable.yml','.github/workflows/hani-mrfqy-staging-check.yml','hani-view-guard.js','tests/hani-v5-timetable-display.browser.cjs','tests/hani-view-guard.browser.cjs']
 permissions:
   contents: read
 jobs:

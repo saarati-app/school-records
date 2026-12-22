@@ -32,7 +32,7 @@ test('raw V5 automatically propagates four teachers despite unrelated conflict w
   assert.equal(saved.payload.school,'نسخة الخادم الاصطناعية');
   assert.equal(await a.evaluate(()=>db.staff.some(x=>x.id==='duplicate')),true);
   assert.equal(await a.evaluate(()=>db.school),'نسخة ويندوز الاصطناعية');
-  assert.equal(await a.locator('#hani-central-sync-state button').first().isVisible(),false);
+  assert.equal(await a.locator('#hani-central-sync-state').getByRole('button',{name:'مزامنة الآن'}).count(),0);
   console.log('HANI_RAW_V5_AUTO_ROSTER_PARTIAL_CONFLICT_WINDOWS_IPAD_PASS');
  }finally{if(win)await win.close();if(ipad)await ipad.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
 });

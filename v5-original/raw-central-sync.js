@@ -4,7 +4,7 @@
  const storage=window.schoolStorage492,model=window.HaniRawSyncModel;if(!storage||!model)return;
  let running=false,pending=false,timer=null,owner=null;
  const node=document.createElement('div');node.id='hani-central-sync-state';node.setAttribute('role','status');node.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 14px;color:#17654d;font:13px system-ui;background:#edf7f3';
- const label=document.createElement('span'),retry=document.createElement('button');retry.type='button';retry.textContent='مزامنة الآن';retry.hidden=true;retry.style.cssText='padding:4px 9px;font:inherit';const backup=document.createElement('button');backup.type='button';backup.textContent='حفظ نسخة الجهاز';backup.hidden=true;backup.style.cssText=retry.style.cssText;backup.onclick=()=>storage.exportCommitted();retry.onclick=()=>void tick(true);node.append(label,retry,backup);
+ const label=document.createElement('span'),retry=document.createElement('button');retry.type='button';retry.textContent='مزامنة الآن';retry.hidden=true;retry.style.cssText='padding:4px 9px;font:inherit';const backup=document.createElement('button');backup.type='button';backup.textContent='حفظ نسخة الجهاز';backup.hidden=true;backup.style.cssText=retry.style.cssText;backup.onclick=()=>storage.exportCommitted();retry.onclick=()=>void tick(true);node.append(label,backup);
  const old=document.getElementById('offlineText19');if(old)old.parentElement?.insertAdjacentElement('afterend',node);else document.body.prepend(node);
  function status(text,issue=false){label.textContent=text;backup.hidden=!issue;retry.disabled=running;node.dataset.state=issue?'attention':'ready'}
  const request=async(path,body)=>{const r=await fetch('/api/signing/'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});if(!r.ok){const e=Error('تعذر اتصال المزامنة');e.status=r.status;throw e}return r.json()};
@@ -24,7 +24,8 @@
    if(combined.conflicts.length){
     const conflictText='توجد تعديلات مختلفة بين الجهاز والخادم؛ لم يُستبدل أي سجل. احفظ نسخة الجهاز وراجع التعارض.';
     const partial=model.partialRosterMerge(meta?.base??null,before.payload,remote.payload,meta?.rosterBase??null);
-    if(!partial.changed){status(conflictText,true);return}
+    const previousRoster=meta?.rosterBase??meta?.base?.staff??[];
+    if(!partial.changed&&model.canonical(previousRoster)===model.canonical(partial.rosterBase)){status(conflictText,true);return}
     if(!sameOwner(a,await identity())||storage.state.revision!==before.revision){pending=true;return}
     if(!model.equivalent(partial.remote,remote.payload)){
      try{await request('legacy-stage',{revision:remote.revision,payload:partial.remote,expectedAccount:a.id})}catch(e){if(e.status===409){pending=true;return}throw e}

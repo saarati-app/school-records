@@ -9,8 +9,8 @@
   "deployment_run": 51098382237,
   "external_acceptance_run": 51098809797,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "3c990b1 live, public HTTPS verified. User informed 18:41; independent accountability, template preview, reminders under preparation.",
-  "next": "User tests latest release. Prepare follow-up tasks in isolated workspaces, integrate only after review against latest head; no overlapping deployment.",
+  "active_scope": "3c990b1 deployed and public confirmed; new isolated six-part school UX follow-up in progress, no production changes.",
+  "next": "Collect isolated artifacts/test results; coordinate and integrate compatible hunks only after checking current head and actual scope; avoid simultaneous deployment.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3823,11 +3823,32 @@
   "v5_user_visual_schedule_followup_20261222": {
     "requested": "18:36 Riyadh; user wants to begin working on current release, plus accountability visual sequence/current required fields, Hijri calendar date from/to, legible large record template preview especially meetings, and daily/weekly/exact date reminders visible in daily tasks.",
     "base": "3c990b125a0f6cd0f89fd5326124cb5972fc3595",
-    "status": "Independent isolated preparation only; current release first; no shared branch changes or overlapping deployment",
+    "status": "isolated preparation and focused tests",
     "tasks": {
       "accountability": "Inspect/reuse existing sequential signature, role and original evidence; Hijri picker date ranges; current director-required visual highlighting and teacher reply.",
       "preview": "Actual approved V5 template first-page thumbnails with clear label; no private archive/public cache exposure.",
       "reminders": "Existing V5 calendar5000/daily4992 engines; per-record daily/weekly/exact schedule, current-day cards and central sync scope."
+    },
+    "accountability_candidate": {
+      "commit": "f1e01f8c59033fbae6836ae270fbc1b4588df79f",
+      "status": "detached syntax-only; WebKit pending",
+      "finder": "true Hijri from/to already wired; attachment inside sign-area hidden during director review; move to saved reply, show original teacher and actual from/to in dual calendar, highlight current action by actor and stage."
+    },
+    "reminders_candidate": {
+      "patch": "dot-record-reminders-3c990.patch",
+      "sha256": "d9f905752d97964f2db6995392b3c5774d1345ad47834ef7c016f9963546b1b1",
+      "status": "4/4 focused synthetic passed, browser pending; not published",
+      "scope": "extend native recordPilot494.schedules dueDate/tasksToday/scheduleSettings centrally via raw sync; existing adminPlanner2026 legacy push fallback; daily, weekly, monthly, term, custom date, stable aliases and custom record; no automated approval."
+    }
+  },
+  "v5_timed_announcements_portfolio_daily_followup_20261222": {
+    "request": "18:41 user asks timed school schedules/notices from/to for teacher/parent, director retained; central one teacher achievement portfolio with requirements/evidence attachments shared with director; daily teacher absence presentation grouping existing accountability and waiting canonically, never duplicate.",
+    "base": "3c990b125a0f6cd0f89fd5326124cb5972fc3595",
+    "status": "Independent isolated audits/preparation; no shared commits or publishing yet.",
+    "findings": {
+      "notices": "notification inbox projects other alerts, no timed school-wide notice engine; candidate design central school/role scoped with inclusive Riyadh dates, own manager archive and controlled attachment access.",
+      "portfolio": "legacy evidence.js 11 categories relies on disabled Supabase config, no central portal route; candidate central canonical evidence with immutable teacher binding and bounded attachment access, no unauthorized migration.",
+      "absence_daily": "existing loadDay uses staff-ledger per teacher/date, original draft IDs and deduped waiting rows, verified historical PG fixture; need only filter absences, grouping by teacher, current date link refresh, no writes."
     }
   }
 }

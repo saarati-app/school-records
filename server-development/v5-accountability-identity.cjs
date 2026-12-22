@@ -1,6 +1,6 @@
 'use strict';
 // Use the actual approved enhanced Ministry form, not a recreated header.
-const fs=require('node:fs'),path=require('node:path'),{PDFDocument}=require('pdf-lib'),policy=require('./sequential-policy.cjs');
+const fs=require('node:fs'),path=require('node:path'),{PDFDocument,PDFName,PDFDict}=require('pdf-lib'),policy=require('./sequential-policy.cjs');
 const {renderHtml,formHtml,vectors}=require('./accountability-pdf.cjs');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const hijri=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-arab',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -36,7 +36,16 @@ async function identityPdf(r){
  if(!policy.verify(r)||!r.accountability||r.slots.length!==2)throw Error('Approved accountability required');
  const source=await PDFDocument.load(fs.readFileSync(path.join(__dirname,'..','templates4985','identity-07.pdf')),{updateMetadata:false});
  if(source.getPageCount()!==1)throw Error('Unexpected accountability identity pages');
- const form=source.getForm();for(const f of [...form.getFields()])form.removeField(f);
+ // This approved template contains blank PDF Widget annotations with absent
+ // normal appearance streams. pdf-lib's removeField() assumes an appearance
+ // and throws. Disable only editable widgets; retain original page content
+ // and any other annotations, then draw the signed snapshot over that page.
+ const annots=source.getPage(0).node.Annots();
+ if(annots)for(let i=annots.size()-1;i>=0;i--){
+  const annot=annots.lookup(i,PDFDict);
+  if(annot.get(PDFName.of('Subtype'))===PDFName.of('Widget'))annots.remove(i);
+ }
+ source.catalog.delete(PDFName.of('AcroForm'));
  const cover=await PDFDocument.load(await renderHtml(overlay(r)),{updateMetadata:false});if(cover.getPageCount()!==1)throw Error('Accountability overlay pagination failed');
  const page=source.getPage(0),embedded=await source.embedPage(cover.getPage(0));page.drawPage(embedded,{x:0,y:0,width:page.getWidth(),height:page.getHeight()});
  const annex=await PDFDocument.load(await renderHtml(formHtml(r)),{updateMetadata:false});for(const p of await source.copyPages(annex,annex.getPageIndices()))source.addPage(p);

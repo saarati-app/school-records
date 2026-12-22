@@ -13,6 +13,8 @@ on:
       - 'deploy/account-recovery-release.txt'
       - 'deploy/mrfqy-account-migration-functions.sh'
       - 'tests/hani-account-hosted-https.py'
+      - 'tests/hani-server-http.test.cjs'
+      - 'tests/hani-deploy-maintenance.test.cjs'
       - 'tests/hani-v5-central-revision.pg.test.cjs'
       - 'tests/hani-central-v5-calendar.pg.test.cjs'
       - 'tests/hani-timetable-ui.spec.cjs'

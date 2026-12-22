@@ -55,5 +55,12 @@ test('actual raw V5 Windows and iPad same account merge saved teacher registrati
   console.log('HANI_RAW_V5_DATED_RECORD_REMINDER_WINDOWS_IPAD_PASS');
   const foreign=await auth.issue('raw-sync-foreign');const denied=await fetch(entry,{headers:{Cookie:'hani_session='+foreign}});assert.equal(denied.status,403);assert.equal((await fetch(entry,{headers:{Authorization:'Bearer '+foreign}})).status,401);
   console.log('HANI_RAW_V5_WINDOWS_IPAD_CENTRAL_STAFF_PRESERVED_PASS');
+  // The attendance exception has a direct, single entry point in native V5.
+  await b.evaluate(()=>{go('home');draw()});
+  const paper=b.locator('#v5-paper-attendance-entry');
+  await paper.waitFor();assert.equal(await paper.count(),1);
+  assert.match(await paper.innerText(),/تعطل حضوري للمعلم/);
+  await Promise.all([b.waitForURL('**/hani-sequential-ui.html?portal=1&v5=1&paper=1'),paper.click()]);
+  console.log('HANI_RAW_V5_HODOOR_DIRECT_ENTRY_IPAD_PASS');
  }finally{if(win)await win.close();if(ipad)await ipad.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
 });

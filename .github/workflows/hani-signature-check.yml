@@ -2,7 +2,7 @@ name: Hani isolated signature checks
 on:
   workflow_dispatch:
   push:
-    branches: [hani-v5-device-tasks-20261220, hani-v5-daily-workflow-20261220, hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v5-continuity-live-20261219, hani-v5-native-hosted-pilot-20261219, hani-v5-counter-stage-preview]
+    branches: [task/dot-v5-original-mrfqy-20261222, hani-v5-device-tasks-20261220, hani-v5-daily-workflow-20261220, hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v5-continuity-live-20261219, hani-v5-native-hosted-pilot-20261219, hani-v5-counter-stage-preview]
 permissions:
   contents: read
 jobs:
@@ -31,6 +31,7 @@ jobs:
         run: |
           for script in deploy/setup.sh deploy/backup.sh deploy/backup-encrypted.sh deploy/backup-offsite.sh deploy/upgrade-acceptance.sh; do bash -n "$script"; done
           node --test tests/hani-deploy-hardening.test.cjs
+          if [ -f tests/hani-original-v5-assets.test.cjs ]; then node --test tests/hani-original-v5-assets.test.cjs; fi
           HANI_DOMAIN=acceptance.example.test HANI_DB_PASSWORD=synthetic_only docker compose -f deploy/compose.yaml config --quiet
           docker run --rm -e HANI_DOMAIN=acceptance.example.test -v "$GITHUB_WORKSPACE/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
       - name: Verify migrated PDF catalog

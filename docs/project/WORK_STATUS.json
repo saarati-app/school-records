@@ -4324,5 +4324,17 @@
     "safe_to_deploy": true,
     "user_result_sent": "2026-12-22T20:35:53Z",
     "remaining": "User update Windows with four teachers, keep active, then update iPad. Confirm actual four and green 100% Safari; genuine conflicting IDs/fields remain preserved and need user-led review, no automatic overwrite. No further unrelated work."
+  },
+  "v5_windows_offline_bidirectional_delete_20261222": {
+    "status": "IN_PROGRESS_ISOLATED",
+    "base": "af0fd19b452004da0ca4059c273ab24f966228ce",
+    "updated_at_utc": "2026-12-22T20:45:44.352Z",
+    "evidence": "Owner physical iPad preparation green 100%, Windows Edge 67% and error could not start new service worker; iPad has five staff entries including two similar full names; Windows to iPad propagation only, Windows conflict warning. No private roster inspected outside supplied screenshots.",
+    "scope": [
+      "Windows offline public-shell activation without weakening encrypted device storage or Safari success",
+      "Bidirectional roster pull/push with safe independent records and explicit duplicate/conflict resolution; no automatic identity merge",
+      "Manager can edit/delete user-created records with safe referential integrity and protection of official templates and final approved archives"
+    ],
+    "coordination": "Independent isolated work; no deployment until targeted evidence and fresh shared HEAD; synthetic tests only; no production record mutations."
   }
 }

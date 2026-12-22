@@ -1,16 +1,16 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Exact 52b398... all 10 workflow groups pass incl 54 browser tests, rehearsal passed. Ordinary production staging update requested 50990127263; no publication claim pending job and exact external verification.",
+  "status": "Exact 52b398452811686857528dea6ef83b2d64bac047 ordinary current-host deployment passed with CI, backup/restore, persistence, readiness exact SHA. Independent public readback pending.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
-  "staging_deployed_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
-  "infra_ref": "f09d0bb5a29f301f818f08b3a3c76ccc2d65ad19",
-  "deployment_run": 50966108996,
+  "staging_deployed_sha": "52b398452811686857528dea6ef83b2d64bac047",
+  "infra_ref": "3ae899f38d1c4f04c8b14c5e391a61b44fe3d3d7",
+  "deployment_run": 50990127263,
   "external_acceptance_run": 50966463219,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "No active shared release lease; latest existing-host release exact public readback verified. Preserve scope split; staff core issue #14 pending Dot.",
-  "next": "Inspect deployment 50990127263 and backup/restore/ready markers, then launch external exact asset/TLS/401 verification against actual host.",
+  "next": "Verify external readback on isolated verification branch exact assets, normal TLS and unauthorized denial. Then update verified release and related deployment status; private physical and PDF owner acceptance remain open.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,7 +55,7 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
+  "previous_staging_deployed_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
   "verified_release": {
     "sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
     "scope": "Focused Hodoor UI and meeting regression test; existing server exact deployment confirmed. No real school data, no actual school account/evidence changes.",
@@ -3155,7 +3155,18 @@
     "deployment": {
       "infra_commit": "3ae899f38d1c4f04c8b14c5e391a61b44fe3d3d7",
       "run": 50990127263,
-      "status": "requested, not proven yet"
+      "job": 157418457147,
+      "result": "success",
+      "sha": "52b398452811686857528dea6ef83b2d64bac047",
+      "markers": [
+        "HANI_STAGE_RELEASE_CI_VERIFIED",
+        "HANI_STAGE_BACKUP_RESTORE_VERIFIED",
+        "HANI_STAGE_DATABASE_RESTART_PERSISTENCE_OK",
+        "HANI_STAGE_UPDATE_OK",
+        "HANI_STAGE_READY 52b398452811686857528dea6ef83b2d64bac047"
+      ],
+      "external_head": "e73facbc981586518d8fc5d96137eda18f6152e1",
+      "external_status": "pending"
     }
   }
 }

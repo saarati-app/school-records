@@ -26,3 +26,55 @@ const oldDraw=draw;
 function decorate(){roleStatus();if(route==='home'&&!bridge27.session){let s=document.createElement('section');s.className='panel';s.textContent='بوابة المعلمين: سجل دخول المدير لتفعيل المزامنة التلقائية. ';add(s,'تسجيل الدخول',bridgeLogin27);app.prepend(s)}if(route==='settings'){app.querySelectorAll('[data-bridge27=toggle]').forEach(b=>b.remove())}if(route==='eventDetail'){app.querySelectorAll('[data-bridge27=link]').forEach(b=>b.remove())}if(route==='attendance'){app.querySelectorAll('.attendance31').forEach(x=>x.remove());app.querySelectorAll('[data-bridge27="connect"]').forEach(b=>b.closest('.panel')?.remove());let seen=new Set();for(let b of app.querySelectorAll('button[data-go]')){if(['waiting','inquiries','ledger'].includes(b.dataset.go)){if(seen.has(b.dataset.go))b.remove();else seen.add(b.dataset.go)}}}if(route==='settings'){for(let b of app.querySelectorAll('button'))if(['إدارة حسابات المعلمين (اختبار)','التوقيع والختم المحفوظان','التوقيعات وختم المدرسة'].includes(b.textContent.trim()))b.remove();let p=section('اتصال المدير');p.insertAdjacentHTML('beforeend',bridgePanel27());let panels=[...app.querySelectorAll('[data-bridge27="connect"]')];if(panels.length>1)p.remove();}if(route==='staff'){for(let b of app.querySelectorAll('button'))if(b.textContent.trim()==='إدارة حسابات المعلمين (اختبار)')b.remove()}if(route==='schoolForm'){let s=section('توقيعات المدير وختم المدرسة');add(s,'إدارة التوقيعات والختم',()=>window.openMarks39('school'))}if(route==='staffForm'&&draft?.id&&db.staff.some(t=>t.id===draft.id)){let p=db.staff.find(t=>t.id===draft.id);let s=section('توقيعات المعلم');add(s,'إدارة التوقيعات المحفوظة',()=>window.openMarks39(p.id));let t=section('جدول المعلم');let table=document.createElement('table');let header=table.insertRow();['اليوم',...Array.from({length:8},(_,i)=>String(i+1))].forEach(v=>header.insertCell().textContent=v);for(let [i,d] of ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس'].entries()){let r=table.insertRow();r.insertCell().textContent=d;for(let j=0;j<8;j++){let v=db.plans[p.id]?.[i]?.[j];r.insertCell().textContent=v?v.subject+' '+(v.grades||[]).join('+'):'—'}}let wrap=document.createElement('div');wrap.className='tablewrap';wrap.append(table);t.append(wrap);accounts(p)}}
 draw=function(){oldDraw();decorate();app.querySelectorAll("[data-bridge27=toggle]").forEach(b=>b.remove())};draw();setTimeout(restore,0);window.addEventListener('online',()=>{if(!bridge27.session)restore()});
 })();
+
+// Hosted original V5: teacher settings open the existing central timetable
+// using the server's immutable source-staff/account binding. The standalone
+// copy keeps its original local timetable and account settings unchanged.
+(()=>{'use strict';
+ if(!location.pathname.startsWith('/api/signing/v5-original/')&&!location.pathname.startsWith('/api/signing/v5/'))return;
+ const app=document.getElementById('app');
+ const request=async(path,body)=>{const r=await fetch('/api/signing/'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin',cache:'no-store'});const v=await r.json();if(!r.ok)throw Error(v.error||'تعذر الوصول إلى الخادم');return v};
+ function panel(){
+  if(route!=='staffForm'||!draft?.id)return;
+  const profile=db.staff.find(t=>String(t.id)===String(draft.id));
+  if(!profile||!profile.name||app.querySelector('#centralTeacherSchedule'))return;
+  // The old local table does not reflect centrally imported subject schedules.
+  for(const h of app.querySelectorAll('section h3'))if(['جدول المعلم','حساب منصة المعلم'].includes(h.textContent.trim()))h.closest('section')?.remove();
+  const source=String(profile.id),section=document.createElement('section'),h=document.createElement('h3'),info=document.createElement('p'),controls=document.createElement('div');
+  section.id='centralTeacherSchedule';section.className='panel';h.textContent='جدول المعلم وتكليفاته المركزية';info.setAttribute('role','status');section.append(h,info,controls);app.append(section);
+  let busy=false;
+  const current=()=>section.isConnected&&route==='staffForm'&&String(draft?.id)===source;
+  const status=t=>{if(current())info.textContent=t};
+  const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='primary';b.textContent=label;b.style.margin='5px';b.onclick=fn;controls.append(b);return b};
+  const open=()=>{if(current())location.assign('/hani-v5-timetable.html?sourceStaff='+encodeURIComponent(source));};
+  async function load(){
+   if(busy||!current())return;status('جارٍ التحقق من الحساب المرتبط…');controls.replaceChildren();
+   try{
+    const [me,links]=await Promise.all([request('me'),request('legacy-stage/bindings')]);
+    if(!current())return;if(me.role!=='manager')throw Error('يتطلب الربط حساب المدير');
+    const binding=links.bindings.find(x=>x.source===source);
+    if(binding?.active){status('الحساب مرتبط مركزيًا. اختر المواد والصفوف من الجدول المدرسي المعتمد.');button('تعديل المواد والصفوف وجدول هذا المعلم',open);return;}
+    if(binding){status('الحساب المرتبط غير نشط أو معرف الملف غير فريد. عالجه في إدارة الحسابات قبل الجدول.');return;}
+    status('لم يُربط هذا المعلم بحساب مركزي بعد. اربطه صراحة أو أنشئ حسابًا مركزيًا جديدًا.');
+    const reserved=new Set(links.bindings.map(x=>x.target)),available=links.accounts.filter(x=>!reserved.has(x.id));let select;
+    async function bind(generate){
+     if(busy||!current())return;const target=select?.value;if(!generate&&!target)return;busy=true;for(const b of controls.querySelectorAll('button'))b.disabled=true;
+     try{
+      const payload={expectedAccount:me.id,revision:links.revision,source,...(generate?{generate:true}:{target}),...(!links.staff.some(x=>x.id===source)?{profileName:String(profile.name)}:{})};
+      const v=await request('legacy-stage/bindings',payload);
+      if(!current())return;controls.replaceChildren();status('تم الربط الدائم لهذا الملف. افتح جدول المعلم للتكليفات.');
+      if(v.generated){const details=document.createElement('p');details.textContent='معرف الدخول: '+v.target+' — كلمة المرور المؤقتة: '+v.password;controls.append(details);button('نسخ بيانات الحساب',async()=>{try{await navigator.clipboard.writeText('سجلاتي — '+profile.name+'\n'+v.target+'\n'+v.password+'\n'+location.origin+'/hani-portal.html');status('تم النسخ.')}catch{status('انسخ البيانات الظاهرة يدوياً.')}});}
+      button('تعديل المواد والصفوف وجدول هذا المعلم',open);
+     }catch(e){status(e.message);button('تحديث حالة الربط',()=>load());}
+     finally{busy=false;if(current())for(const b of controls.querySelectorAll('button'))b.disabled=false;}
+    }
+    if(available.length){select=document.createElement('select');select.append(new Option('اختر معرف حساب المعلم الموجود',''));for(const a of available)select.append(new Option(a.id,a.id));controls.append(select);button('ربط الحساب المحدد',()=>bind(false));}
+    button('إنشاء حساب مركزي جديد وربطه',()=>bind(true));
+   }catch(e){status(e.message);button('إعادة المحاولة',load);}
+  }
+  load();
+ }
+ const previous=draw;draw=function(){previous();panel()};panel();
+ const source=new URLSearchParams(location.search).get('staffSettings');
+ if(source){history.replaceState(null,'',location.pathname+location.hash);const p=db.staff.find(x=>String(x.id)===source);if(p){draft={...p};go('staffForm');}}
+})();

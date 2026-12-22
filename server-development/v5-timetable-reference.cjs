@@ -52,9 +52,24 @@ function normalize(input,accounts){
 }
 function teacherView(reference,account){
  if(!reference)return null;const assignments=reference.assignments.filter(a=>a.account===account);
- const {originalPdf,...visible}=reference;return {...visible,grades:reference.grades.filter(g=>assignments.some(a=>a.grade===g.grade)).map(g=>({...g,lessons:g.lessons.map(row=>row.map(k=>assignments.some(a=>a.grade===g.grade&&a.key===k)?k:null))})),assignments};
+ const ownKeys=new Set(assignments.map(a=>a.key)),{originalPdf,subjects,...visible}=reference;
+ const ownSubjects=Object.fromEntries(Object.entries(subjects).filter(([key])=>ownKeys.has(key)));
+ return {...visible,subjects:ownSubjects,grades:reference.grades.filter(g=>assignments.some(a=>a.grade===g.grade)).map(g=>({...g,lessons:g.lessons.map(row=>row.map(k=>assignments.some(a=>a.grade===g.grade&&a.key===k)?k:null))})),assignments};
 }
-module.exports={normalize,teacherView};
+// Deterministic, distinct colors for the entire current school roster, shared by
+// owner and teacher projections. The immutable account ID, never a name, is the key.
+function teacherColors(accounts){
+ const palette=['#b9dcf6','#c8e9c1','#ffedab','#edc3f2','#f8c6bd','#b8e4df','#f5d3a5','#d2d3f7','#c9e5a6','#f6c3d7','#b6e4f4','#d5bce8','#e5d4ac','#b8d6c7','#f5e2bb','#c6dff1','#dfc1cb','#d2e4ef','#d3cfe9','#e4e8aa','#fac4a7','#bcd5a4','#b9c3ef','#edd2e2'];
+ const result=new Map(),used=new Set();
+ for(const a of [...accounts].sort((a,b)=>a.id.localeCompare(b.id))){
+  let n=2166136261;for(const c of a.id){n^=c.codePointAt(0);n=Math.imul(n,16777619);}
+  let index=(n>>>0)%palette.length,tries=0;while(used.has(index)&&tries<palette.length){index=(index+1)%palette.length;tries++;}
+  if(tries<palette.length){used.add(index);result.set(a.id,palette[index]);}
+  else{const hue=((n>>>0)+result.size*137.508)%360;result.set(a.id,'hsl('+hue.toFixed(2)+' 65% 83%)');}
+ }
+ return result;
+}
+module.exports={normalize,teacherView,teacherColors};
 
 // Publish an explicitly confirmed week as a new canonical revision, without
 // overwriting historical attendance, any previously approved revision, or

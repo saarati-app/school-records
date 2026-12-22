@@ -11,14 +11,24 @@ function open(pool,{numbering=false}={}){
   const stored=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1',[school])).rows[0]?.payload;
   const hasBindings=(await c.query("SELECT to_regclass('public.hani_staff_account_bindings') IS NOT NULL AS present")).rows[0].present;
   const bindings=hasBindings?(await c.query('SELECT source_staff_id,account FROM hani_staff_account_bindings WHERE school=$1',[school])).rows:[];
-  for(const r of rows){const matches=bindings.filter(b=>b.account===r.id).flatMap(b=>(stored?.staff||[]).filter(p=>String(p.id)===b.source_staff_id));r.name=matches.length===1&&typeof matches[0].name==='string'?matches[0].name:r.id;}
+  const colors=require('./v5-timetable-reference.cjs').teacherColors(rows);
+  for(const r of rows){const matches=bindings.filter(b=>b.account===r.id).flatMap(b=>(stored?.staff||[]).filter(p=>String(p.id)===b.source_staff_id));r.name=matches.length===1&&typeof matches[0].name==='string'?matches[0].name:r.id;r.color=colors.get(r.id);}
   return rows;
  }
  return {
  timetableReference(a,owner){const q=async(c,w,teacherOnly)=>{
    const row=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1',[w.school])).rows[0];
    const reference=row?.payload?.v5TimetableReference||null,accounts=await referenceAccounts(c,w.school);
-   return {revision:row?.revision||0,actor:w.id,reference:teacherOnly?require('./v5-timetable-reference.cjs').teacherView(row?.payload?.v5ApprovedTimetableReference?.reference,w.id):reference,approvedEffective:row?.payload?.v5ApprovedTimetableReference?.effective||null,approvedSections:teacherOnly?{}:row?.payload?.v5ApprovedTimetableReference?.sections||{},accounts:teacherOnly?accounts.filter(x=>x.id===w.id):accounts};
+   if(teacherOnly){
+    const {teacherView}=require('./v5-timetable-reference.cjs');
+    const approved=teacherView(row?.payload?.v5ApprovedTimetableReference?.reference,w.id);
+    const draft=teacherView(reference,w.id);
+    // A teacher may read only their own saved assignments, even before every
+    // other class is linked. The approved canonical week remains separate.
+    const draftPending=!!draft&&JSON.stringify(draft)!==JSON.stringify(approved);
+    return {revision:row?.revision||0,actor:w.id,reference:draftPending?draft:approved,approvedReference:approved,draftPending,approvedEffective:row?.payload?.v5ApprovedTimetableReference?.effective||null,approvedSections:{},accounts:accounts.filter(x=>x.id===w.id)};
+   }
+   return {revision:row?.revision||0,actor:w.id,reference,approvedEffective:row?.payload?.v5ApprovedTimetableReference?.effective||null,approvedSections:row?.payload?.v5ApprovedTimetableReference?.sections||{},accounts};
   };
   if(owner)return transaction(a,(c,w)=>q(c,w,false));
   return (async()=>{const c=await pool.connect();try{await c.query('BEGIN');const r=await c.query("SELECT id,school FROM hani_sign_accounts WHERE id=$1 AND active=true AND role='teacher' FOR SHARE",[a.id]);if(r.rowCount!==1)fail(403,'Teacher only');const out=await q(c,r.rows[0],true);await c.query('COMMIT');return out}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}})();
@@ -55,7 +65,24 @@ function open(pool,{numbering=false}={}){
  bindTeacher(a,b){return transaction(a,async(c,w)=>{
   if(!b||b.expectedAccount!==w.id||!Number.isSafeInteger(b.revision)||typeof b.source!=='string'||!b.source||b.source.length>128||(b.generate!==true&&(typeof b.target!=='string'||!b.target||b.target.length>128)))fail(400,'Invalid binding');
   const stage=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[w.school])).rows[0];
-  if(!stage||stage.revision!==b.revision||(stage.payload.staff||[]).filter(x=>String(x.id??'')===b.source).length!==1)fail(409,'Snapshot or staff identity changed');
+  if((stage?.revision||0)!==b.revision)fail(409,'Snapshot or staff identity changed');
+  const matches=(stage?.payload?.staff||[]).filter(x=>String(x.id??'')===b.source);
+  if(matches.length>1)fail(409,'Duplicate staff identity');
+  if(!matches.length){
+   // Owner-only raw V5 registration (the HTTP boundary enforces owner access).
+   // Preserve the existing central timetable and every other snapshot field.
+   // Do not upload identity numbers, infer a matching account by name, or
+   // overwrite an existing staff identity. Binding and provisioning remain
+   // in this same database transaction.
+   const name=typeof b.profileName==='string'?b.profileName.trim():'';
+   if(!name||name.length>150||/[\p{Cc}\p{Cf}]/u.test(name))fail(409,'Save the teacher profile before linking an account');
+   const prior=stage?.payload||{schema:1,staff:[],events:[]},payload={...prior,staff:[...(prior.staff||[]),{id:b.source,name}]};
+   const manifest=inventory(payload),json=JSON.stringify(payload);
+   if(Buffer.byteLength(json)>2000000)fail(413,'Snapshot too large');
+   const saved=stage?await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,b.revision]):await c.query('INSERT INTO hani_legacy_stage(school,revision,payload,updated_by) VALUES($1,1,$2::jsonb,$3) ON CONFLICT DO NOTHING RETURNING revision',[w.school,json,w.id]);
+   if(saved.rowCount!==1)fail(409,'Snapshot changed');
+   await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,saved.rows[0].revision,json,manifest.sha256,w.id]);
+  }
   if(b.generate===true){const old=await c.query('SELECT 1 FROM hani_staff_account_bindings WHERE school=$1 AND source_staff_id=$2',[w.school,b.source]);if(old.rowCount)fail(409,'Staff account already bound');const created=await provision(c,w.school,'teacher');await c.query('INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,$2,$3,$4)',[w.school,b.source,created.id,w.id]);return {source:b.source,target:created.id,password:created.password,generated:true};}
   const target=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role='teacher' AND active=true FOR SHARE",[b.target,w.school]);if(target.rowCount!==1)fail(400,'Active teacher account required');
   const existing=(await c.query('SELECT source_staff_id AS source,account AS target FROM hani_staff_account_bindings WHERE school=$1 AND (source_staff_id=$2 OR account=$3)',[w.school,b.source,b.target])).rows;

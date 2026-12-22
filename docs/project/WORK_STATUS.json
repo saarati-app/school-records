@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Staff UI+structured core, calendar route test fix, canonical day view and timetable-first UI merged; exact new combined release checks started. Existing host remains verified 98041e472aeddcc5d5e5ca518fce8ca6435ebced pending exact new release.",
+  "status": "Combined staff/day/timetable source merged; targeted actual UI acceptance passed, test-only editor regression correction passed, ordinary rehearsal retry and exact full pending. Existing published host SHA unchanged.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
   "staging_deployed_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
@@ -10,7 +10,7 @@
   "external_acceptance_run": 50966463219,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "No active shared release lease; latest existing-host release exact public readback verified. Preserve scope split; staff core issue #14 pending Dot.",
-  "next": "Check 727828ad2ce195c0e764efbe56e29518e5ad42b8 exact full/rehearsal and focused workflows. Publish on existing host with usual release gate/backup only after success. Confirm exact external assets/TLS/denial. Timetable atomic swap #23, exact original visual parity, private official roster/import, daily inactive staff history, device/push, exact Hijri official PDF and owner acceptance remain open.",
+  "next": "Await full 50981858723 and attempt 2 rehearsal 50981858764; no release until pass and current head/infra unchanged. Timetable correction #26 test/workflow changes only, no app difference; merge after ordinary release coordinate to preserve exact release SHA.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -2886,7 +2886,7 @@
   },
   "combined_staff_timetable_release_20261222": {
     "sha": "727828ad2ce195c0e764efbe56e29518e5ad42b8",
-    "status": "MERGED_EXACT_RELEASE_CI_PENDING",
+    "status": "MERGED_FOCUSED_TEST_REGRESSION_FIXED_ISOLATED_REHEARSAL_RETRY_PENDING",
     "preceding_deployed_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
     "full": 50981858723,
     "rehearsal": 50981858764,
@@ -2902,6 +2902,27 @@
       50981858647,
       50981858675
     ],
-    "deployed": false
+    "deployed": false,
+    "timetable_scope": {
+      "first": 50981858647,
+      "job": 157391591541,
+      "core_postgres": "success",
+      "failure": "Historical test accessed deliberately collapsed official editor and timed out; browser setup entry updated with intact assertions.",
+      "fix_pr": 26,
+      "fix_head": "e317a5ef5e0355854c44c901b17eec06d4e601ee",
+      "fix_run": 50982521983,
+      "job_pass": 157393751176,
+      "pass": 1,
+      "fail": 0,
+      "app_diff": 0,
+      "merge_pending": true
+    },
+    "rehearsal_first": {
+      "run": 50981858764,
+      "job": 157391592410,
+      "result": "failure",
+      "boundary": "Same owner HTTPS dashboard assertion boundary after login rotation and access true as prior release first attempt. Exact assertion not yet distinguished; retry failed job only.",
+      "retry_requested": true
+    }
   }
 }

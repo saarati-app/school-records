@@ -65,7 +65,7 @@
   }finally{assignmentBusy=false;}
  };
  function mountAssignmentSigning(){
-  if(route!=='preview'||!draft?.pages?.[0]?.letterIdentity?.assignment)return;
+  if(typeof route==='undefined'||typeof draft==='undefined'||route!=='preview'||!draft?.pages?.[0]?.letterIdentity?.assignment)return;
   const l=draft.pages[0].letterIdentity,id=String(draft.id??l.id??'');
   if(!id||!db.letters?.some(x=>String(x.id)===id&&x.assignment&&x.letterIdentityVersion===1))return;
   const app=document.getElementById('app');if(!app)return;
@@ -74,5 +74,8 @@
   b.textContent='فتح التوقيع التتابعي والاعتماد';b.onclick=async()=>{b.disabled=true;try{await window.HaniOpenCentralAssignment(id)}catch(e){alert(e.message)}finally{b.disabled=false}};
   const download=app.querySelector('[data-act="downloadPDF"]');if(download)download.textContent='تنزيل معاينة غير معتمدة';
  }
- const previousDraw=draw;draw=function(){previousDraw();mountAssignmentSigning()};mountAssignmentSigning();
+ // The raw V5 boot loader evaluates the original runtime after this hosted script.
+ // Install only after draw exists, and observe the entry point for subsequent redraws.
+ function installAssignmentMount(){if(typeof draw!=='function')return false;const previousDraw=draw;draw=function(){previousDraw();mountAssignmentSigning()};mountAssignmentSigning();return true;}
+ if(!installAssignmentMount()){let checks=0;const timer=setInterval(()=>{if(installAssignmentMount()||++checks>300)clearInterval(timer)},100);}
 })();

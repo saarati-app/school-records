@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Account retirement and parent portal guard are published and exact public assets verified. Meeting/committee signed return regression and focused Hodoor UI passed actual disposable tests and merged; next exact release CI running. Staff #14 remains open.",
+  "status": "Account/parent release already verified on current host. Focused Hodoor and meeting merged, QR actual browser pass; new deployment withheld because routine rehearsal first attempt failed late owner HTTPS stage; retry running.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
   "staging_deployed_sha": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
@@ -10,7 +10,7 @@
   "external_acceptance_run": 50964645218,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "No active release lease; exact Hodoor release CI for current development in progress; prior account/parent deployment externally verified.",
-  "next": "Verify full 50964825800 and rehearsal 50964825828 for current development 98041e472aeddcc5d5e5ca518fce8ca6435ebced, targeted Hodoor group 50964825784, then routine existing server publication if pass. Check supervisor QR actual candidate; coordinate staff #14 without changing core scope.",
+  "next": "Exact focused Hodoor release blocked by failed routine rehearsal attempt 1; rerun 50964825828 attempt 2 and full 50964825800; only publish if full exact checks pass. Supervisor QR synthetic actual test now passed; actual device/camera acceptance remains. Staff core #14 still open.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -2664,21 +2664,37 @@
             "status": "completed",
             "conclusion": "success"
           }
-        ]
+        ],
+        "rehearsal_first_attempt": {
+          "run": 50964825828,
+          "job": 157335782669,
+          "conclusion": "failure",
+          "last_success_markers": [
+            "HANI_STAGE_BACKUP_RESTORE_VERIFIED",
+            "HANI_STAGE_UPDATE_OK",
+            "HANI_STAGE_UPDATE_REHEARSAL_OK",
+            "HANI_OWNER_FIRST_LOGIN_ROTATION_OK"
+          ],
+          "failure": "Later exclusive owner HTTPS step exited 1 after allowed=true, before role isolation completion. Exact failing assertion not confirmed; may be dashboard source assertion, not assumed transient. No changes to actual host or release gate. Only failed rehearsal job requested rerun on same SHA, attempt 2."
+        }
       },
       "supervisor_qr_browser_verification": {
         "branch": "verification/v5-supervisor-qr-browser-20261222",
         "head": "4ad2f282baa8ffbbd7abeaaeb8f981965b02bb3e",
         "base": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
-        "status": "RETEST_CORRECT_AUTOMATIC_LOGIN",
-        "scope": "Test-only actual disposable WebKit on manager QR link and two independent synthetic supervisor sessions; role denial and close revocation, no external personal accounts or real data.",
+        "status": "ACTUAL_DISPOSABLE_PG_WEBKIT_PASS",
+        "scope": "Manager generated real shared QR canvas/link in disposable app; automatic login in two WebKit supervisor sessions; manager-only API denied; closing gate revoked both sessions and old link. No camera scan, physical device, real-school access or real account change.",
         "run": 50965291485,
         "first": {
           "run": 50964953431,
           "job": 157336213375,
           "conclusion": "failure",
           "reason": "Test tried clicking hidden optional supervisorEnter after automatic shared-link login; portal intentionally auto-submits valid shared QR credentials. Test now waits for authenticated supervisor home; source UI unchanged."
-        }
+        },
+        "job": 157337338768,
+        "marker": "V5_SHARED_SUPERVISOR_QR_LINK_AND_SESSION_REVOCATION_WEBKIT_PASS",
+        "passed": 1,
+        "failed": 0
       }
     }
   }

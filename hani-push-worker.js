@@ -1,7 +1,7 @@
 'use strict';
 // Only explicit public shell code is cached. Never store navigated HTML, API
 // payloads, credentials, or attachments; never replay a request in this worker.
-const CACHE='hani-offline-public-shell-v6';
+const CACHE='hani-offline-public-shell-v7';
 const SHELL='/hani-offline.html';
 const STATIC=new Set([SHELL,'/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js']);
 const NAV=new Set(['/','/hani-portal.html','/hani-sequential-ui.html','/hani-attendance-ui.html','/hani-teacher-followup.html','/hani-parent-day.html','/hani-messages.html','/hani-student-history.html','/hani-student-statistics.html','/hani-student-communications.html','/hani-timetable.html','/hani-notification-inbox.html','/hani-staff-ledger.html','/hani-archive.html','/hani-account-admin.html','/hani-account-recovery.html','/hani-v5-timetable.html','/hani-appreciation.html','/hani-school-notices.html','/hani-teacher-portfolio.html','/api/signing/v5/index.html','/api/signing/v5-original/index.html']);
@@ -22,7 +22,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{await prepare();await 
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  // Remove only historical project cache names known to contain old raw UI.
  const obsolete=new Set(['school-web-hani-v6-library-3','school-web-4.9.9.9']);
- for(const name of await caches.keys())if(obsolete.has(name)||(name.startsWith('hani-offline-public-shell-')&&name!==CACHE))await caches.delete(name);
+ for(const name of await caches.keys())if(obsolete.has(name)||(name.startsWith('hani-offline-public-shell-')&&name!==CACHE&&name!=='hani-offline-public-shell-v6'))await caches.delete(name);
  await self.clients.claim();
 })()));
 // Observe only explicit authentication transitions, without intercepting or

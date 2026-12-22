@@ -31,13 +31,16 @@ async function prepareDevice(pass){
   if(row){if(deviceMode(row)){v=await readDevice(row);k=row.key;}else{if(!pass)throw Error('لهذا الجهاز نسخة قديمة محمية. أدخل عبارتها السابقة مرة واحدة لترحيلها.');v=await decrypt(row,await keyFor(pass,row.salt));}
    if(!same(v.account,account)){await disableTrust();throw Error('هذه النسخة مرتبطة بحساب آخر؛ سجّل الدخول بالحساب نفسه.')}
   }else v={account,items:[]};
-  if(!k){k=await newDeviceKey();try{await save(v,null,k,g,true);const reread=await record();await readDevice(reread);k=reread.key;}catch(err){if(row)await record(row);throw err;}}
+  const requestedPath=location.pathname==='/api/signing/v5-original/index.html'||location.pathname==='/api/signing/v5/index.html'?'/api/signing/v5-original/index.html':location.pathname==='/hani-portal.html'?'/hani-portal.html':null;
+  const changedPath=!!requestedPath&&v.returnPath!==requestedPath;if(changedPath)v.returnPath=requestedPath;
+  if(!k){k=await newDeviceKey();try{await save(v,null,k,g,true);const reread=await record();await readDevice(reread);k=reread.key;}catch(err){if(row)await record(row);throw err;}}else if(changedPath)await save(v,null,k,g,true);
   if(g!==generation)throw Error('أُغلق الطابور');await renewTrust(expectedTrust);secret=k;return true;
  });
 }
-async function unlockDevice(){
+async function unlockDevice({reauthorize=false}={}){
  lock();return locked(async()=>{
   const g=generation,row=await record(),v=await readDevice(row),expectedTrust=await marker();let trusted=trustValid(expectedTrust);
+  if(!trusted&&!reauthorize)throw Error('الجهاز غير مجهز الآن. سجّل الدخول بالحساب نفسه وأعد التجهيز أثناء الاتصال.');
   if(navigator.onLine){try{const actor=await verify();if(!same(v.account,actor)){await disableTrust();throw Error('هذه نسخة جهاز تخص حسابًا مختلفًا.')}await renewTrust(expectedTrust);trusted=true;}catch(err){if(!err.network){await disableTrust();throw err;}}}
   if(!trusted||g!==generation)throw Error('الجهاز غير مجهز الآن. سجّل الدخول بالحساب نفسه وأعد التجهيز أثناء الاتصال.');
   secret=row.key;
@@ -63,7 +66,7 @@ window.HaniOfflineQueue=Object.freeze({lock,prepareDevice,unlockDevice,isOpen:()
  const rows=v.account.role==='manager'?r.flatMap(({state,version})=>(state?.slots||[]).filter(s=>s.teacher===v.account.id&&s.period>=1&&s.period<=7&&!state.leave&&!state.dayDecision).map(s=>({student:state.student,name:state.profile?.name||state.student,grade:state.profile?.grade,section:state.profile?.section,version,period:s.period,subject:s.subject,status:s.status}))):v.account.role==='teacher'?r.flatMap(l=>(l.students||[]).map(s=>{const item=w.items?.find(a=>a.teacher===v.account.id&&a.student===s.student&&a.period===l.period&&a.grade===l.grade&&a.section===l.section);return {student:s.student,name:s.name,grade:l.grade,section:l.section,version:s.version,period:l.period,subject:l.subject,status:s.status,locked:!!s.attendanceLocked,waiting:!!l.waiting,fields:selectFields(item?.fields),revision:item?String(item.revision):null,workflowStatus:item?.status||null};}).filter(s=>s.revision!=='undefined'&&(!s.workflowStatus||s.workflowStatus==='submitted'))):(w.items||[]).filter(a=>a.status==='parent-notified'&&a.id).map(a=>({noticeId:a.id,student:a.student,name:a.studentName||a.student,period:a.period,fields:selectFields(a.fields),notice:String(a.fields?.note||''),requiresSignature:a.requiresSignature===true}));
  v.snapshot={date,role:v.account.role,rows,capturedAt:Date.now()};await save();return v.snapshot;
  });},
- list(){return opened(v=>({account:v.account,items:v.items.map(({id,created,state,data})=>({id,created,state,action:data.action}))}));},
+ list(){return opened(v=>({account:v.account,returnPath:v.returnPath==='/api/signing/v5-original/index.html'?v.returnPath:'/hani-portal.html',items:v.items.map(({id,created,state,data})=>({id,created,state,action:data.action}))}));},
  enqueue(payload){return opened(async(v,save)=>{const data=form(payload,v.account.role);if(!v.snapshot||v.snapshot.date!==data.date||Date.now()-v.snapshot.capturedAt>=7*86400000)throw Error('جهّز نسخة متابعة حديثة أولًا');if(v.items.filter(i=>i.state!=='confirmed').length>=50)throw Error('الطابور ممتلئ');const prior=v.items.filter(i=>i.state!=='confirmed'&&(data.student&&i.data.student===data.student&&i.data.date===data.date||data.noticeId&&i.data.noticeId===data.noticeId));
  if(prior.some(i=>i.state==='conflict'||i.state==='blocked'||data.noticeId||i.data.period===data.period||['mark-day','mark-leave'].includes(i.data.action)||['mark-day','mark-leave'].includes(data.action)))throw Error('توجد عملية محفوظة لهذا الإجراء أو تعارض. أرسلها أو عالجها أولًا.');
  if(data.student){const row=v.snapshot.rows.find(x=>x.student===data.student&&(!data.period||x.period===data.period));if(!row||row.version!==data.version)throw Error('تغيرت نسخة الطالب؛ أعد عرض كشف اليوم');data.version=row.version+prior.filter(i=>i.data.action==='mark'||i.data.action==='mark-day'||i.data.action==='mark-leave'||i.data.action==='submit'&&i.data.attendanceStatus!==undefined).length}

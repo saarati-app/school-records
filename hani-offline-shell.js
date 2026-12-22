@@ -15,17 +15,18 @@
  function closed(){unlocked=false;$('queue').hidden=true;$('records').replaceChildren();$('offlineWorkspace').replaceChildren();$('unlockForm').hidden=false;$('passphrase').value='';connection();}
  async function list(){
   const result=await vault.list(),items=Array.isArray(result?.items)?result.items:[];
+  if(result?.returnPath==='/api/signing/v5-original/index.html'||result?.returnPath==='/hani-portal.html')$('returnOnline').href=result.returnPath;
   const list=$('records');list.replaceChildren();
   if(!items.length){const item=document.createElement('li');item.textContent='لا توجد مسودات محلية.';list.append(item);return;}
   for(const item of items){const li=document.createElement('li');li.textContent=(actionNames[item.action]||'مسودة محلية')+' — '+(stateNames[item.state]||'غير مؤكد');if(item.state!=='confirmed'&&item.state!=='sending'){const b=document.createElement('button');b.type='button';b.textContent='إلغاء النسخة المحلية';b.onclick=async()=>{if(confirm('إلغاء المسودة المحلية؟ لا يلغي ذلك أي إجراء وصل للخادم.')){try{await vault.discard(item.id);await list()}catch(e){status(e.message)}}};li.append(b)}list.append(li);}
  }
- async function open(enroll){
+ async function open(enroll,explicit=false){
   if(busy||!vault||mode===null)return;
   busy=true;connection();
   const input=$('passphrase'),passphrase=input.value;input.value='';
   try{
    if(enroll){await vault.prepareDevice();mode='device';await vault.capture(new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date()));}
-   else if(mode==='device')await vault.unlockDevice();
+   else if(mode==='device')await vault.unlockDevice({reauthorize:explicit});
    else if(mode==='legacy'&&navigator.onLine){await vault.prepareDevice(passphrase);mode='device';}
    else await vault.unlock(passphrase);
    unlocked=true;manualLock=false;$('queue').hidden=false;$('unlockForm').hidden=true;await list();await window.HaniOfflineWorkspace?.mount($('offlineWorkspace'));status('تم فتح نسخة العمل المحفوظة لهذا الجهاز.');
@@ -40,7 +41,7 @@
   catch{if(!vault.isOpen())closed();status('تعذرت المزامنة. افتح الحساب نفسه عند الاتصال ثم أعد المحاولة؛ تبقى المسودات المحلية محفوظة.');}
   finally{busy=false;connection();}
  }
- $('unlockForm').addEventListener('submit',e=>{e.preventDefault();void open(false);});
+ $('unlockForm').addEventListener('submit',e=>{e.preventDefault();void open(false,true);});
  $('enroll').onclick=()=>void open(true);
  $('sync').onclick=()=>void flush();
  $('lock').onclick=async()=>{manualLock=true;if(mode==='device')try{await vault.suspendDevice()}catch{}vault?.lock();closed();status('تم قفل النسخة؛ يمكن فتحها بالحساب نفسه عند الاتصال.');};

@@ -9,8 +9,8 @@
   "deployment_run": 51039837414,
   "external_acceptance_run": null,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Approved student attendance and unified manager bell. Candidate 99d231a validation; offline separate, not deployed.",
-  "next": "Verify exact full 51051575556, rootless 51051575479, focused 51051575672. af55c87 focused+rootless passed; older full failed authorized deep-link UI init, fixed locally with module path tests 4/4. Deploy exact green candidate, then verify offline separately.",
+  "active_scope": "Approved student daily + same-session manager center, then isolated timetable/navigation and offline follow-ups requested at 15:00 Riyadh. Current shared candidate 19a14f7 exact gates; no overlap.",
+  "next": "Verify full 51052669823, rootless 51052669977, focused 51052669850 for 19a14f7c084cd9a07dd1819af03e613c1e35bf11. Previous 99d231a focused + rootless green, full 53 passing and 2 role-count expectation failures only; exact new manager and parent link allowlists/counts now assert the requested new student communication route, no weakened permissions. Deploy after exact gates.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3408,23 +3408,29 @@
   },
   "v5_student_daily_followup_20261222": {
     "status": "candidate_on_shared_branch_validation_pending",
-    "sha": "99d231ad9ba63fc44b136e3df6b01344c2f2338c",
+    "sha": "19a14f7c084cd9a07dd1819af03e613c1e35bf11",
     "base": "4ca9cf7e39d3c65f9a4d000c5ff3e27bca22375c",
-    "ci_full": 51051575556,
-    "ci_rootless": 51051575479,
-    "ci_focused": 51051575672,
+    "ci_full": 51052669823,
+    "ci_rootless": 51052669977,
+    "ci_focused": 51052669850,
     "local": "3 passed incl actual synthetic PDF exact cover and attachment bytes, PostgreSQL deferred to CI",
     "deployment": null,
     "scope": "Daily only PDF seven periods; manager own periods; teacher lessons incl waiting; manager-directed guardian notice and return; durable missing submission alerts; student performance history; additive migration 2 tables rehearsed before deployment; no real student data committed.",
-    "previous_candidate": "af55c8730af798ff5bc74e49618e58b42d4f3563",
-    "previous_focused": 51050640303,
-    "previous_rehearsal": 51050640289,
-    "previous_full_failure": 51050640163,
-    "fix": "Preserve authorized deep links and handle optional DOM lifecycle for teacher home. Local navigation and notification 4/4."
+    "previous_candidate": "99d231ad9ba63fc44b136e3df6b01344c2f2338c",
+    "previous_focused": 51051575672,
+    "previous_rehearsal": 51051575479,
+    "previous_full_failure": 51051575556,
+    "fix": "Exact role navigation lists updated for one new approved manager/parent communications link; teacher/supervisor/student no extra link. Browser full previously 53 passed / 2 role-count failures."
   },
   "v5_offline_followup_20261222": {
     "status": "isolated_work_pending_student_release",
     "scope": "returning users safe public offline shell, encrypted account-bound local pending queue and idempotent verified replay; no authenticated HTML/API in CacheStorage; not deployed; required browser+PG acceptance, exact migration rehearsal",
-    "limitations": "Previously only in-memory manager attendance queue; no claim of full offline portals."
+    "limitations": "Previously only in-memory manager attendance queue; no claim of full offline portals.",
+    "prepared": "Static shell+encrypted vault with role-bounded minimal snapshot and replay server candidate; local static cache tests 3/3; no real browser or PG/migration proof yet; no live publication."
+  },
+  "v5_timetable_navigation_followup_20261222": {
+    "status": "isolated_candidate_local_not_published",
+    "scope": "Full width interactive teacher timetable default; remove subject legend only; preserve actual cell labels and teacher color key; modal inert + body scroll restore; one-step back, Home separate",
+    "verification": "syntax only; browser not available locally; focused browser tests prepared, no deploy"
   }
 }

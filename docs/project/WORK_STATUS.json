@@ -9,8 +9,8 @@
   "deployment_run": 51098382237,
   "external_acceptance_run": 51098809797,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "3c990b1 still live. Combined 07c6f9e includes visual improvements, notices, portfolio, number and required visible release metadata; exact full/rootless/functional gates in progress.",
-  "next": "Verify exact full 51109759034, rootless 51109758946 and combined 51109759015; verify public metadata HTTP200, then stage one coherent 07c6f9e release with same guard. Notify user only after actual HTTPS and version verified, or if genuine user intervention required.",
+  "active_scope": "3c990b1 last verified live. New all-feature candidate 1120e82 fixing actual raw links and isolated fixture. Prior deployment 404 cause pinned run typo confirmed, no host failure.",
+  "next": "Verify exact new full and rootless, actual raw/browser, then fetch public CI metadata for exact successful run pair; generate release instruction using returned IDs, verify file contents readback before relying on actual deployment. No user message until whole package live externally confirmed.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3929,7 +3929,14 @@
         "diagnostic": {
           "run": 51107593420,
           "job": 157819038042,
-          "result": "Anonymous public API old and current full/rootless HTTP200; exact sha, branch, push workflow ids and success. Remote issue isolated to temporary host path or propagation; retry without altering guard."
+          "result": "Anonymous public API old and current full/rootless HTTP200; exact sha, branch, push workflow ids and success. Remote issue isolated to temporary host path or propagation; retry without altering guard.",
+          "actual_pin_error": {
+            "infra_commit": "6d8f50e0fa52c15a6327511d4b91fab27a535a0f",
+            "wrong_full": "51002793089",
+            "correct_full": "51102793089",
+            "rootless": "51102793185",
+            "result": "Confirmed actual pinned text wrong digit; no evidence of host network/access failure. Wrong ID 404. Visual-only release superseded by combined; do not retry."
+          }
         }
       }
     }
@@ -3965,7 +3972,7 @@
     },
     "combined_migration": "Prepare on visual fd41433 isolated; 35 original tables preserved, 2 additive tables (37); distinct role grants; no production change until visual release and combined rehearsal.",
     "combined_candidate": {
-      "sha": "07c6f9e6b58b5f3f7e48509cc6727a1c6209e3b9",
+      "sha": "1120e8252febd9edcc55d0b52b15b235164d6b36",
       "branch": "task/dot-school-features-letter-isolated-20261222",
       "base": "38e326b4289aed7b13fe84ad0e5b6c43ae3a9b18",
       "patch_sha256": "bb2cfb0068c16948b90acd12bcaae2279e96d0c73318bd4a39e11c29640fdc7b",
@@ -3976,17 +3983,24 @@
       "focused_result": "SUCCESS",
       "rootless_run": 51107796848,
       "rootless_result": "in progress",
-      "status": "PUSHED SHARED, NOT DEPLOYED",
+      "status": "PUSHED SHARED exact final candidate; NOT DEPLOYED",
       "isolated_sha": "45e2ee6defd9f39f2eea7c69311f418b5760dd87",
       "isolated_rootless_result": "51107796848 failed at strict raw index bytes comparison after migration preserved all 35 tables and HOSTED_READY. Expected intentional served raw-only lettering transform; checked-in raw index still frozen. Corrected exact comparison to expected protected transforms (not weakened).",
-      "tree": "f86b87ded607356054d8c3715a788044bbb86786",
+      "tree": "b546d7a7b8b46b1f8a02fa61f3c8d045de39d18b",
       "runs": {
+        "full": 51122214999,
+        "rootless": 51122214917,
+        "raw": 51122215042,
+        "hodoor": 51122214868,
+        "account": 51122214826
+      },
+      "previous_sha": "07c6f9e6b58b5f3f7e48509cc6727a1c6209e3b9",
+      "corrected_raw_link_scope": "Guard browser globals in Node and support actual /api/signing/v5-original/index.html as well as alias /v5/index.html; actual raw two-device fixture asserts manager visible notices and portfolio links; reviewed calendar waits for actual teacher list rather than old exact status, keeps business assertions.",
+      "prior_gates": {
         "full": 51109759034,
         "rootless": 51109758946,
         "combined": 51109759015,
-        "raw": 51109759030,
-        "account": 51109758965,
-        "hijri": 51109758881
+        "result": "SUCCESS (same core portfolio, notices, numbering and badge runtime; new commit only raw link guard and tests)"
       }
     }
   },
@@ -4004,7 +4018,7 @@
   },
   "v5_published_version_badge_20261222": {
     "requested": "19:24 Riyadh: actual release identifier and update date visible immediately on main V5 website, not fixed 5.0.0.0; to compare with completion message.",
-    "candidate": "07c6f9e6b58b5f3f7e48509cc6727a1c6209e3b9",
+    "candidate": "1120e8252febd9edcc55d0b52b15b235164d6b36",
     "implementation": "raw protected served HTML header injection of strict server HANI_PILOT_RELEASE_SHA and deployment timestamp, short SHA and numeric Riyadh time; unchanged on-disk V5 original, omitted if unavailable; invalid metadata rejected. Rootless verifies exact expected native letter transform + release badge and aliases/role denials, retains exact all other assets, account /me expects explicit portfolio capability only after migration. Bounded owner dashboard readiness retry preserves all exact assertions.",
     "status": "shared candidate; final production release unconfirmed, user told wait until all published."
   }

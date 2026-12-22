@@ -9,9 +9,17 @@ function minute(value){
  if(!/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(s))fail(400,'أدخل الوقت بصيغة ساعة:دقيقة');
  return s;
 }
-function seed({teacher,date,displayName}={}){
+function optionalText(value,max,label,{multiline=false}={}){
+ if(value===undefined||value===null)return '';
+ if(typeof value!=='string'||value.length>max)fail(400,label+' غير صالح');
+ const s=value.trim();
+ if((multiline?/[\p{Cf}\p{Cc}]/u.test(s.replace(/\r?\n/g,'')):/[\p{Cc}\p{Cf}]/u.test(s)))fail(400,label+' غير صالح');
+ return s;
+}
+function seed({teacher,date,displayName,recipient,notes}={}){
  if(!id(teacher)||!day(date)||typeof displayName!=='string'||!displayName.trim()||displayName.length>150||/[\p{Cc}\p{Cf}]/u.test(displayName))fail(400,'بيانات المعلم التجريبي أو التاريخ غير صالحة');
- return {schema:1,teacher,date,displayName:displayName.trim()};
+ const to=optionalText(recipient,160,'الجهة المستلمة'),note=optionalText(notes,400,'الملاحظات',{multiline:true});
+ return {schema:1,teacher,date,displayName:displayName.trim(),...(to?{recipient:to}:{}),...(note?{notes:note}:{})};
 }
 function slots(manager,record){
  if(!id(manager)||!id(record.teacher)||manager===record.teacher)fail(400,'يلزم حساب معلم منفصل عن المدير');

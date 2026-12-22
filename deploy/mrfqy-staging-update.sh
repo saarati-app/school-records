@@ -12,6 +12,7 @@ app=hani-mrfqy-stage-app
 db=hani-mrfqy-stage-db
 pod=hani-mrfqy-stage-pod
 key=hani-mrfqy-stage-tls-key
+maintenance=hani-mrfqy-stage-maintenance
 [[ -d "$state" && -f "$state/release.sha" && -f "$state/app.env" && -f "$state/tls.crt" ]] || exit 3
 old=$(cat "$state/release.sha")
 [[ "$old" =~ ^[0-9a-f]{40}$ && "$old" != "$1" ]] || exit 3
@@ -22,6 +23,8 @@ newimage="localhost/hani-mrfqy-stage:$1"
 podman pod exists "$pod"
 podman volume exists hani-mrfqy-stage-db-data
 podman secret inspect "$key" >/dev/null
+# Preserve an unexpected existing maintenance process instead of deleting it.
+if podman container exists "$maintenance"; then echo "Maintenance process needs review"; exit 3; fi
 probe(){ curl -fsS --max-time 4 --cacert "$state/tls.crt" "https://127.0.0.1:18443/$1" >/dev/null; }
 probe readyz
 db_ready(){
@@ -43,9 +46,17 @@ renamed=false
 new_attempted=false
 verify_created=false
 committed=false
+maintenance_started=false
+stop_maintenance(){
+  if [[ "$maintenance_started" == true ]]; then
+    podman rm --force "$maintenance" >/dev/null
+    maintenance_started=false
+  fi
+}
 recover(){
   rc=$?
   trap - EXIT
+  stop_maintenance || true
   if [[ "$verify_created" == true ]]; then podman exec "$db" dropdb -U postgres "$verify" >/dev/null 2>&1 || true; fi
   if [[ "$committed" != true && "$stopped" == true ]]; then
     if [[ "$new_attempted" == true ]]; then podman rm -f "$app" >/dev/null 2>&1 || true; fi
@@ -194,6 +205,35 @@ if [[ -f deploy/student-period-workflow-release.txt ]]; then
   done
 fi
 
+# Offline replay ledger: separate exact additive table with insert-only writes.
+replay_env=()
+replay_migrate=false
+replay_prepared=false
+replay_marker="$state/student-period-replay-stage.sha"
+if [[ -f deploy/student-period-replay-release.txt ]]; then
+  [[ -f deploy/student-period-workflow-release.txt ]] || exit 8
+  replay_env=(-e HANI_STUDENT_PERIOD_REPLAY_SYNTHETIC=ENABLE_STUDENT_PERIOD_REPLAY_V1)
+  replay_sql=server-development/student-period-replay.sql
+  replay_hash=$(sha256sum "$replay_sql" | cut -d' ' -f1)
+  [[ "$(cat deploy/student-period-replay-release.txt)" == "SYNTHETIC_STUDENT_PERIOD_REPLAY_V1 $replay_hash" ]] || exit 8
+  grep -Fxq "$replay_hash  ./student-period-replay.sql" "$work/new.schema" || exit 8
+  if grep -Fq '  ./student-period-replay.sql' "$work/old.schema"; then grep -Fxq "$replay_hash  ./student-period-replay.sql" "$work/old.schema" || exit 8; fi
+  replay_ready(){
+    [[ "$(account_query "$1" "SELECT to_regclass('public.hani_student_period_replay') IS NOT NULL AND has_table_privilege('hani','public.hani_student_period_replay','SELECT') AND has_table_privilege('hani','public.hani_student_period_replay','INSERT') AND NOT has_table_privilege('hani','public.hani_student_period_replay','UPDATE') AND NOT has_table_privilege('hani','public.hani_student_period_replay','DELETE') AND NOT has_table_privilege('hani','public.hani_student_period_replay','TRUNCATE')")" == t ]]
+  }
+  if [[ -e "$replay_marker" ]]; then
+    [[ -f "$replay_marker" && ! -L "$replay_marker" && "$(cat "$replay_marker")" == "$replay_hash" ]] || exit 8
+    replay_ready hani_acceptance || exit 8
+    replay_prepared=true
+  else
+    [[ "$(account_query hani_acceptance "SELECT to_regclass('public.hani_student_period_replay') IS NULL")" == t ]] || exit 8
+    replay_migrate=true
+  fi
+  for file in "$work/old.schema" "$work/new.schema"; do
+    grep -Ev '  \./student-period-replay\.sql$' "$file" > "$file.core"; mv "$file.core" "$file"
+  done
+fi
+
 # Owner preparation is separate; preserve the exact core digest and private guard.
 owner_prepared=false
 if [[ -f deploy/owner-dashboard-release.txt ]]; then
@@ -244,7 +284,7 @@ if [[ -f deploy/reconciliation-preview-release.txt ]]; then
   if [[ "$table_count" == 18 ]]; then
     [[ "$old" == 60949786a8c7a8827c86985c142b4f39e11478d6 ]] || { echo 'Unsupported original staging release'; exit 8; }
     HANI_RECONCILIATION_MIGRATE_CONFIRM=MIGRATE_SYNTHETIC_RECONCILIATION_ONLY bash deploy/mrfqy-reconciliation-migration.sh "$1"
-  elif [[ ! -f "$state/reconciliation-migration.sha" ]] || { [[ "$table_count" != 23 ]] && ! { [[ "$table_count" == 24 && "$owner_prepared" == true ]] || [[ "$table_count" == 26 && "$owner_prepared" == true && "$native_prepared" == true ]] || [[ "$table_count" == 28 && "$account_prepared" == true ]] || [[ "$table_count" == 29 && "$binding_prepared" == true && "$account_prepared" == true ]] || [[ "$table_count" == 32 && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 34 && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]]; }; }; then
+  elif [[ ! -f "$state/reconciliation-migration.sha" ]] || { [[ "$table_count" != 23 ]] && ! { [[ "$table_count" == 24 && "$owner_prepared" == true ]] || [[ "$table_count" == 26 && "$owner_prepared" == true && "$native_prepared" == true ]] || [[ "$table_count" == 28 && "$account_prepared" == true ]] || [[ "$table_count" == 29 && "$binding_prepared" == true && "$account_prepared" == true ]] || [[ "$table_count" == 32 && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 34 && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 35 && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]]; }; }; then
     echo 'Unexpected reconciliation migration state; refusal'; exit 8
   fi
   reconciliation_env=(-e HANI_STAFF_RECONCILIATION_SYNTHETIC=ENABLE_SYNTHETIC_RECONCILIATION_PREVIEW)
@@ -252,6 +292,17 @@ fi
 # Freeze application writes before dumping and comparing the restored verification database.
 podman stop --time 20 "$app" >/dev/null
 stopped=true
+# Serve a credential-free maintenance page while writes are frozen. DB never exposed to this container.
+maintenance_started=true
+podman run -d --init --name "$maintenance" --pod "$pod" --read-only --tmpfs /tmp:rw,size=16m \
+  --cap-drop=ALL --security-opt=no-new-privileges --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
+  -v "$state/tls.crt:/app/.hani-tls/cert.pem:ro" --entrypoint node "$newimage" /app/server-development/deploy-maintenance.cjs >/dev/null
+for i in $(seq 1 25); do
+  if curl -sS --max-time 2 --cacert "$state/tls.crt" -D "$work/maintenance.headers" -o /dev/null https://127.0.0.1:18443/healthz 2>/dev/null && grep -iq '^X-Hani-Maintenance: 1' "$work/maintenance.headers"; then break; fi
+  sleep 1
+done
+grep -iq '^X-Hani-Maintenance: 1' "$work/maintenance.headers"
+echo HANI_STAGE_MAINTENANCE_READY
 podman exec "$db" pg_dump -U postgres -Fc --no-owner --no-acl hani_acceptance > "$backup.tmp"
 test -s "$backup.tmp"
 mv "$backup.tmp" "$backup"
@@ -266,11 +317,21 @@ done
 cmp "$work/hani_acceptance.tables" "$work/$verify.tables"
 mapfile -t tables < "$work/hani_acceptance.tables"
 test "${#tables[@]}" -ge 18
+digest_tables(){
+  local database=$1 prefix=$2 table
+  shift 2
+  {
+    for table in "$@"; do
+      [[ "$table" =~ ^[a-z_][a-z0-9_]*$ ]] || exit 8
+      printf '\\echo HANI_TABLE_BEGIN %s\n' "$table"
+      printf 'SELECT row_to_json(t)::text FROM public.%s t ORDER BY row_to_json(t)::text;\n' "$table"
+    done
+  } | podman exec -i "$db" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d "$database" -At | \
+     python3 deploy/stream-table-digests.py "$work" "$prefix" "$@"
+}
+digest_tables hani_acceptance hani_acceptance "${tables[@]}"
+digest_tables "$verify" "$verify" "${tables[@]}"
 for table in "${tables[@]}"; do
-  [[ "$table" =~ ^[a-z_][a-z0-9_]*$ ]] || exit 8
-  for database in hani_acceptance "$verify"; do
-    podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d "$database" -Atc "SELECT row_to_json(t)::text FROM $table t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/$database.$table"
-  done
   cmp "$work/hani_acceptance.$table" "$work/$verify.$table"
 done
 if [[ "$native_migrate" == true ]]; then
@@ -416,6 +477,34 @@ if [[ "$period_migrate" == true ]]; then
   period_prepared=true
   echo HANI_STUDENT_PERIOD_MIGRATION_PRESERVED_ALL_ROWS
 fi
+if [[ "$replay_migrate" == true ]]; then
+  [[ "$period_prepared" == true && "$owner_prepared" == true ]] || exit 8
+  test "${#tables[@]}" = 34
+  [[ "$(account_query hani_acceptance "SELECT count(*)>0 AND bool_and(school='hani-acceptance-synthetic') FROM hani_sign_accounts")" == t ]] || exit 8
+  replay_apply(){
+    { cat "$replay_sql"; printf '%s\n' 'GRANT SELECT, INSERT ON public.hani_student_period_replay TO hani;'; } | podman exec -i "$db" psql -X -1 -v ON_ERROR_STOP=1 -U postgres -d "$1" -f - >/dev/null
+    replay_ready "$1"
+  }
+  replay_apply "$verify"
+  test "$(account_query "$verify" "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 35
+  test "$(account_query "$verify" "SELECT count(*) FROM public.hani_student_period_replay")" = 0
+  digest_tables "$verify" replay-restored "${tables[@]}"
+  for table in "${tables[@]}"; do
+    cmp "$work/hani_acceptance.$table" "$work/replay-restored.$table"
+  done
+  replay_apply hani_acceptance
+  digest_tables "hani_acceptance" replay-live "${tables[@]}"
+  for table in "${tables[@]}"; do
+    cmp "$work/hani_acceptance.$table" "$work/replay-live.$table"
+  done
+  account_query hani_acceptance "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename" > "$work/hani_acceptance.tables"
+  mapfile -t tables < "$work/hani_acceptance.tables"; test "${#tables[@]}" = 35
+  test "$(account_query hani_acceptance "SELECT count(*) FROM public.hani_student_period_replay")" = 0
+  account_query hani_acceptance "SELECT row_to_json(t)::text FROM public.hani_student_period_replay t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/hani_acceptance.hani_student_period_replay"
+  printf '%s\n' "$replay_hash" > "$replay_marker.new"; mv -T "$replay_marker.new" "$replay_marker"
+  replay_prepared=true
+  echo HANI_STUDENT_REPLAY_MIGRATION_PRESERVED_ALL_ROWS
+fi
 podman exec "$db" dropdb -U postgres "$verify"
 verify_created=false
 echo HANI_STAGE_BACKUP_RESTORE_VERIFIED
@@ -425,17 +514,18 @@ podman restart --time 20 "$db" >/dev/null
 db_ready
 podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -Atc "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename" > "$work/postrestart.tables"
 cmp "$work/hani_acceptance.tables" "$work/postrestart.tables"
+digest_tables hani_acceptance postrestart "${tables[@]}"
 for table in "${tables[@]}"; do
-  podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -Atc "SELECT row_to_json(t)::text FROM $table t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/postrestart.$table"
   cmp "$work/hani_acceptance.$table" "$work/postrestart.$table"
 done
 echo HANI_STAGE_DATABASE_RESTART_PERSISTENCE_OK
 podman rename "$app" "$rollback"
 renamed=true
+stop_maintenance
 new_attempted=true
 published_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 podman run -d --init --name "$app" --restart=unless-stopped --pod "$pod" \
-  --env-file "$state/app.env" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" "${device_env[@]}" "${period_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
+  --env-file "$state/app.env" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" "${device_env[@]}" "${period_env[@]}" "${replay_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
   -v "$state/tls.crt:/app/.hani-tls/cert.pem:ro" --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop=ALL --security-opt=no-new-privileges "$newimage" >/dev/null
 for i in $(seq 1 60); do
@@ -479,6 +569,12 @@ if [[ "$period_prepared" == true ]]; then
     test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/$endpoint")" = 401
   done
   echo HANI_STUDENT_PERIOD_HOSTED_READY
+fi
+if [[ "$replay_prepared" == true ]]; then
+  replay_ready hani_acceptance || exit 8
+  probe hani-offline.html
+  probe hani-offline-queue.js
+  echo HANI_STUDENT_REPLAY_HOSTED_READY
 fi
 printf '%s\n' "$1" > "$state/release.sha.new"
 mv -T "$state/release.sha.new" "$state/release.sha"

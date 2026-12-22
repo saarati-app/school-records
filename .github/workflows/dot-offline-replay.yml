@@ -1,0 +1,54 @@
+name: Dot encrypted offline queue and atomic replay
+on:
+  push:
+    branches: [hani-v5-6-development, task/dot-offline-replay-20261222, task/dot-availability-offline-supervisor-20261222]
+    paths:
+      - 'hani-offline*'
+      - 'hani-push-worker.js'
+      - 'server-development/student-period-replay.sql'
+      - 'server-development/student-period-workflow.cjs'
+      - 'server-development/offline-shell-assets.cjs'
+      - 'tests/hani-offline*.cjs'
+      - 'tests/hani-period-replay.pg.test.cjs'
+      - '.github/workflows/dot-offline-replay.yml'
+permissions:
+  contents: read
+jobs:
+  atomic-replay-postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_period_replay
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U hani_test -d hani_period_replay"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_PERIOD_REPLAY_TEST_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_period_replay
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: node --test tests/hani-offline-shell.test.cjs tests/hani-period-replay.pg.test.cjs tests/hani-deploy-maintenance.test.cjs
+  encrypted-offline-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: node --test tests/hani-offline-queue.browser.cjs

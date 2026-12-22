@@ -1,4 +1,16 @@
-(async()=>{
+// Raw HTML is served byte-for-byte. Only its legacy offline bootstrap is replaced in hosted execution.
+function hostedV5BootText(text,pathname){
+ if(!pathname.startsWith('/api/signing/v5-original/')&&!pathname.startsWith('/api/signing/v5/'))return text;
+ const start=text.indexOf('let ready19=false,'),end=text.indexOf('// Web 5.0.0.0 — independent semester scheduling;',start);
+ if(start<0)return text;if(end<0)throw Error('Unknown raw V5 offline block');
+ const replacement=`function status19(){const el=document.getElementById('offlineText19');if(el)el.textContent=navigator.onLine?'متصل بالشبكة — جهّز المسودات المشفّرة للاستخدام عند الانقطاع.':'غير متصل — لا يُعتبر أي تعديل في هذه الصفحة مرسلاً. افتح مساحة المسودات المشفّرة.';}
+window.addEventListener('online',status19);window.addEventListener('offline',status19);
+const offlineButton19=document.getElementById('offlinePrepare19');if(offlineButton19){offlineButton19.textContent='مساحة العمل دون اتصال';offlineButton19.onclick=()=>{location.href='/hani-offline.html';};}
+status19();if('serviceWorker'in navigator&&window.isSecureContext&&navigator.onLine){navigator.serviceWorker.getRegistrations().then(async registrations=>{for(const r of registrations){const script=r.active?.scriptURL||r.waiting?.scriptURL||r.installing?.scriptURL;if(!script)continue;const u=new URL(script,location.origin);if(u.origin===location.origin&&['/api/signing/v5-original/sw.js','/api/signing/v5/sw.js'].includes(u.pathname))await r.unregister()}await navigator.serviceWorker.register('/hani-push-worker.js',{scope:'/',updateViaCache:'none'})}).catch(()=>{})}
+`;
+ return text.slice(0,start)+replacement+text.slice(end);
+}
+if(typeof module==='object'&&module.exports){module.exports={hostedV5BootText}}else (async()=>{
 let cover=document.createElement('div');cover.style.cssText='position:fixed;inset:0;z-index:99999;background:#f3f7f6;color:#115b55;display:grid;place-items:center;text-align:center;padding:20px';cover.textContent='سجلاتي — جارٍ فتح التخزين والتحقق من البيانات…';document.body.append(cover);
 let bootError=null;const watch=e=>{bootError=e.error||Error(e.message||'خطأ في بدء البرنامج')};window.addEventListener('error',watch);
 try{
@@ -7,7 +19,7 @@ try{
  window.schoolDataContext=ctx;
  window.schoolDataRepository=window.SchoolFoundation.repository(window.schoolStorage492,ctx);
  for(let old of document.querySelectorAll('script[data-school-boot]')){
-  let s=document.createElement('script');if(old.dataset.src){await new Promise((res,rej)=>{s.src=old.dataset.src;s.onload=res;s.onerror=()=>rej(Error('تعذر تحميل '+old.dataset.src));document.head.append(s)})}else{s.text=old.textContent;document.head.append(s)}
+  let s=document.createElement('script');if(old.dataset.src){await new Promise((res,rej)=>{s.src=old.dataset.src;s.onload=res;s.onerror=()=>rej(Error('تعذر تحميل '+old.dataset.src));document.head.append(s)})}else{s.text=hostedV5BootText(old.textContent,location.pathname);document.head.append(s)}
   if(bootError)throw bootError;
  }
  if(!window.schoolStorage492.state.revision){if(!(await save()))throw Error('تعذر حفظ البيانات الابتدائية')}

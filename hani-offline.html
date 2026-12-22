@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>سجلاتي المدرسية — العمل دون اتصال</title>
+<style>
+:root{color-scheme:light;font-family:system-ui,Arial,sans-serif;color:#143d36;background:#eef4f0}*{box-sizing:border-box}body{margin:0}main{max-width:650px;margin:2rem auto;padding:1.3rem;background:white;border:1px solid #c9d8d1;border-radius:1rem}h1{font-size:1.7rem}h2{font-size:1.15rem}p,li{line-height:1.65}button,a{font:inherit;display:inline-block;padding:.65rem .9rem;margin:.35rem 0;background:#086452;color:white;border:0;border-radius:.55rem;text-decoration:none;cursor:pointer}button.secondary{background:#e7f0eb;color:#143d36}button:disabled{opacity:.55;cursor:default}input{display:block;width:100%;padding:.75rem;margin:.55rem 0;border:1px solid #9ab9ae;border-radius:.4rem;font:inherit}fieldset{border:0;padding:0;margin:0}output{display:block;padding:.65rem;background:#f2f7f3;border-radius:.5rem;margin:.5rem 0;line-height:1.6}#records{padding:0 1.4rem}small{color:#516b63}[hidden]{display:none!important}
+</style></head><body><main>
+<h1>سجلاتي المدرسية</h1><h2>مساحة العمل دون اتصال</h2>
+<p>هذه الصفحة متاحة دون الإنترنت. يمكن متابعة نسخة اليوم المشفّرة التي جُهّزت لهذا الحساب مسبقًا. لا يمكن جلب سجلات أو إشعارات جديدة دون اتصال.</p>
+<output id="connection" role="status">التحقق من الاتصال…</output>
+<form id="unlockForm"><fieldset><label>عبارة فتح المسودات المحلية (ليست كلمة مرور الموقع)<input id="passphrase" type="password" autocomplete="off" maxlength="128" required></label><button id="unlock" type="submit">فتح المسودات المشفّرة</button> <button id="enroll" type="button" class="secondary">تجهيز الجهاز لأول مرة (عبر الاتصال)</button></fieldset></form>
+<section id="queue" hidden><div id="offlineWorkspace"></div><h2>المسودات المحلية</h2><p>يُحاول إرسال المسودات عند عودة الاتصال وهي مفتوحة، أو عند فتحها مجددًا والتحقق من الحساب نفسه. لا يُعتبر أي إجراء معتمداً أو مرسلاً حتى يقرّ الخادم باستلامه.</p><ul id="records"></ul><button id="sync" type="button">التحقق ومحاولة الإرسال الآن</button> <button id="lock" class="secondary" type="button">قفل المسودات</button></section>
+<output id="state" role="status" aria-live="polite"></output><p><a id="returnOnline" href="/">العودة إلى بوابات سجلاتي عند الاتصال</a></p>
+<small>إذا لم يسبق تجهيز الجهاز أو تم مسح بيانات المتصفح، يلزم الاتصال وتسجيل الدخول. لا تحفظ هذه الصفحة بيانات الدخول أو نسخ السجلات أو المرفقات في ذاكرة تحميل الصفحات.</small>
+</main><script src="/ink496.js"></script><script src="/hani-offline-queue.js"></script><script src="/hani-offline-workspace.js"></script><script src="/hani-offline-shell.js"></script></body></html>

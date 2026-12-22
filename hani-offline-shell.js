@@ -1,0 +1,49 @@
+'use strict';
+(()=>{
+ const $=id=>document.getElementById(id), vault=window.HaniOfflineQueue;
+ let unlocked=false,busy=false;
+ const actionNames={mark:'حضور الحصة','mark-day':'حضور اليوم','mark-leave':'استئذان الطالب',submit:'متابعة الطالب','parent-reply':'إفادة ولي الأمر'};const stateNames={pending:'محفوظ محليًا — لم يرسل',sending:'بانتظار تأكيد الخادم',confirmed:'أكد الخادم الاستلام',blocked:'معلق — يحتاج مراجعة',conflict:'تعارض — لم يرسل'};
+ function status(text){$('state').textContent=text;}
+ function connection(){
+  const connected=navigator.onLine;
+  $('connection').textContent=connected?'الشبكة متصلة؛ الإرسال يتطلب أيضاً مصادقة الخادم.':'لا يوجد اتصال بالشبكة — المسودات غير مرسلة.';
+  $('enroll').disabled=!vault||unlocked||busy||!connected;
+  $('unlock').disabled=!vault||unlocked||busy;
+  $('sync').disabled=!vault||!unlocked||busy||!connected;
+ }
+ function closed(){unlocked=false;$('queue').hidden=true;$('records').replaceChildren();$('offlineWorkspace').replaceChildren();$('unlockForm').hidden=false;$('passphrase').value='';connection();}
+ async function list(){
+  const result=await vault.list(),items=Array.isArray(result?.items)?result.items:[];
+  const list=$('records');list.replaceChildren();
+  if(!items.length){const item=document.createElement('li');item.textContent='لا توجد مسودات محلية.';list.append(item);return;}
+  for(const item of items){const li=document.createElement('li');li.textContent=(actionNames[item.action]||'مسودة محلية')+' — '+(stateNames[item.state]||'غير مؤكد');if(item.state!=='confirmed'&&item.state!=='sending'){const b=document.createElement('button');b.type='button';b.textContent='إلغاء النسخة المحلية';b.onclick=async()=>{if(confirm('إلغاء المسودة المحلية؟ لا يلغي ذلك أي إجراء وصل للخادم.')){try{await vault.discard(item.id);await list()}catch(e){status(e.message)}}};li.append(b)}list.append(li);}
+ }
+ async function open(enroll){
+  if(busy||!vault)return;
+  busy=true;connection();
+  const input=$('passphrase'),passphrase=input.value;
+  input.value='';
+  try{await (enroll?vault.enroll(passphrase):vault.unlock(passphrase));unlocked=true;$('queue').hidden=false;$('unlockForm').hidden=true;await list();await window.HaniOfflineWorkspace?.mount($('offlineWorkspace'));status('تم فتح المسودات المحلية لهذا الجهاز.');}
+  catch{try{vault.lock();}catch{}closed();status(enroll?'تعذر تجهيز الجهاز. تحقق من تسجيل الدخول والاتصال وعبارة الحماية.':'تعذر فتح المسودات المحلية. تحقق من عبارة الحماية أو جهّز الجهاز أثناء الاتصال.');}
+  finally{busy=false;connection();}
+  if(unlocked&&navigator.onLine)await flush();
+ }
+ async function flush(){
+  if(!vault||!unlocked||busy||!navigator.onLine)return;
+  busy=true;connection();
+  try{const result=await vault.flush();if(unlocked){await list();if(result.confirmed)await window.HaniOfflineWorkspace?.mount($('offlineWorkspace'))}status('العمليات التي أكدها الخادم في هذه المحاولة: '+(result.confirmed||0)+'. تُعرض بقية الحالات في الطابور.');}
+  catch{status('تعذرت المزامنة. افتح الحساب نفسه عند الاتصال ثم أعد المحاولة؛ تبقى المسودات المحلية محفوظة.');}
+  finally{busy=false;connection();}
+ }
+ $('unlockForm').addEventListener('submit',e=>{e.preventDefault();void open(false);});
+ $('enroll').onclick=()=>{if($('passphrase').reportValidity())void open(true);};
+ $('sync').onclick=()=>void flush();
+ $('lock').onclick=()=>{vault?.lock();closed();status('تم قفل المسودات على هذا الجهاز.');};
+ window.addEventListener('hani-offline-changed',()=>{if(unlocked){void list();if(navigator.onLine)void flush()}});window.addEventListener('online',()=>{connection();void flush();});
+ window.addEventListener('offline',connection);
+ window.addEventListener('pagehide',()=>{vault?.lock();closed();});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&!busy){vault?.lock();closed();}});
+ if('serviceWorker' in navigator&&window.isSecureContext&&navigator.onLine)navigator.serviceWorker.register('/hani-push-worker.js',{scope:'/',updateViaCache:'none'}).catch(()=>{});
+ if(!vault)status('المسودات المشفّرة غير متاحة في هذه النسخة. لا يتم إرسال بيانات من هذه الصفحة.');
+ connection();
+})();

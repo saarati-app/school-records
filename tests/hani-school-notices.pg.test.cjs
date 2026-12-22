@@ -1,0 +1,46 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const dsn=process.env.HANI_SCHOOL_NOTICES_TEST_DB;
+test('Riyadh dates control listing and original attachment; archive and school scope remain',{skip:!dsn},async()=>{
+ const url=new URL(dsn);assert.ok(['127.0.0.1','localhost'].includes(url.hostname)&&url.pathname==='/hani_school_notices');
+ const {Pool}=require('pg'),pool=new Pool({connectionString:dsn});let clock=new Date('2026-12-20T20:59:59Z');
+ const s=require('../server-development/school-notices.cjs').open(pool,{clock:()=>clock});
+ const m={id:'m'},t={id:'t'},p={id:'p'},f={id:'f'},other={id:'other'};
+ const data=Buffer.from('%PDF-1.4\n synthetic test fixture\n%%EOF');
+ let server;const request={title:'Synthetic exam notice',body:'Synthetic schedule',from:'2026-12-21',through:'2026-12-22',audienceTeacher:true,audienceParent:false,published:true,attachments:[{name:'schedule.pdf',type:'application/pdf',data:data.toString('base64')}]};
+ try{
+  for(const name of ['schema.sql','sessions.sql','school-notices.sql'])await pool.query(fs.readFileSync(path.join(__dirname,'../server-development',name),'utf8'));
+  await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ('m','s','manager'),('t','s','teacher'),('p','s','parent'),('f','foreign','teacher'),('other','foreign','manager')");
+  const {serve,sessions}=require('../server-development/sequential-http.cjs'),auth=sessions(pool);
+  await auth.provision(m.id,'Synthetic!47-Password-'+m.id);await auth.provision(t.id,'Synthetic!47-Password-'+t.id);
+  server=serve({},auth,null,{allowInsecureDevelopment:true,schoolNotices:s});
+  await new Promise((res,rej)=>{server.once('error',rej);server.listen(0,'127.0.0.1',res);});
+  const url='http://127.0.0.1:'+server.address().port+'/api/signing',endpoint=url+'/school-notices';
+  const login=async id=>(await fetch(url+'/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account:id,password:'Synthetic!47-Password-'+id})})).headers.get('set-cookie').split(';')[0];
+  const managerCookie=await login(m.id),teacherCookie=await login(t.id);
+  assert.equal((await fetch(endpoint)).status,401);
+  const post=await fetch(endpoint,{method:'POST',headers:{Cookie:managerCookie,'Content-Type':'application/json'},body:JSON.stringify(request)});assert.equal(post.status,200);
+  const created=await post.json(),a=created.attachments[0].id,download=endpoint+'/files/'+created.id+'/'+a;
+  assert.equal((await fetch(download,{headers:{Cookie:teacherCookie}})).status,404);
+  assert.equal((await s.list(t)).items.length,0);
+  assert.deepEqual((await s.list(m)).items.map(x=>x.id),[created.id]);
+  await assert.rejects(s.file(t,created.id,a),{status:404});
+  await assert.rejects(s.change(t,request),{status:403});
+  clock=new Date('2026-12-20T21:00:00Z');
+  assert.deepEqual((await s.list(t)).items.map(x=>x.id),[created.id]);
+  assert.equal((await s.list(p)).items.length,0);assert.equal((await s.list(f)).items.length,0);
+  const get=await fetch(download,{headers:{Cookie:teacherCookie}});assert.equal(get.status,200);assert.match(get.headers.get('content-disposition'),/^attachment/);assert.deepEqual(Buffer.from(await get.arrayBuffer()),data);
+  await assert.rejects(s.file(f,created.id,a),{status:404});
+  await assert.rejects(s.change(other,{...request,id:created.id,revision:1}),{status:404});
+  const {attachments,...same}=request;
+  const updated=await s.change(m,{...same,id:created.id,revision:1,audienceParent:true});assert.equal(updated.revision,2);
+  await assert.rejects(s.change(m,{...same,id:created.id,revision:1}),{status:409});
+  assert.deepEqual((await s.list(p)).items.map(x=>x.id),[created.id]);
+  clock=new Date('2026-12-22T20:59:59Z');assert.equal((await s.list(p)).items.length,1);
+  clock=new Date('2026-12-22T21:00:00Z');assert.equal((await s.list(p)).items.length,0);
+  await assert.rejects(s.file(p,created.id,a),{status:404});
+  assert.equal((await fetch(download,{headers:{Cookie:teacherCookie}})).status,404);
+  assert.deepEqual((await s.file(m,created.id,a)).bytes,data);
+  assert.equal((await s.list(m)).items.length,1);
+ }finally{if(server){server.closeAllConnections();await new Promise(r=>server.close(r));}await pool.end();}
+});

@@ -1,0 +1,50 @@
+'use strict';
+(()=>{
+ const $=id=>document.getElementById(id),api='/api/signing/school-notices',el=(tag,t)=>{const n=document.createElement(tag);if(t!=null)n.textContent=t;return n};
+ let actor,edited,cursor,today,busy=false,epoch=0;
+ function msg(t,err=false){$('status').textContent=t;$('status').dataset.error=err?'yes':'no';}
+ async function req(url,data){const r=await fetch(url,{cache:'no-store',credentials:'same-origin',...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});const x=await r.json().catch(()=>null);if(!r.ok)throw Object.assign(Error(x?.error||'تعذر تحميل الإعلان'),{status:r.status});return x;}
+ async function check(){const now=await req('/api/signing/me');if(!actor||actor.id!==now.id||actor.role!==now.role){clear();throw Error('تغيّر الحساب؛ أعد فتح الصفحة.');}}
+ function clear(){epoch++;actor=null;edited=null;today=null;cursor=null;$('editor').reset();$('editor').hidden=$('more').hidden=true;$('items').replaceChildren();}
+ function edit(x=null){
+  edited=x;$('editor').reset();$('mode').textContent=x?'تعديل الإعلان':'إعلان جديد';$('title').value=x?.title||'';$('body').value=x?.body||'';$('from').value=x?.from||today;$('through').value=x?.through||today;$('teacher').checked=!!x?.audienceTeacher;$('parent').checked=!!x?.audienceParent;$('published').checked=!!x?.published;$('remove-label').hidden=!(x?.attachments?.length);
+ }
+ function card(x){
+  const a=el('article');a.dataset.through=x.through;a.append(el('h3',x.title),el('p',x.body),el('p','مدة العرض: '+x.from+' إلى '+x.through));
+  for(const f of x.attachments||[]){const link=el('a','تنزيل المرفق: '+f.name);link.href=api+'/files/'+encodeURIComponent(x.id)+'/'+encodeURIComponent(f.id);a.append(link,el('br'));}
+  if(actor.role==='manager'){
+   const label=!x.published?'غير منشور':x.from>today?'مجدول':x.through<today?'منتهي ومحفوظ':'ظاهر في البوابات المحددة';
+   a.append(el('p',label+' | '+[x.audienceTeacher?'المعلمون':'',x.audienceParent?'أولياء الأمور':''].filter(Boolean).join('، ')));
+   const b=el('button','تعديل الإعلان أو إيقافه');b.onclick=()=>{if(!busy){edit(x);$('title').focus();}};a.append(b);
+  }return a;
+ }
+ async function load(older=false){
+  const e=epoch;await check();const res=await req(api+(older&&cursor?'?before='+encodeURIComponent(cursor):''));await check();if(e!==epoch)return;
+  today=res.date;const rows=res.items.map(card);if(older)$('items').append(...rows);else $('items').replaceChildren(...(rows.length?rows:[el('p','لا توجد إعلانات هنا.')]));cursor=res.next;$('more').hidden=!cursor;
+ }
+ async function run(fn){if(busy)return;busy=true;$('save').disabled=$('more').disabled=true;try{await fn();}catch(e){if([401,403].includes(e.status))clear();msg(e.message,true);}finally{busy=false;$('save').disabled=$('more').disabled=false;}}
+ async function readFiles(){
+  const fs=[...$('files').files];if(fs.length>3||fs.reduce((n,f)=>n+f.size,0)>5*1024*1024)throw Error('حد المرفقات ٣ ملفات بمجموع ٥ ميجابايت.');
+  return Promise.all(fs.map(f=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve({name:f.name,type:f.type,data:String(r.result).split(',')[1]});r.onerror=()=>reject(Error('تعذرت قراءة ملف المرفق.'));r.readAsDataURL(f);})));
+ }
+ $('editor').onsubmit=e=>{e.preventDefault();run(async()=>{
+  await check();if(actor.role!=='manager')throw Error('للإدارة فقط.');
+  const files=await readFiles(),b={title:$('title').value,body:$('body').value,from:$('from').value,through:$('through').value,audienceTeacher:$('teacher').checked,audienceParent:$('parent').checked,published:$('published').checked};
+  if(edited)Object.assign(b,{id:edited.id,revision:edited.revision});
+  if(files.length||$('remove').checked)b.attachments=files;
+  await check();await req(api,b);await load();edit();msg('تم الحفظ. العرض في البوابات فقط ضمن الفترة المحددة.');
+ });};
+ $('cancel').onclick=()=>edit();$('more').onclick=()=>run(()=>load(true));
+ async function start(){clear();actor=await req('/api/signing/me');if(!['manager','teacher','parent'].includes(actor.role))throw Error('لا يتاح عرض الإعلانات لهذا الحساب.');await load();if(actor.role==='manager'){$('editor').hidden=false;$('list-title').textContent='أرشيف إعلانات المدرسة';edit();}}
+ window.addEventListener('pagehide',clear);window.addEventListener('pageshow',e=>{if(e.persisted)run(start);});
+ window.addEventListener('focus',()=>{if(actor?.role!=='manager'&&actor)run(()=>load());});
+ function refreshRecipient(){
+  if(!actor||actor.role==='manager'||document.hidden)return;
+  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+  const current=parts.year+'-'+parts.month+'-'+parts.day;
+  for(const row of $('items').querySelectorAll('article[data-through]'))if(row.dataset.through<current)row.remove();
+  run(()=>load());
+ }
+ document.addEventListener('visibilitychange',refreshRecipient);setInterval(refreshRecipient,30000);
+ run(start);
+})();

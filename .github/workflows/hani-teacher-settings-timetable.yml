@@ -2,13 +2,13 @@ name: Hani teacher settings timetable and own draft
 on:
   push:
     branches: [hani-v5-6-development]
-    paths: ['v5-original/settings39.js','hani-v5-timetable.html','server-development/legacy-stage.cjs','server-development/v5-timetable-reference.cjs','server-development/sequential-http.cjs','tests/hani-teacher-settings-timetable*.cjs','.github/workflows/hani-teacher-settings-timetable.yml','.github/workflows/hani-mrfqy-staging-check.yml']
+    paths: ['v5-original/settings39.js','hani-v5-timetable.html','server-development/legacy-stage.cjs','server-development/v5-timetable-reference.cjs','server-development/sequential-http.cjs','tests/hani-teacher-settings-timetable*.cjs','.github/workflows/hani-teacher-settings-timetable.yml','.github/workflows/hani-mrfqy-staging-check.yml','hani-view-guard.js','tests/hani-v5-timetable-display.browser.cjs','tests/hani-view-guard.browser.cjs']
 permissions:
   contents: read
 jobs:
   teacher-settings:
     runs-on: ubuntu-24.04
-    timeout-minutes: 7
+    timeout-minutes: 12
     services:
       postgres:
         image: postgres:16
@@ -31,12 +31,14 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.51.1
-      - run: npx playwright install --with-deps webkit
+      - run: npx playwright install --with-deps webkit chromium
       - run: |
           for schema in schema sessions student-schema legacy-stage staff-account-binding; do
             psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"
           done
           node --test tests/hani-teacher-settings-timetable.test.cjs tests/hani-teacher-settings-timetable.pg.test.cjs
+          node tests/hani-v5-timetable-display.browser.cjs
+          node --test tests/hani-view-guard.browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

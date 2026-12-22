@@ -9,8 +9,8 @@
   "deployment_run": 51089018957,
   "external_acceptance_run": 51089549389,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "77f1060 live; 3c990b1 exact candidate test-only corrected authenticated home assertion, no runtime changes; waiting safe release.",
-  "next": "Await exact full 51095898442 and rootless 51095898369; navigation 51095545955 and offline 51094864438 same runtime. Publish and verify HTTPS only if passed.",
+  "active_scope": "77f1060 live; exact 3c990b1 full and rootless safe deployment checks passed; focused navigation waits for Playwright.",
+  "next": "Check focused navigation 51095545955; publish 3c990b1 with full 51095898442 and rootless 51095898369 only once nav is successful and exact head matches.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3763,7 +3763,7 @@
       "raw_sync": 51094577060,
       "account": 51095898410
     },
-    "status": "Offline passed. Current exact candidate is test-only correction atop 2072fad1; full/rootless pending, navigation 2072fad1 identical runtime.",
+    "status": "Exact full and rootless gates passed; focused navigation awaiting browser install; not deployed",
     "original_candidate": "45bcf8c4fa4065bc48b4af72232e80f98773c54d",
     "first_offline_run": {
       "run": 51094577301,
@@ -3789,6 +3789,18 @@
       "job": 157773212738,
       "result": "54/55 browser checks passed; only assertion expected redundant login toast on already authenticated home. Changed fixture to wait visible authenticated home, hidden login and manager runtime response; retained permission count assertions exactly. No runtime changes.",
       "fix": "3c990b1"
+    },
+    "exact_gates": {
+      "full": 51095898442,
+      "full_job": 157777864443,
+      "rootless": 51095898369,
+      "rootless_job": 157777863612,
+      "result": "SUCCESS, maintenance, backups, restart persistence, replay migration and role/TLS controls",
+      "account": 51095898410,
+      "nav": 51095545955,
+      "nav_status": "installing browser, pending",
+      "offline": 51094864438,
+      "offline_status": "SUCCESS"
     }
   }
 }

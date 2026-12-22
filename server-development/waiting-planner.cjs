@@ -6,7 +6,8 @@ function plan({staff,absent,states,weekly,manager,date}){
  const add=(map,id,p)=>{if(!id)return;if(!map.has(id))map.set(id,[]);map.get(id).push(p)};
  const key=(day,p)=>JSON.stringify([day,p.start,p.end]);
  const load=(id,day,p)=>{if(!id)return;if(!loads.has(id))loads.set(id,new Set());loads.get(id).add(key(day,p))};
- for(const x of weekly)for(const p of x.periods)load(p.teacher,x.date,p);
+ // Canonical timetable occupancy must include classes without prepared student rows.
+ for(const x of weekly)for(const p of x.periods){load(p.teacher,x.date,p);if(x.date===date)add(occupied,p.teacher,p);}
  for(const x of states)for(const p of x.state.slots||[]){
   if(x.date===date)add(occupied,p.teacher,p);
   if(p.waiting)load(p.teacher,x.date,p);
@@ -23,6 +24,7 @@ function plan({staff,absent,states,weekly,manager,date}){
   const eligible=staff.filter(s=>s.role==='teacher'&&free(s.id)&&count(s.id)<24).sort((a,b)=>count(a.id)-count(b.id)||a.id.localeCompare(b.id));
   const cover=eligible[0]?.id||(staff.some(s=>s.id===manager&&s.role==='manager')&&free(manager)?manager:null);
   const item={original:g.original,period:g.period,start:g.start,end:g.end,subject:g.subject,classes:[...g.classes.values()]};
+  if(g.period>7){unassigned.push({...item,reason:'unsupported-period'});continue}
   if(!cover){unassigned.push(item);continue}
   add(occupied,cover,g);load(cover,date,g);jobs.push({...item,cover});
  }

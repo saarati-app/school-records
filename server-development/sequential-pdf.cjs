@@ -14,8 +14,9 @@ async function exportApproved(record,version){
  if(/^v5-meeting-[a-f0-9]{64}$/.test(r.id)&&!r.source){const identity=await require('./v5-meeting-identity.cjs').identityPdf(r);return identity||require('./accountability-pdf.cjs').renderHtml(require('./v5-meeting-pdf.cjs').meetingHtml(r));}
  if(r.appreciation?.schema===1)return require('./accountability-pdf.cjs').renderHtml(require('./appreciation-preview.cjs').approvedHtml(r));
  if(r.paperAttendance?.schema===1)return require('./accountability-pdf.cjs').renderHtml(require('./paper-attendance-pdf.cjs').formHtml(r));
- const accountability=r.accountability?.schema===1;
- const pdf=accountability?await require('./v5-accountability-identity.cjs').identityPdf(r):r.source?await validateSource(r.source):await PDFDocument.create({updateMetadata:false});if(r.source){for(const pos of r.source.positions){const page=pdf.getPage(pos.page-1),box=page.getCropBox();drawInk(page,r.slots.find(s=>s.id===pos.slot),box.x+pos.x*box.width,box.y+(1-pos.y-pos.h)*box.height,pos.w*box.width,pos.h*box.height);}}
+ if(r.accountability?.schema===1)return require('./accountability-pdf.cjs').renderForm(r);
+ const accountability=false;
+ const pdf=r.source?await validateSource(r.source):await PDFDocument.create({updateMetadata:false});if(r.source){for(const pos of r.source.positions){const page=pdf.getPage(pos.page-1),box=page.getCropBox();drawInk(page,r.slots.find(s=>s.id===pos.slot),box.x+pos.x*box.width,box.y+(1-pos.y-pos.h)*box.height,pos.w*box.width,pos.h*box.height);}}
  pdf.setTitle(accountability?'مساءلة غياب معلم (تجريبية)':'Approved signing appendix');pdf.setCreator('Hani development');
  const date=new Date(r.approval.at);pdf.setCreationDate(date);pdf.setModificationDate(date);
  const font=await pdf.embedFont(StandardFonts.Helvetica);

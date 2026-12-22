@@ -6,7 +6,7 @@ function date(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||!Number
 function range(from,to){date(from);date(to);if(to<from||Date.parse(to)-Date.parse(from)>366*86400000)fail(400,'Invalid range')}
 function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}){
  const student=require('./student-store.cjs').open(pool,{reviewedCalendar});
- async function integrateWaiting(c,a,events){const dates=new Set();for(const e of events){for(let t=Date.parse(e.from+'T12:00:00Z');t<=Date.parse(e.to+'T12:00:00Z');t+=86400000){const d=new Date(t);if(d.getUTCDay()<5)dates.add(d.toISOString().slice(0,10));}}const results=[];for(const day of [...dates].sort()){if(reviewedCalendar&&calendar.closedOn(await calendar.closures(c,a.school,day,day),day,'waiting')){results.push({date:day,jobs:[],unassigned:[],missing:[],skipped:'reviewed-calendar'});continue;}const prep=await student.prepareTx(c,a,day);const q=await c.query('SELECT 1 FROM hani_student_days WHERE school=$1 AND day=$2 LIMIT 1',[a.school,day]);if(!q.rowCount){results.push({date:day,jobs:[],unassigned:[],missing:prep.missing,skipped:'no-prepared-classes'});continue;}const existing=await c.query("SELECT 1 FROM hani_class_timetable WHERE school=$1 AND effective<=$2 LIMIT 1",[a.school,day]);if(!existing.rowCount){results.push({date:day,jobs:[],unassigned:[],missing:prep.missing,skipped:'no-timetable'});continue;}const result=await student.autoWaitingTx(c,a,day);results.push({date:day,...result,missing:prep.missing});}return results;}
+ async function integrateWaiting(c,a,events){const dates=new Set();for(const e of events){for(let t=Date.parse(e.from+'T12:00:00Z');t<=Date.parse(e.to+'T12:00:00Z');t+=86400000){const d=new Date(t);if(d.getUTCDay()<5)dates.add(d.toISOString().slice(0,10));}}const results=[];for(const day of [...dates].sort()){if(reviewedCalendar&&calendar.closedOn(await calendar.closures(c,a.school,day,day),day,'waiting')){results.push({date:day,jobs:[],unassigned:[],missing:[],skipped:'reviewed-calendar'});continue;}const prep=await student.prepareTx(c,a,day);const q=await c.query('SELECT 1 FROM hani_student_days WHERE school=$1 AND day=$2 LIMIT 1',[a.school,day]);if(!q.rowCount){results.push({date:day,jobs:[],unassigned:[],missing:prep.missing,skipped:'no-prepared-classes'});continue;}const existing=await c.query("SELECT 1 FROM hani_class_timetable WHERE school=$1 AND effective<=$2 LIMIT 1",[a.school,day]);if(!existing.rowCount){results.push({date:day,jobs:[],unassigned:[],missing:prep.missing,skipped:'no-timetable'});continue;}const result=await student.autoWaitingTx(c,a,day);const signatureDrafts=[];for(const job of result.jobs){const reference='auto:'+createHash('sha256').update(JSON.stringify([day,job.original,job.period,job.start,job.end,job.subject])).digest('hex');for(const cls of job.classes){const draft=await draftWaitingTx(c,a,{...cls,date:day,period:job.period,reference,original:job.original,cover:job.cover,expectedAccount:a.id});signatureDrafts.push({...draft,...cls,period:job.period,original:job.original,cover:job.cover});}}results.push({date:day,...result,signatureDrafts,missing:prep.missing});}return results;}
 
  async function tx(session,fn){const c=await pool.connect();try{await c.query('BEGIN');const q=await c.query("SELECT id,school,role FROM hani_sign_accounts WHERE id=$1 AND active=true FOR SHARE",[session.id]);if(!q.rowCount)fail(401,'Unauthorized');const a=q.rows[0];if(!['manager','teacher'].includes(a.role))fail(403,'Forbidden');const r=await fn(c,a);await c.query('COMMIT');return r}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}}
  async function addTx(c,a,b){if(a.role!=='manager')fail(403,'Manager only');if(!b||typeof b.key!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(b.key)||typeof b.teacher!=='string'||!['absence','late','early-leave','accountability'].includes(b.kind)||typeof b.note!=='string'||b.note.length>2000)fail(400,'Invalid event');range(b.from,b.to);if(b.kind!=='absence'&&b.from!==b.to)fail(400,'Single day required');const staff=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role='teacher' AND active=true FOR SHARE",[b.teacher,a.school]);if(!staff.rowCount)fail(404,'Teacher unavailable');if(b.kind==='absence'){
@@ -62,13 +62,14 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
   const draft=await draftTx(c,a,b.key,false,reviewedCalendar&&!saved.created);
   return {...saved,draft,waiting:reviewedCalendar&&!saved.created?[]:await integrateWaiting(c,a,[b])};
  }
- return {
- draftWaiting(session,b){return tx(session,async(c,a)=>{
+ async function listTx(c,a,teacher,from,to,includeWaiting=true){range(from,to);if(a.role==='teacher'&&teacher!==a.id)fail(403,'Forbidden');const q=await c.query("SELECT event_key,teacher,kind,from_day::text AS \"from\",to_day::text AS \"to\",note,created_by FROM hani_staff_ledger WHERE school=$1 AND teacher=$2 AND from_day<=$4 AND to_day>=$3 ORDER BY from_day,event_key",[a.school,teacher,from,to]);const days=includeWaiting?await c.query("SELECT day::text AS date,state FROM hani_student_days WHERE school=$1 AND day BETWEEN $2 AND $3 ORDER BY day,student",[a.school,from,to]):{rows:[]};const waiting=new Map();for(const r of days.rows)for(const p of r.state.slots||[]){if(!p.waiting||p.teacher!==teacher&&p.waiting.original!==teacher)continue;const k=JSON.stringify([r.date,p.period,p.waiting.reference,r.state.profile?.grade,r.state.profile?.section]);if(!waiting.has(k))waiting.set(k,{date:r.date,period:p.period,grade:r.state.profile?.grade,section:r.state.profile?.section,subject:p.subject,original:p.waiting.original,cover:p.teacher,reference:p.waiting.reference})}const ids=q.rows.filter(e=>e.kind==='absence').map(e=>accountabilityId(a.school,e.event_key));const docs=ids.length?(await c.query('SELECT id,state FROM hani_sign_records WHERE school=$1 AND id=ANY($2::text[])',[a.school,ids])).rows:[];const byId=new Map(docs.map(d=>[d.id,d.state]));const closed=reviewedCalendar?await calendar.closures(c,a.school,from,to):[];return {events:q.rows.map(e=>{const id=accountabilityId(a.school,e.event_key),r=e.kind==='absence'?byId.get(id):null;return {...e,...(reviewedCalendar?{calendarConflict:e.kind==='absence'&&calendar.staffConflict(closed,e.from,e.to)}:{}),draft:r?{id,approved:!!r.approval,signed:r.slots.filter(s=>s.ink).length,total:r.slots.length}:null}}),waiting:[...waiting.values()].map(w=>reviewedCalendar?{...w,calendarConflict:closed.some(x=>calendar.matches(x,'waiting')&&calendar.overlaps(x,w.date,w.date))}:w)}}
+
+ async function draftWaitingTx(c,a,b){
   if(a.role!=='manager')fail(403,'Manager only');
   if(!b||b.expectedAccount!==a.id||!Number.isInteger(b.period)||b.period<1||b.period>7||!Number.isInteger(b.grade)||typeof b.section!=='string'||!b.section||typeof b.reference!=='string'||!b.reference)fail(400,'Invalid waiting selection');
   date(b.date);if(reviewedCalendar)await calendar.lock(c,a.school);await c.query('SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))',[a.school,b.date]);
   if(reviewedCalendar)await calendar.assertWaiting(c,a.school,b.date);
-  const rows=(await c.query('SELECT state FROM hani_student_days WHERE school=$1 AND day=$2',[a.school,b.date])).rows;
+  const rows=(await c.query("SELECT d.state FROM hani_student_days d JOIN hani_sign_accounts s ON s.id=d.student AND s.school=d.school AND s.role='student' AND s.active=true WHERE d.school=$1 AND d.day=$2",[a.school,b.date])).rows;
   const matches=new Map();for(const {state:r} of rows)if(r.profile?.grade===b.grade&&r.profile?.section===b.section)for(const p of r.slots||[])if(p.period===b.period&&p.waiting?.reference===b.reference){const w={date:b.date,period:p.period,grade:b.grade,section:b.section,reference:b.reference,original:p.waiting.original,cover:p.teacher,subject:p.subject};matches.set(JSON.stringify(w),w);}
   if(matches.size!==1)fail(409,'حصة الانتظار تغيرت أو لم تعد متاحة');const w=[...matches.values()][0];
   if(w.original!==b.original||w.cover!==b.cover)fail(409,'تم تغيير إسناد الانتظار');
@@ -83,7 +84,9 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
   await c.query('INSERT INTO hani_sign_records(id,school,version,state) VALUES($1,$2,$3,$4::jsonb)',[id,a.school,r.version,JSON.stringify(r)]);
   await c.query('INSERT INTO hani_sign_audit(record,school,actor,action,version) VALUES($1,$2,$3,$4,$5)',[id,a.school,a.id,'create',r.version]);
   return {id,created:true};
- })},
+ }
+ return {
+ draftWaiting(session,b){return tx(session,(c,a)=>draftWaitingTx(c,a,b))},
  transferReviewedAbsencesTx,
  addLegacyAbsence(session,b){return tx(session,async(c,a)=>{
   if(a.role!=='manager')fail(403,'Manager only');
@@ -104,7 +107,72 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
  add(session,b){return tx(session,async(c,a)=>{if(b?.kind==='absence')await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[a.school]);return finishEventTx(c,a,b);})},
  draftAccountability(session,key){return tx(session,async(c,a)=>{if(reviewedCalendar&&a.role==='manager')await calendar.lock(c,a.school);return draftTx(c,a,key)})},
  batchAbsence(session,b){return tx(session,async(c,a)=>{if(a.role!=='manager')fail(403,'Manager only');if(!b||!Array.isArray(b.events)||b.events.length<1||b.events.length>30||new Set(b.events.map(e=>e?.key)).size!==b.events.length||new Set(b.events.map(e=>e?.teacher)).size!==b.events.length||typeof b.createDrafts!=='boolean')fail(400,'Invalid absence batch');await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[a.school]);const results=[];for(const e of [...b.events].sort((x,y)=>String(x?.key).localeCompare(String(y?.key)))){if(!e||e.kind!=='absence')fail(400,'Absence only');const saved=await addTx(c,a,e);const draft=await draftTx(c,a,e.key,true,reviewedCalendar&&!saved.created);results.push({...saved,teacher:e.teacher,draft})}return {results,waiting:await integrateWaiting(c,a,b.events.filter(e=>results.some(r=>r.key===e.key&&r.created)))}})},
- list(session,teacher,from,to){return tx(session,async(c,a)=>{range(from,to);if(a.role==='teacher'&&teacher!==a.id)fail(403,'Forbidden');const q=await c.query("SELECT event_key,teacher,kind,from_day::text AS \"from\",to_day::text AS \"to\",note,created_by FROM hani_staff_ledger WHERE school=$1 AND teacher=$2 AND from_day<=$4 AND to_day>=$3 ORDER BY from_day,event_key",[a.school,teacher,from,to]);const days=await c.query("SELECT day::text AS date,state FROM hani_student_days WHERE school=$1 AND day BETWEEN $2 AND $3 ORDER BY day,student",[a.school,from,to]);const waiting=new Map();for(const r of days.rows)for(const p of r.state.slots||[]){if(!p.waiting||p.teacher!==teacher&&p.waiting.original!==teacher)continue;const k=JSON.stringify([r.date,p.period,p.waiting.reference,r.state.profile?.grade,r.state.profile?.section]);if(!waiting.has(k))waiting.set(k,{date:r.date,period:p.period,grade:r.state.profile?.grade,section:r.state.profile?.section,subject:p.subject,original:p.waiting.original,cover:p.teacher,reference:p.waiting.reference})}const ids=q.rows.filter(e=>e.kind==='absence').map(e=>accountabilityId(a.school,e.event_key));const docs=ids.length?(await c.query('SELECT id,state FROM hani_sign_records WHERE school=$1 AND id=ANY($2::text[])',[a.school,ids])).rows:[];const byId=new Map(docs.map(d=>[d.id,d.state]));const closed=reviewedCalendar?await calendar.closures(c,a.school,from,to):[];return {events:q.rows.map(e=>{const id=accountabilityId(a.school,e.event_key),r=e.kind==='absence'?byId.get(id):null;return {...e,...(reviewedCalendar?{calendarConflict:e.kind==='absence'&&calendar.staffConflict(closed,e.from,e.to)}:{}),draft:r?{id,approved:!!r.approval,signed:r.slots.filter(s=>s.ink).length,total:r.slots.length}:null}}),waiting:[...waiting.values()].map(w=>reviewedCalendar?{...w,calendarConflict:closed.some(x=>calendar.matches(x,'waiting')&&calendar.overlaps(x,w.date,w.date))}:w)}})}
+ list(session,teacher,from,to,view){return tx(session,(c,a)=>listTx(c,a,teacher,from,to,view!=='cumulative'))},
+ async waitingPdf(session,from,to,expectedAccount,daily){
+  const data=await tx(session,async(c,a)=>{
+   if(a.role!=='manager')fail(403,'Manager only');
+   if(expectedAccount!==a.id)fail(409,'Session account changed');
+   range(from,to);if(daily&&from!==to)fail(400,'Daily report requires one date');
+   const q=await c.query('SELECT day::text AS date,state FROM hani_student_days WHERE school=$1 AND day BETWEEN $2 AND $3 ORDER BY day,student',[a.school,from,to]);
+   const unique=new Map();
+   for(const {date:day,state:r} of q.rows)for(const p of r.slots||[]){
+    if(!p.waiting)continue;
+    if(!Number.isInteger(p.period)||p.period<1||p.period>7)fail(409,'توجد حصة انتظار خارج الحصص السبع؛ راجع السجل قبل تصديره');
+    const key=JSON.stringify([day,p.period,r.profile?.grade,r.profile?.section,p.waiting.reference]);
+    const row={date:day,period:p.period,grade:r.profile?.grade,section:r.profile?.section,subject:p.subject,original:p.waiting.original,cover:p.teacher,reference:p.waiting.reference};
+    if(typeof row.original!=='string'||typeof row.cover!=='string'||typeof row.reference!=='string'||!Number.isInteger(row.grade)||typeof row.section!=='string')fail(409,'توجد حصة انتظار ناقصة الهوية');
+    const previous=unique.get(key);if(previous&&JSON.stringify(previous)!==JSON.stringify(row))fail(409,'تعارض في إسناد إحدى حصص الانتظار');
+    unique.set(key,row);
+   }
+   const rows=[...unique.values()];
+   const ids=rows.map(w=>'waiting-'+createHash('sha256').update(JSON.stringify([a.school,w.date,w.period,w.grade,w.section,w.reference])).digest('hex'));
+   const docs=ids.length?(await c.query('SELECT id,state FROM hani_sign_records WHERE school=$1 AND id=ANY($2::text[])',[a.school,ids])).rows:[];
+   const byId=new Map(docs.map(x=>[x.id,x.state]));
+   for(let i=0;i<rows.length;i++){
+    const w=rows[i],r=byId.get(ids[i]),text='سجل توزيع الانتظار اليومي\nالتاريخ: '+w.date+'\nالحصة: '+w.period+'\nالفصل: '+w.grade+' / '+w.section+'\nالمادة: '+w.subject+'\nالغائب: '+w.original+'\nالمنتظر: '+w.cover;
+    if(!r)continue;
+    if(r.body!==text||r.slots?.[0]?.account!==w.cover){w.documentConflict=true;continue;}
+    if(r.approval&&!require('./sequential-policy.cjs').verify(r)){w.documentConflict=true;continue;}
+    w.draft={id:ids[i],shortRef:r.transactionNumber||ids[i],approved:!!r.approval,signed:r.slots.filter(s=>s.ink).length,total:r.slots.length};
+   }
+   if(reviewedCalendar){const closed=await calendar.closures(c,a.school,from,to);for(const w of rows)w.calendarConflict=closed.some(x=>calendar.matches(x,'waiting')&&calendar.overlaps(x,w.date,w.date));}
+   const names=Object.create(null),teacherIds=[...new Set(rows.flatMap(w=>[w.original,w.cover]))];
+   if(boundRoster&&teacherIds.length){
+    const stage=(await c.query('SELECT payload,updated_by FROM hani_legacy_stage WHERE school=$1 FOR SHARE',[a.school])).rows[0];
+    if(stage){
+     const bound=(await c.query('SELECT source_staff_id,account FROM hani_staff_account_bindings WHERE school=$1 AND account=ANY($2::text[]) FOR SHARE',[a.school,teacherIds])).rows;
+     const valid=v=>typeof v==='string'&&v.trim().length>0&&v.trim().length<=150&&!/[\p{Cc}\p{Cf}]/u.test(v.trim())?v.trim():null;
+     for(const b of bound){const matches=(stage.payload?.staff||[]).filter(x=>String(x.id??'')===b.source_staff_id),n=matches.length===1?valid(matches[0].name):null;if(n)names[b.account]=n;}
+     const managers=(await c.query("SELECT id FROM hani_sign_accounts WHERE school=$1 AND active=true AND role='manager' ORDER BY id FOR SHARE",[a.school])).rows;
+     const director=valid(stage.payload?.director);if(director&&director!=='مدير المدرسة'&&stage.updated_by===a.id&&managers.length===1&&managers[0].id===a.id)names[a.id]=director;
+    }
+   }
+   return {day:from,from,to,rows,names,daily};
+  });
+  return require('./v5-staff-waiting-report.cjs').renderWaiting(data);
+ },
+ async cumulativePdf(session,teacher,from,to,expectedAccount){
+  const data=await tx(session,async(c,a)=>{
+   if(expectedAccount!==a.id)fail(409,'Session account changed');
+   range(from,to);
+   if(a.role==='teacher'&&teacher!==a.id)fail(403,'Forbidden');
+   if(typeof teacher!=='string'||!teacher||teacher.length>200)fail(400,'Invalid teacher');
+   const target=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role='teacher' FOR SHARE",[teacher,a.school]);
+   if(!target.rowCount)fail(404,'Teacher unavailable');
+   const result=await listTx(c,a,teacher,from,to,false);
+   const names=Object.create(null);
+   if(boundRoster){
+    const stage=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1 FOR SHARE',[a.school])).rows[0]?.payload;
+    const ids=[teacher];
+    if(stage){
+     const bound=(await c.query('SELECT source_staff_id,account FROM hani_staff_account_bindings WHERE school=$1 AND account=ANY($2::text[]) FOR SHARE',[a.school,ids])).rows;
+     for(const row of bound){const matches=(stage.staff||[]).filter(x=>String(x.id??'')===row.source_staff_id),name=matches.length===1&&typeof matches[0].name==='string'?matches[0].name.trim():'';if(name&&name.length<=150&&!/[\p{Cc}\p{Cf}]/u.test(name))names[row.account]=name;}
+    }
+   }
+   return {teacher,from,to,...result,names};
+  });
+  return require('./v5-staff-rolling-pdf.cjs').renderLedger(data);
+ }
  }
 }
 module.exports={open,range};

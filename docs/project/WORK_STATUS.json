@@ -4329,7 +4329,7 @@
   "v5_windows_offline_bidirectional_delete_20261222": {
     "status": "INTERIM_PUBLISHED_AND_EXTERNALLY_VERIFIED_FOLLOWUPS_ACTIVE",
     "base": "af0fd19b452004da0ca4059c273ab24f966228ce",
-    "updated_at_utc": "2026-12-22T21:44:23.199Z",
+    "updated_at_utc": "2026-12-22T22:06:57.972Z",
     "evidence": "Owner physical iPad preparation green 100%, Windows Edge 67% and error could not start new service worker; iPad has five staff entries including two similar full names; Windows to iPad propagation only, Windows conflict warning. No private roster inspected outside supplied screenshots.",
     "scope": [
       "Windows offline public-shell activation without weakening encrypted device storage or Safari success",
@@ -4395,7 +4395,7 @@
     "next_integration": {
       "branch": "task/v5-portal-offline-cancellation-20261223",
       "base": "5623ab0af105c13fbb06657ffe7b3423b016a599",
-      "sha": "67105fd0f2f8a604b1d51ea1a0c426a7b9bf6e02",
+      "sha": "bf39cd1f3c6aa48042066e177f75c56f55bdc1f6",
       "scope": "role auto refresh, offline inline candidate 31c91e5, central cancellation ae3db361; surgically preserved safe removal and portal changes",
       "runs": {
         "role_prior": 51173104507,
@@ -4408,7 +4408,19 @@
       "signature_integration": "3fd561c15206c701cd6562ab920243ed8ba0e224",
       "signature_ci": 51177387015,
       "windows_fix": "ada62e3e2b5c1b43078fb6621fcec4b2348f14ee",
-      "windows_isolated_run": 51177561766
+      "windows_isolated_run": 51177561766,
+      "shared_status": "EXACT_SHARED_GATE_RETRY_PENDING",
+      "full_run": 51178592761,
+      "full_attempt1": "job cancelled at 16 minute timeout in playwright browser installation, all prior unit suites passed",
+      "rootless_run": 51178592752,
+      "rootless_attempt2": "PASS after transient initial owner-dashboard snapshot gate failure",
+      "offline_green": 51177684350,
+      "signature_green": 51177387015,
+      "role_green": 51173104507,
+      "central_cancel_green": 51175855098,
+      "raw_green": 51175855356,
+      "removal_green": 51175855144,
+      "additional_source_fix": "navigator optional guard and clear stale offline notification counts, owner dashboard VM 29/29 PASS; prior known unrelated old browser fixture remains"
     },
     "signature_responsive_followup": {
       "status": "IN_PROGRESS",
@@ -4423,11 +4435,18 @@
       "status": "IN_PROGRESS",
       "scope": "authorized supervisor enters display name and signs review tied to exact permitted record/version, distinct field/visible addendum, preserve canonical archived PDF and existing signature slots, role and revocation check; no blanket visibility or editing; OPTIONAL only, no blank mandatory signature field on all forms. Approved reviewed PDF copies archive pages plus review page; preserve original bytes.",
       "base": "5623ab0af105c13fbb06657ffe7b3423b016a599",
-      "branch": "dot-v5-supervisor-review-signature-20261223"
+      "branch": "dot-v5-supervisor-review-signature-20261223",
+      "sha": "90f8710ed45ce5834030e1a91c23a29ab2f2c722",
+      "run": 51182151721,
+      "result": "pending test and role-switch hardening; idempotent new SQL migration before activation."
     },
     "blank_letter_table_followup": {
       "status": "IN_PROGRESS_ISOLATED",
-      "scope": "User editable blank letter text/paste, bounded RTL table with chosen rows/columns and fill, optional cell signature maps to authenticated in-person or portal sequential flow when supported; preserve official identity, number & archive. No false claim of arbitrary signature routes."
+      "scope": "User editable blank letter text/paste, bounded RTL table with chosen rows/columns and fill, optional cell signature maps to authenticated in-person or portal sequential flow when supported; preserve official identity, number & archive. No false claim of arbitrary signature routes.",
+      "branch": "dot-v5-letter-table-signatures-20261223",
+      "sha": "cae1e25e5a7b34ce20c6c3fce3999fb222098ca7",
+      "run": 51179701477,
+      "result": "PASS actual 12x3 table, high-res multi-page PDF, personal manager/teacher/supervisor sequential slots and immutable issue hash. Rebase integration on bf39 in progress."
     }
   }
 }

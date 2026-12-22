@@ -4,11 +4,11 @@
  const storage=window.schoolStorage492,model=window.HaniRawSyncModel;if(!storage||!model)return;
  let running=false,pending=false,timer=null,owner=null;
  const node=document.createElement('div');node.id='hani-central-sync-state';node.setAttribute('role','status');node.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 14px;color:#17654d;font:13px system-ui;background:#edf7f3';
- const label=document.createElement('span'),retry=document.createElement('button');retry.type='button';retry.textContent='مزامنة الآن';retry.style.cssText='padding:4px 9px;font:inherit';const backup=document.createElement('button');backup.type='button';backup.textContent='حفظ نسخة الجهاز';backup.hidden=true;backup.style.cssText=retry.style.cssText;backup.onclick=()=>storage.exportCommitted();retry.onclick=()=>void tick(true);node.append(label,retry,backup);
+ const label=document.createElement('span'),retry=document.createElement('button');retry.type='button';retry.textContent='مزامنة الآن';retry.hidden=true;retry.style.cssText='padding:4px 9px;font:inherit';const backup=document.createElement('button');backup.type='button';backup.textContent='حفظ نسخة الجهاز';backup.hidden=true;backup.style.cssText=retry.style.cssText;backup.onclick=()=>storage.exportCommitted();retry.onclick=()=>void tick(true);node.append(label,backup);
  const old=document.getElementById('offlineText19');if(old)old.parentElement?.insertAdjacentElement('afterend',node);else document.body.prepend(node);
  function status(text,issue=false){label.textContent=text;backup.hidden=!issue;retry.disabled=running;node.dataset.state=issue?'attention':'ready'}
  const request=async(path,body)=>{const r=await fetch('/api/signing/'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});if(!r.ok){const e=Error('تعذر اتصال المزامنة');e.status=r.status;throw e}return r.json()};
- async function identity(){const a=await request('me');const g=await request('project-owner/access');if(a.role!=='manager'||!a.id||!a.school||g.allowed!==true||g.nativeV5!==true)throw Error('لا توجد جلسة مدير مخولة بمزامنة السجلات');return {id:a.id,school:a.school}}
+ async function identity(){const [a,g]=await Promise.all([request('me'),request('project-owner/access')]);if(a.role!=='manager'||!a.id||!a.school||g.allowed!==true||g.nativeV5!==true)throw Error('لا توجد جلسة مدير مخولة بمزامنة السجلات');return {id:a.id,school:a.school}}
  const sameOwner=(a,b)=>a?.id===b?.id&&a?.school===b?.school;
  const safeApply=()=>typeof db!=='undefined'&&typeof draw==='function'&&typeof draft!=='undefined'&&!draft&&typeof renderedDraft!=='undefined'&&!renderedDraft&&!storage.busy&&!document.querySelector('dialog[open],#editor :focus,input:focus,textarea:focus,select:focus');
  async function local(){await storage.idle();if(storage.state.revision)await storage.verify();return {payload:storage.readInitial(),revision:storage.state.revision}}
@@ -20,9 +20,28 @@
    const meta=await storage.centralSyncRead();if(meta&&!sameOwner(meta.owner,a))throw Error('بيانات هذا الجهاز مرتبطة بحساب آخر؛ لم تُرسل');
    let remote=await request('legacy-stage');if(!Number.isSafeInteger(remote.revision)||remote.revision<0)throw Error('تعذر التحقق من النسخة المركزية');
    if(meta&&remote.revision< meta.revision)throw Error('النسخة المركزية أقدم من آخر مزامنة؛ راجع النسخ قبل الاستمرار');
-   const combined=remote.payload?model.merge(meta?.base??null,before.payload,remote.payload):{payload:before.payload,conflicts:[]};
-   if(combined.conflicts.length){status('توجد تعديلات مختلفة بين الجهاز والخادم؛ لم يُستبدل أي سجل. احفظ نسخة الجهاز وراجع التعارض.',true);return}
-   if(!model.equivalent(before.payload,combined.payload)&&!safeApply()){status('وصل تحديث محفوظ من جهاز آخر؛ أكمل تحريرك ثم افتح صفحة عرض السجلات');return}
+   const combined=remote.payload?model.merge(meta?.base??null,before.payload,remote.payload,meta?.rosterBase??null):{payload:before.payload,conflicts:[]};
+   if(combined.conflicts.length){
+    const conflictText='توجد تعديلات مختلفة بين الجهاز والخادم؛ لم يُستبدل أي سجل. احفظ نسخة الجهاز وراجع التعارض.';
+    const partial=model.partialRosterMerge(meta?.base??null,before.payload,remote.payload,meta?.rosterBase??null);
+    const previousRoster=meta?.rosterBase??meta?.base?.staff??[];
+    if(!partial.changed&&model.canonical(previousRoster)===model.canonical(partial.rosterBase)){status(conflictText,true);return}
+    if(!sameOwner(a,await identity())||storage.state.revision!==before.revision){pending=true;return}
+    if(!model.equivalent(partial.remote,remote.payload)){
+     try{await request('legacy-stage',{revision:remote.revision,payload:partial.remote,expectedAccount:a.id})}catch(e){if(e.status===409){pending=true;return}throw e}
+     remote=await request('legacy-stage');
+     // If another writer changed the confirmed snapshot, recompute on the next tick.
+     if(!remote.payload||!model.equivalent(partial.remote,remote.payload)){pending=true;return}
+    }
+    if(!sameOwner(a,await identity())||storage.state.revision!==before.revision){pending=true;return}
+    const refresh=!model.equivalent(before.payload,partial.local);
+    if(refresh&&!safeApply()){status('تم حفظ إضافات المعلمين على الخادم؛ أكمل التحرير لتحديث الجهاز. '+conflictText,true);return}
+    // Persist only the shared roster baseline; untouched conflict ancestors are essential.
+    const preservedBase=meta?.base?{...meta.base,staff:partial.rosterBase}:null;
+    if(!await storage.centralSyncApply(partial.local,before.revision,{owner:a,revision:remote.revision,base:preservedBase,rosterBase:partial.rosterBase})){pending=true;return}
+    if(refresh){db=storage.readInitial();draw()}
+    status('تمت مزامنة إضافات المعلمين المستقلة تلقائياً. '+conflictText,true);return
+   }
    if(!sameOwner(a,await identity())||storage.state.revision!==before.revision){pending=true;return}
    if(!remote.payload||!model.equivalent(combined.payload,remote.payload)){
     status('جارٍ حفظ التعديلات في مرفقي…');
@@ -41,7 +60,7 @@
   finally{running=false;retry.disabled=false;if(pending){pending=false;queue()}}
  }
  function queue(){clearTimeout(timer);timer=setTimeout(()=>void tick(),350)}
- const previous=storage.write;storage.write=async function(d){const ok=await previous.call(storage,d);if(ok){status('محفوظ على هذا الجهاز؛ بانتظار تأكيد الخادم');queueMicrotask(()=>void tick());}return ok};
- addEventListener('online',queue);addEventListener('focus',queue);document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue()});setInterval(queue,10000);
+ const previous=storage.write;storage.write=async function(d){const ok=await previous.call(storage,d);if(ok){status('محفوظ على هذا الجهاز؛ بانتظار تأكيد الخادم');queue();}return ok};
+ addEventListener('online',queue);addEventListener('focus',queue);addEventListener('pageshow',queue);document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue()});setInterval(()=>{if(!document.hidden)queue()},5000);
  window.HaniRawCentralSync=Object.freeze({start:()=>tick(true),sync:()=>tick(true)});
 })();

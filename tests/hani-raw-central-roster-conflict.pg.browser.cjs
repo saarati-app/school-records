@@ -1,0 +1,42 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{Pool}=require('pg'),{chromium,webkit,devices}=require('playwright');
+const {serve,sessions}=require('../server-development/sequential-http.cjs'),stageOpen=require('../server-development/legacy-stage.cjs').open,signOpen=require('../server-development/sequential-store.cjs').open,{originalV5Assets}=require('../server-development/original-v5-assets.cjs');
+test('raw V5 automatically propagates four teachers despite unrelated conflict without overwriting duplicates', {timeout:90000},async()=>{
+ const url=new URL(process.env.HANI_RAW_SYNC_TEST_DB);assert.ok(['127.0.0.1','localhost'].includes(url.hostname)||(process.env.GITHUB_ACTIONS==='true'&&url.hostname==='postgres'));assert.equal(url.pathname,'/hani_raw_sync');assert.equal(url.username,'hani_test');
+ const pool=new Pool({connectionString:url.href});let server,win,ipad;
+ try{
+  // The preceding raw browser journey may already have installed the exact
+  // synthetic schema in this disposable database. No production database is used.
+  const check=(await pool.query("SELECT to_regclass('public.hani_sign_accounts') AS accounts, to_regclass('public.hani_sign_sessions') AS sessions, to_regclass('public.hani_legacy_stage') AS stage")).rows[0];
+  if(!check.accounts&&!check.sessions&&!check.stage){for(const file of ['schema.sql','sessions.sql','legacy-stage.sql'])await pool.query(fs.readFileSync(path.join(__dirname,'../server-development',file),'utf8'));}
+  else assert.ok(check.accounts&&check.sessions&&check.stage,'synthetic schema must be fully initialized');
+  await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES('roster-conflict-owner','roster-conflict-fixture','manager'),('roster-conflict-foreign','roster-other-fixture','manager')");
+  const owner={id:'roster-conflict-owner'},auth=sessions(pool),stage=stageOpen(pool);
+  const seed={schema:1,school:'مدرستي',director:'مدير المدرسة',year:'١٤٤٨',staff:[],events:[],late:[],letters:[],meetings:[],duties:[],plans:{},serial:1,archives:[],lastSync:null,dirty:true};
+  await stage.write(owner,{revision:0,expectedAccount:owner.id,payload:{...seed,school:'نسخة الخادم الاصطناعية',staff:[{id:'teacher-a',name:'معلم اختبار أول'},{id:'teacher-b',name:'معلم اختبار ثان'}],v5TimetableReference:{fixture:'central reference'}}});
+  const assets=originalV5Assets();
+  for(const name of ['hani-view-guard.js','hani-push-client.js','hani-visual-status.js','hani-push-worker.js'])assets['/'+name]={type:'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(__dirname,'..',name))};
+  assets['/hani-school-notices-runtime.json']={type:'application/json',body:Buffer.from(JSON.stringify({enabled:true}))};
+  server=serve(signOpen(pool),auth,assets,{teacherPortfolio:{},legacyStage:stage,ownerDashboard:{allowed:async a=>a.id===owner.id},ownerProtectedAssets:new Set(Object.keys(assets).filter(x=>x.startsWith('/api/signing/v5-original/'))),legacyOwnerOnly:true,allowInsecureDevelopment:true});
+  await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port,entry=origin+'/api/signing/v5-original/index.html';
+  win=await chromium.launch();ipad=await webkit.launch();const wc=await win.newContext({viewport:{width:1280,height:800}}),ic=await ipad.newContext({...devices['iPad Mini']});
+  for(const c of [wc,ic])await c.addCookies([{name:'hani_session',value:await auth.issue(owner.id),url:origin,httpOnly:true,sameSite:'Strict'}]);
+  await wc.addInitScript(({seed})=>{if(!localStorage.getItem('school-idb-492-migrated')&&!localStorage.getItem('school-web-v1'))localStorage.setItem('school-web-v1',JSON.stringify({...seed,school:'نسخة ويندوز الاصطناعية',staff:[{id:'teacher-a',name:'معلم اختبار أول'},{id:'teacher-b',name:'معلم اختبار ثان'},{id:'teacher-c',name:'معلم اختبار ثالث'},{id:'teacher-d',name:'معلم اختبار رابع'}]}))},{seed});
+  const a=await wc.newPage(),b=await ic.newPage();
+  await b.goto(entry);await b.waitForFunction(()=>db.staff.length===2);
+  await a.goto(entry);
+  await b.waitForFunction(()=>db.staff.length===4,undefined,{timeout:25000});
+  assert.equal(await a.evaluate(()=>db.school),'نسخة ويندوز الاصطناعية');
+  assert.equal(await b.evaluate(()=>db.school),'نسخة الخادم الاصطناعية');
+  assert.equal((await stage.read(owner)).payload.staff.length,4);
+  await a.evaluate(async()=>{draft={id:'unsaved-teacher-fixture'};db.staff.push({id:'duplicate',name:'معلم اختبار أول'},{id:'teacher-e',name:'معلم اختبار خامس'});await writeSchool49(db)});
+  await b.waitForFunction(()=>db.staff.length===5,undefined,{timeout:25000});
+  const saved=await stage.read(owner);
+  assert.equal(saved.payload.staff.some(x=>x.id==='duplicate'),false);
+  assert.equal(saved.payload.school,'نسخة الخادم الاصطناعية');
+  assert.equal(await a.evaluate(()=>db.staff.some(x=>x.id==='duplicate')),true);
+  assert.equal(await a.evaluate(()=>db.school),'نسخة ويندوز الاصطناعية');assert.equal(await a.evaluate(()=>draft.id),'unsaved-teacher-fixture');await a.evaluate(()=>{draft=null});
+  assert.equal(await a.locator('#hani-central-sync-state').getByRole('button',{name:'مزامنة الآن'}).count(),0);
+  console.log('HANI_RAW_V5_AUTO_ROSTER_PARTIAL_CONFLICT_WINDOWS_IPAD_PASS');
+ }finally{if(win)await win.close();if(ipad)await ipad.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
+});

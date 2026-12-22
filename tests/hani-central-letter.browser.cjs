@@ -33,8 +33,9 @@ test('served raw V5 uses canonical number in real PDF canvas and binary output',
   assert.deepEqual(offline,{number:null,rejected:true,blocked:true});
   assert.equal(posted,null);
   await page.context().setOffline(false);
+  const form=await page.evaluate(()=>{go('letters');document.querySelector('[data-go=newLetter]').click();return {recipient:document.querySelector('[name=recipient]').value,label:document.querySelector('[name=recipient]').parentElement.textContent.trim(),topic:document.querySelector('[name=title]').parentElement.textContent.trim(),sender:document.querySelector('#editor').textContent.includes('من: مدير مدرسة الحني الابتدائية'),required:document.querySelector('[name=recipient]').required}});assert.deepEqual(form,{recipient:'',label:'إلى',topic:'الموضوع',sender:true,required:true});
   const out=await page.evaluate(async()=>{
-   const pending={id:'browser-fixture',assignment:false,title:'Synthetic title',recipient:'Fixture',body:'Synthetic content',number:null,date:'2026-12-22',centralLetterNumberRequired:true};
+   const pending={id:'browser-fixture',assignment:false,letterIdentityVersion:1,title:'Synthetic title',recipient:'Fixture',body:'Synthetic content',number:null,date:'2026-12-22',centralLetterNumberRequired:true};
    let blocked=false;try{doc('letters',pending)}catch{blocked=true}
    db.letters.push(pending);
    await window.HaniConfirmCentralLetter(pending.id);
@@ -45,6 +46,9 @@ test('served raw V5 uses canonical number in real PDF canvas and binary output',
   assert.equal(out.signature,'%PDF-');assert.ok(out.bytes>1000);assert.match(out.path,/- 42\.pdf$/);
   assert.equal(out.header[0],'الرقم: ٤٢');assert.match(out.numeric,/^[٠-٩]{2}-[٠-٩]{2}-[٠-٩]{4}$/);
   assert.ok(out.canvas.some(x=>x.includes('الرقم: ٤٢')),JSON.stringify(out.canvas.slice(0,20)));
+  assert.ok(out.canvas.includes('من: مدير مدرسة الحني الابتدائية'));assert.ok(out.canvas.includes('إلى: Fixture'));assert.ok(out.canvas.includes('الموضوع: Synthetic title'));assert.ok(!out.canvas.some(x=>x.includes('سعادة')));
+  const assignment=await page.evaluate(async()=>{window.haniTestCanvas=[];db.staff.push({id:'fixture-teacher',name:'معلم تجريبي',roles:[]});const item={id:'assignment-fixture',assignment:true,letterIdentityVersion:1,title:'تكليف معلم بمهام المدير',recipient:'الجهة التجريبية',teacher:'fixture-teacher',reason:'دورة تدريبية',from:'2026-12-23',to:'2026-12-24',number:null,date:'2026-12-22',centralLetterNumberRequired:true};db.letters.push(item);await window.HaniConfirmCentralLetter(item.id);const view=doc('letters',item),blob=await pdf(view);return {bytes:blob.size,canvas:window.haniTestCanvas,path:view.path};});
+  assert.equal(posted.letter.id,'assignment-fixture');assert.match(assignment.path,/- 42\.pdf$/);assert.ok(assignment.bytes>1000);assert.ok(assignment.canvas.includes('تكليف معلم بالقيام بأعمال مدير المدرسة'));assert.ok(assignment.canvas.includes('إلى: الجهة التجريبية'));assert.ok(assignment.canvas.includes('إقرار المعلم المكلف بالاطلاع والاستلام'));assert.ok(assignment.canvas.includes('المعلم المكلف: معلم تجريبي'));assert.ok(assignment.canvas.includes('دورة تدريبية'));
   const [day,month,year]=out.numeric.split('-');
   assert.equal(out.header[1],'التاريخ: '+out.numeric);
   assert.ok(out.canvas.includes('التاريخ: \u2066'+year+'/'+month+'/'+day+'\u2069'),JSON.stringify(out.canvas.slice(0,20)));

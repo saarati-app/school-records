@@ -18,3 +18,18 @@
 
 // V5 timetable entry replaces the former timetable display, not attendance data.
 (()=>{'use strict';const previousGo=go;go=function(r){if(r==='schedule'){(window.HaniViewGuard?.remember(),location.assign('/hani-v5-timetable.html'));return}return previousGo(r)};})();
+
+ // Approved Hodoor exception record: a direct entry in the same V5 workspace.
+ (()=>{'use strict';
+  const id='v5-paper-attendance-entry',url='/hani-sequential-ui.html?portal=1&v5=1&paper=1';
+  function addPaperEntry(){
+   if(!['home','all13'].includes(route))return;
+   const app=document.getElementById('app');if(!app||app.querySelector('#'+id))return;
+   const button=document.createElement('button');button.id=id;button.type='button';button.className='tile';
+   button.innerHTML='<span class="ico">✓</span><b>تعطل حضوري للمعلم</b><small>إثبات الحضور والانصراف والتوقيع</small>';
+   button.onclick=()=>{window.HaniViewGuard?.remember();location.assign(url)};
+   const existing=app.querySelector('#v5-sequential-entry');
+   if(existing)existing.after(button);else (app.querySelector('.grid')||app).append(button);
+  }
+  const previous=draw;draw=function(){previous();addPaperEntry()};addPaperEntry();
+ })();

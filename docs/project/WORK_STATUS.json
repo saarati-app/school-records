@@ -3,14 +3,14 @@
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "Exact 4ca9cf7 STAGE_READY on Mrfqy; approved modern staff records preserved, teacher settings live draft and colors tested PG/HTTP/WebKit; owner real school import and device acceptance pending.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "4ca9cf7e39d3c65f9a4d000c5ff3e27bca22375c",
-  "staging_deployed_sha": "4ca9cf7e39d3c65f9a4d000c5ff3e27bca22375c",
-  "infra_ref": "21954f13b75e706c7b9d893ca8742ed34e25e23e",
-  "deployment_run": 51039837414,
+  "verified_code_base": "19a14f7c084cd9a07dd1819af03e613c1e35bf11",
+  "staging_deployed_sha": "19a14f7c084cd9a07dd1819af03e613c1e35bf11",
+  "infra_ref": "d0ca578e66be487a947b6068ad03badd97db9bde",
+  "deployment_run": 51054630673,
   "external_acceptance_run": null,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Approved student daily + same-session manager center, then isolated timetable/navigation and offline follow-ups requested at 15:00 Riyadh. Current shared candidate 19a14f7 exact gates; no overlap.",
-  "next": "Verify full 51052669823, rootless 51052669977, focused 51052669850 for 19a14f7c084cd9a07dd1819af03e613c1e35bf11. Previous 99d231a focused + rootless green, full 53 passing and 2 role-count expectation failures only; exact new manager and parent link allowlists/counts now assert the requested new student communication route, no weakened permissions. Deploy after exact gates.",
+  "active_scope": "Student daily records published; continue only approved timetable/nav then isolated encrypted offline.",
+  "next": "Validate timetable/navigation candidate; no overlap with offline; preserve actual teacher assignments and user data.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,14 +55,14 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "0ee976a235e310596e99ac2806c781f8458170e7",
+  "previous_staging_deployed_sha": "4ca9cf7e39d3c65f9a4d000c5ff3e27bca22375c",
   "verified_release": {
-    "sha": "4ca9cf7e39d3c65f9a4d000c5ff3e27bca22375c",
-    "scope": "Raw V5 teacher settings directly open exact bound central teacher timetable editor, secure minimal teacher account registration and provisioning, per grade/subject assignment saved centrally; deterministic teacher colors and own draft updates with clear distinction from approved canonical attendance/waiting. No guessed accounts or real school records committed.",
-    "full": 51038795004,
-    "rehearsal": 51038794952,
-    "focused": 51038794872,
-    "deployment": 51039837414,
+    "sha": "19a14f7c084cd9a07dd1819af03e613c1e35bf11",
+    "scope": "Daily only PDF seven periods; manager own periods; teacher lessons incl waiting; manager-directed guardian notice and return; durable missing submission alerts; student performance history; additive migration 2 tables rehearsed before deployment; no real student data committed. Unified manager authenticated center and notification bell. Physical acceptance pending.",
+    "full": 51052669823,
+    "rehearsal": 51052669977,
+    "focused": 51052669850,
+    "deployment": 51054630673,
     "external": null
   },
   "private_workbook_version": 14,
@@ -258,20 +258,13 @@
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   },
   "previous_verified_release": {
-    "sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
-    "scope": "Focused Hodoor UI and meeting regression test; existing server exact deployment confirmed. No real school data, no actual school account/evidence changes.",
-    "full": 50964825800,
-    "rehearsal": 50964825828,
-    "workflow_groups_passed": 10,
-    "workflow_groups_failed": 0,
-    "deployment": 50966108996,
-    "external": {
-      "run": 50966463219,
-      "job": 157341196935,
-      "marker": "HANI_V5_HODOOR_EXACT_PUBLIC_ASSET_TLS_DENIAL_PASS",
-      "result": "success",
-      "scope": "Public external TLS, exact SHA asset byte matches (sequential HTML/JS, account admin HTML, parent JS), unauthenticated API denied 401. Not live school account/device acceptance."
-    }
+    "sha": "4ca9cf7e39d3c65f9a4d000c5ff3e27bca22375c",
+    "scope": "Raw V5 teacher settings directly open exact bound central teacher timetable editor, secure minimal teacher account registration and provisioning, per grade/subject assignment saved centrally; deterministic teacher colors and own draft updates with clear distinction from approved canonical attendance/waiting. No guessed accounts or real school records committed.",
+    "full": 51038795004,
+    "rehearsal": 51038794952,
+    "focused": 51038794872,
+    "deployment": 51039837414,
+    "external": null
   },
   "chatgpt_v5_continuity": {
     "owner": "ChatGPT",
@@ -3407,14 +3400,14 @@
     "remaining": "Owner's timetable private source link sent; actual import, binding and canonical approval not verified. Waiting uses approved timetable and prepared student days; owner was told. Tardy time/permission fields remain unrecorded if not stored. No real-data test or public acceptance claimed."
   },
   "v5_student_daily_followup_20261222": {
-    "status": "candidate_on_shared_branch_validation_pending",
+    "status": "published_verified_synthetic",
     "sha": "19a14f7c084cd9a07dd1819af03e613c1e35bf11",
     "base": "4ca9cf7e39d3c65f9a4d000c5ff3e27bca22375c",
     "ci_full": 51052669823,
     "ci_rootless": 51052669977,
     "ci_focused": 51052669850,
     "local": "3 passed incl actual synthetic PDF exact cover and attachment bytes, PostgreSQL deferred to CI",
-    "deployment": null,
+    "deployment": 51054630673,
     "scope": "Daily only PDF seven periods; manager own periods; teacher lessons incl waiting; manager-directed guardian notice and return; durable missing submission alerts; student performance history; additive migration 2 tables rehearsed before deployment; no real student data committed.",
     "previous_candidate": "99d231ad9ba63fc44b136e3df6b01344c2f2338c",
     "previous_focused": 51051575672,

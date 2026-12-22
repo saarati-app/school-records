@@ -31,7 +31,10 @@ jobs:
       - run: npx playwright install --with-deps webkit
       - run: |
           psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f server-development/schema.sql
+          psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f server-development/sessions.sql
           psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f server-development/student-schema.sql
           psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f drafts/staff-reconciliation/hodoor-schema.sql
           psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f drafts/staff-reconciliation/staff-evidence-schema.sql
+          psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f server-development/legacy-stage.sql
+          psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f server-development/staff-account-binding.sql
           node --test drafts/staff-reconciliation/reviewed-calendar.pg.test.cjs

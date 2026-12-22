@@ -1,16 +1,16 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Focused Hodoor UI now deployed to existing server exact SHA; external readback pending. Account and parent improvements preserved. Staff core issue #14 remains open.",
+  "status": "Focused Hodoor, linked parent safeguards and account controls deployed to existing host; exact public asset/TLS/denial verification passed. Staff absence core issue #14 remains open.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
   "staging_deployed_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
   "infra_ref": "f09d0bb5a29f301f818f08b3a3c76ccc2d65ad19",
   "deployment_run": 50966108996,
-  "external_acceptance_run": null,
+  "external_acceptance_run": 50966463219,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Exact focused Hodoor existing-host deployment confirmed; public readback pending; retain current release scope.",
-  "next": "Check exact focused Hodoor dispatch run 50966108996 and public readback. No merge while publishing. Staff core issue #14 remains outstanding. All other completed synthetic evidence remains recorded.",
+  "active_scope": "No active shared release lease; latest existing-host release exact public readback verified. Preserve scope split; staff core issue #14 pending Dot.",
+  "next": "Recheck Dot issue #14 and evidence for teacher absence structured accountability, waiting linkage, idempotence, cumulative ledger; integrate and test UI only once core verified. Do not repeat passed exact checks unless impacted by new changes. School-account/device acceptance remains separate.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -64,7 +64,13 @@
     "workflow_groups_passed": 10,
     "workflow_groups_failed": 0,
     "deployment": 50966108996,
-    "external": null
+    "external": {
+      "run": 50966463219,
+      "job": 157341196935,
+      "marker": "HANI_V5_HODOOR_EXACT_PUBLIC_ASSET_TLS_DENIAL_PASS",
+      "result": "success",
+      "scope": "Public external TLS, exact SHA asset byte matches (sequential HTML/JS, account admin HTML, parent JS), unauthenticated API denied 401. Not live school account/device acceptance."
+    }
   },
   "private_workbook_version": 14,
   "owner_dashboard_checkpoint": {
@@ -397,9 +403,15 @@
   "active_checkpoint": {
     "sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
     "branch": "hani-v5-6-development",
-    "status": "staging-deployed-external-readback-pending",
+    "status": "existing-host-deployed-exact-public-verified",
     "deployment": 50966108996,
-    "external": null
+    "external": {
+      "run": 50966463219,
+      "job": 157341196935,
+      "marker": "HANI_V5_HODOOR_EXACT_PUBLIC_ASSET_TLS_DENIAL_PASS",
+      "result": "success",
+      "scope": "Public external TLS, exact SHA asset byte matches (sequential HTML/JS, account admin HTML, parent JS), unauthenticated API denied 401. Not live school account/device acceptance."
+    }
   },
   "counter_evidence_checkpoint": {
     "owner": "ChatGPT",
@@ -2592,7 +2604,7 @@
         "head": "7f2ad6eb87cd2c1e08031f4b45bb021b6d11225c",
         "base": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
         "branch": "task/v5-hodoor-focused-20261222",
-        "status": "ACTUAL_DISPOSABLE_PASS_MERGED_DEVELOPMENT_EXACT_RELEASE_CI_RUNNING",
+        "status": "PUBLISHED_EXISTING_STAGING_EXACT_PUBLIC_ASSETS_VERIFIED",
         "run": 50963946604,
         "local_syntax": "PASS",
         "scope": "Focused paper=1 route from current V5, explicit unavailable or unlinked roster message, existing teacher/date/send, hide unrelated generic panels, full records link. No actual school account, evidence or DB changes; uses existing bound teacher core and signatures, updated real disposable PostgreSQL/WebKit and A4 archive browser test.",
@@ -2678,7 +2690,7 @@
           "failure": "Later exclusive owner HTTPS step exited 1 after allowed=true, before role isolation completion. Exact failing assertion not confirmed; may be dashboard source assertion, not assumed transient. No changes to actual host or release gate. Only failed rehearsal job requested rerun on same SHA, attempt 2."
         },
         "release": {
-          "status": "EXISTING_HOST_DEPLOYED_EXTERNAL_READBACK_PENDING",
+          "status": "PUBLISHED_EXISTING_STAGING_EXACT_PUBLIC_ASSETS_VERIFIED",
           "sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
           "full": 50964825800,
           "rehearsal": 50964825828,
@@ -2694,7 +2706,14 @@
           "infra_commit": "f09d0bb5a29f301f818f08b3a3c76ccc2d65ad19",
           "run": 50966108996,
           "external_branch": "verification/v5-hodoor-public-20261222",
-          "external_head": "f28d138845c189440677e991d5d9cf5e983b7e6a"
+          "external_head": "f28d138845c189440677e991d5d9cf5e983b7e6a",
+          "external": {
+            "run": 50966463219,
+            "job": 157341196935,
+            "marker": "HANI_V5_HODOOR_EXACT_PUBLIC_ASSET_TLS_DENIAL_PASS",
+            "result": "success",
+            "scope": "Public external TLS, exact SHA asset byte matches (sequential HTML/JS, account admin HTML, parent JS), unauthenticated API denied 401. Not live school account/device acceptance."
+          }
         }
       },
       "supervisor_qr_browser_verification": {

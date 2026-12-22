@@ -1,16 +1,16 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Exact 0ee976a STAGE_READY on Mrfqy. Required isolated, rootless rehearsal, and focused real PG/WebKit staff scope passed; controlled host backup restore verified; owner actual iPad/iPhone acceptance not yet verified. User-directed timetable editor only ongoing.",
+  "status": "Exact 4ca9cf7 STAGE_READY on Mrfqy; approved modern staff records preserved, teacher settings live draft and colors tested PG/HTTP/WebKit; owner real school import and device acceptance pending.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "0ee976a235e310596e99ac2806c781f8458170e7",
-  "staging_deployed_sha": "0ee976a235e310596e99ac2806c781f8458170e7",
-  "infra_ref": "019b08f99f5a9345c2327fa8935727b288827794",
-  "deployment_run": 51035284821,
+  "verified_code_base": "4ca9cf7e39d3c65f9a4d000c5ff3e27bca22375c",
+  "staging_deployed_sha": "4ca9cf7e39d3c65f9a4d000c5ff3e27bca22375c",
+  "infra_ref": "21954f13b75e706c7b9d893ca8742ed34e25e23e",
+  "deployment_run": 51039837414,
   "external_acceptance_run": null,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Mrfqy deployed approved V5 staff registers 0ee976a, now only user-directed live timetable teacher settings and colors. No concurrent publishing or automatic backlog.",
-  "next": "Prepare live timetable per-teacher editor and exact account bindings on isolated candidate; user tests staff registers. Actual school timetable import/account matching not confirmed.",
+  "active_scope": "Owner performs actual fake-data acceptance on live 4ca9cf7; only explicit subsequent requested fixes, no automatic development/backlog.",
+  "next": "Owner checks teacher accounts, timetable import and approval, absence multi-teacher signature and waiting. No change until user reports a new issue.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,14 +55,14 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "0bd548f2d8584f24b5e009cb8e07a96521dbf0b4",
+  "previous_staging_deployed_sha": "0ee976a235e310596e99ac2806c781f8458170e7",
   "verified_release": {
-    "sha": "0ee976a235e310596e99ac2806c781f8458170e7",
-    "scope": "Approved modern Ministry absence PDF, central cumulative per teacher absence separate from tardy/early exit/permission; actual direct vector exports; daily/general waiting grouped by absent teacher and combined classes per exact assignment, distinct original signing documents retained. Multi-absence batch excludes absent and occupied teachers, 24 weekly limit, free manager fallback personal cover slot; no automatic signature. Timetable source-private import matches proposed teacher names only to uniquely verified bound account.",
-    "full": 51034097516,
-    "rehearsal": 51034097338,
-    "staff_run": 51034097275,
-    "deployment": 51035284821,
+    "sha": "4ca9cf7e39d3c65f9a4d000c5ff3e27bca22375c",
+    "scope": "Raw V5 teacher settings directly open exact bound central teacher timetable editor, secure minimal teacher account registration and provisioning, per grade/subject assignment saved centrally; deterministic teacher colors and own draft updates with clear distinction from approved canonical attendance/waiting. No guessed accounts or real school records committed.",
+    "full": 51038795004,
+    "rehearsal": 51038794952,
+    "focused": 51038794872,
+    "deployment": 51039837414,
     "external": null
   },
   "private_workbook_version": 14,
@@ -3388,5 +3388,22 @@
     "user_appearance_approval": true,
     "user_actual_device_acceptance": false,
     "remaining": "Actual school roster and timetable import/approval pending; existing canonical waiting requires prepared real student profiles for target classes, reports missing instead of inventing. Tardy times and mid-day permission require later actual fields; no fabricated values. User now requests live subject/grade assignment in teacher settings and stable teacher colors."
+  },
+  "v5_live_teacher_timetable_20261222": {
+    "status": "DEPLOYED_STAGE_READY",
+    "sha": "4ca9cf7e39d3c65f9a4d000c5ff3e27bca22375c",
+    "base": "0ee976a235e310596e99ac2806c781f8458170e7",
+    "deployed_at": "2026-12-22T10:59:21Z",
+    "scope": "Raw V5 teacher settings directly open exact bound central teacher timetable editor, secure minimal teacher account registration and provisioning, per grade/subject assignment saved centrally; deterministic teacher colors and own draft updates with clear distinction from approved canonical attendance/waiting. No guessed accounts or real school records committed.",
+    "full": 51038795004,
+    "rehearsal": 51038794952,
+    "focused": 51038794872,
+    "focused_marker": "TEACHER_SETTINGS_PG_HTTP_BROWSER_DRAFT_SCOPE_AND_COLOR_PASS",
+    "focused_tests": "4/4 passed",
+    "deploy": 51039837414,
+    "job": 157584915234,
+    "infra_commit": "21954f13b75e706c7b9d893ca8742ed34e25e23e",
+    "owner_acceptance": false,
+    "remaining": "Owner's timetable private source link sent; actual import, binding and canonical approval not verified. Waiting uses approved timetable and prepared student days; owner was told. Tardy time/permission fields remain unrecorded if not stored. No real-data test or public acceptance claimed."
   }
 }

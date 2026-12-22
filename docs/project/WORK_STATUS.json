@@ -9,8 +9,8 @@
   "deployment_run": 51054630673,
   "external_acceptance_run": null,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Navigation candidate b72cd49 exact validation; live 19a14f7. Meeting preview patch isolated locally; offline and supervisor follow-up pending.",
-  "next": "Check b72cd49764ff0f0272d057efb143c90bc1b39178 full/rootless/focused/account recovery; c5f0fe3 recovery passed; 42d5368 root alias split caused missing recovery link, restored shared alias b72cd49. No deployment until gates pass. Apply offline and meeting patches independently, verify and deploy serially.",
+  "active_scope": "Navigation b72cd49 full/focused/recovery passed; rootless retry after dashboard-only assertion failure; live 19a14f7. Offline and full document previews each pushed isolated, no deployment overlap.",
+  "next": "Check rootless exact 51073373665 attempt 2 and stage b72cd49 only when passed; check isolated full document 80b94f15 and offline fd0317dd automated tests. Merge only after navigation stage and no conflicts. Supervisor opt-out still open.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3419,7 +3419,17 @@
     "status": "isolated_integration_prepared",
     "scope": "Encrypted role-bound snapshot; account/school/role-bound atomic idempotent replay; version chained multi-period queued attendance, student submit, guardian reply; offline shell public-only, separate private encrypted data; PG/WebKit pending, no deployment. Manager final approval/unsupported records not offline.",
     "limitations": "Previously only in-memory manager attendance queue; no claim of full offline portals.",
-    "prepared": "Static shell+encrypted vault with role-bounded minimal snapshot and replay server candidate; local static cache tests 3/3; no real browser or PG/migration proof yet; no live publication."
+    "prepared": "Static shell+encrypted vault with role-bounded minimal snapshot and replay server candidate; local static cache tests 3/3; no real browser or PG/migration proof yet; no live publication.",
+    "isolated_candidate": {
+      "branch": "task/dot-offline-replay-20261222",
+      "commit": "fd0317dd1016d7f9372413efe064ffadc9b69faa",
+      "tree": "82d97817a27002a0ef9176aaa6bc87ad6f8fcc9d",
+      "base": "b72cd49764ff0f0272d057efb143c90bc1b39178",
+      "status": "PUSHED ISOLATED, NOT DEPLOYED",
+      "local": "Static offline/worker exact raw tests 3/3, syntax passed; focused CI pending",
+      "patch": "dot-offline-prepared/rebased-offline-b72cd49.patch",
+      "patchSha": "220170a4f1370603c17289293e83b2cf7bfdc72addb1a9477f1271016cef3509"
+    }
   },
   "v5_timetable_navigation_followup_20261222": {
     "status": "candidate_on_shared_branch_validation_pending",
@@ -3442,12 +3452,12 @@
       "focused": 51071065758,
       "account_recovery": 51071065706
     },
-    "new_regression": "c5f0fe3 mutation guard corrected, recovery 51072582248 passed; 42d5368 alias split broke gated recovery link (51072804235), b72cd49 restores exact shared asset pointer and keeps mutation fix. Actual deploy pending.",
+    "new_regression": "b72cd49 recovery/full/focused passed. Rootless attempt 1 got backup restore, persistence/update, reconciliation and owner rotation OK; failed dashboard predicate after owner access, before raw asset comparison. Exact retry requested. No new navigation code put live.",
     "exact_runs": {
-      "full": 51072804454,
-      "rootless": 51072804172,
-      "focused": 51072804293,
-      "account_recovery": 51072804235
+      "full": 51073373485,
+      "rootless": 51073373665,
+      "focused": 51073373614,
+      "account_recovery": 51073373469
     }
   },
   "v5_meeting_pdf_supervisor_followup_20261222": {
@@ -3549,6 +3559,29 @@
       "patch": "dot-meeting-pdf-prepared/meeting-preview.patch",
       "sha256": "8d7c94fa2f81aa44df1fae10d82ffaa59b70f296759c15284f8f5527d16ce4e7",
       "scope": "Version-bound authenticated full identity meeting preview, explicit unapproved watermark, no fake signatures, final approved archive exact; visible teacher PDF control."
+    },
+    "isolated_candidate": {
+      "branch": "task/dot-full-document-preview-20261222",
+      "commit": "80b94f15ba7fc24433fcb6cc70491c4ea79d59dd",
+      "tree": "1de1554da10d40de1da6a754d412b593ee1bfbdd",
+      "base": "b72cd49764ff0f0272d057efb143c90bc1b39178",
+      "status": "PUSHED ISOLATED, NOT DEPLOYED",
+      "local": "6/6 actual identity PDFs incl drafted and all 16 approved templates; 3/3 actual meeting/accountability; no skipped. Authenticated draft PDF uses exact version, auto-opens teacher pane, approved archive exact, no false approval/ink; route denial tests in CI.",
+      "run": 51074936231,
+      "remaining": "Other typed records and source PDFs before sign, supervisor default/exclusions and unexecuted catalogue; physical device not accepted."
     }
+  },
+  "v5_cross_device_confirmation_20261222": {
+    "request": "16:52 Riyadh Windows to iPad with same account",
+    "deployed": "19a14f7c084cd9a07dd1819af03e613c1e35bf11",
+    "run": 51052669888,
+    "job": 157628461549,
+    "markers": [
+      "HANI_V5_2_SESSIONS_REMOTE_AWARE_NO_OVERWRITE_OK",
+      "HANI_V5_VIEW_CANONICAL_ABSENCE_2_SESSIONS_OK",
+      "HANI_V5_CANONICAL_ABSENCE_WRITES_TWO_WAYS_OK",
+      "HANI_HOSTED_V5_CANONICAL_ABSENCE_OWNER_ONLY_TWO_DEVICES_OK"
+    ],
+    "summary": "Saved server records and protected local draft in isolated two-session test; no claim unsaved data or open route moves across device, no physical device acceptance. User advised to save first and log into same account."
   }
 }

@@ -4150,11 +4150,24 @@
     "status": "ISOLATED_CANDIDATE_CI_PENDING",
     "base": "33ff972f29aea3c94d42ea87d236377d18a54bc6",
     "branch": "task/v5-offline-one-tap-20261222",
-    "head": "89724c3f9817d8eda26b251217abc5db089132a9",
+    "head": "b030163acc42743fbeef356c6a8f71d7351d9003",
     "owner_confirmed_live_sync": "Windows and iPad display same school records, reported explicitly at 22:30 Riyadh",
     "scope": "One click prepares today's supported offline workspace, browser nonexportable AES-GCM key persisted; no additional typed phrase for new vault. Legacy phrase only once to migrate, pending draft retention, same-account online re-auth and offline trust expiry, local login/logout trust suspension. Static shell only, no private response cache. No new general offline workflows or credentials cached; server required for official signature/approval/issuance and unsupported areas.",
-    "updated_at_utc": "2026-12-22T19:35:13.348Z",
+    "updated_at_utc": "2026-12-22T19:38:29.141Z",
     "deployed": false,
-    "safe_to_deploy": false
+    "safe_to_deploy": false,
+    "initial_ci": {
+      "sha": "89724c3f9817d8eda26b251217abc5db089132a9",
+      "run": 51150653271,
+      "pg_job": 157969958708,
+      "browser_job": 157969959383,
+      "result": "success",
+      "markers": [
+        "HANI_OFFLINE_ONE_TAP_DEVICE_KEY_MIGRATION_LOGOUT_PASS chromium",
+        "HANI_OFFLINE_ONE_TAP_DEVICE_KEY_MIGRATION_LOGOUT_PASS webkit"
+      ]
+    },
+    "followup": "Preserve explicit local lock until a same-account online action; return online to the actual V5 workspace when prepared there; include notices/portfolio navigation in network-first fallback without caching private pages.",
+    "next_run": 51151310774
   }
 }

@@ -2483,7 +2483,73 @@
         "integrated_sha": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
         "status": "MERGED_PATH_FILTER_ONLY_EXACT_CI_PENDING",
         "scope": "Only eight UI asset path patterns added to existing rootless staging-check workflow; no change to commands, deployment eligibility or server/permissions.",
-        "next": "Verify full and rehearsal exact runs for new development SHA, then ordinary release if passing and current coordination unchanged."
+        "next": "Verify full and rehearsal exact runs for new development SHA, then ordinary release if passing and current coordination unchanged.",
+        "exact_runs": [
+          {
+            "name": "Hani isolated account recovery browser and database",
+            "id": 50963477504,
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "name": "Hani project owner dashboard integrated check",
+            "id": 50963477518,
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "name": "Hani V5 two-device central snapshot boundary",
+            "id": 50963477460,
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "name": "Mrfqy rootless staging rehearsal",
+            "id": 50963477505,
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "name": "Hani expanded status browser check",
+            "id": 50963477573,
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "name": "Hani native V5 hosted synthetic preview",
+            "id": 50963477599,
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "name": "Hani device push and global transaction sequence",
+            "id": 50963477538,
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "name": "Hani isolated signature checks",
+            "id": 50963477532,
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "name": "Hani unified owner workspace and private recovery candidate",
+            "id": 50963477559,
+            "status": "in_progress",
+            "conclusion": null
+          }
+        ]
+      },
+      "meeting_committee_return_20261222": {
+        "pr": 18,
+        "branch": "task/v5-meeting-signature-return-20261222",
+        "head": "9584a92d3d0df9e46645e26a2e94b59eda5908bf",
+        "base": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
+        "status": "TEST_ONLY_CANDIDATE_CI_QUEUED",
+        "run": 50963680738,
+        "local_syntax": "PASS",
+        "scope": "New actual disposable PostgreSQL/HTTP journey: meeting t12 and committee t24, two synthetic teachers sequentially, internal notification next-slot, manager approval, wrong-role denial, exact identity PDF archive and repeat byte identity. No actual school record, no native UI or physical acceptance yet. Don't merge until ongoing release checkpoint is coordinated."
       }
     }
   }

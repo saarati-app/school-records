@@ -159,7 +159,7 @@
   if(typeof route!=='string'||route!=='preview'||typeof db!=='object'||!draft?.path)return null;
   return (db.meetings||[]).find(m=>draft.path.endsWith('/محاضر الاجتماعات/'+m.id+'.pdf')&&draft.title===m.title)||null;
  }
- async function showTeacherBindings(button){
+ async function showTeacherBindings(button,staffId=null){
   const owner=account;if(!owner||!(await sameAccount(owner)))return;
   const dialog=document.createElement('dialog');dialog.style.cssText='width:min(94vw,620px);max-height:85vh;overflow:auto;padding:16px;border-radius:14px';
   const title=document.createElement('h2');title.textContent='ربط حسابات المعلمين الدائم';
@@ -172,7 +172,8 @@
    const data=await ledgerJson('legacy-stage/bindings');if(!valid()||!(await sameAccount(owner)))return;
    rows.replaceChildren();if(!data.staff.length){status.textContent='لا توجد نسخة موظفين مركزية مؤكدة. احفظها ثم أعد فتح هذه الصفحة.';return}
    const used=new Set(data.bindings.map(x=>x.target));
-   for(const staff of data.staff){
+   const selected=staffId===null?data.staff:data.staff.filter(x=>String(x.id)===String(staffId));if(!selected.length){status.textContent='احفظ بيانات المعلم مركزيًا أولًا، ثم افتح الربط.';return;}
+   for(const staff of selected){
     const card=document.createElement('section');card.style.cssText='border-bottom:1px solid #aac8b7;padding:10px 0';
     const name=document.createElement('strong');name.textContent=staff.name||'موظف';card.append(name);
     const bound=data.bindings.find(x=>x.source===staff.id);
@@ -459,11 +460,45 @@
   const img=pnode('img');img.dataset.pdfThumb='1';img.alt='مصغر نموذج '+item.name;img.src=item.thumbNew||item.thumbOriginal;img.loading='lazy';img.style.cssText='display:block;width:min(100%,165px);height:auto;aspect-ratio:210/297;object-fit:contain;margin:0 auto 10px;border:1px solid #dce5e1;border-radius:5px;background:white';b.prepend(img);
  }
  }
+ function mountStaffProfileAssignments(root){
+  for(const old of root.querySelectorAll('section.panel')){const h=old.querySelector('h3'),label=h?.textContent.trim();if(label==='جدول المعلم')old.hidden=true;
+   if(label==='حساب منصة المعلم'){old.children[1]&&(old.children[1].hidden=true);old.children[2]&&(old.children[2].hidden=true);h.textContent='إيقاف الطلبات المحلية (اختياري)';}}
+  for(const b of root.querySelectorAll('[data-go="assign20"]')){const panel=b.closest('.panel');if(panel&&!panel.querySelector('form'))panel.hidden=true;else b.hidden=true;}
+  if(root.querySelector('[data-central-profile-assign]'))return;
+  const id=draft?.id==null?'':String(draft.id),owner=account;
+  const panel=pnode('section');panel.className='panel';panel.dataset.centralProfileAssign='1';
+  panel.append(pnode('h3','المواد والفصول والنصاب وجدول المعلم المركزي'));
+  const summary=pnode('p','احفظ بيانات المعلم أولًا، ثم ثبّت الحساب المركزي. لا تُستخدم خانات الجدول المحلي القديمة.');summary.setAttribute('role','status');panel.append(summary);
+  const list=pnode('ul');panel.append(list);
+  const bind=pbutton('ربط حساب هذا المعلم',()=>void showTeacherBindings(bind,id).catch(()=>{summary.textContent='تعذر التحقق من الربط'}));
+  const assignment=pbutton('إسناد المواد والفصول / فتح الجدول',()=>{if(!owner||route!=='staffForm'||String(draft?.id)!==id)return;const u='/hani-timetable.html?portal=1&assign=1'+(target?'&teacher='+encodeURIComponent(target):'');void openCentralWorkspace('المواد والفصول والأنصبة',u,assignment);});
+  bind.disabled=!id||!db.staff.some(x=>String(x.id)===id);assignment.disabled=bind.disabled;const accounts=pbutton('إدارة الحسابات وإزالة الحسابات الوهمية باختيارك',()=>void openCentralWorkspace('إدارة حسابات المعلمين','/hani-account-admin.html',accounts));panel.append(bind,assignment,accounts);root.append(panel);
+  let target=null;
+  if(bind.disabled||!owner)return;
+  const valid=()=>panel.isConnected&&route==='staffForm'&&String(draft?.id)===id&&account===owner;
+  void (async()=>{try{
+   if(!await sameAccount(owner)||!valid())return;
+   const mapping=await ledgerJson('legacy-stage/bindings');if(!valid())return;
+   const b=mapping.bindings.find(x=>String(x.source)===id&&x.active===true);
+   if(!b){summary.textContent='هذا المعلم ليس مرتبطًا بحساب مركزي نشط. اربطه أولًا حتى يظهر في الغياب والانتظار والجدول.';return;}
+   target=b.target;
+   const directory=await ledgerJson('attendance/timetable-directory');if(!valid())return;
+   if(!directory.teachers.some(x=>x.id===target&&x.role==='teacher')){target=null;summary.textContent='الحساب المرتبط غير متاح في قائمة المعلمين النشطين؛ راجع الربط.';return;}
+   const date=todayISO();
+   const records=await Promise.all(directory.classes.flatMap(c=>Array.from({length:5},(_,weekday)=>ledgerJson('attendance/timetable?'+new URLSearchParams({grade:c.grade,section:c.section,weekday,effective:date,date})).then(v=>({c,v})))));
+   if(!valid()||!await sameAccount(owner)||!valid())return;
+   const counts=new Map();let total=0;
+   for(const {c,v} of records)for(const p of v?.periods||[])if(p.teacher===target){const k='الصف '+c.grade+' / '+c.section+' — '+p.subject;counts.set(k,(counts.get(k)||0)+1);total++;}
+   list.replaceChildren(...[...counts].map(([k,n])=>pnode('li',k+' — '+n+' حصة')));
+   summary.textContent=total?'النصاب المعتمد: '+total+' حصة أسبوعيًا'+(total>24?' — يتجاوز 24 حصة':''):'الحساب مرتبط، ولا توجد حصص مسندة في الجدول المعتمد لهذه الفترة.';
+  }catch{if(valid())summary.textContent='تعذر قراءة الإسناد المركزي؛ لم تتغير البيانات.';}})();
+ }
  function mountDailyLinks(){
  if(!isHosted||typeof route!=='string')return;const root=document.getElementById('app');if(!root)return;
  // Home uses only the original V5 search, hero, tasks and navigation cards.
  const bell=document.getElementById('bell49');if(bell&&!bell.dataset.centralInbox){bell.dataset.centralInbox='1';bell.setAttribute('aria-label','الإشعارات');bell.onclick=()=>centralLaunch('inbox',bell)}
  const offline=document.getElementById('offline19');if(offline)offline.style.display=route==='settings'?'':'none';
+ if(route==='staffForm'){mountStaffProfileAssignments(root);return;}
  if(route==='home'){
   root.querySelector('#portalBadge47')?.remove();
   const supervisor=root.querySelector('[data-go="portal16"]');if(supervisor)supervisor.closest('.panel')?.remove();

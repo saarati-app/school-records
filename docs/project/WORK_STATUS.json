@@ -1,16 +1,16 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Exact 52b398452811686857528dea6ef83b2d64bac047 ORDINARY_CURRENT_HOST_PUBLISHED and independently verified 50990500269. Combined staff/swap/day/student UI changes live. All exact 10 workflow groups and 54 browser checks passed; actual deployment backup/restore and readiness confirmed. Earlier intermittent failures preserved as risks not blanket gates.",
+  "status": "Exact 0ee976a STAGE_READY on Mrfqy. Required isolated, rootless rehearsal, and focused real PG/WebKit staff scope passed; controlled host backup restore verified; owner actual iPad/iPhone acceptance not yet verified. User-directed timetable editor only ongoing.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "52b398452811686857528dea6ef83b2d64bac047",
-  "staging_deployed_sha": "0bd548f2d8584f24b5e009cb8e07a96521dbf0b4",
-  "infra_ref": "3ae899f38d1c4f04c8b14c5e391a61b44fe3d3d7",
-  "deployment_run": 51028100924,
+  "verified_code_base": "0ee976a235e310596e99ac2806c781f8458170e7",
+  "staging_deployed_sha": "0ee976a235e310596e99ac2806c781f8458170e7",
+  "infra_ref": "019b08f99f5a9345c2327fa8935727b288827794",
+  "deployment_run": 51035284821,
   "external_acceptance_run": null,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Current deployment 0bd548f confirmed on Mrfqy. User requests design correction for absence and cumulative PDF preview before upload; no other development. Teacher assignments not supplied in source.",
-  "next": "Present modern Ministry absence PDF and cumulative PDF previews for owner acceptance before pushing/deploying updated design. Keep sequential engine and role-scoped documents, waiting accepted style, raw UI, no automatic background backlog.",
+  "active_scope": "Mrfqy deployed approved V5 staff registers 0ee976a, now only user-directed live timetable teacher settings and colors. No concurrent publishing or automatic backlog.",
+  "next": "Prepare live timetable per-teacher editor and exact account bindings on isolated candidate; user tests staff registers. Actual school timetable import/account matching not confirmed.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,13 +55,14 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "c2d42657e2ea0689dcc037aa91af9344562c81e6",
+  "previous_staging_deployed_sha": "0bd548f2d8584f24b5e009cb8e07a96521dbf0b4",
   "verified_release": {
-    "sha": "caebafbd48df2a7d586c7aae6ffb45481cec8656",
-    "scope": "Owner-directed clean original V5 raw workspace with prior native path replaced. Original asset tree preserved exactly; old cloud config/service worker disabled; existing owner authentication retained. No real school device acceptance.",
-    "full": 51008850725,
-    "rehearsal": 51008850740,
-    "deployment": 51009907457,
+    "sha": "0ee976a235e310596e99ac2806c781f8458170e7",
+    "scope": "Approved modern Ministry absence PDF, central cumulative per teacher absence separate from tardy/early exit/permission; actual direct vector exports; daily/general waiting grouped by absent teacher and combined classes per exact assignment, distinct original signing documents retained. Multi-absence batch excludes absent and occupied teachers, 24 weekly limit, free manager fallback personal cover slot; no automatic signature. Timetable source-private import matches proposed teacher names only to uniquely verified bound account.",
+    "full": 51034097516,
+    "rehearsal": 51034097338,
+    "staff_run": 51034097275,
+    "deployment": 51035284821,
     "external": null
   },
   "private_workbook_version": 14,
@@ -3370,5 +3371,22 @@
     "infra_commit": "bf2e7104f437b17f20abb205e73ed2642ae21df3",
     "reference": "Private import link provided; school timetable not yet imported or account assignments approved by owner.",
     "acceptance": "User rejected old-looking absence template despite updated header; wants full modern green Ministry redesign like waiting and actual high-resolution cumulative PDF. Await explicit visual review before further publication."
+  },
+  "v5_staff_modern_identity_20261222": {
+    "status": "DEPLOYED_STAGE_READY",
+    "sha": "0ee976a235e310596e99ac2806c781f8458170e7",
+    "deployed_at": "2026-12-22T10:35:51Z",
+    "scope": "Approved modern Ministry absence PDF, central cumulative per teacher absence separate from tardy/early exit/permission; actual direct vector exports; daily/general waiting grouped by absent teacher and combined classes per exact assignment, distinct original signing documents retained. Multi-absence batch excludes absent and occupied teachers, 24 weekly limit, free manager fallback personal cover slot; no automatic signature. Timetable source-private import matches proposed teacher names only to uniquely verified bound account.",
+    "full": 51034097516,
+    "rehearsal": 51034097338,
+    "staff_run": 51034097275,
+    "staff_marker": "DOT_REAL_PG_STAFF_BATCH_TEACHER_PORTAL_WAITING_ARCHIVE_PASS",
+    "deploy": 51035284821,
+    "job": 157569407694,
+    "infra_commit": "019b08f99f5a9345c2327fa8935727b288827794",
+    "host_ready_sha": "0ee976a235e310596e99ac2806c781f8458170e7",
+    "user_appearance_approval": true,
+    "user_actual_device_acceptance": false,
+    "remaining": "Actual school roster and timetable import/approval pending; existing canonical waiting requires prepared real student profiles for target classes, reports missing instead of inventing. Tardy times and mid-day permission require later actual fields; no fabricated values. User now requests live subject/grade assignment in teacher settings and stable teacher colors."
   }
 }

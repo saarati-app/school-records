@@ -15,3 +15,13 @@ test('approved meeting exports a real Arabic PDF through existing renderer',{ski
  r=p.sign(teacher,r,r.version,'one',ink);r=p.sign(manager,r,r.version,'two',ink);r=p.approve(manager,r,r.version);
  const bytes=await require('../server-development/sequential-pdf.cjs').exportApproved(r);assert.equal(bytes.subarray(0,5).toString(),'%PDF-');const doc=await require('pdf-lib').PDFDocument.load(bytes);assert.ok(doc.getPageCount()>=1);assert.ok(bytes.length>1000);
 });
+
+test('accountability draft PDF is the actual Ministry form, never a fabricated approval', {timeout:30000}, async()=>{
+ const p=require('../server-development/sequential-policy.cjs'),pdf=require('../server-development/accountability-pdf.cjs');
+ const m={id:'director',school:'synthetic',role:'manager'},t={id:'teacher',school:'synthetic',role:'teacher'};
+ let r=p.create(m,'synthetic-accountability','مساءلة غياب',[{id:'manager',role:'manager',account:m.id},{id:'teacher',role:'teacher',account:t.id}],null,null,{schema:1,teacher:t.id,from:'2026-12-20',to:'2026-12-21',managerName:'مدير اختبار',teacherName:'معلم اختبار'});
+ let html=pdf.formHtml(r,{preview:true});assert.match(html,/معلم اختبار/);assert.match(html,/معاينة قبل الاعتماد/);assert.match(html,/بانتظار التوقيع/);assert.doesNotMatch(html,/بصمة الاعتماد/);assert.throws(()=>pdf.formHtml(r),/Incomplete approved/);
+ const ink={version:1,strokes:[{width:.01,points:[[.1,.2],[.3,.4]]}]};r=p.sign(m,r,r.version,'manager',ink);
+ html=pdf.formHtml(r,{preview:true});assert.match(html,/<svg/);assert.match(html,/بانتظار الاعتماد النهائي/);assert.equal(r.approval,null);assert.equal(r.slots[1].ink,null);
+ if(process.env.HANI_MEETING_REAL_PDF){const bytes=await pdf.renderHtml(html);assert.equal(bytes.subarray(0,5).toString(),'%PDF-');assert.ok(bytes.length>1000);}
+});

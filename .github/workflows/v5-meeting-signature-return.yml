@@ -1,7 +1,7 @@
 name: V5 meeting committee signed return
 on:
   push:
-    branches: [task/v5-meeting-signature-return-20261222]
+    branches: [task/v5-meeting-signature-return-20261222, task/dot-full-document-preview-20261222]
   pull_request:
     paths: [tests/v5-meeting-signature-return.pg.cjs]
 permissions:

@@ -42,7 +42,6 @@
     if(refresh){db=storage.readInitial();draw()}
     status('تمت مزامنة إضافات المعلمين المستقلة تلقائياً. '+conflictText,true);return
    }
-   if(!model.equivalent(before.payload,combined.payload)&&!safeApply()){status('وصل تحديث محفوظ من جهاز آخر؛ أكمل تحريرك ثم افتح صفحة عرض السجلات');return}
    if(!sameOwner(a,await identity())||storage.state.revision!==before.revision){pending=true;return}
    if(!remote.payload||!model.equivalent(combined.payload,remote.payload)){
     status('جارٍ حفظ التعديلات في مرفقي…');

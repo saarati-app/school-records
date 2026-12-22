@@ -5,7 +5,7 @@ test('raw V5 automatically propagates four teachers despite unrelated conflict w
  const url=new URL(process.env.HANI_RAW_SYNC_TEST_DB);assert.ok(['127.0.0.1','localhost'].includes(url.hostname)||(process.env.GITHUB_ACTIONS==='true'&&url.hostname==='postgres'));assert.equal(url.pathname,'/hani_raw_sync');assert.equal(url.username,'hani_test');
  const pool=new Pool({connectionString:url.href});let server,win,ipad;
  try{
-  for(const file of ['schema.sql','sessions.sql','legacy-stage.sql'])await pool.query(fs.readFileSync(path.join(__dirname,'../server-development',file),'utf8'));
+  if(!(await pool.query("SELECT to_regclass('public.hani_sign_accounts') AS present")).rows[0].present)for(const file of ['schema.sql','sessions.sql','legacy-stage.sql'])await pool.query(fs.readFileSync(path.join(__dirname,'../server-development',file),'utf8'));
   await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES('roster-conflict-owner','roster-conflict-fixture','manager'),('roster-conflict-foreign','roster-other-fixture','manager')");
   const owner={id:'roster-conflict-owner'},auth=sessions(pool),stage=stageOpen(pool);
   const seed={schema:1,school:'مدرستي',director:'مدير المدرسة',year:'١٤٤٨',staff:[],events:[],late:[],letters:[],meetings:[],duties:[],plans:{},serial:1,archives:[],lastSync:null,dirty:true};

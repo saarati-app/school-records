@@ -9,8 +9,8 @@
   "deployment_run": 51076659401,
   "external_acceptance_run": null,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "b72cd49 published at Mrfqy; exact host-ready proof. Offline and full document preview candidates isolated; supervisor role-scope patch local.",
-  "next": "Offline focused 51075024096; meeting full preview isolated 80b94f1 successfully tested; combine safely and publish next exact CI gates. Supervisor candidate with school official default/exclusions and private boundaries, actual PG and browser pending.",
+  "active_scope": "b72cd49 live verified; shared HEAD 80b94f1 meeting/accountability pre-sign PDF fast-forwarded and exact full/rootless/related tests running. Offline and supervisor isolated only.",
+  "next": "Meeting exact full 51077477014, rootless 51077477020, staff focused 51077477156, account 51077477073, permissions 51077476977; verify and publish exact before integrating next. Offline 98b62db workflow split jobs after 51075024096 canceled during browser installation. Supervisor 5d5336b scope PG pending. No overlapping deployment.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3426,13 +3426,15 @@
     "prepared": "Static shell+encrypted vault with role-bounded minimal snapshot and replay server candidate; local static cache tests 3/3; no real browser or PG/migration proof yet; no live publication.",
     "isolated_candidate": {
       "branch": "task/dot-offline-replay-20261222",
-      "commit": "fd0317dd1016d7f9372413efe064ffadc9b69faa",
+      "commit": "98b62db38587595835b997795bc57e4451500a8e",
       "tree": "82d97817a27002a0ef9176aaa6bc87ad6f8fcc9d",
       "base": "b72cd49764ff0f0272d057efb143c90bc1b39178",
-      "status": "PUSHED ISOLATED, NOT DEPLOYED",
+      "status": "PUSHED ISOLATED; prior canceled during playwright browser download; split PG and browser jobs, use preinstalled official Playwright container. No merge or deploy.",
       "local": "Static offline/worker exact raw tests 3/3, syntax passed; focused CI pending",
       "patch": "dot-offline-prepared/rebased-offline-b72cd49.patch",
-      "patchSha": "220170a4f1370603c17289293e83b2cf7bfdc72addb1a9477f1271016cef3509"
+      "patchSha": "220170a4f1370603c17289293e83b2cf7bfdc72addb1a9477f1271016cef3509",
+      "prior_commit": "fd0317dd1016d7f9372413efe064ffadc9b69faa",
+      "prior_run": 51075024096
     }
   },
   "v5_timetable_navigation_followup_20261222": {
@@ -3582,18 +3584,30 @@
       "commit": "80b94f15ba7fc24433fcb6cc70491c4ea79d59dd",
       "tree": "1de1554da10d40de1da6a754d412b593ee1bfbdd",
       "base": "b72cd49764ff0f0272d057efb143c90bc1b39178",
-      "status": "PUSHED ISOLATED, NOT DEPLOYED",
+      "status": "IN SHARED HEAD 80b94f1, exact publication gates pending",
       "local": "6/6 actual identity PDFs incl drafted and all 16 approved templates; 3/3 actual meeting/accountability; no skipped. Authenticated draft PDF uses exact version, auto-opens teacher pane, approved archive exact, no false approval/ink; route denial tests in CI.",
       "run": 51074936231,
       "remaining": "Other typed records and source PDFs before sign, supervisor default/exclusions and unexecuted catalogue; physical device not accepted.",
-      "run_status": "SUCCESS job 157704796595 V5_MEETING_COMMITTEE_TWO_TEACHER_RETURN_IDENTITY_ARCHIVE_PASS, two synthetic meeting/committee types, draft PDF before signature, next teacher version, cross-school denial, archive exact"
+      "run_status": "SUCCESS job 157704796595 V5_MEETING_COMMITTEE_TWO_TEACHER_RETURN_IDENTITY_ARCHIVE_PASS, two synthetic meeting/committee types, draft PDF before signature, next teacher version, cross-school denial, archive exact",
+      "shared_runs": {
+        "full": 51077477014,
+        "rootless": 51077477020,
+        "staff": 51077477156,
+        "account": 51077477073,
+        "permissions": 51077476977
+      }
     },
     "supervisor_local_candidate": {
       "base": "b72cd49764ff0f0272d057efb143c90bc1b39178",
       "patch": "dot-supervisor-prepared/official-scope.patch",
       "sha256": "7c8fe932eb791cd5cd41633a85e9f81a44836a7c13c96bac6b528d7c6208113f",
       "scope": "Official central records default school-scoped read; explicit prior grants preserved; per record hidden all or single-account exclusion; private family/paper/credential data not widened; not sent/uncentralized catalog remains pending.",
-      "local": "archive access 4/4; actual PG and UI test pending; not pushed"
+      "local": "archive access 4/4; actual PG and UI test pending; not pushed",
+      "status": "PUSHED ISOLATED, NOT DEPLOYED",
+      "branch": "task/dot-supervisor-scope-20261222",
+      "commit": "5d5336b8d4fa686a4761ac5dded9621d92e421e9",
+      "tree": "9154d00419ffe8cc2160a4db0a511c6a19211026",
+      "run": 51077629838
     }
   },
   "v5_cross_device_confirmation_20261222": {

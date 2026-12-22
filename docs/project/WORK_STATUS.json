@@ -1,13 +1,13 @@
 {
-  "last_verified": "2026-12-22T22:15:02Z",
+  "last_verified": "2026-12-22T22:34:35Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "Exact 4ca9cf7 STAGE_READY on Mrfqy; approved modern staff records preserved, teacher settings live draft and colors tested PG/HTTP/WebKit; owner real school import and device acceptance pending.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "bf39cd1f3c6aa48042066e177f75c56f55bdc1f6",
-  "staging_deployed_sha": "bf39cd1f3c6aa48042066e177f75c56f55bdc1f6",
+  "verified_code_base": "7f9918372d2f39d0a3fcd2a9636e8d5a639071c7",
+  "staging_deployed_sha": "7f9918372d2f39d0a3fcd2a9636e8d5a639071c7",
   "infra_ref": "ec284315570059abb922365e45fefa8e7e384195",
-  "deployment_run": 51183283757,
-  "external_acceptance_run": 51183764396,
+  "deployment_run": 51187219380,
+  "external_acceptance_run": 51187660904,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "1120e82 live on Mرفقي and independently HTTPS verified at 20:32 Riyadh. User told to begin testing, no further unrequested development.",
   "next": "User-led acceptance of current release (same original V5 URL, refresh without clearing data). Follow specific new issues; existing offline scope limited and physical acceptance not yet evidenced.",
@@ -55,21 +55,19 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "5623ab0af105c13fbb06657ffe7b3423b016a599",
+  "previous_staging_deployed_sha": "bf39cd1f3c6aa48042066e177f75c56f55bdc1f6",
   "verified_release": {
-    "sha": "bf39cd1f3c6aa48042066e177f75c56f55bdc1f6",
-    "scope": "Inline offline current page and local draft, prepared manager/teacher/parent actions, automatic role portal refresh, responsive signing pad and safe cancellation of pending central records; not full offline cold archive.",
-    "full": 51178592761,
-    "rehearsal": 51178592752,
-    "raw": 51175855356,
-    "offline": 51177684350,
-    "removal": 51175855144,
-    "signature": 51177387015,
-    "role": 51173104507,
-    "cancellation": 51175855098,
-    "deployment": 51183283757,
-    "external": 51183764396,
-    "verified_at_utc": "2026-12-22T22:15:02Z",
+    "sha": "7f9918372d2f39d0a3fcd2a9636e8d5a639071c7",
+    "scope": "Letter editor text/Excel paste, bounded RTL table (20×6) and personal canonical cell signers, optional supervisor review sidecar for authorized central records with reviewed PDF addendum; previous in-place offline, bidirectional sync, cross-account role refresh, safe removal/cancellation and signature responsiveness retained.",
+    "full": 51186103017,
+    "rehearsal": 51186103018,
+    "combined_product": 51184227129,
+    "letter": 51182442132,
+    "central_cancellation": 51182442193,
+    "supervisor": 51183029210,
+    "deployment": 51187219380,
+    "external": 51187660904,
+    "verified_at_utc": "2026-12-22T22:34:35Z",
     "physical_device_acceptance": false
   },
   "private_workbook_version": 14,
@@ -265,16 +263,19 @@
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   },
   "previous_verified_release": {
-    "sha": "5623ab0af105c13fbb06657ffe7b3423b016a599",
-    "scope": "Windows slow root worker registration; automatic bidirectional staff additions/edits with exact-ID conflict review; guarded manager removal and student profile/retirement. Offline in-place UX and broader portal refresh/cancellation still pending.",
-    "full": 51170660410,
-    "rehearsal": 51170660241,
-    "raw": 51170660099,
-    "offline": 51170660330,
-    "removal": 51170660283,
-    "deployment": 51171904509,
-    "external": 51172369193,
-    "verified_at_utc": "2026-12-22T21:18:45Z",
+    "sha": "bf39cd1f3c6aa48042066e177f75c56f55bdc1f6",
+    "scope": "Inline offline current page and local draft, prepared manager/teacher/parent actions, automatic role portal refresh, responsive signing pad and safe cancellation of pending central records; not full offline cold archive.",
+    "full": 51178592761,
+    "rehearsal": 51178592752,
+    "raw": 51175855356,
+    "offline": 51177684350,
+    "removal": 51175855144,
+    "signature": 51177387015,
+    "role": 51173104507,
+    "cancellation": 51175855098,
+    "deployment": 51183283757,
+    "external": 51183764396,
+    "verified_at_utc": "2026-12-22T22:15:02Z",
     "physical_device_acceptance": false
   },
   "chatgpt_v5_continuity": {
@@ -4331,9 +4332,9 @@
     "remaining": "User update Windows with four teachers, keep active, then update iPad. Confirm actual four and green 100% Safari; genuine conflicting IDs/fields remain preserved and need user-led review, no automatic overwrite. No further unrelated work."
   },
   "v5_windows_offline_bidirectional_delete_20261222": {
-    "status": "SECOND_PUBLISHED_VERIFIED_LETTER_SUPERVISOR_PENDING",
+    "status": "ALL_THREE_SCOPED_RELEASES_PUBLISHED_EXTERNALLY_VERIFIED",
     "base": "af0fd19b452004da0ca4059c273ab24f966228ce",
-    "updated_at_utc": "2026-12-22T22:27:14.387Z",
+    "updated_at_utc": "2026-12-22T22:35:18.456Z",
     "evidence": "Owner physical iPad preparation green 100%, Windows Edge 67% and error could not start new service worker; iPad has five staff entries including two similar full names; Windows to iPad propagation only, Windows conflict warning. No private roster inspected outside supplied screenshots.",
     "scope": [
       "Windows offline public-shell activation without weakening encrypted device storage or Safari success",
@@ -4444,16 +4445,17 @@
       "result": "PASS actual Chromium/WebKit/PG tested manager desktop, teacher small phone, parent iPad, raw modal, one pointer, pen priority, stable stored vector. Physical pencil acceptance pending."
     },
     "supervisor_review_followup": {
-      "status": "IN_PROGRESS",
+      "status": "PUBLISHED",
       "scope": "authorized supervisor enters display name and signs review tied to exact permitted record/version, distinct field/visible addendum, preserve canonical archived PDF and existing signature slots, role and revocation check; no blanket visibility or editing; OPTIONAL only, no blank mandatory signature field on all forms. Approved reviewed PDF copies archive pages plus review page; preserve original bytes.",
       "base": "5623ab0af105c13fbb06657ffe7b3423b016a599",
       "branch": "dot-v5-supervisor-review-signature-20261223",
       "sha": "da09bd68056958845d2d63570a587546f774e4a9",
       "run": 51183029210,
-      "result": "PASS exact role isolation, one-page Arabic review appendix and immutable original archive. Combined integration + controlled migration in progress."
+      "result": "PASS exact role isolation, one-page Arabic review appendix and immutable original archive. Combined integration + controlled migration in progress.",
+      "release": "7f9918372d2f39d0a3fcd2a9636e8d5a639071c7"
     },
     "blank_letter_table_followup": {
-      "status": "IN_PROGRESS_ISOLATED",
+      "status": "PUBLISHED",
       "scope": "User editable blank letter text/paste, bounded RTL table with chosen rows/columns and fill, optional cell signature maps to authenticated in-person or portal sequential flow when supported; preserve official identity, number & archive. No false claim of arbitrary signature routes.",
       "branch": "dot-v5-letter-table-signatures-20261223",
       "sha": "cae1e25e5a7b34ce20c6c3fce3999fb222098ca7",
@@ -4464,7 +4466,8 @@
       "integrated_runs": [
         51182442132,
         51182442193
-      ]
+      ],
+      "release": "7f9918372d2f39d0a3fcd2a9636e8d5a639071c7"
     },
     "final_letter_supervisor_integration": {
       "branch": "dot-v5-supervisor-integrated-20261223",
@@ -4480,7 +4483,23 @@
       "shared_head": "7f9918372d2f39d0a3fcd2a9636e8d5a639071c7",
       "full_run": 51186103017,
       "rootless_run": 51186103018,
-      "status": "SHARED_EXACT_GATE_IN_PROGRESS_NOT_DEPLOYED"
-    }
+      "status": "PUBLISHED_AND_EXTERNALLY_VERIFIED",
+      "rootless_result": "exact full shared rehearsal PASS, actual preserved 37 tables + added 38th, hosted readiness and owner role isolation",
+      "deployment_commit": "9a168a04be6ec03b208566e284735f512a2ec341",
+      "deployment_run": 51187219380,
+      "deployment_job": 158096774697,
+      "actual_migration_markers": [
+        "HANI_SUPERVISOR_REVIEW_MIGRATION_PRESERVED_ALL_37_TABLES",
+        "HANI_STAGE_BACKUP_RESTORE_VERIFIED",
+        "HANI_STAGE_DATABASE_RESTART_PERSISTENCE_OK",
+        "HANI_SUPERVISOR_REVIEW_HOSTED_READY",
+        "HANI_STAGE_READY 7f9918372d2f39d0a3fcd2a9636e8d5a639071c7"
+      ],
+      "external_commit": "8cfecaebe632a2ebc37935ebcf9009c711cbb230",
+      "external_run": 51187660904,
+      "external_job": 158098290657,
+      "verified_at_utc": "2026-12-22T22:34:35Z"
+    },
+    "remaining": "User real-device acceptance (Windows, iPhone, iPad, Apple Pencil and role workflows). Limits: cold offline shell only prepared work, not full archive; supervisor review for permitted central documents, local-only/raw forms not automatic; personal signature not impersonated, official approved records immutable; other linked business record cancellation remains separate. No automatic deletion/merging of actual staff identities."
   }
 }

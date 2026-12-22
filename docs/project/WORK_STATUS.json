@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Account retirement and parent portal guard published and exact public assets verified; student linked portal journey and meetings/Hodoor tests passed in actual disposable environments; staff core open.",
+  "status": "Account retirement and parent portal guard are published and exact public assets verified. Meeting/committee signed return regression and focused Hodoor UI passed actual disposable tests and merged; next exact release CI running. Staff #14 remains open.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
   "staging_deployed_sha": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
@@ -9,8 +9,8 @@
   "deployment_run": 50964292590,
   "external_acceptance_run": 50964645218,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "No active shared release lease; exact account retirement and parent session release deployed and public readback verified. Meeting #18 and focused Hodoor #19 independent candidates passed. Staff core #14 open.",
-  "next": "Integrate checked meeting regression and Hodoor focused UI as next nonoverlapping batch, run exact routine checks and release current server; staff core issue #14 remains open.",
+  "active_scope": "No active release lease; exact Hodoor release CI for current development in progress; prior account/parent deployment externally verified.",
+  "next": "Verify full 50964825800 and rehearsal 50964825828 for current development 98041e472aeddcc5d5e5ca518fce8ca6435ebced, targeted Hodoor group 50964825784, then routine existing server publication if pass. Check supervisor QR actual candidate; coordinate staff #14 without changing core scope.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -2575,7 +2575,7 @@
         "branch": "task/v5-meeting-signature-return-20261222",
         "head": "9584a92d3d0df9e46645e26a2e94b59eda5908bf",
         "base": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
-        "status": "ACTUAL_DISPOSABLE_PG_HTTP_PASS_TEST_ONLY_BRANCH",
+        "status": "ACTUAL_DISPOSABLE_PASS_TEST_REGRESSION_MERGED",
         "run": 50963680738,
         "local_syntax": "PASS",
         "scope": "New actual disposable PostgreSQL/HTTP journey: meeting t12 and committee t24, two synthetic teachers sequentially, internal notification next-slot, manager approval, wrong-role denial, exact identity PDF archive and repeat byte identity. No actual school record, no native UI or physical acceptance yet. Don't merge until ongoing release checkpoint is coordinated.",
@@ -2583,14 +2583,16 @@
         "marker": "V5_MEETING_COMMITTEE_TWO_TEACHER_RETURN_IDENTITY_ARCHIVE_PASS",
         "passed": 1,
         "failed": 0,
-        "remaining": "Real roster, native form to central record verification, school data, exact device visual acceptance; no production modifications. Test-only PR #18 should not change current release head while exact release running."
+        "remaining": "Real roster, native form to central record verification, school data, exact device visual acceptance; no production modifications. Test-only PR #18 should not change current release head while exact release running.",
+        "merged": true,
+        "integrated_sha": "f359765f767a3a6db648197ffd61f87b9a85bd50"
       },
       "hodoor_focused_20261222": {
         "pr": 19,
         "head": "7f2ad6eb87cd2c1e08031f4b45bb021b6d11225c",
         "base": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
         "branch": "task/v5-hodoor-focused-20261222",
-        "status": "ACTUAL_DISPOSABLE_PG_WEBKIT_A4_PASS_NOT_MERGED",
+        "status": "ACTUAL_DISPOSABLE_PASS_MERGED_DEVELOPMENT_EXACT_RELEASE_CI_RUNNING",
         "run": 50963946604,
         "local_syntax": "PASS",
         "scope": "Focused paper=1 route from current V5, explicit unavailable or unlinked roster message, existing teacher/date/send, hide unrelated generic panels, full records link. No actual school account, evidence or DB changes; uses existing bound teacher core and signatures, updated real disposable PostgreSQL/WebKit and A4 archive browser test.",
@@ -2598,7 +2600,78 @@
         "marker": "HANI_PAPER_ATTENDANCE_THREE_SIGNATURES_ARCHIVE_OK",
         "passed": 1,
         "failed": 0,
-        "acceptance": "Actual focused manager route, linked teacher selection, two distinct teacher time/signatures, manager final approval, isolation, A4 PDF archive and retained prior version; no real school, physical-device or live acceptance."
+        "acceptance": "Actual focused manager route, linked teacher selection, two distinct teacher time/signatures, manager final approval, isolation, A4 PDF archive and retained prior version; no real school, physical-device or live acceptance.",
+        "merged": true,
+        "integrated_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
+        "exact_runs": [
+          {
+            "id": 50964825869,
+            "name": "Hani V5 two-device central snapshot boundary",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 50964825800,
+            "name": "Hani isolated signature checks",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 50964825782,
+            "name": "Hani native V5 hosted synthetic preview",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 50964825784,
+            "name": "Hani Hodoor isolated persistence draft",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 50964825828,
+            "name": "Mrfqy rootless staging rehearsal",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 50964825798,
+            "name": "Hani isolated account recovery browser and database",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 50964825875,
+            "name": "Hani unified owner workspace and private recovery candidate",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 50964825864,
+            "name": "Hani expanded status browser check",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 50964825896,
+            "name": "Hani project owner dashboard integrated check",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 50964825777,
+            "name": "Hani device push and global transaction sequence",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "supervisor_qr_browser_verification": {
+        "branch": "verification/v5-supervisor-qr-browser-20261222",
+        "head": "826831feb6180e6f08cae398ed24bcee77156430",
+        "base": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
+        "status": "PENDING_CI",
+        "scope": "Test-only actual disposable WebKit on manager QR link and two independent synthetic supervisor sessions; role denial and close revocation, no external personal accounts or real data."
       }
     }
   }

@@ -9,8 +9,8 @@
   "deployment_run": 51039837414,
   "external_acceptance_run": null,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Dot user-approved daily student attendance, teacher lesson follow-up and guardian moderated replies candidate; do not start overlapping development, publish only after exact CI and migration rehearsal; other backlog remains paused.",
-  "next": "Verify exact candidate 620e34c21fbbfa9ec86716011fb240e5741ffca2 full 51049462392, rootless 51049461787 and student focused 51049461850; fix actual failures and deploy via controlled staging only once green. Owner tests final release.",
+  "active_scope": "Approved daily student attendance + unified native V5 manager inbox candidate af55c87 validation. Offline queue isolated follow-up only; no concurrent changes/deployments.",
+  "next": "Verify af55c8730af798ff5bc74e49618e58b42d4f3563 full 51050640163, rootless 51050640289, focused 51050640303. Previous 620e34c focused and migration rehearsal passed; full notification mock failed undefined readiness and was fixed without weakening test. Deploy exact green candidate. Then individually verify and integrate encrypted offline queue (no caching authenticated API/HTML).",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3408,13 +3408,23 @@
   },
   "v5_student_daily_followup_20261222": {
     "status": "candidate_on_shared_branch_validation_pending",
-    "sha": "620e34c21fbbfa9ec86716011fb240e5741ffca2",
+    "sha": "af55c8730af798ff5bc74e49618e58b42d4f3563",
     "base": "4ca9cf7e39d3c65f9a4d000c5ff3e27bca22375c",
-    "ci_full": 51049462392,
-    "ci_rootless": 51049461787,
-    "ci_focused": 51049461850,
+    "ci_full": 51050640163,
+    "ci_rootless": 51050640289,
+    "ci_focused": 51050640303,
     "local": "3 passed incl actual synthetic PDF exact cover and attachment bytes, PostgreSQL deferred to CI",
     "deployment": null,
-    "scope": "Daily only PDF seven periods; manager own periods; teacher lessons incl waiting; manager-directed guardian notice and return; durable missing submission alerts; student performance history; additive migration 2 tables rehearsed before deployment; no real student data committed."
+    "scope": "Daily only PDF seven periods; manager own periods; teacher lessons incl waiting; manager-directed guardian notice and return; durable missing submission alerts; student performance history; additive migration 2 tables rehearsed before deployment; no real student data committed.",
+    "previous_candidate": "620e34c21fbbfa9ec86716011fb240e5741ffca2",
+    "previous_focused": 51049461850,
+    "previous_rehearsal": 51049461787,
+    "previous_full_failure": 51049462392,
+    "fix": "notification inbox strict optional readiness checking; native V5 bell and tasks use central authenticated manager session and new workflow alerts; old separate bridge login no longer required"
+  },
+  "v5_offline_followup_20261222": {
+    "status": "isolated_work_pending_student_release",
+    "scope": "returning users safe public offline shell, encrypted account-bound local pending queue and idempotent verified replay; no authenticated HTML/API in CacheStorage; not deployed; required browser+PG acceptance, exact migration rehearsal",
+    "limitations": "Previously only in-memory manager attendance queue; no claim of full offline portals."
   }
 }

@@ -61,7 +61,7 @@
     add('طلبات وإفادات الطلاب اليوم',workflow?.items?.filter(x=>['submitted','replied'].includes(x.status)).length??'—','/hani-student-communications.html?portal=1');
     add('غياب المعلمين والانتظار','فتح','/hani-staff-ledger.html?portal=1&view=absence');add('الرسائل والمراسلات','فتح','/hani-messages.html?portal=1');
     const out=$('outgoing-items');out.replaceChildren();
-    for(const x of (records||[]).filter(x=>!x.approved&&!x.next&&!x.canApprove)){const a=el('a','معاملة بانتظار توقيع أو إجراء طرف آخر — '+x.id);a.href='/hani-sequential-ui.html?portal=1&record='+encodeURIComponent(x.id);out.append(a)}
+    for(const x of (records||[]).filter(x=>!x.cancelled&&!x.approved&&!x.next&&!x.canApprove)){const a=el('a','معاملة بانتظار توقيع أو إجراء طرف آخر — '+x.id);a.href='/hani-sequential-ui.html?portal=1&record='+encodeURIComponent(x.id);out.append(a)}
     for(const x of workflow?.items||[])if(['parent-notified','replied'].includes(x.status)){const a=el('a',(x.status==='parent-notified'?'إشعار مُرسل لولي الأمر':'رد ولي الأمر لدى المدير')+' — الحصة '+x.period);a.href='/hani-student-communications.html?portal=1&date='+encodeURIComponent(x.date);out.append(a)}
     if(!out.childElementCount)out.append(el('p',records?'لا توجد معاملات صادرة معلقة في العرض الحالي.':'تعذر التحقق من المعاملات الصادرة.'));
   }

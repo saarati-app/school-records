@@ -32,7 +32,7 @@
   if(assignmentBusy)return;assignmentBusy=true;
   try{
    const d=db.letters?.find(x=>String(x.id)===String(id));
-   if(!d||!d.assignment||d.letterIdentityVersion!==1)throw Error('التكليف المعتمد غير موجود.');
+   if(!d||!d.assignment||d.letterIdentityVersion!==1)throw Error('التكليف المعتمد غير موجود.');if(d.cancelled2026)throw Error('هذا التكليف ملغى؛ افتح تكليفًا جديدًا عند التصحيح.');
    if(!navigator.onLine)throw Error('يلزم الاتصال بمرفقي لفتح التوقيع التتابعي.');
    await window.HaniConfirmCentralLetter(d.id);
    const actor=await getJson('me');if(actor.role!=='manager'||!actor.id||d.centralLetterOwner&&d.centralLetterOwner!==actor.id)throw Error('يلزم حساب مدير المدرسة نفسه.');
@@ -59,6 +59,7 @@
     const body='تكليف معلم بالقيام بأعمال مدير المدرسة\n'+unsigned.pages[0].lines.join('\n');
     try{record=await getJson('records',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:recordId,body,slots:[{id:'manager',account:actor.id,role:'manager'},{id:'teacher',account:teacher,role:'teacher'}],source:{pdf:data,positions}})})}catch(e){record=await read();if(!record)throw e;}
    }
+   if(record.cancelled)throw Error('هذا الطلب ملغى؛ لا يمكن إرساله مجددًا.');
    if(record.id!==recordId||String(record.transactionNumber)!==String(d.transactionNumber)||record.slots?.length!==2||record.slots[0]?.id!=='manager'||record.slots[0]?.account!==actor.id||record.slots[1]?.id!=='teacher'||record.slots[1]?.role!=='teacher'||(expectedTeacher&&record.slots[1]?.account!==expectedTeacher)||!record.source||!record.body?.startsWith('تكليف معلم بالقيام بأعمال مدير المدرسة\n'))throw Error('لم يطابق المستند المركزي التكليف؛ لم يُرسل شيء.');
    const finalActor=await getJson('me');if(finalActor.id!==actor.id)throw Error('تغيرت الجلسة؛ افتح التكليف مجدداً.');
    window.HaniViewGuard?.remember();location.assign('/hani-sequential-ui.html?portal=1&v5=1&record='+encodeURIComponent(recordId));
@@ -76,6 +77,20 @@
  }
  // The raw V5 boot loader evaluates the original runtime after this hosted script.
  // Install only after draw exists, and observe the entry point for subsequent redraws.
- function installAssignmentMount(){if(typeof draw!=='function')return false;const previousDraw=draw;draw=function(){previousDraw();mountAssignmentSigning()};mountAssignmentSigning();return true;}
+ function showNativeCancellation(){
+  if(typeof route==='undefined'||typeof db==='undefined')return;
+  const app=document.getElementById('app');if(!app)return;
+  for(const node of app.querySelectorAll('[data-kind][data-id]')){
+   const row=db[node.dataset.kind]?.find?.(x=>String(x.id)===node.dataset.id);
+   if(row?.cancelled2026&&!node.dataset.cancelledNative){node.dataset.cancelledNative='1';const label=document.createElement('small');label.textContent='ملغى — الرقم محفوظ';node.append(label);}
+  }
+  if(route!=='preview'||!draft)return;
+  const cancelled=['letters','meetings','duties'].flatMap(k=>db[k]||[]).find(x=>x.cancelled2026&&(String(draft.id??'')===String(x.id)||String(draft.path||'').endsWith('/'+x.id+'.pdf')));
+  if(!cancelled)return;
+  for(const button of app.querySelectorAll('button'))if(button.matches('[data-act="downloadPDF"],[data-sign4951],#v5-assignment-central-sign')||['تعديل الاجتماع والموعد القادم','حذف الاجتماع'].includes(button.textContent.trim()))button.hidden=true;
+  const banner=document.createElement('p');banner.style.cssText='background:#fbe8e8;color:#8d3030;padding:12px;border-radius:8px';banner.textContent='مستند ملغى — '+String(cancelled.cancelled2026.reason||'')+' (الرقم والتاريخ محفوظان)';
+  if(!app.querySelector('[data-native-cancel-banner]')){banner.dataset.nativeCancelBanner='1';app.prepend(banner);}
+ }
+ function installAssignmentMount(){if(typeof draw!=='function')return false;const previousDraw=draw;draw=function(){previousDraw();mountAssignmentSigning();showNativeCancellation()};mountAssignmentSigning();showNativeCancellation();return true;}
  if(!installAssignmentMount()){let checks=0;const timer=setInterval(()=>{if(installAssignmentMount()||++checks>300)clearInterval(timer)},100);}
 })();

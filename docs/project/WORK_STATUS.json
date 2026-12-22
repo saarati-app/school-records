@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Exact 52b398452811686857528dea6ef83b2d64bac047 rehearsal passed incl hosted owner HTTPS and rollback; 8 other impacted groups pass. Full retry pending after transient runner PostgreSQL shutdown; prior failing TLS step now passed. Dot #30 prior failure recorded as risk; live still 98041e472aeddcc5d5e5ca518fce8ca6435ebced.",
+  "status": "Exact 52b398... ordinary rehearsal passes all hosted HTTPS checks and 8 impacted groups pass. Full first retry reached browser suite 53/54, unchanged V5 favorite-tile timeout; failed job retry requested. Live remains prior release.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
   "staging_deployed_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
@@ -10,7 +10,7 @@
   "external_acceptance_run": 50966463219,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "No active shared release lease; latest existing-host release exact public readback verified. Preserve scope split; staff core issue #14 pending Dot.",
-  "next": "Wait exact full 50987904787 retry; if pass verify development and infra heads then ordinary staging-release update and public exact asset/TLS/401 readback. No new gate; prior Dot #30 recorded evidence but exact rehearsal passed.",
+  "next": "Await exact full 50987904787 second retry; do not weaken favorite test assertions. If pass confirm current dev/infra heads and run ordinary update then external exact asset/TLS/denial. If repeated timeout, diagnose test budget and existing favorite screen separately.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3110,7 +3110,8 @@
         "first_job": 157411203267,
         "first_result": "failed transient runner PostgreSQL shutting down in managed TLS check; no UI test reached",
         "retry_job": 157412486342,
-        "retry_result": "in_progress; real managed TLS step passed"
+        "retry_result": "failed: 53/54 isolated browser tests passed, unchanged responsive favorite tile test interface.spec.js:197 hit global 30s timeout; all TLS, database, Compose and backup steps passed",
+        "second_retry": "requested failed jobs only (same run, exact SHA)"
       },
       "hodoor": {
         "run": 50987905036,

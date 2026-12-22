@@ -4,6 +4,22 @@
  const ord=['','الأولى','الثانية','الثالثة','الرابعة','الخامسة','السادسة','السابعة'];
  const clock=n=>Number.isInteger(n)?String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'):'—';
  const bound=n=>Math.max(0.65,Math.min(3,n));
+ const labelSlot=s=>s.kind==='assembly'?'طابور':s.kind==='break'?'فسحة':'الحصة '+ord[s.period];
+ const palette=[['لغتي','#b9dcf6'],['رياضيات','#c8e9c1'],['علوم','#ffedab']];
+ const color=p=>/^#[0-9a-f]{6}$/i.test(p.color||'')?p.color:(palette.find(([v])=>p.subject?.includes(v))?.[1]||'#fff');
+ function decodeTimetableFile(text){
+  let data=text.trim();
+  if(data.startsWith('{'))return JSON.parse(data);
+  if(!/^<!doctype html|^<html/i.test(data))throw Error('اختر ملف الجدول التفاعلي HTML أو JSON');
+  const match=/\bconst\s+D\s*=\s*(\{)/.exec(data);
+  if(!match)throw Error('لم يعثر على بيانات الجدول داخل الملف التفاعلي');
+  const start=match.index+match[0].length-1;
+  let quoted=false,escaped=false,depth=0;
+  for(let i=start;i<data.length;i++){const c=data[i];if(quoted){if(escaped)escaped=false;else if(c==='\\')escaped=true;else if(c==='"')quoted=false;continue;}
+   if(c==='"'){quoted=true;continue;}if(c==='{')depth++;if(c==='}'&&!--depth)return JSON.parse(data.slice(start,i+1));}
+  throw Error('بيانات الجدول في الملف غير مكتملة');
+ }
+ function unifiedRows(cards,slots){return cards.map(card=>({title:card.title,days:card.rows.map(row=>slots.map(slot=>slot.kind==='lesson'?row.lessons.filter(p=>p.period===slot.period):[]))}));}
  function buildCards(data,mode,teacherId){
   const classes=data.classes||[], roster=data.teachers||[], lookup=new Map(roster.map(t=>[t.id,t.label]));
   const ids=mode==='teacher'?roster.filter(t=>!teacherId||t.id===teacherId):classes;
@@ -21,23 +37,58 @@
    return {title:mode==='teacher'?'جدول المعلم: '+item.label:'جدول الفصل: '+item.label,rows};
   });
  }
+
+ function pdfFromCanvases(canvases){
+  const enc=new TextEncoder(),chunks=[],offsets=[0];let size=0;
+  function add(v){const b=typeof v==='string'?enc.encode(v):v;chunks.push(b);size+=b.length}
+  function obj(i,...values){offsets[i]=size;add(i+' 0 obj\n');values.forEach(add);add('\nendobj\n')}
+  add('%PDF-1.4\n');obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,'<< /Type /Pages /Count '+canvases.length+' /Kids ['+canvases.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] >>');
+  canvases.forEach((cv,i)=>{const base=3+i*3,bytes=Uint8Array.from(atob(cv.toDataURL('image/jpeg',.95).split(',')[1]),v=>v.charCodeAt(0)),stream='q 841.89 0 0 595.276 0 0 cm /Im0 Do Q\n';
+   obj(base,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 841.89 595.276] /Resources << /XObject << /Im0 '+(base+1)+' 0 R >> >> /Contents '+(base+2)+' 0 R >>');
+   obj(base+1,'<< /Type /XObject /Subtype /Image /Width '+cv.width+' /Height '+cv.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+bytes.length+' >>\nstream\n',bytes,'\nendstream');
+   obj(base+2,'<< /Length '+enc.encode(stream).length+' >>\nstream\n'+stream+'endstream');
+  });
+  const start=size;add('xref\n0 '+offsets.length+'\n0000000000 65535 f \n');offsets.slice(1).forEach(v=>add(String(v).padStart(10,'0')+' 00000 n \n'));add('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF');return new Blob(chunks,{type:'application/pdf'});
+ }
+ function renderPdfPages(sheet){
+  const pages=[...sheet.querySelectorAll('.tv-page')];
+  if(!pages.length||pages.length>72)throw Error('اختر عدد نسخ أقل أو اعرض الجدول أولاً');
+  return pages.map(page=>{
+   const cv=document.createElement('canvas');cv.width=3508;cv.height=2480;const ctx=cv.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,cv.width,cv.height);ctx.textAlign='center';ctx.textBaseline='middle';ctx.direction='rtl';
+   const cards=[...page.querySelectorAll('.tv-card')],four=sheet.classList.contains('four'),cols=four?2:1,rows=four?2:1,margin=48,gap=30,W=(cv.width-2*margin-(cols-1)*gap)/cols,H=(cv.height-2*margin-(rows-1)*gap)/rows;
+   function text(t,x,y,w,h,max){const lines=t.split(/\n+/).map(v=>v.trim()).filter(Boolean);if(!lines.length)return;let font=Math.min(max,h/(lines.length+1));ctx.fillStyle='#16342f';ctx.font='bold '+font+'px Arial';const widest=Math.max(...lines.map(v=>ctx.measureText(v).width),1);font=Math.max(8,font*Math.min(1,(w-4)/widest));ctx.font='bold '+font+'px Arial';lines.forEach((v,i)=>ctx.fillText(v,x+w/2,y+h/2+(i-(lines.length-1)/2)*font*1.15,w-3));}
+   cards.forEach((card,k)=>{
+    const x=margin+(cols-1-k%cols)*(W+gap),y=margin+Math.floor(k/cols)*(H+gap),table=card.querySelector('table'),all=[...table.rows],n=Math.max(...all.map(r=>[...r.cells].reduce((v,c)=>v+c.colSpan,0))),unified=card.classList.contains('tv-unified'),labelW=W*(unified?.07:.12),cw=(W-labelW)/(n-1),titleH=H*.1,rowH=(H-titleH)/all.length,occupied=Array.from({length:all.length},()=>Array(n).fill(false));
+    text(card.querySelector('h3').innerText,x,y,W,titleH,60);
+    const left=i=>i===0?x+W-labelW:x+W-labelW-i*cw;
+    all.forEach((row,i)=>{let j=0;for(const cell of row.cells){while(occupied[i][j])j++;const span=cell.colSpan,rs=cell.rowSpan,w=j===0?labelW+(span-1)*cw:span*cw,xx=left(j)-(span-1)*cw,yy=y+titleH+i*rowH,h=rowH*rs;for(let r=i;r<Math.min(i+rs,all.length);r++)for(let c=j;c<Math.min(j+span,n);c++)occupied[r][c]=true;j+=span;
+     const colored=cell.querySelector('.tv-lesson'),bg=getComputedStyle(cell).backgroundColor,fg=colored&&getComputedStyle(colored).backgroundColor;ctx.fillStyle=bg==='rgba(0, 0, 0, 0)'?(fg&&fg!=='rgba(0, 0, 0, 0)'?fg:'#fff'):bg;ctx.fillRect(xx,yy,w,h);ctx.strokeStyle='#34544b';ctx.lineWidth=2;ctx.strokeRect(xx,yy,w,h);text(cell.innerText,xx,yy,w,h,unified?30:44);
+    }});
+   });return cv;
+  });
+ }
  function mount(host){
   const $=id=>host.querySelector('#'+id);
   const el=(tag,str)=>{const n=document.createElement(tag);if(str!==undefined)n.textContent=str;return n;};
   const frame=$('tvFrame'),sheet=$('tvSheet'),scaleLabel=$('tvScale'),print=$('tvPrint'),select=$('tvTeacher'),copy=$('tvCopies'),layout=$('tvLayout');
-  let data=null,scale=1,touches=new Map(),pinch=null,touchStart=null;
-  function apply(value){scale=bound(value);sheet.style.zoom=String(scale);scaleLabel.textContent=Math.round(scale*100)+'٪';}
-  function clear(){data=null;touches.clear();pinch=null;touchStart=null;sheet.replaceChildren();select.replaceChildren();$('tvInfo').textContent='';host.hidden=true;apply(1);}
+  let data=null,scale=1,touches=new Map(),pinch=null,touchStart=null,pdfUrl=null;const classSelect=$('tvClass');
+  function revokePdf(){if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=null;$('tvPdfOpen').hidden=true;$('tvPdfDownload').hidden=true;}
+  function apply(value){scale=sheet.classList.contains('unified')?Math.max(.15,Math.min(3,value)):bound(value);sheet.style.zoom=String(scale);scaleLabel.textContent=Math.round(scale*100)+'٪';}
+  function clear(){revokePdf();data=null;touches.clear();pinch=null;touchStart=null;sheet.replaceChildren();select.replaceChildren();classSelect.replaceChildren();$('tvInfo').textContent='';host.hidden=true;apply(1);}
   function set(next){
-   data=next;host.hidden=false;select.replaceChildren();
+   data=next;host.hidden=false;select.replaceChildren();classSelect.replaceChildren();const allClasses=el('option','جميع الفصول');allClasses.value='';classSelect.append(allClasses);for(const c of next.classes){const o=el('option',c.label);o.value=c.label;classSelect.append(o);}
    const all=el('option','جميع المعلمين');all.value='';select.append(all);
    for(const t of next.teachers){const o=el('option',t.label);o.value=t.id;select.append(o);}
    $('tvInfo').textContent=next.label;apply(1);render();
   }
   function render(){
-   if(!data)return;
-   const teacherMode=$('tvMode').value==='teacher';select.hidden=!teacherMode;
-   const cards=buildCards(data,teacherMode?'teacher':'class',select.value);
+   if(!data)return;revokePdf();
+   const mode=$('tvMode').value,teacherMode=mode==='teacher'||mode==='unified-teacher',unified=mode.startsWith('unified-');select.hidden=!teacherMode||unified;classSelect.hidden=teacherMode||unified;
+   let cards=buildCards(data,teacherMode?'teacher':'class',unified?'':select.value);
+   if(!teacherMode&&!unified&&classSelect.value)cards=cards.filter(c=>c.title==='جدول الفصل: '+classSelect.value);
+   sheet.classList.toggle('unified',unified);layout.disabled=unified;copy.disabled=unified;
+   if(unified){renderUnified(cards,teacherMode);return;}
+   if(scale<.65)apply(1);
    sheet.replaceChildren();
    const copies=Math.max(1,Math.min(12,Number(copy.value)||1));
    sheet.classList.toggle('four',layout.value==='4');
@@ -47,12 +98,23 @@
     const article=el('article');article.className='tv-card';article.append(el('h3',card.title));
     const table=el('table'),head=el('thead'),tr=el('tr');tr.append(el('th','اليوم'));
     const slots=data.slots?.length?data.slots:Array.from({length:7},(_,i)=>({kind:'lesson',period:i+1}));
-    for(const slot of slots){const th=el('th',slot.kind==='break'?'فسحة':'الحصة '+ord[slot.period]);if(Number.isInteger(slot.start)&&Number.isInteger(slot.end)){const times=el('span');times.className='tv-time';times.append(el('span',clock(slot.start)),el('span',clock(slot.end)));th.append(times)}tr.append(th);}
+    for(const slot of slots){const th=el('th',labelSlot(slot));if(Number.isInteger(slot.start)&&Number.isInteger(slot.end)){const times=el('span');times.className='tv-time';times.append(el('span',clock(slot.start)),el('span',clock(slot.end)));th.append(times)}tr.append(th);}
     head.append(tr);table.append(head);const tb=el('tbody');
-    for(const row of card.rows){const line=el('tr');line.append(el('th',row.day));for(const slot of slots){const td=el('td');if(slot.kind==='break'){td.className='tv-break';td.textContent='فسحة';}else{const found=row.lessons.filter(p=>p.period===slot.period);for(const p of found){const item=el('div');item.className='tv-lesson';item.append(el('strong',p.subject),el('span',teacherMode?p.classLabel:p.teacherLabel));if(!Number.isInteger(slot.start)||slot.start!==p.start||slot.end!==p.end){const times=el('span');times.className='tv-time';times.append(el('span',clock(p.start)),el('span',clock(p.end)));item.append(times);}td.append(item);}if(!found.length)td.textContent='—';}line.append(td);}tb.append(line);}
+    for(const row of card.rows){const line=el('tr');line.append(el('th',row.day));for(const slot of slots){const td=el('td');if(slot.kind!=='lesson'){td.className='tv-break';td.textContent=labelSlot(slot);}else{const found=row.lessons.filter(p=>p.period===slot.period);for(const p of found){const item=el('div');item.className='tv-lesson';item.style.backgroundColor=color(p);item.append(el('strong',p.subject),el('span',teacherMode?p.classLabel:p.teacherLabel));if(!Number.isInteger(slot.start)||slot.start!==p.start||slot.end!==p.end){const times=el('span');times.className='tv-time';times.append(el('span',clock(p.start)),el('span',clock(p.end)));item.append(times);}td.append(item);}if(!found.length)td.textContent='—';}line.append(td);}tb.append(line);}
     table.append(tb);article.append(table);page.append(article);
    }
    print.disabled=!cards.length;
+  }
+  const allSlots=()=>data.slots?.length?data.slots:Array.from({length:7},(_,i)=>({kind:'lesson',period:i+1}));
+  function renderUnified(cards,teacherMode){
+   sheet.replaceChildren();sheet.classList.remove('four');
+   const slots=allSlots(),page=el('div'),article=el('article'),table=el('table'),head=el('thead'),top=el('tr'),bottom=el('tr');page.className='tv-page';article.className='tv-card tv-unified';article.append(el('h3',teacherMode?'الجدول الأسبوعي الموحد للمعلمين':'الجدول الأسبوعي الموحد للفصول'));
+   const first=el('th',teacherMode?'المعلم':'الفصل');first.rowSpan=2;first.className='tv-unified-label';top.append(first);
+   for(const day of days){const h=el('th',day);h.colSpan=slots.length;h.className='tv-day-group';top.append(h);for(const slot of slots){const th=el('th',labelSlot(slot));if(Number.isInteger(slot.start)&&Number.isInteger(slot.end)){const t=el('span');t.className='tv-time';t.append(el('span',clock(slot.start)),el('span',clock(slot.end)));th.append(t)}bottom.append(th)}}
+   head.append(top,bottom);table.append(head);const body=el('tbody');
+   for(const row of unifiedRows(cards,slots)){const line=el('tr');line.append(el('th',row.title.replace(/^جدول (الفصل|المعلم): /,'')));for(const cells of row.days)cells.forEach((found,i)=>{const td=el('td');if(slots[i].kind!=='lesson'){td.className='tv-break';td.textContent=labelSlot(slots[i]);}else if(found.length){td.style.backgroundColor=found.length>1?'#f8d8d3':color(found[0]);for(const p of found){const n=el('div');n.className='tv-lesson';n.append(el('strong',p.short||p.subject));if(teacherMode)n.append(el('span',p.classLabel));if(!Number.isInteger(slots[i].start)||slots[i].start!==p.start||slots[i].end!==p.end)n.append(el('span',clock(p.start)+' – '+clock(p.end)));td.append(n)}if(found.length>1)td.append(el('strong','تعارض'));}else td.textContent='—';line.append(td)});body.append(line)}
+   table.append(body);article.append(table);page.append(article);sheet.append(page);print.disabled=!cards.length;
+   apply(Math.min(1,Math.max(.15,frame.clientWidth/Math.max(sheet.scrollWidth,1700))));
   }
   function distance(){const [a,b]=[...touches.values()];return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0;}
   frame.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;touches.set(e.pointerId,{x:e.clientX,y:e.clientY});if(touches.size===2){pinch={distance:distance(),scale};try{for(const id of touches.keys())frame.setPointerCapture(id)}catch{} }});
@@ -64,13 +126,15 @@
   frame.addEventListener('touchstart',e=>{if(e.touches.length===2){e.preventDefault();touchStart={distance:touchDistance(e.touches),scale};}}, {passive:false});
   frame.addEventListener('touchmove',e=>{if(e.touches.length===2&&touchStart&&touchStart.distance>0){e.preventDefault();apply(touchStart.scale*touchDistance(e.touches)/touchStart.distance);}}, {passive:false});
   ['touchend','touchcancel'].forEach(name=>frame.addEventListener(name,e=>{if(e.touches.length<2)touchStart=null;}));
-  for(const id of ['tvMode','tvTeacher','tvCopies','tvLayout'])$(id).addEventListener('change',render);
+  for(const id of ['tvMode','tvTeacher','tvClass','tvCopies','tvLayout'])$(id).addEventListener('change',render);
   $('tvPlus').onclick=()=>apply(scale+.15);$('tvMinus').onclick=()=>apply(scale-.15);$('tvReset').onclick=()=>apply(1);
   print.onclick=()=>{if(data&&sheet.children.length)window.print();};
+  $('tvPdf').onclick=()=>{if(!data||!sheet.querySelector('tbody tr'))return;try{revokePdf();const blob=pdfFromCanvases(renderPdfPages(sheet));pdfUrl=URL.createObjectURL(blob);const open=$('tvPdfOpen'),download=$('tvPdfDownload');open.href=download.href=pdfUrl;open.hidden=download.hidden=false;download.click();}catch(e){$('tvInfo').textContent=e.message;}};
+  window.addEventListener('pagehide',revokePdf);
   return {set,clear};
  }
- if(typeof module!=='undefined'&&module.exports)module.exports={buildCards,clock,bound};
- else root.HaniTimetableView={mount};
+ if(typeof module!=='undefined'&&module.exports)module.exports={buildCards,clock,bound,decodeTimetableFile,unifiedRows};
+ else root.HaniTimetableView={mount,decodeTimetableFile};
 })(typeof window!=='undefined'?window:globalThis);
 'use strict';
 // Private draft format. Never persist source data or infer a teacher from a subject.
@@ -86,7 +150,7 @@ function parsePrivateTimetable(input){
   if(p.period!==null)fail('الطابور والفسحة ليسا حصة');return null;
  });
  if(!period)fail('لا توجد حصص');
- const result=new Map(),seen=new Set();let count=0;
+ const result=new Map(),seen=new Set(),appearance=new Map();let count=0;
  for(const g of input.grades){
   if(!g||!Number.isInteger(g.grade)||g.grade<1||g.grade>6||seen.has(g.grade)||!Array.isArray(g.lessons)||g.lessons.length!==5)fail('صف دراسي غير صحيح أو مكرر');
   seen.add(g.grade);g.lessons.forEach((day,i)=>{
@@ -98,13 +162,13 @@ function parsePrivateTimetable(input){
     if(typeof code!=='string'||!Object.hasOwn(input.subjects,code))fail('مادة غير معروفة');
     const name=input.subjects[code]?.name;
     if(typeof name!=='string'||!name.trim()||name.length>160||/[\p{Cc}\p{Cf}]/u.test(name))fail('اسم المادة غير صحيح');
-    periods.push({...slot,subject:name.trim(),teacher:null});count++;
+    const meta=input.subjects[code],short=typeof meta.short==='string'&&meta.short.length<=24&&!/[\p{Cc}\p{Cf}]/u.test(meta.short)?meta.short:name.trim();const color=typeof meta.color==='string'&&/^#[0-9a-f]{6}$/i.test(meta.color)?meta.color:null;periods.push({...slot,subject:name.trim(),teacher:null});if(!appearance.has(name.trim()))appearance.set(name.trim(),{short,color});count++;
    });
    if(!periods.length)fail('يوم بلا حصص؛ راجع مصدر الجدول');
    result.set(g.grade+':'+i,periods);
   });
  }
- return {grades:[...seen].sort((a,b)=>a-b),count,days:result,slots:input.periods.filter(p=>p.kind!=='assembly').map(p=>({kind:p.kind,period:p.period,start:minute(p.start),end:minute(p.end)}))};
+ return {grades:[...seen].sort((a,b)=>a-b),count,days:result,appearance,slots:input.periods.map(p=>({kind:p.kind,period:p.period,start:minute(p.start),end:minute(p.end)}))};
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={...module.exports,parsePrivateTimetable};}else(()=>{
  const $=id=>document.getElementById(id);
@@ -141,7 +205,7 @@ if(typeof module!=='undefined'&&module.exports){module.exports={...module.export
  function time(n){return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
  function minute(x){const [h,m]=x.split(':').map(Number);return h*60+m}
  function add(p={}){
-  const n=$('rows').children.length;if(n>=8)return;
+  const n=$('rows').children.length;if(n>=7)return;
   const tr=node('tr');tr.append(node('td',String(n+1)));
   for(const [k,type,value] of [['start','time',time(p.start??420+n*45)],['end','time',time(p.end??465+n*45)],['subject','text',p.subject||'']]){
    const td=node('td'),input=node('input');input.type=type;input.dataset.field=k;input.value=value;td.append(input);tr.append(td);
@@ -217,12 +281,12 @@ if(typeof module!=='undefined'&&module.exports){module.exports={...module.export
   notice('تم عرض مسودة اليوم؛ لم يرسل أي جدول إلى الخادم','info');
  }
  async function importDraft(){
-  const file=$('draftFile').files?.[0],e=epoch;if(!file||file.size>200000)throw Error('اختر ملف JSON للجدول (حتى 200 كيلوبايت)');
-  await check(e);const data=parsePrivateTimetable(JSON.parse(await file.text()));await check(e);
+  const file=$('draftFile').files?.[0],e=epoch;if(!file||file.size>200000)throw Error('اختر ملف HTML أو JSON للجدول (حتى 200 كيلوبايت)');
+  await check(e);const data=parsePrivateTimetable(window.HaniTimetableView.decodeTimetableFile(await file.text()));await check(e);
   imported=data;importOwner=manager;importAssignments.clear();$('draftInfo').textContent=data.grades.length+' صفوف · '+data.count+' حصة — محفوظة في مسودة الجلسة فقط';
   if(!data.grades.includes(Number($('grade').value)))$('grade').value=String(data.grades[0]);
   const matches=classes.filter(c=>c.grade===Number($('grade').value));if(matches.length===1)$('section').value=matches[0].section;
-  classSuggestions();showDraft();
+  classSuggestions();showDraft();$('tvMode').value='unified-class';await previewDraftWeek();
  }
  function assignSubject(){
   if(!loadedDraft||!imported||importOwner!==manager)throw Error('اعرض المسودة أولاً');
@@ -239,9 +303,13 @@ if(typeof module!=='undefined'&&module.exports){module.exports={...module.export
   const groups=imported.grades.map(grade=>{
    const matches=classes.filter(c=>c.grade===grade);
    const section=grade===q.grade?q.section:(matches.length===1?matches[0].section:null);
-   return {label:'الصف '+grade+(section?' / '+section:''),days:Array.from({length:5},(_,weekday)=>(imported.days.get(grade+':'+weekday)||[]).map(p=>({...p,teacher:section?importAssignments.get(assignmentKey({...q,grade,section,weekday},p.period))||null:null})))};
+   return {label:'الصف '+grade+(section?' / '+section:''),days:Array.from({length:5},(_,weekday)=>(imported.days.get(grade+':'+weekday)||[]).map(p=>({...p,...imported.appearance.get(p.subject),teacher:section?importAssignments.get(assignmentKey({...q,grade,section,weekday},p.period))||null:null})))};
   });
   weekly.set({label:'مسودة خاصة — غير معتمدة؛ المعلمون غير المسندين لا يظهرون في جدول المعلم.',classes:groups,teachers:weekRoster(),slots:imported.slots});
+ }
+ function approvedSlots(groups){
+  const by=new Map();for(const c of groups)for(const day of c.days)for(const p of day){const a=by.get(p.period)||[];a.push(p);by.set(p.period,a);}
+  const slots=[];let last=null;for(const [period,entries] of [...by].sort((a,b)=>a[0]-b[0])){const a=entries[0],uniform=entries.every(p=>p.start===a.start&&p.end===a.end);if(last&&uniform&&last.end<a.start)slots.push({kind:'break',period:null,start:last.end,end:a.start});slots.push({kind:'lesson',period,...(uniform?{start:a.start,end:a.end}:{})});last=uniform?a:null;}return slots;
  }
  async function previewApprovedWeek(){
   const e=epoch,q=scope();if(!q.effective)throw Error('حدد تاريخ السريان');await check(e);
@@ -254,7 +322,7 @@ if(typeof module!=='undefined'&&module.exports){module.exports={...module.export
    }
    if(days.some(d=>d.length))groups.push({label:'الصف '+c.grade+' / '+c.section,days});
   }
-  await check(e);weekly.set({label:groups.length?'الجداول المعتمدة بتاريخ '+q.effective:'لا توجد جداول معتمدة بتاريخ '+q.effective,classes:groups,teachers:weekRoster()});
+  await check(e);weekly.set({label:groups.length?'الجداول المعتمدة بتاريخ '+q.effective:'لا توجد جداول معتمدة بتاريخ '+q.effective,classes:groups,teachers:weekRoster(),slots:approvedSlots(groups)});
  }
  async function act(fn){
   if(busy||navigator.onLine===false)return;

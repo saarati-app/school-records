@@ -9,8 +9,8 @@
   "deployment_run": 51078788390,
   "external_acceptance_run": 51079635396,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "80b94f1 live public verified. Shared HEAD ba0156a includes e25d056 runtime unchanged. Combined supervisor and offline exact focused green; old HTTP test expected previous explicit-only mode and corrected with negative scope assertions. Rootless/ full exact pending. Hold deployment until maintenance verified.",
-  "next": "ba0156a5b3a2c4c21504c70329e6f74a5f9c4030 exact full/rootless; e25d056 focused 51080402443 offline & 51080402452 scope passed; full old test 404->200 expected changed only official school visibility, added generic and foreign denial. Rootless trigger now includes HTTP/maintenance tests. No public update until actual maintenance ready.",
+  "active_scope": "80b94f1 live public verified. New shared candidate 7d246b8 includes tested maintenance/queue/supervisor + raw-central snapshot reconciliation and global navigation/timetable revisions from user's actual iPad feedback. No deployment yet; protect Windows local data.",
+  "next": "Check exact 7d246b8 full/rootless/PG staff and attendance, raw V5 Windows/iPad sync real Chromium+WebKit, timetable browser/PG, offline and supervisor focused where run. Rootless ba0156a succeeded actual maintenance+replay; full old supervisor browser expected one, and message reply click race fixed; no runtime regression. Deploy exact only when all relevant gates pass. Verify public HTTPS after deployment. User asked preserve Windows data; do not clear or reset.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3653,5 +3653,17 @@
       "status": "SUCCESS; runtime unchanged by test/workflow-only corrections"
     },
     "full_retest_reason": "e25d056 full 51080402531 old 404 expectation for official catalog supervisor record conflicts with explicitly approved default. Revised test to require official 200, generic unclassified 404, cross-school 404; existing revoke and non-edit tests retained. ba0156a rootless path includes HTTP and maintenance tests."
+  },
+  "v5_raw_sync_ux_20261222": {
+    "request": "17:26 Riyadh user iPad photos: unified classes first and fill vertical space; remove all subject legends, manager/synthetic accounts from teacher tables; fixed bottom three (home right, favourites center, settings left), single floating back arrow left, no duplicate return or project dashboard; daily notification badge alongside daily cards, remove obsolete bridge login; Windows staff/subjects not visible iPad and legacy badge disconnected.",
+    "finding": "Raw /api/signing/v5-original assets loaded exact original local storage and old disabled legacy bridge, only modules e.g. timetable read from central. Prior two-device checks covered hosted bridge/canonical absence, not raw staff automatic persistence. Existing owner-auth profile omitted school needed by offline queue. Told user keep Windows browser data intact and not reset.",
+    "candidate": "7d246b8d1235356764b1ca3800d7122f9f550522",
+    "tree": "c5a784bdfe24f5967da2a034252c3e63aeb56110",
+    "base": "ba0156a5b3a2c4c21504c70329e6f74a5f9c4030",
+    "scope": "Same-owner/role/school direct raw sync CAS revision and saved baseline, conservative first-time identity/additive merge & three-way merge, per-device backup on confirmed pull, no destructive conflict replacement, accurate local-vs-server status, owner guard, immediate sync on local commit and polling. Central timetable fields preserved. Actual Chromium Windows/WebKit tablet fixture via new workflow. Nav/vertical timetable/teacher filtering/manager refresh and old login strip cleanup. School added to own /me for queue binding. Message read poll race and supervisor browser assertions corrected.",
+    "local": "13/13 model/maintenance/archive/offline static; nav VM 7/7; regression isolated real PG HTTP and VM race passed; local browser binary unavailable, real CI pending. Raw HTML unchanged.",
+    "patch": "dot-ux-prepared/combined-raw-sync-ux.patch",
+    "sha256": "30b182ace66cb9f0c680f96586cc25e9cce6c39ba399e78f6c172c0969b92b0b",
+    "status": "PUSHED SHARED, NOT DEPLOYED; user actual acceptance not confirmed"
   }
 }

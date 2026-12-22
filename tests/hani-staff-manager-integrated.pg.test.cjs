@@ -95,6 +95,14 @@ test('manager daily page publishes two signed absence requests to actual teacher
   await manager.locator('#load').click();
   await manager.waitForFunction(id=>[...document.querySelectorAll('#rows a')].some(a=>a.href.includes(encodeURIComponent(id))),r1);
   assert.ok((await manager.locator('#rows').textContent()).includes('معتمدة'));
-  console.log('V5_STAFF_MANAGER_UI_TEACHER_INBOX_WAITING_CUMULATIVE_PDF_PASS');
+  await manager.locator('#dayLedgerLink').click();
+  await manager.waitForFunction(()=>document.querySelector('#dayLedgerTitle')?.hidden===false);
+  assert.equal(await manager.locator('#rows a').count(),2);
+  assert.equal(await manager.locator('#rows a').evaluateAll((links,ids)=>links.every(a=>ids.some(id=>a.href.includes(encodeURIComponent(id)))),[r1,r2]),true);
+  assert.equal(await manager.locator('#rows article').last().locator('p').count(),2,'same canonical waiting slots displayed once');
+  assert.equal(await manager.locator('#teacherLabel').isVisible(),false);
+  assert.equal(await manager.locator('#toLabel').isVisible(),false);
+  assert.ok((await manager.locator('#dayLedgerTitle').textContent()).includes('هـ'));
+  console.log('V5_STAFF_DAY_CANONICAL_RECORDS_WAITING_NO_DUPLICATE_PASS');
  }finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));await pool.end();}
 });

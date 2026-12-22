@@ -9,8 +9,8 @@
   "deployment_run": 51016323351,
   "external_acceptance_run": null,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Owner-requested next scope only: exact approved private timetable display and actual account mapping; staff absence, waiting, cumulative ledger using new Ministry identity. No duplicate development by ChatGPT; Dot preparing private timetable and staff identity isolated. No background automation.",
-  "next": "Deploy only these specifically requested changes after required check gates. Keep actual uploaded PDF/HTML data private (not in GitHub); no unverified teacher assignments. User performs actual acceptance after deploy.",
+  "active_scope": "Only owner-requested timetable source and three staff identity records active; current release candidate 013b224c3b15721ab07dd3576315d221b84ac921. No unrelated changes or competing release. Sequential signing already deployed.",
+  "next": "Finish mandatory CI and actual deployment of the exact combined head; preserve genuine template assets and school data outside GitHub. Owner private import of original timetable HTML + PDF required; no teacher names/assignments in source. Owner tests actual device.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3346,5 +3346,21 @@
     "infra_commit": "327e6955637b31b1649c004489b8066a75e3a97c",
     "host_ready_sha": "c2d42657e2ea0689dcc037aa91af9344562c81e6",
     "user_acceptance": false
+  },
+  "v5_timetable_identity_batch_20261222": {
+    "status": "COMBINED_SHARED_HEAD_REQUIRED_CI_PENDING",
+    "sha": "013b224c3b15721ab07dd3576315d221b84ac921",
+    "base": "c2d42657e2ea0689dcc037aa91af9344562c81e6",
+    "timetable_candidate": "b6a791759735364af5840302d58d299f32a24015",
+    "prior_timetable_evidence": {
+      "full": 51017450655,
+      "result": "53/55; two old teacher-navigation count expectations updated to include only newly authorized timetable link",
+      "rehearsal": 51017451201,
+      "result_rehearsal": "success",
+      "private_reference_pg": "V5_PRIVATE_TIMETABLE_REFERENCE_ROLE_AND_PERSISTENCE_PASS"
+    },
+    "scope": "Raw timetable original four-view design using private authenticated import; centrally stored PDF/data, verified account assignment plus atomic approved week and teacher scoped view/workloads. Absence uses approved identity-07 with bound names when verified, signed reason+attachments, waiting exact identity-01 canonical assigned teacher and manager signatures, cumulative print exact approved identity-04 first page plus live Ministry-header body, no old pages. Local syntax/policy pass, PG/WebKit and actual host still pending.",
+    "source_privacy": "Do not commit school timetable D or PDF. Owner's supplied HTML has 4 grades, 128 class lessons and no teacher names/assignments. Cloud browser certificate mismatch; require owner private import, not public GitHub.",
+    "user_acceptance": "pending"
   }
 }

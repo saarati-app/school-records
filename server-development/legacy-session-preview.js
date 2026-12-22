@@ -176,7 +176,9 @@
     const card=document.createElement('section');card.style.cssText='border-bottom:1px solid #aac8b7;padding:10px 0';
     const name=document.createElement('strong');name.textContent=staff.name||'موظف';card.append(name);
     const bound=data.bindings.find(x=>x.source===staff.id);
-    if(bound){const label=document.createElement('p');label.textContent=bound.active?'مرتبط بحساب مُثبت: '+safeTeacher(bound.target,0):'حساب الربط غير نشط — يلزم مراجعة إدارية';card.append(label)}
+    if(bound){const label=document.createElement('p');label.textContent=bound.active?'مرتبط بحساب مُثبت: '+safeTeacher(bound.target,0):'حساب الربط غير نشط — يلزم مراجعة إدارية';card.append(label);
+     if(bound.active){const timetable=document.createElement('button');timetable.type='button';timetable.textContent='المواد والفصول والنصاب وجدول المعلم';timetable.onclick=()=>{if(!valid())return;dialog.close();void openCentralWorkspace('توزيع المواد والفصول','/hani-timetable.html?portal=1&assign=1&teacher='+encodeURIComponent(bound.target),button)};card.append(timetable);}
+    }
     else{
      const select=document.createElement('select');select.setAttribute('aria-label','الحساب المركزي للمعلم '+staff.name);select.append(new Option('اختر الحساب المؤكد',''));
      data.accounts.filter(a=>!used.has(a.id)).forEach((a,i)=>select.append(new Option(safeTeacher(a.id,i),a.id)));
@@ -301,7 +303,14 @@
    const frame=document.createElement('iframe');frame.title=label;frame.style.cssText='border:0;width:100%;height:calc(100% - 66px);display:block;background:white';
    close.onclick=()=>dialog.close();
    dialog.addEventListener('close',()=>{frame.src='about:blank';dialog.remove();workspace=null;if(anchor?.isConnected)anchor.focus();});
-   frame.addEventListener('load',()=>{try{const current=new URL(frame.contentWindow.location.href);if(current.protocol==='about:')return;if(current.origin!==location.origin||!workspacePaths.has(current.pathname)){dialog.close();}}catch{dialog.close();}});
+   frame.addEventListener('load',()=>{try{
+    const current=new URL(frame.contentWindow.location.href);if(current.protocol==='about:')return;
+    if(current.origin!==location.origin||!workspacePaths.has(current.pathname)){dialog.close();return;}
+    const doc=frame.contentDocument;
+    const returns=a=>{if(!a)return false;const u=new URL(a.href,current);return u.origin===location.origin&&u.pathname==='/hani-portal.html'&&!u.search&&!u.hash&&!a.hasAttribute('download');};
+    for(const a of doc.querySelectorAll('a[href]'))if(returns(a))a.textContent='العودة إلى سجلاتي';
+    doc.addEventListener('click',event=>{const a=event.target.closest?.('a[href]');if(!returns(a))return;event.preventDefault();event.stopImmediatePropagation();dialog.close();},true);
+   }catch{dialog.close();}});
    header.append(title,close);dialog.append(header,frame);document.body.append(dialog);workspace=dialog;frame.src=url.pathname+url.search;dialog.showModal();
   }catch{alert('تعذر فتح الخدمة المركزية. لم تُعدّل بياناتك.')}finally{workspaceOpening=false}
  }
@@ -489,7 +498,7 @@
   const bind=pbutton('ربط حسابات المعلمين الدائم',()=>void showTeacherBindings(bind).catch(()=>alert('تعذر تحميل الربط المركزي')));opts.append(bind);
   const push=pnode('div');opts.append(push);void window.HaniDevicePush?.mount(push);root.append(opts);const previous=pnode('details');previous.append(pnode('summary','السجلات المحلية السابقة'));previous.append(pbutton('كشف حضور الطلاب السابق',()=>window.HaniLegacyRecordOpen?.daily()),pbutton('متابعة الأعمال التحريرية السابقة',()=>window.HaniLegacyRecordOpen?.weekly()),pbutton('ملف الغياب والتأخر السابق',()=>go('ledger')));opts.append(previous);
  }
- if(route==='staff'){const bind=pbutton('ربط حسابات المعلمين الدائم',()=>void showTeacherBindings(bind).catch(()=>alert('تعذر تحميل الربط المركزي')));grid.append(bind)}
+ if(route==='staff'){const bind=pbutton('ربط حسابات المعلمين الدائم',()=>void showTeacherBindings(bind).catch(()=>alert('تعذر تحميل الربط المركزي')));const assignments=pbutton('توزيع المواد والفصول والأنصبة',()=>void openCentralWorkspace('توزيع المواد والفصول','/hani-timetable.html?portal=1&assign=1',assignments));grid.append(bind,assignments)}
  mountRecordThumbnails(root);
  }
  let shownNative=null;const oldShowDoc=window.showDoc;if(typeof oldShowDoc==='function'){window.showDoc=function(kind,d){shownNative={kind,id:String(d?.id||'')};const result=oldShowDoc.apply(this,arguments);mountTransactionNumber();if(isHosted&&['meetings','letters','duties'].includes(kind)&&account&&!central?.payload?.[kind]?.some(x=>String(x.id)===String(d.id))&&!d.transactionNumber){const owner=account;void (async()=>{try{const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(owner+'\n'+(kind==='meetings'?'':kind+'\n')+d.id));const ref=(kind==='meetings'?'v5-meeting-':'v5-native-')+Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');const r=await request('document-number',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reference:ref})});if(r.ok&&await sameAccount(owner)){const n=await r.json();const live=db[kind]?.find(x=>String(x.id)===String(d.id));if(live&&n.number){live.transactionNumber=n.number;await writeSchool49(db);mountTransactionNumber()}}}catch{}})()}return result;}}
@@ -500,4 +509,5 @@
  setInterval(()=>{mountPlannerBadge();void openPushRoute()},60000);setTimeout(()=>void openPushRoute(),1500);window.addEventListener('offline',()=>plannerDialog?.close());window.addEventListener('offline',resetLedger);window.addEventListener('pagehide',resetLedger);
  window.addEventListener('pageshow',refresh);window.addEventListener('focus',refresh);refresh();
 })();
+
 

@@ -2924,5 +2924,38 @@
       "boundary": "Same owner HTTPS dashboard assertion boundary after login rotation and access true as prior release first attempt. Exact assertion not yet distinguished; retry failed job only.",
       "retry_requested": true
     }
+  },
+"dot_timetable_swap_task_20261222": {
+    "owner": "Dot",
+    "issue": 23,
+    "branch": "task/dot-timetable-swap-20261222",
+    "base": "0d40513e72be72bfa691e275cb523ba16b85c8ce",
+    "remote_head": "c40949f58acfe1fc7da5bf56e4aac40c1f46c717",
+    "pr": 27,
+    "pr_draft": true,
+    "status": "REAL_SYNTHETIC_POSTGRESQL_PASS_READY_FOR_UI_CONTRACT_REVIEW",
+    "scope": [
+      "server-development/student-store.cjs",
+      "server-development/sequential-http.cjs",
+      "server-development/timetable-swap.cjs",
+      "tests/hani-dot-timetable-swap.pg.test.cjs",
+      "tests/hani-dot-timetable-swap.test.cjs",
+      ".github/workflows/dot-timetable-swap-validation.yml"
+    ],
+    "verified_changed_files": 6,
+    "contract": "POST /api/signing/attendance/timetable-swap {expectedAccount,mode:'weekly-revision',effective:'YYYY-MM-DD',first:{grade,section,weekday,period,expectedEffective,teacher,subject},second:{same fields}}. Exchange selected approved subject+teacher pair; destination class/day/time stays fixed. New weekly revision until next version, not one-off; no inferred assignment or changes to prepared snapshots. Strict new overlap rejection; unchanged official combined lessons preserved. Exact retry is idempotent. Result {ok,replayed,effective,revisions}; readable conflict 409, no partial write.",
+    "tests": {
+      "local_passed": 5,
+      "ci_run": 50982895310,
+      "job": 157394986333,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "marker": "DOT_REAL_PG_TIMETABLE_SWAP_ATOMIC_SCOPE_HISTORY_CONFLICT_PASS",
+      "scope": "Real PG16 and authenticated HTTP: cross-class/day, same-day atomic rollback on second insert, stale/foreign/role denial, future overlap, prepared and historic preservation, concurrent retry, official combined-lesson regression."
+    },
+    "next": "ChatGPT review and confirm weekly-revision UI semantics before integrating with latest timetable candidate; if one-off behavior is wanted, define it separately. Check exact combined candidate and routine release; no Dot merge or deployment.",
+    "safe_to_merge": false,
+    "safe_to_deploy": false
   }
 }

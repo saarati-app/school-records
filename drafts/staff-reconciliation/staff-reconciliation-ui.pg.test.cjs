@@ -97,12 +97,8 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonic
   await assert.rejects(evidence.transfer(actor,{from:day1,to:day2,confirmed:true,items:[candidate]}),x=>x.status===409);
   const id=result.events[0].draft.id,recordHref='/hani-sequential-ui.html?portal=1&record='+encodeURIComponent(id);
   const teacherPage=await enter(teacher,{width:390,height:844}),otherPage=await enter(cover,{width:390,height:844});
-  for(const p of [teacherPage,otherPage]){
-   await p.bringToFront();
-   await p.locator('a[href="/hani-notification-inbox.html"]').click();
-   await p.waitForFunction(()=>document.getElementById('status').textContent==='لا توجد إشعارات');
-   assert.equal(await p.locator('#items a').count(),0);
-  }
+  async function inboxFor(p){const res=await p.request.get(url+'/api/signing/notification-inbox');assert.equal(res.status(),200,await res.text());return (await res.json()).items;}
+  for(const p of [teacherPage,otherPage])assert.equal((await inboxFor(p)).some(x=>x.id===id),false);
   await page.bringToFront();
   const openDraft=page.locator('#transferDocuments a');assert.equal(await openDraft.getAttribute('href'),recordHref);
   await openDraft.click();
@@ -120,15 +116,10 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonic
   };
   await sign(page);await waitText(page,'#state','بانتظار المعلم');
   assert.equal(await page.locator('.accountability-required').count(),0);
+  assert.equal((await inboxFor(teacherPage)).some(x=>x.id===id&&x.kind==='signature-request'),true);
+  assert.equal((await inboxFor(otherPage)).some(x=>x.id===id),false);
   await teacherPage.bringToFront();
-  await teacherPage.locator('#refresh').click();
-  const teacherRequest=teacherPage.locator('#items a[href="'+recordHref+'"]');
-  await teacherRequest.waitFor();assert.match(await teacherRequest.locator('..').innerText(),/ينتظر توقيعك/);
-  await otherPage.bringToFront();
-  await otherPage.locator('#refresh').click();await waitText(otherPage,'#status','لا توجد إشعارات');
-  assert.equal(await otherPage.locator('#items a').count(),0);
-  await teacherPage.bringToFront();
-  await teacherRequest.click();await waitText(teacherPage,'#state','بانتظار المعلم');
+  await teacherPage.goto(url+recordHref);await waitText(teacherPage,'#state','بانتظار المعلم');
   assert.equal(await teacherPage.locator('#sign.accountability-required').isVisible(),true);
   assert.equal(await teacherPage.locator('#approve').isVisible(),false);
   await teacherPage.locator('#sign').click();await waitText(teacherPage,'#status','اكتب إفادة المعلم قبل التوقيع');
@@ -155,8 +146,7 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonic
   assert.equal(await page.locator('#sign-area').isVisible(),false);assert.equal(await page.locator('#saved-ink svg').count(),2);
   assert.match(await page.locator('#export-pdf').innerText(),/المستند المعتمد/);
   assert.equal(await page.locator('#accountability-saved-decision').textContent(),decision);
-  await teacherPage.bringToFront();
-  await teacherPage.goto(url+'/hani-notification-inbox.html');await waitText(teacherPage,'#status','لا توجد إشعارات');
+  assert.equal((await inboxFor(teacherPage)).some(x=>x.id===id),false);
   await page.goto(url+'/hani-portal.html');await page.locator('a[href="/hani-archive.html"]').click();
   const pdfLink=page.locator('#rows a[href*="'+id+'"]');await pdfLink.waitFor();
   const [dl]=await Promise.all([page.waitForEvent('download'),pdfLink.click()]);

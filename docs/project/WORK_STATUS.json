@@ -4058,14 +4058,14 @@
     "school_data_mutated": false,
     "safe_to_deploy": false,
     "physical_acceptance": false,
-    "updated_at_utc": "2026-12-22T19:14:33.908Z",
+    "updated_at_utc": "2026-12-22T19:17:30.856Z",
     "navigation_ci": {
       "run": 51144136291,
       "job": 157947296868,
       "result": "success",
       "scope": "native iPad WebKit entry route; separate paper lifecycle checks still pending"
     },
-    "candidate": "262a3fb3507cbcd43fae990a48cf509db715066d",
+    "candidate": "33ff972f29aea3c94d42ea87d236377d18a54bc6",
     "paper_branch": "dot-paper-identity-20261222",
     "paper_head": "b38d4843fe818c27080d77c8646ed4c98b4ea0c0",
     "paper_ci": {
@@ -4075,6 +4075,26 @@
       "marker": "HANI_PAPER_ATTENDANCE_THREE_SIGNATURES_ARCHIVE_OK"
     },
     "letter_branch": "dot-v5-letter-identity-20261222",
-    "letter_head": "d55134a3a1971624cfc45bb7a95394e9eac47829"
+    "letter_head": "d55134a3a1971624cfc45bb7a95394e9eac47829",
+    "candidate_tests": {
+      "previous": "262a3fb3507cbcd43fae990a48cf509db715066d",
+      "raw": {
+        "run": 51146222547,
+        "result": "success"
+      },
+      "paper": {
+        "run": 51146222824,
+        "result": "success"
+      },
+      "central_assignment_pg": {
+        "run": 51146222503,
+        "job": 157954527178,
+        "marker": "HANI_NATIVE_ASSIGNMENT_CANONICAL_SIGNING_PDF_ARCHIVE_PASS",
+        "result": "success before browser stage"
+      },
+      "browser_initial_failure": "hosted script executed before raw draw was loaded; added deferred install, no acceptance claimed until browser passes",
+      "rerun": 51146772183,
+      "paper_repeat": 51146772064
+    }
   }
 }

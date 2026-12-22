@@ -6,19 +6,19 @@
  window.HaniConfirmCentralLetter=async id=>{
   const d=db.letters?.find(x=>String(x.id)===String(id));
   if(!d||!d.centralLetterNumberRequired)throw Error('المسودة غير موجودة.');
-  if(d.transactionNumber)return;
+  if(d.transactionNumber&&(!d.tableV1||d.centralLetterHash))return;
   if(!navigator.onLine)throw Error('الخطاب محفوظ كمسودة؛ يلزم الاتصال لاعتماد رقم الإصدار.');
   const session=await req('me');if(!session.ok)throw Error('سجّل الدخول لاعتماد الخطاب.');
   const owner=(await session.json()).id;
   if(d.centralLetterOwner&&d.centralLetterOwner!==owner)throw Error('هذه المسودة مرتبطة بحساب آخر.');
   d.centralLetterOwner=owner;await writeSchool49(db);
-  const letter=Object.fromEntries(['id','assignment','title','recipient','body','teacher','reason','details','from','to'].filter(k=>d[k]!==undefined).map(k=>[k,d[k]]));
+  const letter=Object.fromEntries(['id','assignment','title','recipient','body','teacher','reason','details','from','to','tableV1'].filter(k=>d[k]!==undefined).map(k=>[k,d[k]]));
   const r=await req('legacy-stage/letter',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expectedAccount:owner,letter})});
   if(!r.ok)throw Error('الخطاب محفوظ كمسودة؛ لم يؤكد المركز الرقم بعد.');
   const n=await r.json(),after=await req('me');
-  if(!after.ok||(await after.json()).id!==owner||n.id!==String(id)||typeof n.number!=='string'||!/^\d+$/.test(n.number)||!/^\d{4}-\d{2}-\d{2}$/.test(n.date))throw Error('تعذر التحقق من الرقم المركزي لهذا الحساب.');
-  d.transactionNumber=n.number;d.date=n.date;
-  try{await writeSchool49(db);}catch(e){delete d.transactionNumber;throw e;}
+  if(!after.ok||(await after.json()).id!==owner||n.id!==String(id)||typeof n.number!=='string'||!/^\d+$/.test(n.number)||!/^\d{4}-\d{2}-\d{2}$/.test(n.date)||d.tableV1&&!/^[a-f0-9]{64}$/.test(n.hash||''))throw Error('تعذر التحقق من الرقم المركزي لهذا الحساب.');
+  const row=db.letters.find(x=>String(x.id)===String(id));if(!row)throw Error('المسودة لم تعد متاحة.');for(const item of new Set([d,row])){item.transactionNumber=n.number;item.date=n.date;if(d.tableV1)item.centralLetterHash=n.hash;}
+  try{await writeSchool49(db);}catch(e){delete d.transactionNumber;if(d.tableV1)delete d.centralLetterHash;throw e;}
  };
 
  // New assignment letters use the same canonical native reference in the central
@@ -76,6 +76,102 @@
  }
  // The raw V5 boot loader evaluates the original runtime after this hosted script.
  // Install only after draw exists, and observe the entry point for subsequent redraws.
- function installAssignmentMount(){if(typeof draw!=='function')return false;const previousDraw=draw;draw=function(){previousDraw();mountAssignmentSigning()};mountAssignmentSigning();return true;}
+
+ // Optional bounded structured table in a blank official letter. All cell
+ // input is maintained on the draft (not HTML); the server validates and
+ // seals the content and the exact personal signer accounts at issuance.
+ const tableLimits={rows:20,cols:6,cell:180,text:6000,signs:12};
+ const make=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
+ function signerKey(s){return s?s.role+':'+s.account+':'+(s.sourceStaff||''):'';}
+ function tableSlots(t,manager){
+  const out=[{id:'manager',role:'manager',account:manager}];t.rows.forEach((row,i)=>row.forEach((cell,j)=>{if(cell.signer)out.push({id:'cell-'+(i+1)+'-'+(j+1),role:cell.signer.role,account:cell.signer.account})}));return out;
+ }
+ function validateDraftTable(t){
+  if(!t)return;
+  const cells=t.rows.flat();if(!cells.some(c=>c.text.trim()||c.signer))throw Error('الجدول فارغ؛ أدخل البيانات أو أزل الجدول.');
+  if(cells.reduce((n,c)=>n+c.text.length,0)>tableLimits.text||cells.some(c=>c.text.length>tableLimits.cell))throw Error('اختصر النص أو قسّم الجدول على خطابات؛ تجاوز الحد المسموح.');
+  if(cells.filter(c=>c.signer).length>tableLimits.signs)throw Error('الحد ١٢ خانة توقيع في الخطاب؛ قسّم الطلب على خطابات.');
+ }
+ function mountTableEditor(){
+  if(typeof route==='undefined'||route!=='letterForm'||draft?.assignment)return;
+  const f=document.getElementById('editor');if(!f||f.querySelector('[data-letter-table-editor]'))return;
+  const box=make('section');box.dataset.letterTableEditor='1';box.className='panel';box.style.cssText='min-width:0;max-width:100%;box-sizing:border-box';
+  box.append(make('h3','جدول داخل الخطاب (اختياري)'),make('p','اكتب النص في أي خلية. يمكن لصق جدول من Excel داخل الخلية الأولى. اختر التوقيع في الخانات المطلوبة فقط؛ كل شخص يوقع بحسابه. الحضور الشخصي يكون بتوقيع صاحب الحساب نفسه.'));
+  const controls=make('div');controls.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:end';
+  function number(label,value,max,id){const wrap=make('label',label),n=make('input');n.type='number';n.min='1';n.max=String(max);n.value=String(value);n.id=id;n.style.cssText='width:90px;max-width:100%';wrap.append(n);controls.append(wrap);return n;}
+  const rows=number('عدد الصفوف',draft.tableV1?.rows?.length||3,tableLimits.rows,'letter-table-rows'),cols=number('عدد الأعمدة',draft.tableV1?.rows?.[0]?.length||3,tableLimits.cols,'letter-table-cols');
+  const button=(label,id)=>{const b=make('button',label);b.type='button';b.id=id;controls.append(b);return b;};
+  const set=button('إنشاء / تحديث الجدول','letter-table-create'),remove=button('إزالة الجدول','letter-table-remove'),refresh=button('تحديث حسابات التوقيع','letter-table-accounts');
+  const info=make('p');info.setAttribute('role','status');info.id='letter-table-status';
+  const scroll=make('div');scroll.style.cssText='overflow:auto;max-width:100%;width:100%;overscroll-behavior:contain';scroll.id='letter-table-grid';box.append(controls,info,scroll);
+  f.insertBefore(box,f.lastElementChild);
+  let options=[],valid=false;const item=draft;
+  const current=()=>box.isConnected&&route==='letterForm'&&draft===item;
+  const cellOptions=(select,saved)=>{select.replaceChildren(new Option('بدون توقيع',''));for(const o of options)select.add(new Option(o.label,signerKey(o.signer)));const key=signerKey(saved);if(key&&!options.some(o=>signerKey(o.signer)===key))select.add(new Option('حساب محدد سابقًا — '+saved.account,key));select.value=key;};
+  function paint(){
+   if(!current())return;scroll.replaceChildren();remove.disabled=!item.tableV1;
+   if(!item.tableV1)return;
+   const grid=make('table');grid.dir='rtl';grid.style.cssText='border-collapse:separate;border-spacing:6px;width:max-content;min-width:100%;text-align:start';
+   item.tableV1.rows.forEach((row,ri)=>{const tr=grid.insertRow();row.forEach((cell,ci)=>{
+    const td=tr.insertCell();td.style.cssText='border:1px solid #b8cdc6;padding:6px;min-width:155px;max-width:240px;vertical-align:top';
+    const label=make('label','صف '+(ri+1)+'، عمود '+(ci+1));const input=make('textarea');input.maxLength=tableLimits.cell;input.rows=3;input.value=cell.text;input.dataset.letterCell=(ri+1)+'-'+(ci+1);input.style.cssText='width:100%;min-width:140px;box-sizing:border-box;resize:vertical';
+    input.oninput=()=>{cell.text=input.value;};label.append(input);td.append(label);
+    input.addEventListener('paste',event=>{const pasted=event.clipboardData?.getData('text/plain');if(!pasted?.includes('\t'))return;const matrix=pasted.replace(/\r/g,'').trimEnd().split('\n').map(x=>x.split('\t'));if(ri+matrix.length>item.tableV1.rows.length||matrix.some(r=>ci+r.length>row.length||r.some(v=>v.length>tableLimits.cell))){event.preventDefault();info.textContent='البيانات المنسوخة أكبر من الجدول؛ وسّع الجدول أو اختصر النص أولاً.';return;}event.preventDefault();matrix.forEach((r,i)=>r.forEach((v,j)=>item.tableV1.rows[ri+i][ci+j].text=v));paint();});
+    const signLabel=make('label','التوقيع');const select=make('select');select.dataset.letterSigner=(ri+1)+'-'+(ci+1);select.style.cssText='width:100%;box-sizing:border-box';cellOptions(select,cell.signer);select.onchange=()=>{if(!select.value)delete cell.signer;else{const found=options.find(o=>signerKey(o.signer)===select.value);if(found)cell.signer={...found.signer};}};
+    signLabel.append(select);td.append(signLabel);
+   })});scroll.append(grid);
+  }
+  async function loadAccounts(){
+   try{info.textContent='جارٍ تحميل الحسابات الموثقة…';const actor=await getJson('me'),links=await getJson('legacy-stage/bindings'),directory=await getJson('account-admin');
+    if(actor.role!=='manager'||!actor.id||directory.manager!==actor.id)throw Error('للمدير فقط');
+    const result=[{label:'المدير — حسابك',signer:{role:'manager',account:actor.id}}];
+    for(const binding of links.bindings||[]){const staff=(links.staff||[]).find(x=>x.id===binding.source);if(binding.active&&staff&&(directory.accounts||[]).some(x=>x.id===binding.target&&x.role==='teacher'&&x.active&&x.has_password))result.push({label:staff.name+' — معلم',signer:{role:'teacher',account:binding.target,sourceStaff:binding.source}});}
+    for(const a of directory.accounts||[])if(a.role==='supervisor'&&a.active&&a.has_password&&!a.id.startsWith('supervisor-shared-'))result.push({label:a.id+' — مشرف بحساب شخصي',signer:{role:'supervisor',account:a.id}});
+    if(!current())return;options=result;valid=true;info.textContent='اختر حسابًا موثقًا، أو اترك الخانة نصية. لا يُرسل شيء قبل تأكيد المستند.';paint();
+   }catch(e){if(current())info.textContent='تعذر تحميل الحسابات. يمكنك تعبئة النص الآن، والتوقيعات بعد الاتصال.';}
+  }
+  set.onclick=()=>{const r=Number(rows.value),c=Number(cols.value);if(!Number.isInteger(r)||r<1||r>tableLimits.rows||!Number.isInteger(c)||c<1||c>tableLimits.cols){info.textContent='الحد ٢٠ صفًا و٦ أعمدة.';return;}const before=item.tableV1?.rows||[];if(before.some((row,i)=>row.some((cell,j)=>(i>=r||j>=c)&&(cell.text||cell.signer)))&&!confirm('سيُزال محتوى الخانات خارج الأبعاد الجديدة. متابعة؟'))return;item.tableV1={version:1,rows:Array.from({length:r},(_,i)=>Array.from({length:c},(_,j)=>before[i]?.[j]||{text:''}))};paint();if(!valid)void loadAccounts();};
+  remove.onclick=()=>{if(!item.tableV1||!confirm('إزالة جدول هذه المسودة؟'))return;delete item.tableV1;paint();};
+  refresh.onclick=()=>void loadAccounts();
+  f.addEventListener('submit',event=>{try{validateDraftTable(item.tableV1);}catch(e){event.preventDefault();event.stopImmediatePropagation();info.textContent=e.message;}},true);
+  paint();if(item.tableV1)void loadAccounts();
+ }
+ let tableBusy=false;
+ window.HaniOpenCentralTableLetter=async id=>{
+  if(tableBusy)return;tableBusy=true;
+  try{
+   const local=db.letters.find(x=>String(x.id)===String(id));if(!local?.tableV1||local.assignment||local.cancelled2026)throw Error('الخطاب غير متاح.');
+   await window.HaniConfirmCentralLetter(id);
+   const actor=await getJson('me'),stage=await getJson('legacy-stage');
+   if(actor.role!=='manager'||!actor.id)throw Error('للمدير فقط');
+   const letter=stage.payload?.letters?.find(x=>String(x.id)===String(id));if(!letter?.centralLetterHash||!letter.tableV1||!letter.transactionNumber||letter.cancelled2026)throw Error('لم يؤكد الخادم الخطاب النهائي.');
+   validateDraftTable(letter.tableV1);const recordId=await centralRef(actor.id,id),slots=tableSlots(letter.tableV1,actor.id);
+   let record;try{record=await getJson('records/'+recordId)}catch(e){if(e.status!==404)throw e;}
+   if(!record){
+    const unsigned=doc('letters',{...letter,letterIdentityVersion:1,signature:null,signatures4951:{}});
+    if(!unsigned.pages?.[0]?.letterIdentity?.tableV1)throw Error('تعذر إعداد الجدول.');
+    for(const p of unsigned.pages){delete p.signature;delete p.teacherMarks12;if(p.letterIdentity)p.letterIdentity.centralSource=true;}unsigned.letterUnsignedSource=true;
+    const blob=await basePdf12(unsigned),rawPositions=unsigned.letterSigningPositions||[],positions=slots.map(s=>rawPositions.find(p=>p.slot===s.id));
+    if(!(blob instanceof Blob)||positions.length!==rawPositions.length||positions.some(p=>!p||!Number.isInteger(p.page)||p.page<1||!['x','y','w','h'].every(k=>Number.isFinite(p[k]))||p.x<0||p.y<0||p.w<=0||p.h<=0||p.x+p.w>1||p.y+p.h>1))throw Error('تعذر تحديد جميع خانات التوقيع بدقة.');
+    const data=await base64(blob);if(data.length>3130292)throw Error('المستند أكبر من الحد المسموح للتوقيع. يُفضّل تقسيم الجدول إلى خطابين؛ لم يُرسل شيء.');
+    const again=await getJson('me');if(again.id!==actor.id||again.role!=='manager')throw Error('تغير الحساب.');
+    const body='خطاب رسمي بجدول توقيع\n'+unsigned.pages[0].lines.join('\n');
+    try{record=await getJson('records',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:recordId,body,slots,source:{pdf:data,positions}})})}catch(e){try{record=await getJson('records/'+recordId)}catch{throw e}}
+   }
+   if(record.cancelled||record.id!==recordId||String(record.transactionNumber)!==String(letter.transactionNumber)||record.slots?.length!==slots.length||slots.some((s,i)=>record.slots[i].id!==s.id||record.slots[i].role!==s.role||record.slots[i].account!==s.account)||!record.source||!record.body?.startsWith('خطاب رسمي بجدول توقيع\n'))throw Error('الخطاب المركزي غير مطابق أو ملغى.');
+   const destination='/hani-sequential-ui.html?portal=1&v5=1&record='+encodeURIComponent(recordId);window.HaniViewGuard?.remember();if(typeof window.HaniViewGuard?.navigate==='function')window.HaniViewGuard.navigate(destination);else location.assign(destination);
+  }finally{tableBusy=false;}
+ };
+ function mountTableSigning(){
+  if(typeof route==='undefined'||typeof draft==='undefined')return;
+  const app=document.getElementById('app');
+  if(route==='letters')for(const row of db.letters||[])if(row.tableV1&&!row.centralLetterHash){const open=[...app.querySelectorAll('[data-kind="letters"][data-id]')].find(b=>b.dataset.id===String(row.id)),line=open?.closest('.listrow');if(line&&!line.querySelector('[data-edit-table-letter]')){const edit=make('button','تعديل المسودة');edit.type='button';edit.dataset.editTableLetter='1';edit.onclick=()=>{draft=JSON.parse(JSON.stringify(row));go('letterForm')};line.append(edit)}}
+  if(route!=='preview'||!draft?.id||!draft.pages?.[0]?.letterIdentity?.tableV1)return;
+  const row=db.letters.find(x=>String(x.id)===String(draft.id));if(!row||row.cancelled2026)return;
+  const b=make('button','فتح التوقيع التتابعي للخطاب');b.type='button';b.className='primary';b.id='v5-table-central-sign';b.onclick=async()=>{b.disabled=true;try{await window.HaniOpenCentralTableLetter(row.id)}catch(e){alert(e.message)}finally{b.disabled=false}};
+  if(!app.querySelector('#v5-table-central-sign'))(app.querySelector('.toolbar')||app).prepend(b);
+  if(row.tableV1.rows.some(cells=>cells.some(cell=>cell.signer))){const download=app.querySelector('[data-act="downloadPDF"]');if(download)download.textContent='تنزيل معاينة غير معتمدة';}
+ }
+ function installAssignmentMount(){if(typeof draw!=='function')return false;const previousDraw=draw;draw=function(){previousDraw();mountAssignmentSigning();mountTableEditor();mountTableSigning()};mountAssignmentSigning();mountTableEditor();mountTableSigning();return true;}
  if(!installAssignmentMount()){let checks=0;const timer=setInterval(()=>{if(installAssignmentMount()||++checks>300)clearInterval(timer)},100);}
 })();

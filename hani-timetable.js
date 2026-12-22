@@ -83,7 +83,7 @@
   }
   function render(){
    if(!data)return;revokePdf();
-   const mode=$('tvMode').value,teacherMode=mode==='teacher'||mode==='unified-teacher',unified=mode.startsWith('unified-');select.hidden=!teacherMode||unified;classSelect.hidden=teacherMode||unified;
+   const mode=$('tvMode').value;for(const b of host.querySelectorAll('[data-tt-mode]'))b.setAttribute('aria-pressed',String(b.dataset.ttMode===mode));const teacherMode=mode==='teacher'||mode==='unified-teacher',unified=mode.startsWith('unified-');select.hidden=!teacherMode||unified;classSelect.hidden=teacherMode||unified;
    let cards=buildCards(data,teacherMode?'teacher':'class',unified?'':select.value);
    if(!teacherMode&&!unified&&classSelect.value)cards=cards.filter(c=>c.title==='جدول الفصل: '+classSelect.value);
    sheet.classList.toggle('unified',unified);layout.disabled=unified;copy.disabled=unified;
@@ -114,7 +114,7 @@
    head.append(top,bottom);table.append(head);const body=el('tbody');
    for(const row of unifiedRows(cards,slots)){const line=el('tr');line.append(el('th',row.title.replace(/^جدول (الفصل|المعلم): /,'')));for(const cells of row.days)cells.forEach((found,i)=>{const td=el('td');if(slots[i].kind!=='lesson'){td.className='tv-break';td.textContent=labelSlot(slots[i]);}else if(found.length){td.style.backgroundColor=found.length>1?'#f8d8d3':color(found[0]);for(const p of found){const n=el('div');n.className='tv-lesson';n.append(el('strong',p.short||p.subject));if(teacherMode)n.append(el('span',p.classLabel));if(!Number.isInteger(slots[i].start)||slots[i].start!==p.start||slots[i].end!==p.end)n.append(el('span',clock(p.start)+' – '+clock(p.end)));td.append(n)}if(found.length>1)td.append(el('strong','تعارض'));}else td.textContent='—';line.append(td)});body.append(line)}
    table.append(body);article.append(table);page.append(article);sheet.append(page);print.disabled=!cards.length;
-   apply(Math.min(1,Math.max(.15,frame.clientWidth/Math.max(sheet.scrollWidth,1700))));
+   apply(Math.min(1,Math.max(.15,frame.clientWidth/Math.max(sheet.scrollWidth,2050))));
   }
   function distance(){const [a,b]=[...touches.values()];return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0;}
   frame.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;touches.set(e.pointerId,{x:e.clientX,y:e.clientY});if(touches.size===2){pinch={distance:distance(),scale};try{for(const id of touches.keys())frame.setPointerCapture(id)}catch{} }});
@@ -126,6 +126,7 @@
   frame.addEventListener('touchstart',e=>{if(e.touches.length===2){e.preventDefault();touchStart={distance:touchDistance(e.touches),scale};}}, {passive:false});
   frame.addEventListener('touchmove',e=>{if(e.touches.length===2&&touchStart&&touchStart.distance>0){e.preventDefault();apply(touchStart.scale*touchDistance(e.touches)/touchStart.distance);}}, {passive:false});
   ['touchend','touchcancel'].forEach(name=>frame.addEventListener(name,e=>{if(e.touches.length<2)touchStart=null;}));
+  for(const b of host.querySelectorAll('[data-tt-mode]'))b.onclick=()=>{$('tvMode').value=b.dataset.ttMode;render()};
   for(const id of ['tvMode','tvTeacher','tvClass','tvCopies','tvLayout'])$(id).addEventListener('change',render);
   $('tvPlus').onclick=()=>apply(scale+.15);$('tvMinus').onclick=()=>apply(scale-.15);$('tvReset').onclick=()=>apply(1);
   print.onclick=()=>{if(data&&sheet.children.length)window.print();};
@@ -235,7 +236,7 @@ if(typeof module!=='undefined'&&module.exports){module.exports={...module.export
   const d=await req('/attendance/timetable-directory');await check(e);
   teachers=d.teachers;classes=d.classes;await loadNames(e);refreshDraftTeacherOptions();$('login').hidden=true;$('portal').hidden=false;$('token').value='';
   if(d.classes.length){$('grade').value=String(d.classes[0].grade);$('section').value=d.classes[0].section}
-  classSuggestions();await load();
+  classSuggestions();$('tvMode').value='unified-class';await previewApprovedWeek();$('ttSetup').open=false;
  }
  async function save(){
   if(!canEdit())throw Error('اعرض هذا الجدول قبل الاعتماد');

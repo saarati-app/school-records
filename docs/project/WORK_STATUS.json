@@ -9,8 +9,8 @@
   "deployment_run": 51078788390,
   "external_acceptance_run": 51079635396,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "80b94f1 live; shared HEAD bc933d3. Actual raw Windows/iPad central sync and timetable PG/browser passed on prior same-runtime; navigation disabled button intercept fixed, TLS test own school profile field updated. Exact publication gates pending.",
-  "next": "bc933d3377ac75346de32dc42996508e93cff438 exact full/rootless/focused (raw sync same runtime dea872d 51084225454 passed; timetable 51083805543 PG 4/4 and layout marker passed, only nav disabled pointer failed, fixed; actual nav retest). Preserve all prior evidence. Await safe deployment and publicly verify. No actual school data accepted yet.",
+  "active_scope": "80b94f1 remains public. bc933d3 exact timetable/navigation and recovery green; rootless rehearsal proved maintenance, backup, volume persistence and replay migration, then transient owner dashboard source assertion failed. Exact failed run retry requested. Full ongoing.",
+  "next": "Check bc933d3 full 51084616452 and rootless 51084617745 attempt 2; timetable/navigation 51084616211 SUCCESS, recovery 51084616278 SUCCESS, raw actual sync same runtime 51084225454 SUCCESS. If exact full/rootless success and HEAD unchanged, stage update, verify external. No redundant test runs.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3685,6 +3685,15 @@
       ],
       "note": "4/4 PG, actual browser layout marker; only nav focused case failed due disabled arrow intercepting pointer; latest CSS hidden+pointer-events none when disabled."
     },
-    "latest_changes": "bc933d3 disables pointer interception and hides unavailable back arrow; TLS recovery fixture expects own school added to /me, not changing actual recovery; exact gates rerun."
+    "latest_changes": "bc933d3 disables pointer interception and hides unavailable back arrow; TLS recovery fixture expects own school added to /me, not changing actual recovery; exact gates rerun.",
+    "exact_current": {
+      "sha": "bc933d3377ac75346de32dc42996508e93cff438",
+      "full": 51084616452,
+      "rootless": 51084617745,
+      "timetable_navigation": 51084616211,
+      "recovery": 51084616278,
+      "focused_status": "SUCCESS",
+      "rootless_first": "HANI_STAGE_MAINTENANCE_READY; HANI_STUDENT_REPLAY_MIGRATION_PRESERVED_ALL_ROWS; HANI_STAGE_BACKUP_RESTORE_VERIFIED; HANI_STAGE_DATABASE_RESTART_PERSISTENCE_OK; HANI_STUDENT_REPLAY_HOSTED_READY; HANI_STAGE_UPDATE_REHEARSAL_OK. Failed prior known transient owner dashboard assertion after owner login; exact failed job rerun requested, no deployment."
+    }
   }
 }

@@ -1,0 +1,37 @@
+name: V5 reviewed calendar cumulative route focused
+on:
+  push:
+    branches: [verification/v5-hodoor-calendar-focused-20261222]
+permissions:
+  contents: read
+jobs:
+  postgres-webkit:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: synthetic
+          POSTGRES_PASSWORD: synthetic-only
+          POSTGRES_DB: hani_draft
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U synthetic"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_DRAFT_DB: postgresql://synthetic:synthetic-only@127.0.0.1:5432/hani_draft
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund pg playwright@1.51.1
+      - run: npx playwright install --with-deps webkit
+      - run: |
+          psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f server-development/schema.sql
+          psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f server-development/student-schema.sql
+          psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f drafts/staff-reconciliation/hodoor-schema.sql
+          psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f drafts/staff-reconciliation/staff-evidence-schema.sql
+          node --test drafts/staff-reconciliation/reviewed-calendar.pg.test.cjs

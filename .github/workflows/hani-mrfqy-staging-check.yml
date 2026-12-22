@@ -26,6 +26,14 @@ on:
       - 'hani-sequential-ui.html'
       - 'hani-sequential-ui.js'
       - 'hani-attendance-ui.*'
+      - 'hani-account-admin.*'
+      - 'hani-parent-day.*'
+      - 'hani-staff-ledger.*'
+      - 'hani-teacher-followup.*'
+      - 'hani-timetable.*'
+      - 'hani-notification-inbox.*'
+      - 'hani-student-history.*'
+      - 'hani-student-statistics.*'
       - 'hani-visual-status.js'
   workflow_dispatch:
 permissions:

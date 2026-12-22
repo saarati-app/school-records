@@ -21,6 +21,7 @@ jobs:
     env:
       HANI_SUPERVISOR_REVIEW_TEST_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_supervisor_review
       HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_SUPERVISOR_REVIEW_ARTIFACTS: /tmp/hani-supervisor-review-evidence
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,3 +32,9 @@ jobs:
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: apt-get update -qq && apt-get install -y --no-install-recommends weasyprint fonts-noto-core
       - run: node --test tests/hani-supervisor-review-signature.pg.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-supervisor-review-pdf
+          path: /tmp/hani-supervisor-review-evidence
+          if-no-files-found: ignore

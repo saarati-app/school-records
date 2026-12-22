@@ -3223,7 +3223,74 @@
     "scope": "Teacher settings must connect multiple subject/class assignments and real workload/roster centrally; present official private timetable visual and full subjects/periods rather than sample, preserve owner choice of removing test teachers; return navigation must preserve valid session and pending status must not remain after completed reads.",
     "candidate_branch": "task/v5-resolve-stale-pending-banner-20261222",
     "candidate_sha": "a77b5f6f3ce1b28594c367477a2fc14784d93f92",
-    "candidate_status": "Syntax validated; isolated browser workflow added, CI result pending; no production changes.",
-    "next": "Use owner saved private interactive timetable reference via private handling, no school data in GitHub; verify exact visual and approved data privately. Fix return navigation without bypassing auth."
+    "candidate_status": "SUCCESS in actual synthetic Chromium timetable browser with error/pending lifecycle assertions; merged; exact integration CI pending, NOT DEPLOYED",
+    "next": "Use owner saved private interactive timetable reference via private handling, no school data in GitHub; verify exact visual and approved data privately. Fix return navigation without bypassing auth.",
+    "candidate_pr": 33,
+    "candidate_run": 50997207449,
+    "candidate_job": 157441446596,
+    "candidate_marker": "TIMETABLE_DEFAULT_UNIFIED_TOOLBAR_PRIVATE_IMPORT_A4_PASS",
+    "merged_sha": "3c31bebb42be017fbc0913bff6fcebeabe5b7336",
+    "integration_runs": [
+      {
+        "id": 50997478700,
+        "name": "Hani V5 two-device central snapshot boundary",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 50997478631,
+        "name": "Hani project owner dashboard integrated check",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 50997478593,
+        "name": "Hani expanded status browser check",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 50997478557,
+        "name": "Hani unified owner workspace and private recovery candidate",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 50997478585,
+        "name": "Hani device push and global transaction sequence",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 50997478592,
+        "name": "Hani isolated signature checks",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 50997478668,
+        "name": "Hani isolated account recovery browser and database",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 50997478673,
+        "name": "Hani timetable scope and connection safety",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 50997478617,
+        "name": "Mrfqy rootless staging rehearsal",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 50997478676,
+        "name": "Hani native V5 hosted synthetic preview",
+        "status": "in_progress",
+        "conclusion": null
+      }
+    ]
   }
 }

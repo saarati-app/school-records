@@ -9,8 +9,8 @@
   "deployment_run": 51098382237,
   "external_acceptance_run": 51098809797,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "3c990b1 live. Visual batch corrected to 38e326b, safe exact tests pending. Combined notices/portfolio additive migration prepared in isolation.",
-  "next": "Once exact rootless 51102793185 latest attempt succeeds, publish 38e326b and externally verify. Then integrate tested portfolio+notices+numbering on new verified head.",
+  "active_scope": "3c990b1 currently live until 38e326b host confirmation. Visual actual stage triggered. Rebuilding next isolated module bundle after local development workspace reset.",
+  "next": "Actual stage 51105059706 then HTTPS external then user report; next combined migration and numbering require fresh tested GitHub candidate, no production data replacement.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3867,7 +3867,7 @@
       "sha": "38e326b4289aed7b13fe84ad0e5b6c43ae3a9b18",
       "tree": "8c7eef1b107418f8977462d90bac5e769d827c62",
       "base": "3c990b125a0f6cd0f89fd5326124cb5972fc3595",
-      "status": "All focused runtime and full tests successful; exact rootless rerun only pending; not deployed",
+      "status": "ALL GATES PASSED; ACTUAL DEPLOY TRIGGERED",
       "scope": "Accountability visible teacher reply original dates/attachments with role-stage action; native reminders; daily canonical absence grouping; exact template first pages, owner-protected raw script/image + Docker COPY. 50 files incl 29 binary previews with source hashes; index unchanged.",
       "local": "12/12 combined local tests incl raw access; 6/6 boot/offline/raw-preview retest; syntax; actual CI pending.",
       "runs": {
@@ -3889,7 +3889,7 @@
         "full": 51102793089,
         "full_result": "SUCCESS",
         "rootless": 51102793185,
-        "rootless_attempt": "retry after prior transient owner login assertion; backup/restore and persistence passed on first attempt",
+        "rootless_attempt": "second exact job",
         "staff_daily": 51102793171,
         "staff_result": "SUCCESS",
         "hijri": 51102793110,
@@ -3897,7 +3897,15 @@
         "raw": 51101336538,
         "raw_result": "SUCCESS same runtime",
         "accountability": 51104000284,
-        "accountability_result": "SUCCESS exact same runtime UI; direct signed 1-page A4, two rendered blue signature bands, extracted reply/decision/teacher, exact archive bytes + signer IDs"
+        "accountability_result": "SUCCESS exact same runtime UI; direct signed 1-page A4, two rendered blue signature bands, extracted reply/decision/teacher, exact archive bytes + signer IDs",
+        "rootless_result": "SUCCESS",
+        "rootless_job": 157805839202,
+        "rootless_verified_at": "2026-12-22T16:07:16Z"
+      },
+      "actual_deployment": {
+        "infra_ref": "6d8f50e0fa52c15a6327511d4b91fab27a535a0f",
+        "run": 51105059706,
+        "status": "triggered, queued"
       }
     }
   },
@@ -3934,7 +3942,7 @@
     "combined_candidate": {
       "patch": "dot-ux-prepared/school-features-combined-fd41433.patch",
       "sha256": "7c97a338857feacfde822fda5551197f27442568ffecb0b1f790ee6b0f7c6c4a",
-      "status": "Real PostgreSQL 16.16 isolated 3/3: baseline 35 original table rows/schema preserved via own template clone, atomic +2 to 37, both initially empty, exact minimal grants, shared role-separated HTTP test; rootless host rehearsal pending. Not published."
+      "status": "Local development environment reset 19:07 and locally-only patch unavailable; agent reconstructing portfolio and combined migration from prior design and surviving GitHub notice/letter exact branches. Old PG evidence retained historically but not attributed to rebuilt code. No production data affected."
     }
   },
   "v5_correspondence_numbering_20261222": {

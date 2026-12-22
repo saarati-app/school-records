@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Complete V5 timetable UI deployed and exact public assets verified on the existing staging server. Staff absence frontend isolated browser pass; teacher response core dependency open.",
+  "status": "Complete timetable deployed and verified; teacher absence frontend isolated browser pass; core accountability/waiting dependency open; owner-selected account retirement candidate isolated, not deployed.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
   "staging_deployed_sha": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
@@ -9,8 +9,8 @@
   "deployment_run": 50957137419,
   "external_acceptance_run": 50957516272,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "No active shared release lease; complete timetable published and externally verified; isolated staff candidate pending core.",
-  "next": "Verify existing-server timetable release; finish simple teacher absence UI CI, coordinate structured staff accountability and cumulative/waiting core with Dot, remove only verified old synthetic teacher accounts via existing private controls, then student absence and related records.",
+  "active_scope": "Complete timetable published and externally verified; simple staff absence UI isolated candidate pending Dot core, and owner-selected teacher retirement isolated candidate pending CI. No active shared release lease.",
+  "next": "Complete narrow teacher absence structured feedback/teacher portal and waiting integration in scope with Dot (issue #14); owner-selected reversible account retirement PR #15 only after exact CI; then student absence and related records.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -2368,7 +2368,7 @@
         "daily_defaults": "Read existing planner source: staff and students are automatically included on Sunday-Thursday, not weekends. No duplicate tasks created.",
         "ui": "Direct manager entry defaults to simple; selected active teacher accounts, visible date range, optional notes, actual drawn initial manager ink authorized per selected batch, stable event keys, overlap precheck, verify record actor/teacher before sign; existing batch/waiting API only. Cumulative counts and full ledger shortcut. No local persistence of signature. Existing teacher view retained.",
         "dot_core_dependency": "Existing deployed batchAbsence calls draftTx with reviewed=false, omitting accountability schema 1 necessary for teacher text response. UI does not sign incomplete drafts. Dot to implement narrow structured teacher response creation, safe reconciliation of preexisting generic drafts, server-level overlap check/transactional idempotence, waiting delivery and verified cumulative figures using existing APIs; no database rewrite. No claim Dot has executed or received a direct message.",
-        "synthetic_accounts": "Owner requests existing fake teachers removed and will add own test teachers. Actual account IDs/fixture provenance not yet verified; no deletion or deactivation, no new accounts created; prefer reversible deactivation of only confirmed old fixtures with existing history retained. Do not guess from names.",
+        "synthetic_accounts": "Superseded by later owner instruction: owner chooses and removes old test accounts personally via authenticated management. No automatic deletion or deactivation. Separate reversible active-roster removal PR #15.",
         "tests": {
           "local_syntax": "PASS exact final frontend and test source",
           "first_failed_run": 50957002076,
@@ -2388,6 +2388,29 @@
           "url": "https://github.com/saarati-app/school-records/issues/14",
           "status": "RECORDED_IN_REPOSITORY_NOT_DIRECT_AGENT_DELIVERY"
         }
+      },
+      "owner_account_control_clarification_20261222": {
+        "source": "Owner later instructed that he personally removes old dummy teacher accounts/portals after a deletion control is available, and prioritizes closing teacher absence with accountability response and waiting.",
+        "rule": "No automatic real or test account mutations; owner selects each account via private authenticated manager controls. Reversible retirement from active roster, revoking sessions and retaining historical links; no hard deletion without separately verified need and design.",
+        "candidate": {
+          "branch": "task/v5-teacher-account-retirement-20261222",
+          "head": "581f483d269018f3ffebcc6af30a6953176315bc",
+          "pr": 15,
+          "files": [
+            "hani-account-admin.html",
+            "hani-account-admin.js",
+            "tests/hani-teacher-retirement.browser.cjs",
+            ".github/workflows/hani-teacher-retirement-candidate.yml"
+          ],
+          "syntax": "PASS",
+          "ci": {
+            "run": 50961421155,
+            "status": "in_progress"
+          },
+          "deployed": false
+        },
+        "staff": "PR #13 remains isolated; existing scoped Dot dependency #14 for structured accountability and waiting/cumulative integration remains open. Owner account deletion is no longer part of the Dot handoff.",
+        "no_data_mutation": true
       }
     }
   }

@@ -1,0 +1,22 @@
+name: Public GitHub release metadata diagnostic
+on:
+  push:
+    branches: [hani-mrfqy-infra-check]
+    paths: ['.github/workflows/hani-public-ci-metadata-diagnostic.yml']
+permissions:
+  contents: read
+jobs:
+  public-metadata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read anonymous GitHub Actions completion metadata (no credentials)
+        run: |
+          set -euo pipefail
+          for run in 51095898442 51095898369 51102793089 51102793185; do
+            code=$(curl -sS --connect-timeout 10 --max-time 30 -o /tmp/metadata.json -w '%{http_code}' "https://api.github.com/repos/saarati-app/school-records/actions/runs/$run")
+            printf 'PUBLIC_RUN %s HTTP %s\n' "$run" "$code"
+            if [[ "$code" == 200 ]]; then
+              python3 -c 'import json; r=json.load(open("/tmp/metadata.json")); print("PUBLIC_META",r["head_sha"],r["head_branch"],r["workflow_id"],r["status"],r["conclusion"],r["repository"]["full_name"])'
+            fi
+          done

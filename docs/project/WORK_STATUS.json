@@ -4048,7 +4048,7 @@
     "status": "DEPLOYED actual host HANI_PILOT_RELEASE_VISIBLE_OK and exact authenticated raw rootless HANI_RAW_V5_VISIBLE_DEPLOYED_RELEASE_OK; physical user display pending"
   },
   "v5_approved_admin_forms_20261222": {
-    "status": "COMBINED_CANDIDATE_CI_PENDING",
+    "status": "INTEGRATED_DEVELOPMENT_EXACT_RELEASE_CI_PENDING",
     "base": "1120e8252febd9edcc55d0b52b15b235164d6b36",
     "integration_branch": "task/v5-approved-admin-models-20261222",
     "navigation_checkpoint": "ef13666836e7953f3a235841fab2d0f4a3afec46",
@@ -4058,7 +4058,7 @@
     "school_data_mutated": false,
     "safe_to_deploy": false,
     "physical_acceptance": false,
-    "updated_at_utc": "2026-12-22T19:17:30.856Z",
+    "updated_at_utc": "2026-12-22T19:18:34.372Z",
     "navigation_ci": {
       "run": 51144136291,
       "job": 157947296868,
@@ -4095,6 +4095,18 @@
       "browser_initial_failure": "hosted script executed before raw draw was loaded; added deferred install, no acceptance claimed until browser passes",
       "rerun": 51146772183,
       "paper_repeat": 51146772064
-    }
+    },
+    "integrated_sha": "33ff972f29aea3c94d42ea87d236377d18a54bc6",
+    "candidate_acceptance": {
+      "raw": 51146222547,
+      "paper": 51146222824,
+      "letter": 51146772183,
+      "letter_markers": [
+        "HANI_NATIVE_ASSIGNMENT_CANONICAL_SIGNING_PDF_ARCHIVE_PASS",
+        "HANI_NATIVE_ASSIGNMENT_REAL_ENTRY_BOUND_TEACHER_PASS"
+      ],
+      "result": "passed; only boot-mount corrective change from prior tested paper and native navigation candidate"
+    },
+    "next": "Await full/rootless push runs on hani-v5-6-development exact integrated SHA, then checked stage-update and external verification."
   }
 }

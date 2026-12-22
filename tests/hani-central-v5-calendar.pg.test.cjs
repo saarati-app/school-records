@@ -53,7 +53,11 @@ test('central ledger uses V5 Hijri picker and shares its saved day across indepe
   await tablet.getByLabel('الملاحظات').fill('واقعة اصطناعية لاختبار التقويم');
   await tablet.getByRole('button',{name:'إضافة واقعة'}).click();
   await tablet.getByText('تم حفظ الواقعة',{exact:true}).waitFor();
-  await tablet.getByRole('link',{name:/فتح المساءلة/}).waitFor();
+  const accountability=tablet.getByRole('link',{name:'عرض المساءلة وإفادة المعلم',exact:true});
+  await accountability.waitFor();
+  const saved=(await (await tablet.context().request.get(url+'/api/signing/staff-ledger?teacher=hijri-teacher&from='+chosen+'&to='+chosen)).json()).events;
+  assert.equal(saved.length,1);assert.ok(saved[0].draft?.id);
+  assert.equal(new URL(await accountability.getAttribute('href'),url).searchParams.get('record'),saved[0].draft.id);
   await phone.bringToFront();
   await choose(phone,true);await choose(phone,false);
   await phone.getByRole('button',{name:'عرض السجل التراكمي'}).click();

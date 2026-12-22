@@ -95,17 +95,33 @@ test('manager daily page publishes two signed absence requests to actual teacher
   await manager.locator('#load').click();
   await manager.waitForFunction(id=>[...document.querySelectorAll('#rows a')].some(a=>a.href.includes(encodeURIComponent(id))),r1);
   assert.ok((await manager.locator('#rows').textContent()).includes('معتمدة'));
+  const before=(await pool.query('SELECT count(*)::int AS n FROM hani_sign_records WHERE school=$1',[school])).rows[0].n;
   await manager.locator('#dayLedgerLink').click();
   await manager.waitForFunction(()=>document.querySelector('#dayLedgerTitle')?.hidden===false);
-  assert.equal(await manager.locator('#rows a').count(),2);
-  assert.equal(await manager.locator('#rows a').evaluateAll((links,ids)=>links.every(a=>ids.some(id=>a.href.includes(encodeURIComponent(id)))),[r1,r2]),true);
+  const canonicalLogs=await Promise.all([t1,t2].map(id=>staff.list({id:m},id,fixtureDay,fixtureDay)));
+  const expectedByTeacher=new Map([t1,t2].map((id,i)=>{
+   const log=canonicalLogs[i];assert.equal(log.events.length,1);assert.equal(log.waiting.length,1);
+   assert.equal(log.waiting[0].original,id);assert.ok(log.waiting[0].draft?.id,'published waiting has canonical document');
+   return [id,{absence:log.events[0].draft.id,waiting:log.waiting[0].draft.id}];
+  }));
+  assert.deepEqual([...expectedByTeacher.values()].map(x=>x.absence),[r1,r2]);
+  const allExpected=[...expectedByTeacher.values()].flatMap(x=>[x.absence,x.waiting]);
+  assert.equal(new Set(allExpected).size,4,'two distinct accountabilities and two distinct waiting originals');
+  const recordIds=links=>links.map(a=>new URL(a.href).searchParams.get('record'));
+  assert.equal(await manager.locator('#rows a').count(),4);
+  assert.deepEqual((await manager.locator('#rows a').evaluateAll(recordIds)).sort(),allExpected.sort());
   assert.equal(await manager.locator('#rows [data-teacher]').count(),2,'each absent teacher is grouped once');
-  for(const id of [t1,t2])assert.equal(await manager.locator('#rows [data-teacher=+id+] .day-teacher-waiting > p').count(),1,'each waiting slot is grouped under its own absent teacher');
+  for(const [id,expected] of expectedByTeacher){
+   const group=manager.locator('#rows [data-teacher="'+id+'"]');
+   assert.equal(await group.count(),1);
+   assert.deepEqual(await group.locator(':scope > a').evaluateAll(recordIds),[expected.absence]);
+   assert.equal(await group.locator('.day-teacher-waiting > p').count(),1,'each waiting slot is grouped under its own absent teacher');
+   assert.deepEqual(await group.locator('.day-teacher-waiting a').evaluateAll(recordIds),[expected.waiting]);
+  }
   assert.equal(await manager.locator('#rows .day-teacher-waiting > p').count(),2,'same canonical waiting slots displayed once');
   assert.equal(await manager.locator('#teacherLabel').isVisible(),false);
   assert.equal(await manager.locator('#toLabel').isVisible(),false);
   assert.ok((await manager.locator('#dayLedgerTitle').textContent()).includes('هـ'));
-  const before=(await pool.query('SELECT count(*)::int AS n FROM hani_sign_records WHERE school=$1',[school])).rows[0].n;
   await manager.locator('#from').fill('2027-02-08');
   await manager.locator('#from').dispatchEvent('change');
   assert.ok((await manager.locator('#teacherLedgerLink').getAttribute('href')).includes('date=2027-02-08'));

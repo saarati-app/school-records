@@ -2791,6 +2791,63 @@
     "skipped": 0,
     "status": "MERGED_COMBINED_PG_WEBKIT_PASS_ROUTINE_RELEASE_PENDING",
     "scope": "Actual disposable PostgreSQL 16 with iPhone-emulated WebKit manager daily UI selected two synthetic absences, drew manager signature, teacher-specific real internal notification inbox (no cross-teacher exposure), waiting nonconflicting, teacher reply and signature, manager inbox and approval, PDF retrieval and forbidden foreign PDF, cumulative canonical record link. No school data, actual device or external push proof; per-day consolidated view and exact owner PDF layout still pending.",
+    "deployed": false,
+    "exact_merged_runs": [
+      {
+        "id": 50980900437,
+        "name": "unified owner"
+      },
+      {
+        "id": 50980900533,
+        "name": "owner dashboard"
+      },
+      {
+        "id": 50980900530,
+        "name": "central ledger Hijri calendar"
+      },
+      {
+        "id": 50980900465,
+        "name": "native V5"
+      },
+      {
+        "id": 50980900511,
+        "name": "account recovery"
+      },
+      {
+        "id": 50980900536,
+        "name": "rehearsal"
+      },
+      {
+        "id": 50980900427,
+        "name": "full signature"
+      },
+      {
+        "id": 50980900448,
+        "name": "device push/sequence",
+        "conclusion": "success"
+      },
+      {
+        "id": 50980900539,
+        "name": "expanded status"
+      },
+      {
+        "id": 50980900454,
+        "name": "central snapshot"
+      }
+    ]
+  },
+  "timetable_first_view_20261222": {
+    "owner": "ChatGPT",
+    "pr": 22,
+    "branch": "task/v5-timetable-first-view-20261222",
+    "head": "6d42db46072e385897f32d481fa8c12ee1df4c9b",
+    "base": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
+    "run": 50980823842,
+    "job": 157388233294,
+    "marker": "TIMETABLE_DEFAULT_UNIFIED_TOOLBAR_PRIVATE_IMPORT_A4_PASS",
+    "status": "ISOLATED_SYNTHETIC_BROWSER_PASS_AWAIT_STAFF_RELEASE_BEFORE_MERGE",
+    "scope": "Initial current approved central week in unified classes; four direct view buttons, source-inspired layout, collapsed setup, PDF panel; existing import and approval unchanged. Exact native approved source parity, official school data import and physical acceptance not verified.",
+    "swap_core_issue": 23,
     "deployed": false
   }
 }

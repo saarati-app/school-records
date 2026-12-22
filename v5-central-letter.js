@@ -20,4 +20,57 @@
   d.transactionNumber=n.number;d.date=n.date;
   try{await writeSchool49(db);}catch(e){delete d.transactionNumber;throw e;}
  };
+
+ // New assignment letters use the same canonical native reference in the central
+ // signing engine. A manager explicitly opens the signing flow; no signature
+ // is inferred, uploaded in another person's name, or sent through old demo adapters.
+ const getJson=async(suffix,options)=>{const r=await req(suffix,options);if(!r.ok)throw Object.assign(Error('تعذر فتح مسار التوقيع المركزي ('+r.status+')'),{status:r.status});return r.json()};
+ const centralRef=async(owner,id)=>'v5-native-'+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(owner+'\nletters\n'+id))),n=>n.toString(16).padStart(2,'0')).join('');
+ const base64=blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=reject;reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.readAsDataURL(blob)});
+ let assignmentBusy=false;
+ window.HaniOpenCentralAssignment=async id=>{
+  if(assignmentBusy)return;assignmentBusy=true;
+  try{
+   const d=db.letters?.find(x=>String(x.id)===String(id));
+   if(!d||!d.assignment||d.letterIdentityVersion!==1)throw Error('التكليف المعتمد غير موجود.');
+   if(!navigator.onLine)throw Error('يلزم الاتصال بمرفقي لفتح التوقيع التتابعي.');
+   await window.HaniConfirmCentralLetter(d.id);
+   const actor=await getJson('me');if(actor.role!=='manager'||!actor.id||d.centralLetterOwner&&d.centralLetterOwner!==actor.id)throw Error('يلزم حساب مدير المدرسة نفسه.');
+   const recordId=await centralRef(actor.id,d.id);
+   const read=async()=>{try{return await getJson('records/'+recordId)}catch(e){if(e.status===404)return null;throw e}};
+   let record=await read();
+   if(!record){
+    const directory=await getJson('legacy-stage/bindings');
+    const source=String(d.teacher??'');
+    const staff=(directory.staff||[]).filter(x=>String(x.id)===source);
+    const binding=(directory.bindings||[]).filter(x=>String(x.source)===source&&x.active===true&&(directory.accounts||[]).some(a=>a.id===x.target));
+    if(staff.length!==1||binding.length!==1)throw Error('اربط المعلم المختار بحسابه الفعلي النشط أولاً من إدارة الحسابات.');
+    const teacher=binding[0].target;
+    const unsigned=doc('letters',{...d,signature:null,signatures4951:{}});
+    if(!unsigned.pages?.[0]?.letterIdentity?.assignment)throw Error('تعذرت معاينة نموذج التكليف المعتمد.');
+    for(const p of unsigned.pages){delete p.signature;delete p.teacherMarks12;if(p.letterIdentity)p.letterIdentity.centralSource=true;}
+    const blob=await pdf(unsigned);
+    const positions=unsigned.letterSigningPositions;
+    if(!(blob instanceof Blob)||!Array.isArray(positions)||positions.length!==2||positions[0].slot!=='manager'||positions[1].slot!=='teacher'||positions.some(p=>!Number.isInteger(p.page)||p.page<1||!['x','y','w','h'].every(k=>Number.isFinite(p[k]))||p.x<0||p.y<0||p.w<=0||p.h<=0||p.x+p.w>1||p.y+p.h>1))throw Error('تعذر تحديد مواضع التوقيع في النموذج؛ لم يُرسل شيء.');
+    const data=await base64(blob);if(!data||data.length>3130292)throw Error('المستند أكبر من الحد المسموح للتوقيع.');
+    const after=await getJson('me');if(after.id!==actor.id||after.role!=='manager')throw Error('تغيرت الجلسة قبل الإنشاء.');
+    const body='تكليف معلم بالقيام بأعمال مدير المدرسة\n'+unsigned.pages[0].lines.join('\n');
+    try{record=await getJson('records',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:recordId,body,slots:[{id:'manager',account:actor.id,role:'manager'},{id:'teacher',account:teacher,role:'teacher'}],source:{pdf:data,positions}})})}catch(e){record=await read();if(!record)throw e;}
+   }
+   if(record.id!==recordId||String(record.transactionNumber)!==String(d.transactionNumber)||record.slots?.length!==2||record.slots[0]?.id!=='manager'||record.slots[0]?.account!==actor.id||record.slots[1]?.id!=='teacher'||record.slots[1]?.role!=='teacher'||!record.source)throw Error('لم يطابق المستند المركزي التكليف؛ لم يُرسل شيء.');
+   const finalActor=await getJson('me');if(finalActor.id!==actor.id)throw Error('تغيرت الجلسة؛ افتح التكليف مجدداً.');
+   window.HaniViewGuard?.remember();location.assign('/hani-sequential-ui.html?portal=1&v5=1&record='+encodeURIComponent(recordId));
+  }finally{assignmentBusy=false;}
+ };
+ function mountAssignmentSigning(){
+  if(route!=='preview'||!draft?.pages?.[0]?.letterIdentity?.assignment)return;
+  const l=draft.pages[0].letterIdentity,id=String(l.id??'');
+  if(!id||!db.letters?.some(x=>String(x.id)===id&&x.assignment&&x.letterIdentityVersion===1))return;
+  const app=document.getElementById('app');if(!app)return;
+  let b=app.querySelector('[data-sign4951]')||app.querySelector('#v5-assignment-central-sign');
+  if(!b){b=document.createElement('button');b.type='button';b.className='primary';b.id='v5-assignment-central-sign';(app.querySelector('.toolbar')||app).prepend(b);}
+  b.textContent='فتح التوقيع التتابعي والاعتماد';b.onclick=async()=>{b.disabled=true;try{await window.HaniOpenCentralAssignment(id)}catch(e){alert(e.message)}finally{b.disabled=false}};
+  const download=app.querySelector('[data-act="downloadPDF"]');if(download)download.textContent='تنزيل معاينة غير معتمدة';
+ }
+ const previousDraw=draw;draw=function(){previousDraw();mountAssignmentSigning()};mountAssignmentSigning();
 })();

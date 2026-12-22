@@ -15,3 +15,13 @@ test('canonical timetable occupies teachers and director even without prepared s
 test('no eighth period signature draft can be created from unsupported legacy slot',()=>{
  const r=plan({staff,absent:['abs'],states:[row(1,[p('abs',480,525,8)])],weekly,manager:'m',date});assert.equal(r.jobs.length,0);assert.equal(r.unassigned[0].reason,'unsupported-period');
 });
+test('joint waiting reports combine exact reference and class labels without merging distinct assignments',()=>{
+ const {groupAssignments,waitingHtml}=require('../server-development/v5-staff-waiting-report.cjs');
+ const base={date,reference:'auto:shared',original:'abs',cover:'free',period:1,start:480,end:525,subject:'Math'};
+ const one={...base,grade:1,section:'A',draft:{id:'doc-1',shortRef:'R-001',approved:true,signed:2,total:2}};
+ const two={...base,grade:2,section:'B',draft:{id:'doc-2',shortRef:'R-002',approved:false,signed:1,total:2}};
+ const groups=groupAssignments([one,two,one]);
+ assert.equal(groups.length,1);assert.equal(groups[0].classes.length,2);
+ for(const distinct of [{...two,reference:'auto:other'},{...two,subject:'Science'},{...two,cover:'m'},{...two,start:481},{...two,date:'2026-12-17'}])assert.equal(groupAssignments([one,distinct]).length,2);
+ for(const daily of [true,false]){const html=waitingHtml({day:date,from:date,to:date,rows:[one,two],daily});assert.match(html,/عدد الحصص المسجلة: 1/);assert.ok(html.includes('1 / A + 2 / B'));assert.ok(html.includes('1 / A: معتمدة'));assert.ok(html.includes('2 / B: التوقيعات 1/2'));assert.ok(html.includes('R-001'));assert.ok(html.includes('R-002'));}
+});

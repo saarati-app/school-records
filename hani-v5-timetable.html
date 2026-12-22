@@ -218,8 +218,19 @@ function preparePrivateLink(){
   let b64=hash.slice(8).replace(/-/g,'+').replace(/_/g,'/');while(b64.length%4)b64+='=';
   const data=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64),c=>c.charCodeAt(0))));
   if(D.grades.length&&!confirm('استبدال الجدول المعروض بالجدول المرفق؟ ستراجع إسنادات المعلمين قبل الاعتماد.'))return;
-  await persist({...data,assignments:[]});
-  if(el('persistStatus').textContent.includes('حُفظت المسودة')){button.hidden=true;history.replaceState(null,'',location.pathname+location.search);}
+  // The private link may carry proposed names, never credentials or account IDs.
+  // Match only a single currently bound roster display name. Unmatched or
+  // ambiguous entries remain unassigned; manager reviews before publication.
+  const norm=v=>String(v??'').normalize('NFKC').replace(/[ً-ٰٟـ]/g,'').replace(/\s+/g,' ').trim();
+  const suggestions=Array.isArray(data.suggestedAssignments)?data.suggestedAssignments.slice(0,100):[],assignments=[],seen=new Set();let unmatched=0;
+  for(const x of suggestions){const pair=x?.grade+':'+x?.key,allowed=Array.isArray(x?.names)?x.names.filter(n=>typeof n==='string'&&n.length<=150).map(norm):[];
+   const matches=roster.filter(a=>a.role==='teacher'&&a.name&&a.name!==a.id&&allowed.includes(norm(a.name)));
+   if(!Number.isInteger(x?.grade)||typeof x?.key!=='string'||seen.has(pair)||matches.length!==1){unmatched++;continue}
+   seen.add(pair);assignments.push({grade:x.grade,key:x.key,account:matches[0].id});
+  }
+  const {suggestedAssignments:ignored,...reference}=data;
+  await persist({...reference,assignments});
+  if(el('persistStatus').textContent.includes('حُفظت المسودة')){if(suggestions.length)el('persistStatus').textContent+=' ربط مقترح مطابق للأسماء: '+assignments.length+'، غير مرتبط: '+unmatched+'؛ راجع الإسنادات قبل الاعتماد.';button.hidden=true;history.replaceState(null,'',location.pathname+location.search);}
  }catch(e){el('persistStatus').textContent='تعذر تحميل الرابط؛ استورد ملف HTML الأصلي.';}};
 }
 (async()=>{try{const v=await referenceRequest();actor=v.actor;centralRevision=v.revision;roster=v.accounts;approvedSections=v.approvedSections||{};teacherMode=roster.find(a=>a.id===actor)?.role==='teacher';if(teacherMode){mode='teacherOne';el('backRaw').href='/hani-portal.html';for(const b of document.querySelectorAll('[data-mode]'))if(b.dataset.mode!=='teacherOne')b.hidden=true;}else el('importBox').hidden=false;applyReference(v.reference);preparePrivateLink();if(v.approvedEffective)el('persistStatus').textContent='آخر اعتماد: '+v.approvedEffective;}catch(e){el('persistStatus').textContent=e.message;}})();

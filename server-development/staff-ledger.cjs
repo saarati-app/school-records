@@ -62,7 +62,19 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
   const draft=await draftTx(c,a,b.key,false,reviewedCalendar&&!saved.created);
   return {...saved,draft,waiting:reviewedCalendar&&!saved.created?[]:await integrateWaiting(c,a,[b])};
  }
- async function listTx(c,a,teacher,from,to,includeWaiting=true){range(from,to);if(a.role==='teacher'&&teacher!==a.id)fail(403,'Forbidden');const q=await c.query("SELECT event_key,teacher,kind,from_day::text AS \"from\",to_day::text AS \"to\",note,created_by FROM hani_staff_ledger WHERE school=$1 AND teacher=$2 AND from_day<=$4 AND to_day>=$3 ORDER BY from_day,event_key",[a.school,teacher,from,to]);const days=includeWaiting?await c.query("SELECT day::text AS date,state FROM hani_student_days WHERE school=$1 AND day BETWEEN $2 AND $3 ORDER BY day,student",[a.school,from,to]):{rows:[]};const waiting=new Map();for(const r of days.rows)for(const p of r.state.slots||[]){if(!p.waiting||p.teacher!==teacher&&p.waiting.original!==teacher)continue;const k=JSON.stringify([r.date,p.period,p.waiting.reference,r.state.profile?.grade,r.state.profile?.section]);if(!waiting.has(k))waiting.set(k,{date:r.date,period:p.period,grade:r.state.profile?.grade,section:r.state.profile?.section,subject:p.subject,original:p.waiting.original,cover:p.teacher,reference:p.waiting.reference})}const ids=q.rows.filter(e=>e.kind==='absence').map(e=>accountabilityId(a.school,e.event_key));const docs=ids.length?(await c.query('SELECT id,state FROM hani_sign_records WHERE school=$1 AND id=ANY($2::text[])',[a.school,ids])).rows:[];const byId=new Map(docs.map(d=>[d.id,d.state]));const closed=reviewedCalendar?await calendar.closures(c,a.school,from,to):[];return {events:q.rows.map(e=>{const id=accountabilityId(a.school,e.event_key),r=e.kind==='absence'?byId.get(id):null;return {...e,...(reviewedCalendar?{calendarConflict:e.kind==='absence'&&calendar.staffConflict(closed,e.from,e.to)}:{}),draft:r?{id,approved:!!r.approval,signed:r.slots.filter(s=>s.ink).length,total:r.slots.length}:null}}),waiting:[...waiting.values()].map(w=>reviewedCalendar?{...w,calendarConflict:closed.some(x=>calendar.matches(x,'waiting')&&calendar.overlaps(x,w.date,w.date))}:w)}}
+ async function attachWaitingDocs(c,a,rows){
+   const ids=rows.map(w=>'waiting-'+createHash('sha256').update(JSON.stringify([a.school,w.date,w.period,w.grade,w.section,w.reference])).digest('hex'));
+   const docs=ids.length?(await c.query('SELECT id,state FROM hani_sign_records WHERE school=$1 AND id=ANY($2::text[])',[a.school,ids])).rows:[];
+   const byId=new Map(docs.map(x=>[x.id,x.state]));
+   for(let i=0;i<rows.length;i++){
+    const w=rows[i],r=byId.get(ids[i]),text='سجل توزيع الانتظار اليومي\nالتاريخ: '+w.date+'\nالحصة: '+w.period+'\nالفصل: '+w.grade+' / '+w.section+'\nالمادة: '+w.subject+'\nالغائب: '+w.original+'\nالمنتظر: '+w.cover;
+    if(!r)continue;
+    if(r.body!==text||r.slots?.[0]?.account!==w.cover){w.documentConflict=true;w.previousDocument=ids[i];continue;}
+    if(r.approval&&!require('./sequential-policy.cjs').verify(r)){w.documentConflict=true;continue;}
+    w.draft={id:ids[i],shortRef:r.transactionNumber||ids[i],approved:!!r.approval,signed:r.slots.filter(s=>s.ink).length,total:r.slots.length};
+   }
+ }
+ async function listTx(c,a,teacher,from,to,includeWaiting=true){range(from,to);if(a.role==='teacher'&&teacher!==a.id)fail(403,'Forbidden');const q=await c.query("SELECT event_key,teacher,kind,from_day::text AS \"from\",to_day::text AS \"to\",note,created_by FROM hani_staff_ledger WHERE school=$1 AND teacher=$2 AND from_day<=$4 AND to_day>=$3 ORDER BY from_day,event_key",[a.school,teacher,from,to]);const days=includeWaiting?await c.query("SELECT day::text AS date,state FROM hani_student_days WHERE school=$1 AND day BETWEEN $2 AND $3 ORDER BY day,student",[a.school,from,to]):{rows:[]};const waiting=new Map();for(const r of days.rows)for(const p of r.state.slots||[]){if(!p.waiting||p.teacher!==teacher&&p.waiting.original!==teacher)continue;const k=JSON.stringify([r.date,p.period,p.waiting.reference,r.state.profile?.grade,r.state.profile?.section]);if(!waiting.has(k))waiting.set(k,{date:r.date,period:p.period,grade:r.state.profile?.grade,section:r.state.profile?.section,subject:p.subject,start:p.start,end:p.end,original:p.waiting.original,cover:p.teacher,reference:p.waiting.reference})}if(a.role==='manager'&&includeWaiting)await attachWaitingDocs(c,a,[...waiting.values()]);const ids=q.rows.filter(e=>e.kind==='absence').map(e=>accountabilityId(a.school,e.event_key));const docs=ids.length?(await c.query('SELECT id,state FROM hani_sign_records WHERE school=$1 AND id=ANY($2::text[])',[a.school,ids])).rows:[];const byId=new Map(docs.map(d=>[d.id,d.state]));const closed=reviewedCalendar?await calendar.closures(c,a.school,from,to):[];return {events:q.rows.map(e=>{const id=accountabilityId(a.school,e.event_key),r=e.kind==='absence'?byId.get(id):null;return {...e,...(reviewedCalendar?{calendarConflict:e.kind==='absence'&&calendar.staffConflict(closed,e.from,e.to)}:{}),draft:r?{id,approved:!!r.approval,signed:r.slots.filter(s=>s.ink).length,total:r.slots.length}:null}}),waiting:[...waiting.values()].map(w=>reviewedCalendar?{...w,calendarConflict:closed.some(x=>calendar.matches(x,'waiting')&&calendar.overlaps(x,w.date,w.date))}:w)}}
 
  async function draftWaitingTx(c,a,b){
   if(a.role!=='manager')fail(403,'Manager only');
@@ -119,22 +131,13 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
     if(!p.waiting)continue;
     if(!Number.isInteger(p.period)||p.period<1||p.period>7)fail(409,'توجد حصة انتظار خارج الحصص السبع؛ راجع السجل قبل تصديره');
     const key=JSON.stringify([day,p.period,r.profile?.grade,r.profile?.section,p.waiting.reference]);
-    const row={date:day,period:p.period,grade:r.profile?.grade,section:r.profile?.section,subject:p.subject,original:p.waiting.original,cover:p.teacher,reference:p.waiting.reference};
+    const row={date:day,period:p.period,grade:r.profile?.grade,section:r.profile?.section,subject:p.subject,start:p.start,end:p.end,original:p.waiting.original,cover:p.teacher,reference:p.waiting.reference};
     if(typeof row.original!=='string'||typeof row.cover!=='string'||typeof row.reference!=='string'||!Number.isInteger(row.grade)||typeof row.section!=='string')fail(409,'توجد حصة انتظار ناقصة الهوية');
     const previous=unique.get(key);if(previous&&JSON.stringify(previous)!==JSON.stringify(row))fail(409,'تعارض في إسناد إحدى حصص الانتظار');
     unique.set(key,row);
    }
    const rows=[...unique.values()];
-   const ids=rows.map(w=>'waiting-'+createHash('sha256').update(JSON.stringify([a.school,w.date,w.period,w.grade,w.section,w.reference])).digest('hex'));
-   const docs=ids.length?(await c.query('SELECT id,state FROM hani_sign_records WHERE school=$1 AND id=ANY($2::text[])',[a.school,ids])).rows:[];
-   const byId=new Map(docs.map(x=>[x.id,x.state]));
-   for(let i=0;i<rows.length;i++){
-    const w=rows[i],r=byId.get(ids[i]),text='سجل توزيع الانتظار اليومي\nالتاريخ: '+w.date+'\nالحصة: '+w.period+'\nالفصل: '+w.grade+' / '+w.section+'\nالمادة: '+w.subject+'\nالغائب: '+w.original+'\nالمنتظر: '+w.cover;
-    if(!r)continue;
-    if(r.body!==text||r.slots?.[0]?.account!==w.cover){w.documentConflict=true;continue;}
-    if(r.approval&&!require('./sequential-policy.cjs').verify(r)){w.documentConflict=true;continue;}
-    w.draft={id:ids[i],shortRef:r.transactionNumber||ids[i],approved:!!r.approval,signed:r.slots.filter(s=>s.ink).length,total:r.slots.length};
-   }
+   await attachWaitingDocs(c,a,rows);
    if(reviewedCalendar){const closed=await calendar.closures(c,a.school,from,to);for(const w of rows)w.calendarConflict=closed.some(x=>calendar.matches(x,'waiting')&&calendar.overlaps(x,w.date,w.date));}
    const names=Object.create(null),teacherIds=[...new Set(rows.flatMap(w=>[w.original,w.cover]))];
    if(boundRoster&&teacherIds.length){

@@ -14,10 +14,10 @@ test('daily batch creates per-teacher reply, prevents overlapping absence, cover
  const db=new URL(process.env.HANI_TEST_DB);
  assert.ok(['localhost','127.0.0.1'].includes(db.hostname)&&db.pathname==='/hani_test'&&db.username==='hani_test');
  const pool=new Pool({connectionString:db.href}),school='dot-staff-'+randomUUID();
- const m=school+'-m', t1=school+'-t1',t2=school+'-t2',cover=school+'-cover',foreign=school+'-foreign',s1=school+'-s1',s2=school+'-s2';
+ const m=school+'-m', t1=school+'-t1',t2=school+'-t2',cover=school+'-cover',foreign=school+'-foreign',s1=school+'-s1',s2=school+'-s2',s3=school+'-s3';
  let browser,server;
  try{
-  for(const [id,role,scope] of [[m,'manager',school],[t1,'teacher',school],[t2,'teacher',school],[cover,'teacher',school],[foreign,'teacher',school+'-other'],[s1,'student',school],[s2,'student',school]])await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[id,scope,role]);
+  for(const [id,role,scope] of [[m,'manager',school],[t1,'teacher',school],[t2,'teacher',school],[cover,'teacher',school],[foreign,'teacher',school+'-other'],[s1,'student',school],[s2,'student',school],[s3,'student',school]])await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[id,scope,role]);
   const fixtureRoster={schema:1,staff:[{id:'source-1',name:'معلم تجريبي أول'}],events:[],director:'مدير تجريبي'};
   await pool.query('INSERT INTO hani_legacy_stage(school,revision,payload,updated_by) VALUES($1,1,$2,$3)',[school,fixtureRoster,m]);
   await pool.query('INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,$2,$3,$4)',[school,'source-1',t1,m]);
@@ -36,7 +36,8 @@ test('daily batch creates per-teacher reply, prevents overlapping absence, cover
   const absence=(key,teacher,from=fixtureDay,to=from)=>({kind:'absence',key,teacher,from,to,note:'Synthetic fixture'});
   await student.profile({id:m},s1,'Synthetic student one',1,'أ');
   await student.profile({id:m},s2,'Synthetic student two',2,'أ');
-  for(const [grade,teacher] of [[1,t1],[2,t2]])await student.timetable({id:m},grade,'أ',0,'2027-02-01',[{period:1,start:420,end:465,subject:'Synthetic',teacher}]);
+  await student.profile({id:m},s3,'Synthetic student three',5,'أ');
+  for(const [grade,teacher] of [[1,t1],[2,t2],[5,t1]])await student.timetable({id:m},grade,'أ',0,'2027-02-01',[{period:1,start:420,end:465,subject:'Synthetic',teacher}]);
   const before=await req(t1,'staff-ledger/batch-absence',batch([absence('denied',t1)]));assert.equal(before.status,403);
   const invalid=await req(m,'staff-ledger/batch-absence',batch([absence('atomic-one',t1),absence('atomic-two',foreign)]));assert.equal(invalid.status,404);
   assert.equal((await staff.list({id:m},t1,fixtureDay,fixtureDay)).events.length,0);
@@ -62,9 +63,10 @@ test('daily batch creates per-teacher reply, prevents overlapping absence, cover
   assert.equal((await req(m,'staff-ledger/batch-absence',batch([{...absence('a',t1),note:'changed'}]))).status,409);
   const waiting=await student.waitingReport({id:m},fixtureDay);
   const rows=Array.isArray(waiting)?waiting:waiting.jobs??waiting.rows;
-  assert.ok(Array.isArray(rows)&&rows.length===2,'two distinct class waiting rows');
+  assert.ok(Array.isArray(rows)&&rows.length===3,'three distinct class storage rows, including one joint lesson');
   const generated=payload.waiting.flatMap(day=>day.signatureDrafts||[]);
-  assert.equal(generated.length,2,'one automatic signature draft per assigned class');
+  assert.equal(generated.length,3,'one automatic signature draft per stored class, preserving historical documents');
+  assert.equal(payload.waiting[0].jobs.length,2,'joint classes count as one actual assignment');
   assert.ok(generated.every(d=>d.created));
   const fallback=generated.find(d=>d.cover===m);assert.ok(fallback,'free manager is fallback');
   const teacherWaiting=generated.find(d=>d.cover===cover);assert.ok(teacherWaiting);
@@ -87,7 +89,7 @@ test('daily batch creates per-teacher reply, prevents overlapping absence, cover
   assert.equal(new Set(rows.map(w=>w.cover)).size,2,'no simultaneous cover conflict');
   for(const teacher of [t1,t2]){
    const log=await staff.list({id:m},teacher,fixtureDay,fixtureDay);
-   assert.equal(log.events.length,1);assert.equal(log.waiting.length,1);assert.equal(log.events[0].draft.total,2);
+   assert.equal(log.events.length,1);assert.equal(log.waiting.length,teacher===t1?2:1);assert.equal(log.events[0].draft.total,2);assert.ok(log.waiting.every(w=>w.draft?.id));
   }
   assert.equal((await req(t1,'staff-ledger?teacher='+encodeURIComponent(t2)+'&from='+fixtureDay+'&to='+fixtureDay)).status,403);
   // Actual teacher portal, not a mocked renderer or UI: text is required, ink
@@ -124,7 +126,7 @@ test('daily batch creates per-teacher reply, prevents overlapping absence, cover
    }
   }
   const artifactDir=process.env.HANI_STAFF_ARTIFACTS;if(artifactDir){fs.mkdirSync(artifactDir,{recursive:true});fs.writeFileSync(path.join(artifactDir,'synthetic-approved-absence.pdf'),approvedPdf)}
-  const row=rows.find(w=>w.cover===cover)||rows[0],waitingInput={...row,date:fixtureDay,expectedAccount:m};
+  const row=rows.find(w=>w.cover===cover&&w.grade===teacherWaiting.grade&&w.section===teacherWaiting.section),waitingInput={...row,date:fixtureDay,expectedAccount:m};
   assert.equal((await req(t1,'staff-ledger/waiting-signature',waitingInput)).status,403);
   const wRes=await req(m,'staff-ledger/waiting-signature',waitingInput);assert.equal(wRes.status,200);
   const w=await wRes.json();assert.equal(w.created,false);assert.equal(w.id,teacherWaiting.id,'manual button opens existing automatic draft');
@@ -182,7 +184,7 @@ test('daily batch creates per-teacher reply, prevents overlapping absence, cover
    for(const mode of ['absence','waiting','ledger']){
     await mp.goto(url+'/hani-staff-ledger.html?portal=1&v5=1&view='+mode+'&date='+fixtureDay);
     await mp.locator('#panel').waitFor({state:'visible'});
-    if(mode==='waiting')await mp.getByText('حصص الانتظار لهذا اليوم',{exact:true}).waitFor();
+    if(mode==='waiting'){await mp.getByText('حصص الانتظار لهذا اليوم',{exact:true}).waitFor();const shared=mp.locator('#rows article').last().locator('p').filter({hasText:'1 / أ + 5 / أ'});assert.equal(await shared.count(),1);assert.equal(await shared.locator('a').count(),2,'both exact signed documents are linked within one shared waiting row');assert.equal(await mp.locator('#rows article').last().locator('p').count(),2,'two unique waiting jobs displayed');}
     if(mode==='ledger'){await mp.locator('#teacher').selectOption(t1);await mp.locator('#load').click();await mp.locator('#rows article').first().waitFor();}
     await mp.evaluate(()=>{const el=document.createElement('div');el.textContent='معاينة اصطناعية فقط — ليست بيانات المدرسة';el.style.cssText='background:#fff3cd;padding:8px;text-align:center;font-weight:bold';document.querySelector('main').prepend(el)});
     await mp.screenshot({path:path.join(artifactDir,'synthetic-'+mode+'.png'),fullPage:true});

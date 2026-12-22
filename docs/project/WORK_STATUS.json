@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Focused Hodoor, linked parent safeguards and account controls deployed to existing host; exact public asset/TLS/denial verification passed. Staff absence core issue #14 remains open.",
+  "status": "Combined staff absence manager UI and structured Dot core merged after real disposable PostgreSQL/WebKit acceptance; ordinary integrated release checks pending. Last verified deployed release remains 98041e472aeddcc5d5e5ca518fce8ca6435ebced.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
   "staging_deployed_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
@@ -10,7 +10,7 @@
   "external_acceptance_run": 50966463219,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "No active shared release lease; latest existing-host release exact public readback verified. Preserve scope split; staff core issue #14 pending Dot.",
-  "next": "Recheck Dot issue #14 and evidence for teacher absence structured accountability, waiting linkage, idempotence, cumulative ledger; integrate and test UI only once core verified. Do not repeat passed exact checks unless impacted by new changes. School-account/device acceptance remains separate.",
+  "next": "Check exact merged staff release 0d40513e72be72bfa691e275cb523ba16b85c8ce full/rehearsal and focused groups; ordinary existing host release only after pass. Continue owner timetable-first original layout acceptance and atomic conflict-reject swap (not yet verified), day-grouped staff ledger, simplified roster, physical portal/push and exact official PDF acceptance without school data in repository.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -2736,7 +2736,7 @@
       }
     }
   },
-"dot_staff_core_task_20261222": {
+  "dot_staff_core_task_20261222": {
     "owner": "Dot",
     "issue": 14,
     "branch": "task/dot-staff-absence-core-20261222",
@@ -2770,8 +2770,27 @@
       "evidence": "Actual PostgreSQL 16, iPhone-emulated WebKit teacher portal with typed reply and own ink, wrong-school/other-role denial, manager approval plus archived PDF, 2 simultaneous absences with nonconflicting cover, cumulative links, exact retry, overlap rejection, audited pristine-only upgrade and signed historical record byte equality."
     },
     "implementation": "Structured teacher reply and manager decision in new batch drafts, serialized overlap checks with exact replay, waiting runs only for newly written batch absences, audit/version upgrade for pristine generic version 1; never rewrite signed/approved/edited history.",
-    "next": "ChatGPT review and integrate with PR #13 using exact current development base, run combined changed-code/UI and routine release checks. No merge or publication by Dot; device/live acceptance open.",
-    "safe_to_merge": false,
+    "next": "Combined PR #21 merged on exact base; ordinary merged release tests pending. Preserve historic records and scope split.",
+    "safe_to_merge": true,
     "safe_to_deploy": false
+  },
+  "staff_combined_ui_core_20261222": {
+    "owner": "ChatGPT integrated UI; Dot core unchanged from #20",
+    "pr": 21,
+    "source_ui_pr": 13,
+    "source_core_pr": 20,
+    "issue": 14,
+    "base": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
+    "head": "efb9ab8ec3129062055232ebd0f1eb372e1f12a7",
+    "merged_sha": "0d40513e72be72bfa691e275cb523ba16b85c8ce",
+    "run": 50980427320,
+    "job": 157386947271,
+    "marker": "V5_STAFF_MANAGER_UI_TEACHER_INBOX_WAITING_CUMULATIVE_PDF_PASS",
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "status": "MERGED_COMBINED_PG_WEBKIT_PASS_ROUTINE_RELEASE_PENDING",
+    "scope": "Actual disposable PostgreSQL 16 with iPhone-emulated WebKit manager daily UI selected two synthetic absences, drew manager signature, teacher-specific real internal notification inbox (no cross-teacher exposure), waiting nonconflicting, teacher reply and signature, manager inbox and approval, PDF retrieval and forbidden foreign PDF, cumulative canonical record link. No school data, actual device or external push proof; per-day consolidated view and exact owner PDF layout still pending.",
+    "deployed": false
   }
 }

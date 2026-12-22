@@ -1,0 +1,105 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {Pool}=require('pg'),{randomUUID}=require('node:crypto'),fs=require('node:fs'),path=require('node:path');
+const {webkit,devices}=require('playwright');
+const {open:ledgerOpen}=require('../server-development/staff-ledger.cjs');
+const {open:studentOpen}=require('../server-development/student-store.cjs');
+const {open:recordOpen}=require('../server-development/sequential-store.cjs');
+const {serve,sessions}=require('../server-development/sequential-http.cjs');
+const ink={version:1,strokes:[{width:.02,points:[[.1,.2],[.3,.4]]}]};
+const fixtureDay='2027-02-07'; // Sunday
+const project=path.resolve(__dirname,'..');
+
+test('daily batch creates per-teacher reply, prevents overlapping absence, covers classes and archives response', {timeout:90000}, async()=>{
+ const db=new URL(process.env.HANI_TEST_DB);
+ assert.ok(['localhost','127.0.0.1'].includes(db.hostname)&&db.pathname==='/hani_test'&&db.username==='hani_test');
+ const pool=new Pool({connectionString:db.href}),school='dot-staff-'+randomUUID();
+ const m=school+'-m', t1=school+'-t1',t2=school+'-t2',cover=school+'-cover',foreign=school+'-foreign',s1=school+'-s1',s2=school+'-s2';
+ let browser,server;
+ try{
+  for(const [id,role,scope] of [[m,'manager',school],[t1,'teacher',school],[t2,'teacher',school],[cover,'teacher',school],[foreign,'teacher',school+'-other'],[s1,'student',school],[s2,'student',school]])await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[id,scope,role]);
+  const staff=ledgerOpen(pool), student=studentOpen(pool),record=recordOpen(pool),auth=sessions(pool);
+  const assets={};for(const f of ['hani-sequential-ui.html','hani-sequential-ui.js','ink496.js','hani-visual-status.js']){
+   assets['/'+f]={type:f.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(project,f))};
+  }
+  server=serve(record,auth,assets,{staffLedger:staff,studentStore:student,allowInsecureDevelopment:true});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const url='http://127.0.0.1:'+server.address().port;
+  const tokens=new Map();for(const id of [m,t1,t2,cover,foreign])tokens.set(id,await auth.issue(id));
+  const req=async(account,route,body)=>fetch(url+'/api/signing/'+route,{method:body===undefined?'GET':'POST',headers:{authorization:'Bearer '+tokens.get(account),'content-type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
+  const batch=(events)=>({createDrafts:true,events});
+  const absence=(key,teacher,from=fixtureDay,to=from)=>({kind:'absence',key,teacher,from,to,note:'Synthetic fixture'});
+  await student.profile({id:m},s1,'Synthetic student one',1,'أ');
+  await student.profile({id:m},s2,'Synthetic student two',2,'أ');
+  for(const [grade,teacher] of [[1,t1],[2,t2]])await student.timetable({id:m},grade,'أ',0,'2027-02-01',[{period:1,start:420,end:465,subject:'Synthetic',teacher}]);
+  const before=await req(t1,'staff-ledger/batch-absence',batch([absence('denied',t1)]));assert.equal(before.status,403);
+  const invalid=await req(m,'staff-ledger/batch-absence',batch([absence('atomic-one',t1),absence('atomic-two',foreign)]));assert.equal(invalid.status,404);
+  assert.equal((await staff.list({id:m},t1,fixtureDay,fixtureDay)).events.length,0);
+  const input=batch([absence('a',t1),absence('b',t2)]),result=await req(m,'staff-ledger/batch-absence',input);assert.equal(result.status,200);
+  const payload=await result.json();
+  assert.equal(payload.results.length,2);assert.ok(payload.results.every(e=>e.created&&e.draft.structured));
+  const [r1,r2]=[t1,t2].map(id=>payload.results.find(e=>e.teacher===id).draft.id);
+  for(const [teacher,id] of [[t1,r1],[t2,r2]]){
+   const state=await record.read({id:m},id);assert.deepEqual(state.accountability,{schema:1,teacher,from:fixtureDay,to:fixtureDay});
+   assert.equal((await req(foreign,'records/'+id)).status,404);
+   assert.equal((await req(cover,'records/'+id)).status,404);
+   assert.equal((await req(teacher===t1?t2:t1,'records/'+id)).status,404);
+   const signed=await req(m,'records/'+id+'/sign',{version:state.version,slot:'manager',ink});assert.equal(signed.status,200);
+  }
+  // Replay cannot reassign a lesson or add a new ledger or accountability row.
+  const replay=await (await req(m,'staff-ledger/batch-absence',input)).json();
+  assert.ok(replay.results.every(e=>!e.created&&!e.draft.created&&e.draft.structured));assert.deepEqual(replay.waiting,[]);
+  assert.equal((await req(m,'staff-ledger/batch-absence',batch([absence('overlap',t1,fixtureDay,'2027-02-08')]))).status,409);
+  assert.equal((await req(m,'staff-ledger/batch-absence',batch([{...absence('a',t1),note:'changed'}]))).status,409);
+  const waiting=await student.waitingReport({id:m},fixtureDay);
+  const rows=Array.isArray(waiting)?waiting:waiting.jobs??waiting.rows;
+  assert.ok(Array.isArray(rows)&&rows.length===2,'two distinct class waiting rows');
+  assert.ok(rows.every(w=>![t1,t2].includes(w.cover)),'no absent teacher is assigned to coverage');
+  assert.equal(new Set(rows.map(w=>w.cover)).size,2,'no simultaneous cover conflict');
+  for(const teacher of [t1,t2]){
+   const log=await staff.list({id:m},teacher,fixtureDay,fixtureDay);
+   assert.equal(log.events.length,1);assert.equal(log.waiting.length,1);assert.equal(log.events[0].draft.total,2);
+  }
+  assert.equal((await req(t1,'staff-ledger?teacher='+encodeURIComponent(t2)+'&from='+fixtureDay+'&to='+fixtureDay)).status,403);
+  // Actual teacher portal, not a mocked renderer or UI: text is required, ink
+  // is sent with that actor's session and the manager sees the saved response.
+  browser=await webkit.launch();
+  const teacher=await browser.newPage({...devices['iPhone 13']});
+  await teacher.goto(url+'/hani-sequential-ui.html');
+  await teacher.locator('#token').fill(tokens.get(t1));
+  await teacher.locator('#record').fill(r1);await teacher.locator('#open').click();
+  await teacher.locator('#accountability-reply').waitFor({state:'visible'});
+  assert.equal(await teacher.locator('[data-record="'+r2+'"]').count(),0);
+  await teacher.locator('#accountability-reply').fill('Synthetic teacher explanation');
+  const pad=teacher.locator('#pad');await pad.scrollIntoViewIfNeeded();const b=await pad.boundingBox();assert.ok(b);
+  await teacher.mouse.move(b.x+b.width*.2,b.y+b.height*.3);await teacher.mouse.down();
+  await teacher.mouse.move(b.x+b.width*.6,b.y+b.height*.6,{steps:8});await teacher.mouse.up();
+  await teacher.locator('#sign').click();
+  await teacher.waitForFunction(()=>document.querySelector('#status')?.textContent==='تم حفظ التوقيع في الخادم');
+  const signed=await record.read({id:m},r1);assert.equal(signed.accountability.reply,'Synthetic teacher explanation');assert.equal(signed.slots[1].signedBy,t1);
+  const noDecision=await req(m,'records/'+r1+'/approve',{version:signed.version});assert.equal(noDecision.status,400);
+  const approved=await req(m,'records/'+r1+'/approve',{version:signed.version,decision:'Synthetic manager decision'});
+  assert.equal(approved.status,200);const final=await approved.json();assert.ok(final.approval);
+  assert.equal(final.accountability.decision,'Synthetic manager decision');
+  const pdf=await req(m,'records/'+r1+'/pdf?version='+final.version);assert.equal(pdf.status,200);assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0,5).toString(),'%PDF-');
+  assert.equal((await req(foreign,'records/'+r1+'/pdf?version='+final.version)).status,404);
+  // Historical generic drafts: upgrade only pristine unsigned v1 under lock.
+  const old=absence('generic-pristine',t1,'2027-02-14');
+  const oldDraft=(await staff.add({id:m},old)).draft.id;
+  const original=await record.read({id:m},oldDraft);assert.equal(original.accountability,undefined);
+  const upgraded=(await staff.batchAbsence({id:m},batch([old]))).results[0].draft;
+  assert.ok(upgraded.upgraded&&upgraded.structured&&!upgraded.created);
+  const typed=await record.read({id:m},oldDraft);
+  assert.equal(typed.body,original.body);assert.equal(typed.version,original.version+1);
+  assert.deepEqual(typed.slots,original.slots);
+  assert.equal((await pool.query("SELECT count(*)::int n FROM hani_sign_audit WHERE record=$1 AND action='structure-absence-draft'",[oldDraft])).rows[0].n,1);
+  const signedOld=absence('generic-signed',t1,'2027-02-21');
+  const signedOldDraft=(await staff.add({id:m},signedOld)).draft.id;
+  await record.change({id:m},signedOldDraft,1,'sign',{slot:'manager',ink});
+  const initialSigned=await record.read({id:m},signedOldDraft);
+  const retained=(await staff.batchAbsence({id:m},batch([signedOld]))).results[0].draft;
+  assert.equal(retained.requiresReview,true);assert.equal(retained.structured,false);
+  assert.deepEqual(await record.read({id:m},signedOldDraft),initialSigned,'historic signature untouched');
+  console.log('DOT_REAL_PG_STAFF_BATCH_TEACHER_PORTAL_WAITING_ARCHIVE_PASS');
+ }finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));await pool.end();}
+});

@@ -1,0 +1,30 @@
+name: V5 focused Hodoor exact public readback
+on:
+  push:
+    branches: [verification/v5-hodoor-public-20261222]
+    paths: [.github/workflows/v5-hodoor-public.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact public assets and unauthorized access denied
+        run: |
+          set -euo pipefail
+          origin=https://91.226.221.62
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          for file in hani-sequential-ui.html hani-sequential-ui.js hani-account-admin.html hani-parent-day.js; do
+            curl --fail --silent --show-error --connect-timeout 15 --max-time 30 "$origin/$file" -o "$d/$file"
+            cmp "$file" "$d/$file"
+          done
+          curl -fsS --max-time 20 "$origin/readyz" >/dev/null
+          for path in /api/signing/me /api/signing/paper-attendance /api/signing/account-admin /api/signing/notification-inbox; do
+            test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$origin$path")" = 401
+          done
+          echo HANI_V5_HODOOR_EXACT_PUBLIC_ASSET_TLS_DENIAL_PASS

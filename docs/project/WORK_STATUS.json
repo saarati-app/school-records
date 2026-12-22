@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "PR31 student daily full approved lessons, recording count, Hijri print-media header and cross-portal journey passed actual synthetic PG/WebKit and merged. Exact full 50985718190 for prior 24bf657... passed, ordinary rehearsal 50985718159 still failed; pending Dot #30. Current live unchanged 98041e472aeddcc5d5e5ca518fce8ca6435ebced.",
+  "status": "Exact 52b398452811686857528dea6ef83b2d64bac047 rehearsal passed incl hosted owner HTTPS and rollback; 8 other impacted groups pass. Full retry pending after transient runner PostgreSQL shutdown; prior failing TLS step now passed. Dot #30 prior failure recorded as risk; live still 98041e472aeddcc5d5e5ca518fce8ca6435ebced.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
   "staging_deployed_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
@@ -10,7 +10,7 @@
   "external_acceptance_run": 50966463219,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "No active shared release lease; latest existing-host release exact public readback verified. Preserve scope split; staff core issue #14 pending Dot.",
-  "next": "Check exact merged 52b398452811686857528dea6ef83b2d64bac047 CI including routine rehearsal and Dot #30; ordinary existing-host deployment only if necessary exact checks pass. Continue independent user-requested teacher profile and meeting/Hodoor PDF visual acceptance, no production account deletion or school data in GitHub.",
+  "next": "Wait exact full 50987904787 retry; if pass verify development and infra heads then ordinary staging-release update and public exact asset/TLS/401 readback. No new gate; prior Dot #30 recorded evidence but exact rehearsal passed.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3090,6 +3090,60 @@
     "passed": 1,
     "failed": 0,
     "status": "MERGED_ACTUAL_DISPOSABLE_POSTGRESQL_WEBKIT_PASS_NOT_DEPLOYED",
-    "scope": "Default daily manager view opens actual approved timetable period cells with subjects from canonical slots; recorded slot count not teacher attendance; optional day actions collapse, existing whole-day decisions and parent approval retained, dual on-screen date, Hijri-only print-media heading. Test of print media not actual PDF visual approval, no actual school records or devices. Existing Dot #30 ordinary hosted rehearsal dependency remains."
+    "scope": "Default daily manager view opens actual approved timetable period cells with subjects from canonical slots; recorded slot count not teacher attendance; optional day actions collapse, existing whole-day decisions and parent approval retained, dual on-screen date, Hijri-only print-media heading. Test of print media not actual PDF visual approval, no actual school records or devices. Existing Dot #30 ordinary hosted rehearsal dependency remains.",
+    "exact_runs": {
+      "sha": "52b398452811686857528dea6ef83b2d64bac047",
+      "rehearsal": {
+        "run": 50987904708,
+        "job": 157411202829,
+        "result": "success",
+        "markers": [
+          "HANI_STAGE_BACKUP_RESTORE_VERIFIED",
+          "HANI_STAGE_UPDATE_REHEARSAL_OK",
+          "HANI_NATIVE_V5_HTTPS_SNAPSHOT_OK",
+          "HANI_OWNER_HTTPS_ROLE_ISOLATION_OK",
+          "HANI_ACCOUNT_HOSTED_TLS_RENAME_RECOVERY_ROLE_ISOLATION_OK"
+        ]
+      },
+      "full": {
+        "run": 50987904787,
+        "first_job": 157411203267,
+        "first_result": "failed transient runner PostgreSQL shutting down in managed TLS check; no UI test reached",
+        "retry_job": 157412486342,
+        "retry_result": "in_progress; real managed TLS step passed"
+      },
+      "hodoor": {
+        "run": 50987905036,
+        "result": "success"
+      },
+      "unified": {
+        "run": 50987905152,
+        "result": "success"
+      },
+      "native": {
+        "run": 50987904623,
+        "result": "success"
+      },
+      "device": {
+        "run": 50987905221,
+        "result": "success"
+      },
+      "owner": {
+        "run": 50987904879,
+        "result": "success"
+      },
+      "account": {
+        "run": 50987904706,
+        "result": "success"
+      },
+      "two_device": {
+        "run": 50987904627,
+        "result": "success"
+      },
+      "expanded": {
+        "run": 50987904639,
+        "result": "success"
+      }
+    }
   }
 }

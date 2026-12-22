@@ -10,7 +10,7 @@
   "external_acceptance_run": 50957516272,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "No active shared release lease. Teacher retirement integrated only; staff absence PR #13 pending #14 core. Existing staging remains timetable release.",
-  "next": "Finish teacher absence core response and waiting #14 with Dot, exact release checks for merged account management including standard rehearsal, then routine publication. Owner selects old accounts privately; no automated mutating school records.",
+  "next": "Check staff core #14 without overlap; finish exact student cross-portal PR #16 CI; then meeting return and Hodoor and scoped portal tests. Merged account retirement exact push checks 9/9; routine rehearsal/deployment pending.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -2416,11 +2416,54 @@
           "deployed": false,
           "merged": true,
           "integrated_sha": "9e8d7080b7d40c70942ce9ba2b78b27dab583203",
-          "integrated_scope": "Four expected files only; no core/database/permission changes. Exact SHA push checks running; existing staging rehearsal workflow has no account-admin asset path trigger. Routine checked deployment not yet done."
+          "integrated_scope": "Four expected files only; no core/database/permission changes. Exact SHA push checks running; existing staging rehearsal workflow has no account-admin asset path trigger. Routine checked deployment not yet done.",
+          "exact_push_ci": {
+            "head": "9e8d7080b7d40c70942ce9ba2b78b27dab583203",
+            "passed": 9,
+            "failed": 0,
+            "runs": [
+              50961743858,
+              50961743732,
+              50961743835,
+              50961743719,
+              50961743862,
+              50961743888,
+              50961743842,
+              50961743709,
+              50961743757
+            ],
+            "remaining": "Exact routine rehearsal and publication; existing rootless workflow path filter did not trigger."
+          }
         },
         "staff": "PR #13 remains isolated; existing scoped Dot dependency #14 for structured accountability and waiting/cumulative integration remains open. Owner account deletion is no longer part of the Dot handoff.",
         "no_data_mutation": true
-      }
+      },
+      "student_portal_journey_20261222": {
+        "owner": "ChatGPT",
+        "status": "CANDIDATE_WAITING_CI",
+        "branch": "task/v5-student-portal-journey-20261222",
+        "head": "46011d80df8a9604a5e43b34bb55469de06defbc",
+        "base": "9e8d7080b7d40c70942ce9ba2b78b27dab583203",
+        "pr": 16,
+        "changed_files": [
+          "hani-parent-day.js",
+          "tests/v5-student-portal-journey.browser.cjs",
+          ".github/workflows/v5-student-portal-journey.yml"
+        ],
+        "local_syntax": "PASS",
+        "scope": "Parent authenticated identity guard before and after data reads/replies, on poll and reconnect, clear prior UI when actor changes. New actual disposable PostgreSQL and WebKit browser journey teacher period absence → manager internal alert and release → linked guardian event → full-day absence inquiry/response → manager approval → supervisor denied and session switch; no application core changes.",
+        "run": 50962824302,
+        "ci": "in_progress",
+        "deployed": false
+      },
+      "closure_priority_order_20261222": [
+        "Staff absence, accountability signatures and waiting with existing Dot core issue #14",
+        "Student per-period attendance and parent/teacher linkage",
+        "Meetings/committees/signatures",
+        "Teacher Hodoor application failure record",
+        "Role portal/notification/permission acceptance",
+        "Scoped routine publication existing host"
+      ]
     }
   }
 }

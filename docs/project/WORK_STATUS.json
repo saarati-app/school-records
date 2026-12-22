@@ -9,8 +9,8 @@
   "deployment_run": 51098382237,
   "external_acceptance_run": 51098809797,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "3c990b1 last verified live. New all-feature candidate 1120e82 fixing actual raw links and isolated fixture. Prior deployment 404 cause pinned run typo confirmed, no host failure.",
-  "next": "Verify exact new full and rootless, actual raw/browser, then fetch public CI metadata for exact successful run pair; generate release instruction using returned IDs, verify file contents readback before relying on actual deployment. No user message until whole package live externally confirmed.",
+  "active_scope": "1120e82 confirmed HANI_STAGE_READY on actual Mrfqy, migration preserved 35 original tables, external HTTPS pending.",
+  "next": "Verify external 51123960173 exact release, then user handoff all deployed, with URL and visible badge. Physical acceptance remains user-led.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3983,7 +3983,7 @@
       "focused_result": "SUCCESS",
       "rootless_run": 51107796848,
       "rootless_result": "in progress",
-      "status": "PUSHED SHARED exact final candidate; NOT DEPLOYED",
+      "status": "ACTUAL STAGE DEPLOY SUCCESS, external HTTPS check pending",
       "isolated_sha": "45e2ee6defd9f39f2eea7c69311f418b5760dd87",
       "isolated_rootless_result": "51107796848 failed at strict raw index bytes comparison after migration preserved all 35 tables and HOSTED_READY. Expected intentional served raw-only lettering transform; checked-in raw index still frozen. Corrected exact comparison to expected protected transforms (not weakened).",
       "tree": "b546d7a7b8b46b1f8a02fa61f3c8d045de39d18b",
@@ -4001,6 +4001,26 @@
         "rootless": 51109758946,
         "combined": 51109759015,
         "result": "SUCCESS (same core portfolio, notices, numbering and badge runtime; new commit only raw link guard and tests)"
+      },
+      "exact_gates": {
+        "full": 51122214999,
+        "full_job": 157870553110,
+        "rootless": 51122214917,
+        "rootless_job": 157870552497,
+        "raw": 51122215042,
+        "raw_job": 157870553038,
+        "account": 51122214826,
+        "result": "SUCCESS exact full/rootless, role isolation, 35-table preservation to 37, actual authenticated raw release badge, new feature links, iPad preview and two-device reminders/roster persistence"
+      },
+      "actual_deployment": {
+        "infra_ref": "ec284315570059abb922365e45fefa8e7e384195",
+        "pin": "stage-update 1120e8252febd9edcc55d0b52b15b235164d6b36 51122214999 51122214917",
+        "run": 51123352421,
+        "job": 157874570304,
+        "result": "SUCCESS; HANI_STAGE_RELEASE_CI_VERIFIED, HANI_SCHOOL_FEATURES_MIGRATION_PRESERVED_ALL_35_TABLES, HANI_STAGE_BACKUP_RESTORE_VERIFIED, HANI_STAGE_DATABASE_RESTART_PERSISTENCE_OK, HANI_PILOT_RELEASE_VISIBLE_OK, HANI_SCHOOL_FEATURES_HOSTED_READY, HANI_STAGE_UPDATE_OK, HANI_STAGE_READY exact",
+        "host_ready_at": "2026-12-22T17:30:36Z",
+        "external_run": 51123960173,
+        "external_status": "pending"
       }
     }
   },

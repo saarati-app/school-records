@@ -162,16 +162,16 @@ async function openInlineWorkspace(){
   items.replaceChildren();for(const item of list){const li=make('li',(names[item.action]||'مسودة')+' — '+({pending:'محفوظ محليًا',sending:'بانتظار تأكيد الخادم',confirmed:'أكد الخادم',blocked:'يحتاج مراجعة',conflict:'تعارض'}[item.state]||'غير مؤكد'));if(item.state==='pending'){const discard=make('button','إلغاء المسودة المحلية');discard.type='button';discard.onclick=async()=>{if(confirm('إلغاء المسودة المحلية؟ لا يلغي ذلك أي إجراء وصل للخادم.'))try{await q.discard(item.id);await update();}catch(e){state.textContent=e.message}};li.append(discard)}items.append(li);}
  }
  async function flushInline(){
-  if(inlineFlushing||!dialog.open||!navigator.onLine||!q.isOpen())return;
+  if(inlineFlushing||!dialog.open||!navigator.onLine||document.documentElement.dataset.haniNetwork==='offline'||!q.isOpen())return;
   inlineFlushing=true;try{const result=await q.flush();if(dialog.open&&q.isOpen()){await update();if(result.confirmed)state.textContent='أكد الخادم '+result.confirmed+' عملية؛ يمكنك إغلاق النافذة ومتابعة عملك.';}}catch(e){if(dialog.open)state.textContent=e.message||'لم يُرسل الطابور؛ تبقى المسودات محفوظة.';}finally{inlineFlushing=false;}
  }
  const changed=()=>{void update().catch(e=>{if(dialog.open)state.textContent=e.message});if(navigator.onLine)void flushInline();};
  const reconnected=()=>void flushInline();
  const lockInline=()=>{if(dialog.open)dialog.close();};
  const hidden=()=>{if(document.hidden)lockInline();};
- const cleanup=()=>{q.lock();if(inlinePanel===dialog)inlinePanel=null;window.HaniOfflineWorkspace?.unmount(view);view.replaceChildren();items.replaceChildren();dialog.remove();window.removeEventListener('hani-offline-changed',changed);window.removeEventListener('online',reconnected);window.removeEventListener('hani-offline-device-locked',lockInline);document.removeEventListener('visibilitychange',hidden);if(navigator.onLine)void resumePending();};
+ const cleanup=()=>{q.lock();if(inlinePanel===dialog)inlinePanel=null;window.HaniOfflineWorkspace?.unmount(view);view.replaceChildren();items.replaceChildren();dialog.remove();window.removeEventListener('hani-offline-changed',changed);window.removeEventListener('online',reconnected);window.removeEventListener('hani-network-restored',reconnected);window.removeEventListener('hani-offline-device-locked',lockInline);document.removeEventListener('visibilitychange',hidden);if(navigator.onLine)void resumePending();};
  dialog.addEventListener('close',cleanup,{once:true});dialog.showModal();
- window.addEventListener('hani-offline-changed',changed);window.addEventListener('online',reconnected);window.addEventListener('hani-offline-device-locked',lockInline);document.addEventListener('visibilitychange',hidden);
+ window.addEventListener('hani-offline-changed',changed);window.addEventListener('online',reconnected);window.addEventListener('hani-network-restored',reconnected);window.addEventListener('hani-offline-device-locked',lockInline);document.addEventListener('visibilitychange',hidden);
  try{
   if(await q.mode()!=='device')throw Error('جهّز هذا الجهاز أولًا أثناء الاتصال بالحساب نفسه.');
   if(!dialog.open)return;
@@ -280,7 +280,7 @@ async function showPreparation(button){
 }
 let backgroundBusy=false;
 async function resumePending(){
- if(backgroundBusy||preparing||inlineOpening||inlinePanel?.open||secret||!navigator.onLine||document.hidden||location.pathname==='/hani-offline.html'||document.getElementById('offlineWorkspace'))return;
+ if(backgroundBusy||preparing||inlineOpening||inlinePanel?.open||secret||!navigator.onLine||document.documentElement.dataset.haniNetwork==='offline'||document.hidden||location.pathname==='/hani-offline.html'||document.getElementById('offlineWorkspace'))return;
  try{if(localStorage.getItem(preparedMarker)!=='1')return;}catch{return;}
  backgroundBusy=true;
  try{if(await window.HaniOfflineQueue.mode()!=='device'||preparing||secret)return;await window.HaniOfflineQueue.unlockDevice();const before=await window.HaniOfflineQueue.list();if(before.items.some(x=>x.state==='pending'||x.state==='sending'))await window.HaniOfflineQueue.flush();const after=await window.HaniOfflineQueue.list();window.dispatchEvent(new CustomEvent('hani-offline-queue-summary',{detail:{pending:after.items.filter(x=>x.state==='pending'||x.state==='sending').length,needsReview:after.items.filter(x=>x.state==='conflict'||x.state==='blocked').length}}));}catch{}finally{if(!preparing&&!inlineOpening&&!inlinePanel?.open)window.HaniOfflineQueue.lock();backgroundBusy=false;}

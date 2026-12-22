@@ -4046,5 +4046,18 @@
     "candidate": "1120e8252febd9edcc55d0b52b15b235164d6b36",
     "implementation": "raw protected served HTML header injection of strict server HANI_PILOT_RELEASE_SHA and deployment timestamp, short SHA and numeric Riyadh time; unchanged on-disk V5 original, omitted if unavailable; invalid metadata rejected. Rootless verifies exact expected native letter transform + release badge and aliases/role denials, retains exact all other assets, account /me expects explicit portfolio capability only after migration. Bounded owner dashboard readiness retry preserves all exact assertions.",
     "status": "DEPLOYED actual host HANI_PILOT_RELEASE_VISIBLE_OK and exact authenticated raw rootless HANI_RAW_V5_VISIBLE_DEPLOYED_RELEASE_OK; physical user display pending"
+  },
+  "v5_approved_admin_forms_20261222": {
+    "status": "IMPLEMENTING_ON_ISOLATED_BRANCHES",
+    "base": "1120e8252febd9edcc55d0b52b15b235164d6b36",
+    "integration_branch": "task/v5-approved-admin-models-20261222",
+    "navigation_checkpoint": "8f3a3a35d73bcb54ab5e15570d5c6660af0aac75",
+    "owner": "Dot",
+    "scope": "Owner approved revised three model preview; V5 hosted raw direct Hodoor entry, official high-quality teacher attendance/letter/acting principal assignment, From fixed and To free, preserve numbering, permissions, signatures and previous archive bytes.",
+    "preview": "معاينة_النماذج_بعد_التعديل.pdf",
+    "school_data_mutated": false,
+    "safe_to_deploy": false,
+    "physical_acceptance": false,
+    "updated_at_utc": "2026-12-22T19:03:23.824Z"
   }
 }

@@ -1,7 +1,7 @@
 'use strict';
 (()=>{let registration=null;const req=async(path,method='GET',data)=>{const r=await fetch('/api/signing/push/'+path,{method,credentials:'same-origin',cache:'no-store',headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined});if(!r.ok)throw Error('خدمة التنبيهات غير متاحة لهذا الحساب');return r.json()};
  const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
- async function reg(){return registration||(registration=await navigator.serviceWorker.register('/hani-push-worker.js',{scope:'/',updateViaCache:'none'}))}
+ async function reg(){return registration||(registration=await navigator.serviceWorker.register('/hani-push-worker.js?offline=6',{scope:'/',updateViaCache:'none'}))}
  if('serviceWorker' in navigator&&window.isSecureContext&&navigator.onLine)reg().catch(()=>{});
  async function mount(container){if(!container||container.querySelector('[data-push-control]'))return;const box=document.createElement('div');box.dataset.pushControl='1';const b=document.createElement('button'),msg=document.createElement('p');b.type='button';b.textContent='تفعيل إشعارات الجوال';msg.setAttribute('role','status');box.append(b,msg);container.append(box);
  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){b.disabled=true;msg.textContent='في iPhone وiPad أضف سجلاتي للشاشة الرئيسية ثم افتحه من الأيقونة لتفعيل التنبيهات.';return}

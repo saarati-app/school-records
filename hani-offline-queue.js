@@ -137,19 +137,38 @@ const offlineURL='/hani-offline.html';
 let preparing=false,preparationHost=null;
 async function shellReady(){
  if(!navigator.serviceWorker||!window.isSecureContext)throw Error('هذا المتصفح لا يدعم تجهيز الصفحة دون اتصال');
- const version='hani-offline-public-shell-v5',paths=['/hani-offline.html','/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js'];
- const bounded=(p,ms)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('انتهت مهلة تجهيز ملفات التشغيل')),ms);Promise.resolve(p).then(x=>{clearTimeout(timer);resolve(x)},e=>{clearTimeout(timer);reject(e)})});
- async function ready(){
-  const worker=navigator.serviceWorker.controller;if(!worker)return false;
-  const ok=await new Promise(resolve=>{const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();resolve(false)},450);channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();resolve(e.data?.cacheVersion===version)};try{worker.postMessage({type:'hani-offline-cache-version'},[channel.port2])}catch{clearTimeout(timer);channel.port1.close();resolve(false)}});
-  if(!ok)return false;
-  try{const cache=await bounded(caches.open(version),2000);const responses=await bounded(Promise.all(paths.map(path=>cache.match(new URL(path,location.origin).href))),2000);return responses.every(r=>r?.ok&&r.headers.get('X-Hani-Offline-Static')==='1')}catch{return false}
+ const version='hani-offline-public-shell-v6',script='/hani-push-worker.js?offline=6',scriptURL=new URL(script,location.origin).href,rootScope=new URL('/',location.origin).href,paths=['/hani-offline.html','/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js'];
+ const bounded=(p,ms,message='انتهت مهلة تجهيز ملفات التشغيل')=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error(message)),ms);Promise.resolve(p).then(x=>{clearTimeout(timer);resolve(x)},e=>{clearTimeout(timer);reject(e)})});
+ // Safari can leave the *current* tab controlled by the old worker or without a
+ // controller until a subsequent navigation. Future offline navigation relies
+ // on the active root registration, so verify its versioned script and cache.
+ const active=reg=>reg?.scope===rootScope&&reg.active?.scriptURL===scriptURL&&reg.active.state==='activated';
+ const staticOK=(path,res)=>res?.ok&&!res.redirected&&res.headers.get('X-Hani-Offline-Static')==='1'&&(res.headers.get('Content-Type')||'').startsWith(path.endsWith('.html')?'text/html':'text/javascript');
+ const getRoot=()=>bounded(navigator.serviceWorker.getRegistration('/'),2500,'تعذر التحقق من عامل التشغيل');
+ async function ensureCache(){
+  const cache=await bounded(caches.open(version),2500,'تعذر فتح تخزين ملفات التشغيل');
+  const existing=await bounded(Promise.all(paths.map(path=>cache.match(new URL(path,location.origin).href))),2500);
+  const missing=paths.filter((path,i)=>!staticOK(path,existing[i]));
+  if(missing.length){
+   // Repair only individually missing, explicitly public code assets. Never
+   // cache the owner HTML, authenticated API, student data or documents.
+   const responses=await Promise.all(missing.map(async path=>{const address=new URL(path,location.origin).href;const res=await fetch(address,{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)});if(!staticOK(path,res))throw Error('تعذر حفظ ملف تشغيل عام: '+path);return [address,res];}));
+   await bounded(Promise.all(responses.map(([address,res])=>cache.put(address,res))),4500,'تعذر تثبيت ملفات التشغيل العامة');
+  }
+  const final=await bounded(Promise.all(paths.map(path=>cache.match(new URL(path,location.origin).href))),2500);
+  if(!paths.every((path,i)=>staticOK(path,final[i])))throw Error('لم يؤكد المتصفح اكتمال ملفات التشغيل المحفوظة.');
  }
- if(await ready())return; // The same version is already installed; never redownload it.
- const deadline=Date.now()+14000;
- await bounded(navigator.serviceWorker.register('/hani-push-worker.js',{scope:'/',updateViaCache:'none'}),7000);
- while(Date.now()<deadline){if(await ready())return;await new Promise(resolve=>setTimeout(resolve,200))}
- throw Error('لم يكتمل حفظ ملفات التشغيل خلال المهلة. لم تُمسح سجلاتك؛ اضغط إعادة المحاولة.');
+ const registrations=await bounded(navigator.serviceWorker.getRegistrations(),2500,'تعذر التحقق من التسجيلات السابقة');
+ await bounded(Promise.all(registrations.filter(reg=>{const old=reg.active||reg.waiting||reg.installing;if(!old)return false;const u=new URL(old.scriptURL,location.origin);return u.origin===location.origin&&['/api/signing/v5-original/sw.js','/api/signing/v5/sw.js'].includes(u.pathname)}).map(reg=>reg.unregister())),4000,'تعذر إغلاق عامل التشغيل القديم');
+ let reg=await getRoot();
+ if(!active(reg)){
+  reg=await bounded(navigator.serviceWorker.register(script,{scope:'/',updateViaCache:'none'}),7000,'تعذر بدء عامل التشغيل الجديد');
+  const deadline=Date.now()+12000;
+  while(!active(reg)&&Date.now()<deadline){await new Promise(resolve=>setTimeout(resolve,200));reg=await getRoot();}
+ }
+ if(!active(reg))throw Error('لم يُفعّل Safari عامل التشغيل الجديد بعد. بياناتك محفوظة، اضغط إعادة المحاولة.');
+ await ensureCache();
+ if(!active(await getRoot()))throw Error('تغيرت نسخة عامل التشغيل أثناء التجهيز. أعد المحاولة.');
 }
 async function showPreparation(button){
  if(!navigator.onLine){location.href=offlineURL;return;}

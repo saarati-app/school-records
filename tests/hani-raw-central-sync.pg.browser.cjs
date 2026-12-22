@@ -20,9 +20,10 @@ test('actual raw V5 Windows and iPad same account merge saved teacher registrati
   // Simulates the local work already entered in the user's previous raw Windows version.
   await wc.addInitScript(({seed})=>{if(!localStorage.getItem('school-idb-492-migrated')&&!localStorage.getItem('school-web-v1'))localStorage.setItem('school-web-v1',JSON.stringify({...seed,staff:[{id:'teacher-a',name:'معلم اختبار أول',subjects:['رياضيات']},{id:'teacher-b',name:'معلم اختبار ثان',subjects:['علوم']}]}))},{seed});
   const a=await wc.newPage(),b=await ic.newPage();await a.goto(entry);await a.waitForFunction(()=>document.getElementById('hani-central-sync-state')?.textContent.includes('متزامن مع مرفقي'));
-  await a.locator('[data-school-feature="portfolio"]').waitFor();await a.locator('[data-school-feature="notices"]').waitFor();
+  const group=a.locator('#hani-other-files');await group.waitFor();assert.equal(await a.locator('[data-pilot494] [data-school-feature]').count(),0);await group.click();await a.locator('#hani-other-files-dialog[open]').waitFor();await a.locator('[data-school-feature="portfolio"]').waitFor();await a.locator('[data-school-feature="notices"]').waitFor();
   assert.match(await a.locator('[data-school-feature="portfolio"]').getAttribute('href'),/hani-teacher-portfolio.html/);assert.match(await a.locator('[data-school-feature="notices"]').getAttribute('href'),/hani-school-notices.html/);
-  console.log('HANI_RAW_V5_SCHOOL_FEATURE_LINKS_VISIBLE_PASS');
+  await a.locator('#hani-other-files-dialog').getByRole('button',{name:'إغلاق'}).click();await a.locator('#hani-other-files-dialog').waitFor({state:'detached'});
+  console.log('HANI_RAW_V5_SCHOOL_FEATURE_LINKS_VISIBLE_PASS');console.log('HANI_RAW_V5_OTHER_FILES_GROUP_PASS');
   let remote=await stage.read(owner);assert.deepEqual(remote.payload.staff.map(x=>x.id).sort(),['teacher-a','teacher-b']);assert.equal(remote.payload.v5TimetableReference.fixture,'central reference');
   const own=await a.request.get(origin+'/api/signing/me');assert.equal((await own.json()).school,'raw-sync-fixture');
   await b.goto(entry);await b.waitForFunction(()=>window.schoolStorage492?.readInitial()?.staff?.some(x=>x.id==='teacher-b'));assert.equal(await b.evaluate(()=>db.staff.length),2);

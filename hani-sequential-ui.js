@@ -47,6 +47,14 @@ const accountability=r=>r?.accountability?.schema===1?r.accountability:null;
 let accountabilityStale=false;
 function renderAccountability(a,next,own,approved){
  accountabilityStale=false;
+ const fmt=new Intl.DateTimeFormat('ar-SA',{timeZone:'Asia/Riyadh',calendar:'islamic-umalqura',year:'numeric',month:'2-digit',day:'2-digit',numberingSystem:'arab'});
+ const labelDate=s=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(s||''))return 'غير متاح';const d=new Date(s+'T12:00:00Z');if(!Number.isFinite(+d))return 'غير متاح';const p=Object.fromEntries(fmt.formatToParts(d).map(x=>[x.type,x.value]));return '\u2066'+[p.year,p.month,p.day].join('-')+'\u2069 هـ · \u2066'+s+'\u2069 م'};
+ $('#accountability-origin').hidden=!a;
+ $('#accountability-origin-teacher').textContent=a?(a.teacherName||a.teacher):'';
+ $('#accountability-origin-from').textContent=a?labelDate(a.from):'';
+ $('#accountability-origin-to').textContent=a?labelDate(a.to):'';
+ $('#sign').classList.toggle('accountability-required',!!a&&!approved&&own&&['manager','teacher'].includes(next?.role));
+ $('#approve').classList.toggle('accountability-required',!!a&&!approved&&!next&&actor?.role==='manager');
  $('#accountability-saved').hidden=!a||!(a.reply||a.decision);
  for(const k of ['reply','decision']){
   const v=a?.[k]||'';
@@ -57,7 +65,7 @@ function renderAccountability(a,next,own,approved){
  $('#accountability-reply-area').hidden=!(a&&!approved&&own&&next?.role==='teacher'&&actor?.id===a.teacher);
  const attachmentArea=$('#accountability-attachment-area'),attachmentList=$('#accountability-attachment-list');
  attachmentArea.hidden=$('#accountability-reply-area').hidden;$('#accountability-attachments').value='';
- attachmentList.hidden=!a?.attachments?.length;attachmentList.replaceChildren();
+ attachmentList.hidden=!a?.attachments?.length;attachmentList.replaceChildren();if(a?.attachments?.length){const h=document.createElement('h3');h.textContent='مرفقات إفادة المعلم';attachmentList.append(h);}
  for(const f of a?.attachments||[]){const link=document.createElement('button');link.type='button';link.textContent='تنزيل المرفق: '+f.name;link.onclick=()=>{const bytes=Uint8Array.from(atob(f.data),c=>c.charCodeAt(0)),u=URL.createObjectURL(new Blob([bytes],{type:f.type})),a=document.createElement('a');a.href=u;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),10000)};attachmentList.append(link)}
 
  $('#accountability-decision-area').hidden=!(a&&!approved&&!next&&actor?.role==='manager');

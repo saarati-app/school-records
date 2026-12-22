@@ -48,7 +48,7 @@ test('approved calendar protects canonical staff records and class waiting by sc
   const url='http://127.0.0.1:'+server.address().port;
   browser=await webkit.launch({headless:true});const ctx=await browser.newContext({viewport:{width:820,height:1180},hasTouch:true});
   await ctx.addCookies([{name:'hani_session',value:await auth.issue(m.id),url,httpOnly:true,sameSite:'Strict'}]);
-  const page=await ctx.newPage();await page.goto(url+'/hani-staff-ledger.html');await page.locator('#panel').waitFor();
+  const page=await ctx.newPage();await page.goto(url+'/hani-staff-ledger.html?view=ledger');await page.locator('#panel').waitFor();
   await page.waitForFunction(()=>document.getElementById('status').textContent.includes('الوقائع'));
   await page.locator('#teacher').selectOption(t);await page.locator('#from').fill(historic);await page.locator('#to').fill(historic);
   await page.locator('#load').click();await page.locator('.calendar-conflict').waitFor();

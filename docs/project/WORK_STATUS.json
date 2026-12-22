@@ -2145,6 +2145,38 @@
           "marker": "HANI_TIMETABLE_EXACT_PUBLIC_ASSETS_TLS_DENIAL_PASS",
           "scope": "TLS public address, downloaded hani-timetable.html/js byte-for-byte match deployed expected version; readyz accessible and manager-only APIs return 401 without auth. No real account/session or physical-device acceptance."
         }
+      },
+      "complete_timetable_native_entry_20261222": {
+        "owner": "ChatGPT",
+        "source": "Owner reported broken static class preview and empty legacy teacher PDF on actual iPhone Safari and requested complete timetable inside existing V5 website.",
+        "status": "ISOLATED_BROWSER_PASS_SHARED_RELEASE_PENDING",
+        "branch": "integration/timetable-complete-ui-20261222",
+        "base_sha": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8",
+        "remote_head": "d524df40fa174767d8f1e523e9a7bb975e6e9bd3",
+        "pr": 12,
+        "pr_draft": true,
+        "scope": [
+          "hani-timetable.html",
+          "hani-timetable.js",
+          "server-development/legacy-session-preview.js",
+          "tests/timetable-complete-ui.browser.cjs",
+          ".github/workflows/timetable-complete-ui-candidate.yml"
+        ],
+        "nonoverlap": "Remote exact shared baseline unchanged before isolated branch; compare shows five scoped UI/test files only, exact remote readback equals local content. No database/schema/API/server permission changes, no hidden-work assertion.",
+        "source_validation": "Private source exact structured extraction and parser mapping 128 lessons over 20 day scopes; original assembly and break preserved for display. No source file, school data or accounts committed or sent to server. Imported teacher identities intentionally unassigned.",
+        "local_syntax": "PASS; browser executable missing locally before launch, no local browser acceptance claimed.",
+        "ci": {
+          "run": 50950257960,
+          "job": 157287599194,
+          "head": "d524df40fa174767d8f1e523e9a7bb975e6e9bd3",
+          "conclusion": "success",
+          "marker": "COMPLETE_TIMETABLE_BROWSER_IMPORT_UNIFIED_COLOR_ASSIGN_APPROVED_PASS",
+          "scope": "Actual Chromium mobile-emulated browser with mocked synthetic HTTP: safe HTML parsing, no upload on preview, unified and individual views/subject color, explicit synthetic teacher binding, approved-day request/readback, A4 PDF header and dimensions, stale old-route replacement block. Not full native V5 live browser, real database, visual PDF acceptance, physical iPhone or production deployment."
+        },
+        "live_browser": "Cloud browser refused TLS certificate common-name mismatch; no bypass. Owner screenshots are evidence of legacy defect, not acceptance of fix.",
+        "next": "Exact full and rootless rehearsal at reviewed integration head plus controlled release/rollback; scoped synthetic UI release authorization required under outstanding independent full restore/backup/key gates. Actual school timetable cannot be approved without verified teacher bindings and real-data controls. Existing day-at-a-time approval preserved; no atomic full-school import claim.",
+        "safe_to_merge": false,
+        "safe_to_deploy": false
       }
     }
   }

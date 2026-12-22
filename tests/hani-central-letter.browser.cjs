@@ -23,6 +23,16 @@ test('served raw V5 uses canonical number in real PDF canvas and binary output',
   await page.addInitScript(()=>{window.haniTestCanvas=[];const original=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(t,...a){window.haniTestCanvas.push(String(t));return original.call(this,t,...a)};});
   await page.goto('http://127.0.0.1:'+server.address().port+'/api/signing/v5-original/index.html');
   await page.waitForFunction(()=>typeof db==='object'&&typeof pdf==='function'&&typeof window.HaniConfirmCentralLetter==='function');
+  const offline=await page.context().setOffline(true).then(()=>page.evaluate(async()=>{
+   const item={id:'offline-letter',assignment:false,title:'Offline test',recipient:'Fixture',body:'Unsent',number:null,date:'2026-12-22',centralLetterNumberRequired:true};
+   db.letters.push(item);
+   let rejected=false,blocked=false;try{await window.HaniConfirmCentralLetter(item.id)}catch{rejected=true}
+   try{doc('letters',item)}catch{blocked=true}
+   return {number:item.number,rejected,blocked};
+  }));
+  assert.deepEqual(offline,{number:null,rejected:true,blocked:true});
+  assert.equal(posted,null);
+  await page.context().setOffline(false);
   const out=await page.evaluate(async()=>{
    const pending={id:'browser-fixture',assignment:false,title:'Synthetic title',recipient:'Fixture',body:'Synthetic content',number:null,date:'2026-12-22',centralLetterNumberRequired:true};
    let blocked=false;try{doc('letters',pending)}catch{blocked=true}
@@ -35,6 +45,8 @@ test('served raw V5 uses canonical number in real PDF canvas and binary output',
   assert.equal(out.signature,'%PDF-');assert.ok(out.bytes>1000);assert.match(out.path,/- 42\.pdf$/);
   assert.equal(out.header[0],'الرقم: ٤٢');assert.match(out.numeric,/^[٠-٩]{2}-[٠-٩]{2}-[٠-٩]{4}$/);
   assert.ok(out.canvas.some(x=>x.includes('الرقم: ٤٢')),JSON.stringify(out.canvas.slice(0,20)));
-  assert.ok(out.canvas.some(x=>x.includes(out.numeric)),JSON.stringify(out.canvas.slice(0,20)));
+  const [day,month,year]=out.numeric.split('-');
+  assert.equal(out.header[1],'التاريخ: '+out.numeric);
+  assert.ok(out.canvas.includes('التاريخ: \u2066'+year+'/'+month+'/'+day+'\u2069'),JSON.stringify(out.canvas.slice(0,20)));
  }finally{if(browser)await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
 });

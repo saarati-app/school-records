@@ -2308,7 +2308,8 @@
               "HANI_STAGE_BACKUP_RESTORE_VERIFIED",
               "HANI_STAGE_UPDATE_OK"
             ],
-            "status": "REQUESTED_NOT_YET_VERIFIED"
+            "status": "REQUESTED_NOT_YET_VERIFIED",
+            "run": 50957137419
           }
         }
       }
@@ -2335,7 +2336,7 @@
       ],
       "staff_absence_simple_20261222": {
         "owner": "ChatGPT",
-        "status": "ISOLATED_FRONTEND_IMPLEMENTED_CI_PENDING_CORE_RESPONSE_DEPENDENCY",
+        "status": "ISOLATED_SYNTHETIC_BROWSER_PASS_DOT_CORE_DEPENDENCY_OPEN",
         "branch": "task/v5-staff-absence-simple-20261222",
         "head": "929bdbc7c9a5b31cf95775963565554a073832a7",
         "base": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
@@ -2351,11 +2352,24 @@
         "dot_core_dependency": "Existing deployed batchAbsence calls draftTx with reviewed=false, omitting accountability schema 1 necessary for teacher text response. UI does not sign incomplete drafts. Dot to implement narrow structured teacher response creation, safe reconciliation of preexisting generic drafts, server-level overlap check/transactional idempotence, waiting delivery and verified cumulative figures using existing APIs; no database rewrite. No claim Dot has executed or received a direct message.",
         "synthetic_accounts": "Owner requests existing fake teachers removed and will add own test teachers. Actual account IDs/fixture provenance not yet verified; no deletion or deactivation, no new accounts created; prefer reversible deactivation of only confirmed old fixtures with existing history retained. Do not guess from names.",
         "tests": {
-          "local_syntax": "PASS previous UI revision; CI current exact head pending",
+          "local_syntax": "PASS exact final frontend and test source",
           "first_failed_run": 50957002076,
-          "reason": "Test locator matched both hidden select and checkbox; scoped to #batchTeachers. No browser pass claimed."
+          "reason": "Test locator matched both hidden select and checkbox; scoped to #batchTeachers. No browser pass claimed.",
+          "exact_head": "929bdbc7c9a5b31cf95775963565554a073832a7",
+          "browser": {
+            "run": 50957235785,
+            "job": 157310822859,
+            "conclusion": "success",
+            "marker": "STAFF_DAILY_MULTI_DATE_SIGN_WAITING_UI_PASS",
+            "scope": "Chromium mobile viewport, synthetic mocked HTTP accounts, dates, no-signature refusal, explicit signing two separate structured accountability documents, waiting display and no same-day review for multiday range. No live server, actual DB/device, real data, or actual teacher portal delivery."
+          }
         },
-        "safe_to_deploy": false
+        "safe_to_deploy": false,
+        "dot_core_issue": {
+          "number": 14,
+          "url": "https://github.com/saarati-app/school-records/issues/14",
+          "status": "RECORDED_IN_REPOSITORY_NOT_DIRECT_AGENT_DELIVERY"
+        }
       }
     }
   }

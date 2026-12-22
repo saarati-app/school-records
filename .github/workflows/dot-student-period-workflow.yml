@@ -12,6 +12,8 @@ on:
       - 'hani-portal.*'
       - 'tests/hani-student-period-workflow*.cjs'
       - 'tests/hani-student-register-pdf.test.cjs'
+      - 'tests/hani-interface.spec.cjs'
+      - 'tests/hani-portal-ui.spec.cjs'
       - '.github/workflows/dot-student-period-workflow.yml'
 permissions:
   contents: read

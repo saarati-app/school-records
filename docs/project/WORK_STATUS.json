@@ -3209,7 +3209,21 @@
     "candidate_branch": "verification/v5-supervisor-qr-decode-20261222",
     "candidate_sha": "10e43917aaf09c1f827f96b5bc3b5772b8c29831",
     "candidate_run": 50996856887,
-    "candidate_status": "IN_PROGRESS; syntax check passed; workflow and test only, no application or deployed changes",
-    "new_assertion": "Decode actual QR canvas pixels using an independent decoder, compare exact private link in synthetic memory, then confirm supervisor-only access and revocation. No code logged, no real data."
+    "candidate_status": "SUCCESS; isolated test-only PR #32. No application or deployed changes.",
+    "new_assertion": "Decode actual QR canvas pixels using an independent decoder, compare exact private link in synthetic memory, then confirm supervisor-only access and revocation. No code logged, no real data.",
+    "candidate_job": 157440289609,
+    "passed": 1,
+    "failed": 0,
+    "marker": "V5_SHARED_SUPERVISOR_QR_DECODE_EXACT_AND_SESSION_REVOCATION_WEBKIT_PASS",
+    "pr": 32,
+    "physical_acceptance": false
+  },
+  "owner_ui_feedback_20261222": {
+    "status": "OWNER_DEVICE_REPORTED; no closure claimed",
+    "scope": "Teacher settings must connect multiple subject/class assignments and real workload/roster centrally; present official private timetable visual and full subjects/periods rather than sample, preserve owner choice of removing test teachers; return navigation must preserve valid session and pending status must not remain after completed reads.",
+    "candidate_branch": "task/v5-resolve-stale-pending-banner-20261222",
+    "candidate_sha": "a77b5f6f3ce1b28594c367477a2fc14784d93f92",
+    "candidate_status": "Syntax validated; isolated browser workflow added, CI result pending; no production changes.",
+    "next": "Use owner saved private interactive timetable reference via private handling, no school data in GitHub; verify exact visual and approved data privately. Fix return navigation without bypassing auth."
   }
 }

@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Complete timetable staging verified; teacher absence isolated browser pass and Dot core dependency open; reversible teacher retirement candidate passed real disposable PostgreSQL/WebKit and merged to development; exact CI and routine publication pending.",
+  "status": "Teacher retirement isolated actual PostgreSQL/WebKit pass and integrated; student attendance and linked portal journey actual disposable PostgreSQL/WebKit passed and integrated. Staff absence awaits scoped Dot core #14. Routine release path correction merged; exact release CI and deployment pending.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
   "staging_deployed_sha": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
@@ -9,8 +9,8 @@
   "deployment_run": 50957137419,
   "external_acceptance_run": 50957516272,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "No active shared release lease. Teacher retirement integrated only; staff absence PR #13 pending #14 core. Existing staging remains timetable release.",
-  "next": "Check staff core #14 without overlap; finish exact student cross-portal PR #16 CI; then meeting return and Hodoor and scoped portal tests. Merged account retirement exact push checks 9/9; routine rehearsal/deployment pending.",
+  "active_scope": "No active shared release lease; development includes account retirement and student portal session guard; staging unchanged until exact routine publication. Staff core issue #14 open.",
+  "next": "Check exact full and rehearsal runs for 3aa0df1674c54c517ebf9d90631c738df69d8aef; if pass and no concurrent release then controlled existing host publication and public readback. Continue staff #14 nonoverlap; meeting/committee signed return and Hodoor UI next.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -2440,7 +2440,7 @@
       },
       "student_portal_journey_20261222": {
         "owner": "ChatGPT",
-        "status": "CANDIDATE_RETEST",
+        "status": "ISOLATED_ACTUAL_PG_WEBKIT_PASS_MERGED_DEVELOPMENT",
         "branch": "task/v5-student-portal-journey-20261222",
         "head": "58d460b4349853a2af60e7d5690a5cf6160bd7b8",
         "base": "9e8d7080b7d40c70942ce9ba2b78b27dab583203",
@@ -2453,14 +2453,21 @@
         "local_syntax": "PASS",
         "scope": "Parent authenticated identity guard before and after data reads/replies, on poll and reconnect, clear prior UI when actor changes. New actual disposable PostgreSQL and WebKit browser journey teacher period absence → manager internal alert and release → linked guardian event → full-day absence inquiry/response → manager approval → supervisor denied and session switch; no application core changes.",
         "run": 50963158289,
-        "ci": "in_progress",
+        "ci": "success",
         "deployed": false,
         "first_run": {
           "run": 50962824302,
           "job": 157329174099,
           "conclusion": "failure",
           "reason": "At final test line 38, after replacement cookie, parent session guard reset to login before test could click now-hidden #load. All preceding assertions executed, but no overall pass claimed. Test now triggers reconnect and accepts correct immediate or later reset. Application code unchanged by fix."
-        }
+        },
+        "job": 157330269183,
+        "marker": "V5_STUDENT_PORTAL_FULL_JOURNEY_MANAGER_TEACHER_PARENT_SUPERVISOR_PASS",
+        "passed": 1,
+        "failed": 0,
+        "integrated_sha": "d1cab9f8555648f55527f2f1411ec28727024661",
+        "merged": true,
+        "limitations": "Disposable actual PostgreSQL/WebKit contexts with synthetic fixtures, no live school or physical-device acceptance; per-period attendance, manager release, parent scoped alert, full-day parent response/manager approval, supervisor denied attendance and inbox and wrong parent session reset. No external push or school roster verification."
       },
       "closure_priority_order_20261222": [
         "Staff absence, accountability signatures and waiting with existing Dot core issue #14",
@@ -2469,7 +2476,15 @@
         "Teacher Hodoor application failure record",
         "Role portal/notification/permission acceptance",
         "Scoped routine publication existing host"
-      ]
+      ],
+      "routine_rehearsal_ui_trigger": {
+        "pr": 17,
+        "head": "a6bb6965f12e6f799bfc828d04ade29e1b5915c5",
+        "integrated_sha": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
+        "status": "MERGED_PATH_FILTER_ONLY_EXACT_CI_PENDING",
+        "scope": "Only eight UI asset path patterns added to existing rootless staging-check workflow; no change to commands, deployment eligibility or server/permissions.",
+        "next": "Verify full and rehearsal exact runs for new development SHA, then ordinary release if passing and current coordination unchanged."
+      }
     }
   }
 }

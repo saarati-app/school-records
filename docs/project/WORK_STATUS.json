@@ -10,7 +10,7 @@
   "external_acceptance_run": 50964645218,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "ChatGPT existing-host scoped release of focused Hodoor UI and meeting test evidence in progress; do not move development/dispatcher before documented outcome.",
-  "next": "Exact focused Hodoor release blocked by failed routine rehearsal attempt 1; rerun 50964825828 attempt 2 and full 50964825800; only publish if full exact checks pass. Supervisor QR synthetic actual test now passed; actual device/camera acceptance remains. Staff core #14 still open.",
+  "next": "Check exact focused Hodoor dispatch run 50966108996 and public readback. No merge while publishing. Staff core issue #14 remains outstanding. All other completed synthetic evidence remains recorded.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -2678,7 +2678,7 @@
           "failure": "Later exclusive owner HTTPS step exited 1 after allowed=true, before role isolation completion. Exact failing assertion not confirmed; may be dashboard source assertion, not assumed transient. No changes to actual host or release gate. Only failed rehearsal job requested rerun on same SHA, attempt 2."
         },
         "release": {
-          "status": "COORDINATED_PENDING_DISPATCH",
+          "status": "DISPATCH_REQUESTED_NOT_YET_VERIFIED",
           "sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
           "full": 50964825800,
           "rehearsal": 50964825828,
@@ -2689,7 +2689,9 @@
             "HANI_STAGE_UPDATE_OK",
             "HANI_OWNER_HTTPS_ROLE_ISOLATION_OK"
           ],
-          "scope": "six exact files, two application UI files, no core/schema/permissions change; ten exact groups passed"
+          "scope": "six exact files, two application UI files, no core/schema/permissions change; ten exact groups passed",
+          "infra_commit": "f09d0bb5a29f301f818f08b3a3c76ccc2d65ad19",
+          "run": 50966108996
         }
       },
       "supervisor_qr_browser_verification": {

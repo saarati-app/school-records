@@ -26,6 +26,7 @@ done
 if podman volume exists "$vol" || podman pod exists "$pod" || podman network exists "$legacy_net" || podman secret inspect "$key" >/dev/null 2>&1; then
   echo 'Existing staging resources preserved'; exit 3
 fi
+[[ ! -f deploy/supervisor-review-release.txt ]] || { echo 'Bootstrap the reviewed predecessor then use the controlled staging update for supervisor-review migration'; exit 3; }
 mkdir -m 700 "$state"
 printf '%s\n' "$1" > "$state/release.sha"
 openssl req -x509 -newkey rsa:3072 -nodes -days 365 -subj /CN=localhost \

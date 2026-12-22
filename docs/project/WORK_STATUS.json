@@ -4,13 +4,13 @@
   "status": "Exact 52b398452811686857528dea6ef83b2d64bac047 ORDINARY_CURRENT_HOST_PUBLISHED and independently verified 50990500269. Combined staff/swap/day/student UI changes live. All exact 10 workflow groups and 54 browser checks passed; actual deployment backup/restore and readiness confirmed. Earlier intermittent failures preserved as risks not blanket gates.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "52b398452811686857528dea6ef83b2d64bac047",
-  "staging_deployed_sha": "52b398452811686857528dea6ef83b2d64bac047",
+  "staging_deployed_sha": "caebafbd48df2a7d586c7aae6ffb45481cec8656",
   "infra_ref": "3ae899f38d1c4f04c8b14c5e391a61b44fe3d3d7",
-  "deployment_run": 50990127263,
-  "external_acceptance_run": 50990500269,
+  "deployment_run": 51009907457,
+  "external_acceptance_run": null,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "OWNER STOP: Remaining modified V5 tasks and release suspended; only restoration of original V5 raw preview permitted. Do not deploy pending modified candidate(s), do not restart automatic development. No deletion of records or accounts.",
-  "next": "Only deploy caebafbd48df2a7d586c7aae6ffb45481cec8656 after mandatory exact normal CI/rehearsal. Do not deploy previous candidates or resume development. User will test individual records on the clean V5 and specify changes.",
+  "active_scope": "OWNER-MANDATED STOP: V5 raw workspace published and replaces old modified native workspace access; only record-by-record changes expressly specified and accepted by owner. No background development or previous release deployment.",
+  "next": "Wait for Muhammad's screenshots and instruction for a single record. Preserve original source and repository identity/template files; no autonomous backlog or further test runs. Maintain essential security and mandatory deployment gate. Owner does functional acceptance.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,22 +55,14 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
+  "previous_staging_deployed_sha": "52b398452811686857528dea6ef83b2d64bac047",
   "verified_release": {
-    "sha": "52b398452811686857528dea6ef83b2d64bac047",
-    "scope": "Staff absence/response/signatures/notifications/canonical day & teacher views and waiting/PDF, timetable first unified and atomic swap, daily student approved lesson view, count and Hijri print-media; actual synthetic WebKit/PostgreSQL evidence, current host deployment, external asset/TLS/denials. No actual school records, device push or exact PDF/approved timetable visual acceptance.",
-    "full": 50987904787,
-    "rehearsal": 50987904708,
-    "workflow_groups_passed": 10,
-    "workflow_groups_failed": 0,
-    "deployment": 50990127263,
-    "external": {
-      "run": 50990500269,
-      "job": 157419686623,
-      "marker": "HANI_V5_STAFF_STUDENT_TIMETABLE_EXACT_PUBLIC_TLS_DENIAL_PASS",
-      "result": "success",
-      "scope": "Independent public HTTPS with normal certificate validation, exact byte comparisons for 8 staff/timetable/student/teacher/parent assets, readyz, five anonymous GET denials and unauthorized timetable-swap POST 401. No physical device or actual school data."
-    }
+    "sha": "caebafbd48df2a7d586c7aae6ffb45481cec8656",
+    "scope": "Owner-directed clean original V5 raw workspace with prior native path replaced. Original asset tree preserved exactly; old cloud config/service worker disabled; existing owner authentication retained. No real school device acceptance.",
+    "full": 51008850725,
+    "rehearsal": 51008850740,
+    "deployment": 51009907457,
+    "external": null
   },
   "private_workbook_version": 14,
   "owner_dashboard_checkpoint": {
@@ -3294,7 +3286,7 @@
     ]
   },
   "owner_reset_20261222": {
-    "status": "ORIGINAL_V5_CURRENT_DEVELOPMENT_HEAD_AWAITING_REQUIRED_DEPLOYMENT",
+    "status": "ORIGINAL_V5_DEPLOYED_AND_STAGE_READY",
     "time": "2026-12-22T07:57:30Z",
     "last_recorded_deployed_sha": "52b398452811686857528dea6ef83b2d64bac047",
     "original_main": "d8d753e5c9a615ebdd1df3edfd8f903d2343b305",
@@ -3314,6 +3306,26 @@
     "previous_rehearsal": 51006256175,
     "previous_full": 51006256141,
     "rejected_deploy": 51007372134,
-    "reason": "Host requires exact current development head. New owner reset commit replaces modified hosted workspace with exact V5 original on both previous and new URLs; gateway redirects to raw V5. No account or database deletion; previous code preserved in Git history. Only owner requests one record at a time; user performs acceptance testing. No further automatic development."
+    "reason": "Host requires exact current development head. New owner reset commit replaces modified hosted workspace with exact V5 original on both previous and new URLs; gateway redirects to raw V5. No account or database deletion; previous code preserved in Git history. Only owner requests one record at a time; user performs acceptance testing. No further automatic development.",
+    "deployed_sha": "caebafbd48df2a7d586c7aae6ffb45481cec8656",
+    "deployed_at": "2026-12-22T08:25:05Z",
+    "full": 51008850725,
+    "rehearsal": 51008850740,
+    "infra_commit": "f900a763ecf7f25ae1639a0b680d9ad43df44043",
+    "deployment": 51009907457,
+    "job": 157483290659,
+    "markers": [
+      "HANI_STAGE_RELEASE_CI_VERIFIED",
+      "HANI_STAGE_BACKUP_RESTORE_VERIFIED",
+      "HANI_STAGE_UPDATE_OK",
+      "HANI_STAGE_READY caebafbd48df2a7d586c7aae6ffb45481cec8656"
+    ],
+    "public_entry": "https://91.226.221.62/",
+    "raw_url": "https://91.226.221.62/api/signing/v5-original/index.html",
+    "previous_native_path": "now serves same exact original UI",
+    "data_deletion": false,
+    "actual_school_device_acceptance": false,
+    "external_check": "Exact host stage-status and disposable TLS role/asset proof, owner device verification pending; no independent public HTTPS confirmation on this turn.",
+    "remaining": "No old automatic development; owner supplies one record at a time. Legacy remote cloud config disabled; no claim of working central synchronization or cross-device signatures in unchanged raw preview."
   }
 }

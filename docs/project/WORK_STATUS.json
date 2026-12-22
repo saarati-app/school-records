@@ -2149,10 +2149,10 @@
       "complete_timetable_native_entry_20261222": {
         "owner": "ChatGPT",
         "source": "Owner reported broken static class preview and empty legacy teacher PDF on actual iPhone Safari and requested complete timetable inside existing V5 website.",
-        "status": "ISOLATED_BROWSER_PASS_SHARED_RELEASE_PENDING",
+        "status": "ISOLATED_CHROMIUM_WEBKIT_REAL_PG_PASS_RELEASE_PENDING",
         "branch": "integration/timetable-complete-ui-20261222",
         "base_sha": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8",
-        "remote_head": "d524df40fa174767d8f1e523e9a7bb975e6e9bd3",
+        "remote_head": "82ea2ccae870a416e173391ea33c3c5395f674cd",
         "pr": 12,
         "pr_draft": true,
         "scope": [
@@ -2176,7 +2176,36 @@
         "live_browser": "Cloud browser refused TLS certificate common-name mismatch; no bypass. Owner screenshots are evidence of legacy defect, not acceptance of fix.",
         "next": "Exact full and rootless rehearsal at reviewed integration head plus controlled release/rollback; scoped synthetic UI release authorization required under outstanding independent full restore/backup/key gates. Actual school timetable cannot be approved without verified teacher bindings and real-data controls. Existing day-at-a-time approval preserved; no atomic full-school import claim.",
         "safe_to_merge": false,
-        "safe_to_deploy": false
+        "safe_to_deploy": false,
+        "previous_candidate_head": "d524df40fa174767d8f1e523e9a7bb975e6e9bd3",
+        "updated_file": "hani-timetable.js",
+        "mobile_pdf_memory": "Encode one A4 raster at a time and release canvas; cap complete PDF byte budget; changed export code verified on distinct focused browser run.",
+        "ci_final": {
+          "run": 50950856353,
+          "job": 157289587291,
+          "conclusion": "success",
+          "marker": "COMPLETE_TIMETABLE_BROWSER_IMPORT_UNIFIED_COLOR_ASSIGN_APPROVED_PASS"
+        },
+        "additional_verification": {
+          "branch": "verification/timetable-complete-native-20261222",
+          "head": "8aeb1e279d9de424ebe9dba1a9bee1aceb1138ba",
+          "diff_from_candidate": "Only one independent CI workflow file; application blobs identical.",
+          "run": 50950888747,
+          "webkit": {
+            "job": 157289691757,
+            "passed": 2,
+            "failed": 0,
+            "scope": "Actual WebKit iPad/iPhone viewport native V5 hosted boot and authenticated central timetable entry; two synthetic WebKit contexts via actual disposable PostgreSQL. Not physical devices or live site."
+          },
+          "real_pg": {
+            "job": 157289692055,
+            "passed": 1,
+            "failed": 0,
+            "marker": "DEPLOYED_BASE_TIMETABLE_ASSET_WEEK_VERSION_ROLE_PASS",
+            "scope": "Actual disposable PostgreSQL 16 schedule revision, account assignment, protected school scope and deployed asset allowlist using changed candidate parser."
+          }
+        },
+        "shared_branch_still": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8"
       }
     }
   }

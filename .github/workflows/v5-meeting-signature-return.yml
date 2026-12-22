@@ -1,0 +1,40 @@
+name: V5 meeting committee signed return
+on:
+  push:
+    branches: [task/v5-meeting-signature-return-20261222]
+  pull_request:
+    paths: [tests/v5-meeting-signature-return.pg.cjs]
+permissions:
+  contents: read
+jobs:
+  meeting-committee-return:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U hani_test -d hani_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_TEST_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/hani-pdf-venv"
+          "$RUNNER_TEMP/hani-pdf-venv/bin/pip" install 'weasyprint==65.1'
+          for schema in schema sessions student-schema; do
+            psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"
+          done
+          HANI_PDF_PYTHON="$RUNNER_TEMP/hani-pdf-venv/bin/python" node --test tests/v5-meeting-signature-return.pg.cjs

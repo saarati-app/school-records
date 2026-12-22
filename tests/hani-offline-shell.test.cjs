@@ -13,7 +13,7 @@ function worker(){
   return new Response('PRIVATE server response',{status,headers:maintenance?{'X-Hani-Maintenance':'1'}:{}});
  };
  const cache={put:async(k,v)=>stored.set(k,v),match:async k=>stored.get(k)?.clone()};
- const caches={open:async()=>cache,delete:async name=>{deleted.push(name);if(name==='hani-offline-public-shell-v6')stored.clear();},keys:async()=>['school-web-4.9.9.9','unrelated','hani-offline-public-shell-v3','hani-offline-public-shell-v4','hani-offline-public-shell-v5','hani-offline-public-shell-v6']};
+ const caches={open:async()=>cache,delete:async name=>{deleted.push(name);if(name==='hani-offline-public-shell-v7')stored.clear();},keys:async()=>['school-web-4.9.9.9','unrelated','hani-offline-public-shell-v3','hani-offline-public-shell-v4','hani-offline-public-shell-v5','hani-offline-public-shell-v6','hani-offline-public-shell-v7']};
  const self={location:{origin:scope},addEventListener:(e,fn)=>handlers[e]=fn,skipWaiting:async()=>{},clients:{claim:async()=>{}}};
  vm.runInNewContext(fs.readFileSync('hani-push-worker.js','utf8'),{URL,Response,self,caches,fetch:async(...a)=>reply(...a)});
  return {stored,requests,deleted,online:v=>online=v,invalid:v=>invalid=v,status:v=>status=v,maintenance:v=>maintenance=v,dispatch:(name,arg={})=>{let pending;handlers[name]({...arg,waitUntil:p=>pending=p,respondWith:p=>pending=p});return pending;},request:(path,method='GET',mode='navigate',headers={})=>({url:new URL(path,scope).href,method,mode,headers:new Headers(headers)})};
@@ -48,7 +48,7 @@ test('hosted V5 legacy offline worker is retired without rewriting its raw asset
  const modified=hostedV5BootText(body.toString(),'/api/signing/v5-original/index.html');
  assert.match(body.toString(),/register\('\.\/sw\.js'/);
  assert.doesNotMatch(modified,/register\('\.\/sw\.js'/);
- assert.match(modified,/register\('\/hani-push-worker\.js\?offline=6'/);
- assert.match(modified,/if\(!navigator.onLine\)\{location.href='\/hani-offline.html'/);assert.match(modified,/HaniOfflinePrepare.show\(offlineButton19\)/);
+ assert.match(modified,/register\('\/hani-push-worker\.js\?offline=7'/);
+ assert.doesNotMatch(modified,/if\(!navigator.onLine\)\{location.href='\/hani-offline.html'/);assert.match(modified,/HaniOfflinePrepare.show\(offlineButton19\)/);
  assert.equal(hostedV5BootText(body.toString(),'/index.html'),body.toString());assert.throws(()=>hostedV5BootText('let ready19=false,','/api/signing/v5-original/index.html'));
 });

@@ -77,8 +77,8 @@ async function mount(root){
  }
  if(!snap.rows.length)view.append(t('p','لا توجد متابعة طلاب مسندة لهذا الحساب في نسخة اليوم.'));const queued=(await q.list()).items;if(root.contains(view))addSequential(view,snap,queued,q);
  };
- grab.type='button';grab.onclick=async()=>{grab.disabled=true;try{const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date());await q.capture(day);if(root.contains(view)){await show();status.textContent='جُهزت نسخة مشفرة من بيانات اليوم لهذا الحساب';}}catch(e){status.textContent=e.message}finally{grab.disabled=false}};
+ grab.type='button';if(!navigator.onLine||document.documentElement.dataset.haniNetwork==='offline'){grab.disabled=true;grab.title='تجهيز بيانات جديدة يحتاج اتصالًا بالخادم';}grab.onclick=async()=>{grab.disabled=true;try{const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date());await q.capture(day);if(root.contains(view)){await show();status.textContent='جُهزت نسخة مشفرة من بيانات اليوم لهذا الحساب';}}catch(e){status.textContent=e.message}finally{grab.disabled=false}};
  try{await show()}catch(e){status.textContent=e.message;}
 }
-window.HaniOfflineWorkspace=Object.freeze({mount});
+window.HaniOfflineWorkspace=Object.freeze({mount,unmount:root=>{revokePreviews();root.replaceChildren();}});
 })();

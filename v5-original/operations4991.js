@@ -25,6 +25,6 @@ window.schoolDate4991={dateDisplay,isoFromHijri};
 // remain authoritative; the original standalone V5 continues unchanged.
 (()=>{'use strict';if(!location.pathname.startsWith('/api/signing/v5'))return;const previous=go;go=function(r){
  const view={attendance:'absence',waiting:'waiting',ledger:'ledger',inquiries:'ledger'}[r];
- if(view){(window.HaniViewGuard?.remember(),location.assign('/hani-staff-ledger.html?portal=1&v5=1&view='+view));return}
+ if(view){(window.HaniViewGuard?.remember(),(window.HaniViewGuard?.navigate||location.assign.bind(location))('/hani-staff-ledger.html?portal=1&v5=1&view='+view));return}
  return previous(r);
 };})();

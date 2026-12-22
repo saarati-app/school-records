@@ -46,7 +46,7 @@ draw=function(){oldDraw();decorate();app.querySelectorAll("[data-bridge27=toggle
   const current=()=>section.isConnected&&route==='staffForm'&&String(draft?.id)===source;
   const status=t=>{if(current())info.textContent=t};
   const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='primary';b.textContent=label;b.style.margin='5px';b.onclick=fn;controls.append(b);return b};
-  const open=()=>{if(current())location.assign('/hani-v5-timetable.html?sourceStaff='+encodeURIComponent(source));};
+  const open=()=>{if(current())(window.HaniViewGuard?.navigate||location.assign.bind(location))('/hani-v5-timetable.html?sourceStaff='+encodeURIComponent(source));};
   async function load(){
    if(busy||!current())return;status('جارٍ التحقق من الحساب المرتبط…');controls.replaceChildren();
    try{

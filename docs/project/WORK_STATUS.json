@@ -10,7 +10,7 @@
   "external_acceptance_run": 51098809797,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "3c990b1 live. Visual batch corrected to 38e326b, safe exact tests pending. Combined notices/portfolio additive migration prepared in isolation.",
-  "next": "Confirm exact visual CI and release with public verify; then integrate combined migration and correspondence numbering if verified, preserving original 35 tables. No overlapping deploy.",
+  "next": "Once exact rootless 51102793185 latest attempt succeeds, publish 38e326b and externally verify. Then integrate tested portfolio+notices+numbering on new verified head.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3835,7 +3835,9 @@
       "finder": "true Hijri from/to already wired; attachment inside sign-area hidden during director review; move to saved reply, show original teacher and actual from/to in dual calendar, highlight current action by actor and stage.",
       "focused_run": 51099932636,
       "fixture_followup": "281ae6d208588fd6c9aa7cd7d994fd4cdb6dbc32",
-      "focused_first_result": "51099932636 failed before new UI on document.hidden from multiple browser contexts; fixture corrected bringToFront; isolated rerun pending."
+      "focused_first_result": "51099932636 failed before new UI on document.hidden from multiple browser contexts; fixture corrected bringToFront; isolated rerun pending.",
+      "final_fixture": "3c42817ca2cb1a1fbc38ecf5c731c8078c9b433c",
+      "focused_pass": 51104000284
     },
     "reminders_candidate": {
       "patch": "dot-record-reminders-3c990.patch",
@@ -3865,7 +3867,7 @@
       "sha": "38e326b4289aed7b13fe84ad0e5b6c43ae3a9b18",
       "tree": "8c7eef1b107418f8977462d90bac5e769d827c62",
       "base": "3c990b125a0f6cd0f89fd5326124cb5972fc3595",
-      "status": "CORRECTION PUSHED, NOT DEPLOYED",
+      "status": "All focused runtime and full tests successful; exact rootless rerun only pending; not deployed",
       "scope": "Accountability visible teacher reply original dates/attachments with role-stage action; native reminders; daily canonical absence grouping; exact template first pages, owner-protected raw script/image + Docker COPY. 50 files incl 29 binary previews with source hashes; index unchanged.",
       "local": "12/12 combined local tests incl raw access; 6/6 boot/offline/raw-preview retest; syntax; actual CI pending.",
       "runs": {
@@ -3882,7 +3884,21 @@
         "result": "SUCCESS raw V5 protected preview and custom dated reminder synchronized from Chromium Windows to WebKit iPad; original teacher roster and draft guards preserved."
       },
       "previous_sha": "fd4143364c2a26d979a6371196a1f0ba92aebef6",
-      "corrective_scope": "Old group test counted all links but daily intentionally has 2 accountability+2 waiting original IDs; verify exact per-teacher IDs and no writes before opening. Hijri test checks actual existing link accessible label and canonical ID; restore cumulative note display. Accountability isolated test now uses authenticated inbox API for exact routing, actual browser signature/reply/attachment and approval."
+      "corrective_scope": "Old group test counted all links but daily intentionally has 2 accountability+2 waiting original IDs; verify exact per-teacher IDs and no writes before opening. Hijri test checks actual existing link accessible label and canonical ID; restore cumulative note display. Accountability isolated test now uses authenticated inbox API for exact routing, actual browser signature/reply/attachment and approval.",
+      "latest_gates": {
+        "full": 51102793089,
+        "full_result": "SUCCESS",
+        "rootless": 51102793185,
+        "rootless_attempt": "retry after prior transient owner login assertion; backup/restore and persistence passed on first attempt",
+        "staff_daily": 51102793171,
+        "staff_result": "SUCCESS",
+        "hijri": 51102793110,
+        "hijri_result": "SUCCESS",
+        "raw": 51101336538,
+        "raw_result": "SUCCESS same runtime",
+        "accountability": 51104000284,
+        "accountability_result": "SUCCESS exact same runtime UI; direct signed 1-page A4, two rendered blue signature bands, extracted reply/decision/teacher, exact archive bytes + signer IDs"
+      }
     }
   },
   "v5_timed_announcements_portfolio_daily_followup_20261222": {
@@ -3924,6 +3940,13 @@
   "v5_correspondence_numbering_20261222": {
     "request": "18:53 user wants automatic sequential correspondence/letter number and today's numeric Hijri date, no names of months.",
     "finding": "Existing central document numbers (school lock/idempotent ref) assigns transactionNumber, but raw source letter form still editable local db.serial/number and PDF reads d.number; active raw route doesn't load legacy bridge.",
-    "status": "Isolated corrective implementation ongoing. Preserve historical numbers and same central lock/sequence; new document pending until server canonical confirmation, correct PDF/date on actual raw route, test multiple devices."
+    "status": "isolated tested, not published; integration with next combined notice/portfolio package underway",
+    "candidate": "5b29303cee34b838330b203571a1e84a19c7a7b8",
+    "branch": "hani-letter-isolated-fd41433",
+    "patch_sha256": "01141dcbd97328e554ab68ee27ea6903c8317cba09aa3bd5d70d10aa7a90051c",
+    "pg_result": "2/2 actual PostgreSQL and authenticated HTTP, numbers 1/2 concurrently then 3, same ID idempotent and changed content rejected, outsider denied, native central snapshot preserved.",
+    "browser_run": 51104060195,
+    "browser_job": 157806617852,
+    "browser_result": "SUCCESS exact served raw V5 renders real PDF canonical 42 with numeric Hijri and blocks issue/official PDF when offline/unconfirmed."
   }
 }

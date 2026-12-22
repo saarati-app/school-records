@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Exact 24bf657ec466c140a05da236ad0afb59c1574892 Hodoor/dashboard and impacted checks pass; ordinary staging rehearsal owner HTTPS assertion failed again (50985718159). No deploy. Dot issue #30 has repro. Previous exact live 98041e472aeddcc5d5e5ca518fce8ca6435ebced.",
+  "status": "PR31 student daily full approved lessons, recording count, Hijri print-media header and cross-portal journey passed actual synthetic PG/WebKit and merged. Exact full 50985718190 for prior 24bf657... passed, ordinary rehearsal 50985718159 still failed; pending Dot #30. Current live unchanged 98041e472aeddcc5d5e5ca518fce8ca6435ebced.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
   "staging_deployed_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
@@ -10,7 +10,7 @@
   "external_acceptance_run": 50966463219,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "No active shared release lease; latest existing-host release exact public readback verified. Preserve scope split; staff core issue #14 pending Dot.",
-  "next": "Dot #30 hosted rehearsal repro, preserve every authorization/snapshot predicate; continue independent profile, student daily and PDF presentation work, no direct account deletion, no actual data in GitHub. Full exact 50985718190 still in progress at observation. Retest exact candidate and deploy normally only after passing.",
+  "next": "Check exact merged 52b398452811686857528dea6ef83b2d64bac047 CI including routine rehearsal and Dot #30; ordinary existing-host deployment only if necessary exact checks pass. Continue independent user-requested teacher profile and meeting/Hodoor PDF visual acceptance, no production account deletion or school data in GitHub.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3030,7 +3030,8 @@
       "sha": "24bf657ec466c140a05da236ad0afb59c1574892",
       "full": {
         "run": 50985718190,
-        "result": "in_progress"
+        "result": "success",
+        "job": 157404146656
       },
       "hodoor": {
         "run": 50985718253,
@@ -3072,5 +3073,23 @@
         "result": "success"
       }
     }
+  },
+  "student_daily_approved_lessons_20261222": {
+    "pr": 31,
+    "base": "24bf657ec466c140a05da236ad0afb59c1574892",
+    "head": "ce7c81c423f001be5d72e59c26ee23245cfc5867",
+    "integrated_sha": "52b398452811686857528dea6ef83b2d64bac047",
+    "first_run": 50987222647,
+    "first_failure": "Test opened daily URL without portal=1, intentionally remained on login; corrected test to actual authenticated route, no authorization changes.",
+    "verified_run": 50987609709,
+    "verified_job": 157410267632,
+    "markers": [
+      "V5_DAILY_STUDENT_APPROVED_SUBJECTS_MARKING_HIJRI_PRINT_PASS",
+      "V5_STUDENT_PORTAL_FULL_JOURNEY_MANAGER_TEACHER_PARENT_SUPERVISOR_PASS"
+    ],
+    "passed": 1,
+    "failed": 0,
+    "status": "MERGED_ACTUAL_DISPOSABLE_POSTGRESQL_WEBKIT_PASS_NOT_DEPLOYED",
+    "scope": "Default daily manager view opens actual approved timetable period cells with subjects from canonical slots; recorded slot count not teacher attendance; optional day actions collapse, existing whole-day decisions and parent approval retained, dual on-screen date, Hijri-only print-media heading. Test of print media not actual PDF visual approval, no actual school records or devices. Existing Dot #30 ordinary hosted rehearsal dependency remains."
   }
 }

@@ -4329,7 +4329,7 @@
   "v5_windows_offline_bidirectional_delete_20261222": {
     "status": "INTERIM_PUBLISHED_AND_EXTERNALLY_VERIFIED_FOLLOWUPS_ACTIVE",
     "base": "af0fd19b452004da0ca4059c273ab24f966228ce",
-    "updated_at_utc": "2026-12-22T21:21:51.136Z",
+    "updated_at_utc": "2026-12-22T21:38:47.284Z",
     "evidence": "Owner physical iPad preparation green 100%, Windows Edge 67% and error could not start new service worker; iPad has five staff entries including two similar full names; Windows to iPad propagation only, Windows conflict warning. No private roster inspected outside supplied screenshots.",
     "scope": [
       "Windows offline public-shell activation without weakening encrypted device storage or Safari success",
@@ -4395,8 +4395,27 @@
     "next_integration": {
       "branch": "task/v5-portal-offline-cancellation-20261223",
       "base": "5623ab0af105c13fbb06657ffe7b3423b016a599",
-      "sha": "8d0dc3145ca871f9b7d7323c8cc0f83d4d64e081",
-      "scope": "role auto refresh integrated; awaiting same-page offline agent and final cancellation fixture correction; merge changed legacy-stage and portal lines surgically; no deployment yet"
+      "sha": "83291f771aec3d143b5ff43c5ea232422283e7c0",
+      "scope": "role auto refresh, offline inline candidate 31c91e5, central cancellation ae3db361; surgically preserved safe removal and portal changes",
+      "runs": {
+        "role_prior": 51173104507,
+        "cancel": 51175855098,
+        "raw": 51175855356,
+        "removal": 51175855144,
+        "offline": 51175855090
+      },
+      "result": "role/cancel/raw/removal PASS; offline FAIL (actual teacher returning-role queue count wait), diagnostic isolated 13084bf run 51176355983 pending; no deploy"
+    },
+    "signature_responsive_followup": {
+      "status": "IN_PROGRESS",
+      "branch": "dot-v5-responsive-signature-pad-20261223",
+      "base": "5623ab0af105c13fbb06657ffe7b3423b016a599",
+      "scope": "responsive large director/teacher/parent pad iPhone iPad Windows, no unintended horizontal page overflow, PDF reader contained zoom, lock background/scroll during drawing, one active pointer with stylus priority as browser supports; do not promise hardware palm rejection"
+    },
+    "supervisor_review_followup": {
+      "status": "IN_PROGRESS",
+      "scope": "authorized supervisor enters display name and signs review tied to exact permitted record/version, distinct field/visible addendum, preserve canonical archived PDF and existing signature slots, role and revocation check; no blanket visibility or editing",
+      "base": "5623ab0af105c13fbb06657ffe7b3423b016a599"
     }
   }
 }

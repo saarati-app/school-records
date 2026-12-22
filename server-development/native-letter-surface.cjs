@@ -3,6 +3,8 @@
 function identityLetterPages(d,p,logo){
  return (async()=>{
   const m=p.letterIdentity,images=[],width=595,height=842;let c,x,y;
+  if(m.assignment)d.letterSigningPositions=[];
+  function signingPosition(slot,left,top,w,h){if(!m.assignment)return;d.letterSigningPositions.push({slot,page:images.length+1,x:left/width,y:top/height,w:w/width,h:h/height});}
   const ink='#173e39',green='#168574',light='#e4f0ec',border='#a8c8bf',isDraft=!!m.draft;
   const numeric=v=>String(v??'').replace(/([٠-٩]{2})-([٠-٩]{2})-([٠-٩]{4})/g,'\u2066$3/$2/$1\u2069');
   function t(value,right,top,size=12,bold=false,align='right'){
@@ -38,15 +40,15 @@ function identityLetterPages(d,p,logo){
    ensure(m.assignment?245:105);const top=y;
    t('مدير المدرسة',445,top+10,11,false,'center');t(m.director||'مدير المدرسة',445,top+29,11,true,'center');
    t('التوقيع:',525,top+45,10);line(345,top+48,495,top+48,true);
-   await mark(p.signature,348,top+46,155,36);
+   signingPosition('manager',348,top+46,155,36);if(!d.letterUnsignedSource)await mark(p.signature,348,top+46,155,36);
    t('ختم المدرسة',145,top+10,11,false,'center');box(95,top+25,100,52);await mark(p.stamp35||p.stamp12,97,top+27,96,48);
    y=top+97;
    if(m.assignment){
     box(30,y,535,25,true);t('إقرار المعلم المكلف بالاطلاع والاستلام',555,y+17,11,true);y+=43;
     paragraph('أقرّ بالاطلاع على التكليف واستلامه، والالتزام بتنفيذ المهام خلال المدة المحددة.',{size:11,gap:3});
-    const signed=Array.isArray(p.teacherMarks12)&&p.teacherMarks12[0]?.img;
+    const signed=!d.letterUnsignedSource&&Array.isArray(p.teacherMarks12)&&p.teacherMarks12[0]?.img;
     t('الاسم: '+(m.teacher||'............................'),560,y,11);t('التاريخ: '+(signed&&m.ackDate?m.ackDate:'........................'),270,y,11);y+=25;
-    t('التوقيع:',560,y,11);line(35,y+4,510,y+4,true);await mark(signed,300,y-3,175,30);y+=32;
+    t('التوقيع:',560,y,11);line(35,y+4,510,y+4,true);signingPosition('teacher',300,y-3,175,30);await mark(signed,300,y-3,175,30);y+=32;
    }
   }
   start();paragraph('من: مدير مدرسة الحني الابتدائية',{size:11,bold:true,gap:4});paragraph('إلى: '+(m.recipient||'................................................................................'),{size:11,gap:6});
@@ -73,7 +75,7 @@ function apply(source){
  swap("+' - '+hij(d.date),'رقم '+ar(d.number),`data-act=\"openDoc\" data-kind=\"letters\"","+' - '+hij(d.date),d.centralLetterNumberRequired&&!d.transactionNumber?'مسودة بانتظار الرقم المركزي':'رقم '+ar(d.transactionNumber||d.number),`data-act=\"openDoc\" data-kind=\"letters\"");
  swap("${field('الرقم','number',d.number,'number')}${field('التاريخ','date',d.date,'date')}","<p>الرقم: يُخصص مركزيًا عند الحفظ</p>${`<p>تاريخ الإصدار: ${hij(d.date)} هـ</p>`}");
  swap("let n=+v.number;if(!Number.isInteger(n)||n<1||db.letters.some(x=>x.number===n)||db.events.some(x=>x.number===n))throw Error('الرقم مستخدم أو غير صالح');if(draft.assignment&&v.from>v.to)throw Error('راجع فترة التكليف');let d={...draft,...v,number:n};db.serial=Math.max(db.serial,n+1);db.letters.push(d);if(!(await save()))return;back();showDoc('letters',d);if(d.assignment&&window.batch4952)await window.batch4952('letters',d);return;",
- "if(draft.assignment&&v.from>v.to)throw Error('راجع فترة التكليف');if(db.letters.some(x=>x.id===draft.id))throw Error('هذه المسودة محفوظة بالفعل');let d={...draft,...v,number:null,centralLetterNumberRequired:true};delete d.transactionNumber;db.letters.push(d);if(!(await save())){db.letters=db.letters.filter(x=>x.id!==d.id);return}back();if(window.HaniConfirmCentralLetter)try{await window.HaniConfirmCentralLetter(d.id)}catch(e){alert(e.message);return}showDoc('letters',d);if(d.assignment&&d.transactionNumber&&window.batch4952)await window.batch4952('letters',d);return;");
+ "if(draft.assignment&&v.from>v.to)throw Error('راجع فترة التكليف');if(db.letters.some(x=>x.id===draft.id))throw Error('هذه المسودة محفوظة بالفعل');let d={...draft,...v,number:null,centralLetterNumberRequired:true};delete d.transactionNumber;db.letters.push(d);if(!(await save())){db.letters=db.letters.filter(x=>x.id!==d.id);return}back();if(window.HaniConfirmCentralLetter)try{await window.HaniConfirmCentralLetter(d.id)}catch(e){alert(e.message);return}showDoc('letters',d);if(d.assignment&&d.transactionNumber&&d.letterIdentityVersion!==1&&window.batch4952)await window.batch4952('letters',d);return;");
  swap("if(kind==='letters'){title=d.assignment?","if(kind==='letters'){if(d.centralLetterNumberRequired&&!d.transactionNumber)throw Error('لا يصدر خطاب دون الرقم المركزي');title=d.assignment?");
  swap("+' - '+d.date+' - '+d.number+'.pdf';return {title,path,pages:[{lines,signature:d.signature}]}}","+' - '+d.date+' - '+(d.transactionNumber||d.number)+'.pdf';return {title,path,pages:[{lines,signature:d.signature}]}}");
  swap("if(kind==='letters')p.header4955=['الرقم: '+ar(d.number),'التاريخ: '+hij(d.date)","if(kind==='letters')p.header4955=['الرقم: '+ar(d.transactionNumber||d.number),'التاريخ: '+hij(d.date)");
@@ -85,7 +87,7 @@ swap("field('من','from',d.from,'date')","field('من تاريخ','from',d.from
 swap("field('إلى','to',d.to,'date')","field('إلى تاريخ','to',d.to,'date')");
 swap("p('من: مدير '+db.school);p('إلى: '+d.recipient);p('السلام عليكم ورحمة الله وبركاته، وبعد:');if(d.assignment){p('نظرًا لـ '+d.reason+' '+(d.details||'')+'، خلال الفترة من '+fmt(d.from)+' إلى '+fmt(d.to)+'، فقد تم تكليف المعلم '+name(d.teacher)+' بالقيام بمهام مدير المدرسة إضافة إلى عمله.');p('إقرار المعلم بالاستلام: '+name(d.teacher));p('رقم الهوية: '+ar(db.staff.find(x=>x.id===d.teacher)?.civilId||''));p('توقيع المعلم: ..........................')}else (d.body||'').split('\\n').forEach(p);",
 "p('من: '+(d.letterIdentityVersion===1?'مدير مدرسة الحني الابتدائية':'مدير '+db.school));p('إلى: '+d.recipient);if(d.letterIdentityVersion===1&&!d.assignment)p('الموضوع: '+(d.title||''));p('السلام عليكم ورحمة الله وبركاته، وبعد:');if(d.assignment){if(d.letterIdentityVersion===1){p('نظرًا لـ '+d.reason+(d.details?'، '+d.details:'')+'، وحاجة العمل إلى استمرار انتظام سير العمل المدرسي، فقد تقرر تكليفكم بالقيام بأعمال مدير المدرسة، إضافةً إلى عملكم، خلال الفترة الموضحة أدناه.');p('المعلم المكلف: '+name(d.teacher));p('من تاريخ '+hij(d.from)+' هـ إلى تاريخ '+hij(d.to)+' هـ');p('آمل مباشرة الأعمال الإدارية والإشراف على انتظام الدراسة ومتابعة المهام خلال مدة التكليف، وفق الصلاحيات المحددة، وإبلاغ مدير المدرسة بما يستجد من أمور تستلزم المتابعة.');p('شاكرين لكم تعاونكم، ومتمنين لكم التوفيق.');p('إقرار المعلم المكلف بالاطلاع والاستلام');p('أقرّ بالاطلاع على التكليف واستلامه، والالتزام بتنفيذ المهام خلال المدة المحددة.')}else{p('نظرًا لـ '+d.reason+' '+(d.details||'')+'، خلال الفترة من '+fmt(d.from)+' إلى '+fmt(d.to)+'، فقد تم تكليف المعلم '+name(d.teacher)+' بالقيام بمهام مدير المدرسة إضافة إلى عمله.');p('إقرار المعلم بالاستلام: '+name(d.teacher));p('رقم الهوية: '+ar(db.staff.find(x=>x.id===d.teacher)?.civilId||''));p('توقيع المعلم: ..........................')}}else{(d.body||'').split('\\n').forEach(p);if(d.letterIdentityVersion===1)p('وتقبلوا خالص التحية والتقدير.')}");
-swap("return {title,path,pages:[{lines,signature:d.signature}]}}","return {title,path,pages:[{lines,signature:d.signature,...(d.letterIdentityVersion===1?{letterIdentity:{assignment:!!d.assignment,recipient:d.recipient||'',topic:d.title||'',body:d.body||'',teacher:d.assignment?name(d.teacher):'',reason:d.reason||'',details:d.details||'',from:d.from?hij(d.from)+' هـ':'',to:d.to?hij(d.to)+' هـ':'',director:db.director||'',draft:!d.transactionNumber,ackDate:d.signatures4951?.['0']?.date?hij(String(d.signatures4951['0'].date).slice(0,10))+' هـ':''}}:{})}]}}");
+swap("return {title,path,pages:[{lines,signature:d.signature}]}}","return {title,path,...(d.letterIdentityVersion===1?{letterIdentityVersion:1,id:String(d.id),teacherSourceId:d.assignment?String(d.teacher||\'\'):\'\'}:{}),pages:[{lines,signature:d.signature,...(d.letterIdentityVersion===1?{letterIdentity:{assignment:!!d.assignment,recipient:d.recipient||'',topic:d.title||'',body:d.body||'',teacher:d.assignment?name(d.teacher):'',reason:d.reason||'',details:d.details||'',from:d.from?hij(d.from)+' هـ':'',to:d.to?hij(d.to)+' هـ':'',director:db.director||'',draft:!d.transactionNumber,ackDate:d.signatures4951?.['0']?.date?hij(String(d.signatures4951['0'].date).slice(0,10))+' هـ':''}}:{})}]}}");
 swap("for(let p of d.pages){if(p.official14)","for(let p of d.pages){if(p.letterIdentity){images.push(...await identityLetterPages(d,p,logo));continue;}if(p.official14)");
 swap("async function pdf(d){",identityLetterPages.toString()+"\nasync function pdf(d){");
 swap("d.querySelector('#edit35').onclick=()=>d.close();","if(out.pages[0]?.letterIdentity){let logo=new Image();logo.src='moe-logo4955.png';void logo.decode().then(()=>identityLetterPages(out,out.pages[0],logo)).then(images=>{if(!d.isConnected||!d.open)return;a.replaceChildren();for(const b of images){let im=new Image();im.alt='معاينة الخطاب';im.src='data:image/jpeg;base64,'+b;im.style.cssText='width:100%;height:auto;display:block';a.append(im)}d.querySelector('.marks35').replaceChildren()}).catch(()=>{})}d.querySelector('#edit35').onclick=()=>d.close();");

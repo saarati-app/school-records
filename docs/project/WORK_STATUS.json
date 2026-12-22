@@ -4048,7 +4048,7 @@
     "status": "DEPLOYED actual host HANI_PILOT_RELEASE_VISIBLE_OK and exact authenticated raw rootless HANI_RAW_V5_VISIBLE_DEPLOYED_RELEASE_OK; physical user display pending"
   },
   "v5_approved_admin_forms_20261222": {
-    "status": "INTEGRATED_DEVELOPMENT_EXACT_RELEASE_CI_PENDING",
+    "status": "EXACT_CI_VERIFIED_DEPLOYMENT_DISPATCHED",
     "base": "1120e8252febd9edcc55d0b52b15b235164d6b36",
     "integration_branch": "task/v5-approved-admin-models-20261222",
     "navigation_checkpoint": "ef13666836e7953f3a235841fab2d0f4a3afec46",
@@ -4058,7 +4058,7 @@
     "school_data_mutated": false,
     "safe_to_deploy": false,
     "physical_acceptance": false,
-    "updated_at_utc": "2026-12-22T19:18:34.372Z",
+    "updated_at_utc": "2026-12-22T19:23:43.513Z",
     "navigation_ci": {
       "run": 51144136291,
       "job": 157947296868,
@@ -4107,6 +4107,19 @@
       ],
       "result": "passed; only boot-mount corrective change from prior tested paper and native navigation candidate"
     },
-    "next": "Await full/rootless push runs on hani-v5-6-development exact integrated SHA, then checked stage-update and external verification."
+    "next": "Await real stage release HANI_STAGE_READY then public external check; no release success claimed yet.",
+    "exact_full_run": 51147058650,
+    "exact_rootless_run": 51147058683,
+    "exact_letter_run": 51147058658,
+    "exact_raw_run": 51147059047,
+    "exact_paper_candidate_run": 51146772064,
+    "deploy_commit": "276484e6467fecc271248447ad1f5796d95143af",
+    "deploy_command": "stage-update 33ff972f29aea3c94d42ea87d236377d18a54bc6 51147058650 51147058683",
+    "deploy_command_verified": true,
+    "independent_old_suite_failures": {
+      "notification_and_owner_dashboard": "5 vs 4 portal tile count, matching previous release 51122214853 job 157870553522",
+      "old_native_route": "legacy /v5/index.html expectation, matching previous 51122215210 job 157870554262; actual raw route test passes",
+      "visual_status": "legacy expanded status fixture synthetic-pass expected but blank; visual status sources unchanged"
+    }
   }
 }

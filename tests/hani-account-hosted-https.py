@@ -38,7 +38,7 @@ assert req(api+'account-recovery/recover',{'code':enrolled['codes'][0],'newPassw
 status,headers,_=req(api+'login',{'account':alias,'password':new_password})
 assert status==200
 cookie=headers['Set-Cookie'].split(';')[0]
-assert req(api+'me',cookie=cookie)[2]=={'id':teacher,'role':'teacher','school':'hani-acceptance-synthetic'}
+assert req(api+'me',cookie=cookie)[2]==dict({'id':teacher,'role':'teacher','school':'hani-acceptance-synthetic'},**({'teacherPortfolio':True} if pathlib.Path('deploy/school-features-release.txt').is_file() else {}))
 assert req(api+'owner-project.html',cookie=cookie)[0]==403
 assert req(api+'v5/index.html',cookie=cookie)[0]==403
 print('HANI_ACCOUNT_HOSTED_TLS_RENAME_RECOVERY_ROLE_ISOLATION_OK')
@@ -63,7 +63,7 @@ if os.environ.get('HANI_CI_ACTIVATED_OWNER_PASSWORD'):
     status,headers,_=req(api+'login',{'account':alias,'password':new})
     assert status==200
     cookie=headers['Set-Cookie'].split(';')[0]
-    assert req(api+'me',cookie=cookie)[2]=={'id':owner,'role':'manager','school':'hani-acceptance-synthetic'}
+    assert req(api+'me',cookie=cookie)[2]==dict({'id':owner,'role':'manager','school':'hani-acceptance-synthetic'},**({'teacherPortfolio':True} if pathlib.Path('deploy/school-features-release.txt').is_file() else {}))
     assert req(api+'owner-project.html',cookie=cookie)[0]==200
     assert req(api+'v5/index.html',cookie=cookie)[0]==200
     print('HANI_ACCOUNT_HOSTED_OWNER_IMMUTABLE_GRANT_OK')

@@ -46,6 +46,6 @@ jobs:
           HANI_SCHOOL_FEATURES_TEST_DB: postgresql://postgres@127.0.0.1:5432/hani_school_features
           HANI_SCHOOL_NOTICES_TEST_DB: postgresql://postgres@127.0.0.1:5432/hani_school_notices
           HANI_CENTRAL_LETTER_DB: postgresql://postgres@127.0.0.1:5432/hani_letters_test
-        run: node --test tests/hani-school-features-migration.pg.test.cjs tests/hani-school-notices.pg.test.cjs tests/hani-central-letter.pg.test.cjs
+        run: node --test tests/hani-school-features-migration.pg.test.cjs tests/hani-school-notices.pg.test.cjs tests/hani-central-letter.pg.test.cjs tests/hani-raw-release-badge.test.cjs
       - run: npx playwright install --with-deps chromium
       - run: node --test tests/hani-central-letter.browser.cjs

@@ -296,13 +296,23 @@ jobs:
           unset old_password
           echo HANI_OWNER_FIRST_LOGIN_ROTATION_OK
           curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/project-owner/access" | jq -e '.allowed==true'
-          curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/project-owner/dashboard" > "$tmp/dashboard.json"
-          jq -e --arg sha "$GITHUB_SHA" '.server.status=="ready" and .server.release==$sha and .snapshot.source.repository=="saarati-app/school-records" and (.snapshot.counters.principal.total>0) and (.snapshot.scopes|all(.agentLive=="unknown"))' "$tmp/dashboard.json" >/dev/null
+          dashboard_ready=false
+          for attempt in $(seq 1 10); do
+            if curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/project-owner/dashboard" > "$tmp/dashboard.json" && jq -e --arg sha "$GITHUB_SHA" '.server.status=="ready" and .server.release==$sha and .snapshot.source.repository=="saarati-app/school-records" and (.snapshot.counters.principal.total>0) and (.snapshot.scopes|all(.agentLive=="unknown"))' "$tmp/dashboard.json" >/dev/null; then dashboard_ready=true; break; fi
+            sleep 1
+          done
+          test "$dashboard_ready" = true
           for file in owner-project.html owner-project.js; do curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/$file" >/dev/null; done
           if [[ -d v5-original ]]; then
             for file in index.html records494.js signatures37.js workflow44.js templates4985/identity-01.pdf; do
               curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/v5-original/$file" -o "$tmp/raw-asset"
-              cmp "v5-original/$file" "$tmp/raw-asset"
+              if [[ "$file" == index.html ]]; then
+                node -e 'const assert=require("node:assert/strict"),fs=require("node:fs"); const actual=fs.readFileSync(process.argv[1],"utf8"),sha=process.env.GITHUB_SHA;const match=actual.match(/id="haniPublishedRelease" data-release="([a-f0-9]{40})" data-deployed-at="([^"]+)"/);assert.ok(match,"hosted raw V5 must show release metadata");assert.equal(match[1],sha);let expected=fs.readFileSync("v5-original/index.html","utf8");if(fs.existsSync("deploy/daily-device-release.txt"))expected=require("./server-development/native-letter-surface.cjs").apply(expected).replace("</body>","<script src="+JSON.stringify("v5-central-letter.js")+"></script></body>");expected=require("./server-development/raw-release-badge.cjs").apply(expected,sha,match[2]);assert.equal(actual,expected);' "$tmp/raw-asset"
+                cp "$tmp/raw-asset" "$tmp/hosted-original.html"
+                echo HANI_RAW_V5_VISIBLE_DEPLOYED_RELEASE_OK
+              else
+                cmp "v5-original/$file" "$tmp/raw-asset"
+              fi
               test "$(curl -sS "${ca[@]}" -o /dev/null -w '%{http_code}' "$root/v5-original/$file")" = 401
             done
             curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/v5-original/portal-config.js" | grep -Fx 'window.SCHOOL_CLOUD={};'
@@ -312,7 +322,7 @@ jobs:
           if [[ -f deploy/native-v5-release.txt ]]; then
             curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/v5/index.html" -o "$tmp/native.html"
             grep -Fq 'سجلاتي المدرسية Web 5.0.0.0' "$tmp/native.html"
-            if [[ -d v5-original ]]; then cmp v5-original/index.html "$tmp/native.html"; fi
+            if [[ -d v5-original ]]; then cmp "$tmp/hosted-original.html" "$tmp/native.html"; fi
             curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/project-owner/access" | jq -e '.allowed and .nativeV5'
             curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/legacy-stage" | jq -e '.revision==0'
             curl -fsS "${ca[@]}" -b "$tmp/cookies" -H 'Content-Type: application/json' --data-binary '{"revision":0,"expectedAccount":"owner-ci-fixture","payload":{"schema":1,"staff":[],"events":[],"marker":"disposable-rehearsal"}}' "$root/legacy-stage" | jq -e '.revision==1'

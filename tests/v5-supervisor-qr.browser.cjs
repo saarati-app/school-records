@@ -16,11 +16,11 @@ test('manager generated shared QR link works in two supervisor WebKit sessions a
   m.once('dialog',d=>d.accept());await m.locator('#openShared').click();await m.locator('#sharedBox').waitFor({state:'visible'});
   const link=await m.locator('#sharedLink').inputValue(),u=new URL(link);assert.equal(u.origin,url);assert.ok(new URLSearchParams(u.hash.slice(1)).get('code'));
   assert.ok(await m.locator('#sharedQr').evaluate(c=>{const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return a.some((v,i)=>i%4===3&&v>0)&&a.some((v,i)=>i%4===0&&v<20)}));
-  const enter=async()=>{const c=await browser.newContext({viewport:{width:390,height:844},hasTouch:true}),p=await c.newPage();await p.goto(link);assert.equal(new URL(p.url()).hash,'');await p.locator('#supervisorEnter').click();await p.locator('#home').waitFor({state:'visible'});const me=await p.evaluate(async()=>await (await fetch('/api/signing/me')).json());assert.equal(me.role,'supervisor');assert.equal(await p.locator('a[href="/hani-account-admin.html"]').count(),0);assert.equal(await p.evaluate(async()=> (await fetch('/api/signing/account-admin')).status),403);return p};
+  const enter=async()=>{const c=await browser.newContext({viewport:{width:390,height:844},hasTouch:true}),p=await c.newPage();await p.goto(link);assert.equal(new URL(p.url()).hash,'');await p.locator('#home').waitFor({state:'visible'});const me=await p.evaluate(async()=>await (await fetch('/api/signing/me')).json());assert.equal(me.role,'supervisor');assert.equal(await p.locator('a[href="/hani-account-admin.html"]').count(),0);assert.equal(await p.evaluate(async()=> (await fetch('/api/signing/account-admin')).status),403);return p};
   const one=await enter(),two=await enter();
   m.once('dialog',d=>d.accept());await m.locator('#closeShared').click();await m.locator('#status').filter({hasText:'تم إغلاق البوابة وإلغاء جلسات المشرفين'}).waitFor();
   for(const p of [one,two])assert.equal(await p.evaluate(async()=> (await fetch('/api/signing/me')).status),401);
-  const third=await (await browser.newContext()).newPage();await third.goto(link);await third.locator('#supervisorEnter').click();await third.locator('#status').filter({hasText:'تعذر تسجيل الدخول'}).waitFor();assert.equal(await third.evaluate(async()=> (await fetch('/api/signing/me')).status),401);
+  const third=await (await browser.newContext()).newPage();await third.goto(link);await third.locator('#status').filter({hasText:'تعذر تسجيل الدخول'}).waitFor();assert.equal(await third.evaluate(async()=> (await fetch('/api/signing/me')).status),401);
   console.log('V5_SHARED_SUPERVISOR_QR_LINK_AND_SESSION_REVOCATION_WEBKIT_PASS');
  }finally{if(browser)await browser.close();if(server)await new Promise(y=>server.close(y));await pool.end()}
 });

@@ -9,8 +9,8 @@
   "deployment_run": 51009907457,
   "external_acceptance_run": null,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "OWNER-MANDATED STOP: V5 raw workspace published and replaces old modified native workspace access; only record-by-record changes expressly specified and accepted by owner. No background development or previous release deployment.",
-  "next": "Wait for Muhammad's screenshots and instruction for a single record. Preserve original source and repository identity/template files; no autonomous backlog or further test runs. Maintain essential security and mandatory deployment gate. Owner does functional acceptance.",
+  "active_scope": "OWNER-DIRECTED SINGLE ADDITION: approved V6 central sequential signing into clean V5, Dot currently publishing c2d42657e2ea0689dcc037aa91af9344562c81e6. No other changes, no new backlog, no concurrent deploy.",
+  "next": "Verify the mandatory exact head release gates and publish this single addition. Then stop and wait for Muhammad's own acceptance or next specific record direction.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3327,5 +3327,15 @@
     "actual_school_device_acceptance": false,
     "external_check": "Exact host stage-status and disposable TLS role/asset proof, owner device verification pending; no independent public HTTPS confirmation on this turn.",
     "remaining": "No old automatic development; owner supplies one record at a time. Legacy remote cloud config disabled; no claim of working central synchronization or cross-device signatures in unchanged raw preview."
+  },
+  "v5_sequential_addition_20261222": {
+    "owner": "Dot by direct instruction",
+    "request": "V6 approved central sequential signing into clean V5 raw",
+    "base": "caebafbd48df2a7d586c7aae6ffb45481cec8656",
+    "sha": "c2d42657e2ea0689dcc037aa91af9344562c81e6",
+    "status": "PUSHED_SHARED_HEAD_REQUIRED_RELEASE_CHECKS_PENDING",
+    "scope": "One raw V5 navigation card, focused reuse of existing central sequential signature UI/session, template or exact PDF upload (2 MiB), existing signer order/entitlements/approval and archive engine unchanged. No automatic retroactive record migration or unrelated changes. User tests actual use.",
+    "local_checks": "syntax and original asset/owner boundary smoke passed",
+    "prior_release_preserved": "caebafbd48df2a7d586c7aae6ffb45481cec8656"
   }
 }

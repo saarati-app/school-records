@@ -1,1 +1,1 @@
-compare-address
+verify

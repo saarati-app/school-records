@@ -1,15 +1,15 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Hodoor exact release passed all ten workflow groups including retry of previously failed rehearsal; ordinary deployment intent coordinated.",
+  "status": "Focused Hodoor UI now deployed to existing server exact SHA; external readback pending. Account and parent improvements preserved. Staff core issue #14 remains open.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
-  "staging_deployed_sha": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
-  "infra_ref": "56a314f833c2198dd5884385df1718e02d6a13fb",
-  "deployment_run": 50964292590,
-  "external_acceptance_run": 50964645218,
+  "verified_code_base": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
+  "staging_deployed_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
+  "infra_ref": "f09d0bb5a29f301f818f08b3a3c76ccc2d65ad19",
+  "deployment_run": 50966108996,
+  "external_acceptance_run": null,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "ChatGPT existing-host scoped release of focused Hodoor UI and meeting test evidence in progress; do not move development/dispatcher before documented outcome.",
+  "active_scope": "Exact focused Hodoor existing-host deployment confirmed; public readback pending; retain current release scope.",
   "next": "Check exact focused Hodoor dispatch run 50966108996 and public readback. No merge while publishing. Staff core issue #14 remains outstanding. All other completed synthetic evidence remains recorded.",
   "pending": [
     "physical device acceptance",
@@ -55,16 +55,16 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
+  "previous_staging_deployed_sha": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
   "verified_release": {
-    "sha": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
-    "scope": "Existing controlled staging release: exact account-admin HTML/JS and parent-day JS bytes verified via TLS, readiness and private endpoints 401 unauthenticated. No actual school data or account actions.",
-    "full": 50963477532,
-    "rehearsal": 50963477505,
-    "workflow_groups_passed": 9,
+    "sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
+    "scope": "Focused Hodoor UI and meeting regression test; existing server exact deployment confirmed. No real school data, no actual school account/evidence changes.",
+    "full": 50964825800,
+    "rehearsal": 50964825828,
+    "workflow_groups_passed": 10,
     "workflow_groups_failed": 0,
-    "deployment": 50964292590,
-    "external": 50964645218
+    "deployment": 50966108996,
+    "external": null
   },
   "private_workbook_version": 14,
   "owner_dashboard_checkpoint": {
@@ -259,14 +259,14 @@
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   },
   "previous_verified_release": {
-    "sha": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
-    "scope": "Complete timetable UI only, existing school-record server. No server/schema changes or actual teacher timetable import.",
-    "full": 50955723056,
-    "rehearsal": 50955723061,
-    "workflow_groups_passed": 12,
+    "sha": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
+    "scope": "Existing controlled staging release: exact account-admin HTML/JS and parent-day JS bytes verified via TLS, readiness and private endpoints 401 unauthenticated. No actual school data or account actions.",
+    "full": 50963477532,
+    "rehearsal": 50963477505,
+    "workflow_groups_passed": 9,
     "workflow_groups_failed": 0,
-    "deployment": 50957137419,
-    "external": 50957516272
+    "deployment": 50964292590,
+    "external": 50964645218
   },
   "chatgpt_v5_continuity": {
     "owner": "ChatGPT",
@@ -395,11 +395,11 @@
     "handover_sha": "88467a02cfa9d9794339e2ce29f96098726522e2"
   },
   "active_checkpoint": {
-    "sha": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
+    "sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
     "branch": "hani-v5-6-development",
-    "status": "published-synthetic-verified",
-    "deployment": 50964292590,
-    "external": 50964645218
+    "status": "staging-deployed-external-readback-pending",
+    "deployment": 50966108996,
+    "external": null
   },
   "counter_evidence_checkpoint": {
     "owner": "ChatGPT",
@@ -2678,20 +2678,23 @@
           "failure": "Later exclusive owner HTTPS step exited 1 after allowed=true, before role isolation completion. Exact failing assertion not confirmed; may be dashboard source assertion, not assumed transient. No changes to actual host or release gate. Only failed rehearsal job requested rerun on same SHA, attempt 2."
         },
         "release": {
-          "status": "DISPATCH_REQUESTED_NOT_YET_VERIFIED",
+          "status": "EXISTING_HOST_DEPLOYED_EXTERNAL_READBACK_PENDING",
           "sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
           "full": 50964825800,
           "rehearsal": 50964825828,
           "attempt": 2,
-          "job": 157337996111,
+          "job": 157340016595,
           "markers": [
+            "HANI_STAGE_RELEASE_CI_VERIFIED",
             "HANI_STAGE_BACKUP_RESTORE_VERIFIED",
             "HANI_STAGE_UPDATE_OK",
-            "HANI_OWNER_HTTPS_ROLE_ISOLATION_OK"
+            "HANI_STAGE_READY 98041e472aeddcc5d5e5ca518fce8ca6435ebced"
           ],
           "scope": "six exact files, two application UI files, no core/schema/permissions change; ten exact groups passed",
           "infra_commit": "f09d0bb5a29f301f818f08b3a3c76ccc2d65ad19",
-          "run": 50966108996
+          "run": 50966108996,
+          "external_branch": "verification/v5-hodoor-public-20261222",
+          "external_head": "f28d138845c189440677e991d5d9cf5e983b7e6a"
         }
       },
       "supervisor_qr_browser_verification": {

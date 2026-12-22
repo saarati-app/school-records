@@ -1,0 +1,30 @@
+name: V5 account and parent asset live readback
+on:
+  push:
+    branches: [verification/v5-account-student-public-20261222]
+    paths: [.github/workflows/v5-account-student-public.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exact released assets and protected API denial
+        run: |
+          set -euo pipefail
+          origin=https://91.226.221.62
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          for file in hani-account-admin.html hani-account-admin.js hani-parent-day.js; do
+            curl --fail --silent --show-error --connect-timeout 15 --max-time 30 "$origin/$file" -o "$d/$file"
+            cmp "$file" "$d/$file"
+          done
+          curl -fsS --max-time 20 "$origin/readyz" >/dev/null
+          for path in /api/signing/me /api/signing/account-admin '/api/signing/attendance/parent-day?date=2026-12-22'; do
+            test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$origin$path")" = 401
+          done
+          echo HANI_V5_ACCOUNT_STUDENT_EXACT_PUBLIC_ASSET_TLS_DENIAL_PASS

@@ -3895,7 +3895,9 @@
     "notices_candidate": {
       "branch": "hani-notices-isolated-3c990b1",
       "commit": "809eb554904f08256cd910e623220594a5830efe",
-      "status": "isolated integration, input checks passed; actual HTTP/PG pending, feature flag off until migration."
+      "status": "REAL PostgreSQL 16.16 and authenticated HTTP 1/1 PASS with fixture, inclusive Riyadh dates, teacher/parent/manager scope, manager archive/edit CAS and PDF attachment 404 before/after, cross-school denial. No real data or publication.",
+      "patch": "school-notices-isolated/school-notices-integration.patch + school-notices-raw-v5-link.patch",
+      "grants": "SELECT INSERT UPDATE only; no DELETE"
     },
     "portfolio_candidate": {
       "patches": [
@@ -3904,6 +3906,7 @@
         "teacher-portfolio-migration.patch"
       ],
       "status": "REAL isolated PostgreSQL HTTP passed canonical shared row/bytes, school role denial, retry idempotency, MIME validation and same teacher account after username change; legacy 11 categories and 5 per category; additive migration pending coordination with notices; browser not verified."
-    }
+    },
+    "combined_migration": "Prepare on visual fd41433 isolated; 35 original tables preserved, 2 additive tables (37); distinct role grants; no production change until visual release and combined rehearsal."
   }
 }

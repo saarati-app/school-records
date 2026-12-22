@@ -96,5 +96,5 @@ async function load(feedback){
 }
 async function start(){clear();const me=await req('/me');if(!['manager','parent'].includes(me.role))throw Error('هذه الصفحة للمدير وولي الأمر فقط.');actor=me;$('heading').textContent=me.role==='parent'?'إشعارات أبنائي والإفادات':'مراجعة إشعارات الطلاب والإفادات';$('controls').hidden=$('workflow').hidden=false;$('absence').hidden=me.role!=='manager';$('day-link').hidden=me.role!=='parent';await load();}
 const today=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
-$('date').value=today.year+'-'+today.month+'-'+today.day;$('refresh').onclick=()=>act(()=>actor?load():start());window.addEventListener('pagehide',clear);window.addEventListener('pageshow',e=>{if(e.persisted)act(start);});act(start);
+const selectedDate=new URLSearchParams(location.search).get('date');$('date').value=/^\d{4}-\d{2}-\d{2}$/.test(selectedDate||'')?selectedDate:today.year+'-'+today.month+'-'+today.day;$('refresh').onclick=()=>act(()=>actor?load():start());window.addEventListener('pagehide',clear);window.addEventListener('pageshow',e=>{if(e.persisted)act(start);});act(start);
 })();

@@ -10,7 +10,7 @@
   "external_acceptance_run": 50957516272,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "No active shared release lease; development includes account retirement and student portal session guard; staging unchanged until exact routine publication. Staff core issue #14 open.",
-  "next": "Check exact full and rehearsal runs for 3aa0df1674c54c517ebf9d90631c738df69d8aef; if pass and no concurrent release then controlled existing host publication and public readback. Continue staff #14 nonoverlap; meeting/committee signed return and Hodoor UI next.",
+  "next": "Exact release full 50963477532 and rehearsal 50963477505 still running, publish existing server only if verified. Check focused Hodoor #19 exact 50963946604; meeting #18 actual test passed; keep those independent while release is running. Staff #14 core remains open with no new verified change.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -2486,58 +2486,58 @@
         "next": "Verify full and rehearsal exact runs for new development SHA, then ordinary release if passing and current coordination unchanged.",
         "exact_runs": [
           {
-            "name": "Hani isolated account recovery browser and database",
-            "id": 50963477504,
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "name": "Hani project owner dashboard integrated check",
-            "id": 50963477518,
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "name": "Hani V5 two-device central snapshot boundary",
-            "id": 50963477460,
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "name": "Mrfqy rootless staging rehearsal",
             "id": 50963477505,
+            "name": "Mrfqy rootless staging rehearsal",
             "status": "in_progress",
             "conclusion": null
           },
           {
-            "name": "Hani expanded status browser check",
             "id": 50963477573,
-            "status": "in_progress",
-            "conclusion": null
+            "name": "Hani expanded status browser check",
+            "status": "completed",
+            "conclusion": "success"
           },
           {
-            "name": "Hani native V5 hosted synthetic preview",
-            "id": 50963477599,
-            "status": "in_progress",
-            "conclusion": null
+            "id": 50963477504,
+            "name": "Hani isolated account recovery browser and database",
+            "status": "completed",
+            "conclusion": "success"
           },
           {
-            "name": "Hani device push and global transaction sequence",
-            "id": 50963477538,
-            "status": "in_progress",
-            "conclusion": null
+            "id": 50963477518,
+            "name": "Hani project owner dashboard integrated check",
+            "status": "completed",
+            "conclusion": "success"
           },
           {
-            "name": "Hani isolated signature checks",
+            "id": 50963477460,
+            "name": "Hani V5 two-device central snapshot boundary",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
             "id": 50963477532,
+            "name": "Hani isolated signature checks",
             "status": "in_progress",
             "conclusion": null
           },
           {
-            "name": "Hani unified owner workspace and private recovery candidate",
+            "id": 50963477538,
+            "name": "Hani device push and global transaction sequence",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 50963477599,
+            "name": "Hani native V5 hosted synthetic preview",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
             "id": 50963477559,
-            "status": "in_progress",
-            "conclusion": null
+            "name": "Hani unified owner workspace and private recovery candidate",
+            "status": "completed",
+            "conclusion": "success"
           }
         ]
       },
@@ -2546,10 +2546,25 @@
         "branch": "task/v5-meeting-signature-return-20261222",
         "head": "9584a92d3d0df9e46645e26a2e94b59eda5908bf",
         "base": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
-        "status": "TEST_ONLY_CANDIDATE_CI_QUEUED",
+        "status": "ACTUAL_DISPOSABLE_PG_HTTP_PASS_TEST_ONLY_BRANCH",
         "run": 50963680738,
         "local_syntax": "PASS",
-        "scope": "New actual disposable PostgreSQL/HTTP journey: meeting t12 and committee t24, two synthetic teachers sequentially, internal notification next-slot, manager approval, wrong-role denial, exact identity PDF archive and repeat byte identity. No actual school record, no native UI or physical acceptance yet. Don't merge until ongoing release checkpoint is coordinated."
+        "scope": "New actual disposable PostgreSQL/HTTP journey: meeting t12 and committee t24, two synthetic teachers sequentially, internal notification next-slot, manager approval, wrong-role denial, exact identity PDF archive and repeat byte identity. No actual school record, no native UI or physical acceptance yet. Don't merge until ongoing release checkpoint is coordinated.",
+        "job": 157332026603,
+        "marker": "V5_MEETING_COMMITTEE_TWO_TEACHER_RETURN_IDENTITY_ARCHIVE_PASS",
+        "passed": 1,
+        "failed": 0,
+        "remaining": "Real roster, native form to central record verification, school data, exact device visual acceptance; no production modifications. Test-only PR #18 should not change current release head while exact release running."
+      },
+      "hodoor_focused_20261222": {
+        "pr": 19,
+        "head": "7f2ad6eb87cd2c1e08031f4b45bb021b6d11225c",
+        "base": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
+        "branch": "task/v5-hodoor-focused-20261222",
+        "status": "ISOLATED_UI_CANDIDATE_CI_RUNNING",
+        "run": 50963946604,
+        "local_syntax": "PASS",
+        "scope": "Focused paper=1 route from current V5, explicit unavailable or unlinked roster message, existing teacher/date/send, hide unrelated generic panels, full records link. No actual school account, evidence or DB changes; uses existing bound teacher core and signatures, updated real disposable PostgreSQL/WebKit and A4 archive browser test."
       }
     }
   }

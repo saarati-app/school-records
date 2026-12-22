@@ -2735,5 +2735,37 @@
         "failed": 0
       }
     }
+  },
+"dot_staff_core_task_20261222": {
+    "owner": "Dot",
+    "issue": 14,
+    "branch": "task/dot-staff-absence-core-20261222",
+    "base_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
+    "remote_head": "e954f597dfbf6bb47f4991a8dbe945471f2c0d0b",
+    "pr": 20,
+    "pr_draft": true,
+    "status": "ISOLATED_BACKEND_DRAFT_REAL_PG_WEBKIT_VALIDATION_PENDING",
+    "scope": [
+      "server-development/staff-ledger.cjs",
+      "tests/hani-staff-ledger.test.cjs",
+      "tests/hani-dot-staff-batch-core.pg.test.cjs",
+      ".github/workflows/dot-staff-batch-core-validation.yml"
+    ],
+    "verified_remote_files": 4,
+    "ui_pr": 13,
+    "local_checks": {
+      "policy_and_waiting": 13,
+      "failed": 0,
+      "syntax": "passed"
+    },
+    "ci": {
+      "run": 50976270954,
+      "status": "PENDING",
+      "scope": "Disposable PostgreSQL 16, teacher WebKit portal, waiting constraints and exact PDF archive; synthetic only"
+    },
+    "implementation": "Structured teacher reply and manager decision in new batch drafts, serialized overlap checks with exact replay, waiting runs only for newly written batch absences, audit/version upgrade for pristine generic version 1; never rewrite signed/approved/edited history.",
+    "next": "Check exact draft CI, fix only impacted code/tests if needed; ChatGPT reviews and integrates with UI PR #13 on its own coordinated branch. No merge, server changes, account deletion, data transfer or deployment by Dot.",
+    "safe_to_merge": false,
+    "safe_to_deploy": false
   }
 }

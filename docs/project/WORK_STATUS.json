@@ -9,8 +9,8 @@
   "deployment_run": 51098382237,
   "external_acceptance_run": 51098809797,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "3c990b1 currently live until 38e326b host confirmation. Visual actual stage triggered. Rebuilding next isolated module bundle after local development workspace reset.",
-  "next": "Actual stage 51105059706 then HTTPS external then user report; next combined migration and numbering require fresh tested GitHub candidate, no production data replacement.",
+  "active_scope": "3c990b1 still live verified via HTTPS. Visual exact 38e326b full/rootless/focused all green; actual host preflight 404 twice, anonymous external metadata confirmed valid; final safe retry requested.",
+  "next": "Check latest actual deploy 51105059706 attempt 3. If repeat preflight 404 do not bypass gate; keep live base, investigate managed host route/access with supported tools, report blocker. Portfolio reconstructed on isolated branch, next combined candidate pending.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3905,7 +3905,28 @@
       "actual_deployment": {
         "infra_ref": "6d8f50e0fa52c15a6327511d4b91fab27a535a0f",
         "run": 51105059706,
-        "status": "triggered, queued"
+        "status": "PREFLIGHT HTTP 404 twice, no host update; exact public CI metadata verified at 16:19 UTC, safe retry requested",
+        "attempts": [
+          {
+            "job": 157810134688,
+            "result": "404 during anonymous GitHub CI metadata preflight, before release verification"
+          },
+          {
+            "job": 157811825628,
+            "result": "same 404 before release verification"
+          }
+        ],
+        "public_current": {
+          "run": 51106770159,
+          "job": 157816140587,
+          "sha": "3c990b125a0f6cd0f89fd5326124cb5972fc3595",
+          "result": "HTTPS/status public success; live old unchanged"
+        },
+        "diagnostic": {
+          "run": 51107593420,
+          "job": 157819038042,
+          "result": "Anonymous public API old and current full/rootless HTTP200; exact sha, branch, push workflow ids and success. Remote issue isolated to temporary host path or propagation; retry without altering guard."
+        }
       }
     }
   },

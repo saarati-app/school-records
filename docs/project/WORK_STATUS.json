@@ -1,16 +1,16 @@
 {
-  "last_verified": "2026-12-22T13:44:10.988Z",
+  "last_verified": "2026-12-22T15:00:53Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "Exact 4ca9cf7 STAGE_READY on Mrfqy; approved modern staff records preserved, teacher settings live draft and colors tested PG/HTTP/WebKit; owner real school import and device acceptance pending.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "80b94f15ba7fc24433fcb6cc70491c4ea79d59dd",
-  "staging_deployed_sha": "80b94f15ba7fc24433fcb6cc70491c4ea79d59dd",
-  "infra_ref": "212a25541056185dd13e36eeec09df661c6ed2a6",
-  "deployment_run": 51078788390,
-  "external_acceptance_run": 51079635396,
+  "verified_code_base": "77f1060449b12a0f034ed29efb4d1bd703880c64",
+  "staging_deployed_sha": "77f1060449b12a0f034ed29efb4d1bd703880c64",
+  "infra_ref": "a25701b1c82af782c8bdced59cc1fa6dd56b67d8",
+  "deployment_run": 51089018957,
+  "external_acceptance_run": 51089549389,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "80b94f1 still live until confirmation. 77f1060 exact full 51087746653 and exact rootless 51087746803 SUCCESS; actual stage deployment triggered infra a25701b. No overlapping deployments.",
-  "next": "Watch actual stage deployment for infra a25701b0, require HANI_STAGE_READY 77f1060 and maintenance/replay/backup markers, then actual public HTTPS verify before notifying user final. User notified deployment started, not yet live.",
+  "active_scope": "77f1060 deployed on Mرفقي and verified externally over HTTPS. User informed; awaiting user-led V5 device acceptance, no new development started.",
+  "next": "User to reopen existing Windows browser without clearing data, wait server-confirmed sync then open same account on iPad. Actual school roster transfer and user device acceptance pending; respond to specific reported defects.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,20 +55,19 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "b72cd49764ff0f0272d057efb143c90bc1b39178",
+  "previous_staging_deployed_sha": "80b94f15ba7fc24433fcb6cc70491c4ea79d59dd",
   "verified_release": {
-    "sha": "80b94f15ba7fc24433fcb6cc70491c4ea79d59dd",
-    "scope": "meeting and accountability full PDF preview before signing, current archived PDF; timetable changes preserved. No physical device acceptance.",
-    "full": 51077477014,
-    "rehearsal": 51077477020,
-    "focused": 51077477156,
-    "deployment": 51078788390,
-    "external": 51079635396,
-    "rehearsal_attempt": 2,
-    "account_recovery": 51077477073,
-    "verified_at_utc": "2026-12-22T14:16:20Z",
-    "physical_device_acceptance": false,
-    "permissions": 51077476977
+    "sha": "77f1060449b12a0f034ed29efb4d1bd703880c64",
+    "scope": "Raw V5 central owner synchronization, expanded default class timetable without legend, fixed navigation, school-scoped central supervisor, limited encrypted offline replay and safer maintenance; original V5 preserved; actual user acceptance pending.",
+    "full": 51087746653,
+    "rehearsal": 51087746803,
+    "account_recovery": 51087746774,
+    "raw_sync": 51084225454,
+    "focused": 51084616211,
+    "deployment": 51089018957,
+    "external": 51089549389,
+    "verified_at_utc": "2026-12-22T15:00:53Z",
+    "physical_device_acceptance": false
   },
   "private_workbook_version": 14,
   "owner_dashboard_checkpoint": {
@@ -263,17 +262,18 @@
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   },
   "previous_verified_release": {
-    "sha": "b72cd49764ff0f0272d057efb143c90bc1b39178",
-    "scope": "expanded full timetable, modal lock, back one step; recovery and current source assets preserved",
-    "full": 51073373485,
-    "rehearsal": 51073373665,
-    "focused": 51073373614,
-    "deployment": 51076659401,
-    "external": null,
+    "sha": "80b94f15ba7fc24433fcb6cc70491c4ea79d59dd",
+    "scope": "meeting and accountability full PDF preview before signing, current archived PDF; timetable changes preserved. No physical device acceptance.",
+    "full": 51077477014,
+    "rehearsal": 51077477020,
+    "focused": 51077477156,
+    "deployment": 51078788390,
+    "external": 51079635396,
     "rehearsal_attempt": 2,
-    "account_recovery": 51073373469,
-    "verified_at_utc": "2026-12-22T14:04:44Z",
-    "physical_device_acceptance": false
+    "account_recovery": 51077477073,
+    "verified_at_utc": "2026-12-22T14:16:20Z",
+    "physical_device_acceptance": false,
+    "permissions": 51077476977
   },
   "chatgpt_v5_continuity": {
     "owner": "ChatGPT",
@@ -3425,7 +3425,7 @@
     "fix": "Exact role navigation lists updated for one new approved manager/parent communications link; teacher/supervisor/student no extra link. Browser full previously 53 passed / 2 role-count failures."
   },
   "v5_offline_followup_20261222": {
-    "status": "isolated_integration_prepared",
+    "status": "DEPLOYED scoped and encrypted replay; unsupported workflows still online only",
     "scope": "Encrypted role-bound snapshot; account/school/role-bound atomic idempotent replay; version chained multi-period queued attendance, student submit, guardian reply; offline shell public-only, separate private encrypted data; PG/WebKit pending, no deployment. Manager final approval/unsupported records not offline.",
     "limitations": "Previously only in-memory manager attendance queue; no claim of full offline portals.",
     "prepared": "Static shell+encrypted vault with role-bounded minimal snapshot and replay server candidate; local static cache tests 3/3; no real browser or PG/migration proof yet; no live publication.",
@@ -3434,7 +3434,7 @@
       "commit": "220fb5e629691bffe25bb6985618f046565908a3",
       "tree": "82d97817a27002a0ef9176aaa6bc87ad6f8fcc9d",
       "base": "b72cd49764ff0f0272d057efb143c90bc1b39178",
-      "status": "INTEGRATED e25d056 exact combined checks pending; not deployed",
+      "status": "DEPLOYED AND EXTERNAL VERIFIED in 77f1060",
       "local": "Static offline/worker exact raw tests 3/3, syntax passed; focused CI pending",
       "patch": "dot-offline-prepared/rebased-offline-b72cd49.patch",
       "patchSha": "220170a4f1370603c17289293e83b2cf7bfdc72addb1a9477f1271016cef3509",
@@ -3443,7 +3443,9 @@
       "run": 51078852254,
       "pg_job": 157718354084,
       "browser_job": 157718355182,
-      "result": "SUCCESS 4/4 PG/static, 2/2 actual Chromium & WebKit; simulated ack lost after committed side effect; actual WebKit network disconnect; no duplicate side effects and account switch denied"
+      "result": "SUCCESS 4/4 PG/static, 2/2 actual Chromium & WebKit; simulated ack lost after committed side effect; actual WebKit network disconnect; no duplicate side effects and account switch denied",
+      "deployment_run": 51089018957,
+      "external_run": 51089549389
     }
   },
   "v5_timetable_navigation_followup_20261222": {
@@ -3615,12 +3617,14 @@
       "sha256": "7c8fe932eb791cd5cd41633a85e9f81a44836a7c13c96bac6b528d7c6208113f",
       "scope": "Official central records default school-scoped read; explicit prior grants preserved; per record hidden all or single-account exclusion; private family/paper/credential data not widened; not sent/uncentralized catalog remains pending.",
       "local": "archive access 4/4; actual PG and UI test pending; not pushed",
-      "status": "ISOLATED PG 5/5 SUCCESS; integrated into e25d056 pending exact tests",
+      "status": "DEPLOYED AND EXTERNAL VERIFIED in 77f1060; central official records only",
       "branch": "task/dot-supervisor-scope-20261222",
       "commit": "5d5336b8d4fa686a4761ac5dded9621d92e421e9",
       "tree": "9154d00419ffe8cc2160a4db0a511c6a19211026",
       "run": 51077629838,
-      "focused_job": 157714108015
+      "focused_job": 157714108015,
+      "deployment_run": 51089018957,
+      "external_run": 51089549389
     }
   },
   "v5_cross_device_confirmation_20261222": {
@@ -3652,7 +3656,11 @@
       "supervisor": 51080402452,
       "status": "SUCCESS; runtime unchanged by test/workflow-only corrections"
     },
-    "full_retest_reason": "e25d056 full 51080402531 old 404 expectation for official catalog supervisor record conflicts with explicitly approved default. Revised test to require official 200, generic unclassified 404, cross-school 404; existing revoke and non-edit tests retained. ba0156a rootless path includes HTTP and maintenance tests."
+    "full_retest_reason": "e25d056 full 51080402531 old 404 expectation for official catalog supervisor record conflicts with explicitly approved default. Revised test to require official 200, generic unclassified 404, cross-school 404; existing revoke and non-edit tests retained. ba0156a rootless path includes HTTP and maintenance tests.",
+    "status": "DEPLOYED, maintenance and preservation validated; HTTPS confirmed, not a zero-downtime guarantee",
+    "deployment_run": 51089018957,
+    "external_run": 51089549389,
+    "verified_at": "2026-12-22T15:00:53Z"
   },
   "v5_raw_sync_ux_20261222": {
     "request": "17:26 Riyadh user iPad photos: unified classes first and fill vertical space; remove all subject legends, manager/synthetic accounts from teacher tables; fixed bottom three (home right, favourites center, settings left), single floating back arrow left, no duplicate return or project dashboard; daily notification badge alongside daily cards, remove obsolete bridge login; Windows staff/subjects not visible iPad and legacy badge disconnected.",
@@ -3664,7 +3672,7 @@
     "local": "13/13 model/maintenance/archive/offline static; nav VM 7/7; regression isolated real PG HTTP and VM race passed; local browser binary unavailable, real CI pending. Raw HTML unchanged.",
     "patch": "dot-ux-prepared/combined-raw-sync-ux.patch",
     "sha256": "30b182ace66cb9f0c680f96586cc25e9cce6c39ba399e78f6c172c0969b92b0b",
-    "status": "PUSHED SHARED, NOT DEPLOYED; user actual acceptance not confirmed",
+    "status": "DEPLOYED_STAGE_READY AND EXTERNAL_OK; physical device acceptance pending",
     "latest_candidate": "77f1060449b12a0f034ed29efb4d1bd703880c64",
     "raw_sync_first_run": {
       "run": 51083805985,
@@ -3714,7 +3722,26 @@
         "HANI_ACCOUNT_HOSTED_OWNER_IMMUTABLE_GRANT_OK"
       ],
       "infra_ref": "a25701b1c82af782c8bdced59cc1fa6dd56b67d8",
-      "status": "DEPLOYMENT TRIGGERED; actual host and public confirmation pending"
+      "status": "DEPLOYED AND EXTERNAL VERIFIED",
+      "deployment_run": 51089018957,
+      "deployment_job": 157753806085,
+      "external_run": 51089549389,
+      "external_job": 157755653878,
+      "verified_at": "2026-12-22T15:00:53Z",
+      "actual_markers": [
+        "HANI_STAGE_RELEASE_CI_VERIFIED",
+        "HANI_STAGE_MAINTENANCE_READY",
+        "HANI_STUDENT_REPLAY_MIGRATION_PRESERVED_ALL_ROWS",
+        "HANI_STAGE_BACKUP_RESTORE_VERIFIED",
+        "HANI_STAGE_DATABASE_RESTART_PERSISTENCE_OK",
+        "HANI_STUDENT_REPLAY_HOSTED_READY",
+        "HANI_STAGE_UPDATE_OK",
+        "HANI_STAGE_READY 77f1060449b12a0f034ed29efb4d1bd703880c64",
+        "HANI_PUBLIC_CERT_PRESENT",
+        "HANI_CERT_AUTO_RENEW_ENABLED",
+        "HANI_PREMIUM_PORTAL_EXTERNAL_OK",
+        "HANI_EXTERNAL_PORTAL_AND_PORT_CHECK_OK"
+      ]
     }
   }
 }

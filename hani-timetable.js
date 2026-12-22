@@ -348,7 +348,7 @@ if(typeof module!=='undefined'&&module.exports){module.exports={...module.export
   busy=true;controls();
   try{notice('جارٍ تنفيذ الإجراء…','pending');await fn()}
   catch(error){if(error.status===401||error.status===403)clear();notice(error.message,'error')}
-  finally{busy=false;controls()}
+  finally{window.HaniVisualStatus?.clearPending?.($('status'));busy=false;controls()}
  }
  for(let g=1;g<=6;g++)option($('grade'),g,'الصف '+g);
  ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس'].forEach((d,i)=>option($('weekday'),i,d));

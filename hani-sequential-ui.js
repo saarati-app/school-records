@@ -85,16 +85,17 @@ const paperSlotName=s=>({arrival:'الحضور',departure:'الانصراف',man
 function renderPaper(p,next,own,approved){
  const summary=$('#paper-attendance-saved');summary.hidden=!p;summary.replaceChildren();
  if(p){
-  summary.append(document.createTextNode('المعلم: '+p.displayName+' | التاريخ: '));
+  summary.append(document.createTextNode('من: مدير مدرسة الحني الابتدائية | إلى: '+(p.recipient||'—')+' | المعلم: '+p.displayName+' | التاريخ: '));
   for(const [value,label] of [[p.date,' | الحضور: '],[p.arrival,' | الانصراف: '],[p.departure,'']]){
    const n=document.createElement('bdi');if(value)n.dir='ltr';n.textContent=value||'لم يسجل';summary.append(n,document.createTextNode(label));
   }
+  if(p.notes)summary.append(document.createTextNode(' | الملاحظات: '+p.notes));
  }
  $('#paper-time-area').hidden=!(p&&!approved&&own&&isPaperTimeSlot(next));
  $('#paper-time-label').textContent=next?.id==='departure'?'وقت الانصراف':'وقت الحضور';
  $('#paper-time').value='';
 }
-function clearPaperCreate(){document.body.classList.remove('paper-focused');$('#paper-attendance-create').hidden=true;$('#paper-teacher').replaceChildren();$('#paper-date').value='';$('#paper-fields').disabled=false;$('#paper-all').hidden=true;$('#paper-availability').hidden=true;$('#paper-availability').textContent='';}
+function clearPaperCreate(){document.body.classList.remove('paper-focused');$('#paper-attendance-create').hidden=true;$('#paper-teacher').replaceChildren();$('#paper-date').value='';$('#paper-recipient').value='';$('#paper-notes').value='';$('#paper-fields').disabled=false;$('#paper-all').hidden=true;$('#paper-availability').hidden=true;$('#paper-availability').textContent='';}
 async function setupPaperCreate(){
  clearPaperCreate();if(actor.role!=='manager')return;
  const focused=new URLSearchParams(location.search).get('paper')==='1';
@@ -112,7 +113,8 @@ $('#paper-create').onclick=()=>run(async()=>{
  const teacher=$('#paper-teacher').value,date=$('#paper-date').value;
  if(!teacher||!/^\d{4}-\d{2}-\d{2}$/.test(date))return status('اختر المعلم وحدد تاريخ السجل','error');
  await verifyAccountabilitySession();
- const opened=await request('/paper-attendance','POST',{teacher,date});
+ const recipient=$('#paper-recipient').value.trim(),notes=$('#paper-notes').value.trim();
+ const opened=await request('/paper-attendance','POST',{teacher,date,recipient,notes});
  if(!paperAttendance(opened)||!opened.id)throw Error('تعذر فتح سجل الحضور الورقي');
  record=opened.id;current=opened;render();await receipts();await inbox();status('تم إرسال طلب تسجيل الدخول والخروج إلى المعلم، ويعود إليك بعد توقيعه','success');
 });

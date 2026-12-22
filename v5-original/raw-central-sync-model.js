@@ -4,6 +4,21 @@ const absent=Symbol('missing'),has=(o,k)=>Object.prototype.hasOwnProperty.call(o
 const canonical=v=>v===absent?'#missing':Array.isArray(v)?'['+v.map(canonical).join(',')+']':plain(v)?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}':JSON.stringify(v);
 const same=(a,b)=>canonical(a)===canonical(b);
 const civilOf=row=>String(row?.civilId??row?.nationalId??row?.nid??row?.civil??row?.idn??'').trim().replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));
+// Match for conflict detection only. A normalized name is NEVER an account key.
+const nameOf=row=>String(row?.name||'').normalize('NFKC').replace(/[\p{Cf}\u0640\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed]/gu,'').trim().replace(/\s+/g,' ');
+function identityIssues(local,remote){
+ const lm=idMap(local?.staff),rm=idMap(remote?.staff);
+ if(!lm||!rm)return [{type:'invalid',ids:[]}];
+ const groups=new Map();
+ for(const row of [...local.staff,...remote.staff]){
+  for(const key of [nameOf(row)&&'name:'+nameOf(row),civilOf(row)&&'civil:'+civilOf(row)].filter(Boolean)){
+   if(!groups.has(key))groups.set(key,new Set());groups.get(key).add(String(row.id));
+  }
+ }
+ const out=[],seen=new Set();
+ for(const ids of groups.values()){if(ids.size<2)continue;const sorted=[...ids].sort(),key=JSON.stringify(sorted);if(!seen.has(key)){seen.add(key);out.push({type:'identity',ids:sorted})}}
+ return out;
+}
 const ignored=new Set(['dirty','lastSync','lastAttempt','bridge27']);
 const serverOnly=new Set(['v5TimetableReference','v5ApprovedTimetableReference','v5TeacherSettings']);
 const initialDefaults={school:'مدرستي',director:'مدير المدرسة',year:'١٤٤٨',serial:1};
@@ -38,39 +53,50 @@ function merge(base,local,remote,rosterBase=null){
     const v=node(bm.get(id)??absent,lm.get(id)??absent,rm.get(id)??absent,path+'['+id+']');if(v!==absent)out.push(v);
    }
    // Two IDs for the same teacher require a person to resolve, never guess a binding.
-   if(path==='staff'){const seen=new Set();for(const row of out){const name=String(row.name||'').trim().replace(/\s+/g,' ');if(name&&seen.has(name))return conflict('staff.identity');if(name)seen.add(name)}}
+   if(path==='staff'&&identityIssues({staff:out},{staff:out}).length)return conflict('staff.identity');
    return out;
   }
   return conflict(path||'snapshot');
  }
  const payload=node(first?absent:base,local,remote,'');
- if(!conflicts.length&&Array.isArray(payload?.staff)){const names=new Set(),civilIds=new Map();for(const row of payload.staff){const c=civilOf(row);if(c&&civilIds.has(c)&&civilIds.get(c)!==String(row.id)){conflict('staff.identity');break}if(c)civilIds.set(c,String(row.id));const n=String(row?.name||'').trim().replace(/\s+/g,' ').normalize('NFC');if(n&&names.has(n)){conflict('staff.identity');break}if(n)names.add(n)}}
+ if(!conflicts.length&&Array.isArray(payload?.staff)&&identityIssues(payload,payload).length)conflict('staff.identity');
  if(conflicts.length)return {conflicts,payload:null};
  const merged={...payload};for(const k of serverOnly)if(has(remote,k))merged[k]=remote[k];return {conflicts:[],payload:merged};
 }
-// During a root conflict, share only new, independently identified staff rows.
- // Existing rows, deletions, ambiguous identities, and every unrelated field remain untouched.
+// During a root conflict, reconcile independent staff by stable ID. Never synthesize an
+// identity from a name, merge ambiguous rows, delete an acknowledged row, or touch other roots.
 function partialRosterMerge(base,local,remote,priorRosterBase=null){
  const baseline=priorRosterBase??base?.staff??[],bm=idMap(baseline),lm=idMap(local?.staff),rm=idMap(remote?.staff);
- if(!bm||!lm||!rm)return {local,remote,rosterBase:baseline,changed:false};
- const name=row=>String(row?.name||'').trim().replace(/\s+/g,' ').normalize('NFC');
- const all=[...baseline,...local.staff,...remote.staff];
- const civil=civilOf;
- const identities=new Map(),civilIds=new Map();
- for(const row of all){const n=name(row),c=civil(row),id=String(row.id);if(n){if(!identities.has(n))identities.set(n,new Set());identities.get(n).add(id)}if(c){if(!civilIds.has(c))civilIds.set(c,new Set());civilIds.get(c).add(id)}}
- const toLocal=[],toRemote=[],ack=[];
+ const issues=identityIssues(local,remote);
+ if(!bm||!lm||!rm)return {local,remote,rosterBase:baseline,changed:false,issues};
+ const blocked=new Set(issues.flatMap(x=>x.ids)),nextL=new Map(lm),nextR=new Map(rm),nextBase=new Map(bm);
  for(const id of new Set([...lm.keys(),...rm.keys()])){
-  if(bm.has(id))continue;
-  const l=lm.get(id),r=rm.get(id),row=l||r,n=name(row);
-  if(!n||identities.get(n)?.size!==1||[l,r].some(x=>x&&civil(x)&&civilIds.get(civil(x))?.size>1))continue;
-  if(l&&r){if(same(l,r))ack.push(l);continue}
-  if(l)toRemote.push(l);else toLocal.push(r);
-  ack.push(row);
+  const l=lm.get(id),r=rm.get(id),b=bm.get(id);
+  if(blocked.has(id))continue;
+  let shared;
+  if(l&&r){
+   // Same immutable ID: three-way merge only when every changed field is compatible.
+   if(same(l,r))shared=l;
+   else {
+    const m=merge(b?{record:b}:null,{record:l},{record:r});
+    if(m.conflicts.length){issues.push({type:'fields',ids:[id],fields:m.conflicts.map(v=>v.replace(/^record\.?/,''))});continue}
+    shared=m.payload.record;
+   }
+  }else if(!b){shared=l||r;if(!nameOf(shared))continue}
+  else continue; // deletion/retirement is handled by the explicit, guarded deletion flow.
+  if(!shared||String(shared.id)!==id)continue;
+  // A name/identity edit could collide with a different record after merging disjoint fields.
+  const candidateL=[...nextL.values()].filter(x=>String(x.id)!==id).concat(shared),
+   candidateR=[...nextR.values()].filter(x=>String(x.id)!==id).concat(shared);
+  const collisions=identityIssues({staff:candidateL},{staff:candidateR}).filter(x=>x.ids.includes(id));
+  if(collisions.length){issues.push(...collisions);continue}
+  nextL.set(id,shared);nextR.set(id,shared);nextBase.set(id,shared);
  }
- return {local:toLocal.length?{...local,staff:[...local.staff,...toLocal]}:local,
-  remote:toRemote.length?{...remote,staff:[...remote.staff,...toRemote]}:remote,
-  rosterBase:[...baseline,...ack],changed:!!(toLocal.length||toRemote.length)};
+ const lStaff=[...nextL.values()],rStaff=[...nextR.values()];
+ const lc=!same(local.staff,lStaff),rc=!same(remote.staff,rStaff);
+ return {local:lc?{...local,staff:lStaff}:local,remote:rc?{...remote,staff:rStaff}:remote,
+  rosterBase:[...nextBase.values()],changed:lc||rc,issues};
 }
 function equivalent(a,b){const tidy=x=>Object.fromEntries(Object.entries(x||{}).filter(([k])=>!ignored.has(k)));return same(tidy(a),tidy(b))}
-return {merge,partialRosterMerge,equivalent,canonical};
+return {merge,partialRosterMerge,identityIssues,equivalent,canonical};
 });

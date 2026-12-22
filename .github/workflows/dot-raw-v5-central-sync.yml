@@ -1,7 +1,7 @@
 name: Dot raw V5 central sync Windows and iPad
 on:
   push:
-    branches: [hani-v5-6-development, task/dot-raw-v5-central-sync-20261222, task/v5-approved-admin-models-20261222]
+    branches: [hani-v5-6-development, task/dot-raw-v5-central-sync-20261222, task/v5-approved-admin-models-20261222, dot-v5-roster-sync-20261222]
     paths: ['v5-original/raw-central-sync*.js','v5-original/durable492.js','v5-original/boot492.js','v5-original/calendar5000.js','server-development/sequential-http.cjs','tests/hani-raw-central-sync*.cjs','.github/workflows/dot-raw-v5-central-sync.yml']
 permissions:
   contents: read
@@ -30,3 +30,4 @@ jobs:
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: node --test tests/hani-record-reminders.test.cjs tests/hani-staff-day-grouping.test.cjs tests/hani-template-previews.test.cjs tests/hani-raw-template-previews.test.cjs
       - run: node --test tests/hani-raw-central-sync-model.test.cjs tests/hani-raw-central-sync.pg.browser.cjs
+      - run: node --test tests/hani-raw-central-roster-conflict.pg.browser.cjs

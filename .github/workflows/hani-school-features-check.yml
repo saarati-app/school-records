@@ -1,0 +1,51 @@
+name: Hani school notices, teacher portfolio and official letters
+on:
+  push:
+    branches: [task/dot-school-features-letter-isolated-20261222, task/dot-v5-original-mrfqy-20261222, hani-v5-6-development]
+    paths:
+      - 'server-development/**'
+      - 'deploy/school-features-release.txt'
+      - 'deploy/mrfqy-staging-update.sh'
+      - 'hani-school-notices.*'
+      - 'hani-teacher-portfolio.*'
+      - 'v5-central-letter.js'
+      - 'tests/hani-school-features-migration.pg.test.cjs'
+      - 'tests/hani-school-notices.pg.test.cjs'
+      - 'tests/hani-central-letter*'
+      - '.github/workflows/hani-school-features-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 3s --health-timeout 3s --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.51.1
+      - name: Prepare disposable synthetic databases only
+        run: |
+          node -e "const {Client}=require('pg');(async()=>{const c=new Client({connectionString:'postgresql://postgres@127.0.0.1:5432/postgres'});await c.connect();for(const db of ['hani_school_features','hani_school_notices','hani_letters_test'])await c.query('CREATE DATABASE '+db);await c.end()})()"
+      - name: Verify 35-to-37 clone, all row digests, role privileges and HTTP records
+        env:
+          HANI_SCHOOL_FEATURES_TEST_DB: postgresql://postgres@127.0.0.1:5432/hani_school_features
+          HANI_SCHOOL_NOTICES_TEST_DB: postgresql://postgres@127.0.0.1:5432/hani_school_notices
+          HANI_CENTRAL_LETTER_DB: postgresql://postgres@127.0.0.1:5432/hani_letters_test
+        run: node --test tests/hani-school-features-migration.pg.test.cjs tests/hani-school-notices.pg.test.cjs tests/hani-central-letter.pg.test.cjs
+      - run: npx playwright install --with-deps chromium
+      - run: node --test tests/hani-central-letter.browser.cjs

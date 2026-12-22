@@ -234,6 +234,40 @@ if [[ -f deploy/student-period-replay-release.txt ]]; then
   done
 fi
 
+# Atomic, explicitly requested school notices and portfolio additions.
+school_features_env=()
+school_features_migrate=false
+school_features_prepared=false
+school_features_marker="$state/school-features-stage.sha"
+if [[ -f deploy/school-features-release.txt ]]; then
+  [[ -f deploy/student-period-replay-release.txt ]] || exit 8
+  school_features_env=(-e HANI_SCHOOL_FEATURES=ENABLE_SCHOOL_NOTICES_PORTFOLIO_V1)
+  notices_sql=server-development/school-notices.sql
+  portfolio_sql=server-development/teacher-portfolio.sql
+  notices_hash=$(sha256sum "$notices_sql" | cut -d' ' -f1)
+  portfolio_hash=$(sha256sum "$portfolio_sql" | cut -d' ' -f1)
+  school_features_hash="$notices_hash $portfolio_hash"
+  [[ "$(cat deploy/school-features-release.txt)" == "SYNTHETIC_SCHOOL_FEATURES_V1 $school_features_hash" ]] || exit 8
+  for tuple in "$notices_hash  ./school-notices.sql" "$portfolio_hash  ./teacher-portfolio.sql"; do
+    grep -Fxq "$tuple" "$work/new.schema" || exit 8
+    if grep -Fq "  ${tuple#*  }" "$work/old.schema"; then grep -Fxq "$tuple" "$work/old.schema" || exit 8; fi
+  done
+  school_features_ready(){
+    [[ "$(account_query "$1" "SELECT to_regclass('public.hani_school_notices') IS NOT NULL AND to_regclass('public.hani_teacher_portfolio_evidence') IS NOT NULL AND has_table_privilege('hani','public.hani_school_notices','SELECT') AND has_table_privilege('hani','public.hani_school_notices','INSERT') AND has_table_privilege('hani','public.hani_school_notices','UPDATE') AND NOT has_table_privilege('hani','public.hani_school_notices','DELETE') AND NOT has_table_privilege('hani','public.hani_school_notices','TRUNCATE') AND has_table_privilege('hani','public.hani_teacher_portfolio_evidence','SELECT') AND has_table_privilege('hani','public.hani_teacher_portfolio_evidence','INSERT') AND NOT has_table_privilege('hani','public.hani_teacher_portfolio_evidence','UPDATE') AND NOT has_table_privilege('hani','public.hani_teacher_portfolio_evidence','DELETE') AND NOT has_table_privilege('hani','public.hani_teacher_portfolio_evidence','TRUNCATE')")" == t ]]
+  }
+  if [[ -e "$school_features_marker" ]]; then
+    [[ -f "$school_features_marker" && ! -L "$school_features_marker" && "$(cat "$school_features_marker")" == "$school_features_hash" ]] || exit 8
+    school_features_ready hani_acceptance || exit 8
+    school_features_prepared=true
+  else
+    [[ "$(account_query hani_acceptance "SELECT to_regclass('public.hani_school_notices') IS NULL AND to_regclass('public.hani_teacher_portfolio_evidence') IS NULL")" == t ]] || exit 8
+    school_features_migrate=true
+  fi
+  for file in "$work/old.schema" "$work/new.schema"; do
+    grep -Ev '  \./(school-notices|teacher-portfolio)\.sql$' "$file" > "$file.core"; mv "$file.core" "$file"
+  done
+fi
+
 # Owner preparation is separate; preserve the exact core digest and private guard.
 owner_prepared=false
 if [[ -f deploy/owner-dashboard-release.txt ]]; then
@@ -284,7 +318,7 @@ if [[ -f deploy/reconciliation-preview-release.txt ]]; then
   if [[ "$table_count" == 18 ]]; then
     [[ "$old" == 60949786a8c7a8827c86985c142b4f39e11478d6 ]] || { echo 'Unsupported original staging release'; exit 8; }
     HANI_RECONCILIATION_MIGRATE_CONFIRM=MIGRATE_SYNTHETIC_RECONCILIATION_ONLY bash deploy/mrfqy-reconciliation-migration.sh "$1"
-  elif [[ ! -f "$state/reconciliation-migration.sha" ]] || { [[ "$table_count" != 23 ]] && ! { [[ "$table_count" == 24 && "$owner_prepared" == true ]] || [[ "$table_count" == 26 && "$owner_prepared" == true && "$native_prepared" == true ]] || [[ "$table_count" == 28 && "$account_prepared" == true ]] || [[ "$table_count" == 29 && "$binding_prepared" == true && "$account_prepared" == true ]] || [[ "$table_count" == 32 && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 34 && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 35 && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]]; }; }; then
+  elif [[ ! -f "$state/reconciliation-migration.sha" ]] || { [[ "$table_count" != 23 ]] && ! { [[ "$table_count" == 24 && "$owner_prepared" == true ]] || [[ "$table_count" == 26 && "$owner_prepared" == true && "$native_prepared" == true ]] || [[ "$table_count" == 28 && "$account_prepared" == true ]] || [[ "$table_count" == 29 && "$binding_prepared" == true && "$account_prepared" == true ]] || [[ "$table_count" == 32 && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 34 && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 35 && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 37 && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]]; }; }; then
     echo 'Unexpected reconciliation migration state; refusal'; exit 8
   fi
   reconciliation_env=(-e HANI_STAFF_RECONCILIATION_SYNTHETIC=ENABLE_SYNTHETIC_RECONCILIATION_PREVIEW)
@@ -505,6 +539,32 @@ if [[ "$replay_migrate" == true ]]; then
   replay_prepared=true
   echo HANI_STUDENT_REPLAY_MIGRATION_PRESERVED_ALL_ROWS
 fi
+if [[ "$school_features_migrate" == true ]]; then
+  [[ "$replay_prepared" == true && "$owner_prepared" == true ]] || exit 8
+  test "${#tables[@]}" = 35
+  [[ "$(account_query hani_acceptance "SELECT count(*)>0 AND bool_and(school='hani-acceptance-synthetic') FROM hani_sign_accounts")" == t ]] || exit 8
+  school_features_apply(){
+    { cat "$notices_sql" "$portfolio_sql"; printf '%s\n' 'GRANT SELECT, INSERT, UPDATE ON public.hani_school_notices TO hani;' 'GRANT SELECT, INSERT ON public.hani_teacher_portfolio_evidence TO hani;'; } | podman exec -i "$db" psql -X -1 -v ON_ERROR_STOP=1 -U postgres -d "$1" -f - >/dev/null
+    school_features_ready "$1"
+  }
+  school_features_apply "$verify"
+  test "$(account_query "$verify" "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 37
+  for table in hani_school_notices hani_teacher_portfolio_evidence; do test "$(account_query "$verify" "SELECT count(*) FROM public.$table")" = 0; done
+  digest_tables "$verify" school-features-restored "${tables[@]}"
+  for table in "${tables[@]}"; do cmp "$work/hani_acceptance.$table" "$work/school-features-restored.$table"; done
+  school_features_apply hani_acceptance
+  digest_tables hani_acceptance school-features-live "${tables[@]}"
+  for table in "${tables[@]}"; do cmp "$work/hani_acceptance.$table" "$work/school-features-live.$table"; done
+  account_query hani_acceptance "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename" > "$work/hani_acceptance.tables"
+  mapfile -t tables < "$work/hani_acceptance.tables"; test "${#tables[@]}" = 37
+  for table in hani_school_notices hani_teacher_portfolio_evidence; do
+    test "$(account_query hani_acceptance "SELECT count(*) FROM public.$table")" = 0
+    account_query hani_acceptance "SELECT row_to_json(t)::text FROM public.$table t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/hani_acceptance.$table"
+  done
+  printf '%s\n' "$school_features_hash" > "$school_features_marker.new"; mv -T "$school_features_marker.new" "$school_features_marker"
+  school_features_prepared=true
+  echo HANI_SCHOOL_FEATURES_MIGRATION_PRESERVED_ALL_35_TABLES
+fi
 podman exec "$db" dropdb -U postgres "$verify"
 verify_created=false
 echo HANI_STAGE_BACKUP_RESTORE_VERIFIED
@@ -525,7 +585,7 @@ stop_maintenance
 new_attempted=true
 published_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 podman run -d --init --name "$app" --restart=unless-stopped --pod "$pod" \
-  --env-file "$state/app.env" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" "${device_env[@]}" "${period_env[@]}" "${replay_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
+  --env-file "$state/app.env" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" "${device_env[@]}" "${period_env[@]}" "${replay_env[@]}" "${school_features_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
   -v "$state/tls.crt:/app/.hani-tls/cert.pem:ro" --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop=ALL --security-opt=no-new-privileges "$newimage" >/dev/null
 for i in $(seq 1 60); do
@@ -575,6 +635,16 @@ if [[ "$replay_prepared" == true ]]; then
   probe hani-offline.html
   probe hani-offline-queue.js
   echo HANI_STUDENT_REPLAY_HOSTED_READY
+fi
+if [[ "$school_features_prepared" == true ]]; then
+  school_features_ready hani_acceptance || exit 8
+  probe hani-teacher-portfolio.html
+  probe hani-school-notices.html
+  probe hani-school-notices-runtime.json
+  for endpoint in 'api/signing/teacher-portfolio?year=1448-1449' 'api/signing/school-notices' 'api/signing/v5/v5-central-letter.js'; do
+    test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/$endpoint")" = 401
+  done
+  echo HANI_SCHOOL_FEATURES_HOSTED_READY
 fi
 printf '%s\n' "$1" > "$state/release.sha.new"
 mv -T "$state/release.sha.new" "$state/release.sha"

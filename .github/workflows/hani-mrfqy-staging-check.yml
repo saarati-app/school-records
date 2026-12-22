@@ -1,7 +1,7 @@
 name: Mrfqy rootless staging rehearsal
 on:
   push:
-    branches: [task/dot-v5-original-mrfqy-20261222, hani-v5-device-tasks-20261220, hani-v5-daily-workflow-20261220, hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219, hani-v5-native-hosted-pilot-20261219, hani-v5-counter-stage-preview]
+    branches: [task/dot-school-features-letter-isolated-20261222, task/dot-v5-original-mrfqy-20261222, hani-v5-device-tasks-20261220, hani-v5-daily-workflow-20261220, hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219, hani-v5-native-hosted-pilot-20261219, hani-v5-counter-stage-preview]
     paths:
       - 'deploy/mrfqy-staging-first.sh'
       - 'deploy/mrfqy-staging-update.sh'
@@ -11,6 +11,10 @@ on:
       - 'deploy/owner-dashboard-release.txt'
       - 'deploy/native-v5-release.txt'
       - 'deploy/account-recovery-release.txt'
+      - 'deploy/school-features-release.txt'
+      - 'hani-school-notices.*'
+      - 'hani-teacher-portfolio.*'
+      - 'v5-central-letter.js'
       - 'deploy/mrfqy-account-migration-functions.sh'
       - 'tests/hani-account-hosted-https.py'
       - 'tests/hani-server-http.test.cjs'
@@ -150,6 +154,13 @@ jobs:
               grep -qx HANI_STUDENT_REPLAY_HOSTED_READY "$RUNNER_TEMP/update.log"
               expected=35
             fi
+            if [[ -f deploy/school-features-release.txt ]]; then
+              grep -qx HANI_SCHOOL_FEATURES_MIGRATION_PRESERVED_ALL_35_TABLES "$RUNNER_TEMP/update.log"
+              grep -qx HANI_SCHOOL_FEATURES_HOSTED_READY "$RUNNER_TEMP/update.log"
+              test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM hani_school_notices")" = 0
+              test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM hani_teacher_portfolio_evidence")" = 0
+              expected=37
+            fi
             test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = "$expected"
           fi
           test "$(cat "$HOME/.hani-mrfqy-staging/release.sha")" = "$GITHUB_SHA"
@@ -168,6 +179,7 @@ jobs:
             if [[ -f deploy/daily-device-release.txt ]]; then expected_tables=32; fi
             if [[ -f deploy/student-period-workflow-release.txt ]]; then expected_tables=34; fi
             if [[ -f deploy/student-period-replay-release.txt ]]; then expected_tables=35; fi
+            if [[ -f deploy/school-features-release.txt ]]; then expected_tables=37; fi
             if grep -qx HANI_ACCOUNT_HOSTED_MIGRATION_PRESERVED_ALL_ROWS "$RUNNER_TEMP/update.log"; then echo "Refuse repeated account migration"; exit 8; fi
             grep -qx HANI_ACCOUNT_HOSTED_READY "$RUNNER_TEMP/update.log"
           fi

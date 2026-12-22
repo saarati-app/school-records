@@ -58,17 +58,16 @@
   "previous_staging_deployed_sha": "af0fd19b452004da0ca4059c273ab24f966228ce",
   "verified_release": {
     "sha": "5623ab0af105c13fbb06657ffe7b3423b016a599",
-    "scope": "Safari verified root registration with versioned v6 script and tagged static cache independent of current tab controller, no clearing local data; Other Files card contains teacher portfolio and school announcements; automatic teacher roster additions independent of unrelated conflicts preserve unresolved local/central ancestry. User physical roster and Safari acceptance pending; no universal offline support claim.",
-    "full": 51161056965,
-    "rehearsal": 51161057455,
-    "raw": 51161057051,
-    "offline": 51161057090,
-    "deployment": 51162947088,
-    "external": 51163328998,
+    "scope": "Windows slow root worker registration; automatic bidirectional staff additions/edits with exact-ID conflict review; guarded manager removal and student profile/retirement. Offline in-place UX and broader portal refresh/cancellation still pending.",
+    "full": 51170660410,
+    "rehearsal": 51170660241,
+    "raw": 51170660099,
+    "offline": 51170660330,
+    "removal": 51170660283,
+    "deployment": 51171904509,
+    "external": 51172369193,
     "verified_at_utc": "2026-12-22T21:18:45Z",
-    "physical_device_acceptance": false,
-    "deployment_run": 51171904509,
-    "external_acceptance_run": 51172369193
+    "physical_device_acceptance": false
   },
   "private_workbook_version": 14,
   "owner_dashboard_checkpoint": {

@@ -1,7 +1,7 @@
 name: Mrfqy rootless staging rehearsal
 on:
   push:
-    branches: [hani-v5-device-tasks-20261220, hani-v5-daily-workflow-20261220, hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219, hani-v5-native-hosted-pilot-20261219, hani-v5-counter-stage-preview]
+    branches: [task/dot-v5-original-mrfqy-20261222, hani-v5-device-tasks-20261220, hani-v5-daily-workflow-20261220, hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219, hani-v5-native-hosted-pilot-20261219, hani-v5-counter-stage-preview]
     paths:
       - 'deploy/mrfqy-staging-first.sh'
       - 'deploy/mrfqy-staging-update.sh'
@@ -259,9 +259,20 @@ jobs:
           curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/project-owner/dashboard" > "$tmp/dashboard.json"
           jq -e --arg sha "$GITHUB_SHA" '.server.status=="ready" and .server.release==$sha and .snapshot.source.repository=="saarati-app/school-records" and (.snapshot.counters.principal.total>0) and (.snapshot.scopes|all(.agentLive=="unknown"))' "$tmp/dashboard.json" >/dev/null
           for file in owner-project.html owner-project.js; do curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/$file" >/dev/null; done
+          if [[ -d v5-original ]]; then
+            for file in index.html records494.js signatures37.js workflow44.js templates4985/identity-01.pdf; do
+              curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/v5-original/$file" -o "$tmp/raw-asset"
+              cmp "v5-original/$file" "$tmp/raw-asset"
+              test "$(curl -sS "${ca[@]}" -o /dev/null -w '%{http_code}' "$root/v5-original/$file")" = 401
+            done
+            curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/v5-original/portal-config.js" | grep -Fx 'window.SCHOOL_CLOUD={};'
+            test "$(curl -sS "${ca[@]}" -b "$tmp/cookies" -o /dev/null -w '%{http_code}' "$root/v5-original/sw.js")" = 404
+            echo HANI_ORIGINAL_V5_EXACT_ASSETS_HTTPS_PASS
+          fi
           if [[ -f deploy/native-v5-release.txt ]]; then
             curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/v5/index.html" -o "$tmp/native.html"
             grep -Fq 'سجلاتي المدرسية Web 5.0.0.0' "$tmp/native.html"
+            if [[ -d v5-original ]]; then cmp v5-original/index.html "$tmp/native.html"; fi
             curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/project-owner/access" | jq -e '.allowed and .nativeV5'
             curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/legacy-stage" | jq -e '.revision==0'
             curl -fsS "${ca[@]}" -b "$tmp/cookies" -H 'Content-Type: application/json' --data-binary '{"revision":0,"expectedAccount":"owner-ci-fixture","payload":{"schema":1,"staff":[],"events":[],"marker":"disposable-rehearsal"}}' "$root/legacy-stage" | jq -e '.revision==1'
@@ -281,6 +292,14 @@ jobs:
               done
             fi
           done
+          if [[ -d v5-original ]]; then
+            for role in MANAGER TEACHER PARENT SUPERVISOR STUDENT; do
+              var="HANI_ACCEPTANCE_${role}_PASSWORD"
+              login "acceptance-${role,,}" "${!var}"
+              test "$(curl -sS "${ca[@]}" -b "$tmp/cookies" -o /dev/null -w '%{http_code}' "$root/v5-original/index.html")" = 403
+            done
+            echo HANI_ORIGINAL_V5_ROLE_DENIAL_PASS
+          fi
           echo HANI_OWNER_HTTPS_ROLE_ISOLATION_OK
           if [[ -f deploy/account-recovery-release.txt ]]; then
             export HANI_ACCEPTANCE_TEACHER_PASSWORD

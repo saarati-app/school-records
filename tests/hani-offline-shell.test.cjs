@@ -13,7 +13,7 @@ function worker(){
   return new Response('PRIVATE server response',{status,headers:maintenance?{'X-Hani-Maintenance':'1'}:{}});
  };
  const cache={put:async(k,v)=>stored.set(k,v),match:async k=>stored.get(k)?.clone()};
- const caches={open:async()=>cache,delete:async name=>{deleted.push(name);if(name==='hani-offline-public-shell-v3')stored.clear();},keys:async()=>['school-web-4.9.9.9','unrelated','hani-offline-public-shell-v3']};
+ const caches={open:async()=>cache,delete:async name=>{deleted.push(name);if(name==='hani-offline-public-shell-v4')stored.clear();},keys:async()=>['school-web-4.9.9.9','unrelated','hani-offline-public-shell-v3','hani-offline-public-shell-v4']};
  const self={location:{origin:scope},addEventListener:(e,fn)=>handlers[e]=fn,skipWaiting:async()=>{},clients:{claim:async()=>{}}};
  vm.runInNewContext(fs.readFileSync('hani-push-worker.js','utf8'),{URL,Response,self,caches,fetch:async(...a)=>reply(...a)});
  return {stored,requests,deleted,online:v=>online=v,invalid:v=>invalid=v,status:v=>status=v,maintenance:v=>maintenance=v,dispatch:(name,arg={})=>{let pending;handlers[name]({...arg,waitUntil:p=>pending=p,respondWith:p=>pending=p});return pending;},request:(path,method='GET',mode='navigate',headers={})=>({url:new URL(path,scope).href,method,mode,headers:new Headers(headers)})};
@@ -22,7 +22,7 @@ test('offline worker caches exact public shell only, fails closed on untagged re
  const w=worker();await w.dispatch('install');assert.equal(w.stored.size,5);
  assert.deepEqual([...w.stored.keys()].map(u=>new URL(u).pathname),shellPaths);
  assert.ok(w.requests.every(r=>r.options.credentials==='omit'&&r.options.redirect==='error'));
- await w.dispatch('activate');assert.deepEqual(w.deleted,['school-web-4.9.9.9']);
+ await w.dispatch('activate');assert.deepEqual(w.deleted,['school-web-4.9.9.9','hani-offline-public-shell-v3']);
  const bad=worker();bad.invalid(true);await assert.rejects(bad.dispatch('install'),/Invalid public/);assert.equal(bad.stored.size,0);
 });
 test('all portal navigations are network-first; failures use static shell only; API, credentials, file and POST are never intercepted',async()=>{

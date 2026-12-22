@@ -1,7 +1,7 @@
 'use strict';
 // Only explicit public shell code is cached. Never store navigated HTML, API
 // payloads, credentials, or attachments; never replay a request in this worker.
-const CACHE='hani-offline-public-shell-v3';
+const CACHE='hani-offline-public-shell-v4';
 const SHELL='/hani-offline.html';
 const STATIC=new Set([SHELL,'/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js']);
 const NAV=new Set(['/','/hani-portal.html','/hani-sequential-ui.html','/hani-attendance-ui.html','/hani-teacher-followup.html','/hani-parent-day.html','/hani-messages.html','/hani-student-history.html','/hani-student-statistics.html','/hani-student-communications.html','/hani-timetable.html','/hani-notification-inbox.html','/hani-staff-ledger.html','/hani-archive.html','/hani-account-admin.html','/hani-account-recovery.html','/hani-v5-timetable.html','/hani-appreciation.html','/api/signing/v5/index.html','/api/signing/v5-original/index.html']);
@@ -25,8 +25,16 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const name of await caches.keys())if(obsolete.has(name)||(name.startsWith('hani-offline-public-shell-')&&name!==CACHE))await caches.delete(name);
  await self.clients.claim();
 })()));
+// Observe only explicit authentication transitions, without intercepting or
+// replaying the network request or accessing its body. Preserve queued data.
+async function suspendTrustedDevice(){
+ const d=await new Promise((resolve,reject)=>{const r=indexedDB.open('hani-private-offline-v1',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('vault'))r.result.createObjectStore('vault')};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+ try{await new Promise((resolve,reject)=>{const tx=d.transaction('vault','readwrite');tx.objectStore('vault').put({enabled:false,until:0,epoch:crypto.randomUUID()},'device-trust');tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);})}finally{d.close()}
+ for(const client of await self.clients.matchAll({type:'window',includeUncontrolled:true}))client.postMessage({type:'hani-offline-device-locked'});
+}
 self.addEventListener('fetch',e=>{
  const request=e.request,u=new URL(request.url);
+ if(request.method==='POST'&&u.origin===self.location.origin&&['/api/signing/login','/api/signing/logout'].includes(u.pathname)){e.waitUntil(suspendTrustedDevice().catch(()=>{}));return;}
  if(request.method!=='GET'||u.origin!==self.location.origin||request.headers.has('Authorization'))return;
  const navigate=request.mode==='navigate';
  const staticPath=STATIC.has(u.pathname)&&!u.search;

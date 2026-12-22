@@ -2,7 +2,7 @@ name: Dot central sequential cancellation
 on:
   push:
     branches: [dot-v5-central-cancellation-20261222, hani-v5-6-development]
-    paths: ['server-development/native-record-cancellation.cjs','server-development/sequential-*.cjs','server-development/legacy-stage.cjs','server-development/notification-inbox.cjs','hani-sequential-ui.*','hani-notification-inbox.js','hani-portal.js','v5-central-letter.js','tests/hani-central-cancellation.pg.browser.cjs','.github/workflows/dot-central-cancellation.yml']
+    paths: ['server-development/native-record-cancellation.cjs','server-development/sequential-*.cjs','server-development/legacy-stage.cjs','server-development/document-numbers.cjs','server-development/notification-inbox.cjs','hani-sequential-ui.*','hani-notification-inbox.js','hani-portal.js','v5-central-letter.js','tests/hani-central-cancellation.pg.browser.cjs','.github/workflows/dot-central-cancellation.yml']
 permissions:
   contents: read
 jobs:

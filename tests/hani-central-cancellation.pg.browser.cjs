@@ -7,7 +7,7 @@ test('central manager cancels draft, retires pending inbox, keeps native record 
  try{
  for(const name of ['schema','sessions','student-schema','legacy-stage','daily-device'])await pool.query(fs.readFileSync(path.join(__dirname,'../server-development',name+'.sql'),'utf8'));
  const school='cancel-fixture',m={id:'cancel-m'},t={id:'cancel-t'},foreign={id:'cancel-foreign'};
- await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ('cancel-m','cancel-fixture','manager'),('cancel-t','cancel-fixture','teacher'),('cancel-foreign','other-cancel','manager')");
+ await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ('cancel-m','cancel-fixture','manager'),('cancel-t','cancel-fixture','teacher'),('cancel-second','cancel-fixture','manager'),('cancel-foreign','other-cancel','manager')");
  const auth=sessions(pool),store=storeOpen(pool,{numbering:true}),stage=stageOpen(pool,{numbering:true}),inbox=notificationOpen(pool);
  const actors=Object.fromEntries(await Promise.all([m,t,foreign].map(async a=>[a.id,await auth.issue(a.id)])));
  const seed={schema:1,staff:[],events:[],meetings:[{id:'raw-meeting',title:'اجتماع اصطناعي',number:1}],letters:[],duties:[]};
@@ -35,6 +35,8 @@ test('central manager cancels draft, retires pending inbox, keeps native record 
  let snapshot=await stage.read(m);assert.equal(snapshot.payload.meetings[0].cancelled2026.record,nr);assert.equal(snapshot.payload.meetings[0].transactionNumber,number);
  await stage.write(m,{revision:snapshot.revision,expectedAccount:m.id,payload:{...snapshot.payload,meetings:[]}});
  snapshot=await stage.read(m);assert.equal(snapshot.payload.meetings[0].cancelled2026.record,nr);
+ await stage.write({id:'cancel-second'},{revision:snapshot.revision,expectedAccount:'cancel-second',payload:{...snapshot.payload,meetings:[]}});
+ snapshot=await stage.read(m);assert.equal(snapshot.payload.meetings[0].transactionNumber,number);
  let approved=await store.create(m,'approved-history','مستند معتمد تجريبي',[{id:'manager',account:m.id,role:'manager'}]);
  approved=await store.change(m,approved.id,approved.version,'sign',{slot:'manager',ink,method:'in-person'});approved=await store.change(m,approved.id,approved.version,'approve',{});
  const pdf=await store.pdf(m,approved.id);assert.equal((await call(m,'/records/'+approved.id+'/cancel',{version:approved.version,reason:'لا يحذف'})).status,409);

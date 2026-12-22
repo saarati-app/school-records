@@ -241,8 +241,8 @@ test('local V5 navigation is offered only to the manager and never in central ru
  return route.fulfill({status:404,body:''});
  });
  for(const [r,l,count] of [['manager',true,1],['manager',false,0],['teacher',true,0],['parent',true,0],['supervisor',true,0],['student',true,0]]){
- role=r;legacy=l;await page.goto('https://navigation.test/hani-portal.html');
- await expect(page.locator('#status')).toHaveText('تم تسجيل الدخول');
+ role=r;legacy=l;const runtimeCheck=r==='manager'?page.waitForResponse(res=>new URL(res.url()).pathname==='/hani-runtime.json'):Promise.resolve();await page.goto('https://navigation.test/hani-portal.html');
+ await expect(page.locator('#home')).toBeVisible();await expect(page.locator('#login')).toBeHidden();await runtimeCheck;
  await expect(page.locator('#links a[href="/legacy-v5.html"]')).toHaveCount(count);
  }
  }finally{await browser.close()}

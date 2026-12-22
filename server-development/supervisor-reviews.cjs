@@ -35,10 +35,10 @@ function open(pool){
   if(!uuid.test(reviewId))fail(404,'Not found');const q=(await c.query("SELECT * FROM hani_sign_supervisor_reviews WHERE school=$1 AND record=$2 AND id=$3 AND ($4='manager' OR actor=$5)",[a.school,id,reviewId,a.role,a.id])).rows[0];if(!q)fail(404,'Not found');view(q);return q;
  }
  return {
-  list(session,id){return tx(async c=>{const {a,r}=await access(c,session,id);const rows=(await c.query("SELECT * FROM hani_sign_supervisor_reviews WHERE school=$1 AND record=$2 AND ($3='manager' OR actor=$4) ORDER BY version DESC,reviewed_at DESC,id",[a.school,id,a.role,a.id])).rows;return {record:id,recordVersion:r.version,rows:rows.map(view)}})},
+  list(session,id){return tx(async c=>{const {a,r}=await access(c,session,id);const rows=(await c.query("SELECT * FROM hani_sign_supervisor_reviews WHERE school=$1 AND record=$2 AND ($3='manager' OR actor=$4) ORDER BY version DESC,reviewed_at DESC,id",[a.school,id,a.role,a.id])).rows;return {record:id,recordVersion:r.version,account:a.id,role:a.role,school:a.school,rows:rows.map(view)}})},
   sign(session,id,b){return tx(async c=>{
    const {a,r}=await access(c,session,id,true);
-   if(!b||Object.keys(b).some(k=>!['requestId','version','expectedAccount','name','ink'].includes(k))||!uuid.test(b.requestId)||b.expectedAccount!==a.id||!Number.isSafeInteger(b.version)||b.version<1)fail(400,'Invalid review request');
+   if(!b||Object.keys(b).some(k=>!['requestId','version','expectedAccount','name','ink'].includes(k))||typeof b.requestId!=='string'||!uuid.test(b.requestId)||b.expectedAccount!==a.id||!Number.isSafeInteger(b.version)||b.version<1)fail(400,'Invalid review request');
    const name=normalizeName(b.name),key=nameKey(name),ink=inkOf(b.ink),requestId=b.requestId.toLowerCase();
    const old=(await c.query('SELECT * FROM hani_sign_supervisor_reviews WHERE id=$1 AND school=$2 AND record=$3 AND actor=$4',[requestId,a.school,id,a.id])).rows[0];
    if(old){const v=view(old);if(v.record!==id||v.school!==a.school||v.actor!==a.id||v.version!==b.version||v.declaredName!==name||digest(v.ink)!==digest(ink))fail(409,'Review request conflict');return v}

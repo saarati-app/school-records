@@ -33,11 +33,18 @@ test('authorized supervisor optional handwritten review binds exact version; exp
   assert.equal((await post(supervisor,{...second,requestId:randomUUID()})).status(),409);
   assert.equal((await denied.request.get(endpoint)).status(),404);assert.equal((await outsider.request.get(endpoint)).status(),404);assert.equal((await teacher.request.get(endpoint)).status(),403);assert.equal((await post(manager,{...second,expectedAccount:m.id,requestId:randomUUID()})).status(),403);
   assert.equal((await denied.request.get(endpoint+'/'+v.id+'/pdf')).status(),404);
+  // A different authorized supervisor's cookie cannot expose that person's review in
+  // a stale open page that still belongs to the first supervisor.
+  await store.grant(m,id,other.id,true);await service.sign(other,id,{requestId:randomUUID(),version,expectedAccount:other.id,name:'مشرف مختلف تماماً',ink});
+  const stale=await page(apple,s,'iPad Mini');await stale.goto(entry);await wait(stale,'#supervisor-review-list','مشرف تجريبي أول');
+  await stale.context().addCookies([{name:'hani_session',value:await auth.issue(other.id),url:origin,httpOnly:true,sameSite:'Strict'}]);await stale.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await stale.waitForFunction(()=>document.querySelector('#document')?.hidden===true,undefined,{timeout:20000});
+  assert.doesNotMatch(await stale.locator('#supervisor-review-list').innerText(),/مشرف مختلف تماماً/);
   const pending='review-pending';await store.create(m,pending,'مستند غير معتمد',[{id:'manager',account:m.id,role:'manager'}]);await store.grant(m,pending,s.id,true);
   const pendingReview=await service.sign(s,pending,{requestId:randomUUID(),version:1,expectedAccount:s.id,name:'مشرف تجريبي أول',ink});assert.equal(pendingReview.archiveDigest,null);
   await store.change(m,pending,1,'edit',{body:'مستند تغير بعد الاطلاع'});await assert.rejects(service.sign(s,pending,{requestId:randomUUID(),version:1,expectedAccount:s.id,name:'مشرف تجريبي ثالث',ink}),{status:409});
   const history=await service.list(m,pending);assert.equal(history.recordVersion,2);assert.equal(history.rows[0].version,1);assert.equal((await PDFDocument.load(await service.pdf(m,pending,pendingReview.id))).getPageCount(),1);
-  await store.grant(m,id,s.id,false);assert.equal((await supervisor.request.get(endpoint)).status(),404);assert.equal((await supervisor.request.get(endpoint+'/'+v.id+'/pdf')).status(),404);await supervisor.waitForFunction(()=>document.querySelector('#supervisor-review-area')?.hidden===true,undefined,{timeout:20000});assert.equal((await service.list(m,id)).rows.length,2);
+  await store.grant(m,id,s.id,false);assert.equal((await supervisor.request.get(endpoint)).status(),404);assert.equal((await supervisor.request.get(endpoint+'/'+v.id+'/pdf')).status(),404);await supervisor.waitForFunction(()=>document.querySelector('#supervisor-review-area')?.hidden===true,undefined,{timeout:20000});assert.equal((await service.list(m,id)).rows.length,3);
   console.log('HANI_SUPERVISOR_OPTIONAL_EXACT_VERSION_REVIEW_IMMUTABLE_PDF_SCOPE_PASS');
  }finally{if(windows)await windows.close();if(apple)await apple.close();if(server){server.closeAllConnections();await new Promise(r=>server.close(r))}await pool.end()}
 });

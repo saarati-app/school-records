@@ -152,11 +152,19 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonic
   const [dl]=await Promise.all([page.waitForEvent('download'),pdfLink.click()]);
   const downloaded=fs.readFileSync(await dl.path());
   const {PDFDocument}=require('pdf-lib'),parsed=await PDFDocument.load(downloaded);
-  assert.ok(parsed.getPageCount()>=3,'Arabic form before the two signature appendix pages');
+  assert.equal(parsed.getPageCount(),1,'compact Arabic form contains both signatures on the original page');
   const first=parsed.getPage(0).getSize();assert.ok(Math.abs(first.width-595.28)<1&&Math.abs(first.height-841.89)<1,'A4 form');
   const extracted=require('node:child_process').execFileSync('pdftotext',['-layout','-f','1','-l','1','-','-'],{input:downloaded,encoding:'utf8'});
   assert.match(extracted,/REPLY-EXAMPLE-778/);assert.match(extracted,/DECISION-EXAMPLE-931/);
   assert.match(extracted,/transfer-ui-t/);
+  // The renderer's signature ink is blue (#194da6); verify two disjoint
+  // vertical stroke bands on the downloaded original rather than appendix pages.
+  const ppm=require('node:child_process').execFileSync('pdftoppm',['-r','96','-f','1','-l','1','-singlefile','-'],{input:downloaded,maxBuffer:5*1024*1024});
+  const header=/^P6\s+(\d+)\s+(\d+)\s+255\n/.exec(ppm.subarray(0,100).toString('ascii'));assert.ok(header,'PDF rasterized to RGB');
+  const width=Number(header[1]),height=Number(header[2]),rgb=ppm.subarray(header[0].length);assert.equal(rgb.length,width*height*3);
+  const blueRows=[];
+  for(let y=0;y<height;y++){let hits=0;for(let x=0;x<width;x++){const i=(y*width+x)*3;if(Math.abs(rgb[i]-25)<=9&&Math.abs(rgb[i+1]-77)<=9&&Math.abs(rgb[i+2]-166)<=9)hits++;}if(hits>=2)blueRows.push(y);}
+  assert.ok(blueRows.length>=8&&blueRows.some((y,i)=>i>0&&y-blueRows[i-1]>=8),'two distinct blue ink bands embedded on the A4 form');
   const archived=await pool.query('SELECT version,pdf FROM hani_sign_pdf_archive WHERE record=$1',[id]);
   assert.equal(archived.rowCount,1);assert.equal(downloaded.subarray(0,5).toString(),'%PDF-');
   assert.deepEqual(downloaded,archived.rows[0].pdf);

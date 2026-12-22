@@ -16,7 +16,7 @@ function clearShared(){$('sharedLink').value='';$('sharedBox').hidden=true;const
 function clear(){
  clearGenerated();clearShared();
  epoch++;owner=null;
- $('panel').hidden=true;$('rows').replaceChildren();$('password').value='';$('id').value='';
+ $('panel').hidden=true;$('rows').replaceChildren();$('retiredRows').replaceChildren();$('retiredDetails').hidden=true;$('retiredDetails').open=false;$('password').value='';$('id').value='';
 }
 async function load(g){
  const me=await req('me');
@@ -28,7 +28,7 @@ async function load(g){
  if(!current(g))return false;
  if(!same(me,again)||roster?.manager!==me.id||!Array.isArray(roster.accounts))throw Error('تغيرت الجلسة؛ حدّث الصفحة');
  if(owner&&!same(owner,me)){$('id').value='';$('password').value='';}
- owner=me;$('rows').replaceChildren();$('parentStudent').replaceChildren(...([{id:'',name:'اختر الطالب'},...(roster.students||[]).filter(s=>!s.linked)].map(s=>{const o=document.createElement('option');o.value=s.id;o.textContent=s.id?s.name+' — '+s.grade+' / '+s.section:s.name;return o})));
+ owner=me;$('rows').replaceChildren();$('retiredRows').replaceChildren();$('retiredDetails').hidden=true;$('parentStudent').replaceChildren(...([{id:'',name:'اختر الطالب'},...(roster.students||[]).filter(s=>!s.linked)].map(s=>{const o=document.createElement('option');o.value=s.id;o.textContent=s.id?s.name+' — '+s.grade+' / '+s.section:s.name;return o})));
  for(const r of roster.accounts){
   const item=document.createElement('article');
   item.textContent=r.id+' — '+r.role+' — '+(r.active?'نشط':'موقوف');
@@ -36,8 +36,9 @@ async function load(g){
    const b=document.createElement('button');b.textContent='اختيار';
    b.onclick=()=>{if(!busy&&current(g)&&same(owner,me)){$('id').value=r.id;$('role').value=r.role;$('password').value='';}};
    item.append(b);
+   if(r.role==='teacher'&&r.active){const retire=document.createElement('button');retire.textContent='إزالة من المعلمين النشطين';retire.onclick=()=>{if(!busy&&current(g)&&same(owner,me)){$('id').value=r.id;$('role').value=r.role;$('password').value='';act('disable');}};item.append(retire);}
   }
-  $('rows').append(item);
+  if(r.active)$('rows').append(item);else{$('retiredRows').append(item);$('retiredDetails').hidden=false;}
  }
  $('panel').hidden=false;
  notice('تم تحديث الحسابات','success');return true;
@@ -58,7 +59,7 @@ async function act(action){
    const me=await req('me');
    if(!current(g))return;
    if(!same(me,owner))throw Error('تغيرت الجلسة');
-   if(action==='disable'&&!confirm('إيقاف الحساب وإلغاء جلساته؟')){notice('تم إلغاء الإجراء','info');return;}
+   if(action==='disable'&&!confirm('إيقاف الحساب '+account+' وإلغاء جلساته وإزالته من قائمة الحسابات النشطة؟ تبقى السجلات السابقة محفوظة ويمكن إعادة تفعيله.')){notice('تم إلغاء الإجراء','info');return;}
    if(!current(g))return;
    await req('account-admin',{action,id:account,role,password,expectedManager:me.id});
    acknowledged=true;

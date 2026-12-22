@@ -54,18 +54,20 @@ function renderPaper(p,next,own,approved){
  $('#paper-time-label').textContent=next?.id==='departure'?'وقت الانصراف':'وقت الحضور';
  $('#paper-time').value='';
 }
-function clearPaperCreate(){$('#paper-attendance-create').hidden=true;$('#paper-teacher').replaceChildren();$('#paper-date').value='';}
+function clearPaperCreate(){document.body.classList.remove('paper-focused');$('#paper-attendance-create').hidden=true;$('#paper-teacher').replaceChildren();$('#paper-date').value='';$('#paper-fields').disabled=false;$('#paper-all').hidden=true;$('#paper-availability').hidden=true;$('#paper-availability').textContent='';}
 async function setupPaperCreate(){
  clearPaperCreate();if(actor.role!=='manager')return;
- let o;try{o=await request('/paper-attendance');}catch(e){if(e.status===403||e.status===404)return;throw e;}
- if(!Array.isArray(o.teachers)||!o.teachers.length)return;
+ const focused=new URLSearchParams(location.search).get('paper')==='1';
+ function unavailable(message){if(!focused)return;document.body.classList.add('paper-focused');$('#paper-attendance-create').hidden=false;$('#paper-all').hidden=false;$('#paper-fields').disabled=true;$('#paper-availability').hidden=false;$('#paper-availability').textContent=message;}
+ let o;try{o=await request('/paper-attendance');}catch(e){if(e.status===403||e.status===404){unavailable('سجل تعطل حضوري غير متاح لهذا الحساب حالياً.');return;}throw e;}
+ if(!Array.isArray(o.teachers)||!o.teachers.length){unavailable('لا توجد حسابات معلمين مرتبطة ومفعلة. اربط المعلم أولاً من إدارة الحسابات.');return;}
  const list=$('#paper-teacher');list.append(new Option('اختر المعلم',''));
  for(const t of o.teachers)list.append(new Option(t.name||t.id,t.id));
  $('#paper-date').value=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());$('#paper-attendance-create').hidden=false;
- if(new URLSearchParams(location.search).get('paper')==='1')$('#paper-attendance-create').scrollIntoView({block:'start'});
+ if(focused){document.body.classList.add('paper-focused');$('#paper-all').hidden=false;$('#paper-attendance-create').scrollIntoView({block:'start'});}
 }
 $('#paper-create').onclick=()=>run(async()=>{
- if(actor?.role!=='manager'||$('#paper-attendance-create').hidden)return;
+ if(actor?.role!=='manager'||$('#paper-attendance-create').hidden||$('#paper-fields').disabled)return;
  if(hasDraft())return status('احفظ ما كتبته أو رسمته، أو امسحه، قبل فتح سجل آخر','error');
  const teacher=$('#paper-teacher').value,date=$('#paper-date').value;
  if(!teacher||!/^\d{4}-\d{2}-\d{2}$/.test(date))return status('اختر المعلم وحدد تاريخ السجل','error');

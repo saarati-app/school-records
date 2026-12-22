@@ -4262,14 +4262,14 @@
     "remaining": "User device check of inline speed/green and red/pending count; no universal whole-system offline claim. Raw screenshot also indicated local-central conflicting edits; user advised save local device copy and not clear data. Do not auto merge school data."
   },
   "v5_safari_other_files_roster_sync_20261222": {
-    "status": "COMBINED_CANDIDATE_SYNC_BROWSER_PENDING",
+    "status": "COMBINED_BROWSER_PASSED_SHARED_EXACT_RELEASE_CHECKS_PENDING",
     "base": "140faf897be4740a4911e42dd4b1f3aacb3657ab",
     "integration_branch": "task/v5-safari-offline-other-files-sync-20261222",
     "candidate": "135e413c01946e5354474963855ec99020f53d31",
     "sync_branch": "dot-v5-roster-sync-20261222",
     "user_report": "Physical iPad Safari reached 67% and timed out verifying shell files. User asked portfolio and school notices/exam schedules in Other Files folder, and four Windows teachers not reaching iPad despite sync; wants fully automatic. Previous screenshot did show raw sync conflict warning; current iPad shows two and central revision 15, ingestion not proven.",
     "scope": "Unique versioned root service worker registration active+all tagged public shell assets, not current page controller; removes only legacy project workers, bounded repair only public shell bytes; no private data cache. Raw home adds other files card and hides links between red tasks. Roster synchronization agent handles independent safe additions and conflict preservation.",
-    "updated_at_utc": "2026-12-22T20:20:58.008Z",
+    "updated_at_utc": "2026-12-22T20:24:21.290Z",
     "safari_group_ci": {
       "source_sha": "b8a393ddf5ba541341b265df4918c942b3bdc442",
       "offline": 51159077017,
@@ -4284,6 +4284,12 @@
     "sync_source": "30fcecd65d9a33d4611b5d9468b04939616e1782",
     "sync_source_ci": 51160259801,
     "combined_sync_ci": 51160323324,
-    "scope_sync": "Auto visible 5-second polling and commit/focus/online triggers; normal synchronization button removed, backup only when unresolved. Conflict case propagates only safe independent new IDs, never same-name/civil identity or previously acknowledged deletion. Keep exact unresolved ancestor and local/central copies. Committed upload via revision CAS while draft open, redraw after safe boundary; no real school data touched."
+    "scope_sync": "Auto visible 5-second polling and commit/focus/online triggers; normal synchronization button removed, backup only when unresolved. Conflict case propagates only safe independent new IDs, never same-name/civil identity or previously acknowledged deletion. Keep exact unresolved ancestor and local/central copies. Committed upload via revision CAS while draft open, redraw after safe boundary; no real school data touched.",
+    "integrated_sha": "af0fd19b452004da0ca4059c273ab24f966228ce",
+    "combined_sync_run": 51160598840,
+    "combined_sync_job": 158004559800,
+    "combined_sync_marker": "HANI_RAW_V5_AUTO_ROSTER_PARTIAL_CONFLICT_WINDOWS_IPAD_PASS",
+    "combined_group_marker": "HANI_RAW_V5_OTHER_FILES_GROUP_PASS",
+    "combined_result": "Synthetic actual Chromium+WebKit+PostgreSQL: four teachers propagate without manual button despite unrelated conflict; fifth propagates during Windows unsaved draft, duplicate name remains isolated without central duplicate, both different school fields preserved. No real roster read or modified. User physical device acceptance pending."
   }
 }

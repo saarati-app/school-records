@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Combined staff/day/timetable source merged; targeted actual UI acceptance passed, test-only editor regression correction passed, ordinary rehearsal retry and exact full pending. Existing published host SHA unchanged.",
+  "status": "Staff absence/teacher response/notifications/day links and timetable-first view plus atomic swap merged after actual disposable PostgreSQL/WebKit tests. Exact combined release gate pending; host remains previously verified 98041e472aeddcc5d5e5ca518fce8ca6435ebced.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
   "staging_deployed_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
@@ -10,7 +10,7 @@
   "external_acceptance_run": 50966463219,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "No active shared release lease; latest existing-host release exact public readback verified. Preserve scope split; staff core issue #14 pending Dot.",
-  "next": "Await full 50981858723 and attempt 2 rehearsal 50981858764; no release until pass and current head/infra unchanged. Timetable correction #26 test/workflow changes only, no app difference; merge after ordinary release coordinate to preserve exact release SHA.",
+  "next": "Verify exact merged 551b3eb67e90c35d246188e4c78bdbce3956018b full/rehearsal and impacted checks; routine existing-host update + external exact assets, TLS and denials if passing. Exact original timetable visual parity, real official timetable/private account/roster, physical device/push and owner PDF acceptance remain open.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -2886,7 +2886,7 @@
   },
   "combined_staff_timetable_release_20261222": {
     "sha": "727828ad2ce195c0e764efbe56e29518e5ad42b8",
-    "status": "MERGED_FOCUSED_TEST_REGRESSION_FIXED_ISOLATED_REHEARSAL_RETRY_PENDING",
+    "status": "SUPERSEDED_BY_TEST_CORRECTION_AND_ATOMIC_SWAP_INTEGRATION",
     "preceding_deployed_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
     "full": 50981858723,
     "rehearsal": 50981858764,
@@ -2915,7 +2915,8 @@
       "pass": 1,
       "fail": 0,
       "app_diff": 0,
-      "merge_pending": true
+      "merge_pending": false,
+      "integrated_sha": "d5bea8a5733e6a15b72ff5a698aa411a68eba8a1"
     },
     "rehearsal_first": {
       "run": 50981858764,
@@ -2923,9 +2924,22 @@
       "result": "failure",
       "boundary": "Same owner HTTPS dashboard assertion boundary after login rotation and access true as prior release first attempt. Exact assertion not yet distinguished; retry failed job only.",
       "retry_requested": true
+    },
+    "full_first": {
+      "run": 50981858723,
+      "job": 157391592122,
+      "passed": 53,
+      "failed": 1,
+      "failure": "Existing editor test lacked explicit collapsed setup action; same test passed unchanged substantive assertions after route fix."
+    },
+    "corrected_full": {
+      "run": 50983218069,
+      "status": "success",
+      "scope_run": 50983218066,
+      "scope_status": "success"
     }
   },
-"dot_timetable_swap_task_20261222": {
+  "dot_timetable_swap_task_20261222": {
     "owner": "Dot",
     "issue": 23,
     "branch": "task/dot-timetable-swap-20261222",
@@ -2957,5 +2971,25 @@
     "next": "ChatGPT review and confirm weekly-revision UI semantics before integrating with latest timetable candidate; if one-off behavior is wanted, define it separately. Check exact combined candidate and routine release; no Dot merge or deployment.",
     "safe_to_merge": false,
     "safe_to_deploy": false
+  },
+  "staff_timetable_atomic_swap_20261222": {
+    "issue": 23,
+    "dot_pr": 27,
+    "dot_head": "c40949f58acfe1fc7da5bf56e4aac40c1f46c717",
+    "dot_run": 50982895310,
+    "dot_job": 157394986333,
+    "dot_marker": "DOT_REAL_PG_TIMETABLE_SWAP_ATOMIC_SCOPE_HISTORY_CONFLICT_PASS",
+    "dot_tests_passed": 3,
+    "pr": 28,
+    "head": "65ebce575aa1101cfd15b6d243d6d3ac4ef38ccd",
+    "base": "d5bea8a5733e6a15b72ff5a698aa411a68eba8a1",
+    "integrated_sha": "551b3eb67e90c35d246188e4c78bdbce3956018b",
+    "run": 50983937110,
+    "job": 157398342952,
+    "marker": "V5_TIMETABLE_MANAGER_TWO_LESSON_ATOMIC_SWAP_CONFLICT_WEBKIT_PASS",
+    "passed": 1,
+    "failed": 0,
+    "status": "ACTUAL_PG_WEBKIT_CORE_AND_UI_PASS_MERGED_EXACT_RELEASE_PENDING",
+    "scope": "Manager-only two approved lessons among Arabic/math/science and active teachers; explicit effective date creates weekly revision, retains historic attendance; successful nonconflicting cross-day/class swap, visible future class conflict rejected with no writes, excludes other subjects. No actual school data or physical device."
   }
 }

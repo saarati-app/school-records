@@ -5,7 +5,7 @@ function identityLetterPages(d,p,logo){
   const m=p.letterIdentity,images=[],width=595,height=842;let c,x,y;
   if(m.assignment)d.letterSigningPositions=[];
   function signingPosition(slot,left,top,w,h){if(!m.assignment)return;d.letterSigningPositions.push({slot,page:images.length+1,x:left/width,y:top/height,w:w/width,h:h/height});}
-  const ink='#173e39',green='#168574',light='#e4f0ec',border='#a8c8bf',isDraft=!!m.draft;
+  const ink='#173e39',green='#168574',light='#e4f0ec',border='#a8c8bf',isDraft=!!m.draft||(m.assignment&&!(m.centralSource&&d.letterUnsignedSource));
   const numeric=v=>String(v??'').replace(/([٠-٩]{2})-([٠-٩]{2})-([٠-٩]{4})/g,'\u2066$3/$2/$1\u2069');
   function t(value,right,top,size=12,bold=false,align='right'){
    x.direction='rtl';x.textAlign=align;x.font=(bold?'bold ':'')+size+'px Arial';x.fillStyle=ink;
@@ -23,7 +23,7 @@ function identityLetterPages(d,p,logo){
    ['المملكة العربية السعودية','وزارة التعليم','الإدارة العامة للتعليم بالأحساء','مدرسة الحني الابتدائية'].forEach((v,i)=>t(v,565,31+i*18,10));
    if(logo.naturalWidth){let sc=Math.min(110/logo.width,64/logo.height);x.drawImage(logo,297.5-logo.width*sc/2,25,logo.width*sc,logo.height*sc)}
    else throw Error('تعذر تحميل شعار الهوية الوزارية؛ أعد المحاولة');
-   (p.header4955||[]).forEach((v,i)=>t(isDraft&&i===0?'الرقم: مسودة':v,215,31+i*18,10));
+   (p.header4955||[]).forEach((v,i)=>t(m.draft&&i===0?'الرقم: مسودة':v,215,31+i*18,10));
    x.fillStyle=green;x.fillRect(30,111,535,1);
    t(m.assignment?'تكليف معلم بالقيام بأعمال مدير المدرسة':'خطاب رسمي',297.5,142,17,true,'center');
    if(images.length)t('تابع — '+ar(images.length+1),297.5,162,10,false,'center');

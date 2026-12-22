@@ -9,8 +9,8 @@
   "deployment_run": 51054630673,
   "external_acceptance_run": null,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Timetable/navigation candidate 9dffb9c exact CI, daily student and manager center verified on stage 19a14f7. Offline isolated pending after this release.",
-  "next": "19a14f7 verified stage-ready. Verify nav 9dffb9c98b268762e78b4caabbced173dd8e8fb5 exact full 51067968413, rootless 51067968401, focused 51067968437. Deploy only all green. Then rebase isolated offline candidate including migration and browser tests after navigation stage; do not claim unsupported offline actions.",
+  "active_scope": "Timetable/nav candidate 6f0d045 validation; student daily 19a14f7 live. No overlapping deployment. Offline remains isolated.",
+  "next": "Verify candidate 6f0d04577d78460145c0759ac48fbc387d8b1527 exact full 51071065786, rootless 51071065853, focused 51071065758. Prior 9dffb9c full+focused passed; rootless exact raw index comparison failed due hosted transform. Moved initialization to existing hosted ui49.js, preserving original index bytes; no test weakened. Publish only after exact three green.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3425,10 +3425,15 @@
     "status": "candidate_on_shared_branch_validation_pending",
     "scope": "Full width interactive teacher timetable default; remove subject legend only; preserve actual cell labels and teacher color key; modal inert + body scroll restore; one-step back, Home separate",
     "verification": "syntax only; browser not available locally; focused browser tests prepared, no deploy",
-    "sha": "9dffb9c98b268762e78b4caabbced173dd8e8fb5",
+    "sha": "6f0d04577d78460145c0759ac48fbc387d8b1527",
     "base": "19a14f7c084cd9a07dd1819af03e613c1e35bf11",
-    "ci_full": 51067968413,
-    "ci_rootless": 51067968401,
-    "ci_focused": 51067968437
+    "ci_full": 51071065786,
+    "ci_rootless": 51071065853,
+    "ci_focused": 51071065758,
+    "previous_candidate": "9dffb9c98b268762e78b4caabbced173dd8e8fb5",
+    "previous_full": 51067968413,
+    "previous_focused": 51067968437,
+    "previous_rootless_failure": 51067968401,
+    "fix": "Keep exact stored raw index served byte-for-byte, initialize guard from existing ui49.js hosted branch; local exact-assets and role paths 3/3."
   }
 }

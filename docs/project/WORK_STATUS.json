@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Account/parent release already verified on current host. Focused Hodoor and meeting merged, QR actual browser pass; new deployment withheld because routine rehearsal first attempt failed late owner HTTPS stage; retry running.",
+  "status": "Hodoor exact release passed all ten workflow groups including retry of previously failed rehearsal; ordinary deployment intent coordinated.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
   "staging_deployed_sha": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
@@ -9,7 +9,7 @@
   "deployment_run": 50964292590,
   "external_acceptance_run": 50964645218,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "No active release lease; exact Hodoor release CI for current development in progress; prior account/parent deployment externally verified.",
+  "active_scope": "ChatGPT existing-host scoped release of focused Hodoor UI and meeting test evidence in progress; do not move development/dispatcher before documented outcome.",
   "next": "Exact focused Hodoor release blocked by failed routine rehearsal attempt 1; rerun 50964825828 attempt 2 and full 50964825800; only publish if full exact checks pass. Supervisor QR synthetic actual test now passed; actual device/camera acceptance remains. Staff core #14 still open.",
   "pending": [
     "physical device acceptance",
@@ -2605,18 +2605,6 @@
         "integrated_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
         "exact_runs": [
           {
-            "id": 50964825800,
-            "name": "Hani isolated signature checks",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 50964825828,
-            "name": "Mrfqy rootless staging rehearsal",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
             "id": 50964825869,
             "name": "Hani V5 two-device central snapshot boundary",
             "status": "completed",
@@ -2663,6 +2651,18 @@
             "name": "Hani Hodoor isolated persistence draft",
             "status": "completed",
             "conclusion": "success"
+          },
+          {
+            "id": 50964825800,
+            "name": "Hani isolated signature checks",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 50964825828,
+            "name": "Mrfqy rootless staging rehearsal",
+            "status": "completed",
+            "conclusion": "success"
           }
         ],
         "rehearsal_first_attempt": {
@@ -2676,6 +2676,20 @@
             "HANI_OWNER_FIRST_LOGIN_ROTATION_OK"
           ],
           "failure": "Later exclusive owner HTTPS step exited 1 after allowed=true, before role isolation completion. Exact failing assertion not confirmed; may be dashboard source assertion, not assumed transient. No changes to actual host or release gate. Only failed rehearsal job requested rerun on same SHA, attempt 2."
+        },
+        "release": {
+          "status": "COORDINATED_PENDING_DISPATCH",
+          "sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
+          "full": 50964825800,
+          "rehearsal": 50964825828,
+          "attempt": 2,
+          "job": 157337996111,
+          "markers": [
+            "HANI_STAGE_BACKUP_RESTORE_VERIFIED",
+            "HANI_STAGE_UPDATE_OK",
+            "HANI_OWNER_HTTPS_ROLE_ISOLATION_OK"
+          ],
+          "scope": "six exact files, two application UI files, no core/schema/permissions change; ten exact groups passed"
         }
       },
       "supervisor_qr_browser_verification": {

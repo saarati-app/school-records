@@ -462,6 +462,16 @@
  if(route==='settings'){
    if(!root.contains(bar)){const target=root.querySelector('.g87tech')||root;target.append(bar)}bar.hidden=false;bar.style.display='block';
  }else{if(bar.parentNode!==document.body)document.body.append(bar);bar.hidden=true;bar.style.display='none';}
+ // Hosted V5 must never expose the stale static timetable or empty legacy PDF as its primary schedule.
+ if(['schedule','tables20','assign20','edit20'].includes(route)){
+  if(!root.querySelector('[data-central-timetable-entry]')){
+   const panel=pnode('section');panel.className='panel';panel.dataset.centralTimetableEntry='1';
+   panel.append(pnode('h2','الجدول الدراسي'),pnode('p','الجدول الموحد للفصول والمعلمين، والاستيراد والإسناد والطباعة من نفس السجل المركزي.'));
+   panel.append(nativeTile(centralTiles.find(t=>t[0]==='timetable')));
+   root.replaceChildren(panel);
+  }
+  return;
+ }
  const rows=route==='cat0'?['students','staff','paper']:route==='cat1'?['editorial']:route==='cat4'?['signature','messages','archive','statistics']:route==='schedule'?['timetable']:route==='staff'?['accounts']:route==='settings'?['accounts','calendar','inbox']:route==='attendance'?['staff']:route==='ledger'?['staff']:[];
  if(!rows.length){mountRecordThumbnails(root);return;}
  const existing=root.querySelector('[data-central-section]');if(existing){mountRecordThumbnails(root);return;}

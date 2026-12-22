@@ -1,0 +1,20 @@
+name: V5 complete timetable UI isolated
+on:
+  push:
+    branches: [integration/timetable-complete-ui-20261222]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node --check hani-timetable.js && node --check server-development/legacy-session-preview.js && node tests/timetable-complete-ui.browser.cjs

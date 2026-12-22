@@ -1,16 +1,16 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Account + parent portal verified development exact full/rehearsal 9/9 and existing host dispatch requested; not deployed until success. Meeting and Hodoor actual synthetic acceptance passed on isolated branches. Staff core #14 remains open.",
+  "status": "Current existing-host deployment confirmed for account management and parent portal guard; external exact asset verification pending. Meeting and focused Hodoor synthetic tests passed. Staff #14 still pending.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
-  "staging_deployed_sha": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
-  "infra_ref": "7da603aff20716fdf2031eeba401b2ba8a9a7219",
-  "deployment_run": 50957137419,
-  "external_acceptance_run": 50957516272,
+  "verified_code_base": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
+  "staging_deployed_sha": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
+  "infra_ref": "56a314f833c2198dd5884385df1718e02d6a13fb",
+  "deployment_run": 50964292590,
+  "external_acceptance_run": null,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "ChatGPT scoped existing-host release in progress for account retirement and parent portal guard only. Do not move development or dispatcher until outcome recorded; no overlapping core writes. Staff PR #13, meeting PR #18 and Hodoor PR #19 remain isolated.",
-  "next": "Read dispatcher run 50964292590, verify exact release and public assets/TLS/auth denial before marking deployed. Keep development unchanged until release outcome; then integrate Hodoor #19 and meeting test #18 with nonoverlap checks and normal release. Staff #14 remains core dependency.",
+  "active_scope": "Existing host deployment confirmed; external asset and auth denial readback pending; retain shared release scope until verified.",
+  "next": "Read external verification branch; then integrate focused Hodoor and meeting test-only candidates after no concurrent release changes; staff #14 remains pending. No physical acceptance or actual school data changes.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,16 +55,16 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "5356d4c0914c3ae5732204c883d2bc20f7468c4f",
+  "previous_staging_deployed_sha": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
   "verified_release": {
-    "sha": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
-    "scope": "Complete timetable UI only, existing school-record server. No server/schema changes or actual teacher timetable import.",
-    "full": 50955723056,
-    "rehearsal": 50955723061,
-    "workflow_groups_passed": 12,
+    "sha": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
+    "scope": "Account retirement UI and parent portal session guard; exact checked existing host deployment. No school data imported, no user accounts altered. External readback pending.",
+    "full": 50963477532,
+    "rehearsal": 50963477505,
+    "workflow_groups_passed": 9,
     "workflow_groups_failed": 0,
-    "deployment": 50957137419,
-    "external": 50957516272
+    "deployment": 50964292590,
+    "external": null
   },
   "private_workbook_version": 14,
   "owner_dashboard_checkpoint": {
@@ -259,15 +259,14 @@
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   },
   "previous_verified_release": {
-    "sha": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8",
-    "scope": "Synthetic timetable-only UI: class/teacher week view, scoped touch zoom, local draft import, explicit teacher assignment, original manual manager default, time and A4 layouts; no core or schema changes or real school data.",
-    "full": 50886198578,
-    "rehearsal": 50886198569,
-    "timetable_webkit": 50886198585,
-    "workflow_groups_passed": 10,
+    "sha": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
+    "scope": "Complete timetable UI only, existing school-record server. No server/schema changes or actual teacher timetable import.",
+    "full": 50955723056,
+    "rehearsal": 50955723061,
+    "workflow_groups_passed": 12,
     "workflow_groups_failed": 0,
-    "deployment": 50887381424,
-    "external": 50887798436
+    "deployment": 50957137419,
+    "external": 50957516272
   },
   "chatgpt_v5_continuity": {
     "owner": "ChatGPT",
@@ -396,11 +395,11 @@
     "handover_sha": "88467a02cfa9d9794339e2ce29f96098726522e2"
   },
   "active_checkpoint": {
-    "sha": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
+    "sha": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
     "branch": "hani-v5-6-development",
-    "status": "published-synthetic-verified",
-    "deployment": 50957137419,
-    "external": 50957516272
+    "status": "staging-deployed-external-readback-pending",
+    "deployment": 50964292590,
+    "external": null
   },
   "counter_evidence_checkpoint": {
     "owner": "ChatGPT",
@@ -2552,11 +2551,20 @@
         "full": 50963477532,
         "release_intent": {
           "sha": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
-          "state": "DISPATCH_REQUESTED_NOT_YET_VERIFIED",
+          "state": "EXISTING_HOST_DEPLOYED_EXACT_SHA_EXTERNAL_READBACK_PENDING",
           "existing_host_only": true,
           "infra_commit": "56a314f833c2198dd5884385df1718e02d6a13fb",
           "run": 50964292590,
-          "observed": "waiting"
+          "observed": "waiting",
+          "job": 157334038391,
+          "markers": [
+            "HANI_STAGE_RELEASE_CI_VERIFIED",
+            "HANI_STAGE_BACKUP_RESTORE_VERIFIED",
+            "HANI_STAGE_UPDATE_OK",
+            "HANI_STAGE_READY 3aa0df1674c54c517ebf9d90631c738df69d8aef"
+          ],
+          "external_branch": "verification/v5-account-student-public-20261222",
+          "external_head": "01f9654ad03addde5e296c93ede0bbfeb3a57054"
         }
       },
       "meeting_committee_return_20261222": {

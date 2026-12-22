@@ -1,7 +1,10 @@
 'use strict';
 (()=>{
 const $=id=>document.getElementById(id),endpoint='/attendance/period-workflow';
-let actor,loaded,busy=false,epoch=0;
+let actor,loaded,busy=false,epoch=0,polling=false,dirty=false,draftRevision=0,lastPayload='';
+const drafting=()=>dirty||!!document.querySelector('#workflow-items textarea:focus,#workflow-items input:focus,#absence-items textarea:focus,#direct-form :focus');
+function draftChanged(e){if(e.target.closest('#workflow-items,#absence-items,#direct-form')){dirty=true;draftRevision++}}
+document.addEventListener('input',draftChanged);document.addEventListener('change',draftChanged);document.addEventListener('pointerdown',e=>{if(e.target.matches('canvas'))draftChanged(e)});
 const el=(type,value)=>{const e=document.createElement(type);if(value!=null)e.textContent=String(value);return e;};
 const msg=(t,error=false)=>{$('status').textContent=t;$('status').dataset.error=String(error);};
 const label=(s,control)=>{const l=el('label',s);l.append(control);return l;};
@@ -9,8 +12,8 @@ async function req(path,data){
  const r=await fetch('/api/signing'+path,{credentials:'same-origin',cache:'no-store',method:data?'POST':'GET',...(data?{headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
  const value=await r.json().catch(()=>null);if(!r.ok)throw Object.assign(Error(r.status===401?'انتهت الجلسة. سجّل الدخول مجددًا.':r.status===403?'هذه العملية غير متاحة لهذا الحساب.':r.status===409?'تغيّرت حالة الطلب؛ اعرض اليوم من جديد.':value?.error||'تعذر إتمام الطلب.'),{status:r.status});return value;
 }
-function clear(){epoch++;actor=null;loaded=null;for(const n of ['absence-items','workflow-items'])$(n).replaceChildren();for(const n of ['controls','absence','workflow','day-link','direct-evidence'])$(n).hidden=true;}
-async function check(){const current=await req('/me');if(!actor||current.id!==actor.id||current.role!==actor.role){clear();throw Error('تغيّر الحساب. اعرض الصفحة مجددًا.');}}
+function clear(){epoch++;actor=null;loaded=null;dirty=false;draftRevision++;lastPayload='';$('direct-form').reset();for(const n of ['absence-items','workflow-items'])$(n).replaceChildren();for(const n of ['controls','absence','workflow','day-link','direct-evidence'])$(n).hidden=true;}
+async function check(){const current=await req('/me');if(!actor||current.id!==actor.id||current.school!==actor.school||current.role!==actor.role){clear();throw Object.assign(Error('تغيّر الحساب. اعرض الصفحة مجددًا.'),{status:401});}}
 async function act(fn){if(busy)return;busy=true;const b=[...document.querySelectorAll('button')].filter(x=>!x.disabled);b.forEach(x=>x.disabled=true);try{await fn();}catch(e){if([401,403].includes(e.status))clear();msg(e.message,true);}finally{b.forEach(x=>x.disabled=false);busy=false;}}
 const button=(title,run,primary=false)=>{const b=el('button',title);b.type='button';if(primary)b.dataset.primary='';b.onclick=()=>act(run);return b;};
 const status={submitted:'بانتظار مراجعة المدير',internal:'محفوظ داخليًا ولم يُرسل', 'parent-notified':'أُرسل لولي الأمر',replied:'وصل رد ولي الأمر',forwarded:'تم اعتماد الرد وإرساله للمعلم',pending:'بانتظار اعتماد المدير',approved:'معتمدة في سجل الغياب',rejected:'غير معتمدة',unseen:'لم يطّلع ولي الأمر',seen:'اطّلع ولي الأمر'};
@@ -86,15 +89,19 @@ $('direct-form').onsubmit=e=>{
   $('direct-form').reset();await load('اعتُمد الإثبات المباشر.');
  });
 };
-async function load(feedback){
- await check();const e=++epoch,date=$('date').value;if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('اختر اليوم.');
+async function load(feedback,quiet=false){
+ const revision=draftRevision,session=actor;await check();if(quiet&&(!session||actor!==session||busy||drafting()||draftRevision!==revision||loaded!==$('date').value))return;
+ const e=++epoch,date=$('date').value;if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('اختر اليوم.');
  const q='?date='+encodeURIComponent(date),[w,a,roster]=await Promise.all([req(endpoint+q),actor.role==='manager'?req('/attendance/absence-replies'+q):[],actor.role==='manager'?req('/attendance'+q):[]]);
- await check();if(e!==epoch)return;loaded=date;
+ await check();if(e!==epoch||actor!==session||(quiet&&(busy||drafting()||draftRevision!==revision||$('date').value!==date)))return;
+ const fingerprint=JSON.stringify([date,w,a,roster]);if(quiet&&lastPayload===fingerprint)return;lastPayload=fingerprint;dirty=false;loaded=date;
  fill('workflow-items',Array.isArray(w?.items)?w.items.filter(x=>actor.role==='manager'||['parent-notified','replied','forwarded'].includes(x.status)):[],workflow);
  if(actor.role==='manager'){const replies=Array.isArray(a)?a:a?.items||[];fill('absence-items',replies,absence);directOptions((Array.isArray(roster)?roster:[]).filter(x=>x.state?.slots?.length).map(x=>({student:x.state.student,name:x.state.profile?.name,slots:x.state.slots.filter(s=>s.period<=7)})));}
- msg(feedback||'تم عرض طلبات اليوم.');
+ if(!quiet)msg(feedback||'تم عرض طلبات اليوم.');
 }
 async function start(){clear();const me=await req('/me');if(!['manager','parent'].includes(me.role))throw Error('هذه الصفحة للمدير وولي الأمر فقط.');actor=me;$('heading').textContent=me.role==='parent'?'إشعارات أبنائي والإفادات':'مراجعة إشعارات الطلاب والإفادات';$('controls').hidden=$('workflow').hidden=false;$('absence').hidden=me.role!=='manager';$('day-link').hidden=me.role!=='parent';await load();}
 const today=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
-const selectedDate=new URLSearchParams(location.search).get('date');$('date').value=/^\d{4}-\d{2}-\d{2}$/.test(selectedDate||'')?selectedDate:today.year+'-'+today.month+'-'+today.day;$('refresh').onclick=()=>act(()=>actor?load():start());window.addEventListener('pagehide',clear);window.addEventListener('pageshow',e=>{if(e.persisted)act(start);});act(start);
+const selectedDate=new URLSearchParams(location.search).get('date');$('date').value=/^\d{4}-\d{2}-\d{2}$/.test(selectedDate||'')?selectedDate:today.year+'-'+today.month+'-'+today.day;$('refresh').onclick=()=>act(()=>actor?load():start());async function poll(){if(polling||!actor||document.hidden||!navigator.onLine)return;polling=true;try{await check();if(!busy&&!drafting()&&loaded===$('date').value)await load(undefined,true)}catch(e){if([401,403].includes(e.status)){clear();msg(e.message,true)}}finally{polling=false}}
+ window.addEventListener('focus',()=>void poll());window.addEventListener('online',()=>void poll());document.addEventListener('visibilitychange',()=>{if(!document.hidden)void poll()});setInterval(()=>void poll(),5000);
+ window.addEventListener('pagehide',clear);window.addEventListener('pageshow',e=>{if(e.persisted)act(start);});act(start);
 })();

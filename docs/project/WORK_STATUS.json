@@ -4328,13 +4328,32 @@
   "v5_windows_offline_bidirectional_delete_20261222": {
     "status": "IN_PROGRESS_ISOLATED",
     "base": "af0fd19b452004da0ca4059c273ab24f966228ce",
-    "updated_at_utc": "2026-12-22T20:45:44.352Z",
+    "updated_at_utc": "2026-12-22T20:52:04.977Z",
     "evidence": "Owner physical iPad preparation green 100%, Windows Edge 67% and error could not start new service worker; iPad has five staff entries including two similar full names; Windows to iPad propagation only, Windows conflict warning. No private roster inspected outside supplied screenshots.",
     "scope": [
       "Windows offline public-shell activation without weakening encrypted device storage or Safari success",
       "Bidirectional roster pull/push with safe independent records and explicit duplicate/conflict resolution; no automatic identity merge",
       "Manager can edit/delete user-created records with safe referential integrity and protection of official templates and final approved archives"
     ],
-    "coordination": "Independent isolated work; no deployment until targeted evidence and fresh shared HEAD; synthetic tests only; no production record mutations."
+    "coordination": "Independent isolated work; no deployment until targeted evidence and fresh shared HEAD; synthetic tests only; no production record mutations.",
+    "physical_ipad_followup": "User disabled internet; browser displayed standalone offline workspace, wants same normal page and navigation with red indicator for all portals; existing encrypted offline capabilities only, do not claim server-only features available offline.",
+    "windows_candidate": {
+      "branch": "task/dot-windows-offline-20261222",
+      "sha": "e36089de363ecaecdab1f5ca3526ebc722cddda9",
+      "run": 51166103126,
+      "result": "9/9 PASS Chromium/WebKit/PG, actual slow registration; further same-page in progress"
+    },
+    "sync_candidate": {
+      "branch": "dot-v5-bidirectional-roster-20261222",
+      "sha": "0c7b032203f2c23d59e277d002271144afaddc55",
+      "run": 51166507430,
+      "result": "23 PASS synthetic actual Chromium/WebKit/PostgreSQL, bidirectional edits/adds and local conflict review; no physical acceptance"
+    },
+    "deletion_candidate": {
+      "branch": "dot-v5-safe-record-removal-20261222",
+      "sha": "49e5e45752721e597f92c375942a581c15efe6b8",
+      "run": 51166581292,
+      "result": "pending; raw safe exact-ID removal, central student edit/retirement; canonical signing cancellation not implemented yet"
+    }
   }
 }

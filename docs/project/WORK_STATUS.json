@@ -4333,7 +4333,7 @@
   "v5_windows_offline_bidirectional_delete_20261222": {
     "status": "SECOND_PUBLISHED_VERIFIED_LETTER_SUPERVISOR_PENDING",
     "base": "af0fd19b452004da0ca4059c273ab24f966228ce",
-    "updated_at_utc": "2026-12-22T22:15:29.990Z",
+    "updated_at_utc": "2026-12-22T22:27:14.387Z",
     "evidence": "Owner physical iPad preparation green 100%, Windows Edge 67% and error could not start new service worker; iPad has five staff entries including two similar full names; Windows to iPad propagation only, Windows conflict warning. No private roster inspected outside supplied screenshots.",
     "scope": [
       "Windows offline public-shell activation without weakening encrypted device storage or Safari success",
@@ -4465,6 +4465,22 @@
         51182442132,
         51182442193
       ]
+    },
+    "final_letter_supervisor_integration": {
+      "branch": "dot-v5-supervisor-integrated-20261223",
+      "base": "bf39cd1f3c6aa48042066e177f75c56f55bdc1f6",
+      "sha": "7f9918372d2f39d0a3fcd2a9636e8d5a639071c7",
+      "product_sha": "b13497e738ba07994772544fd867b3832dc752ee",
+      "product_ci": 51184227129,
+      "product_ci_result": "all 3 jobs success supervisor+letter+cancel",
+      "migration_sql_sha256": "80590e04051db6d319d1de4eed71072c269a8e137f1712b1e6a17bee46cb9a0f",
+      "isolated_rootless": 51185140385,
+      "isolated_rootless_job": 158089557778,
+      "isolated_rootless_result": "actual controlled Podman predecessor update→38 tables; HANI_SUPERVISOR_REVIEW_MIGRATION_PRESERVED_ALL_37_TABLES, HANI_STAGE_BACKUP_RESTORE_VERIFIED, HANI_STAGE_DATABASE_RESTART_PERSISTENCE_OK, HANI_SUPERVISOR_REVIEW_HOSTED_READY and HANI_STAGE_UPDATE_REHEARSAL_OK confirmed. Later optional external GitHub cold owner-dashboard readiness step failed (known transient; no deployment).",
+      "shared_head": "7f9918372d2f39d0a3fcd2a9636e8d5a639071c7",
+      "full_run": 51186103017,
+      "rootless_run": 51186103018,
+      "status": "SHARED_EXACT_GATE_IN_PROGRESS_NOT_DEPLOYED"
     }
   }
 }

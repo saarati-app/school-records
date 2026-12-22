@@ -1,6 +1,6 @@
 {
   "last_verified": "2026-12-21",
-  "owner": "ChatGPT visible school-record delivery and UI; Dot independent core/server/database development when assigned",
+  "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "Narrow synthetic V5 weekly timetable update deployed and exact public assets verified; actual private schedule not imported and independent recovery/physical acceptance pending.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8",
@@ -10,7 +10,7 @@
   "external_acceptance_run": 50887798436,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "No active deployment lease; verified synthetic timetable-only site update",
-  "next": "Physical iPhone/iPad opt-in and notification receipt; verified private email recovery; exact record-specific native PDF identity, actual school stamp; new timetable images and remaining records.",
+  "next": "Continue V5 records and daily workflows in restored work split; review exact PR #12 and normal integration/release checks; independent recovery risks tracked separately. Physical device and actual account binding remain unverified.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -25,7 +25,7 @@
     "Exact original native letter/duty PDF number placement; historical signed documents intentionally preserved",
     "Actual school stamp not supplied; reserved blank space"
   ],
-  "rules": "No overwrite; isolated branches; real test evidence; no confidential data; no background execution implied.",
+  "rules": "Existing authentication, TLS, authorization, confidentiality, branch/release checks, no overlapping writes, factual evidence. Additional project-wide administrative security hold cancelled by owner.",
   "parallel_chatgpt_checkpoint": {
     "owner": "ChatGPT",
     "status": "tested-awaiting-integrated-batch",
@@ -1002,11 +1002,11 @@
   },
   "collaboration_setup": {
     "version": 1,
-    "phase": "PILOT_PASSED_SHARED_CODE_BLOCKED",
+    "phase": "V5_ROUTINE_WORK_RESUMED_OWNER_CANCELLED_ADDITIONAL_GATE",
     "recorded_at_utc": "2026-12-20T17:26:10.024Z",
     "coordination_branch": "coordination/jojo-handover-20261220",
     "pr": 2,
-    "allowed_scope": "Mohammed's latest direction supersedes active Jojo/Dot write coordination: ChatGPT solely owns execution, review, backup preparation and release coordination. Dot monitor/read-only unless separately assigned by Mohammed; Jojo removed from all project work, no task assignments or access use under prior task authorization. Preserve historical branches and evidence; no technical access changes based on presumed identity. Isolated synthetic work only until release gates verified; no purchases, provider contact or real data transfer without applicable controls.",
+    "allowed_scope": "Own and execute visible V5 school records, daily work, document/PDF uploads via authorized private portal, links to verified teacher accounts, parent/teacher/supervisor portals, forms, signatures, UI and acceptance. Authorized by owner to handle core infrastructure, database, server, migrations, sync/API and other hidden core code; work in assigned nonoverlapping scope and coordinate integration. Removed; historical evidence retained. No new tasks or technical identity/permission assertions. CANCELLED_AS_GLOBAL_WORK_OR_ROUTINE_RELEASE_PREREQUISITE_BY_OWNER. Alternate-host full restoration, independently recoverable backup/key and historical identity uncertainty remain documented risks, not automatic blockers for daily authorized work or scoped checked releases. Only through authorized private authenticated school workflow, correct verified account mapping and existing role controls; never GitHub, synthetic fixtures, public links, unverified destinations, or secrets in logs. Do not bypass login, TLS, access control, backup mechanism or branch protection.",
     "lease": {
       "owner": null,
       "generation": 1,
@@ -1017,7 +1017,7 @@
       "remote_head": null,
       "file_scope": [],
       "checkpoint": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8",
-      "next_step": "No open shared lease. Independent full recovery/key/attachments and production data gates remain open; only exact limited synthetic update was authorized."
+      "next_step": "No open shared lease. Normal scoped V5 work authorized under restored roles; coordinate nonoverlap and release checks. Historic independent recovery risks remain open but no longer impose a global administrative hold."
     },
     "restore_points": {
       "original_main": "d8d753e5c9a615ebdd1df3edfd8f903d2343b305",
@@ -1041,7 +1041,7 @@
       "current_full_host_and_independent_backup": "PASS_VENDOR_OFFSITE_BACKUP_VISIBLE",
       "jojo_identity_access": "IDENTITY_REPORTED_CONFIRMED_OWNER_LOGIN_BUT_LEAST_PRIVILEGE_UNVERIFIED",
       "real_two_agent_handover": "PASS_ACTUAL_ISOLATED_HANDOVER",
-      "production_release": "NOT_AUTHORIZED",
+      "production_release": "OWNER_AUTHORIZES_SCOPED_CHECKED_EXISTING_SITE_RELEASE_NOT_BLANKET_ACCEPTANCE",
       "isolated_handover_rehearsal": "PASS_CHATGPT_ONLY",
       "main_required_ci": "ISOLATED_PR_GATE_SUCCESS_11_GROUPS_PLUS_GATE_VALIDATED_NOT_ENFORCED",
       "hosting_identity": "PASS_DIRECT_MRFQY_PANEL",
@@ -1049,8 +1049,8 @@
       "independent_private_workbook_backup": "UNVERIFIED",
       "jojo_pilot_access": "PASS_READ_WRITE_EVIDENCE",
       "memory_reconciliation": "COORDINATION_BRANCH_TARGETED_RECONCILIATION_VERIFIED_PENDING_APPROVED_INTEGRATION",
-      "exclusive_shared_lease": "BLOCKED_PENDING_MOHAMMED_ASSIGNMENT_AND_NO_OVERLAPPING_WRITER",
-      "shared_code_authorization": "NOT_AUTHORIZED",
+      "exclusive_shared_lease": "NORMAL_SCOPED_COORDINATION_NO_GLOBAL_HOLD",
+      "shared_code_authorization": "OWNER_AUTHORIZES_ROUTINE_SCOPED_V5_WORK",
       "thumbnail_readonly_analysis": "PASS_REVIEWED_NO_CODE",
       "jojo_thumbnail_coordination_ack": "PASS_RELAYED_ACK_MATCHES_REPOSITORY",
       "dot_inventory_report": "PASS_REMOTE_HEAD_DIFF_CI_CONFIRMED_READ_ONLY"
@@ -2207,6 +2207,20 @@
         },
         "shared_branch_still": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8"
       }
+    },
+    "prior_administrative_phase": "PILOT_PASSED_SHARED_CODE_BLOCKED",
+    "owner_operating_direction_20261222": {
+      "source": "Explicit owner instruction 2026-12-22: restore prior V5 division of work and cancel the additional administrative security gate that has stopped normal work.",
+      "status": "ACTIVE_SUPERSEDES_PRIOR_PROJECT_WIDE_BLOCK",
+      "chatgpt": "Own and execute visible V5 school records, daily work, document/PDF uploads via authorized private portal, links to verified teacher accounts, parent/teacher/supervisor portals, forms, signatures, UI and acceptance.",
+      "dot": "Authorized by owner to handle core infrastructure, database, server, migrations, sync/API and other hidden core code; work in assigned nonoverlapping scope and coordinate integration.",
+      "jojo": "Removed; historical evidence retained. No new tasks or technical identity/permission assertions.",
+      "additional_gate": "CANCELLED_AS_GLOBAL_WORK_OR_ROUTINE_RELEASE_PREREQUISITE_BY_OWNER. Alternate-host full restoration, independently recoverable backup/key and historical identity uncertainty remain documented risks, not automatic blockers for daily authorized work or scoped checked releases.",
+      "routine_release": "Owner authorizes continuing scoped V5 integration/publication using the existing checked release and rollback mechanism; exact change scope and current CI evidence, no overlapping writes, no unnecessary repeat of successful tests. No blanket certification of untested releases.",
+      "school_data": "Only through authorized private authenticated school workflow, correct verified account mapping and existing role controls; never GitHub, synthetic fixtures, public links, unverified destinations, or secrets in logs. Do not bypass login, TLS, access control, backup mechanism or branch protection.",
+      "provider": "No contact, purchase, server relocation or restore required as prerequisite.",
+      "baseline": "Keep original V5 and current verified site; do not roll back or rebuild merely to remove administrative gate.",
+      "current_candidate": "PR #12, 82ea2ccae870a416e173391ea33c3c5395f674cd, verified isolated Chromium/WebKit and disposable PostgreSQL; normal review/integration and exact release checks remain, not published yet."
     }
   }
 }

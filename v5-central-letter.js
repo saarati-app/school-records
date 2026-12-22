@@ -49,7 +49,9 @@
     const unsigned=doc('letters',{...d,signature:null,signatures4951:{}});
     if(!unsigned.pages?.[0]?.letterIdentity?.assignment)throw Error('تعذرت معاينة نموذج التكليف المعتمد.');
     for(const p of unsigned.pages){delete p.signature;delete p.teacherMarks12;if(p.letterIdentity)p.letterIdentity.centralSource=true;}
-    const blob=await pdf(unsigned);
+    unsigned.letterUnsignedSource=true;
+    // The raw renderer writes signature positions onto this exact doc; do not call legacy mark wrappers that copy it or replay saved signatures.
+    const blob=await basePdf12(unsigned);
     const positions=unsigned.letterSigningPositions;
     if(!(blob instanceof Blob)||!Array.isArray(positions)||positions.length!==2||positions[0].slot!=='manager'||positions[1].slot!=='teacher'||positions.some(p=>!Number.isInteger(p.page)||p.page<1||!['x','y','w','h'].every(k=>Number.isFinite(p[k]))||p.x<0||p.y<0||p.w<=0||p.h<=0||p.x+p.w>1||p.y+p.h>1))throw Error('تعذر تحديد مواضع التوقيع في النموذج؛ لم يُرسل شيء.');
     const data=await base64(blob);if(!data||data.length>3130292)throw Error('المستند أكبر من الحد المسموح للتوقيع.');
@@ -64,7 +66,7 @@
  };
  function mountAssignmentSigning(){
   if(route!=='preview'||!draft?.pages?.[0]?.letterIdentity?.assignment)return;
-  const l=draft.pages[0].letterIdentity,id=String(l.id??'');
+  const l=draft.pages[0].letterIdentity,id=String(draft.id??l.id??'');
   if(!id||!db.letters?.some(x=>String(x.id)===id&&x.assignment&&x.letterIdentityVersion===1))return;
   const app=document.getElementById('app');if(!app)return;
   let b=app.querySelector('[data-sign4951]')||app.querySelector('#v5-assignment-central-sign');

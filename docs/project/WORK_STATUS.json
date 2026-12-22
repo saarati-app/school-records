@@ -4328,7 +4328,7 @@
   "v5_windows_offline_bidirectional_delete_20261222": {
     "status": "IN_PROGRESS_ISOLATED",
     "base": "af0fd19b452004da0ca4059c273ab24f966228ce",
-    "updated_at_utc": "2026-12-22T20:58:32.402Z",
+    "updated_at_utc": "2026-12-22T21:11:18.605Z",
     "evidence": "Owner physical iPad preparation green 100%, Windows Edge 67% and error could not start new service worker; iPad has five staff entries including two similar full names; Windows to iPad propagation only, Windows conflict warning. No private roster inspected outside supplied screenshots.",
     "scope": [
       "Windows offline public-shell activation without weakening encrypted device storage or Safari success",
@@ -4363,8 +4363,12 @@
         "removal": 51167946943,
         "offline": 51167947023
       },
-      "status": "targeted integration checks in progress, no release"
+      "status": "ALL_THREE_TARGETED_PASS_SHARED_CI_IN_PROGRESS_NOT_DEPLOYED",
+      "shared_head": "5623ab0af105c13fbb06657ffe7b3423b016a599",
+      "full": 51170660410,
+      "rootless": 51170660241
     },
-    "pending": "Same-page offline UX candidate from windows_offline; further central cancellation isolated task for record_delete, no unsafe deletion of approved records or signed PDFs. Actual user's devices acceptance pending."
+    "pending": "Same-page offline UX candidate from windows_offline; further central cancellation isolated task for record_delete, no unsafe deletion of approved records or signed PDFs. Actual user's devices acceptance pending.",
+    "portal_sync_followup": "User explicitly requests same central reference automatic on all devices (iPhone/Windows/iPad) and across accounts with role isolation. Existing portal role-scoped notifications/tasks poll, signatures/messages poll, attendance polls. Found gaps in student communications and teacher portfolio manual refresh and notices manager archive; isolated fix in progress."
   }
 }

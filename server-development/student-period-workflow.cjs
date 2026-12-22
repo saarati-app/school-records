@@ -79,14 +79,14 @@ function build({actor,tx,read,audit,validDate,gradeSection}){
   const [column,first]=mode==='remind'?['reminded_at',true]:mode==='submit'?['submitted_at',false]:['noticed_at',true];
   await c.query(`INSERT INTO hani_student_period_alerts(school,day,grade,section,period,teacher,${column}) VALUES($1,$2,$3,$4,$5,$6,now()) ON CONFLICT(school,day,grade,section,period,teacher) DO UPDATE SET ${column}=${first?'COALESCE(hani_student_period_alerts.'+column+',EXCLUDED.'+column+')':'EXCLUDED.'+column} WHERE hani_student_period_alerts.submitted_at IS NULL`,[a.school,b.date,b.grade,b.section,b.period,b.teacher]);
  }
- const DTO=(r,a)=>({id:r.id,date:r.date,grade:r.grade,section:r.section,period:r.period,student:r.student,teacher:r.teacher,status:r.status,kind:r.kind,parent:r.parent,requiresSignature:r.requires_signature,fields:r.fields,waitingNote:a.role==='parent'?null:r.waiting_note,waitingRef:a.role==='parent'?null:r.waiting_ref,attachments:metadata(r.attachments),parentReply:r.parent_reply&&(a.role!=='teacher'||r.status==='forwarded')?{body:r.parent_reply.body,signature:r.parent_reply.signature,attachments:metadata(r.parent_reply.attachments)}:null});
+ const DTO=(r,a)=>({id:r.id,date:r.date,grade:r.grade,section:r.section,period:r.period,student:r.student,teacher:r.teacher,status:r.status,revision:r.workflow_revision||null,kind:r.kind,parent:r.parent,requiresSignature:r.requires_signature,fields:r.fields,waitingNote:a.role==='parent'?null:r.waiting_note,waitingRef:a.role==='parent'?null:r.waiting_ref,attachments:metadata(r.attachments),parentReply:r.parent_reply&&(a.role!=='teacher'||r.status==='forwarded')?{body:r.parent_reply.body,signature:r.parent_reply.signature,attachments:metadata(r.parent_reply.attachments)}:null});
  async function link(c,a,row,requested){
   const q=await c.query(`SELECT l.parent FROM hani_sign_parent_links l JOIN hani_sign_accounts p ON p.id=l.parent AND p.active AND p.role='parent' AND p.school=l.school WHERE l.school=$1 AND l.student=$2 AND ($3::text IS NULL OR l.parent=$3) FOR SHARE OF l,p`,[a.school,row.student,requested??null]);
   if(q.rowCount!==1)fail(409,'Select an active linked guardian');return q.rows[0].parent;
  }
  async function noteRow(c,a,id,lock=false){
   if(typeof id!=='string'||!/^[0-9a-f-]{36}$/i.test(id))fail(400,'Invalid notice');
-  const q=await c.query(`SELECT w.*,w.day::text AS date FROM hani_student_period_work w JOIN hani_sign_accounts s ON s.id=w.student AND s.school=w.school AND s.active AND s.role='student' WHERE w.school=$1 AND w.id=$2${lock?' FOR UPDATE OF w':''}`,[a.school,id]);
+  const q=await c.query(`SELECT w.*,w.xmin::text AS workflow_revision,w.day::text AS date FROM hani_student_period_work w JOIN hani_sign_accounts s ON s.id=w.student AND s.school=w.school AND s.active AND s.role='student' WHERE w.school=$1 AND w.id=$2${lock?' FOR UPDATE OF w':''}`,[a.school,id]);
   if(!q.rowCount)fail(404,'Notice not found');
   const r=q.rows[0];if(a.role==='manager'||a.role==='teacher'&&r.kind==='educational'&&r.teacher===a.id)return r;
   if(a.role==='parent'&&r.parent===a.id&&['parent-notified','replied','forwarded'].includes(r.status)){await link(c,a,r,a.id);return r}
@@ -103,6 +103,22 @@ function build({actor,tx,read,audit,validDate,gradeSection}){
   }
  }
  async function ready(c){const q=await c.query("SELECT to_regclass('public.hani_student_period_work') IS NOT NULL AND to_regclass('public.hani_student_period_alerts') IS NOT NULL AS ready");if(!q.rows[0].ready)fail(404,'Period workflow unavailable')}
+ async function replayReady(c){return (await c.query("SELECT to_regclass('public.hani_student_period_replay') IS NOT NULL AS ready")).rows[0].ready;}
+ const replayActions=new Set(['mark','mark-day','mark-leave','parent-reply','submit']);
+ const sortKeys=v=>Array.isArray(v)?v.map(sortKeys):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,sortKeys(v[k])])):v;
+ async function applyReplay(c,a,b,run){
+  const m=b.replay,uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if(!m||typeof m!=='object'||Array.isArray(m)||typeof m.key!=='string'||!uuid.test(m.key)||m.actor!==a.id||m.school!==a.school||m.role!==a.role||!replayActions.has(b.action)||b.operationId!==undefined)fail(403,'Invalid offline replay');
+  if(b.action==='parent-reply'){if(a.role!=='parent'||m.expectedStatus!=='parent-notified')fail(403,'Invalid offline reply');await noteRow(c,a,b.noticeId);}
+  else if(!activeStaff(a)||!Number.isSafeInteger(b.version)||b.version<1)fail(403,'Invalid offline attendance');
+  if(!await replayReady(c))fail(503,'Offline replay unavailable');
+  if(b.action==='submit'&&(typeof b.student!=='string'||!b.student||m.expectedWorkflowRevision!==null&&(typeof m.expectedWorkflowRevision!=='string'||!/^\d{1,10}$/.test(m.expectedWorkflowRevision))))fail(400,'Offline submit requires scoped workflow revision');
+  const key=m.key.toLowerCase(),requestHash=createHash('sha256').update(JSON.stringify(sortKeys({...b,replay:{...m,key}}))).digest('hex');
+  const created=await c.query("INSERT INTO hani_student_period_replay(school,actor,operation_key,request_hash) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING operation_key",[a.school,a.id,key,requestHash]);
+  if(!created.rowCount){const q=await c.query("SELECT request_hash FROM hani_student_period_replay WHERE school=$1 AND actor=$2 AND operation_key=$3",[a.school,a.id,key]);if(q.rows[0]?.request_hash!==requestHash)fail(409,'Offline operation conflict');return {replayed:true,operationKey:key};}
+  const result=await run();
+  return {...result,operationKey:key};
+ }
  return {
  history(session,student,from,to){return tx(async c=>{
   const a=await actor(c,session);if(a.role!=='manager')fail(403,'Manager only');validDate(from);validDate(to);await ready(c);
@@ -162,11 +178,12 @@ function build({actor,tx,read,audit,validDate,gradeSection}){
  })},
  list(session,date){return tx(async c=>{const a=await actor(c,session);validDate(date);await ready(c);if(!activeStaff(a)&&a.role!=='parent')fail(403,'Forbidden');
    if(activeStaff(a))await scan(c,a,date);
-   const q=await c.query(`SELECT w.*,w.day::text AS date FROM hani_student_period_work w JOIN hani_sign_accounts s ON s.id=w.student AND s.school=w.school AND s.active AND s.role='student' WHERE w.school=$1 AND w.day=$2 AND ($3='manager' OR $3='teacher' AND w.kind='educational' AND w.teacher=$4 OR $3='parent' AND w.parent=$4 AND w.status IN ('parent-notified','replied','forwarded') AND EXISTS(SELECT 1 FROM hani_sign_parent_links l WHERE l.school=w.school AND l.student=w.student AND l.parent=$4)) ORDER BY w.grade,w.section,w.period,w.student`,[a.school,date,a.role,a.id]);
+   const q=await c.query(`SELECT w.*,w.xmin::text AS workflow_revision,w.day::text AS date FROM hani_student_period_work w JOIN hani_sign_accounts s ON s.id=w.student AND s.school=w.school AND s.active AND s.role='student' WHERE w.school=$1 AND w.day=$2 AND ($3='manager' OR $3='teacher' AND w.kind='educational' AND w.teacher=$4 OR $3='parent' AND w.parent=$4 AND w.status IN ('parent-notified','replied','forwarded') AND EXISTS(SELECT 1 FROM hani_sign_parent_links l WHERE l.school=w.school AND l.student=w.student AND l.parent=$4)) ORDER BY w.grade,w.section,w.period,w.student`,[a.school,date,a.role,a.id]);
    const alerts=activeStaff(a)?(await c.query(`SELECT day::text AS date,grade,section,period,teacher,'missing-submission' AS kind,'open' AS status,reminded_at AS "remindedAt" FROM hani_student_period_alerts WHERE school=$1 AND day=$2 AND submitted_at IS NULL AND (noticed_at IS NOT NULL OR reminded_at IS NOT NULL) AND ($3='manager' OR teacher=$4) ORDER BY grade,section,period`,[a.school,date,a.role,a.id])).rows:[];
-   return {items:q.rows.map(r=>DTO(r,a)),alerts};
+   return {items:q.rows.map(r=>DTO(r,a)),alerts,offlineReplay:await replayReady(c)};
  })},
  action(session,b){return tx(async c=>{const a=await actor(c,session);if(!b||typeof b!=='object')fail(400,'Invalid input');await ready(c);const action=b.action;
+   const run=async()=>{
    if(['absence-evidence','education-evidence'].includes(action)){
     if(a.role!=='manager')fail(403,'Manager only');
     validDate(b.date);const r=await read(c,a,b.student,b.date,true);
@@ -190,13 +207,24 @@ function build({actor,tx,read,audit,validDate,gradeSection}){
     if(b.student!==undefined){
      const assignment=roster.find(x=>x.r.state.student===b.student);
      if(!assignment)fail(403,'Assigned student only');
+     if(b.replay!==undefined){
+      const current=await read(c,a,b.student,b.date,true);
+      if(current.version!==b.version)fail(409,'Revision conflict');
+      const currentSlot=(await permitted(c,a,current,current.state.slots)).find(p=>p.period===b.period&&p.teacher===a.id);
+      if(!currentSlot||current.state.profile?.grade!==b.grade||current.state.profile?.section!==b.section)fail(409,'Assignment changed');
+      assignment.r=current;assignment.p=currentSlot;
+      if(b.replay.expectedWorkflowRevision!==null){
+       const previous=await c.query("SELECT xmin::text AS revision FROM hani_student_period_work WHERE school=$1 AND student=$2 AND day=$3 AND period=$4 AND teacher=$5 AND kind='educational' AND status='submitted' FOR UPDATE",[a.school,b.student,b.date,b.period,teacher]);
+       if(previous.rows[0]?.revision!==b.replay.expectedWorkflowRevision)fail(409,'Workflow revision conflict');
+      }
+     }
      const waitingNote=text(b.waitingNote);
      if(waitingNote&&!assignment.p.waiting?.reference)fail(409,'Waiting assignment required');
      const f=fields(b.fields),att=packed(b.attachments);
      let recorded=null;if(b.attendanceStatus!==undefined)recorded=await attendance(c,a,{...b,action:'mark',status:b.attendanceStatus});f.attendanceStatus=recorded?.state.slots.find(x=>x.period===b.period)?.status||assignment.p.status;
      const state=recorded?.state.slots.find(p=>p.period===b.period)?.status||assignment.p.status;
      if(!['present','partial'].includes(state)&&['participation','homework','recitation'].some(k=>f[k]&&!['unrecorded','not-applicable'].includes(f[k])))fail(409,'Academic marks require recorded presence');
-     const q=await c.query(`INSERT INTO hani_student_period_work(id,school,student,day,grade,section,period,teacher,status,fields,waiting_note,waiting_ref,attachments) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'submitted',$9,$10,$11,$12) ON CONFLICT(school,student,day,period,teacher,kind) DO UPDATE SET fields=EXCLUDED.fields,waiting_note=EXCLUDED.waiting_note,waiting_ref=EXCLUDED.waiting_ref,attachments=EXCLUDED.attachments,changed_at=now() WHERE hani_student_period_work.status='submitted' RETURNING *,day::text AS date`,[randomUUID(),a.school,b.student,b.date,b.grade,b.section,b.period,teacher,JSON.stringify(f),waitingNote||null,assignment.p.waiting?.reference||null,JSON.stringify(att)]);
+     const q=await c.query(`INSERT INTO hani_student_period_work(id,school,student,day,grade,section,period,teacher,status,fields,waiting_note,waiting_ref,attachments) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'submitted',$9,$10,$11,$12) ON CONFLICT(school,student,day,period,teacher,kind) DO UPDATE SET fields=EXCLUDED.fields,waiting_note=EXCLUDED.waiting_note,waiting_ref=EXCLUDED.waiting_ref,attachments=EXCLUDED.attachments,changed_at=now() WHERE hani_student_period_work.status='submitted' AND (NOT $13::boolean OR hani_student_period_work.xmin::text=$14) RETURNING *,xmin::text AS workflow_revision,day::text AS date`,[randomUUID(),a.school,b.student,b.date,b.grade,b.section,b.period,teacher,JSON.stringify(f),waitingNote||null,assignment.p.waiting?.reference||null,JSON.stringify(att),b.replay!==undefined,b.replay?.expectedWorkflowRevision??null]);
      if(!q.rowCount)fail(409,'Already reviewed');
      return {...DTO(q.rows[0],a),...(recorded||{})};
     }
@@ -216,6 +244,9 @@ function build({actor,tx,read,audit,validDate,gradeSection}){
    else fail(403,'Forbidden transition');
    const q=await c.query('UPDATE hani_student_period_work SET status=$1,parent=$2,parent_reply=$3,requires_signature=$4,changed_at=now() WHERE school=$5 AND id=$6 RETURNING *,day::text AS date',[status,parent,reply?JSON.stringify(reply):null,signatureRequired,a.school,r.id]);
    return DTO(q.rows[0],a);
+   };
+   if(b.replay===undefined)return run();
+   return applyReplay(c,a,b,run);
  })},
  file(session,id,fileId){return tx(async c=>{const a=await actor(c,session);await ready(c);const r=await noteRow(c,a,id);const reply=a.role==='manager'||a.role==='parent'||a.role==='teacher'&&r.status==='forwarded'?r.parent_reply?.attachments:[];const x=[...r.attachments,...reply||[]].find(f=>f.id===fileId);if(!x)fail(404,'Attachment not found');return {name:x.name,mime:x.mime,bytes:Buffer.from(x.data,'base64')}})}
  };

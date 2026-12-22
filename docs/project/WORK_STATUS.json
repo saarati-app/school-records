@@ -4193,11 +4193,11 @@
     "physical_offline_acceptance": false
   },
   "v5_red_offline_requests_20261222": {
-    "status": "COMBINED_CANDIDATE_CI_PENDING",
+    "status": "COMBINED_TESTS_PASSED_INTEGRATED_EXACT_RELEASE_GATES_PENDING",
     "base": "b030163acc42743fbeef356c6a8f71d7351d9003",
     "backend_branch": "dot-offline-messages-backend-20261222",
     "user_request": "Red theme and explicit queue, manager requests and teacher replies safely replay on reconnect; no fabricated offline final issuance/approval.",
-    "updated_at_utc": "2026-12-22T19:54:42.822Z",
+    "updated_at_utc": "2026-12-22T19:55:58.182Z",
     "candidate_branch": "task/v5-offline-red-instructions-20261222",
     "candidate": "140faf897be4740a4911e42dd4b1f3aacb3657ab",
     "backend_sha": "b8f9fd30a66086477643ca68a6ff6626f6cc7f79",
@@ -4205,6 +4205,28 @@
     "backend_job": 157981018800,
     "backend_marker": "HANI_OFFLINE_SIGNING_BOUND_SCOPE_EXACT_REPLAY_ACCOUNTABILITY_PASS",
     "owner_observed": "User screenshot at 22:51 Riyadh showed one-tap preparation still stuck at generic downloading state for 2–3 minutes. At 22:53 requested inline step progress, green prepared button, no modal or new page.",
-    "candidate_scope": "No new schema. Red offline screen and truthful count; inline progress with bounded locks/IDB/network/worker, static cached version first, no navigation when preparing online. Scoped sequential text request creates one real teacher signature slot; personal teacher signature and structured accountability response+attachments replay from captured exact version, no offline final approval. Existing attendance/followup/parent reply queue retained, automatic normal portal reopen and reconnect retries under same-account lock; no generic all-record or unspecific text-only messages claim."
+    "candidate_scope": "No new schema. Red offline screen and truthful count; inline progress with bounded locks/IDB/network/worker, static cached version first, no navigation when preparing online. Scoped sequential text request creates one real teacher signature slot; personal teacher signature and structured accountability response+attachments replay from captured exact version, no offline final approval. Existing attendance/followup/parent reply queue retained, automatic normal portal reopen and reconnect retries under same-account lock; no generic all-record or unspecific text-only messages claim.",
+    "integrated_sha": "140faf897be4740a4911e42dd4b1f3aacb3657ab",
+    "candidate_ci": {
+      "backend": {
+        "run": 51154729045,
+        "job": 157984190996,
+        "result": "success"
+      },
+      "offline_pg": {
+        "run": 51154729075,
+        "job": 157984189449,
+        "result": "success"
+      },
+      "browser": {
+        "run": 51154729075,
+        "job": 157984188834,
+        "result": "success",
+        "markers": [
+          "HANI_RED_OFFLINE_QUEUE_MANAGER_REQUEST_TEACHER_REPLY_PASS chromium",
+          "HANI_RED_OFFLINE_QUEUE_MANAGER_REQUEST_TEACHER_REPLY_PASS webkit"
+        ]
+      }
+    }
   }
 }

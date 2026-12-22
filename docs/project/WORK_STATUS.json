@@ -1,5 +1,5 @@
 {
-  "last_verified": "2026-12-22",
+  "last_verified": "2026-12-22T13:44:10.988Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "Exact 4ca9cf7 STAGE_READY on Mrfqy; approved modern staff records preserved, teacher settings live draft and colors tested PG/HTTP/WebKit; owner real school import and device acceptance pending.",
   "shared_branch": "hani-v5-6-development",
@@ -9,8 +9,8 @@
   "deployment_run": 51054630673,
   "external_acceptance_run": null,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Timetable/nav candidate 6f0d045 validation; student daily 19a14f7 live. No overlapping deployment. Offline remains isolated.",
-  "next": "Verify candidate 6f0d04577d78460145c0759ac48fbc387d8b1527 exact full 51071065786, rootless 51071065853, focused 51071065758. Prior 9dffb9c full+focused passed; rootless exact raw index comparison failed due hosted transform. Moved initialization to existing hosted ui49.js, preserving original index bytes; no test weakened. Publish only after exact three green.",
+  "active_scope": "Timetable/navigation candidate 42d5368 exact validation; 19a14f7 remains live; offline and meeting full-PDF/supervisor follow-up isolated. No overlapping deployment.",
+  "next": "Check exact 42d53682b45a1fa6d4616457d91a5cada7ef110e full/rootless/focused/account recovery. Fixed repeated hidden mutation introduced by view guard; root public alias excluded. Confirm no new blocker relative to 19a14f7 before deployment; then offline, then meeting/teacher full PDF/supervisor oversight reconciliation.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3430,10 +3430,23 @@
     "ci_full": 51071065786,
     "ci_rootless": 51071065853,
     "ci_focused": 51071065758,
-    "previous_candidate": "9dffb9c98b268762e78b4caabbced173dd8e8fb5",
+    "previous_candidate": "6f0d04577d78460145c0759ac48fbc387d8b1527",
     "previous_full": 51067968413,
     "previous_focused": 51067968437,
     "previous_rootless_failure": 51067968401,
-    "fix": "Keep exact stored raw index served byte-for-byte, initialize guard from existing ui49.js hosted branch; local exact-assets and role paths 3/3."
+    "fix": "Keep exact stored raw index served byte-for-byte, initialize guard from existing ui49.js hosted branch; local exact-assets and role paths 3/3.",
+    "latest_candidate": "42d53682b45a1fa6d4616457d91a5cada7ef110e",
+    "previous_exact": {
+      "full": 51071065786,
+      "rootless": 51071065853,
+      "focused": 51071065758,
+      "account_recovery": 51071065706
+    },
+    "new_regression": "Portal mutation observer repeatedly writes hidden attribute even unchanged; fix c5f0fe3, root alias exclusion 42d5368. Exact candidate gates pending; current live remains 19a14f7."
+  },
+  "v5_meeting_pdf_supervisor_followup_20261222": {
+    "request": "16:41 Riyadh: confirm all 16 meetings exact approved identity and grouping/attachments; recipients receive full PDF document not text, complete signatures and return; supervisor sees completed and incomplete records school-wide except manager exclusions.",
+    "catalog_verified": "At current candidate V5 catalog 38 entries, meeting IDs 12–27 point to identity-12.pdf...identity-27.pdf. Historical audit confirms 2-page originals; current actual filled identity parity not yet established. Raw reset index has no meeting-specific central binding. Existing central engine accepts exact source PDF/template and previews stored source conditionally; no-source body remains text. Existing supervisor read gate uses explicit per-record read grant or assignment; not default all, legacy paper attendance has restricted access. No school data or permissive blanket sharing changed.",
+    "required": "Reconcile actual filled PDFs, teacher preview current complete version before signing, existing sequential order and final PDF archive; map native record IDs and actual teachers, distinct docs per meeting/duty; supervisor school-scoped read-only default for school records with manager opt-out, no cross-school/family/private-account exposure; expose statuses and list. Keep completed vs pending separate; verify actual host. Do not restore abandoned V6 as baseline."
   }
 }

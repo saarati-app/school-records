@@ -3,9 +3,9 @@ function hostedV5BootText(text,pathname){
  if(!pathname.startsWith('/api/signing/v5-original/')&&!pathname.startsWith('/api/signing/v5/'))return text;
  const start=text.indexOf('let ready19=false,'),end=text.indexOf('// Web 5.0.0.0 — independent semester scheduling;',start);
  if(start<0)return text;if(end<0)throw Error('Unknown raw V5 offline block');
- const replacement=`function status19(){const el=document.getElementById('offlineText19');if(el)el.textContent=navigator.onLine?'متصل بالشبكة — جهّز المسودات المشفّرة للاستخدام عند الانقطاع.':'غير متصل — لا يُعتبر أي تعديل في هذه الصفحة مرسلاً. افتح مساحة المسودات المشفّرة.';}
+ const replacement=`function status19(){const el=document.getElementById('offlineText19');if(el)el.textContent=navigator.onLine?'متصل — جهّز نسخة اليوم للعمل عند انقطاع الإنترنت.':'غير متصل — افتح مساحة العمل المحفوظة لإرسالها لاحقًا.';}
 window.addEventListener('online',status19);window.addEventListener('offline',status19);
-const offlineButton19=document.getElementById('offlinePrepare19');if(offlineButton19){offlineButton19.textContent='مساحة العمل دون اتصال';offlineButton19.onclick=()=>{location.href='/hani-offline.html';};}
+const offlineButton19=document.getElementById('offlinePrepare19');if(offlineButton19){offlineButton19.textContent='تجهيز العمل دون إنترنت';offlineButton19.onclick=async()=>{if(!navigator.onLine){location.href='/hani-offline.html';return;}if(offlineButton19.disabled)return;offlineButton19.disabled=true;try{if(!window.HaniOfflinePrepare)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/hani-offline-queue.js';script.onload=resolve;script.onerror=()=>reject(Error('تعذر تحميل تجهيز العمل دون إنترنت'));document.head.append(script)});window.HaniOfflinePrepare.show(offlineButton19)}catch(e){const el=document.getElementById('offlineText19');if(el)el.textContent=e.message;}finally{offlineButton19.disabled=false;}};}
 status19();if('serviceWorker'in navigator&&window.isSecureContext&&navigator.onLine){navigator.serviceWorker.getRegistrations().then(async registrations=>{for(const r of registrations){const script=r.active?.scriptURL||r.waiting?.scriptURL||r.installing?.scriptURL;if(!script)continue;const u=new URL(script,location.origin);if(u.origin===location.origin&&['/api/signing/v5-original/sw.js','/api/signing/v5/sw.js'].includes(u.pathname))await r.unregister()}await navigator.serviceWorker.register('/hani-push-worker.js',{scope:'/',updateViaCache:'none'})}).catch(()=>{})}
 `;
  return text.slice(0,start)+replacement+text.slice(end);
@@ -14,6 +14,13 @@ if(typeof module==='object'&&module.exports){module.exports={hostedV5BootText}}e
 let cover=document.createElement('div');cover.style.cssText='position:fixed;inset:0;z-index:99999;background:#f3f7f6;color:#115b55;display:grid;place-items:center;text-align:center;padding:20px';cover.textContent='سجلاتي — جارٍ فتح التخزين والتحقق من البيانات…';document.body.append(cover);
 let bootError=null;const watch=e=>{bootError=e.error||Error(e.message||'خطأ في بدء البرنامج')};window.addEventListener('error',watch);
 try{
+ // Fetch independent, authenticated code resources concurrently on the hosted path.
+ // Preload does not execute scripts, persist private state, or remove the storage gate.
+ // The replay below remains strictly ordered for the original V5 dependencies.
+ if(/^\/api\/signing\/v5(?:-original)?\/index\.html$/.test(location.pathname)){
+  const resources=[...document.querySelectorAll('script[data-school-boot][data-src]')].map(el=>el.dataset.src).concat(['raw-central-sync-model.js','raw-central-sync.js']);
+  for(const href of new Set(resources)){const link=document.createElement('link');link.rel='preload';link.as='script';link.href=href;document.head.append(link)}
+ }
  await window.schoolStorage492.start();
  const ctx=window.SchoolFoundation.context(await window.schoolStorage492.foundationScope());
  window.schoolDataContext=ctx;

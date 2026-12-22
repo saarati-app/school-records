@@ -19,6 +19,7 @@ function form(payload,role){if(!payload||!Object.hasOwn(forms,payload.action))th
 function lock(){secret=null;generation++;}
 window.addEventListener('pagehide',lock);
 window.HaniOfflineQueue=Object.freeze({lock,
+ async hasVault(){return locked(async()=>!!(await record()));},
  async enroll(pass){return locked(async()=>{if(await record())throw Error('هذا الجهاز مرتبط بطابور سابق. افتح القفل أولًا.');const g=generation,account=await verify(),r=await fetch(endpoint+'?date='+encodeURIComponent(today()),{credentials:'same-origin',cache:'no-store',redirect:'error'});if(!r.ok||!(await r.json()).offlineReplay)throw Error('لم يفعّل الخادم الاستئناف الآمن لهذا الحساب');if(!same(account,await verify()))throw Error('تغير الحساب');const salt=bytes(16),k=await keyFor(pass,salt);await save({account,items:[]},salt,k,g);if(g===generation)secret=k;});},
  async unlock(pass){lock();return locked(async()=>{const g=generation,r=await record();if(!r)throw Error('لم يسجل هذا الجهاز بعد');const k=await keyFor(pass,r.salt);await decrypt(r,k);if(g!==generation)throw Error('أُغلق الطابور');secret=k;});},
  snapshot(){return opened(v=>v.snapshot&&Date.now()-v.snapshot.capturedAt<7*86400000?v.snapshot:null);},
@@ -42,4 +43,55 @@ window.HaniOfflineQueue=Object.freeze({lock,
  if(r.status===409){i.state='conflict';await save();}else if([400,403,404,422].includes(r.status)){i.state='blocked';await save();}break;
  }const old=v.items.filter(i=>i.state==='confirmed').slice(0,-50);if(old.length){v.items=v.items.filter(i=>!old.includes(i));await save()}return {confirmed};});}
 });
+
+const offlineURL='/hani-offline.html';
+let dialog=null;
+async function shellReady(){
+ if(!navigator.serviceWorker||!window.isSecureContext)throw Error('هذا المتصفح لا يدعم تجهيز الصفحة دون اتصال');
+ await navigator.serviceWorker.register('/hani-push-worker.js',{scope:'/',updateViaCache:'none'});
+ const deadline=Date.now()+20000;
+ while(Date.now()<deadline){
+  const cacheNames=await caches.keys();
+  for(const name of cacheNames.filter(n=>n==='hani-offline-public-shell-v3')){
+   const cache=await caches.open(name);
+   const paths=['/hani-offline.html','/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js'];
+   if((await Promise.all(paths.map(path=>cache.match(new URL(path,location.origin).href)))).every(r=>r?.ok&&r.headers.get('X-Hani-Offline-Static')==='1'))return;
+  }
+  await new Promise(resolve=>setTimeout(resolve,250));
+ }
+ throw Error('لم يكتمل تنزيل ملفات العمل دون اتصال. حاول مرة أخرى وأنت متصل.');
+}
+function showPreparation(button){
+ if(!navigator.onLine){location.href=offlineURL;return;}
+ if(dialog?.isConnected){dialog.focus();return;}
+ const q=window.HaniOfflineQueue,el=(tag,caption)=>{const n=document.createElement(tag);if(caption!==undefined)n.textContent=caption;return n};
+ dialog=el('dialog');dialog.className='hani-offline-preparation';dialog.dir='rtl';dialog.setAttribute('aria-labelledby','haniOfflineTitle');dialog.style.cssText='border:1px solid #b5cfbf;border-radius:16px;padding:20px;width:min(92vw,400px);max-height:80dvh;overflow:auto;color:#143d36;background:white;font:inherit;text-align:right';
+ const title=el('h2','العمل دون إنترنت');title.id='haniOfflineTitle';title.style.margin='0 0 12px';
+ const intro=el('p','جهّز نسخة اليوم على هذا الجهاز. تبقى بياناتك مشفّرة، ولا تُرسل المسودات إلا بعد عودة الاتصال.');
+ const form=el('form'),label=el('label'),pass=el('input');pass.type='password';pass.autocomplete='off';pass.required=true;pass.minLength=12;pass.maxLength=128;pass.id='haniOfflineLocalPass';label.htmlFor=pass.id;label.style.display='block';pass.style.cssText='width:100%;box-sizing:border-box;padding:10px;margin:8px 0;font:inherit';
+ const save=el('button','تجهيز الجهاز'),close=el('button','تم / إغلاق'),open=el('a','فتح مساحة العمل');save.type='submit';save.disabled=true;close.type='button';open.href=offlineURL;open.hidden=true;open.style.cssText='display:block;margin-top:12px';open.style.setProperty('display','none');
+ const state=el('p','جارٍ التحقق من الجهاز…');state.setAttribute('role','status');label.append(pass);form.append(label,save,close);dialog.append(title,intro,form,state,open);document.body.append(dialog);
+ let existing=false,busy=false,disposed=false;
+ const readyThisPage=button.dataset.offlineReady==='true';
+ function dismiss(){if(busy)return;dialog.close();}
+ close.onclick=dismiss;
+ dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+ dialog.addEventListener('close',()=>{disposed=true;pass.value='';q.lock();dialog.remove();dialog=null;button?.focus()},{once:true});
+ dialog.showModal();
+ (async()=>{try{existing=await q.hasVault();if(disposed)return;label.insertBefore(document.createTextNode(existing?'رمز حماية النسخة المحلية':'اختر عبارة حماية محلية (12 حرفًا على الأقل؛ ليست كلمة مرور الموقع)'),pass);save.textContent=existing?'تحديث نسخة اليوم':'حفظ وتجهيز الجهاز';state.textContent=readyThisPage&&existing?'نسخة اليوم جاهزة على هذا الجهاز. يمكنك إغلاق النافذة أو تحديثها بعد تغييرات جديدة.':existing?'أدخل عبارة الحماية لتحديث نسخة اليوم.':'تُستخدم عبارة الحماية لفتح البيانات إذا انقطع الإنترنت.';if(readyThisPage&&existing){open.hidden=false;open.style.display='block';close.textContent='تم';}save.disabled=false;}
+ catch(e){if(!disposed)state.textContent=e.message}})();
+ form.addEventListener('submit',async e=>{e.preventDefault();if(busy||save.disabled)return;busy=true;save.disabled=close.disabled=true;state.textContent='جارٍ تنزيل النسخة الآمنة من الخادم…';const secret=pass.value;pass.value='';
+ try{
+  await (existing?q.unlock(secret):q.enroll(secret));existing=true;
+  try{await q.flush();}catch{} // capture refuses to overwrite any unconfirmed operation.
+  const snapshot=await q.capture(today());await shellReady();
+  if(disposed)return;state.textContent='تم تجهيز نسخة اليوم '+snapshot.date+' على هذا الجهاز. يمكنك متابعة العمل هنا، وفتح المساحة عند انقطاع الإنترنت.';
+  button.textContent='جاهز للعمل دون إنترنت';button.dataset.offlineReady='true';
+  label.hidden=save.hidden=true;label.style.display='none';open.hidden=false;open.style.display='block';close.textContent='تم';
+ }catch(e){if(!disposed){state.textContent=e.message||'تعذر تجهيز النسخة؛ حاول مرة أخرى.';save.disabled=false;}}
+ finally{q.lock();busy=false;close.disabled=false;}
+ });
+}
+window.HaniOfflinePrepare=Object.freeze({show:showPreparation});
+const portalButton=document.getElementById("haniOfflinePrepareButton");if(portalButton)portalButton.onclick=()=>showPreparation(portalButton);
 })();

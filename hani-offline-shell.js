@@ -1,14 +1,14 @@
 'use strict';
 (()=>{
  const $=id=>document.getElementById(id), vault=window.HaniOfflineQueue;
- let unlocked=false,busy=false;
+ let unlocked=false,busy=false,existing=null;
  const actionNames={mark:'حضور الحصة','mark-day':'حضور اليوم','mark-leave':'استئذان الطالب',submit:'متابعة الطالب','parent-reply':'إفادة ولي الأمر'};const stateNames={pending:'محفوظ محليًا — لم يرسل',sending:'بانتظار تأكيد الخادم',confirmed:'أكد الخادم الاستلام',blocked:'معلق — يحتاج مراجعة',conflict:'تعارض — لم يرسل'};
  function status(text){$('state').textContent=text;}
  function connection(){
   const connected=navigator.onLine;
   $('connection').textContent=connected?'الشبكة متصلة؛ الإرسال يتطلب أيضاً مصادقة الخادم.':'لا يوجد اتصال بالشبكة — المسودات غير مرسلة.';
-  $('enroll').disabled=!vault||unlocked||busy||!connected;
-  $('unlock').disabled=!vault||unlocked||busy;
+  $('enroll').hidden=existing===true; $('enroll').disabled=!vault||unlocked||busy||!connected;
+  $('unlock').hidden=existing===false; $('unlock').disabled=!vault||unlocked||busy||existing===false;
   $('sync').disabled=!vault||!unlocked||busy||!connected;
  }
  function closed(){unlocked=false;$('queue').hidden=true;$('records').replaceChildren();$('offlineWorkspace').replaceChildren();$('unlockForm').hidden=false;$('passphrase').value='';connection();}
@@ -23,7 +23,7 @@
   busy=true;connection();
   const input=$('passphrase'),passphrase=input.value;
   input.value='';
-  try{await (enroll?vault.enroll(passphrase):vault.unlock(passphrase));unlocked=true;$('queue').hidden=false;$('unlockForm').hidden=true;await list();await window.HaniOfflineWorkspace?.mount($('offlineWorkspace'));status('تم فتح المسودات المحلية لهذا الجهاز.');}
+  try{await (enroll?vault.enroll(passphrase):vault.unlock(passphrase));existing=true;if(enroll){await vault.capture(new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date()));}unlocked=true;$('queue').hidden=false;$('unlockForm').hidden=true;await list();await window.HaniOfflineWorkspace?.mount($('offlineWorkspace'));status('تم فتح المسودات المحلية لهذا الجهاز.');}
   catch{try{vault.lock();}catch{}closed();status(enroll?'تعذر تجهيز الجهاز. تحقق من تسجيل الدخول والاتصال وعبارة الحماية.':'تعذر فتح المسودات المحلية. تحقق من عبارة الحماية أو جهّز الجهاز أثناء الاتصال.');}
   finally{busy=false;connection();}
   if(unlocked&&navigator.onLine)await flush();
@@ -44,6 +44,7 @@
  window.addEventListener('pagehide',()=>{vault?.lock();closed();});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&!busy){vault?.lock();closed();}});
  if('serviceWorker' in navigator&&window.isSecureContext&&navigator.onLine)navigator.serviceWorker.register('/hani-push-worker.js',{scope:'/',updateViaCache:'none'}).catch(()=>{});
+ if(vault)void vault.hasVault().then(has=>{existing=has;$('passLabel').textContent=has?'عبارة حماية النسخة المحلية':'اختر عبارة حماية محلية لا تقل عن 12 حرفًا';if(!has&&!navigator.onLine)status('يجب تجهيز الجهاز أول مرة أثناء الاتصال.');connection();}).catch(()=>{});
  if(!vault)status('المسودات المشفّرة غير متاحة في هذه النسخة. لا يتم إرسال بيانات من هذه الصفحة.');
  connection();
 })();

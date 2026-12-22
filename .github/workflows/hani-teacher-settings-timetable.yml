@@ -38,7 +38,7 @@ jobs:
           done
           node --test tests/hani-teacher-settings-timetable.test.cjs tests/hani-teacher-settings-timetable.pg.test.cjs
           node tests/hani-v5-timetable-display.browser.cjs
-          node --test tests/hani-view-guard.browser.cjs
+          node --test tests/hani-view-guard.browser.cjs tests/hani-raw-boot-preload.test.cjs tests/hani-portal-notification-summary.test.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

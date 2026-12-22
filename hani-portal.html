@@ -98,7 +98,7 @@ summary{cursor:pointer;font-size:14px;font-weight:650}
   <div class="brand"><div class="brand-mark" aria-hidden="true">س</div><div><p class="brand-name">سجلاتي المدرسية</p><p class="brand-school">مدرسة الحني الابتدائية</p></div></div>
   <span class="env">نسخة تجريبية</span>
 </header>
-<section id="login">
+<section id="login" hidden>
   <div class="login-hero">
     <div class="hero-line"></div>
     <h1>سجلاتي المدرسية</h1>
@@ -127,7 +127,7 @@ summary{cursor:pointer;font-size:14px;font-weight:650}
   <div class="home-header"><div><h2 id="welcome"></h2><p>بوابة مدرسة الحني الابتدائية</p></div><button id="logout">تسجيل الخروج</button></div>
   <!-- HANI_ACCOUNT_RECOVERY_LINK --><div id="ownerQuickLink" hidden></div><div id="ownerCounters" hidden aria-live="polite" style="padding:12px 16px;margin-bottom:16px;background:#f1f8f4;border:1px solid #b5d7c6;border-radius:12px;line-height:1.75"></div><details id="passwordControls" hidden><summary>تغيير كلمة المرور</summary><form id="passwordChangeForm"><label>كلمة المرور الحالية<input id="currentPassword" type="password" autocomplete="current-password" required></label><label>كلمة المرور الجديدة (٨ أحرف فأكثر)<input id="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><label>تأكيد كلمة المرور<input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><button type="submit">حفظ كلمة المرور</button></form></details>
   <details><summary>تخصيص المفضلة على هذا الجهاز</summary><div id="favoriteControls"></div></details>
-  <p><a href="/hani-offline.html">تجهيز المسودات المشفّرة والعمل دون اتصال</a></p><h3 class="module-heading">السجلات والخدمات</h3>
+  <p><button id="haniOfflinePrepareButton" type="button">تجهيز العمل دون إنترنت</button></p><h3 class="module-heading">السجلات والخدمات</h3>
   <div id="links"></div>
   <section id="supervisorControls" hidden>
     <h3>وصول المشرف</h3>
@@ -140,7 +140,7 @@ summary{cursor:pointer;font-size:14px;font-weight:650}
 <output id="status" role="status"></output>
 <!-- HANI_PUBLISHED_RELEASE -->
 </main>
-<script src="/hani-qr.js"></script><script src="/hani-visual-status.js"></script><script src="/hani-push-client.js"></script><script src="/hani-portal.js"></script></body>
+<script src="/hani-qr.js"></script><script src="/hani-visual-status.js"></script><script src="/hani-push-client.js"></script><script src="/hani-offline-queue.js"></script><script src="/hani-portal.js"></script></body>
 </html>
 
 

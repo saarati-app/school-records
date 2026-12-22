@@ -7,8 +7,8 @@
 <h1>سجلاتي المدرسية</h1><h2>مساحة العمل دون اتصال</h2>
 <p>هذه الصفحة متاحة دون الإنترنت. يمكن متابعة نسخة اليوم المشفّرة التي جُهّزت لهذا الحساب مسبقًا. لا يمكن جلب سجلات أو إشعارات جديدة دون اتصال.</p>
 <output id="connection" role="status">التحقق من الاتصال…</output>
-<form id="unlockForm"><fieldset><label>عبارة فتح المسودات المحلية (ليست كلمة مرور الموقع)<input id="passphrase" type="password" autocomplete="off" maxlength="128" required></label><button id="unlock" type="submit">فتح المسودات المشفّرة</button> <button id="enroll" type="button" class="secondary">تجهيز الجهاز لأول مرة (عبر الاتصال)</button></fieldset></form>
+<form id="unlockForm"><fieldset><label><span id="passLabel">عبارة حماية النسخة المحلية</span><input id="passphrase" type="password" autocomplete="off" maxlength="128" required></label><button id="unlock" type="submit">فتح العمل دون إنترنت</button> <button id="enroll" type="button" class="secondary">تجهيز الجهاز لأول مرة</button></fieldset></form>
 <section id="queue" hidden><div id="offlineWorkspace"></div><h2>المسودات المحلية</h2><p>يُحاول إرسال المسودات عند عودة الاتصال وهي مفتوحة، أو عند فتحها مجددًا والتحقق من الحساب نفسه. لا يُعتبر أي إجراء معتمداً أو مرسلاً حتى يقرّ الخادم باستلامه.</p><ul id="records"></ul><button id="sync" type="button">التحقق ومحاولة الإرسال الآن</button> <button id="lock" class="secondary" type="button">قفل المسودات</button></section>
-<output id="state" role="status" aria-live="polite"></output><p><a id="returnOnline" href="/">العودة إلى بوابات سجلاتي عند الاتصال</a></p>
+<output id="state" role="status" aria-live="polite"></output><p><a id="returnOnline" href="/hani-portal.html">العودة إلى سجلاتي عند الاتصال</a></p>
 <small>إذا لم يسبق تجهيز الجهاز أو تم مسح بيانات المتصفح، يلزم الاتصال وتسجيل الدخول. لا تحفظ هذه الصفحة بيانات الدخول أو نسخ السجلات أو المرفقات في ذاكرة تحميل الصفحات.</small>
 </main><script src="/ink496.js"></script><script src="/hani-offline-queue.js"></script><script src="/hani-offline-workspace.js"></script><script src="/hani-offline-shell.js"></script></body></html>

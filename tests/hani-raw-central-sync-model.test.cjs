@@ -1,5 +1,5 @@
 'use strict';
-const {test}=require('node:test'),assert=require('node:assert/strict'),{merge,partialRosterMerge,equivalent}=require('../v5-original/raw-central-sync-model.js');
+const {test}=require('node:test'),assert=require('node:assert/strict'),{merge,partialRosterMerge,identityIssues,equivalent}=require('../v5-original/raw-central-sync-model.js');
 const seed={schema:1,school:'مدرستي',director:'مدير المدرسة',staff:[],events:[],serial:1};
 test('fresh raw V5 hydrates server-only timetable and awarded teacher data without replacing central payload',()=>{
  const server={...seed,school:'مدرسة اختبار',staff:[{id:'a',name:'معلم اصطناعي',subjects:['رياضيات']}],v5TimetableReference:{version:1}};
@@ -47,4 +47,30 @@ test('first-contact partial roster baseline never resurrects a subsequently dele
  assert.equal(partialRosterMerge(null,p.local,removed,p.rosterBase).changed,false);
  const recovered=merge(null,{...p.local,school:'Same'}, {...removed,school:'Same'}, p.rosterBase);
  assert.deepEqual(recovered.conflicts,[]);assert.equal(recovered.payload.staff.length,0);
+});
+
+test('unresolved duplicate on one device does not block independent edits to already-shared teachers or additions in both directions',()=>{
+ const shared=[{id:'a',name:'Shared A',subject:'Old A'},{id:'b',name:'Shared B',subject:'Old B'}];
+ const base={...seed,staff:shared},duplicateLocal={id:'ipad-majed',name:'ماجــد\u200f',roles:['معلم']},duplicateRemote={id:'windows-majed',name:'مَاجد',roles:['معلم','وكيل']};
+ const local={...base,school:'iPad copy',staff:[{...shared[0],subject:'iPad edit'},shared[1],duplicateLocal,{id:'ipad-new',name:'iPad independent'}]};
+ const remote={...base,school:'Windows copy',staff:[shared[0],{...shared[1],subject:'Windows edit'},duplicateRemote,{id:'win-new',name:'Windows independent'}]};
+ assert.equal(merge(base,local,remote).payload,null);
+ const p=partialRosterMerge(base,local,remote);assert.equal(p.changed,true);
+ for(const copy of [p.local,p.remote]){assert.equal(copy.staff.find(x=>x.id==='a').subject,'iPad edit');assert.equal(copy.staff.find(x=>x.id==='b').subject,'Windows edit');assert.ok(copy.staff.some(x=>x.id==='ipad-new'));assert.ok(copy.staff.some(x=>x.id==='win-new'))}
+ assert.equal(p.local.staff.some(x=>x.id==='windows-majed'),false);assert.equal(p.remote.staff.some(x=>x.id==='ipad-majed'),false);
+ assert.ok(p.issues.some(x=>x.type==='identity'&&x.ids.includes('ipad-majed')&&x.ids.includes('windows-majed')));
+ const next=partialRosterMerge({...base,staff:p.rosterBase},{...p.local,staff:p.local.staff.filter(x=>x.id!=='ipad-majed')},p.remote,p.rosterBase);
+ assert.equal(next.local.staff.some(x=>x.id==='windows-majed'),true);assert.equal(next.local.staff.some(x=>x.id==='ipad-majed'),false);assert.equal(next.remote.staff.some(x=>x.id==='windows-majed'),true);
+});
+test('same-id conflicting edits stay on each device while other safe edits flow',()=>{
+ const base={...seed,staff:[{id:'a',name:'A',subject:'base'},{id:'b',name:'B',subject:'base'}]};
+ const local={...base,staff:[{...base.staff[0],subject:'local'},{...base.staff[1],subject:'safe'}]},remote={...base,staff:[{...base.staff[0],subject:'remote'},base.staff[1]]};
+ const p=partialRosterMerge(base,local,remote);
+ assert.equal(p.local.staff[0].subject,'local');assert.equal(p.remote.staff[0].subject,'remote');assert.equal(p.remote.staff[1].subject,'safe');
+ assert.equal(p.rosterBase[0].subject,'base');assert.ok(p.issues.some(x=>x.type==='fields'&&x.ids.includes('a')));
+});
+test('normalized Arabic invisible marks and duplicate identifiers cannot claim full sync',()=>{
+ const staff=[{id:'a',name:'ماجــد\u200f'},{id:'b',name:'مَاجد'}];const sameBoth={...seed,staff};
+ assert.equal(merge(null,sameBoth,sameBoth).payload,null);
+ assert.ok(identityIssues(sameBoth,sameBoth).length);
 });

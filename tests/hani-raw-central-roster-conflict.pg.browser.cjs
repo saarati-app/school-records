@@ -14,29 +14,55 @@ test('raw V5 automatically propagates four teachers despite unrelated conflict w
   const owner={id:'roster-conflict-owner'},auth=sessions(pool),stage=stageOpen(pool);
   const seed={schema:1,school:'مدرستي',director:'مدير المدرسة',year:'١٤٤٨',staff:[],events:[],late:[],letters:[],meetings:[],duties:[],plans:{},serial:1,archives:[],lastSync:null,dirty:true};
   await stage.write(owner,{revision:0,expectedAccount:owner.id,payload:{...seed,school:'نسخة الخادم الاصطناعية',staff:[{id:'teacher-a',name:'معلم اختبار أول'},{id:'teacher-b',name:'معلم اختبار ثان'}],v5TimetableReference:{fixture:'central reference'}}});
-  const assets=originalV5Assets();
+  const assets=originalV5Assets();for(const [key,value] of Object.entries(assets))if(key.startsWith('/api/signing/v5-original/'))assets[key.replace('/v5-original/','/v5/')]=value;
   for(const name of ['hani-view-guard.js','hani-push-client.js','hani-visual-status.js','hani-push-worker.js'])assets['/'+name]={type:'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(__dirname,'..',name))};
   assets['/hani-school-notices-runtime.json']={type:'application/json',body:Buffer.from(JSON.stringify({enabled:true}))};
-  server=serve(signOpen(pool),auth,assets,{teacherPortfolio:{},legacyStage:stage,ownerDashboard:{allowed:async a=>a.id===owner.id},ownerProtectedAssets:new Set(Object.keys(assets).filter(x=>x.startsWith('/api/signing/v5-original/'))),legacyOwnerOnly:true,allowInsecureDevelopment:true});
-  await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port,entry=origin+'/api/signing/v5-original/index.html';
+  server=serve(signOpen(pool),auth,assets,{teacherPortfolio:{},legacyStage:stage,ownerDashboard:{allowed:async a=>a.id===owner.id},ownerProtectedAssets:new Set(Object.keys(assets).filter(x=>/^\/api\/signing\/v5(?:-original)?\//.test(x))),legacyOwnerOnly:true,allowInsecureDevelopment:true});
+  await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port,entry=origin+'/api/signing/v5/index.html';
   win=await chromium.launch();ipad=await webkit.launch();const wc=await win.newContext({viewport:{width:1280,height:800}}),ic=await ipad.newContext({...devices['iPad Mini']});
   for(const c of [wc,ic])await c.addCookies([{name:'hani_session',value:await auth.issue(owner.id),url:origin,httpOnly:true,sameSite:'Strict'}]);
   await wc.addInitScript(({seed})=>{if(!localStorage.getItem('school-idb-492-migrated')&&!localStorage.getItem('school-web-v1'))localStorage.setItem('school-web-v1',JSON.stringify({...seed,school:'نسخة ويندوز الاصطناعية',staff:[{id:'teacher-a',name:'معلم اختبار أول'},{id:'teacher-b',name:'معلم اختبار ثان'},{id:'teacher-c',name:'معلم اختبار ثالث'},{id:'teacher-d',name:'معلم اختبار رابع'}]}))},{seed});
+  await ic.addInitScript(({seed})=>{if(!localStorage.getItem('school-idb-492-migrated')&&!localStorage.getItem('school-web-v1'))localStorage.setItem('school-web-v1',JSON.stringify({...seed,staff:[{id:'teacher-ipad-initial',name:'معلم أضيف من الآيباد قبل الربط'}]}))},{seed});
   const a=await wc.newPage(),b=await ic.newPage();
-  await b.goto(entry);await b.waitForFunction(()=>typeof db!=='undefined'&&db.staff.length===2);
+  await b.goto(entry);await b.waitForFunction(()=>typeof db!=='undefined'&&db.staff.length===3&&document.querySelector('#hani-central-sync-state')?.dataset.state==='ready');
   await a.goto(entry);
-  await b.waitForFunction(()=>typeof db!=='undefined'&&db.staff.length===4,undefined,{timeout:25000});
+  await b.waitForFunction(()=>typeof db!=='undefined'&&db.staff.length===5,undefined,{timeout:25000});
   assert.equal(await a.evaluate(()=>db.school),'نسخة ويندوز الاصطناعية');
   assert.equal(await b.evaluate(()=>db.school),'نسخة الخادم الاصطناعية');
-  assert.equal((await stage.read(owner)).payload.staff.length,4);
+  assert.equal((await stage.read(owner)).payload.staff.length,5);await a.waitForFunction(()=>db.staff.some(x=>x.id==='teacher-ipad-initial'));
   await a.evaluate(async()=>{draft={id:'unsaved-teacher-fixture'};db.staff.push({id:'duplicate',name:'معلم اختبار أول'},{id:'teacher-e',name:'معلم اختبار خامس'});await writeSchool49(db)});
-  await b.waitForFunction(()=>typeof db!=='undefined'&&db.staff.length===5,undefined,{timeout:25000});
+  await b.waitForFunction(()=>typeof db!=='undefined'&&db.staff.length===6,undefined,{timeout:25000});
   const saved=await stage.read(owner);
   assert.equal(saved.payload.staff.some(x=>x.id==='duplicate'),false);
   assert.equal(saved.payload.school,'نسخة الخادم الاصطناعية');
   assert.equal(await a.evaluate(()=>db.staff.some(x=>x.id==='duplicate')),true);
   assert.equal(await a.evaluate(()=>db.school),'نسخة ويندوز الاصطناعية');assert.equal(await a.evaluate(()=>draft.id),'unsaved-teacher-fixture');await a.evaluate(()=>{draft=null});
   assert.equal(await a.locator('#hani-central-sync-state').getByRole('button',{name:'مزامنة الآن'}).count(),0);
+  // The iPad is now independently edited while Windows retains its duplicate.
+  // Both new IDs and an already-confirmed existing row must flow back automatically.
+  await b.evaluate(async()=>{db.staff.find(x=>x.id==='teacher-c').subject='iPad editing';db.staff.push({id:'ipad-duplicate',name:'معلم اختبار ثان\u200f',roles:['معلم','وكيل']},{id:'teacher-f',name:'معلم اختبار سادس'});await writeSchool49(db)});
+  await a.waitForFunction(()=>typeof db!=='undefined'&&db.staff.some(x=>x.id==='teacher-f')&&db.staff.find(x=>x.id==='teacher-c')?.subject==='iPad editing',undefined,{timeout:25000});
+  await b.waitForFunction(()=>document.querySelector('#hani-central-sync-state')?.dataset.state==='attention');
+  assert.equal(await b.evaluate(()=>db.staff.some(x=>x.id==='ipad-duplicate')),true);
+  assert.equal(await a.evaluate(()=>db.staff.some(x=>x.id==='ipad-duplicate')),false);
+  assert.equal((await stage.read(owner)).payload.staff.some(x=>x.id==='ipad-duplicate'),false);
+  assert.equal(await b.locator('#hani-central-sync-state details').isVisible(),true);
+  await b.locator('#hani-central-sync-state details summary').click();
+  assert.match(await b.locator('#hani-central-sync-state details').innerText(),/ipad-duplicate/);
+  assert.match(await b.locator('#hani-central-sync-state details').innerText(),/teacher-b/);
+  // Existing Windows edit and another addition return to iPad, despite the retained conflicts.
+  await a.evaluate(async()=>{db.staff.find(x=>x.id==='teacher-d').subject='Windows editing';db.staff.push({id:'teacher-g',name:'معلم اختبار سابع'});await writeSchool49(db)});
+  await b.waitForFunction(()=>typeof db!=='undefined'&&db.staff.some(x=>x.id==='teacher-g')&&db.staff.find(x=>x.id==='teacher-d')?.subject==='Windows editing',undefined,{timeout:25000});
+  assert.equal(await b.locator('#hani-central-sync-state').getAttribute('data-state'),'attention');
+  // The user explicitly removes the extra LOCAL id (native commit equivalent); the
+  // canonical central teacher remains. No inference or deletion by name.
+  await b.evaluate(async()=>{db.staff=db.staff.filter(x=>x.id!=='ipad-duplicate');await writeSchool49(db)});
+  await b.waitForFunction(()=>document.querySelector('#hani-central-sync-state')?.dataset.state==='ready',undefined,{timeout:25000});
+  const end=await stage.read(owner);assert.equal(end.payload.staff.some(x=>x.id==='teacher-b'),true);assert.equal(end.payload.staff.some(x=>x.id==='ipad-duplicate'),false);
+  assert.equal(end.payload.staff.find(x=>x.id==='teacher-c').subject,'iPad editing');assert.equal(end.payload.staff.find(x=>x.id==='teacher-d').subject,'Windows editing');
+  assert.equal(await a.evaluate(()=>db.staff.some(x=>x.id==='duplicate')),true);
+  assert.equal(await a.locator('#hani-central-sync-state').getAttribute('data-state'),'attention');
   console.log('HANI_RAW_V5_AUTO_ROSTER_PARTIAL_CONFLICT_WINDOWS_IPAD_PASS');
+  console.log('HANI_RAW_V5_BIDIRECTIONAL_EXISTING_EDITS_AND_DUPLICATE_REVIEW_PASS');
  }finally{if(win)await win.close();if(ipad)await ipad.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
 });

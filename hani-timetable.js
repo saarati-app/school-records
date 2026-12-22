@@ -5,7 +5,8 @@
  const clock=n=>Number.isInteger(n)?String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'):'—';
  const bound=n=>Math.max(0.65,Math.min(3,n));
  const labelSlot=s=>s.kind==='assembly'?'طابور':s.kind==='break'?'فسحة':'الحصة '+ord[s.period];
- const palette=[['لغتي','#b9dcf6'],['رياضيات','#c8e9c1'],['علوم','#ffedab']];
+ const palette=[['لغتي','#b9dcf6'],['اللغة العربية','#b9dcf6'],['رياضيات','#c8e9c1'],['علوم','#ffedab'],['قرآن','#e6d3f5'],['إسلامية','#e6d3f5'],['إنجليزية','#f8d6eb'],['بدنية','#f7d3ba'],['فنية','#d5e8f7'],['حياتية','#d7e8c1'],['رقمية','#cfe5ef'],['اجتماعية','#f5dfb8'],['نشاط','#e5e9e6']];
+ const compactSubject=s=>({'القرآن الكريم والدراسات الإسلامية':'قرآن وإسلامية','التربية البدنية والدفاع عن النفس':'بدنية','المهارات الحياتية والأسرية':'مهارات حياتية','الدراسات الاجتماعية':'اجتماعيات','اللغة الإنجليزية':'إنجليزي','المهارات الرقمية':'رقمية','التربية الفنية':'فنية','الرياضيات':'رياضيات'}[s]||s);
  const color=p=>/^#[0-9a-f]{6}$/i.test(p.color||'')?p.color:(palette.find(([v])=>p.subject?.includes(v))?.[1]||'#fff');
  function decodeTimetableFile(text){
   let data=text.trim();
@@ -109,12 +110,14 @@
   function renderUnified(cards,teacherMode){
    sheet.replaceChildren();sheet.classList.remove('four');
    const slots=allSlots(),page=el('div'),article=el('article'),table=el('table'),head=el('thead'),top=el('tr'),bottom=el('tr');page.className='tv-page';article.className='tv-card tv-unified';article.append(el('h3',teacherMode?'الجدول الأسبوعي الموحد للمعلمين':'الجدول الأسبوعي الموحد للفصول'));
+   const cols=el('colgroup'),firstCol=el('col');firstCol.className='tv-label-col';cols.append(firstCol);for(let i=0;i<days.length*slots.length;i++)cols.append(el('col'));table.append(cols);
+   table.style.setProperty('--tt-grid-width',Math.max(1700,110+days.length*slots.length*44)+'px');
    const first=el('th',teacherMode?'المعلم':'الفصل');first.rowSpan=2;first.className='tv-unified-label';top.append(first);
-   for(const day of days){const h=el('th',day);h.colSpan=slots.length;h.className='tv-day-group';top.append(h);for(const slot of slots){const th=el('th',labelSlot(slot));if(Number.isInteger(slot.start)&&Number.isInteger(slot.end)){const t=el('span');t.className='tv-time';t.append(el('span',clock(slot.start)),el('span',clock(slot.end)));th.append(t)}bottom.append(th)}}
+   for(const day of days){const h=el('th',day);h.colSpan=slots.length;h.className='tv-day-group';top.append(h);for(const slot of slots){const th=el('th');th.className='tv-period';th.append(el('span',labelSlot(slot)));if(Number.isInteger(slot.start)&&Number.isInteger(slot.end)){const t=el('span');t.className='tv-time';t.append(el('span',clock(slot.start)),el('span',clock(slot.end)));th.append(t)}bottom.append(th)}}
    head.append(top,bottom);table.append(head);const body=el('tbody');
-   for(const row of unifiedRows(cards,slots)){const line=el('tr');line.append(el('th',row.title.replace(/^جدول (الفصل|المعلم): /,'')));for(const cells of row.days)cells.forEach((found,i)=>{const td=el('td');if(slots[i].kind!=='lesson'){td.className='tv-break';td.textContent=labelSlot(slots[i]);}else if(found.length){td.style.backgroundColor=found.length>1?'#f8d8d3':color(found[0]);for(const p of found){const n=el('div');n.className='tv-lesson';n.append(el('strong',p.short||p.subject));if(teacherMode)n.append(el('span',p.classLabel));if(!Number.isInteger(slots[i].start)||slots[i].start!==p.start||slots[i].end!==p.end)n.append(el('span',clock(p.start)+' – '+clock(p.end)));td.append(n)}if(found.length>1)td.append(el('strong','تعارض'));}else td.textContent='—';line.append(td)});body.append(line)}
+   for(const row of unifiedRows(cards,slots)){const line=el('tr');line.append(el('th',row.title.replace(/^جدول (الفصل|المعلم): /,'')));for(const cells of row.days)cells.forEach((found,i)=>{const td=el('td');if(slots[i].kind!=='lesson'){td.className='tv-break';td.textContent=labelSlot(slots[i]);}else if(found.length){td.style.backgroundColor=found.length>1?'#f8d8d3':color(found[0]);for(const p of found){const n=el('div');n.className='tv-lesson';n.append(el('strong',p.short||compactSubject(p.subject)));n.title=p.subject;if(teacherMode)n.append(el('span',p.classLabel));if(!Number.isInteger(slots[i].start)||slots[i].start!==p.start||slots[i].end!==p.end)n.append(el('span',clock(p.start)+' – '+clock(p.end)));td.append(n)}if(found.length>1)td.append(el('strong','تعارض'));}else td.textContent='—';line.append(td)});body.append(line)}
    table.append(body);article.append(table);page.append(article);sheet.append(page);print.disabled=!cards.length;
-   apply(Math.min(1,Math.max(.15,frame.clientWidth/Math.max(sheet.scrollWidth,2050))));
+   apply(Math.min(1,Math.max(.15,frame.clientWidth/Math.max(table.scrollWidth,1700))));
   }
   function distance(){const [a,b]=[...touches.values()];return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0;}
   frame.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;touches.set(e.pointerId,{x:e.clientX,y:e.clientY});if(touches.size===2){pinch={distance:distance(),scale};try{for(const id of touches.keys())frame.setPointerCapture(id)}catch{} }});
@@ -192,7 +195,7 @@ if(typeof module!=='undefined'&&module.exports){module.exports={...module.export
   clearSwap();weekly.clear();epoch++;loaded=null;loadedDraft=false;$('rows').replaceChildren();$('revision').textContent=text;controls();
  }
  function clear(text){
-  token='';manager=null;teachers=[];classes=[];imported=null;importOwner=null;importAssignments.clear();teacherNames.clear();$('draftFile').value='';$('draftInfo').textContent='';$('draftSubject').replaceChildren();$('draftTeacher').replaceChildren();$('class-list').replaceChildren();$('token').value='';$('portal').hidden=true;$('login').hidden=false;empty(text);
+  token='';manager=null;teachers=[];classes=[];imported=null;importOwner=null;importAssignments.clear();teacherNames.clear();$('draftFile').value='';$('draftInfo').textContent='';$('assignmentRows').replaceChildren();$('draftLoad').replaceChildren();$('approvedLoad').replaceChildren();$('assignMatrix').hidden=true;$('draftSubject').replaceChildren();$('draftTeacher').replaceChildren();$('class-list').replaceChildren();$('token').value='';$('portal').hidden=true;$('login').hidden=false;empty(text);
  }
  async function req(path,method='GET',data){
   const r=await fetch('/api/signing'+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data?{'Content-Type':'application/json'}:{})},body:data?JSON.stringify(data):undefined,cache:'no-store'});
@@ -215,7 +218,7 @@ if(typeof module!=='undefined'&&module.exports){module.exports={...module.export
   const td=node('td'),sel=node('select');sel.dataset.field='teacher';option(sel,'','غير مسند — اختر المعلم');
   for(const t of teachers)option(sel,t.id,(teacherNames.get(t.id)||t.id)+(t.role==='manager'?' (مدير)':''));
   if(p.teacher&&!teachers.some(x=>x.id===p.teacher))option(sel,p.teacher,p.teacher+' (غير نشط)');
-  sel.value=p.teacher||(!loadedDraft&&teachers.some(t=>t.id===manager&&t.role==='manager')?manager:'');sel.onchange=()=>{if(loadedDraft){importAssignments.set(assignmentKey(scope(),n+1),sel.value);weekly.clear()}};td.append(sel);tr.append(td);$('rows').append(tr);
+  sel.value=p.teacher||'';sel.onchange=()=>{if(loadedDraft){importAssignments.set(assignmentKey(scope(),n+1),sel.value);weekly.clear()}};td.append(sel);tr.append(td);$('rows').append(tr);
  }
  async function load(){
   weekly.clear();
@@ -238,6 +241,9 @@ if(typeof module!=='undefined'&&module.exports){module.exports={...module.export
   teachers=d.teachers;classes=d.classes;await loadNames(e);refreshDraftTeacherOptions();$('login').hidden=true;$('portal').hidden=false;$('token').value='';
   if(d.classes.length){$('grade').value=String(d.classes[0].grade);$('section').value=d.classes[0].section}
   classSuggestions();$('tvMode').value='unified-class';await previewApprovedWeek();$('ttSetup').open=false;
+  const requestedTeacher=new URLSearchParams(location.search).get('teacher');
+  if(requestedTeacher&&[...$('tvTeacher').options].some(o=>o.value===requestedTeacher)){ $('tvTeacher').value=requestedTeacher;$('tvMode').value='teacher';$('tvMode').dispatchEvent(new Event('change'));}
+  if(new URLSearchParams(location.search).get('assign')==='1')$('ttSetup').open=true;
  }
  async function save(){
   if(!canEdit())throw Error('اعرض هذا الجدول قبل الاعتماد');
@@ -288,7 +294,7 @@ if(typeof module!=='undefined'&&module.exports){module.exports={...module.export
   imported=data;importOwner=manager;importAssignments.clear();$('draftInfo').textContent=data.grades.length+' صفوف · '+data.count+' حصة — محفوظة في مسودة الجلسة فقط';
   if(!data.grades.includes(Number($('grade').value)))$('grade').value=String(data.grades[0]);
   const matches=classes.filter(c=>c.grade===Number($('grade').value));if(matches.length===1)$('section').value=matches[0].section;
-  classSuggestions();showDraft();$('tvMode').value='unified-class';await previewDraftWeek();
+  classSuggestions();showDraft();renderAssignmentMatrix();$('tvMode').value='unified-class';await previewDraftWeek();
  }
  function assignSubject(){
   if(!loadedDraft||!imported||importOwner!==manager)throw Error('اعرض المسودة أولاً');
@@ -296,22 +302,56 @@ if(typeof module!=='undefined'&&module.exports){module.exports={...module.export
   if(!subject||!teachers.some(t=>t.id===teacher))throw Error('اختر المادة وحساب المعلم الفعلي');
   let assigned=0;
   for(let i=0;i<5;i++)for(const p of imported.days.get(q.grade+':'+i)||[])if(p.subject===subject){importAssignments.set(assignmentKey({...q,weekday:i},p.period),teacher);assigned++;}
-  showDraft();notice('تم إسناد '+assigned+' حصة في مسودة هذا الصف فقط. يُفحص التعارض عند الاعتماد','info');
+  showDraft();renderAssignmentMatrix();notice('تم إسناد '+assigned+' حصة في مسودة هذا الصف فقط. يُفحص التعارض عند الاعتماد','info');
  }
- function weekRoster(){return teachers.map(t=>({id:t.id,label:(teacherNames.get(t.id)||t.id)+(t.role==='manager'?' (مدير)':'')}));}
+ function weekRoster(groups=[]){
+  const assigned=new Set(groups.flatMap(c=>c.days.flatMap(day=>day.map(p=>p.teacher).filter(Boolean))));
+  return teachers.filter(t=>t.role==='teacher'&&(teacherNames.has(t.id)||assigned.has(t.id))||t.role==='manager'&&assigned.has(t.id)).map(t=>({id:t.id,label:(teacherNames.get(t.id)||t.id)+(t.role==='manager'?' (تغطية المدير)':'')}));
+ }
+ function renderAssignmentMatrix(){
+  const host=$('assignmentRows');host.replaceChildren();
+  if(!imported||importOwner!==manager){$('assignMatrix').hidden=true;return;}
+  $('assignMatrix').hidden=false;const effective=$('effective').value;
+  for(const grade of imported.grades){
+   const sections=classes.filter(c=>c.grade===grade);
+   if(!sections.length){const row=node('tr');const cell=node('td','الصف '+grade+' — لا يوجد فصل مربوط مركزيًا');cell.colSpan=4;row.append(cell);host.append(row);continue;}
+   for(const cls of sections){
+    const subjectCounts=new Map();for(let weekday=0;weekday<5;weekday++)for(const p of imported.days.get(grade+':'+weekday)||[])subjectCounts.set(p.subject,(subjectCounts.get(p.subject)||0)+1);
+    for(const [subject,count] of subjectCounts){
+     const tr=node('tr');tr.append(node('td','الصف '+grade+' / '+cls.section),node('td',subject),node('td',String(count)));
+     const td=node('td'),sel=node('select');sel.setAttribute('aria-label','إسناد '+subject+' للصف '+grade+' / '+cls.section);option(sel,'','غير مسند');
+     for(const t of teachers.filter(t=>t.role==='teacher'))option(sel,t.id,teacherNames.get(t.id)||t.id+' (غير مربوط بالاسم)');
+     const keys=[];for(let weekday=0;weekday<5;weekday++)for(const p of imported.days.get(grade+':'+weekday)||[])if(p.subject===subject)keys.push(assignmentKey({grade,section:cls.section,weekday,effective},p.period));
+     const prior=new Set(keys.map(k=>importAssignments.get(k)||''));if(prior.size===1)sel.value=[...prior][0];
+     else if(prior.size>1){option(sel,'__mixed','إسناد متنوع — لا يُغيّر إلا باختيارك');sel.value='__mixed';}
+     sel.onchange=()=>{if(busy||!manager||importOwner!==manager||sel.value==='__mixed')return;for(const k of keys){if(sel.value)importAssignments.set(k,sel.value);else importAssignments.delete(k);}refreshDraftLoad();if(loadedDraft)showDraft();void act(previewDraftWeek);};
+     td.append(sel);tr.append(td);host.append(tr);
+    }
+   }
+  }
+  refreshDraftLoad();
+ }
+ function refreshDraftLoad(){
+  const host=$('draftLoad');host.replaceChildren();
+  if(!imported)return;
+  const counts=new Map(),effective=$('effective').value;
+  for(const [k,id] of importAssignments){if(!id||JSON.parse(k)[3]!==effective)continue;counts.set(id,(counts.get(id)||0)+1);}
+  for(const t of teachers.filter(t=>t.role==='teacher')){const n=counts.get(t.id)||0;const li=node('li',(teacherNames.get(t.id)||t.id)+' — '+n+' حصة أسبوعيًا'+(n>24?' (يتجاوز 24 حصة)':''));host.append(li);}
+ }
+ function approvedLoad(groups){const host=$('approvedLoad');host.replaceChildren();const roster=weekRoster(groups);for(const t of roster){const items=new Map();let count=0;for(const c of groups)for(const day of c.days)for(const p of day)if(p.teacher===t.id){const k=c.label+' — '+p.subject;items.set(k,(items.get(k)||0)+1);count++;}const box=node('details'),summary=node('summary',t.label+' — '+count+' حصة معتمدة أسبوعيًا');box.append(summary);const list=node('ul');for(const [k,n] of items)list.append(node('li',k+' ('+n+')'));box.append(list);host.append(box);}}
  async function previewDraftWeek(){
   clearSwap();const e=epoch,q=scope();await check(e);
   if(!imported||importOwner!==manager)throw Error('استورد ملف الجدول أولاً');
-  const groups=imported.grades.map(grade=>{
+  const groups=imported.grades.flatMap(grade=>{
    const matches=classes.filter(c=>c.grade===grade);
    const section=grade===q.grade?q.section:(matches.length===1?matches[0].section:null);
-   return {label:'الصف '+grade+(section?' / '+section:''),days:Array.from({length:5},(_,weekday)=>(imported.days.get(grade+':'+weekday)||[]).map(p=>({...p,...imported.appearance.get(p.subject),teacher:section?importAssignments.get(assignmentKey({...q,grade,section,weekday},p.period))||null:null})))};
+   const eligible=matches.length?matches.map(c=>c.section):[section];return eligible.map(section=>({label:'الصف '+grade+(section?' / '+section:''),days:Array.from({length:5},(_,weekday)=>(imported.days.get(grade+':'+weekday)||[]).map(p=>({...p,...imported.appearance.get(p.subject),teacher:section?importAssignments.get(assignmentKey({...q,grade,section,weekday},p.period))||null:null})))}));
   });
-  weekly.set({label:'مسودة خاصة — غير معتمدة؛ المعلمون غير المسندين لا يظهرون في جدول المعلم.',classes:groups,teachers:weekRoster(),slots:imported.slots});
+  weekly.set({label:'مسودة خاصة — غير معتمدة؛ المعلمون غير المسندين لا يظهرون في جدول المعلم.',classes:groups,teachers:weekRoster(groups),slots:imported.slots});
  }
  function approvedSlots(groups){
   const by=new Map();for(const c of groups)for(const day of c.days)for(const p of day){const a=by.get(p.period)||[];a.push(p);by.set(p.period,a);}
-  const slots=[];let last=null;for(const [period,entries] of [...by].sort((a,b)=>a[0]-b[0])){const a=entries[0],uniform=entries.every(p=>p.start===a.start&&p.end===a.end);if(last&&uniform&&last.end<a.start)slots.push({kind:'break',period:null,start:last.end,end:a.start});slots.push({kind:'lesson',period,...(uniform?{start:a.start,end:a.end}:{})});last=uniform?a:null;}return slots;
+  const slots=[];let last=null;for(let period=1;period<=7;period++){const entries=by.get(period)||[],a=entries[0],uniform=!!a&&entries.every(p=>p.start===a.start&&p.end===a.end);if(last&&uniform&&a.start-last.end>=5)slots.push({kind:'break',period:null,start:last.end,end:a.start});slots.push({kind:'lesson',period,...(uniform?{start:a.start,end:a.end}:{})});last=uniform?a:null;}return slots;
  }
  async function previewApprovedWeek(){
   const e=epoch,q=scope();if(!q.effective)throw Error('حدد تاريخ السريان');await check(e);
@@ -323,9 +363,9 @@ if(typeof module!=='undefined'&&module.exports){module.exports={...module.export
     if(!current(e))return;days.push(r?.periods||[]);
     if(r?.effective)for(const p of r.periods||[])if(swapSubject(p.subject)&&teachers.some(t=>t.id===p.teacher&&t.role==='teacher'))eligible.push({grade:c.grade,section:c.section,weekday,period:p.period,teacher:p.teacher,subject:p.subject,expectedEffective:r.effective});
    }
-   if(days.some(d=>d.length))groups.push({label:'الصف '+c.grade+' / '+c.section,days});
+   groups.push({label:'الصف '+c.grade+' / '+c.section,days});
   }
-  await check(e);setSwapOptions(eligible);weekly.set({label:groups.length?'الجداول المعتمدة بتاريخ '+q.effective:'لا توجد جداول معتمدة بتاريخ '+q.effective,classes:groups,teachers:weekRoster(),slots:approvedSlots(groups)});
+  await check(e);setSwapOptions(eligible);const count=groups.reduce((n,c)=>n+c.days.filter(d=>d.length).length,0);weekly.set({label:count?'الجداول المعتمدة بتاريخ '+q.effective+' — '+count+' من '+groups.length*5+' أيام فصل معتمدة':'لا توجد جداول معتمدة بتاريخ '+q.effective,classes:groups,teachers:weekRoster(groups),slots:approvedSlots(groups)});approvedLoad(groups);
  }
  const swapSubject=s=>typeof s==='string'&&new Set(['لغة','لغة عربية','اللغة العربية','لغتي','لغتي الجميلة','رياضيات','الرياضيات','علوم','العلوم']).has(s.trim().replace(/\s+/g,' '));
  const swapDays=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس'];
@@ -353,13 +393,13 @@ if(typeof module!=='undefined'&&module.exports){module.exports={...module.export
  for(let g=1;g<=6;g++)option($('grade'),g,'الصف '+g);
  ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس'].forEach((d,i)=>option($('weekday'),i,d));
  $('effective').value=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
- for(const id of scopeIds)$(id).addEventListener('input',()=>{if(id==='grade')classSuggestions();empty('تغير الصف أو اليوم أو تاريخ السريان؛ اعرض الجدول مجددًا');notice('لم تُنقل التعديلات إلى الجدول الآخر')});
+ for(const id of scopeIds)$(id).addEventListener('input',()=>{if(id==='grade')classSuggestions();empty('تغير الصف أو اليوم أو تاريخ السريان؛ اعرض الجدول مجددًا');if(id==='effective')renderAssignmentMatrix();notice('لم تُنقل التعديلات إلى الجدول الآخر')});
  $('viewDraftWeek').onclick=()=>act(previewDraftWeek);$('viewApprovedWeek').onclick=()=>act(previewApprovedWeek);
  $('open').onclick=()=>act(async()=>{token=$('token').value.trim();await enter()});
  $('load').onclick=()=>act(load);
  $('draftImport').onclick=()=>act(importDraft);$('draftOpen').onclick=()=>act(async()=>{await check(epoch);showDraft()});
  $('assignSubject').onclick=()=>act(async()=>{await check(epoch);assignSubject()});
- $('refreshTeachers').onclick=()=>act(async()=>{const e=epoch;await check(e);const d=await req('/attendance/timetable-directory');await check(e);teachers=d.teachers;classes=d.classes;await loadNames(e);await check(e);refreshDraftTeacherOptions();if(loadedDraft)showDraft();else empty('تم تحديث الحسابات؛ اعرض جدول اليوم');});
+ $('refreshTeachers').onclick=()=>act(async()=>{const e=epoch;await check(e);const d=await req('/attendance/timetable-directory');await check(e);teachers=d.teachers;classes=d.classes;await loadNames(e);await check(e);refreshDraftTeacherOptions();if(loadedDraft)showDraft();else empty('تم تحديث الحسابات؛ اعرض جدول اليوم');renderAssignmentMatrix();});
  $('add').onclick=()=>{if(canEdit())add()};
  $('remove').onclick=()=>{if(canEdit()&&$('rows').children.length>1)$('rows').lastElementChild.remove()};
  $('save').onclick=()=>act(save);
@@ -370,4 +410,5 @@ if(typeof module!=='undefined'&&module.exports){module.exports={...module.export
  controls();
  if(portalMode)act(enter);
 })();
+
 

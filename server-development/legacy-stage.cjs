@@ -6,7 +6,44 @@ const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 function open(pool,{numbering=false}={}){
  async function actor(c,a){const q=await c.query("SELECT id,school FROM hani_sign_accounts WHERE id=$1 AND active=true AND role='manager' FOR SHARE",[a.id]);if(q.rowCount!==1)fail(403,'Manager only');return q.rows[0]}
  async function transaction(a,fn){const c=await pool.connect();try{await c.query('BEGIN');const who=await actor(c,a);const result=await fn(c,who);await c.query('COMMIT');return result}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}}
+ async function referenceAccounts(c,school){
+  const rows=(await c.query("SELECT id,role FROM hani_sign_accounts WHERE school=$1 AND active=true AND role IN ('manager','teacher') ORDER BY role,id FOR SHARE",[school])).rows;
+  const stored=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1',[school])).rows[0]?.payload;
+  const hasBindings=(await c.query("SELECT to_regclass('public.hani_staff_account_bindings') IS NOT NULL AS present")).rows[0].present;
+  const bindings=hasBindings?(await c.query('SELECT source_staff_id,account FROM hani_staff_account_bindings WHERE school=$1',[school])).rows:[];
+  for(const r of rows){const matches=bindings.filter(b=>b.account===r.id).flatMap(b=>(stored?.staff||[]).filter(p=>String(p.id)===b.source_staff_id));r.name=matches.length===1&&typeof matches[0].name==='string'?matches[0].name:r.id;}
+  return rows;
+ }
  return {
+ timetableReference(a,owner){const q=async(c,w,teacherOnly)=>{
+   const row=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1',[w.school])).rows[0];
+   const reference=row?.payload?.v5TimetableReference||null,accounts=await referenceAccounts(c,w.school);
+   return {revision:row?.revision||0,actor:w.id,reference:teacherOnly?require('./v5-timetable-reference.cjs').teacherView(row?.payload?.v5ApprovedTimetableReference?.reference,w.id):reference,approvedEffective:row?.payload?.v5ApprovedTimetableReference?.effective||null,approvedSections:teacherOnly?{}:row?.payload?.v5ApprovedTimetableReference?.sections||{},accounts:teacherOnly?accounts.filter(x=>x.id===w.id):accounts};
+  };
+  if(owner)return transaction(a,(c,w)=>q(c,w,false));
+  return (async()=>{const c=await pool.connect();try{await c.query('BEGIN');const r=await c.query("SELECT id,school FROM hani_sign_accounts WHERE id=$1 AND active=true AND role='teacher' FOR SHARE",[a.id]);if(r.rowCount!==1)fail(403,'Teacher only');const out=await q(c,r.rows[0],true);await c.query('COMMIT');return out}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}})();
+ },
+ saveTimetableReference(a,b){return transaction(a,async(c,w)=>{
+  if(b?.expectedAccount!==w.id||!Number.isSafeInteger(b.revision)||b.revision<0)fail(409,'تغيرت جلسة الدخول؛ أعد تحميل الجدول');
+  const reference=require('./v5-timetable-reference.cjs').normalize(b.reference,await referenceAccounts(c,w.school));
+  const old=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[w.school])).rows[0];
+  if((old?.revision||0)!==b.revision)fail(409,'تغيرت النسخة المركزية؛ أعد تحميل الجدول');
+  const payload={...(old?.payload||{schema:1,staff:[],events:[]}),v5TimetableReference:reference},manifest=inventory(payload),json=JSON.stringify(payload);
+  const result=old?await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,b.revision]):await c.query('INSERT INTO hani_legacy_stage(school,revision,payload,updated_by) VALUES($1,1,$2::jsonb,$3) ON CONFLICT DO NOTHING RETURNING revision',[w.school,json,w.id]);
+  if(result.rowCount!==1)fail(409,'تغيرت النسخة المركزية؛ أعد تحميل الجدول');
+  await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,result.rows[0].revision,json,manifest.sha256,w.id]);
+  return {revision:result.rows[0].revision,reference};
+ })},
+ publishTimetableReference(a,b){return transaction(a,async(c,w)=>{
+  if(b?.expectedAccount!==w.id||!Number.isSafeInteger(b.revision)||b.revision<1)fail(409,'تغيرت جلسة الدخول أو نسخة الجدول');
+  const old=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[w.school])).rows[0];if(!old||old.revision!==b.revision||!old.payload.v5TimetableReference)fail(409,'تغيرت مسودة الجدول؛ أعد تحميلها');
+  const svc=require('./v5-timetable-reference.cjs'),reference=svc.normalize(old.payload.v5TimetableReference,await referenceAccounts(c,w.school));
+  const {originalPdf,...schedule}=reference,approved=await svc.publishWeek(c,w,schedule,b.sections,b.effective);
+  const payload={...old.payload,v5ApprovedTimetableReference:{reference:schedule,...approved}},manifest=inventory(payload),json=JSON.stringify(payload);
+  const q=await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,b.revision]);if(q.rowCount!==1)fail(409,'تغير الجدول');
+  await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,q.rows[0].revision,json,manifest.sha256,w.id]);
+  return {revision:q.rows[0].revision,reference,approvedEffective:approved.effective,days:approved.days};
+ })},
  bindings(a){return transaction(a,async(c,w)=>{
   const staged=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR SHARE',[w.school])).rows[0];
   const rows=(await c.query("SELECT b.source_staff_id AS source,b.account AS target,COALESCE(a.active AND a.school=b.school AND a.role='teacher',false) AS active FROM hani_staff_account_bindings b LEFT JOIN hani_sign_accounts a ON a.id=b.account WHERE b.school=$1 ORDER BY b.source_staff_id",[w.school])).rows;

@@ -9,8 +9,8 @@
   "deployment_run": 51078788390,
   "external_acceptance_run": 51079635396,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "80b94f1 live, current HEAD 77f1060 test-only hosted TLS /me fixture correction. bc933d3 exact rootless attempt 2 proved all maintenance, backup, replay, owner isolation checks then old Python teacher /me expectation. New exact checks pending.",
-  "next": "Check 77f1060449b12a0f034ed29efb4d1bd703880c64 full/rootless; same runtime as bc933d3, prior exact focused sync/timetable/navigation/recovery successful. New hosted TLS fixture correctly checks teacher and owner school IDs. No live publishing until gates pass.",
+  "active_scope": "80b94f1 still live until confirmation. 77f1060 exact full 51087746653 and exact rootless 51087746803 SUCCESS; actual stage deployment triggered infra a25701b. No overlapping deployments.",
+  "next": "Watch actual stage deployment for infra a25701b0, require HANI_STAGE_READY 77f1060 and maintenance/replay/backup markers, then actual public HTTPS verify before notifying user final. User notified deployment started, not yet live.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3695,6 +3695,26 @@
       "focused_status": "SUCCESS",
       "rootless_first": "HANI_STAGE_MAINTENANCE_READY; HANI_STUDENT_REPLAY_MIGRATION_PRESERVED_ALL_ROWS; HANI_STAGE_BACKUP_RESTORE_VERIFIED; HANI_STAGE_DATABASE_RESTART_PERSISTENCE_OK; HANI_STUDENT_REPLAY_HOSTED_READY; HANI_STAGE_UPDATE_REHEARSAL_OK. Failed prior known transient owner dashboard assertion after owner login; exact failed job rerun requested, no deployment.",
       "rootless_retry": "Job 157744881718 passed maintenance, replay, backup, persistence, owner dashboard, HANI_NATIVE_V5_HTTPS_SNAPSHOT_OK, HANI_ORIGINAL_V5_ROLE_DENIAL_PASS and HANI_OWNER_HTTPS_ROLE_ISOLATION_OK; failed old test in tests/hani-account-hosted-https.py teacher exact /me dict missing newly returned own school. Both teacher+owner test assertions corrected with hani-acceptance-synthetic. No runtime change."
+    },
+    "exact_final": {
+      "sha": "77f1060449b12a0f034ed29efb4d1bd703880c64",
+      "full": 51087746653,
+      "rootless": 51087746803,
+      "account": 51087746774,
+      "full_rootless_result": "SUCCESS",
+      "rootless_job": 157749329282,
+      "markers": [
+        "HANI_STAGE_MAINTENANCE_READY",
+        "HANI_STUDENT_REPLAY_MIGRATION_PRESERVED_ALL_ROWS",
+        "HANI_STAGE_BACKUP_RESTORE_VERIFIED",
+        "HANI_STAGE_DATABASE_RESTART_PERSISTENCE_OK",
+        "HANI_STUDENT_REPLAY_HOSTED_READY",
+        "HANI_OWNER_HTTPS_ROLE_ISOLATION_OK",
+        "HANI_ACCOUNT_HOSTED_TLS_RENAME_RECOVERY_ROLE_ISOLATION_OK",
+        "HANI_ACCOUNT_HOSTED_OWNER_IMMUTABLE_GRANT_OK"
+      ],
+      "infra_ref": "a25701b1c82af782c8bdced59cc1fa6dd56b67d8",
+      "status": "DEPLOYMENT TRIGGERED; actual host and public confirmation pending"
     }
   }
 }

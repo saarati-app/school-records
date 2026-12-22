@@ -2605,26 +2605,8 @@
         "integrated_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
         "exact_runs": [
           {
-            "id": 50964825869,
-            "name": "Hani V5 two-device central snapshot boundary",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
             "id": 50964825800,
             "name": "Hani isolated signature checks",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 50964825782,
-            "name": "Hani native V5 hosted synthetic preview",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 50964825784,
-            "name": "Hani Hodoor isolated persistence draft",
             "status": "in_progress",
             "conclusion": null
           },
@@ -2635,32 +2617,50 @@
             "conclusion": null
           },
           {
-            "id": 50964825798,
-            "name": "Hani isolated account recovery browser and database",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 50964825875,
-            "name": "Hani unified owner workspace and private recovery candidate",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 50964825864,
-            "name": "Hani expanded status browser check",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 50964825896,
-            "name": "Hani project owner dashboard integrated check",
-            "status": "in_progress",
-            "conclusion": null
+            "id": 50964825869,
+            "name": "Hani V5 two-device central snapshot boundary",
+            "status": "completed",
+            "conclusion": "success"
           },
           {
             "id": 50964825777,
             "name": "Hani device push and global transaction sequence",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 50964825864,
+            "name": "Hani expanded status browser check",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 50964825798,
+            "name": "Hani isolated account recovery browser and database",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 50964825896,
+            "name": "Hani project owner dashboard integrated check",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 50964825782,
+            "name": "Hani native V5 hosted synthetic preview",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 50964825875,
+            "name": "Hani unified owner workspace and private recovery candidate",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 50964825784,
+            "name": "Hani Hodoor isolated persistence draft",
             "status": "completed",
             "conclusion": "success"
           }
@@ -2668,10 +2668,17 @@
       },
       "supervisor_qr_browser_verification": {
         "branch": "verification/v5-supervisor-qr-browser-20261222",
-        "head": "826831feb6180e6f08cae398ed24bcee77156430",
+        "head": "4ad2f282baa8ffbbd7abeaaeb8f981965b02bb3e",
         "base": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
-        "status": "PENDING_CI",
-        "scope": "Test-only actual disposable WebKit on manager QR link and two independent synthetic supervisor sessions; role denial and close revocation, no external personal accounts or real data."
+        "status": "RETEST_CORRECT_AUTOMATIC_LOGIN",
+        "scope": "Test-only actual disposable WebKit on manager QR link and two independent synthetic supervisor sessions; role denial and close revocation, no external personal accounts or real data.",
+        "run": 50965291485,
+        "first": {
+          "run": 50964953431,
+          "job": 157336213375,
+          "conclusion": "failure",
+          "reason": "Test tried clicking hidden optional supervisorEnter after automatic shared-link login; portal intentionally auto-submits valid shared QR credentials. Test now waits for authenticated supervisor home; source UI unchanged."
+        }
       }
     }
   }

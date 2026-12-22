@@ -1,16 +1,16 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Exact 52b398452811686857528dea6ef83b2d64bac047 ordinary current-host deployment passed with CI, backup/restore, persistence, readiness exact SHA. Independent public readback pending.",
+  "status": "Exact 52b398452811686857528dea6ef83b2d64bac047 ORDINARY_CURRENT_HOST_PUBLISHED and independently verified 50990500269. Combined staff/swap/day/student UI changes live. All exact 10 workflow groups and 54 browser checks passed; actual deployment backup/restore and readiness confirmed. Earlier intermittent failures preserved as risks not blanket gates.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
+  "verified_code_base": "52b398452811686857528dea6ef83b2d64bac047",
   "staging_deployed_sha": "52b398452811686857528dea6ef83b2d64bac047",
   "infra_ref": "3ae899f38d1c4f04c8b14c5e391a61b44fe3d3d7",
   "deployment_run": 50990127263,
-  "external_acceptance_run": 50966463219,
+  "external_acceptance_run": 50990500269,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "No active shared release lease; latest existing-host release exact public readback verified. Preserve scope split; staff core issue #14 pending Dot.",
-  "next": "Verify external readback on isolated verification branch exact assets, normal TLS and unauthorized denial. Then update verified release and related deployment status; private physical and PDF owner acceptance remain open.",
+  "next": "Continue independent teacher profile A4 and official private timetable/presentation verification, meeting and Hodoor exact PDF identity and actual portal/device/push acceptance. Never copy actual data into GitHub; no account deletion without owner decision. Monitor Dot scope and verify new release only after affected checks.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -57,19 +57,19 @@
   },
   "previous_staging_deployed_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
   "verified_release": {
-    "sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
-    "scope": "Focused Hodoor UI and meeting regression test; existing server exact deployment confirmed. No real school data, no actual school account/evidence changes.",
-    "full": 50964825800,
-    "rehearsal": 50964825828,
+    "sha": "52b398452811686857528dea6ef83b2d64bac047",
+    "scope": "Staff absence/response/signatures/notifications/canonical day & teacher views and waiting/PDF, timetable first unified and atomic swap, daily student approved lesson view, count and Hijri print-media; actual synthetic WebKit/PostgreSQL evidence, current host deployment, external asset/TLS/denials. No actual school records, device push or exact PDF/approved timetable visual acceptance.",
+    "full": 50987904787,
+    "rehearsal": 50987904708,
     "workflow_groups_passed": 10,
     "workflow_groups_failed": 0,
-    "deployment": 50966108996,
+    "deployment": 50990127263,
     "external": {
-      "run": 50966463219,
-      "job": 157341196935,
-      "marker": "HANI_V5_HODOOR_EXACT_PUBLIC_ASSET_TLS_DENIAL_PASS",
+      "run": 50990500269,
+      "job": 157419686623,
+      "marker": "HANI_V5_STAFF_STUDENT_TIMETABLE_EXACT_PUBLIC_TLS_DENIAL_PASS",
       "result": "success",
-      "scope": "Public external TLS, exact SHA asset byte matches (sequential HTML/JS, account admin HTML, parent JS), unauthenticated API denied 401. Not live school account/device acceptance."
+      "scope": "Independent public HTTPS with normal certificate validation, exact byte comparisons for 8 staff/timetable/student/teacher/parent assets, readyz, five anonymous GET denials and unauthorized timetable-swap POST 401. No physical device or actual school data."
     }
   },
   "private_workbook_version": 14,
@@ -265,14 +265,20 @@
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   },
   "previous_verified_release": {
-    "sha": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
-    "scope": "Existing controlled staging release: exact account-admin HTML/JS and parent-day JS bytes verified via TLS, readiness and private endpoints 401 unauthenticated. No actual school data or account actions.",
-    "full": 50963477532,
-    "rehearsal": 50963477505,
-    "workflow_groups_passed": 9,
+    "sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
+    "scope": "Focused Hodoor UI and meeting regression test; existing server exact deployment confirmed. No real school data, no actual school account/evidence changes.",
+    "full": 50964825800,
+    "rehearsal": 50964825828,
+    "workflow_groups_passed": 10,
     "workflow_groups_failed": 0,
-    "deployment": 50964292590,
-    "external": 50964645218
+    "deployment": 50966108996,
+    "external": {
+      "run": 50966463219,
+      "job": 157341196935,
+      "marker": "HANI_V5_HODOOR_EXACT_PUBLIC_ASSET_TLS_DENIAL_PASS",
+      "result": "success",
+      "scope": "Public external TLS, exact SHA asset byte matches (sequential HTML/JS, account admin HTML, parent JS), unauthenticated API denied 401. Not live school account/device acceptance."
+    }
   },
   "chatgpt_v5_continuity": {
     "owner": "ChatGPT",
@@ -2789,9 +2795,9 @@
     "passed": 1,
     "failed": 0,
     "skipped": 0,
-    "status": "MERGED_COMBINED_PG_WEBKIT_PASS_ROUTINE_RELEASE_PENDING",
+    "status": "INCLUDED_IN_ACTUAL_PUBLISHED_RELEASE_EXTERNAL_VERIFIED",
     "scope": "Actual disposable PostgreSQL 16 with iPhone-emulated WebKit manager daily UI selected two synthetic absences, drew manager signature, teacher-specific real internal notification inbox (no cross-teacher exposure), waiting nonconflicting, teacher reply and signature, manager inbox and approval, PDF retrieval and forbidden foreign PDF, cumulative canonical record link. No school data, actual device or external push proof; per-day consolidated view and exact owner PDF layout still pending.",
-    "deployed": false,
+    "deployed": true,
     "exact_merged_runs": [
       {
         "id": 50980900437,
@@ -2855,7 +2861,10 @@
       "marker": "HANI_CENTRAL_V5_HIJRI_TWO_ROLE_POSTGRES_OK",
       "status": "PASS_MERGED",
       "integrated_sha": "816fa65bce5d3f6a091da87fb87484ddc9d27f6e"
-    }
+    },
+    "deployed_release": "52b398452811686857528dea6ef83b2d64bac047",
+    "deployment_run": 50990127263,
+    "external_run": 50990500269
   },
   "timetable_first_view_20261222": {
     "owner": "ChatGPT",
@@ -2866,11 +2875,14 @@
     "run": 50980823842,
     "job": 157388233294,
     "marker": "TIMETABLE_DEFAULT_UNIFIED_TOOLBAR_PRIVATE_IMPORT_A4_PASS",
-    "status": "ISOLATED_SYNTHETIC_BROWSER_PASS_MERGED_NOT_DEPLOYED",
+    "status": "INCLUDED_IN_ACTUAL_PUBLISHED_RELEASE_EXTERNAL_VERIFIED",
     "scope": "Initial current approved central week in unified classes; four direct view buttons, source-inspired layout, collapsed setup, PDF panel; existing import and approval unchanged. Exact native approved source parity, official school data import and physical acceptance not verified.",
     "swap_core_issue": 23,
-    "deployed": false,
-    "integrated_sha": "727828ad2ce195c0e764efbe56e29518e5ad42b8"
+    "deployed": true,
+    "integrated_sha": "727828ad2ce195c0e764efbe56e29518e5ad42b8",
+    "deployed_release": "52b398452811686857528dea6ef83b2d64bac047",
+    "deployment_run": 50990127263,
+    "external_run": 50990500269
   },
   "staff_day_view_20261222": {
     "pr": 25,
@@ -2881,8 +2893,12 @@
     "passed": 1,
     "failed": 0,
     "integrated_sha": "56375ccf6c89e6e76c416c53e809d9b749137174",
-    "status": "ACTUAL_PG_WEBKIT_PASS_MERGED_NOT_DEPLOYED",
-    "scope": "Manager-only day view with two original record links and deduplicated two waiting rows; only active teachers; no actual attachments submitted, no real school or physical device."
+    "status": "INCLUDED_IN_ACTUAL_PUBLISHED_RELEASE_EXTERNAL_VERIFIED",
+    "scope": "Manager-only day view with two original record links and deduplicated two waiting rows; only active teachers; no actual attachments submitted, no real school or physical device.",
+    "deployed": true,
+    "deployed_release": "52b398452811686857528dea6ef83b2d64bac047",
+    "deployment_run": 50990127263,
+    "external_run": 50990500269
   },
   "combined_staff_timetable_release_20261222": {
     "sha": "727828ad2ce195c0e764efbe56e29518e5ad42b8",
@@ -2937,7 +2953,8 @@
       "status": "success",
       "scope_run": 50983218066,
       "scope_status": "success"
-    }
+    },
+    "superseded_by_published_release": "52b398452811686857528dea6ef83b2d64bac047"
   },
   "dot_timetable_swap_task_20261222": {
     "owner": "Dot",
@@ -2989,8 +3006,12 @@
     "marker": "V5_TIMETABLE_MANAGER_TWO_LESSON_ATOMIC_SWAP_CONFLICT_WEBKIT_PASS",
     "passed": 1,
     "failed": 0,
-    "status": "ACTUAL_PG_WEBKIT_CORE_AND_UI_PASS_MERGED_EXACT_RELEASE_PENDING",
-    "scope": "Manager-only two approved lessons among Arabic/math/science and active teachers; explicit effective date creates weekly revision, retains historic attendance; successful nonconflicting cross-day/class swap, visible future class conflict rejected with no writes, excludes other subjects. No actual school data or physical device."
+    "status": "INCLUDED_IN_ACTUAL_PUBLISHED_RELEASE_EXTERNAL_VERIFIED",
+    "scope": "Manager-only two approved lessons among Arabic/math/science and active teachers; explicit effective date creates weekly revision, retains historic attendance; successful nonconflicting cross-day/class swap, visible future class conflict rejected with no writes, excludes other subjects. No actual school data or physical device.",
+    "deployed": true,
+    "deployed_release": "52b398452811686857528dea6ef83b2d64bac047",
+    "deployment_run": 50990127263,
+    "external_run": 50990500269
   },
   "combined_release_regression_20261222": {
     "sha": "551b3eb67e90c35d246188e4c78bdbce3956018b",
@@ -3072,7 +3093,8 @@
         "run": 50985718135,
         "result": "success"
       }
-    }
+    },
+    "superseded_by_published_release": "52b398452811686857528dea6ef83b2d64bac047"
   },
   "student_daily_approved_lessons_20261222": {
     "pr": 31,
@@ -3089,7 +3111,7 @@
     ],
     "passed": 1,
     "failed": 0,
-    "status": "MERGED_ACTUAL_DISPOSABLE_POSTGRESQL_WEBKIT_PASS_NOT_DEPLOYED",
+    "status": "MERGED_AND_PUBLISHED_EXACT_CURRENT_HOST_EXTERNAL_VERIFIED",
     "scope": "Default daily manager view opens actual approved timetable period cells with subjects from canonical slots; recorded slot count not teacher attendance; optional day actions collapse, existing whole-day decisions and parent approval retained, dual on-screen date, Hijri-only print-media heading. Test of print media not actual PDF visual approval, no actual school records or devices. Existing Dot #30 ordinary hosted rehearsal dependency remains.",
     "exact_runs": {
       "sha": "52b398452811686857528dea6ef83b2d64bac047",
@@ -3166,7 +3188,14 @@
         "HANI_STAGE_READY 52b398452811686857528dea6ef83b2d64bac047"
       ],
       "external_head": "e73facbc981586518d8fc5d96137eda18f6152e1",
-      "external_status": "pending"
+      "external_status": "PASS",
+      "external": {
+        "run": 50990500269,
+        "job": 157419686623,
+        "marker": "HANI_V5_STAFF_STUDENT_TIMETABLE_EXACT_PUBLIC_TLS_DENIAL_PASS",
+        "result": "success",
+        "scope": "Independent public HTTPS with normal certificate validation, exact byte comparisons for 8 staff/timetable/student/teacher/parent assets, readyz, five anonymous GET denials and unauthorized timetable-swap POST 401. No physical device or actual school data."
+      }
     }
   }
 }

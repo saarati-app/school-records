@@ -1,7 +1,7 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Complete timetable deployed and verified; teacher absence frontend isolated browser pass; core accountability/waiting dependency open; owner-selected account retirement candidate isolated, not deployed.",
+  "status": "Complete timetable staging verified; teacher absence isolated browser pass and Dot core dependency open; reversible teacher retirement candidate passed real disposable PostgreSQL/WebKit and merged to development; exact CI and routine publication pending.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
   "staging_deployed_sha": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
@@ -9,8 +9,8 @@
   "deployment_run": 50957137419,
   "external_acceptance_run": 50957516272,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Complete timetable published and externally verified; simple staff absence UI isolated candidate pending Dot core, and owner-selected teacher retirement isolated candidate pending CI. No active shared release lease.",
-  "next": "Complete narrow teacher absence structured feedback/teacher portal and waiting integration in scope with Dot (issue #14); owner-selected reversible account retirement PR #15 only after exact CI; then student absence and related records.",
+  "active_scope": "No active shared release lease. Teacher retirement integrated only; staff absence PR #13 pending #14 core. Existing staging remains timetable release.",
+  "next": "Finish teacher absence core response and waiting #14 with Dot, exact release checks for merged account management including standard rehearsal, then routine publication. Owner selects old accounts privately; no automated mutating school records.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -2405,9 +2405,18 @@
           "syntax": "PASS",
           "ci": {
             "run": 50961421155,
-            "status": "in_progress"
+            "job": 157324516290,
+            "status": "completed",
+            "conclusion": "success",
+            "marker": "V5_TEACHER_RETIRE_RESTORE_MANAGER_POSTGRES_WEBKIT_PASS",
+            "passed": 1,
+            "failed": 0,
+            "scope": "Actual disposable PostgreSQL + WebKit manager explicit cancel/confirm, only selected teacher disabled, session revocation, unrelated teacher and foreign school preserved, account retained and re-enabled. No physical device or real school data."
           },
-          "deployed": false
+          "deployed": false,
+          "merged": true,
+          "integrated_sha": "9e8d7080b7d40c70942ce9ba2b78b27dab583203",
+          "integrated_scope": "Four expected files only; no core/database/permission changes. Exact SHA push checks running; existing staging rehearsal workflow has no account-admin asset path trigger. Routine checked deployment not yet done."
         },
         "staff": "PR #13 remains isolated; existing scoped Dot dependency #14 for structured accountability and waiting/cumulative integration remains open. Owner account deletion is no longer part of the Dot handoff.",
         "no_data_mutation": true

@@ -9,8 +9,8 @@
   "deployment_run": 51089018957,
   "external_acceptance_run": 51089549389,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "77f1060 deployed on Mرفقي and verified externally over HTTPS. User informed; awaiting user-led V5 device acceptance, no new development started.",
-  "next": "User to reopen existing Windows browser without clearing data, wait server-confirmed sync then open same account on iPad. Actual school roster transfer and user device acceptance pending; respond to specific reported defects.",
+  "active_scope": "77f1060 live. New focused user-requested V5 UI latency and offline preparation update pushed as 45bcf8c; not deployed, CI pending. No old V6 work.",
+  "next": "Verify exact full 51094577135, rootless 51094577209, offline 51094577301 and navigation 51094577183. If all pass publish with protected staging procedure, verify public HTTPS. No speculative completion.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3743,5 +3743,24 @@
         "HANI_EXTERNAL_PORTAL_AND_PORT_CHECK_OK"
       ]
     }
+  },
+  "v5_navigation_offline_followup_20261222": {
+    "request": "18:16–18:18 Riyadh: video shows purple staff ledger return followed by raw V5 boot overlay for over 6 seconds; avoid temporary login during navigation. Keep only bottom Home/Favorites/Settings and single floating back arrow. Online offline preparation should be inline, not redirect to standalone screen.",
+    "candidate": "45bcf8c4fa4065bc48b4af72232e80f98773c54d",
+    "base": "77f1060449b12a0f034ed29efb4d1bd703880c64",
+    "tree": "b5345feb0afd56a147d51e142dc80dcc9e3f04cb",
+    "findings": "Raw boot serialized 22 network script loads; login displayed before server session confirmation. Offline button directly redirected to encrypted offline shell.",
+    "implementation": "Preload same-origin raw scripts concurrently before storage start, execute strictly original order after storage verified; home navigation auth recheck, remove native owner dashboard from school portal, no login flash except actual 401; smaller fixed 52px strip plus safe area, hide duplicated controls, preserve valid Back and draft guards; online encrypted prep dialog in-place with local protection phrase, capture current snapshot and prove SW shell cache before showing prepared, refresh existing protected vault; never cache private HTML or clear data.",
+    "local": "Node syntax, 12 focused unit/VM/HTTP tests passed including original byte-for-byte asset route and denied anonymous/teacher; browser binary unavailable locally; actual user physical acceptance pending.",
+    "limitations": "Offline workspace still supports attendance and teacher followup and parent reply only; separate local phrase protects private drafts, unsupported workflows remain online only. No claim measured physical speed until user tests.",
+    "runs": {
+      "full": 51094577135,
+      "rootless": 51094577209,
+      "offline": 51094577301,
+      "navigation": 51094577183,
+      "raw_sync": 51094577060,
+      "account": 51094577092
+    },
+    "status": "PUSHED, CI RUNNING, NOT DEPLOYED"
   }
 }

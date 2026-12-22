@@ -4,13 +4,13 @@
   "status": "Exact 52b398452811686857528dea6ef83b2d64bac047 ORDINARY_CURRENT_HOST_PUBLISHED and independently verified 50990500269. Combined staff/swap/day/student UI changes live. All exact 10 workflow groups and 54 browser checks passed; actual deployment backup/restore and readiness confirmed. Earlier intermittent failures preserved as risks not blanket gates.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "52b398452811686857528dea6ef83b2d64bac047",
-  "staging_deployed_sha": "caebafbd48df2a7d586c7aae6ffb45481cec8656",
+  "staging_deployed_sha": "c2d42657e2ea0689dcc037aa91af9344562c81e6",
   "infra_ref": "3ae899f38d1c4f04c8b14c5e391a61b44fe3d3d7",
-  "deployment_run": 51009907457,
+  "deployment_run": 51016323351,
   "external_acceptance_run": null,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "OWNER-DIRECTED SINGLE ADDITION: approved V6 central sequential signing into clean V5, Dot currently publishing c2d42657e2ea0689dcc037aa91af9344562c81e6. No other changes, no new backlog, no concurrent deploy.",
-  "next": "Verify the mandatory exact head release gates and publish this single addition. Then stop and wait for Muhammad's own acceptance or next specific record direction.",
+  "active_scope": "Owner-requested next scope only: exact approved private timetable display and actual account mapping; staff absence, waiting, cumulative ledger using new Ministry identity. No duplicate development by ChatGPT; Dot preparing private timetable and staff identity isolated. No background automation.",
+  "next": "Deploy only these specifically requested changes after required check gates. Keep actual uploaded PDF/HTML data private (not in GitHub); no unverified teacher assignments. User performs actual acceptance after deploy.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,7 +55,7 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "52b398452811686857528dea6ef83b2d64bac047",
+  "previous_staging_deployed_sha": "caebafbd48df2a7d586c7aae6ffb45481cec8656",
   "verified_release": {
     "sha": "caebafbd48df2a7d586c7aae6ffb45481cec8656",
     "scope": "Owner-directed clean original V5 raw workspace with prior native path replaced. Original asset tree preserved exactly; old cloud config/service worker disabled; existing owner authentication retained. No real school device acceptance.",
@@ -3333,9 +3333,18 @@
     "request": "V6 approved central sequential signing into clean V5 raw",
     "base": "caebafbd48df2a7d586c7aae6ffb45481cec8656",
     "sha": "c2d42657e2ea0689dcc037aa91af9344562c81e6",
-    "status": "PUSHED_SHARED_HEAD_REQUIRED_RELEASE_CHECKS_PENDING",
+    "status": "DEPLOYED_STAGE_READY",
     "scope": "One raw V5 navigation card, focused reuse of existing central sequential signature UI/session, template or exact PDF upload (2 MiB), existing signer order/entitlements/approval and archive engine unchanged. No automatic retroactive record migration or unrelated changes. User tests actual use.",
     "local_checks": "syntax and original asset/owner boundary smoke passed",
-    "prior_release_preserved": "caebafbd48df2a7d586c7aae6ffb45481cec8656"
+    "prior_release_preserved": "caebafbd48df2a7d586c7aae6ffb45481cec8656",
+    "full": 51014386101,
+    "rehearsal": 51014386321,
+    "rehearsal_attempt": 2,
+    "focused_marker": "V5_RAW_SEQUENTIAL_SAME_SESSION_EXACT_PDF_PASS",
+    "browser_passed": 55,
+    "deploy": 51016323351,
+    "infra_commit": "327e6955637b31b1649c004489b8066a75e3a97c",
+    "host_ready_sha": "c2d42657e2ea0689dcc037aa91af9344562c81e6",
+    "user_acceptance": false
   }
 }

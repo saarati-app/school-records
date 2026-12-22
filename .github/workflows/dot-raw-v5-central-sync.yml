@@ -1,8 +1,8 @@
 name: Dot raw V5 central sync Windows and iPad
 on:
   push:
-    branches: [hani-v5-6-development, task/dot-raw-v5-central-sync-20261222]
-    paths: ['v5-original/raw-central-sync*.js','v5-original/durable492.js','v5-original/boot492.js','server-development/sequential-http.cjs','tests/hani-raw-central-sync*.cjs','.github/workflows/dot-raw-v5-central-sync.yml']
+    branches: [hani-v5-6-development, task/dot-raw-v5-central-sync-20261222, task/v5-approved-admin-models-20261222]
+    paths: ['v5-original/raw-central-sync*.js','v5-original/durable492.js','v5-original/boot492.js','v5-original/calendar5000.js','server-development/sequential-http.cjs','tests/hani-raw-central-sync*.cjs','.github/workflows/dot-raw-v5-central-sync.yml']
 permissions:
   contents: read
 jobs:

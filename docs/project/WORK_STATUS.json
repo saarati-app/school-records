@@ -9,8 +9,8 @@
   "deployment_run": 51039837414,
   "external_acceptance_run": null,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Owner performs actual fake-data acceptance on live 4ca9cf7; only explicit subsequent requested fixes, no automatic development/backlog.",
-  "next": "Owner checks teacher accounts, timetable import and approval, absence multi-teacher signature and waiting. No change until user reports a new issue.",
+  "active_scope": "Dot user-approved daily student attendance, teacher lesson follow-up and guardian moderated replies candidate; do not start overlapping development, publish only after exact CI and migration rehearsal; other backlog remains paused.",
+  "next": "Verify exact candidate 620e34c21fbbfa9ec86716011fb240e5741ffca2 full 51049462392, rootless 51049461787 and student focused 51049461850; fix actual failures and deploy via controlled staging only once green. Owner tests final release.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3405,5 +3405,16 @@
     "infra_commit": "21954f13b75e706c7b9d893ca8742ed34e25e23e",
     "owner_acceptance": false,
     "remaining": "Owner's timetable private source link sent; actual import, binding and canonical approval not verified. Waiting uses approved timetable and prepared student days; owner was told. Tardy time/permission fields remain unrecorded if not stored. No real-data test or public acceptance claimed."
+  },
+  "v5_student_daily_followup_20261222": {
+    "status": "candidate_on_shared_branch_validation_pending",
+    "sha": "620e34c21fbbfa9ec86716011fb240e5741ffca2",
+    "base": "4ca9cf7e39d3c65f9a4d000c5ff3e27bca22375c",
+    "ci_full": 51049462392,
+    "ci_rootless": 51049461787,
+    "ci_focused": 51049461850,
+    "local": "3 passed incl actual synthetic PDF exact cover and attachment bytes, PostgreSQL deferred to CI",
+    "deployment": null,
+    "scope": "Daily only PDF seven periods; manager own periods; teacher lessons incl waiting; manager-directed guardian notice and return; durable missing submission alerts; student performance history; additive migration 2 tables rehearsed before deployment; no real student data committed."
   }
 }

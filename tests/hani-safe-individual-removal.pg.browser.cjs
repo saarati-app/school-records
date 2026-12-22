@@ -12,6 +12,10 @@ test('manager removes exact unbound duplicate, protects binding, edits central s
  const seed={schema:1,school:'مدرسة اصطناعية',director:'مدير المدرسة',year:'١٤٤٨',staff,events:[],late:[],letters:[],meetings:[],duties:[],plans:{},serial:1,archives:[],lastSync:null,dirty:true};
  await stage.write(owner,{revision:0,expectedAccount:owner.id,payload:seed});
  await pool.query("INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES ($1,'keep','bound-teacher',$2)",[school,owner.id]);
+ // The binding writer holds the same stage row lock. An existing binding
+ // added at the unchanged snapshot revision must block stale deletion.
+ await assert.rejects(()=>stage.write(owner,{revision:1,expectedAccount:owner.id,payload:{...seed,staff:[staff[1]]}}),e=>e.status===409&&/bound/.test(e.message));
+ assert.equal((await stage.read(owner)).revision,1);
  const raw=originalV5Assets(),assets={...raw};for(const file of ['hani-attendance-ui.html','hani-attendance-ui.js','hani-view-guard.js','hani-push-client.js','hani-visual-status.js','hani-push-worker.js'])assets['/'+file]={type:file.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(__dirname,'..',file))};
  server=serve(signOpen(pool),auth,assets,{legacyStage:stage,studentStore:students,accountAdmin:accounts,ownerDashboard:{allowed:async a=>a.id===owner.id},ownerProtectedAssets:new Set(Object.keys(raw)),legacyOwnerOnly:true,allowInsecureDevelopment:true});
  await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port;

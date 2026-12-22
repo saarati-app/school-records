@@ -3,6 +3,25 @@
 const {inventory}=require('./legacy-inventory.cjs');
 const {plan}=require('./legacy-mapping.cjs'),{provision}=require('./generated-account.cjs');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
+// Staff identity removals must never orphan an existing central binding or a
+// reference in either the accepted revision or the incoming replacement.
+const emptyRef=v=>v==null||v===''||typeof v==='object'&&Object.values(v).every(emptyRef);
+function staffReference(node,id,root=true){
+ if(node===null||typeof node!=='object')return ['string','number'].includes(typeof node)&&String(node)===id;
+ if(Array.isArray(node))return node.some(v=>staffReference(v,id,false));
+ return Object.entries(node).some(([k,v])=>!(root&&['staff','rawRemovalAudit2026','lastSync','lastAttempt'].includes(k))&&((k===id&&!emptyRef(v))||staffReference(v,id,false)));
+}
+async function guardStaffRemovals(c,school,previous,next){
+ const current=new Set((next.staff||[]).filter(x=>x?.id!=null).map(x=>String(x.id)));
+ const removed=[...new Set((previous?.staff||[]).filter(x=>x?.id!=null).map(x=>String(x.id)))].filter(id=>!current.has(id));
+ if(!removed.length)return;
+ if(removed.some(id=>staffReference(previous,id)||staffReference(next,id)))fail(409,'Staff removal would orphan a record or schedule reference');
+ // The snapshot row is held FOR UPDATE; bindTeacher uses the same row lock
+ // and CAS revision. Thus a concurrent binding either wins first and blocks
+ // this removal, or sees the new revision and cannot bind the removed ID.
+ const exists=(await c.query("SELECT to_regclass('public.hani_staff_account_bindings') IS NOT NULL AS present")).rows[0].present;
+ if(exists){const linked=await c.query('SELECT 1 FROM hani_staff_account_bindings WHERE school=$1 AND source_staff_id=ANY($2::text[]) LIMIT 1',[school,removed]);if(linked.rowCount)fail(409,'Cannot remove a centrally bound staff identity');}
+}
 function open(pool,{numbering=false}={}){
  async function actor(c,a){const q=await c.query("SELECT id,school FROM hani_sign_accounts WHERE id=$1 AND active=true AND role='manager' FOR SHARE",[a.id]);if(q.rowCount!==1)fail(403,'Manager only');return q.rows[0]}
  async function transaction(a,fn){const c=await pool.connect();try{await c.query('BEGIN');const who=await actor(c,a);const result=await fn(c,who);await c.query('COMMIT');return result}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}}
@@ -118,7 +137,7 @@ function open(pool,{numbering=false}={}){
   await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,q.rows[0].revision,json,manifest.sha256,w.id]);
   return {id:input.id,number,date};
  })},
- write(a,b){return transaction(a,async(c,w)=>{if(b.expectedAccount!==undefined&&b.expectedAccount!==w.id)fail(409,'Session account changed');if(!Number.isSafeInteger(b.revision)||b.revision<0||!b.payload||typeof b.payload!=='object'||Array.isArray(b.payload))fail(400,'Invalid staged snapshot');const payload=b.payload;let numbered=[];if(numbering){const old=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[w.school])).rows[0];if((old?.revision||0)!==b.revision)fail(409,'Snapshot revision conflict');inventory(payload);const canonical=(old?.payload?.letters||[]).filter(x=>x.centralLetterNumberRequired===true&&typeof x.centralLetterHash==='string'&&x.transactionNumber);if(canonical.length){const saved=new Map(canonical.map(x=>[String(x.id),x]));const incoming=Array.isArray(payload.letters)?payload.letters:[];payload.letters=incoming.filter(x=>!saved.has(String(x.id))).concat(canonical);}numbered=await require('./document-numbers.cjs').snapshot(c,w,payload,old?.payload)}const manifest=inventory(payload);const json=JSON.stringify(payload);if(Buffer.byteLength(json)>2000000)fail(413,'Snapshot too large');let q;if(b.revision===0)q=await c.query('INSERT INTO hani_legacy_stage(school,revision,payload,updated_by) VALUES($1,1,$2::jsonb,$3) ON CONFLICT DO NOTHING RETURNING revision',[w.school,json,w.id]);else q=await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,b.revision]);if(q.rowCount!==1)fail(409,'Snapshot revision conflict');await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,q.rows[0].revision,json,manifest.sha256,w.id]);return {...q.rows[0],...(numbering?{numbered}: {})}})}
+ write(a,b){return transaction(a,async(c,w)=>{if(b.expectedAccount!==undefined&&b.expectedAccount!==w.id)fail(409,'Session account changed');if(!Number.isSafeInteger(b.revision)||b.revision<0||!b.payload||typeof b.payload!=='object'||Array.isArray(b.payload))fail(400,'Invalid staged snapshot');const payload=b.payload;let numbered=[];inventory(payload);const old=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[w.school])).rows[0];if((old?.revision||0)!==b.revision)fail(409,'Snapshot revision conflict');await guardStaffRemovals(c,w.school,old?.payload,payload);if(numbering){const canonical=(old?.payload?.letters||[]).filter(x=>x.centralLetterNumberRequired===true&&typeof x.centralLetterHash==='string'&&x.transactionNumber);if(canonical.length){const saved=new Map(canonical.map(x=>[String(x.id),x]));const incoming=Array.isArray(payload.letters)?payload.letters:[];payload.letters=incoming.filter(x=>!saved.has(String(x.id))).concat(canonical);}numbered=await require('./document-numbers.cjs').snapshot(c,w,payload,old?.payload)}const manifest=inventory(payload);const json=JSON.stringify(payload);if(Buffer.byteLength(json)>2000000)fail(413,'Snapshot too large');let q;if(b.revision===0)q=await c.query('INSERT INTO hani_legacy_stage(school,revision,payload,updated_by) VALUES($1,1,$2::jsonb,$3) ON CONFLICT DO NOTHING RETURNING revision',[w.school,json,w.id]);else q=await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,b.revision]);if(q.rowCount!==1)fail(409,'Snapshot revision conflict');await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,q.rows[0].revision,json,manifest.sha256,w.id]);return {...q.rows[0],...(numbering?{numbered}: {})}})}
  }
 }
 module.exports={open};

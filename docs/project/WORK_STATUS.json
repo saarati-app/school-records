@@ -2440,9 +2440,9 @@
       },
       "student_portal_journey_20261222": {
         "owner": "ChatGPT",
-        "status": "CANDIDATE_WAITING_CI",
+        "status": "CANDIDATE_RETEST",
         "branch": "task/v5-student-portal-journey-20261222",
-        "head": "46011d80df8a9604a5e43b34bb55469de06defbc",
+        "head": "58d460b4349853a2af60e7d5690a5cf6160bd7b8",
         "base": "9e8d7080b7d40c70942ce9ba2b78b27dab583203",
         "pr": 16,
         "changed_files": [
@@ -2452,9 +2452,15 @@
         ],
         "local_syntax": "PASS",
         "scope": "Parent authenticated identity guard before and after data reads/replies, on poll and reconnect, clear prior UI when actor changes. New actual disposable PostgreSQL and WebKit browser journey teacher period absence → manager internal alert and release → linked guardian event → full-day absence inquiry/response → manager approval → supervisor denied and session switch; no application core changes.",
-        "run": 50962824302,
+        "run": 50963158289,
         "ci": "in_progress",
-        "deployed": false
+        "deployed": false,
+        "first_run": {
+          "run": 50962824302,
+          "job": 157329174099,
+          "conclusion": "failure",
+          "reason": "At final test line 38, after replacement cookie, parent session guard reset to login before test could click now-hidden #load. All preceding assertions executed, but no overall pass claimed. Test now triggers reconnect and accepts correct immediate or later reset. Application code unchanged by fix."
+        }
       },
       "closure_priority_order_20261222": [
         "Staff absence, accountability signatures and waiting with existing Dot core issue #14",

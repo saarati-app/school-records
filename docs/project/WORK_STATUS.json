@@ -4329,7 +4329,7 @@
   "v5_windows_offline_bidirectional_delete_20261222": {
     "status": "INTERIM_PUBLISHED_AND_EXTERNALLY_VERIFIED_FOLLOWUPS_ACTIVE",
     "base": "af0fd19b452004da0ca4059c273ab24f966228ce",
-    "updated_at_utc": "2026-12-22T21:19:16.709Z",
+    "updated_at_utc": "2026-12-22T21:21:51.136Z",
     "evidence": "Owner physical iPad preparation green 100%, Windows Edge 67% and error could not start new service worker; iPad has five staff entries including two similar full names; Windows to iPad propagation only, Windows conflict warning. No private roster inspected outside supplied screenshots.",
     "scope": [
       "Windows offline public-shell activation without weakening encrypted device storage or Safari success",
@@ -4391,6 +4391,12 @@
       "initial_run": 51171650113,
       "last_run": 51172109670,
       "result": "initial PASS, latest tests pending; no unsafe deletion of archived/signed final or unlinked plain numbered letters."
+    },
+    "next_integration": {
+      "branch": "task/v5-portal-offline-cancellation-20261223",
+      "base": "5623ab0af105c13fbb06657ffe7b3423b016a599",
+      "sha": "8d0dc3145ca871f9b7d7323c8cc0f83d4d64e081",
+      "scope": "role auto refresh integrated; awaiting same-page offline agent and final cancellation fixture correction; merge changed legacy-stage and portal lines surgically; no deployment yet"
     }
   }
 }

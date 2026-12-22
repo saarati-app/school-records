@@ -10,7 +10,7 @@
   "external_acceptance_run": 50887798436,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "No active deployment lease; verified synthetic timetable-only site update",
-  "next": "Use existing primary server, keep current V5 and database; finish ordinary exact timetable release checks, then prioritize latest meetings, student absence and teacher Hodoor-failure records with verified staff/portal links. Do not create a new server or erase V5.",
+  "next": "Verify existing-server timetable release; finish simple teacher absence UI CI, coordinate structured staff accountability and cumulative/waiting core with Dot, remove only verified old synthetic teacher accounts via existing private controls, then student absence and related records.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -2149,7 +2149,7 @@
       "complete_timetable_native_entry_20261222": {
         "owner": "ChatGPT",
         "source": "Owner reported broken static class preview and empty legacy teacher PDF on actual iPhone Safari and requested complete timetable inside existing V5 website.",
-        "status": "MERGED_DEVELOPMENT_STANDARD_RELEASE_CHECKS_RUNNING_NOT_DEPLOYED",
+        "status": "EXACT_POST_MERGE_ALL_12_CI_PASSED_DEPLOY_REQUESTED_NOT_VERIFIED",
         "branch": "integration/timetable-complete-ui-20261222",
         "base_sha": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8",
         "remote_head": "82ea2ccae870a416e173391ea33c3c5395f674cd",
@@ -2295,7 +2295,21 @@
               "conclusion": null
             }
           ],
-          "safe_to_deploy": false
+          "safe_to_deploy": false,
+          "workflow_groups_passed": 12,
+          "workflow_groups_failed": 0,
+          "release_request": {
+            "infra_branch": "hani-mrfqy-infra-check",
+            "infra_commit": "7da603aff20716fdf2031eeba401b2ba8a9a7219",
+            "exact_sha": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
+            "full": 50955723056,
+            "rehearsal": 50955723061,
+            "markers": [
+              "HANI_STAGE_BACKUP_RESTORE_VERIFIED",
+              "HANI_STAGE_UPDATE_OK"
+            ],
+            "status": "REQUESTED_NOT_YET_VERIFIED"
+          }
         }
       }
     },
@@ -2318,7 +2332,31 @@
         "Latest meetings records and templates with real teacher/portal linkage as authorized",
         "Student absence by lesson, daily record and teacher links",
         "Teacher record for Hodoor attendance app failure (تعطل حضوري للمعلم), not replacement workflow"
-      ]
+      ],
+      "staff_absence_simple_20261222": {
+        "owner": "ChatGPT",
+        "status": "ISOLATED_FRONTEND_IMPLEMENTED_CI_PENDING_CORE_RESPONSE_DEPENDENCY",
+        "branch": "task/v5-staff-absence-simple-20261222",
+        "head": "929bdbc7c9a5b31cf95775963565554a073832a7",
+        "base": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
+        "pr": 13,
+        "files": [
+          "hani-staff-ledger.html",
+          "hani-staff-ledger.js",
+          "tests/staff-daily-simple.browser.cjs",
+          ".github/workflows/staff-daily-simple-isolated.yml"
+        ],
+        "daily_defaults": "Read existing planner source: staff and students are automatically included on Sunday-Thursday, not weekends. No duplicate tasks created.",
+        "ui": "Direct manager entry defaults to simple; selected active teacher accounts, visible date range, optional notes, actual drawn initial manager ink authorized per selected batch, stable event keys, overlap precheck, verify record actor/teacher before sign; existing batch/waiting API only. Cumulative counts and full ledger shortcut. No local persistence of signature. Existing teacher view retained.",
+        "dot_core_dependency": "Existing deployed batchAbsence calls draftTx with reviewed=false, omitting accountability schema 1 necessary for teacher text response. UI does not sign incomplete drafts. Dot to implement narrow structured teacher response creation, safe reconciliation of preexisting generic drafts, server-level overlap check/transactional idempotence, waiting delivery and verified cumulative figures using existing APIs; no database rewrite. No claim Dot has executed or received a direct message.",
+        "synthetic_accounts": "Owner requests existing fake teachers removed and will add own test teachers. Actual account IDs/fixture provenance not yet verified; no deletion or deactivation, no new accounts created; prefer reversible deactivation of only confirmed old fixtures with existing history retained. Do not guess from names.",
+        "tests": {
+          "local_syntax": "PASS previous UI revision; CI current exact head pending",
+          "first_failed_run": 50957002076,
+          "reason": "Test locator matched both hidden select and checkbox; scoped to #batchTeachers. No browser pass claimed."
+        },
+        "safe_to_deploy": false
+      }
     }
   }
 }

@@ -23,5 +23,17 @@ test('joint waiting reports combine exact reference and class labels without mer
  const groups=groupAssignments([one,two,one]);
  assert.equal(groups.length,1);assert.equal(groups[0].classes.length,2);
  for(const distinct of [{...two,reference:'auto:other'},{...two,subject:'Science'},{...two,cover:'m'},{...two,start:481},{...two,date:'2026-12-17'}])assert.equal(groupAssignments([one,distinct]).length,2);
- for(const daily of [true,false]){const html=waitingHtml({day:date,from:date,to:date,rows:[one,two],daily});assert.match(html,/عدد الحصص المسجلة: 1/);assert.ok(html.includes('1 / A + 2 / B'));assert.ok(html.includes('1 / A: معتمدة'));assert.ok(html.includes('2 / B: التوقيعات 1/2'));assert.ok(html.includes('R-001'));assert.ok(html.includes('R-002'));}
+ for(const daily of [true,false]){const html=waitingHtml({day:date,from:date,to:date,rows:[one,two],daily});assert.match(html,/عدد الحصص المسجلة: 1/);assert.ok(html.includes('1 / A</span> + <span class="class-label">2 / B'));assert.ok(html.includes('1 / A: معتمدة'));assert.ok(html.includes('2 / B: التوقيعات 1/2'));assert.ok(html.includes('R-001'));assert.ok(html.includes('R-002'));}
+});
+
+test('long opaque references use collision-safe authentic suffixes; real transaction numbers stay full',()=>{
+ const {compactReferences,waitingHtml}=require('../server-development/v5-staff-waiting-report.cjs');
+ const sameSuffix='0123456789ab',a='waiting-'+'1'.repeat(50)+'7'+sameSuffix,b='waiting-'+'2'.repeat(50)+'8'+sameSuffix;
+ const refs=compactReferences([a,b,'2027-000001']);
+ assert.notEqual(refs.get(a),refs.get(b));for(const id of [a,b]){assert.ok(refs.get(id).startsWith('…'));assert.ok(id.endsWith(refs.get(id).slice(1)));}
+ assert.equal(refs.get('2027-000001'),'2027-000001');
+ const original='dot-staff-'+('a'.repeat(45))+'-t1',cover='dot-staff-'+('b'.repeat(45))+'-cover';
+ const rows=[{date,reference:'auto:joint',original,cover,period:1,start:480,end:525,subject:'Math',grade:1,section:'A',draft:{id:a,shortRef:a,approved:true,signed:2,total:2}},{date,reference:'auto:joint',original,cover,period:1,start:480,end:525,subject:'Math',grade:2,section:'B',draft:{id:b,shortRef:b,approved:false,signed:1,total:2}}];
+ const html=waitingHtml({day:date,from:date,to:date,rows,daily:true});
+ assert.ok(html.includes(refs.get(a)));assert.ok(html.includes(refs.get(b)));assert.ok(!html.includes(a));assert.ok(!html.includes(b));assert.ok(!html.includes(original));assert.ok(!html.includes(cover));assert.ok(html.includes('اختصار فريد للمرجع داخل هذا الكشف'));
 });

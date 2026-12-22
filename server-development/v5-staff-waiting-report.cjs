@@ -21,13 +21,29 @@ function groupAssignments(rows){
  for(const g of groups.values())g.classes.sort((a,b)=>a.grade-b.grade||String(a.section).localeCompare(String(b.section)));
  return [...groups.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.original.localeCompare(b.original)||a.period-b.period||a.classes[0].grade-b.classes[0].grade||String(a.classes[0].section).localeCompare(String(b.classes[0].section)));
 }
+// Display compact, authentic suffixes rather than wrapping opaque 72-character
+// signing IDs across dozens of cells. Expand a suffix on any collision in the
+// same report; never shorten an ordinary transaction number.
+function compactReferences(values,max=30){
+ const all=[...new Set(values.filter(v=>typeof v==='string'&&v))],result=new Map();
+ for(const value of all){
+  if(value.length<=max){result.set(value,value);continue;}
+  let n=12;while(n<value.length&&all.some(other=>other!==value&&other.endsWith(value.slice(-n))))n++;
+  result.set(value,n<value.length?'…'+value.slice(-n):value);
+ }
+ return result;
+}
 function waitingHtml({day,from,to,rows,names={},daily=true}){
- const name=id=>esc(names[id]||id);
+ const refs=compactReferences(rows.map(c=>c.draft?.shortRef||c.draft?.id||c.previousDocument));
+ const accountRefs=compactReferences(rows.flatMap(r=>[r.original,r.cover]),25);
+ const rawName=id=>names[id]||'حساب غير مرتبط: '+(accountRefs.get(id)||id);
+ const name=id=>esc(rawName(id));
+ const rawRef=c=>{const reference=c.draft?.shortRef||c.draft?.id||c.previousDocument;return reference?refs.get(reference):'—';};
  const sorted=groupAssignments(rows);
- const cls=c=>esc(c.grade)+' / '+esc(c.section),classLabels=r=>r.classes.map(cls).join(' + ');
+ const cls=c=>esc(c.grade)+' / '+esc(c.section),classLabels=r=>r.classes.map(c=>'<span class="class-label">'+cls(c)+'</span>').join(' + ');
  const statuses=r=>r.classes.map(c=>(r.classes.length>1?cls(c)+': ':'')+esc(label(c))).join('<br>');
- const references=r=>r.classes.map(c=>(r.classes.length>1?cls(c)+': ':'')+(c.draft?esc(c.draft.shortRef||c.draft.id):c.previousDocument?esc(c.previousDocument):'—')).join('<br>');
- const summary='<p class="summary">عدد الحصص المسجلة: '+sorted.length+' • المستندات المعتمدة: '+rows.filter(x=>x.draft?.approved&&!x.calendarConflict&&!x.documentConflict).length+' • هذه قائمة متابعة؛ المرجع يشير إلى المستند الفردي الأصلي الموقّع دون تغييره.</p>';
+ const references=r=>r.classes.map(c=>(r.classes.length>1?cls(c)+': ':'')+esc(rawRef(c))).join('<br>');
+ const summary='<p class="summary">عدد الحصص المسجلة: '+sorted.length+' • المستندات المعتمدة: '+rows.filter(x=>x.draft?.approved&&!x.calendarConflict&&!x.documentConflict).length+' • هذه قائمة متابعة؛ المرجع يشير إلى المستند الفردي الأصلي الموقّع دون تغييره. الرمز (…) اختصار فريد للمرجع داخل هذا الكشف؛ الأصل متاح من رابط الموقع.</p>';
  const pageHeader='<div class="ministry"><div>المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء</div><div class="logo"><img src="'+logo+'" alt="شعار وزارة التعليم"></div><div class="meta">النموذج الوزاري للانتظار<br>متابعة توزيع الحصص</div></div>';
  const head='<h1>'+title(daily)+'</h1><p class="period">'+(daily?date(day):date(from)+' إلى '+date(to))+'</p>'+summary;
  let body='';
@@ -37,14 +53,14 @@ function waitingHtml({day,from,to,rows,names={},daily=true}){
    return '<div class="card"><div class="card-head">المعلم الغائب: '+name(id)+'</div><table><colgroup><col style="width:8%"><col style="width:10%"><col style="width:18%"><col style="width:21%"><col style="width:18%"><col style="width:25%"></colgroup><thead><tr><th>الحصة</th><th>الفصل</th><th>المادة</th><th>المعلم المنتظر</th><th>حالة التوقيع</th><th>مرجع المستند</th></tr></thead><tbody>'+lines.join('')+'</tbody></table></div>';});
   // Max four compact, intact teacher tables per sheet, two columns.
   // For dense teacher schedules, use one teacher per full-width sheet.
-  const dense=[...grouped.values()].some(x=>x.length>7||x.some(r=>String(r.subject).length>40||String(names[r.cover]||r.cover).length>50||r.classes.some(c=>String(c.draft?.shortRef||c.draft?.id||c.previousDocument||'').length>45)||r.classes.length>2));
+  const dense=[...grouped.values()].some(x=>x.length>7||x.some(r=>String(r.subject).length>40||String(rawName(r.cover)).length>60||r.classes.some(c=>String(rawRef(c)).length>45)||r.classes.length>2));
   const chunk=dense?1:4;for(let offset=0;offset<cards.length;offset+=chunk){const group=cards.slice(offset,offset+chunk);body+='<section class="sheet'+(offset?' next':'')+'">'+head;if(dense)body+=group[0];else{body+='<table class="layout"><tbody>';for(let i=0;i<group.length;i+=2)body+='<tr><td>'+group[i]+'</td><td>'+(group[i+1]||'')+'</td></tr>';body+='</tbody></table>';}body+='</section>';}
   if(!cards.length)body=head+'<p>لا توجد حصص انتظار مسجلة لهذا اليوم.</p>';
  }else{
   const lines=sorted.map(r=>tr([date(r.date),esc(r.period),name(r.original),classLabels(r),esc(r.subject),name(r.cover),statuses(r),references(r)]));
   body=head+'<table class="general"><colgroup><col style="width:15%"><col style="width:6%"><col style="width:14%"><col style="width:9%"><col style="width:12%"><col style="width:15%"><col style="width:13%"><col style="width:16%"></colgroup><thead><tr><th>التاريخ / اليوم</th><th>الحصة</th><th>المعلم الغائب</th><th>الفصل</th><th>المادة</th><th>المعلم المنتظر</th><th>حالة التوقيع</th><th>مرجع المستند</th></tr></thead><tbody>'+(lines.join('')||'<tr><td colspan="8">لا توجد حصص انتظار في الفترة.</td></tr>')+'</tbody></table>';
  }
- return '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><style>@page{size:A4 landscape;margin:31mm 10mm 12mm;@bottom-center{content:"سجل الانتظار — صفحة " counter(page);font:9pt "Noto Naskh Arabic";color:#42665b}}html{direction:rtl;color:#173d34;font:11pt/1.25 "Noto Naskh Arabic","DejaVu Sans",sans-serif}body{margin:0}.ministry{position:fixed;top:-25mm;right:0;left:0;width:100%;display:table;border-bottom:1pt solid #8ab5a7;padding-bottom:2mm}.ministry>div{display:table-cell;width:33.333%;vertical-align:middle;font-size:10pt;line-height:1.4}.ministry .logo{text-align:center}.ministry img{width:33mm;height:auto}.ministry .meta{text-align:left}h1{font-size:22pt;text-align:center;margin:1mm 0;color:#185c4d}.period{text-align:center;margin:0 0 1mm}.summary{margin:1mm 0 3mm;text-align:center;font-size:9.5pt}table{border-collapse:collapse;table-layout:fixed;width:100%}thead{display:table-header-group}th,td{border:.55pt solid #a7c7bb;padding:1.5mm 1mm;text-align:center;vertical-align:middle;overflow-wrap:anywhere}th{background:#e5f2ee;font-weight:bold}tbody tr:nth-child(even){background:#f1f6f4}tr{break-inside:avoid}.card{border:.7pt solid #87ac9f;break-inside:avoid;margin:0 0 2mm}.card-head{padding:1mm 2mm;font-size:11pt;font-weight:bold;color:#1b6352;background:#dbece5}.card table{font-size:9pt;line-height:1.1}.card table th,.card table td{padding:.95mm .5mm}.layout,.layout>tbody>tr>td{border:0;padding:0 1mm;vertical-align:top;background:white}.layout>tbody>tr>td{width:50%}.layout>tbody>tr{break-inside:avoid}.general{font-size:9.5pt;line-height:1.15}.general th,.general td{padding:.85mm .7mm}.next{break-before:page;page-break-before:always}</style><body>'+pageHeader+body+'</body></html>';
+ return '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><style>@page{size:A4 landscape;margin:31mm 10mm 12mm;@bottom-center{content:"سجل الانتظار — صفحة " counter(page);font:9pt "Noto Naskh Arabic";color:#42665b}}html{direction:rtl;color:#173d34;font:11pt/1.25 "Noto Naskh Arabic","DejaVu Sans",sans-serif}body{margin:0}.ministry{position:fixed;top:-25mm;right:0;left:0;width:100%;display:table;border-bottom:1pt solid #8ab5a7;padding-bottom:2mm}.ministry>div{display:table-cell;width:33.333%;vertical-align:middle;font-size:10pt;line-height:1.4}.ministry .logo{text-align:center}.ministry img{width:33mm;height:auto}.ministry .meta{text-align:left}h1{font-size:22pt;text-align:center;margin:1mm 0;color:#185c4d}.period{text-align:center;margin:0 0 1mm}.summary{margin:1mm 0 3mm;text-align:center;font-size:9.5pt}table{border-collapse:collapse;table-layout:fixed;width:100%}thead{display:table-header-group}th,td{border:.55pt solid #a7c7bb;padding:1.5mm 1mm;text-align:center;vertical-align:middle;overflow-wrap:anywhere}th{background:#e5f2ee;font-weight:bold}tbody tr:nth-child(even){background:#f1f6f4}tr{break-inside:avoid}.card{border:.7pt solid #87ac9f;break-inside:avoid;margin:0 0 2mm}.card-head{padding:1mm 2mm;font-size:11pt;font-weight:bold;color:#1b6352;background:#dbece5}.class-label{display:inline-block;white-space:nowrap}.card table{font-size:9pt;line-height:1.1}.card table th,.card table td{padding:.95mm .5mm}.layout,.layout>tbody>tr>td{border:0;padding:0 1mm;vertical-align:top;background:white}.layout>tbody>tr>td{width:50%}.layout>tbody>tr{break-inside:avoid}.general{font-size:9.5pt;line-height:1.15}.general th,.general td{padding:.85mm .7mm}.next{break-before:page;page-break-before:always}</style><body>'+pageHeader+body+'</body></html>';
 }
 const renderWaiting=data=>{const html=waitingHtml(data);if(Buffer.byteLength(html)>950000)throw Object.assign(Error('الفترة كبيرة للتصدير؛ اختر فترة أصغر دون حذف الحصص.'),{status:413});return renderHtml(html);};
-module.exports={renderWaiting,waitingHtml,groupAssignments};
+module.exports={renderWaiting,waitingHtml,groupAssignments,compactReferences};

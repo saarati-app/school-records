@@ -21,10 +21,9 @@ test('manager removes exact unbound duplicate, protects binding, edits central s
  const [a,b]=await Promise.all(contexts.map(c=>c.newPage()));
  const entry=origin+'/api/signing/v5-original/index.html';await Promise.all([a.goto(entry),b.goto(entry)]);
  for(const page of [a,b])await page.waitForFunction(()=>typeof db!=='undefined'&&db.staff.length===2);
- await a.locator('button[aria-label="الإعدادات"]').click();await a.locator('#app [data-go="staff"]').click();
+ await a.locator('button[data-hani-destination="settings"]').click();await a.locator('#app [data-go="staff"]').click();
  let alertText='';a.on('dialog',async d=>{if(d.type()==='alert'){alertText=d.message();await d.dismiss()}else await d.accept()});
- await a.locator('[data-raw-delete-staff2026="keep"]').click();await a.waitForFunction(()=>!document.querySelector('dialog[open]'));
- await new Promise(r=>setTimeout(r,400));assert.match(alertText,/حساب مركزي/);assert.equal((await stage.read(owner)).payload.staff.length,2);
+ await a.locator('[data-raw-delete-staff2026="keep"]').click();for(let i=0;i<50&&!alertText;i++)await new Promise(r=>setTimeout(r,100));assert.match(alertText,/حساب مركزي/);assert.equal((await stage.read(owner)).payload.staff.length,2);
  await a.locator('[data-raw-delete-staff2026="duplicate"]').click();
  await b.waitForFunction(()=>typeof db!=='undefined'&&db.staff.length===1,undefined,{timeout:25000});
  assert.deepEqual((await stage.read(owner)).payload.staff.map(x=>x.id),['keep']);

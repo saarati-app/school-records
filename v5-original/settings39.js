@@ -87,9 +87,10 @@ draw=function(){oldDraw();decorate();app.querySelectorAll("[data-bridge27=toggle
  if(!hosted)return;
  let deleting=false;
  const same=(a,b)=>String(a)===String(b);
+ const empty=v=>v==null||v===''||typeof v==='object'&&Object.values(v).every(empty);
  const refs=(node,id)=>{if(node===null||typeof node!=='object')return ['string','number'].includes(typeof node)&&String(node)===id;
   if(Array.isArray(node))return node.some(v=>refs(v,id));
-  return Object.entries(node).some(([k,v])=>!['staff','rawRemovalAudit2026','lastSync','lastAttempt'].includes(k)&&(k===id||refs(v,id)));
+  return Object.entries(node).some(([k,v])=>!['staff','rawRemovalAudit2026','lastSync','lastAttempt'].includes(k)&&((k===id&&!empty(v))||refs(v,id)));
  };
  const request=async(path)=>{const r=await fetch('/api/signing/'+path,{credentials:'same-origin',cache:'no-store',redirect:'error'});if(!r.ok)throw Error('تعذر التحقق من الخادم');return r.json()};
  async function removeTeacher(id){

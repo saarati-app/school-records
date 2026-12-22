@@ -35,8 +35,13 @@ test('synthetic WebKit paper fallback: distinct attendance signatures, scoped re
   const rosterData=await roster.json();
   assert.ok(rosterData.teachers.some(x=>x.id===teacher&&x.name.includes('تجريبي')));
   assert.equal(rosterData.teachers.some(x=>x.id===foreign),false);
-  await managerPage.locator('a[href^="/hani-sequential-ui.html"]').click();
+  await managerPage.goto(url+'/hani-sequential-ui.html?portal=1&paper=1');
   await managerPage.locator('#paper-attendance-create').waitFor();
+  assert.equal(await managerPage.locator('#paper-all').isVisible(),true);
+  assert.equal(await managerPage.locator('#create-area').isVisible(),false);
+  assert.equal(await managerPage.locator('#family-area').isVisible(),false);
+  assert.equal(await managerPage.locator('#inbox').isVisible(),false);
+  assert.equal(await managerPage.locator('#paper-fields').isEnabled(),true);
   await managerPage.locator('#paper-teacher').selectOption(teacher);
   await managerPage.locator('#paper-date').fill(date);
   const [create]=await Promise.all([managerPage.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname===endpoint),managerPage.locator('#paper-create').click()]);

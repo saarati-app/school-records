@@ -9,7 +9,7 @@
   "deployment_run": 50957137419,
   "external_acceptance_run": 50957516272,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "No active shared release lease; development includes account retirement and student portal session guard; staging unchanged until exact routine publication. Staff core issue #14 open.",
+  "active_scope": "ChatGPT scoped existing-host release in progress for account retirement and parent portal guard only. Do not move development or dispatcher until outcome recorded; no overlapping core writes. Staff PR #13, meeting PR #18 and Hodoor PR #19 remain isolated.",
   "next": "Exact release full 50963477532 and rehearsal 50963477505 still running, publish existing server only if verified. Check focused Hodoor #19 exact 50963946604; meeting #18 actual test passed; keep those independent while release is running. Staff #14 core remains open with no new verified change.",
   "pending": [
     "physical device acceptance",
@@ -2481,15 +2481,27 @@
         "pr": 17,
         "head": "a6bb6965f12e6f799bfc828d04ade29e1b5915c5",
         "integrated_sha": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
-        "status": "MERGED_PATH_FILTER_ONLY_EXACT_CI_PENDING",
-        "scope": "Only eight UI asset path patterns added to existing rootless staging-check workflow; no change to commands, deployment eligibility or server/permissions.",
+        "status": "EXACT_CI_PASS_RELEASE_DISPATCH_COORDINATED",
+        "scope": "Current development replaces only account administrator UI, parent UI/session check, tests and path filters; no core/schema changes.",
         "next": "Verify full and rehearsal exact runs for new development SHA, then ordinary release if passing and current coordination unchanged.",
         "exact_runs": [
           {
-            "id": 50963477505,
-            "name": "Mrfqy rootless staging rehearsal",
-            "status": "in_progress",
-            "conclusion": null
+            "id": 50963477538,
+            "name": "Hani device push and global transaction sequence",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 50963477599,
+            "name": "Hani native V5 hosted synthetic preview",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 50963477559,
+            "name": "Hani unified owner workspace and private recovery candidate",
+            "status": "completed",
+            "conclusion": "success"
           },
           {
             "id": 50963477573,
@@ -2516,30 +2528,33 @@
             "conclusion": "success"
           },
           {
+            "id": 50963477505,
+            "name": "Mrfqy rootless staging rehearsal",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
             "id": 50963477532,
             "name": "Hani isolated signature checks",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 50963477538,
-            "name": "Hani device push and global transaction sequence",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 50963477599,
-            "name": "Hani native V5 hosted synthetic preview",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 50963477559,
-            "name": "Hani unified owner workspace and private recovery candidate",
             "status": "completed",
             "conclusion": "success"
           }
-        ]
+        ],
+        "rehearsal": {
+          "run": 50963477505,
+          "job": 157331353558,
+          "markers": [
+            "HANI_STAGE_BACKUP_RESTORE_VERIFIED",
+            "HANI_STAGE_UPDATE_OK",
+            "HANI_STAGE_UPDATE_REHEARSAL_OK"
+          ]
+        },
+        "full": 50963477532,
+        "release_intent": {
+          "sha": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
+          "state": "COORDINATED_PENDING_DISPATCH",
+          "existing_host_only": true
+        }
       },
       "meeting_committee_return_20261222": {
         "pr": 18,

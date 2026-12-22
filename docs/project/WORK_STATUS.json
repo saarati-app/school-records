@@ -1,13 +1,13 @@
 {
-  "last_verified": "2026-12-22T20:04:58Z",
+  "last_verified": "2026-12-22T20:35:31Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "Exact 4ca9cf7 STAGE_READY on Mrfqy; approved modern staff records preserved, teacher settings live draft and colors tested PG/HTTP/WebKit; owner real school import and device acceptance pending.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "140faf897be4740a4911e42dd4b1f3aacb3657ab",
+  "verified_code_base": "af0fd19b452004da0ca4059c273ab24f966228ce",
   "staging_deployed_sha": "af0fd19b452004da0ca4059c273ab24f966228ce",
   "infra_ref": "ec284315570059abb922365e45fefa8e7e384195",
   "deployment_run": 51162947088,
-  "external_acceptance_run": 51156835322,
+  "external_acceptance_run": 51163328998,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "1120e82 live on Mرفقي and independently HTTPS verified at 20:32 Riyadh. User told to begin testing, no further unrequested development.",
   "next": "User-led acceptance of current release (same original V5 URL, refresh without clearing data). Follow specific new issues; existing offline scope limited and physical acceptance not yet evidenced.",
@@ -57,15 +57,15 @@
   },
   "previous_staging_deployed_sha": "140faf897be4740a4911e42dd4b1f3aacb3657ab",
   "verified_release": {
-    "sha": "140faf897be4740a4911e42dd4b1f3aacb3657ab",
-    "scope": "Inline one-click trusted device preparation, 0/33/67/100 stage indicator, green success, bounded storage/network/cache wait and reuse, red status in V5 and offline shell, actual queue counters, exact personal manager-request teacher-sign and structured accountability response+attachment idempotent replay; ordinary portal reopening auto replays on same account. Existing period/teacher-followup/parent-response preserved. Not universal offline; final approval/source-dependent issuance still online.",
-    "full": 51155001899,
-    "rehearsal": 51155001884,
-    "offline": 51155001848,
-    "signing_replay": 51155001894,
-    "deployment": 51156467160,
-    "external": 51156835322,
-    "verified_at_utc": "2026-12-22T20:04:58Z",
+    "sha": "af0fd19b452004da0ca4059c273ab24f966228ce",
+    "scope": "Safari verified root registration with versioned v6 script and tagged static cache independent of current tab controller, no clearing local data; Other Files card contains teacher portfolio and school announcements; automatic teacher roster additions independent of unrelated conflicts preserve unresolved local/central ancestry. User physical roster and Safari acceptance pending; no universal offline support claim.",
+    "full": 51161056965,
+    "rehearsal": 51161057455,
+    "raw": 51161057051,
+    "offline": 51161057090,
+    "deployment": 51162947088,
+    "external": 51163328998,
+    "verified_at_utc": "2026-12-22T20:35:31Z",
     "physical_device_acceptance": false
   },
   "private_workbook_version": 14,
@@ -261,14 +261,15 @@
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   },
   "previous_verified_release": {
-    "sha": "b030163acc42743fbeef356c6a8f71d7351d9003",
-    "scope": "One-click trusted device offline without new phrase, device AES-GCM encrypted local queue and non-extractable key, logout/account switch suspension, legacy vault migration without discarding drafts, reconnect confirmed idempotent period ops, return to same V5 source. Supported existing offline attendance/teacher followup/parent response only. User confirmed Windows↔iPad sync.",
-    "full": 51151542211,
-    "rehearsal": 51151542220,
-    "offline": 51151542426,
-    "deployment": 51152557574,
-    "external": 51152898054,
-    "verified_at_utc": "2026-12-22T19:46:11Z",
+    "sha": "140faf897be4740a4911e42dd4b1f3aacb3657ab",
+    "scope": "Inline one-click trusted device preparation, 0/33/67/100 stage indicator, green success, bounded storage/network/cache wait and reuse, red status in V5 and offline shell, actual queue counters, exact personal manager-request teacher-sign and structured accountability response+attachment idempotent replay; ordinary portal reopening auto replays on same account. Existing period/teacher-followup/parent-response preserved. Not universal offline; final approval/source-dependent issuance still online.",
+    "full": 51155001899,
+    "rehearsal": 51155001884,
+    "offline": 51155001848,
+    "signing_replay": 51155001894,
+    "deployment": 51156467160,
+    "external": 51156835322,
+    "verified_at_utc": "2026-12-22T20:04:58Z",
     "physical_device_acceptance": false
   },
   "chatgpt_v5_continuity": {
@@ -4262,14 +4263,14 @@
     "remaining": "User device check of inline speed/green and red/pending count; no universal whole-system offline claim. Raw screenshot also indicated local-central conflicting edits; user advised save local device copy and not clear data. Do not auto merge school data."
   },
   "v5_safari_other_files_roster_sync_20261222": {
-    "status": "ACTUAL_DEPLOYED_EXTERNAL_PENDING",
+    "status": "PUBLISHED_AND_EXTERNALLY_VERIFIED",
     "base": "140faf897be4740a4911e42dd4b1f3aacb3657ab",
     "integration_branch": "task/v5-safari-offline-other-files-sync-20261222",
     "candidate": "135e413c01946e5354474963855ec99020f53d31",
     "sync_branch": "dot-v5-roster-sync-20261222",
     "user_report": "Physical iPad Safari reached 67% and timed out verifying shell files. User asked portfolio and school notices/exam schedules in Other Files folder, and four Windows teachers not reaching iPad despite sync; wants fully automatic. Previous screenshot did show raw sync conflict warning; current iPad shows two and central revision 15, ingestion not proven.",
     "scope": "Unique versioned root service worker registration active+all tagged public shell assets, not current page controller; removes only legacy project workers, bounded repair only public shell bytes; no private data cache. Raw home adds other files card and hides links between red tasks. Roster synchronization agent handles independent safe additions and conflict preservation.",
-    "updated_at_utc": "2026-12-22T20:35:05.049Z",
+    "updated_at_utc": "2026-12-22T20:36:01.454Z",
     "safari_group_ci": {
       "source_sha": "b8a393ddf5ba541341b265df4918c942b3bdc442",
       "offline": 51159077017,
@@ -4309,6 +4310,19 @@
       "HANI_STAGE_UPDATE_OK",
       "HANI_STAGE_READY af0fd19b452004da0ca4059c273ab24f966228ce"
     ],
-    "external_commit": "f85bcf65b3c6b8d99640503fbd972297c39c2e84"
+    "external_commit": "f85bcf65b3c6b8d99640503fbd972297c39c2e84",
+    "external_run": 51163328998,
+    "external_job": 158014020591,
+    "verified_at_utc": "2026-12-22T20:35:31Z",
+    "external_markers": [
+      "HANI_PUBLIC_CERT_PRESENT",
+      "HANI_CERT_AUTO_RENEW_ENABLED",
+      "HANI_PREMIUM_PORTAL_EXTERNAL_OK",
+      "HANI_EXTERNAL_PORTAL_AND_PORT_CHECK_OK",
+      "HANI_STAGE_READY af0fd19b452004da0ca4059c273ab24f966228ce"
+    ],
+    "safe_to_deploy": true,
+    "user_result_sent": "2026-12-22T20:35:53Z",
+    "remaining": "User update Windows with four teachers, keep active, then update iPad. Confirm actual four and green 100% Safari; genuine conflicting IDs/fields remain preserved and need user-led review, no automatic overwrite. No further unrelated work."
   }
 }

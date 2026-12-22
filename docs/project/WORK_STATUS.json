@@ -10,7 +10,7 @@
   "external_acceptance_run": 51098809797,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "3c990b1 still live verified via HTTPS. Visual exact 38e326b full/rootless/focused all green; actual host preflight 404 twice, anonymous external metadata confirmed valid; final safe retry requested.",
-  "next": "Check latest actual deploy 51105059706 attempt 3. If repeat preflight 404 do not bypass gate; keep live base, investigate managed host route/access with supported tools, report blocker. Portfolio reconstructed on isolated branch, next combined candidate pending.",
+  "next": "Visual-only host preflight failed repeatedly despite public metadata; latest coherent 45e2ee6 includes visual and all requested additions. Once isolated tests and rootless pass, review current head then use exact shared full/rootless on new candidate and safe host preflight. No bypass of restricted dispatcher.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3914,6 +3914,10 @@
           {
             "job": 157811825628,
             "result": "same 404 before release verification"
+          },
+          {
+            "job": 157819483929,
+            "result": "third 404 before preflight confirmation; stop repeating same candidate"
           }
         ],
         "public_current": {
@@ -3961,9 +3965,18 @@
     },
     "combined_migration": "Prepare on visual fd41433 isolated; 35 original tables preserved, 2 additive tables (37); distinct role grants; no production change until visual release and combined rehearsal.",
     "combined_candidate": {
-      "patch": "dot-ux-prepared/school-features-combined-fd41433.patch",
-      "sha256": "7c97a338857feacfde822fda5551197f27442568ffecb0b1f790ee6b0f7c6c4a",
-      "status": "Local development environment reset 19:07 and locally-only patch unavailable; agent reconstructing portfolio and combined migration from prior design and surviving GitHub notice/letter exact branches. Old PG evidence retained historically but not attributed to rebuilt code. No production data affected."
+      "sha": "45e2ee6defd9f39f2eea7c69311f418b5760dd87",
+      "branch": "task/dot-school-features-letter-isolated-20261222",
+      "base": "38e326b4289aed7b13fe84ad0e5b6c43ae3a9b18",
+      "patch_sha256": "bb2cfb0068c16948b90acd12bcaae2279e96d0c73318bd4a39e11c29640fdc7b",
+      "files": 27,
+      "scope": "Reconstructed exact portfolio, timed notices, letter numbering and corrected PDF fixture plus guarded 35→37 migration. Local all 27 file hashes match GitHub.",
+      "local": "4/4 exact actual PG16.16 combined HTTP and schema clone/migration test; preserve 35 old rows and schema digests, two new tables, minimal distinct grants; canonical role scope, original evidence bytes, teacher username change, notices date boundaries, letter 1/2 concurrency and idempotent issuance.",
+      "focused_run": 51107797075,
+      "focused_result": "SUCCESS",
+      "rootless_run": 51107796848,
+      "rootless_result": "in progress",
+      "status": "ISOLATED, NOT DEPLOYED"
     }
   },
   "v5_correspondence_numbering_20261222": {

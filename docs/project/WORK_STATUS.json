@@ -1,16 +1,16 @@
 {
-  "last_verified": "2026-12-22T15:00:53Z",
+  "last_verified": "2026-12-22T15:41:07Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "Exact 4ca9cf7 STAGE_READY on Mrfqy; approved modern staff records preserved, teacher settings live draft and colors tested PG/HTTP/WebKit; owner real school import and device acceptance pending.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "77f1060449b12a0f034ed29efb4d1bd703880c64",
-  "staging_deployed_sha": "77f1060449b12a0f034ed29efb4d1bd703880c64",
-  "infra_ref": "a25701b1c82af782c8bdced59cc1fa6dd56b67d8",
-  "deployment_run": 51089018957,
-  "external_acceptance_run": 51089549389,
+  "verified_code_base": "3c990b125a0f6cd0f89fd5326124cb5972fc3595",
+  "staging_deployed_sha": "3c990b125a0f6cd0f89fd5326124cb5972fc3595",
+  "infra_ref": "a2097474442eea4d462dd243ddc54668e4907311",
+  "deployment_run": 51098382237,
+  "external_acceptance_run": 51098809797,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "77f1060 live until host confirms 3c990b1. Full and safe stage plus focused checks passed. Actual deploy queued 51098382237. Independent new tasks in isolated preparation only.",
-  "next": "Verify actual deployment run 51098382237 then public HTTPS, notify user; do not overlap publications.",
+  "active_scope": "3c990b1 live, public HTTPS verified. User informed 18:41; independent accountability, template preview, reminders under preparation.",
+  "next": "User tests latest release. Prepare follow-up tasks in isolated workspaces, integrate only after review against latest head; no overlapping deployment.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,18 +55,18 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "80b94f15ba7fc24433fcb6cc70491c4ea79d59dd",
+  "previous_staging_deployed_sha": "77f1060449b12a0f034ed29efb4d1bd703880c64",
   "verified_release": {
-    "sha": "77f1060449b12a0f034ed29efb4d1bd703880c64",
-    "scope": "Raw V5 central owner synchronization, expanded default class timetable without legend, fixed navigation, school-scoped central supervisor, limited encrypted offline replay and safer maintenance; original V5 preserved; actual user acceptance pending.",
-    "full": 51087746653,
-    "rehearsal": 51087746803,
-    "account_recovery": 51087746774,
-    "raw_sync": 51084225454,
-    "focused": 51084616211,
-    "deployment": 51089018957,
-    "external": 51089549389,
-    "verified_at_utc": "2026-12-22T15:00:53Z",
+    "sha": "3c990b125a0f6cd0f89fd5326124cb5972fc3595",
+    "scope": "Original V5 nav compact bar, one-step Back, no login flash, concurrent script downloads preserving execution order, in-place scope-limited secure offline preparation; physical acceptance pending.",
+    "full": 51095898442,
+    "rehearsal": 51095898369,
+    "offline": 51094864438,
+    "focused": 51098090033,
+    "account_recovery": 51095898410,
+    "deployment": 51098382237,
+    "external": 51098809797,
+    "verified_at_utc": "2026-12-22T15:41:07Z",
     "physical_device_acceptance": false
   },
   "private_workbook_version": 14,
@@ -262,18 +262,17 @@
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   },
   "previous_verified_release": {
-    "sha": "80b94f15ba7fc24433fcb6cc70491c4ea79d59dd",
-    "scope": "meeting and accountability full PDF preview before signing, current archived PDF; timetable changes preserved. No physical device acceptance.",
-    "full": 51077477014,
-    "rehearsal": 51077477020,
-    "focused": 51077477156,
-    "deployment": 51078788390,
-    "external": 51079635396,
-    "rehearsal_attempt": 2,
-    "account_recovery": 51077477073,
-    "verified_at_utc": "2026-12-22T14:16:20Z",
-    "physical_device_acceptance": false,
-    "permissions": 51077476977
+    "sha": "77f1060449b12a0f034ed29efb4d1bd703880c64",
+    "scope": "Raw V5 central owner synchronization, expanded default class timetable without legend, fixed navigation, school-scoped central supervisor, limited encrypted offline replay and safer maintenance; original V5 preserved; actual user acceptance pending.",
+    "full": 51087746653,
+    "rehearsal": 51087746803,
+    "account_recovery": 51087746774,
+    "raw_sync": 51084225454,
+    "focused": 51084616211,
+    "deployment": 51089018957,
+    "external": 51089549389,
+    "verified_at_utc": "2026-12-22T15:00:53Z",
+    "physical_device_acceptance": false
   },
   "chatgpt_v5_continuity": {
     "owner": "ChatGPT",
@@ -3763,7 +3762,7 @@
       "raw_sync": 51094577060,
       "account": 51095898410
     },
-    "status": "ALL GATES PASSED, ACTUAL DEPLOYMENT TRIGGERED",
+    "status": "DEPLOYED AND EXTERNAL HTTPS VERIFIED; physical acceptance pending",
     "original_candidate": "45bcf8c4fa4065bc48b4af72232e80f98773c54d",
     "first_offline_run": {
       "run": 51094577301,
@@ -3813,7 +3812,12 @@
     "actual_deployment": {
       "infra_ref": "a2097474442eea4d462dd243ddc54668e4907311",
       "run": 51098382237,
-      "status": "triggered, queued"
+      "status": "SUCCESS",
+      "job": 157786587411,
+      "external_run": 51098809797,
+      "external_job": 157788123296,
+      "external_infra_ref": "e3d2c6818552f503c531c1597a16f350dca70d7d",
+      "verified_at": "2026-12-22T15:41:07Z"
     }
   },
   "v5_user_visual_schedule_followup_20261222": {

@@ -29,7 +29,7 @@ test('actual raw V5 Windows and iPad same account merge saved teacher registrati
   await b.evaluate(()=>HaniRawCentralSync.sync());assert.equal(await b.evaluate(()=>draft.id),'unsaved-local-draft');assert.equal(await b.evaluate(()=>db.staff.some(x=>x.id==='teacher-d')),false);
   await b.evaluate(async()=>{draft=null;await HaniRawCentralSync.sync()});await b.waitForFunction(()=>db.staff.some(x=>x.id==='teacher-d'));
   remote=await stage.read(owner);assert.deepEqual(remote.payload.staff.map(x=>x.id).sort(),['teacher-a','teacher-b','teacher-c','teacher-d']);assert.equal(remote.payload.v5TimetableReference.fixture,'central reference');
-  const denied=await fetch(entry,{headers:{Authorization:'Bearer '+await auth.issue('raw-sync-foreign')}});assert.equal(denied.status,403);
+  const foreign=await auth.issue('raw-sync-foreign');const denied=await fetch(entry,{headers:{Cookie:'hani_session='+foreign}});assert.equal(denied.status,403);assert.equal((await fetch(entry,{headers:{Authorization:'Bearer '+foreign}})).status,401);
   console.log('HANI_RAW_V5_WINDOWS_IPAD_CENTRAL_STAFF_PRESERVED_PASS');
  }finally{if(win)await win.close();if(ipad)await ipad.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
 });

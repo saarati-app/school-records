@@ -44,8 +44,13 @@ test('central manager cancels draft, retires pending inbox, keeps native record 
  const letterCancelled=await store.change(m,letter.id,letter.version,'cancel',{reason:'ألغي التكليف قبل الاعتماد'});
  assert.deepEqual(letterCancelled.source,letter.source);assert.deepEqual(letterCancelled.slots,letter.slots);
  assert.equal((await stage.read(m)).payload.letters[0].cancelled2026.record,letterRef);assert.equal((await stage.read(m)).payload.letters[0].transactionNumber,letter.transactionNumber);
- await stage.write({id:'cancel-second'},{revision:snapshot.revision,expectedAccount:'cancel-second',payload:{...snapshot.payload,meetings:[]}});
- snapshot=await stage.read(m);assert.equal(snapshot.payload.meetings[0].transactionNumber,number);
+ // The letter cancellation advanced the central raw snapshot in its
+ // transaction. A stale browser revision must fail; refresh and retry.
+ await assert.rejects(()=>stage.write({id:'cancel-second'},{revision:snapshot.revision,expectedAccount:'cancel-second',payload:{...snapshot.payload,meetings:[]}}),e=>e.status===409);
+ snapshot=await stage.read(m);
+ await stage.write({id:'cancel-second'},{revision:snapshot.revision,expectedAccount:'cancel-second',payload:{...snapshot.payload,meetings:[],letters:[]}});
+
+ snapshot=await stage.read(m);assert.equal(snapshot.payload.meetings[0].transactionNumber,number);assert.equal(snapshot.payload.letters[0].transactionNumber,letter.transactionNumber);assert.equal(snapshot.payload.letters[0].cancelled2026.record,letterRef);
  let approved=await store.create(m,'approved-history','مستند معتمد تجريبي',[{id:'manager',account:m.id,role:'manager'}]);
  approved=await store.change(m,approved.id,approved.version,'sign',{slot:'manager',ink,method:'in-person'});approved=await store.change(m,approved.id,approved.version,'approve',{});
  const pdf=await store.pdf(m,approved.id);assert.equal((await call(m,'/records/'+approved.id+'/cancel',{version:approved.version,reason:'لا يحذف'})).status,409);

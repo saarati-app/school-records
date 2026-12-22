@@ -1,0 +1,75 @@
+name: Dot optional supervisor review signatures
+on:
+  push:
+    branches: [hani-v5-6-development, dot-v5-supervisor-review-signature-20261223, dot-v5-supervisor-integrated-20261223]
+    paths: ['server-development/supervisor-reviews.*','server-development/sequential-http.cjs','server-development/start.cjs','hani-sequential-ui.*','tests/hani-supervisor-review-signature.pg.browser.cjs','.github/workflows/dot-supervisor-review-signature.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_supervisor_review
+        options: --health-cmd "pg_isready -U hani_test -d hani_supervisor_review" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_SUPERVISOR_REVIEW_TEST_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_supervisor_review
+      HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_SUPERVISOR_REVIEW_ARTIFACTS: /tmp/hani-supervisor-review-evidence
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: apt-get update -qq && apt-get install -y --no-install-recommends weasyprint fonts-noto-core
+      - run: bash -n deploy/mrfqy-staging-update.sh && node --test tests/hani-supervisor-review-deploy.test.cjs tests/hani-deploy-hardening.test.cjs tests/hani-deploy-maintenance.test.cjs
+      - run: node --test tests/hani-supervisor-review-signature.pg.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-supervisor-review-pdf
+          path: /tmp/hani-supervisor-review-evidence
+          if-no-files-found: ignore
+  preserved-central-workflows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - db: hani_cancellation
+            test: tests/hani-central-cancellation.pg.browser.cjs
+          - db: hani_table_letter
+            test: tests/hani-letter-table.pg.browser.cjs
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: ${{ matrix.db }}
+        options: --health-cmd "pg_isready -U hani_test" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_CANCELLATION_TEST_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/${{ matrix.db }}
+      HANI_TABLE_LETTER_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/${{ matrix.db }}
+      HANI_PDF_PYTHON: /usr/bin/python3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: apt-get update -qq && apt-get install -y --no-install-recommends weasyprint fonts-noto-core
+      - run: node --test ${{ matrix.test }}

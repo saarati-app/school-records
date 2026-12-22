@@ -17,10 +17,22 @@ function localParts(now){const p=Object.fromEntries(new Intl.DateTimeFormat('en-
 function dailyTasks(payload,closures,now=new Date()){
  const {day,minute}=localParts(now);if(minute<405)return [];
  const p=payload?.adminPlanner2026||{},checked=p.checked||{},tasks=[];
- for(const [k,a] of [['students','students'],['staff','staff']])if(!cal.closedOn(closures,day,a)&&!checked[day+':'+k])tasks.push('task:'+day+':'+k);
- if(p.weekly===new Date(day+'T12:00:00Z').getUTCDay()&&!cal.closedOn(closures,day,'staff')&&!checked[day+':editorial'])tasks.push('task:'+day+':editorial');
+ const raw=payload?.recordPilot494;
+ if(raw&&Array.isArray(raw.schedules)){
+  const rules=require('../v5-original/records494.js'),keyFor={attendance:'students',staff:'staff',writing:'editorial'};
+  const meetings=(payload.meetings||[]).filter(m=>m.date===day&&!m.signatures4951&&!m.sent4954);
+  for(const r of rules.schedules(payload)){
+   if(!rules.due(r,day,raw,(d,a)=>cal.closedOn(closures,d,a))||rules.complete(payload,day,r)||meetings.some(m=>m.title===r.name))continue;
+   tasks.push('task:'+day+':'+(keyFor[r.id]||'record:'+sha(r.id)));
+  }
+  for(const m of meetings)if(!cal.closedOn(closures,day,'staff'))tasks.push('task:'+day+':meeting:'+sha(String(m.id)));
+ }else{
+  for(const [k,a] of [['students','students'],['staff','staff']])if(!cal.closedOn(closures,day,a)&&!checked[day+':'+k])tasks.push('task:'+day+':'+k);
+  if(p.weekly===new Date(day+'T12:00:00Z').getUTCDay()&&!cal.closedOn(closures,day,'staff')&&!checked[day+':editorial'])tasks.push('task:'+day+':editorial');
+ }
  for(const m of (p.meetings||[]))if(m.date===day&&!cal.closedOn(closures,day,'staff')&&!(payload.meetings||[]).some(x=>x.id===m.id))tasks.push('task:'+day+':meeting:'+sha(String(m.id)));
- return tasks;
+ for(const m of (payload?.meetings||[]))if(m.next===day&&!cal.closedOn(closures,day,'staff')&&!(payload.meetings||[]).some(n=>n.id!==m.id&&n.title===m.title&&n.date===m.next))tasks.push('task:'+day+':meeting:'+sha(String(m.id)));
+ return [...new Set(tasks)];
 }
 function inboxKeys(items){return items.map(x=>'inbox:'+sha(JSON.stringify([x.kind,x.id,x.student,x.date,x.period,x.slot,x.version,x.status])));}
 function pending(keys,sent){return [...new Set(keys)].filter(k=>!sent[k])}
@@ -35,7 +47,7 @@ function open(pool,{inbox,transport=require('web-push'),clock=()=>new Date()}={}
  let running=false;
  async function tick(){if(running)return;running=true;try{
  const devices=(await pool.query("SELECT d.endpoint_hash,d.account,d.school,d.subscription,d.sent,a.role FROM hani_push_devices d JOIN hani_sign_accounts a ON a.id=d.account AND a.school=d.school AND a.active=true WHERE d.next_at<=now() AND a.role IN ('manager','teacher','parent') ORDER BY d.next_at LIMIT 40")).rows;
- for(const d of devices){const c=await pool.connect();try{await c.query('BEGIN');const live=(await c.query('SELECT * FROM hani_push_devices WHERE endpoint_hash=$1 AND account=$2 AND next_at<=now() FOR UPDATE SKIP LOCKED',[d.endpoint_hash,d.account])).rows[0];if(!live){await c.query('ROLLBACK');continue}const a=await actor(c,{id:d.account});if(a.school!==d.school)throw Error('Scope changed');const items=(await inbox.list({id:a.id})).items;let tasks=[];if(a.role==='manager'){const day=localParts(clock()).day;const snapshot=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1',[a.school])).rows[0]?.payload;tasks=dailyTasks(snapshot,await cal.closures(c,a.school,day,day),clock())}
+ for(const d of devices){const c=await pool.connect();try{await c.query('BEGIN');const live=(await c.query('SELECT * FROM hani_push_devices WHERE endpoint_hash=$1 AND account=$2 AND next_at<=now() FOR UPDATE SKIP LOCKED',[d.endpoint_hash,d.account])).rows[0];if(!live){await c.query('ROLLBACK');continue}const a=await actor(c,{id:d.account});if(a.school!==d.school)throw Error('Scope changed');const items=(await inbox.list({id:a.id})).items;let tasks=[];if(a.role==='manager'){const day=localParts(clock()).day;const snapshot=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1',[a.school])).rows[0]?.payload;const from=new Date(Date.parse(day+'T12:00:00Z')-31*86400000).toISOString().slice(0,10);tasks=dailyTasks(snapshot,await cal.closures(c,a.school,from,day),clock())}
  const today=clock().getTime(),sent=Object.fromEntries(Object.entries(live.sent||{}).filter(([,t])=>Number.isFinite(t)&&t>today-30*86400000));const alerts=pending(inboxKeys(items),sent),due=pending(tasks,sent);
  try{if(alerts.length){await send(live.subscription,'inbox');for(const k of alerts)sent[k]=today}if(due.length){await send(live.subscription,'tasks');for(const k of due)sent[k]=today}}catch(e){if([404,410].includes(e.statusCode)){await c.query('DELETE FROM hani_push_devices WHERE endpoint_hash=$1',[d.endpoint_hash]);await c.query('COMMIT');continue}await c.query("UPDATE hani_push_devices SET sent=$2::jsonb,next_at=now()+interval '5 minutes' WHERE endpoint_hash=$1",[d.endpoint_hash,JSON.stringify(sent)]);await c.query('COMMIT');continue}
  await c.query("UPDATE hani_push_devices SET sent=$2::jsonb,next_at=now()+interval '30 seconds' WHERE endpoint_hash=$1",[d.endpoint_hash,JSON.stringify(sent)]);await c.query('COMMIT')

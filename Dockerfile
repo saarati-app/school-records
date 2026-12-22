@@ -12,6 +12,7 @@ COPY --chown=node:node hani-*.html hani-*.js owner-project.html owner-project.js
 COPY --chown=node:node index.html pako49.js durable492.js foundation.js records-bridge27.js signatures37.js settings39.js workflow44.js ui49.js storage50.js records494.js builder496.js registry497.js catalog4990.js pdf4984.js sync4986.js layout4987.js operations4991.js daily4992.js review4993.js repair4995.js resume4996.js fix4997.js ready4998.js calendar5000.js boot492.js moe-logo4955.png school-icon5000.png manifest.webmanifest hani-push-manifest.webmanifest ./
 COPY --chown=node:node templates-v6/ ./templates-v6/
 COPY --chown=node:node templates4985/ ./templates4985/
+COPY --chown=node:node template-previews/ ./template-previews/
 COPY --chown=node:node v5-original/ ./v5-original/
 USER node
 ENV NODE_ENV=production

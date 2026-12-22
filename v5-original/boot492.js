@@ -35,5 +35,9 @@ try{
  }
 
  cover.remove();
+ // Optional blank-template previews; never delay the storage gate or raw startup.
+ if(/^\/api\/signing\/v5(?:-original)?\/index\.html$/.test(location.pathname)){
+  try{const preview=document.createElement('script');preview.src='template-preview.js';document.head.append(preview)}catch{}
+ }
 }catch(e){cover.remove();window.schoolStorage492?.fail(e);if(!window.schoolStorage492){alert('تعذر بدء التخزين. لا تمسح بيانات Safari.')}}finally{window.removeEventListener('error',watch)}
 })();

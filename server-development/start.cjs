@@ -24,6 +24,16 @@ function legacyAssets(root=path.join(__dirname,'..')){
    result['/'+name]={type:'application/pdf',body};
   }
  }
+ // Fixed, blank catalog/renderer preview JPEGs. Never read archive output or arbitrary request paths.
+ const previewNames=[3,4,...Array.from({length:25},(_,i)=>12+i)].map(n=>'identity-'+String(n).padStart(2,'0')+'.jpg').concat(['accountability.jpg','waiting.jpg']);
+ for(const name of previewNames){
+  const relative='template-previews/'+name,file=path.join(root,relative);
+  const real=fs.realpathSync(file);
+  if(real!==path.join(fs.realpathSync(root),relative))throw Error('Unexpected template preview path: '+name);
+  const body=fs.readFileSync(real);
+  if(body.length>1024*1024||body[0]!==0xff||body[1]!==0xd8||body[2]!==0xff)throw Error('Invalid template preview: '+name);
+  result['/'+relative]={type:'image/jpeg',body};
+ }
  result['/legacy-session-preview.js']={type:'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(root,'server-development/legacy-session-preview.js'))};
  for(const name of ['legacy-review.html','legacy-review.js'])result['/'+name]={type:name.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(root,'server-development',name))};
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');

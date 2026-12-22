@@ -19,6 +19,17 @@ function originalV5Assets(root=path.join(__dirname,'..','v5-original')){
   for(const rel of fs.readdirSync(path.join(root,'templates4985'))){
     if(/^(?:identity|template)-\d{2}\.pdf$/.test(rel))include('templates4985/'+rel);
   }
+  // Narrow, owner-protected allowlist of unsigned static template previews in
+  // the sibling repository directory. No archive bytes or request-derived paths.
+  const previewRoot=path.join(path.dirname(root),'template-previews');
+  const previewNames=[3,4,...Array.from({length:25},(_,i)=>12+i)].map(n=>'identity-'+String(n).padStart(2,'0')+'.jpg').concat(['accountability.jpg','waiting.jpg']);
+  for(const name of previewNames){
+    const file=path.join(previewRoot,name),real=fs.realpathSync(file);
+    if(real!==path.join(fs.realpathSync(previewRoot),name))throw Error('Unexpected original preview asset');
+    const body=fs.readFileSync(real);
+    if(body.length>1024*1024||body[0]!==0xff||body[1]!==0xd8||body[2]!==0xff)throw Error('Invalid original preview asset');
+    out[prefix+'template-previews/'+name]={type:'image/jpeg',body};
+  }
   out[prefix+'portal-config.js']={type:types['.js'],body:Buffer.from('window.SCHOOL_CLOUD={};\n')};
   return out;
 }

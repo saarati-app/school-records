@@ -28,4 +28,5 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: node --test tests/hani-record-reminders.test.cjs tests/hani-staff-day-grouping.test.cjs tests/hani-template-previews.test.cjs tests/hani-raw-template-previews.test.cjs
       - run: node --test tests/hani-raw-central-sync-model.test.cjs tests/hani-raw-central-sync.pg.browser.cjs

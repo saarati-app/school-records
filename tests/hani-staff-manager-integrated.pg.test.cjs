@@ -11,7 +11,7 @@ const project=path.resolve(__dirname,'..');
 
 test('manager daily page publishes two signed absence requests to actual teacher inbox and cumulative ledger', {timeout:90000}, async()=>{
  const db=new URL(process.env.HANI_TEST_DB);
- assert.ok(['localhost','127.0.0.1'].includes(db.hostname)&&db.pathname==='/hani_test'&&db.username==='hani_test');
+ assert.ok((['localhost','127.0.0.1'].includes(db.hostname)||(process.env.GITHUB_ACTIONS==='true'&&db.hostname==='postgres'))&&db.pathname==='/hani_test'&&db.username==='hani_test');
  const pool=new Pool({connectionString:db.href}),school='ui-staff-'+randomUUID();
  const m=school+'-m', t1=school+'-t1',t2=school+'-t2',cover=school+'-cover',foreign=school+'-foreign',s1=school+'-s1',s2=school+'-s2';
  let browser,server;
@@ -99,10 +99,25 @@ test('manager daily page publishes two signed absence requests to actual teacher
   await manager.waitForFunction(()=>document.querySelector('#dayLedgerTitle')?.hidden===false);
   assert.equal(await manager.locator('#rows a').count(),2);
   assert.equal(await manager.locator('#rows a').evaluateAll((links,ids)=>links.every(a=>ids.some(id=>a.href.includes(encodeURIComponent(id)))),[r1,r2]),true);
-  assert.equal(await manager.locator('#rows article').last().locator('p').count(),2,'same canonical waiting slots displayed once');
+  assert.equal(await manager.locator('#rows [data-teacher]').count(),2,'each absent teacher is grouped once');
+  for(const id of [t1,t2])assert.equal(await manager.locator('#rows [data-teacher=+id+] .day-teacher-waiting > p').count(),1,'each waiting slot is grouped under its own absent teacher');
+  assert.equal(await manager.locator('#rows .day-teacher-waiting > p').count(),2,'same canonical waiting slots displayed once');
   assert.equal(await manager.locator('#teacherLabel').isVisible(),false);
   assert.equal(await manager.locator('#toLabel').isVisible(),false);
   assert.ok((await manager.locator('#dayLedgerTitle').textContent()).includes('هـ'));
+  const before=(await pool.query('SELECT count(*)::int AS n FROM hani_sign_records WHERE school=$1',[school])).rows[0].n;
+  await manager.locator('#from').fill('2027-02-08');
+  await manager.locator('#from').dispatchEvent('change');
+  assert.ok((await manager.locator('#teacherLedgerLink').getAttribute('href')).includes('date=2027-02-08'));
+  await manager.locator('#load').click();
+  await manager.waitForFunction(()=>document.querySelector('#rows').textContent.includes('لا توجد وقائع غياب'));
+  assert.equal(await manager.locator('#rows [data-teacher]').count(),0);
+  await manager.locator('#from').fill(fixtureDay);
+  await manager.locator('#load').click();
+  await manager.waitForFunction(()=>document.querySelectorAll('#rows [data-teacher]').length===2);
+  assert.ok((await manager.locator('#teacherLedgerLink').getAttribute('href')).includes('date='+fixtureDay));
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM hani_sign_records WHERE school=$1',[school])).rows[0].n,before,'changing dates/viewing never creates a new canonical file');
+
   console.log('V5_STAFF_DAY_CANONICAL_RECORDS_WAITING_NO_DUPLICATE_PASS');
  }finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));await pool.end();}
 });

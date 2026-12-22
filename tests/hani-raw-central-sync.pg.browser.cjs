@@ -29,6 +29,26 @@ test('actual raw V5 Windows and iPad same account merge saved teacher registrati
   await b.evaluate(()=>HaniRawCentralSync.sync());assert.equal(await b.evaluate(()=>draft.id),'unsaved-local-draft');assert.equal(await b.evaluate(()=>db.staff.some(x=>x.id==='teacher-d')),false);
   await b.evaluate(async()=>{draft=null;await HaniRawCentralSync.sync()});await b.waitForFunction(()=>db.staff.some(x=>x.id==='teacher-d'));
   remote=await stage.read(owner);assert.deepEqual(remote.payload.staff.map(x=>x.id).sort(),['teacher-a','teacher-b','teacher-c','teacher-d']);assert.equal(remote.payload.v5TimetableReference.fixture,'central reference');
+  // Native raw record card must load the actual protected template image on the iPad.
+  await b.evaluate(()=>go('cat0'));const preview=b.locator('[data-template-preview="identity-03"]').first();
+  await preview.waitFor();await preview.scrollIntoViewIfNeeded();await b.waitForFunction(()=>Array.from(document.querySelectorAll('[data-template-preview="identity-03"]')).some(i=>i.complete&&i.naturalWidth>=848));
+  await b.evaluate(()=>go('home'));
+  console.log('HANI_RAW_V5_PROTECTED_TEMPLATE_PREVIEW_IPAD_PASS');
+  // Real raw V5 reminder controls persist the same custom dated record across two browsers.
+  const label='نشاط اصطناعي للتذكير';
+  await a.getByRole('button',{name:/أعمال اليوم/}).click();
+  await a.locator('#scheduleToday').click();await a.locator('#snew').click();
+  await a.locator('#sn').fill(label);await a.locator('#sf').selectOption('custom');
+  const today=await a.evaluate(()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date()));
+  await a.locator('[data-sdate]').first().fill(today);await a.locator('#sh').selectOption('exact');
+  await a.locator('#ss').click();await a.locator('dialog').getByText(label,{exact:true}).waitFor();
+  await a.evaluate(async()=>{document.querySelector('dialog[open]')?.close();await HaniRawCentralSync.sync()});
+  await a.waitForFunction(()=>document.getElementById('hani-central-sync-state')?.textContent.includes('متزامن مع مرفقي'));
+  await b.evaluate(()=>HaniRawCentralSync.sync());await b.waitForFunction(name=>db.recordPilot494?.schedules?.some(r=>r.name===name),label);
+  await b.getByRole('button',{name:/أعمال اليوم/}).click();
+  assert.equal(await b.locator('dialog[open]').getByText(label,{exact:true}).count(),1);
+  await b.evaluate(()=>document.querySelector('dialog[open]')?.close());
+  console.log('HANI_RAW_V5_DATED_RECORD_REMINDER_WINDOWS_IPAD_PASS');
   const foreign=await auth.issue('raw-sync-foreign');const denied=await fetch(entry,{headers:{Cookie:'hani_session='+foreign}});assert.equal(denied.status,403);assert.equal((await fetch(entry,{headers:{Authorization:'Bearer '+foreign}})).status,401);
   console.log('HANI_RAW_V5_WINDOWS_IPAD_CENTRAL_STAFF_PRESERVED_PASS');
  }finally{if(win)await win.close();if(ipad)await ipad.close();if(server)await new Promise(r=>server.close(r));await pool.end()}

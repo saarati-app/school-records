@@ -439,18 +439,48 @@
  function centralLaunch(id,anchor){const t=centralTiles.find(x=>x[0]===id);if(!t)return;if(id==='editorial')void showEditorial(anchor,todayISO());else if(id==='calendar')void showPlanner(anchor);else void openCentralWorkspace(t[1],t[4],anchor)}
  if(isHosted)window.HaniCentralTiles={options:()=>centralTiles.map(t=>({id:'c:'+t[0],label:t[1]})),launch:centralLaunch};
  function nativeTile(t,existing){const [id,label,sub,icon,url]=t,b=existing||pnode('button');b.type='button';b.className='tile';b.removeAttribute('data-go');b.removeAttribute('data-act');b.dataset.centralTile=id;const ico=pnode('span',icon);ico.className='ico';b.replaceChildren(ico,pnode('b',label),pnode('small',sub));b.onclick=e=>{e.stopPropagation();centralLaunch(id,b)};return b}
- function mountRecordThumbnails(root){
- const list=window.schoolCatalog4990;if(!Array.isArray(list))return;
- const mapping={waiting:1,inquiries:7,ledger:4};
- const centralMap={students:3,staff:4,editorial:5};
- for(const b of root.querySelectorAll('#meetingCatalog4991 button,.tile[data-go],.tile[data-central-tile],.tile')){
-  if(b.querySelector('[data-pdf-thumb]'))continue;
-  const title=b.querySelector('b')?.textContent?.trim()||b.textContent.trim();
-  const id=centralMap[b.dataset.centralTile]||mapping[b.dataset.go];
-  const item=id?list.find(x=>x.id===id):(b.closest('#meetingCatalog4991')||route==='packs4998')?list.find(x=>x.id>=12&&x.id<=27&&(x.name===title||title.startsWith(x.name+' — '))):null;
-  if(!item||!['cat0','cat1','meetings','period0','period1','period2','period3','packs4998'].includes(route))continue;
-  const img=pnode('img');img.dataset.pdfThumb='1';img.alt='مصغر نموذج '+item.name;img.src=item.thumbNew||item.thumbOriginal;img.loading='lazy';img.style.cssText='display:block;width:min(100%,165px);height:auto;aspect-ratio:210/297;object-fit:contain;margin:0 auto 10px;border:1px solid #dce5e1;border-radius:5px;background:white';b.prepend(img);
+ // Blank template first pages only. Do not fetch protected archive PDFs here.
+ function templatePreviewSpec(b,title,currentRoute,catalog){
+  const direct={waiting:'waiting',inquiries:'accountability',ledger:'identity-04'};
+  const central={students:'identity-03',staff:'identity-04',paper:null,editorial:null};
+  const byTitle=catalog.find(x=>x.id>=12&&x.id<=27&&(x.name===title||title.startsWith(x.name+' — ')));
+  let asset,key,reference=false;
+  if(Object.hasOwn(central,b.dataset.centralTile)){asset=central[b.dataset.centralTile];key=b.dataset.centralTile}
+  else if(Object.hasOwn(direct,b.dataset.go)){asset=direct[b.dataset.go];key=b.dataset.go}
+  else if((b.closest('#meetingCatalog4991')||currentRoute==='packs4998')&&byTitle){asset='identity-'+String(byTitle.id).padStart(2,'0');key='meeting-'+byTitle.id}
+  else if(currentRoute==='packs4998'||currentRoute==='duties'||currentRoute==='committees'){
+   const name=title.replace(/ — (?:محفوظ|جزئي|جاهز للتعبئة)$/,'');
+   // A combined meeting/assignment pack is not identical to an assignment-only template.
+   if(currentRoute==='packs4998'&&draft?.k!=='meet')return {asset:null,key:'combined-pack'};
+   const item=catalog.find(x=>x.id>=28&&x.id<=36&&(x.name===name||x.name.replace(/^تكليف - /,'')===name));
+   if(item){asset='identity-'+String(item.id).padStart(2,'0');key='assignment-'+item.id;reference=true}
+   else if(currentRoute==='packs4998')return {asset:null,key:'record-template'};
+  }
+  return key?{asset,key,reference}:null;
  }
+ function mountRecordThumbnails(root){
+  const list=window.schoolCatalog4990;if(!Array.isArray(list))return;
+  if(!document.getElementById('hani-template-preview-style')){
+   const style=pnode('style');style.id='hani-template-preview-style';style.textContent=
+    '.hani-preview-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))!important;align-items:stretch}.tile.hani-preview-tile{min-width:0;padding:12px!important;justify-content:flex-start;align-items:stretch;text-align:start!important;gap:8px}.hani-preview-tile .ico{display:none}.hani-template-preview{display:block;width:100%;max-width:460px;height:auto;object-fit:contain;margin:0 auto;background:#fff;border:1px solid #d6e4de;border-radius:6px}.hani-template-caption{display:block!important;color:#385b50!important;text-align:center;font-size:12px!important;line-height:1.35}.hani-template-unavailable{display:block;background:#edf4f1;border:1px dashed #aac5b8;border-radius:8px;padding:20px;color:#385b50;text-align:center;font-size:13px}';
+   document.head.append(style)
+  }
+  for(const b of root.querySelectorAll('#meetingCatalog4991 button,.tile[data-go],.tile[data-central-tile],.tile')){
+   if(b.querySelector('[data-pdf-thumb]')||b.querySelector('[data-template-preview-placeholder]'))continue;
+   const title=b.querySelector('b')?.textContent?.trim()||b.textContent.trim();
+   const spec=templatePreviewSpec(b,title,route,list);if(!spec)continue;
+   b.classList.add('hani-preview-tile');if(b.parentElement?.matches('.grid,.ops91grid'))b.parentElement.classList.add('hani-preview-grid');
+   const placeholder=msg=>{const p=pnode('span',msg);p.className='hani-template-unavailable';p.dataset.templatePreviewPlaceholder='1';return p};
+   if(!spec.asset){b.prepend(placeholder('معاينة القالب غير متاحة لهذا السجل. افتح السجل للاطلاع على المستند.'));continue}
+   const img=pnode('img');img.dataset.pdfThumb='1';img.dataset.templatePreview=spec.key;
+   img.alt='معاينة النموذج: '+title;img.loading='lazy';img.decoding='async';img.className='hani-template-preview';
+   // Preserve layout before lazy image loads. Waiting is landscape; the rest portrait.
+   const wide=['waiting','identity-03','identity-04'].includes(spec.asset);img.width=wide?1200:848;img.height=wide?848:1200;
+   img.src=new URL('template-previews/'+spec.asset+'.jpg',location.href).href;
+   const caption=pnode('span',spec.reference?'معاينة القالب المرجعي المعتمد · ليست المستند الفعلي':'معاينة النموذج · الصفحة الأولى (ليست مستندًا معتمدًا)');caption.className='hani-template-caption';
+   img.addEventListener('error',()=>{img.replaceWith(placeholder('تعذر تحميل معاينة النموذج. افتح السجل للاطلاع عليه.'));caption.remove()},{once:true});
+   b.prepend(img,caption);
+  }
  }
  function mountDailyLinks(){
  if(!isHosted||typeof route!=='string')return;const root=document.getElementById('app');if(!root)return;

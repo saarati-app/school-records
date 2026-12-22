@@ -1,0 +1,269 @@
+{
+  "sourceCommit": "3c990b125a0f6cd0f89fd5326124cb5972fc3595",
+  "sourceIdentityTreeSha256": "b542fe9586261002fe05ee6a17671c7bfe6ecd44d566d60b3c77760b3d861689",
+  "rasterization": "pdftoppm -f 1 -l 1 -singlefile -scale-to 1200 -jpeg -jpegopt quality=90",
+  "rendererFixture": "2026-12-20 generic label placeholders, no personal names, signatures, attachments, school data or private identifiers. Accountability uses formHtml(...,{preview:true}); waiting uses waitingHtml with one example row, no signatures. Generated via existing renderHtml using weasyprint 62.3/pydyf 0.10; not actual signed archives.",
+  "entries": [
+    {
+      "file": "accountability.jpg",
+      "source": "server-development/accountability-pdf.cjs",
+      "sourceSha256": "c64db4dde453635d46d6a58309e41d4241cf8c5d1f4e2768fc63314b16267de9",
+      "sha256": "ed97df04a47a4c59e7cadd5d8d63e5625079753126c1f5fd3576a90bf5474cee",
+      "width": 849,
+      "height": 1200,
+      "meaning": "first page of actual renderer with generic unsigned placeholders only"
+    },
+    {
+      "file": "identity-03.jpg",
+      "source": "templates4985/identity-03.pdf",
+      "sourceSha256": "de815a80c07993b977815c9f0329a675783ff732324489c9d955726d3e84ab0b",
+      "sha256": "300162dfd493b162c1a8a1c47fee3cad11d72d2f41a2f55e9e5285445d604954",
+      "width": 1200,
+      "height": 848,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-04.jpg",
+      "source": "templates4985/identity-04.pdf",
+      "sourceSha256": "b3cac81f829331b64d626c4024bd6d0a49560d3b30208d6787edc7c43a0e6219",
+      "sha256": "6730c2754f7165af889acaeef83cf32d1d051ff27c5389d513de67acf725cfe4",
+      "width": 1200,
+      "height": 848,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-12.jpg",
+      "source": "templates4985/identity-12.pdf",
+      "sourceSha256": "12047a230a6b45a64f929d66ecfe28e9685e862c9659fadaf205b08a3c764299",
+      "sha256": "e19b685e52be2e6bca19f6bbc7b37001532ee9eeccfbced9b12f17f91f598887",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-13.jpg",
+      "source": "templates4985/identity-13.pdf",
+      "sourceSha256": "9e442321028efeab47435db684d1052398151883137218669a89fcc7fae817eb",
+      "sha256": "2d8b8f56ae5e9cee1af1bd9960ef08ce7ecbc1945077775724f84b67dcb4ffb9",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-14.jpg",
+      "source": "templates4985/identity-14.pdf",
+      "sourceSha256": "38a948342a66f34a653bdece9a4268dbc834674a3da5075c15fc9bf57e985b35",
+      "sha256": "3b8b94663236f087f8fc618ae1052bf0cea22bccd9a328ba5592b7cc99a1b86d",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-15.jpg",
+      "source": "templates4985/identity-15.pdf",
+      "sourceSha256": "b93c0cec6e588b1a2f5bc06d587483ab045be823e9adc6c1fdf5568668a27248",
+      "sha256": "4cb3680151033cee1bb7988bfaa1669d8e4b0cc2999892768608e8b04930f0dd",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-16.jpg",
+      "source": "templates4985/identity-16.pdf",
+      "sourceSha256": "e45653d0a28a1e957954f75fc267dad1210e69a6c8fc0e6bd73003f0e82205d0",
+      "sha256": "08951ed4e307cab2cffa688004604cd4b15f797026ad27b229f752f792ebb656",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-17.jpg",
+      "source": "templates4985/identity-17.pdf",
+      "sourceSha256": "88fb7581533c62f17244106697ef23920e96d03da8c03c7c4e7a197ed29d519f",
+      "sha256": "e2a324d0fd33658151613a3e30d1bd7adb0b2528361c5e8f9e0a15ba799f9e59",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-18.jpg",
+      "source": "templates4985/identity-18.pdf",
+      "sourceSha256": "87fd8f40af7a93b5d30fbbca1568650d38733c242fc60bf194bf9a9bec9d27c4",
+      "sha256": "2297de1440adc78f44afbdcd939ed3b5e8c732162393d5f1406920f9722ee647",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-19.jpg",
+      "source": "templates4985/identity-19.pdf",
+      "sourceSha256": "121e6969dbba285bdee5acd8b3935a9908214488bbb503aa4ea3ee3b5db3bf45",
+      "sha256": "e16dae6c5fd51108194dcb951d52d387ad1bb7284dfc9d7ab248a0ed446f86cb",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-20.jpg",
+      "source": "templates4985/identity-20.pdf",
+      "sourceSha256": "6e21a8983f32b32e5006691e57e56dd0d1f99fae0871081720d061ad812f8903",
+      "sha256": "47f838235a0c7616dcaa1e04dcf03edb946616ea1f04baec94c1b618cf67e168",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-21.jpg",
+      "source": "templates4985/identity-21.pdf",
+      "sourceSha256": "6d33366e59197191410fdd8257f3bede1af4cd98fbe011dc4602c3edf00599de",
+      "sha256": "62bb1496caaff98a1e68336f2ee7dc3df4a48226535e4910b8ff995585561716",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-22.jpg",
+      "source": "templates4985/identity-22.pdf",
+      "sourceSha256": "a2d50da93ca4d8acdddd5f5ce299204dd65bcf5639e546c54ee1d9715ca88ee1",
+      "sha256": "7a8d58ee299296a817b8a8ff2d731babed9eaf4e2f511001792048fed9422215",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-23.jpg",
+      "source": "templates4985/identity-23.pdf",
+      "sourceSha256": "8196dba134821a4b5c40dc17f8270386432d871ce50b47b44546371a6b343ca7",
+      "sha256": "fcd4b62696ab0191f2402ace80b7ab0f0b460855a6e727f19446666034e51437",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-24.jpg",
+      "source": "templates4985/identity-24.pdf",
+      "sourceSha256": "834fd26b2dd5d8f6fd2d88a834936d54992b69f2f46b47bcae3d1961543a2e08",
+      "sha256": "16ef55b5774da8d40dcca7376bf74fbef22db40023d3d4c5cc231551938f17d9",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-25.jpg",
+      "source": "templates4985/identity-25.pdf",
+      "sourceSha256": "465afc794f59c40e8d603f0f9e7d53fd4a9549ef4cec0360de79be76498f4129",
+      "sha256": "24c10f42c71edc0a9210e6fc0c683457f8ce320c9a36a9bfc05af6a58015aa86",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-26.jpg",
+      "source": "templates4985/identity-26.pdf",
+      "sourceSha256": "c588a99f2b39ef948a9e13a833fbb5ce8dc44fc4a16f970905f2171d04b06f22",
+      "sha256": "8b9e35c8a6d3b64d27c96b9ba118bc20aa5b659fbd7cd20c79745437b05f0476",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-27.jpg",
+      "source": "templates4985/identity-27.pdf",
+      "sourceSha256": "0f98c9d3bf13074a979291f430b93080c3aaba53d1a71f34b882bc25ffaa69c7",
+      "sha256": "1067a4f3647a7be9eec356a1e0312c273ba62f6867dd5979f3921c1578a09e48",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-28.jpg",
+      "source": "templates4985/identity-28.pdf",
+      "sourceSha256": "52ea1297473011a4fe8666cc2eb5ab064442fa3feffc968fc853b2f8a79c5c9b",
+      "sha256": "002e3f29cbf8c41ef9fcb1cb66899bb97a1c8ce51c693249ff1a4c068ed37500",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-29.jpg",
+      "source": "templates4985/identity-29.pdf",
+      "sourceSha256": "af4fff57e6f2bff4b4585262bc41e7ee278416a8c7d9482c70bc5e9fe72bd51c",
+      "sha256": "c1dfeed259b4436a2967d40c9ee2d5c0d924f814931953103324bbe47de9565f",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-30.jpg",
+      "source": "templates4985/identity-30.pdf",
+      "sourceSha256": "b53466b90c22a33555d4d6511e01176b33a5d7ceb44dc9bfc3c8232b7cecc7cc",
+      "sha256": "640be59606ed3f480d23c9d1dfdd69c9f3834246cb6680c35084fdc44fe16a40",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-31.jpg",
+      "source": "templates4985/identity-31.pdf",
+      "sourceSha256": "f9da56f9cded4c2147fdebcfd207c008ce80f92bed80906185ae942377ee93cb",
+      "sha256": "0813c0ef864968c70a92b81bb843027138c86a153eaaf89b8004ee7a9f7638e3",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-32.jpg",
+      "source": "templates4985/identity-32.pdf",
+      "sourceSha256": "f5b71cbe43efce2f1b00762974e32b19391aac4dc8731dd663cfe9919ab9c5aa",
+      "sha256": "3734a5f7e160638b5a4fe234cb805e11439e7f4126b853b4edeb787e82a7ef97",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-33.jpg",
+      "source": "templates4985/identity-33.pdf",
+      "sourceSha256": "7c4977eb16758fe3bfeeb30c9a29f9f97a4c898d51e619d80cf4b39ccc2b54f5",
+      "sha256": "320597a2359068cb56b6ae598185233a1adcbc37579c4af9abc3521723dfcc9c",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-34.jpg",
+      "source": "templates4985/identity-34.pdf",
+      "sourceSha256": "f000dd51f9c6a1dd2346d19b877b91096dc3f8c6362b203dca9d781adf135af2",
+      "sha256": "aff3c64282cf12c641b76c168810ee01ec7c82876b3a198c3889723738ba328b",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-35.jpg",
+      "source": "templates4985/identity-35.pdf",
+      "sourceSha256": "80689d01cbf7584f3718d864466f059bf434cc4a59fa664d679a4f0ae62b45a8",
+      "sha256": "bc3b949e74d0db1dba5b495de0b8a15c53e6920eeeddcdea5bee5c1a569cf8c1",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "identity-36.jpg",
+      "source": "templates4985/identity-36.pdf",
+      "sourceSha256": "95b3294a412b173945fd1008bf9bda33a125e09314cc0dbd4a6ca01a6cf4132d",
+      "sha256": "3a0a21382f347bb57519d66fd3ead542c4776de3df4405c326f960f94cfa75c7",
+      "width": 848,
+      "height": 1200,
+      "meaning": "exact first page of approved blank identity PDF"
+    },
+    {
+      "file": "waiting.jpg",
+      "source": "server-development/v5-staff-waiting-report.cjs",
+      "sourceSha256": "9be64538056dbe5627d1694f88724228b77531b8a2157dbe36d6cb8ca8c63b0d",
+      "sha256": "c4f6eb7711ef0f353daf0cdae50f8f273c1df94f98e7651eb3f78309b3946e23",
+      "width": 1200,
+      "height": 849,
+      "meaning": "first page of actual renderer with generic unsigned placeholders only"
+    }
+  ]
+}

@@ -52,12 +52,12 @@ function open(pool,{paperAttendance=false,appreciation=false,paperBoundRoster=fa
  createPaperAttendance(session,input){return tx(async c=>{
   const a=await actor(c,session);paperManager(a);
   const selected=(await paperRoster(c,a)).find(x=>x.id===input?.teacher);if(!selected)fail(400,'اختر معلمًا مرتبطًا بحساب نشط');
-  const detail=paper.seed({teacher:selected.id,date:input.date,displayName:selected.name});
+  const detail=paper.seed({teacher:selected.id,date:input.date,displayName:selected.name,recipient:input.recipient,notes:input.notes});
   await calendar.lock(c,a.school);
   const teacher=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND active=true AND role='teacher' FOR SHARE",[detail.teacher,a.school]);if(!teacher.rowCount)fail(404,'المعلم غير متاح');
   const id=paperPrefix+sha(JSON.stringify([a.school,detail.teacher,detail.date]));
   const prior=await c.query('SELECT state FROM hani_sign_records WHERE id=$1 AND school=$2',[id,a.school]);
-  if(prior.rowCount){const r=prior.rows[0].state;if(r.paperAttendance?.teacher!==detail.teacher||r.paperAttendance?.date!==detail.date||r.approval&&!policy.verify(r))fail(409,'مرجع سجل غير مطابق');return r;}
+  if(prior.rowCount){const r=prior.rows[0].state;if(r.paperAttendance?.teacher!==detail.teacher||r.paperAttendance?.date!==detail.date||r.approval&&!policy.verify(r))fail(409,'مرجع سجل غير مطابق');if((detail.recipient&&detail.recipient!==r.paperAttendance.recipient)||(detail.notes&&detail.notes!==r.paperAttendance.notes))fail(409,'يوجد سجل سابق للمعلم في هذا اليوم ببيانات مختلفة؛ لم يتم تغييره');return r;}
   calendar.assertStaffRange(await calendar.closures(c,a.school,detail.date,detail.date),detail.date,detail.date);
   const r=policy.createPaperAttendance(a,id,detail);
   if(numbering)r.transactionNumber=await require('./document-numbers.cjs').assign(c,a,r.id);await c.query('INSERT INTO hani_sign_records(id,school,version,state) VALUES($1,$2,$3,$4::jsonb)',[r.id,r.school,r.version,JSON.stringify(r)]);

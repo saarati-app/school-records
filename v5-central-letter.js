@@ -38,14 +38,14 @@
    const actor=await getJson('me');if(actor.role!=='manager'||!actor.id||d.centralLetterOwner&&d.centralLetterOwner!==actor.id)throw Error('يلزم حساب مدير المدرسة نفسه.');
    const recordId=await centralRef(actor.id,d.id);
    const read=async()=>{try{return await getJson('records/'+recordId)}catch(e){if(e.status===404)return null;throw e}};
-   let record=await read();
+   let record=await read(),expectedTeacher=null;
    if(!record){
     const directory=await getJson('legacy-stage/bindings');
     const source=String(d.teacher??'');
     const staff=(directory.staff||[]).filter(x=>String(x.id)===source);
     const binding=(directory.bindings||[]).filter(x=>String(x.source)===source&&x.active===true&&(directory.accounts||[]).some(a=>a.id===x.target));
     if(staff.length!==1||binding.length!==1)throw Error('اربط المعلم المختار بحسابه الفعلي النشط أولاً من إدارة الحسابات.');
-    const teacher=binding[0].target;
+    const teacher=binding[0].target;expectedTeacher=teacher;
     const unsigned=doc('letters',{...d,signature:null,signatures4951:{}});
     if(!unsigned.pages?.[0]?.letterIdentity?.assignment)throw Error('تعذرت معاينة نموذج التكليف المعتمد.');
     for(const p of unsigned.pages){delete p.signature;delete p.teacherMarks12;if(p.letterIdentity)p.letterIdentity.centralSource=true;}
@@ -59,7 +59,7 @@
     const body='تكليف معلم بالقيام بأعمال مدير المدرسة\n'+unsigned.pages[0].lines.join('\n');
     try{record=await getJson('records',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:recordId,body,slots:[{id:'manager',account:actor.id,role:'manager'},{id:'teacher',account:teacher,role:'teacher'}],source:{pdf:data,positions}})})}catch(e){record=await read();if(!record)throw e;}
    }
-   if(record.id!==recordId||String(record.transactionNumber)!==String(d.transactionNumber)||record.slots?.length!==2||record.slots[0]?.id!=='manager'||record.slots[0]?.account!==actor.id||record.slots[1]?.id!=='teacher'||record.slots[1]?.role!=='teacher'||!record.source)throw Error('لم يطابق المستند المركزي التكليف؛ لم يُرسل شيء.');
+   if(record.id!==recordId||String(record.transactionNumber)!==String(d.transactionNumber)||record.slots?.length!==2||record.slots[0]?.id!=='manager'||record.slots[0]?.account!==actor.id||record.slots[1]?.id!=='teacher'||record.slots[1]?.role!=='teacher'||(expectedTeacher&&record.slots[1]?.account!==expectedTeacher)||!record.source||!record.body?.startsWith('تكليف معلم بالقيام بأعمال مدير المدرسة\n'))throw Error('لم يطابق المستند المركزي التكليف؛ لم يُرسل شيء.');
    const finalActor=await getJson('me');if(finalActor.id!==actor.id)throw Error('تغيرت الجلسة؛ افتح التكليف مجدداً.');
    window.HaniViewGuard?.remember();location.assign('/hani-sequential-ui.html?portal=1&v5=1&record='+encodeURIComponent(recordId));
   }finally{assignmentBusy=false;}

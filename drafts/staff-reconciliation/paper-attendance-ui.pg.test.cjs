@@ -8,7 +8,7 @@ const {openHttp}=require('./staff-evidence-http.cjs');
 
 test('synthetic WebKit paper fallback: distinct attendance signatures, scoped review, and exact archived A4',async()=>{
  const pool=new Pool({connectionString:process.env.HANI_DRAFT_DB});let browser,server;
- const school='paper-ui-synthetic',manager='paper-ui-manager',teacher='paper-ui-bound-teacher',other='acceptance-teacher-2',foreign='paper-ui-foreign',date='2026-12-16',arrival='06:46',departure='11:33';
+ const school='paper-ui-synthetic',manager='paper-ui-manager',teacher='paper-ui-bound-teacher',other='acceptance-teacher-2',foreign='paper-ui-foreign',date='2026-12-16',arrival='06:46',departure='11:33',recipient='الجهة التجريبية',notes='ملاحظة تجريبية';
  try{
   await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ($1,$4,'manager'),($2,$4,'teacher'),($3,$4,'teacher'),($5,'paper-ui-foreign-school','teacher')",[manager,teacher,other,school,foreign]);
   const stage=require('../../server-development/legacy-stage.cjs').open(pool);
@@ -44,10 +44,13 @@ test('synthetic WebKit paper fallback: distinct attendance signatures, scoped re
   assert.equal(await managerPage.locator('#paper-fields').isEnabled(),true);
   await managerPage.locator('#paper-teacher').selectOption(teacher);
   await managerPage.locator('#paper-date').fill(date);
+  await managerPage.locator('#paper-recipient').fill(recipient);
+  await managerPage.locator('#paper-notes').fill(notes);
   const [create]=await Promise.all([managerPage.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname===endpoint),managerPage.locator('#paper-create').click()]);
-  assert.ok(create.ok(),'manager creates via portal');const created=await create.json();const id=created.id;assert.ok(id);
+  assert.ok(create.ok(),'manager creates via portal');const created=await create.json();const id=created.id;assert.ok(id);assert.equal(created.paperAttendance.recipient,recipient);assert.equal(created.paperAttendance.notes,notes);
   await waitText(managerPage,'#status','تم إرسال طلب تسجيل الدخول والخروج إلى المعلم، ويعود إليك بعد توقيعه');
   const duplicate=await managerPage.request.post(url+endpoint,{headers:{origin:url},data:{teacher,date}});assert.equal((await duplicate.json()).id,id);
+  assert.equal((await managerPage.request.post(url+endpoint,{headers:{origin:url},data:{teacher,date,recipient:'Different'}})).status(),409);
   const summary=async()=>{const res=await managerPage.request.get(url+'/api/signing/staff-reconciliation/summary?from='+date+'&to='+date);assert.equal(res.status(),200);const result=await res.json();const row=result.rows.find(r=>r.teacher===teacher&&r.day===date);assert.ok(row);return row};
   assert.notEqual((await summary()).status,'paper-attendance');
   assert.equal((await managerPage.request.get(url+prefix+id+'/pdf')).status(),409);
@@ -98,7 +101,8 @@ test('synthetic WebKit paper fallback: distinct attendance signatures, scoped re
   assert.equal(await managerPage.locator('#saved-ink svg').count(),3);
   assert.equal((await summary()).status,'paper-attendance');
   const approved=await signing.read({id:manager},id);
-  assert.equal(approved.paperAttendance.date,date);assert.equal(approved.paperAttendance.teacher,teacher);
+  assert.equal(approved.paperAttendance.date,date);assert.equal(approved.paperAttendance.teacher,teacher);assert.equal(approved.paperAttendance.recipient,recipient);assert.equal(approved.paperAttendance.notes,notes);
+  assert.equal(require('../../server-development/sequential-policy.cjs').verify({...approved,paperAttendance:{...approved.paperAttendance,recipient:'Changed'}}),false);
   assert.ok(approved.paperAttendance.displayName.includes('تجريبي'));
   assert.deepEqual(approved.slots.map(s=>[s.id,s.signedBy]),[['arrival',teacher],['departure',teacher],['manager',manager]]);
   assert.ok(approved.slots.every(s=>s.ink&&s.signedAt));

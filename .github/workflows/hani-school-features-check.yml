@@ -1,7 +1,7 @@
 name: Hani school notices, teacher portfolio and official letters
 on:
   push:
-    branches: [task/dot-school-features-letter-isolated-20261222, task/dot-v5-original-mrfqy-20261222, hani-v5-6-development]
+    branches: [task/v5-approved-admin-models-20261222, task/dot-school-features-letter-isolated-20261222, task/dot-v5-original-mrfqy-20261222, hani-v5-6-development]
     paths:
       - 'server-development/**'
       - 'deploy/school-features-release.txt'

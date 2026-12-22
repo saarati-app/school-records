@@ -1,0 +1,56 @@
+name: Dot student daily records and portal workflow
+on:
+  push:
+    branches: [hani-v5-6-development]
+    paths:
+      - 'server-development/student-period-workflow.*'
+      - 'server-development/v5-student-register-pdf.cjs'
+      - 'hani-attendance-ui.*'
+      - 'hani-teacher-followup.*'
+      - 'hani-student-communications.*'
+      - 'hani-student-history.*'
+      - 'hani-portal.*'
+      - 'tests/hani-student-period-workflow*.cjs'
+      - 'tests/hani-student-register-pdf.test.cjs'
+      - '.github/workflows/dot-student-period-workflow.yml'
+permissions:
+  contents: read
+jobs:
+  student-daily-portal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_student_period
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U hani_test -d hani_student_period"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_STUDENT_PERIOD_TEST_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_student_period
+      HANI_STUDENT_ARTIFACTS: /tmp/hani-student-artifacts
+      HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_PDF_TIMEOUT_MS: '30000'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.51.1
+      - run: npx playwright install --with-deps webkit
+      - run: sudo apt-get update && sudo apt-get install -y weasyprint fonts-noto-core
+      - run: |
+          node --test tests/hani-student-period-workflow.test.cjs tests/hani-student-register-pdf.test.cjs
+          node --test tests/hani-student-period-workflow.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-student-daily-records-and-portals
+          path: /tmp/hani-student-artifacts
+          if-no-files-found: ignore

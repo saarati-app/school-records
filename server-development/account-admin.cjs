@@ -20,6 +20,12 @@ function open(pool){
  const q=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role='supervisor' AND active=true FOR UPDATE",[id,a.school]);if(!q.rowCount)fail(409,'Shared supervisor account unavailable');
  const code=randomBytes(32).toString('hex'),salt=randomBytes(24).toString('hex'),hash=(await derive(code,salt,64)).toString('hex');
  await c.query('INSERT INTO hani_sign_credentials(account,salt,secret_hash) VALUES($1,$2,$3)',[id,salt,hash]);return {enabled:true,account:id,code};
+ }if(b?.action==='register-student'){
+ if(b.expectedManager!==a.id||typeof b.name!=='string'||!b.name.trim()||b.name.length>200||!Number.isInteger(b.grade)||b.grade<1||b.grade>6||typeof b.section!=='string'||!b.section.trim()||b.section.length>20)fail(400,'Invalid student profile');
+ const name=b.name.trim(),section=b.section.trim();await c.query('SELECT pg_advisory_xact_lock(hashtext($1),74019)',[a.school]);
+ const same=await c.query('SELECT p.student FROM hani_student_profiles p JOIN hani_sign_accounts s ON s.id=p.student AND s.school=p.school AND s.active=true WHERE p.school=$1 AND p.name=$2 AND p.grade=$3 AND p.section=$4',[a.school,name,b.grade,section]);
+ if(same.rowCount)fail(409,'طالب بهذا الاسم والصف والفصل مسجل مسبقًا');
+ const id='student-'+randomBytes(10).toString('hex');await c.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,'student')",[id,a.school]);await c.query('INSERT INTO hani_student_profiles(school,student,name,grade,section) VALUES($1,$2,$3,$4,$5)',[a.school,id,name,b.grade,section]);return {id,name,grade:b.grade,section,ok:true};
  }if(b?.action==='generate-parent'){
  if(b.expectedManager!==a.id||typeof b.student!=='string'||!b.student||b.student.length>128)fail(400,'Invalid request');
  const target=await c.query("SELECT p.student FROM hani_student_profiles p JOIN hani_sign_accounts s ON s.id=p.student AND s.school=p.school AND s.active=true AND s.role='student' WHERE p.school=$1 AND p.student=$2 FOR UPDATE OF p",[a.school,b.student]);if(!target.rowCount)fail(404,'Student unavailable');

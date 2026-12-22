@@ -163,6 +163,37 @@ if [[ -f deploy/daily-device-release.txt ]]; then
   done
 fi
 
+# Reviewed additive student period workflow, on synthetic staging only.
+period_env=()
+period_migrate=false
+period_prepared=false
+period_marker="$state/student-period-workflow-stage.sha"
+if [[ -f deploy/student-period-workflow-release.txt ]]; then
+  [[ -f deploy/daily-device-release.txt && -f deploy/account-recovery-release.txt ]] || exit 8
+  period_env=(-e HANI_STUDENT_PERIOD_WORKFLOW_SYNTHETIC=ENABLE_STUDENT_PERIOD_WORKFLOW_V1)
+  period_sql=server-development/student-period-workflow.sql
+  period_hash=$(sha256sum "$period_sql" | cut -d' ' -f1)
+  [[ "$(cat deploy/student-period-workflow-release.txt)" == "SYNTHETIC_STUDENT_PERIOD_WORKFLOW_V1 $period_hash" ]] || exit 8
+  grep -Fxq "$period_hash  ./student-period-workflow.sql" "$work/new.schema" || exit 8
+  if grep -Fq '  ./student-period-workflow.sql' "$work/old.schema"; then grep -Fxq "$period_hash  ./student-period-workflow.sql" "$work/old.schema" || exit 8; fi
+  period_ready(){
+    for t in hani_student_period_work hani_student_period_alerts; do
+      [[ "$(account_query "$1" "SELECT to_regclass('public.$t') IS NOT NULL AND has_table_privilege('hani','public.$t','SELECT') AND has_table_privilege('hani','public.$t','INSERT') AND has_table_privilege('hani','public.$t','UPDATE') AND NOT has_table_privilege('hani','public.$t','DELETE') AND NOT has_table_privilege('hani','public.$t','TRUNCATE')")" == t ]] || return 1
+    done
+  }
+  if [[ -e "$period_marker" ]]; then
+    [[ -f "$period_marker" && ! -L "$period_marker" && "$(cat "$period_marker")" == "$period_hash" ]] || exit 8
+    period_ready hani_acceptance || exit 8
+    period_prepared=true
+  else
+    [[ "$(account_query hani_acceptance "SELECT to_regclass('public.hani_student_period_work') IS NULL AND to_regclass('public.hani_student_period_alerts') IS NULL")" == t ]] || exit 8
+    period_migrate=true
+  fi
+  for file in "$work/old.schema" "$work/new.schema"; do
+    grep -Ev '  \./student-period-workflow\.sql$' "$file" > "$file.core"; mv "$file.core" "$file"
+  done
+fi
+
 # Owner preparation is separate; preserve the exact core digest and private guard.
 owner_prepared=false
 if [[ -f deploy/owner-dashboard-release.txt ]]; then
@@ -213,7 +244,7 @@ if [[ -f deploy/reconciliation-preview-release.txt ]]; then
   if [[ "$table_count" == 18 ]]; then
     [[ "$old" == 60949786a8c7a8827c86985c142b4f39e11478d6 ]] || { echo 'Unsupported original staging release'; exit 8; }
     HANI_RECONCILIATION_MIGRATE_CONFIRM=MIGRATE_SYNTHETIC_RECONCILIATION_ONLY bash deploy/mrfqy-reconciliation-migration.sh "$1"
-  elif [[ ! -f "$state/reconciliation-migration.sha" ]] || { [[ "$table_count" != 23 ]] && ! { [[ "$table_count" == 24 && "$owner_prepared" == true ]] || [[ "$table_count" == 26 && "$owner_prepared" == true && "$native_prepared" == true ]] || [[ "$table_count" == 28 && "$account_prepared" == true ]] || [[ "$table_count" == 29 && "$binding_prepared" == true && "$account_prepared" == true ]] || [[ "$table_count" == 32 && "$device_prepared" == true && "$binding_prepared" == true ]]; }; }; then
+  elif [[ ! -f "$state/reconciliation-migration.sha" ]] || { [[ "$table_count" != 23 ]] && ! { [[ "$table_count" == 24 && "$owner_prepared" == true ]] || [[ "$table_count" == 26 && "$owner_prepared" == true && "$native_prepared" == true ]] || [[ "$table_count" == 28 && "$account_prepared" == true ]] || [[ "$table_count" == 29 && "$binding_prepared" == true && "$account_prepared" == true ]] || [[ "$table_count" == 32 && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 34 && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]]; }; }; then
     echo 'Unexpected reconciliation migration state; refusal'; exit 8
   fi
   reconciliation_env=(-e HANI_STAFF_RECONCILIATION_SYNTHETIC=ENABLE_SYNTHETIC_RECONCILIATION_PREVIEW)
@@ -353,6 +384,38 @@ if [[ "$device_migrate" == true ]]; then
   printf '%s\n' "$device_hash" > "$device_marker.new"; mv -T "$device_marker.new" "$device_marker"
   echo HANI_DAILY_DEVICE_MIGRATION_PRESERVED_ALL_ROWS
 fi
+if [[ "$period_migrate" == true ]]; then
+  [[ "$account_prepared" == true && "$native_prepared" == true && "$owner_prepared" == true ]] || exit 8
+  test "${#tables[@]}" = 32
+  [[ "$(account_query hani_acceptance "SELECT count(*)>0 AND bool_and(school='hani-acceptance-synthetic') FROM hani_sign_accounts")" == t ]] || exit 8
+  period_apply(){
+    { cat "$period_sql"; printf '%s\n' 'GRANT SELECT, INSERT, UPDATE ON public.hani_student_period_work,public.hani_student_period_alerts TO hani;'; } | podman exec -i "$db" psql -X -1 -v ON_ERROR_STOP=1 -U postgres -d "$1" -f - >/dev/null
+    period_ready "$1"
+  }
+  period_apply "$verify"
+  test "$(account_query "$verify" "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 34
+  for table in "${tables[@]}"; do
+    account_query "$verify" "SELECT row_to_json(t)::text FROM public.$table t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/period-restored.$table"
+    cmp "$work/hani_acceptance.$table" "$work/period-restored.$table"
+  done
+  for table in hani_student_period_work hani_student_period_alerts; do
+    test "$(account_query "$verify" "SELECT count(*) FROM public.$table")" = 0
+  done
+  period_apply hani_acceptance
+  for table in "${tables[@]}"; do
+    account_query hani_acceptance "SELECT row_to_json(t)::text FROM public.$table t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/period-live.$table"
+    cmp "$work/hani_acceptance.$table" "$work/period-live.$table"
+  done
+  account_query hani_acceptance "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename" > "$work/hani_acceptance.tables"
+  mapfile -t tables < "$work/hani_acceptance.tables"; test "${#tables[@]}" = 34
+  for table in hani_student_period_work hani_student_period_alerts; do
+    test "$(account_query hani_acceptance "SELECT count(*) FROM public.$table")" = 0
+    account_query hani_acceptance "SELECT row_to_json(t)::text FROM public.$table t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/hani_acceptance.$table"
+  done
+  printf '%s\n' "$period_hash" > "$period_marker.new"; mv -T "$period_marker.new" "$period_marker"
+  period_prepared=true
+  echo HANI_STUDENT_PERIOD_MIGRATION_PRESERVED_ALL_ROWS
+fi
 podman exec "$db" dropdb -U postgres "$verify"
 verify_created=false
 echo HANI_STAGE_BACKUP_RESTORE_VERIFIED
@@ -372,7 +435,7 @@ renamed=true
 new_attempted=true
 published_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 podman run -d --init --name "$app" --restart=unless-stopped --pod "$pod" \
-  --env-file "$state/app.env" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" "${device_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
+  --env-file "$state/app.env" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" "${device_env[@]}" "${period_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
   -v "$state/tls.crt:/app/.hani-tls/cert.pem:ro" --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop=ALL --security-opt=no-new-privileges "$newimage" >/dev/null
 for i in $(seq 1 60); do
@@ -408,6 +471,14 @@ if [[ "$account_prepared" == true ]]; then
   probe hani-account-recovery.html
   probe hani-account-recovery.js
   echo HANI_ACCOUNT_HOSTED_READY
+fi
+if [[ "$period_prepared" == true ]]; then
+  period_ready hani_acceptance || exit 8
+  probe hani-student-communications.html
+  for endpoint in api/signing/attendance/period-workflow; do
+    test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/$endpoint")" = 401
+  done
+  echo HANI_STUDENT_PERIOD_HOSTED_READY
 fi
 printf '%s\n' "$1" > "$state/release.sha.new"
 mv -T "$state/release.sha.new" "$state/release.sha"

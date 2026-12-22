@@ -285,7 +285,7 @@
 
 
  // The owner can use existing central modules inside the V5 workspace.
- const workspacePaths=new Set(['/hani-attendance-ui.html','/hani-timetable.html','/hani-student-statistics.html','/hani-staff-ledger.html','/hani-sequential-ui.html','/hani-messages.html','/hani-account-admin.html','/hani-notification-inbox.html','/hani-archive.html']);
+ const workspacePaths=new Set(['/hani-attendance-ui.html','/hani-timetable.html','/hani-student-statistics.html','/hani-student-history.html','/hani-student-communications.html','/hani-staff-ledger.html','/hani-sequential-ui.html','/hani-messages.html','/hani-account-admin.html','/hani-notification-inbox.html','/hani-archive.html']);
  let workspace=null,workspaceOpening=false;
  async function openCentralWorkspace(label,path,anchor){
   if(workspace||workspaceOpening)return;
@@ -423,6 +423,8 @@
  const centralTiles=[
  ['students','كشف حضور وغياب الطلاب','سجل يومي حسب الحصص','✓','/hani-attendance-ui.html?portal=1'],
  ['timetable','جدول الحصص المركزي','الجدول الأسبوعي','▦','/hani-timetable.html?portal=1'],
+ ['student-performance','سجل أداء الطلاب','متابعة جميع الأيام والحصص','▥','/hani-student-history.html?portal=1'],
+ ['student-communication','اعتمادات وإفادات الطلاب','الإشعارات والردود','✉','/hani-student-communications.html?portal=1'],
  ['statistics','إحصائيات حضور وغياب الطلاب','تقارير الحضور والغياب','▥','/hani-student-statistics.html?portal=1'],
  ['staff','الغياب والتأخر والاستئذان','سجل المعلمين','◷','/hani-staff-ledger.html?portal=1'],
  ['paper','سجل الحضور عند تعطل نظام حضوري للمعلم','تسجيل الدخول والخروج والتوقيع','✎','/hani-sequential-ui.html?portal=1&paper=1'],

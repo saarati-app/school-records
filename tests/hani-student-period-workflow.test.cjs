@@ -1,0 +1,57 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {fields}=require('../server-development/student-period-workflow.cjs');
+test('period academic data is optional; status never implies missing work',()=>{
+ assert.deepEqual(fields(),{});
+ assert.deepEqual(fields({participation:'unrecorded',lateMinutes:0,note:' sample '}),{participation:'unrecorded',lateMinutes:0,note:'sample'});
+ assert.throws(()=>fields({participation:'invented'}),{status:400});
+ assert.throws(()=>fields({lateMinutes:-1}),{status:400});
+});
+const dsn=process.env.HANI_STUDENT_PERIOD_TEST_DB;
+test('period workflow is scoped, moderated and attached to approved schedules',{skip:!dsn},async()=>{
+ const u=new URL(dsn);assert.ok(['127.0.0.1','localhost'].includes(u.hostname)&&u.pathname==='/hani_student_period');
+ const {Pool}=require('pg'),{open}=require('../server-development/student-store.cjs'),{readFileSync}=require('node:fs'),path=require('node:path');
+ const pool=new Pool({connectionString:dsn});
+ const m={id:'director'},t={id:'teacher'},parent={id:'guardian'},outsider={id:'other'};
+ const day=new Date(Date.now()+3*3600000-86400000);while(day.getUTCDay()>4)day.setUTCDate(day.getUTCDate()-1);
+ const date=day.toISOString().slice(0,10),student='pupil',w={date,grade:1,section:'A',period:1};
+ const s=open(pool),action=(who,body)=>s.periodWorkflowAction(who,{...w,...body});
+ try{
+  for(const f of ['schema.sql','sessions.sql','student-schema.sql'])await pool.query(readFileSync(path.join(__dirname,'../server-development',f),'utf8'));
+  await assert.rejects(s.periodWorkflowList(m,date),{status:401});
+  await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ('director','sample','manager'),('teacher','sample','teacher'),('pupil','sample','student'),('guardian','sample','parent'),('other','different','parent')");
+  await assert.rejects(s.periodWorkflowList(m,date),{status:404});
+  await pool.query(readFileSync(path.join(__dirname,'../server-development/student-period-workflow.sql'),'utf8'));
+  await pool.query("INSERT INTO hani_sign_parent_links(parent,student,school,approved_by) VALUES ('guardian','pupil','sample','director')");
+  await s.profile(m,student,'Synthetic pupil',1,'A');
+  await s.timetable(m,1,'A',day.getUTCDay(),date,[{period:1,start:420,end:460,subject:'لغتي',teacher:t.id},{period:2,start:460,end:500,subject:'علوم',teacher:m.id}]);
+  await s.prepare(m,date);
+  assert.ok((await s.read(m,student,date)).state.slots.every(p=>p.status==='unrecorded'));
+  await assert.rejects(action(m,{action:'mark',student,version:1,status:'absent'}),{status:403});
+  const owned=await action(m,{action:'mark-day',student,version:1,status:'absent'});
+  assert.deepEqual(owned.state.slots.map(x=>x.status),['unrecorded','absent']);
+  assert.equal(owned.state.dayDecision,null);
+  await action(m,{action:'remind',teacher:t.id});
+  assert.equal((await s.periodWorkflowList(t,date)).alerts.length,1);
+  const note=await action(t,{action:'submit',student,version:2,attendanceStatus:'present',fields:{note:'worked',participation:'completed'}});
+  assert.equal(note.state.slots[0].status,'present');
+  assert.equal((await s.periodWorkflowList(parent,date)).items.length,0);
+  await action(t,{action:'submit'});
+  assert.equal((await s.periodWorkflowList(t,date)).alerts.length,0);
+  await assert.rejects(action(t,{action:'notify-parent',noticeId:note.id}),{status:403});
+  await action(m,{action:'notify-parent',noticeId:note.id,requiresSignature:true});
+  assert.equal((await s.periodWorkflowList(parent,date)).items[0].requiresSignature,true);
+  assert.equal((await s.periodWorkflowList(outsider,date)).items.length,0);
+  await assert.rejects(action(parent,{action:'parent-reply',noticeId:note.id}),{status:400});
+  await action(parent,{action:'parent-reply',noticeId:note.id,signature:{version:1,strokes:[{width:0.02,points:[[0.2,0.3],[0.4,0.3]]}]}});
+  assert.equal((await s.periodWorkflowList(t,date)).items[0].parentReply,null);
+  await action(m,{action:'forward-reply',noticeId:note.id});
+  assert.equal((await s.periodWorkflowList(t,date)).items[0].parentReply.signature.version,1);
+  assert.equal((await s.periodWorkflowDailyReport(m,date,null,null)).students[0].days.length,1);
+  const history=await s.periodWorkflowHistory(m,student,date,date);
+  assert.equal(history.counts.attendance.absent,1);
+  assert.equal(history.counts.academic.participation.completed,1);
+  assert.equal(history.days[0].slots[0].parentReply.signature.version,1);
+  await assert.rejects(s.periodWorkflowHistory(t,student,date,date),{status:403});
+ }finally{await pool.end()}
+});

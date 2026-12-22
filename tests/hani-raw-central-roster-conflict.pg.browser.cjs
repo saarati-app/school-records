@@ -23,14 +23,14 @@ test('raw V5 automatically propagates four teachers despite unrelated conflict w
   for(const c of [wc,ic])await c.addCookies([{name:'hani_session',value:await auth.issue(owner.id),url:origin,httpOnly:true,sameSite:'Strict'}]);
   await wc.addInitScript(({seed})=>{if(!localStorage.getItem('school-idb-492-migrated')&&!localStorage.getItem('school-web-v1'))localStorage.setItem('school-web-v1',JSON.stringify({...seed,school:'نسخة ويندوز الاصطناعية',staff:[{id:'teacher-a',name:'معلم اختبار أول'},{id:'teacher-b',name:'معلم اختبار ثان'},{id:'teacher-c',name:'معلم اختبار ثالث'},{id:'teacher-d',name:'معلم اختبار رابع'}]}))},{seed});
   const a=await wc.newPage(),b=await ic.newPage();
-  await b.goto(entry);await b.waitForFunction(()=>db.staff.length===2);
+  await b.goto(entry);await b.waitForFunction(()=>typeof db!=='undefined'&&db.staff.length===2);
   await a.goto(entry);
-  await b.waitForFunction(()=>db.staff.length===4,undefined,{timeout:25000});
+  await b.waitForFunction(()=>typeof db!=='undefined'&&db.staff.length===4,undefined,{timeout:25000});
   assert.equal(await a.evaluate(()=>db.school),'نسخة ويندوز الاصطناعية');
   assert.equal(await b.evaluate(()=>db.school),'نسخة الخادم الاصطناعية');
   assert.equal((await stage.read(owner)).payload.staff.length,4);
   await a.evaluate(async()=>{draft={id:'unsaved-teacher-fixture'};db.staff.push({id:'duplicate',name:'معلم اختبار أول'},{id:'teacher-e',name:'معلم اختبار خامس'});await writeSchool49(db)});
-  await b.waitForFunction(()=>db.staff.length===5,undefined,{timeout:25000});
+  await b.waitForFunction(()=>typeof db!=='undefined'&&db.staff.length===5,undefined,{timeout:25000});
   const saved=await stage.read(owner);
   assert.equal(saved.payload.staff.some(x=>x.id==='duplicate'),false);
   assert.equal(saved.payload.school,'نسخة الخادم الاصطناعية');

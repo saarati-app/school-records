@@ -17,7 +17,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]])test(name+'
  await p.getByRole('button',{name:'حفظ وتجهيز الجهاز'}).click();
  await p.waitForFunction(()=>document.getElementById('haniOfflinePrepareButton').dataset.offlineReady==='true');
  assert.equal(new URL(p.url()).pathname,'/hani-portal.html','online preparation never leaves the current page');
- await p.getByRole('button',{name:'تم',exact:true}).click();assert.equal(await p.locator('.hani-offline-preparation').count(),0);
+ await p.getByRole('button',{name:'تم',exact:true}).click();await p.locator('.hani-offline-preparation').waitFor({state:'detached'});assert.equal(await p.locator('.hani-offline-preparation').count(),0);
  assert.equal(await p.evaluate(()=>HaniOfflineQueue.hasVault()),true);
  await p.evaluate(async pass=>{await HaniOfflineQueue.unlock(pass)},pass);
  assert.equal((await p.evaluate(()=>HaniOfflineQueue.snapshot())).rows.length,2);

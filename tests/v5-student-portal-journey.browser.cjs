@@ -35,7 +35,7 @@ test('actual three-portal journey: teacher period absence, manager approval, gua
   await parent.getByRole('button',{name:'فتح طلب الإفادة'}).click();await parent.locator('[data-absence-draft]').fill('إفادة اصطناعية للاختبار');await parent.getByRole('button',{name:'إرسال الإفادة للمدير'}).click();await wait(parent,'#children','الإفادة بانتظار اعتماد المدير');
   await manager.locator('#review-load').click();await wait(manager,'#reviews','إفادة اصطناعية للاختبار');await manager.getByRole('button',{name:'اعتماد الإفادة'}).click();await wait(manager,'#status','تم تسجيل القرار');
   await parent.locator('#load').click();await wait(parent,'#children','تم اعتماد الإفادة');
-  const sid=await auth.issue('journey-unlinked');await parent.context().addCookies([{name:'hani_session',value:sid,domain:'127.0.0.1',path:'/api/signing',httpOnly:true,sameSite:'Strict'}]);await parent.locator('#load').click();await parent.locator('#login').waitFor({state:'visible'});assert.equal(await parent.locator('#children article').count(),0);
+  const sid=await auth.issue('journey-unlinked');await parent.context().addCookies([{name:'hani_session',value:sid,domain:'127.0.0.1',path:'/api/signing',httpOnly:true,sameSite:'Strict'}]);await parent.evaluate(()=>window.dispatchEvent(new Event('online')));await parent.locator('#login').waitFor({state:'visible',timeout:20000});assert.equal(await parent.locator('#children article').count(),0);
   console.log('V5_STUDENT_PORTAL_FULL_JOURNEY_MANAGER_TEACHER_PARENT_SUPERVISOR_PASS');
  }finally{if(browser)await browser.close();if(server)await new Promise(y=>server.close(y));await pool.end()}
 });

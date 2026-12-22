@@ -1,13 +1,13 @@
 {
-  "last_verified": "2026-12-22T20:35:31Z",
+  "last_verified": "2026-12-22T21:18:45Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "Exact 4ca9cf7 STAGE_READY on Mrfqy; approved modern staff records preserved, teacher settings live draft and colors tested PG/HTTP/WebKit; owner real school import and device acceptance pending.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "af0fd19b452004da0ca4059c273ab24f966228ce",
-  "staging_deployed_sha": "af0fd19b452004da0ca4059c273ab24f966228ce",
+  "verified_code_base": "5623ab0af105c13fbb06657ffe7b3423b016a599",
+  "staging_deployed_sha": "5623ab0af105c13fbb06657ffe7b3423b016a599",
   "infra_ref": "ec284315570059abb922365e45fefa8e7e384195",
-  "deployment_run": 51162947088,
-  "external_acceptance_run": 51163328998,
+  "deployment_run": 51171904509,
+  "external_acceptance_run": 51172369193,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "1120e82 live on Mرفقي and independently HTTPS verified at 20:32 Riyadh. User told to begin testing, no further unrequested development.",
   "next": "User-led acceptance of current release (same original V5 URL, refresh without clearing data). Follow specific new issues; existing offline scope limited and physical acceptance not yet evidenced.",
@@ -55,9 +55,9 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "140faf897be4740a4911e42dd4b1f3aacb3657ab",
+  "previous_staging_deployed_sha": "af0fd19b452004da0ca4059c273ab24f966228ce",
   "verified_release": {
-    "sha": "af0fd19b452004da0ca4059c273ab24f966228ce",
+    "sha": "5623ab0af105c13fbb06657ffe7b3423b016a599",
     "scope": "Safari verified root registration with versioned v6 script and tagged static cache independent of current tab controller, no clearing local data; Other Files card contains teacher portfolio and school announcements; automatic teacher roster additions independent of unrelated conflicts preserve unresolved local/central ancestry. User physical roster and Safari acceptance pending; no universal offline support claim.",
     "full": 51161056965,
     "rehearsal": 51161057455,
@@ -65,8 +65,10 @@
     "offline": 51161057090,
     "deployment": 51162947088,
     "external": 51163328998,
-    "verified_at_utc": "2026-12-22T20:35:31Z",
-    "physical_device_acceptance": false
+    "verified_at_utc": "2026-12-22T21:18:45Z",
+    "physical_device_acceptance": false,
+    "deployment_run": 51171904509,
+    "external_acceptance_run": 51172369193
   },
   "private_workbook_version": 14,
   "owner_dashboard_checkpoint": {
@@ -261,15 +263,15 @@
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   },
   "previous_verified_release": {
-    "sha": "140faf897be4740a4911e42dd4b1f3aacb3657ab",
-    "scope": "Inline one-click trusted device preparation, 0/33/67/100 stage indicator, green success, bounded storage/network/cache wait and reuse, red status in V5 and offline shell, actual queue counters, exact personal manager-request teacher-sign and structured accountability response+attachment idempotent replay; ordinary portal reopening auto replays on same account. Existing period/teacher-followup/parent-response preserved. Not universal offline; final approval/source-dependent issuance still online.",
-    "full": 51155001899,
-    "rehearsal": 51155001884,
-    "offline": 51155001848,
-    "signing_replay": 51155001894,
-    "deployment": 51156467160,
-    "external": 51156835322,
-    "verified_at_utc": "2026-12-22T20:04:58Z",
+    "sha": "af0fd19b452004da0ca4059c273ab24f966228ce",
+    "scope": "Safari verified root registration with versioned v6 script and tagged static cache independent of current tab controller, no clearing local data; Other Files card contains teacher portfolio and school announcements; automatic teacher roster additions independent of unrelated conflicts preserve unresolved local/central ancestry. User physical roster and Safari acceptance pending; no universal offline support claim.",
+    "full": 51161056965,
+    "rehearsal": 51161057455,
+    "raw": 51161057051,
+    "offline": 51161057090,
+    "deployment": 51162947088,
+    "external": 51163328998,
+    "verified_at_utc": "2026-12-22T20:35:31Z",
     "physical_device_acceptance": false
   },
   "chatgpt_v5_continuity": {
@@ -4326,9 +4328,9 @@
     "remaining": "User update Windows with four teachers, keep active, then update iPad. Confirm actual four and green 100% Safari; genuine conflicting IDs/fields remain preserved and need user-led review, no automatic overwrite. No further unrelated work."
   },
   "v5_windows_offline_bidirectional_delete_20261222": {
-    "status": "IN_PROGRESS_ISOLATED",
+    "status": "INTERIM_PUBLISHED_AND_EXTERNALLY_VERIFIED_FOLLOWUPS_ACTIVE",
     "base": "af0fd19b452004da0ca4059c273ab24f966228ce",
-    "updated_at_utc": "2026-12-22T21:11:18.605Z",
+    "updated_at_utc": "2026-12-22T21:19:16.709Z",
     "evidence": "Owner physical iPad preparation green 100%, Windows Edge 67% and error could not start new service worker; iPad has five staff entries including two similar full names; Windows to iPad propagation only, Windows conflict warning. No private roster inspected outside supplied screenshots.",
     "scope": [
       "Windows offline public-shell activation without weakening encrypted device storage or Safari success",
@@ -4363,12 +4365,33 @@
         "removal": 51167946943,
         "offline": 51167947023
       },
-      "status": "ALL_THREE_TARGETED_PASS_SHARED_CI_IN_PROGRESS_NOT_DEPLOYED",
+      "status": "PUBLISHED_AND_EXTERNALLY_VERIFIED",
       "shared_head": "5623ab0af105c13fbb06657ffe7b3423b016a599",
       "full": 51170660410,
-      "rootless": 51170660241
+      "rootless": 51170660241,
+      "deploy_commit": "6f52986a2c09318ad586f3b791b75706436f857f",
+      "deployment_run": 51171904509,
+      "deployment_job": 158043665863,
+      "external_commit": "8471ad1a1561cc36c6196b25293fb56ac8f343b5",
+      "external_acceptance_run": 51172369193,
+      "external_job": 158045302554,
+      "verified_at_utc": "2026-12-22T21:18:45Z",
+      "physical_acceptance": "pending"
     },
     "pending": "Same-page offline UX candidate from windows_offline; further central cancellation isolated task for record_delete, no unsafe deletion of approved records or signed PDFs. Actual user's devices acceptance pending.",
-    "portal_sync_followup": "User explicitly requests same central reference automatic on all devices (iPhone/Windows/iPad) and across accounts with role isolation. Existing portal role-scoped notifications/tasks poll, signatures/messages poll, attendance polls. Found gaps in student communications and teacher portfolio manual refresh and notices manager archive; isolated fix in progress."
+    "portal_sync_followup": "User explicitly requests same central reference automatic on all devices (iPhone/Windows/iPad) and across accounts with role isolation. Existing portal role-scoped notifications/tasks poll, signatures/messages poll, attendance polls. Found gaps in student communications and teacher portfolio manual refresh and notices manager archive; isolated fix in progress.",
+    "portal_sync_candidate": {
+      "branch": "dot-v5-cross-portal-auto-refresh-20261222",
+      "sha": "206d61ba57cc52213361723f43974120d258ca09",
+      "run": 51171937408,
+      "result": "PASS synthetic actual Chromium WebKit iPhone/iPad PostgreSQL; manager-parent, teacher-portfolio, manager notices, draft and role isolation."
+    },
+    "central_cancellation_candidate": {
+      "branch": "dot-v5-central-cancellation-20261222",
+      "sha": "3866e2a",
+      "initial_run": 51171650113,
+      "last_run": 51172109670,
+      "result": "initial PASS, latest tests pending; no unsafe deletion of archived/signed final or unlinked plain numbered letters."
+    }
   }
 }

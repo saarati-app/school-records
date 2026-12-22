@@ -9,8 +9,8 @@
   "deployment_run": 51089018957,
   "external_acceptance_run": 51089549389,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "77f1060 live; exact 3c990b1 full and rootless safe deployment checks passed; focused navigation waits for Playwright.",
-  "next": "Check focused navigation 51095545955; publish 3c990b1 with full 51095898442 and rootless 51095898369 only once nav is successful and exact head matches.",
+  "active_scope": "77f1060 live until host confirms 3c990b1. Full and safe stage plus focused checks passed. Actual deploy queued 51098382237. Independent new tasks in isolated preparation only.",
+  "next": "Verify actual deployment run 51098382237 then public HTTPS, notify user; do not overlap publications.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3763,7 +3763,7 @@
       "raw_sync": 51094577060,
       "account": 51095898410
     },
-    "status": "Exact full and rootless gates passed; focused navigation awaiting browser install; not deployed",
+    "status": "ALL GATES PASSED, ACTUAL DEPLOYMENT TRIGGERED",
     "original_candidate": "45bcf8c4fa4065bc48b4af72232e80f98773c54d",
     "first_offline_run": {
       "run": 51094577301,
@@ -3798,7 +3798,7 @@
       "result": "SUCCESS, maintenance, backups, restart persistence, replay migration and role/TLS controls",
       "account": 51095898410,
       "nav": 51095545955,
-      "nav_status": "installing browser, pending",
+      "nav_status": "SUCCESS via installed WebKit equivalent runtime",
       "offline": 51094864438,
       "offline_status": "SUCCESS",
       "fast_navigation": {
@@ -3806,8 +3806,14 @@
         "job": 157785550014,
         "commit": "c9bb98d27bd9c16504e09ac3552648c25ba9b9b3",
         "branch": "task/dot-navigation-fast-check-20261222",
-        "scope": "CI workflow-only descendant of exact 3c990b1, uses preinstalled WebKit to avoid stalled download. No runtime changes."
+        "scope": "CI workflow-only descendant of exact 3c990b1, uses preinstalled WebKit to avoid stalled download. No runtime changes.",
+        "status": "SUCCESS 7/7; same exact runtime, workflow-only diff"
       }
+    },
+    "actual_deployment": {
+      "infra_ref": "a2097474442eea4d462dd243ddc54668e4907311",
+      "run": 51098382237,
+      "status": "triggered, queued"
     }
   },
   "v5_user_visual_schedule_followup_20261222": {

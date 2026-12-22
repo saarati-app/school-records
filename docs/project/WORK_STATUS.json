@@ -1,16 +1,16 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Current existing-host deployment confirmed for account management and parent portal guard; external exact asset verification pending. Meeting and focused Hodoor synthetic tests passed. Staff #14 still pending.",
+  "status": "Account retirement and parent portal guard published and exact public assets verified; student linked portal journey and meetings/Hodoor tests passed in actual disposable environments; staff core open.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
   "staging_deployed_sha": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
   "infra_ref": "56a314f833c2198dd5884385df1718e02d6a13fb",
   "deployment_run": 50964292590,
-  "external_acceptance_run": null,
+  "external_acceptance_run": 50964645218,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Existing host deployment confirmed; external asset and auth denial readback pending; retain shared release scope until verified.",
-  "next": "Read external verification branch; then integrate focused Hodoor and meeting test-only candidates after no concurrent release changes; staff #14 remains pending. No physical acceptance or actual school data changes.",
+  "active_scope": "No active shared release lease; exact account retirement and parent session release deployed and public readback verified. Meeting #18 and focused Hodoor #19 independent candidates passed. Staff core #14 open.",
+  "next": "Integrate checked meeting regression and Hodoor focused UI as next nonoverlapping batch, run exact routine checks and release current server; staff core issue #14 remains open.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -58,13 +58,13 @@
   "previous_staging_deployed_sha": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
   "verified_release": {
     "sha": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
-    "scope": "Account retirement UI and parent portal session guard; exact checked existing host deployment. No school data imported, no user accounts altered. External readback pending.",
+    "scope": "Existing controlled staging release: exact account-admin HTML/JS and parent-day JS bytes verified via TLS, readiness and private endpoints 401 unauthenticated. No actual school data or account actions.",
     "full": 50963477532,
     "rehearsal": 50963477505,
     "workflow_groups_passed": 9,
     "workflow_groups_failed": 0,
     "deployment": 50964292590,
-    "external": null
+    "external": 50964645218
   },
   "private_workbook_version": 14,
   "owner_dashboard_checkpoint": {
@@ -397,9 +397,9 @@
   "active_checkpoint": {
     "sha": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
     "branch": "hani-v5-6-development",
-    "status": "staging-deployed-external-readback-pending",
+    "status": "published-synthetic-verified",
     "deployment": 50964292590,
-    "external": null
+    "external": 50964645218
   },
   "counter_evidence_checkpoint": {
     "owner": "ChatGPT",
@@ -2551,7 +2551,7 @@
         "full": 50963477532,
         "release_intent": {
           "sha": "3aa0df1674c54c517ebf9d90631c738df69d8aef",
-          "state": "EXISTING_HOST_DEPLOYED_EXACT_SHA_EXTERNAL_READBACK_PENDING",
+          "state": "PUBLISHED_EXISTING_STAGING_EXACT_PUBLIC_ASSETS_VERIFIED",
           "existing_host_only": true,
           "infra_commit": "56a314f833c2198dd5884385df1718e02d6a13fb",
           "run": 50964292590,
@@ -2564,7 +2564,10 @@
             "HANI_STAGE_READY 3aa0df1674c54c517ebf9d90631c738df69d8aef"
           ],
           "external_branch": "verification/v5-account-student-public-20261222",
-          "external_head": "01f9654ad03addde5e296c93ede0bbfeb3a57054"
+          "external_head": "01f9654ad03addde5e296c93ede0bbfeb3a57054",
+          "external_run": 50964645218,
+          "external_job": 157335185781,
+          "marker": "HANI_V5_ACCOUNT_STUDENT_EXACT_PUBLIC_ASSET_TLS_DENIAL_PASS"
         }
       },
       "meeting_committee_return_20261222": {

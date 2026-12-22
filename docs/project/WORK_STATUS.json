@@ -4051,13 +4051,19 @@
     "status": "IMPLEMENTING_ON_ISOLATED_BRANCHES",
     "base": "1120e8252febd9edcc55d0b52b15b235164d6b36",
     "integration_branch": "task/v5-approved-admin-models-20261222",
-    "navigation_checkpoint": "8f3a3a35d73bcb54ab5e15570d5c6660af0aac75",
+    "navigation_checkpoint": "ef13666836e7953f3a235841fab2d0f4a3afec46",
     "owner": "Dot",
     "scope": "Owner approved revised three model preview; V5 hosted raw direct Hodoor entry, official high-quality teacher attendance/letter/acting principal assignment, From fixed and To free, preserve numbering, permissions, signatures and previous archive bytes.",
     "preview": "معاينة_النماذج_بعد_التعديل.pdf",
     "school_data_mutated": false,
     "safe_to_deploy": false,
     "physical_acceptance": false,
-    "updated_at_utc": "2026-12-22T19:03:23.824Z"
+    "updated_at_utc": "2026-12-22T19:06:31.830Z",
+    "navigation_ci": {
+      "run": 51144136291,
+      "job": 157947296868,
+      "result": "success",
+      "scope": "native iPad WebKit entry route; separate paper lifecycle checks still pending"
+    }
   }
 }

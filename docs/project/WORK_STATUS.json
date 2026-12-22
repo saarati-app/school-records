@@ -3800,7 +3800,24 @@
       "nav": 51095545955,
       "nav_status": "installing browser, pending",
       "offline": 51094864438,
-      "offline_status": "SUCCESS"
+      "offline_status": "SUCCESS",
+      "fast_navigation": {
+        "run": 51098090033,
+        "job": 157785550014,
+        "commit": "c9bb98d27bd9c16504e09ac3552648c25ba9b9b3",
+        "branch": "task/dot-navigation-fast-check-20261222",
+        "scope": "CI workflow-only descendant of exact 3c990b1, uses preinstalled WebKit to avoid stalled download. No runtime changes."
+      }
+    }
+  },
+  "v5_user_visual_schedule_followup_20261222": {
+    "requested": "18:36 Riyadh; user wants to begin working on current release, plus accountability visual sequence/current required fields, Hijri calendar date from/to, legible large record template preview especially meetings, and daily/weekly/exact date reminders visible in daily tasks.",
+    "base": "3c990b125a0f6cd0f89fd5326124cb5972fc3595",
+    "status": "Independent isolated preparation only; current release first; no shared branch changes or overlapping deployment",
+    "tasks": {
+      "accountability": "Inspect/reuse existing sequential signature, role and original evidence; Hijri picker date ranges; current director-required visual highlighting and teacher reply.",
+      "preview": "Actual approved V5 template first-page thumbnails with clear label; no private archive/public cache exposure.",
+      "reminders": "Existing V5 calendar5000/daily4992 engines; per-record daily/weekly/exact schedule, current-day cards and central sync scope."
     }
   }
 }

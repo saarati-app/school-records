@@ -1,0 +1,31 @@
+name: V5 staff student timetable exact public readback
+on:
+  push:
+    branches: [verification/v5-staff-student-timetable-public-20261222]
+    paths: [.github/workflows/v5-staff-student-timetable-public.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact public assets and unauthorized access denied
+        run: |
+          set -euo pipefail
+          origin=https://91.226.221.62
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          for file in hani-staff-ledger.html hani-staff-ledger.js hani-timetable.html hani-timetable.js hani-attendance-ui.html hani-attendance-ui.js hani-parent-day.js hani-teacher-followup.js; do
+            curl --fail --silent --show-error --connect-timeout 15 --max-time 30 "$origin/$file" -o "$d/$file"
+            cmp "$file" "$d/$file"
+          done
+          curl -fsS --max-time 20 "$origin/readyz" >/dev/null
+          for path in /api/signing/me /api/signing/staff-directory /api/signing/notification-inbox /api/signing/account-admin '/api/signing/attendance?date=2026-12-22'; do
+            test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$origin$path")" = 401
+          done
+          test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data-binary '{}' "$origin/api/signing/attendance/timetable-swap")" = 401
+          echo HANI_V5_STAFF_STUDENT_TIMETABLE_EXACT_PUBLIC_TLS_DENIAL_PASS

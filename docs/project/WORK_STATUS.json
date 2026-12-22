@@ -9,8 +9,8 @@
   "deployment_run": 51089018957,
   "external_acceptance_run": 51089549389,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "77f1060 live. Offline browser+PG passed. New candidate 2072fad corrects one-step Back on no-history page; exact full/rootless/navigation pending.",
-  "next": "Await 51095546595, 51095546001, 51095545955 then publish when safe. Offline 51094864438 already successful; unchanged in candidate.",
+  "active_scope": "77f1060 live; 3c990b1 exact candidate test-only corrected authenticated home assertion, no runtime changes; waiting safe release.",
+  "next": "Await exact full 51095898442 and rootless 51095898369; navigation 51095545955 and offline 51094864438 same runtime. Publish and verify HTTPS only if passed.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3746,7 +3746,7 @@
   },
   "v5_navigation_offline_followup_20261222": {
     "request": "18:16–18:18 Riyadh: video shows purple staff ledger return followed by raw V5 boot overlay for over 6 seconds; avoid temporary login during navigation. Keep only bottom Home/Favorites/Settings and single floating back arrow. Online offline preparation should be inline, not redirect to standalone screen.",
-    "candidate": "2072fad1cbbaae4727ab4b177fe25d794a73da71",
+    "candidate": "3c990b125a0f6cd0f89fd5326124cb5972fc3595",
     "base": "77f1060449b12a0f034ed29efb4d1bd703880c64",
     "tree": "b5345feb0afd56a147d51e142dc80dcc9e3f04cb",
     "findings": "Raw boot serialized 22 network script loads; login displayed before server session confirmation. Offline button directly redirected to encrypted offline shell.",
@@ -3754,15 +3754,16 @@
     "local": "Node syntax, 12 focused unit/VM/HTTP tests passed including original byte-for-byte asset route and denied anonymous/teacher; browser binary unavailable locally; actual user physical acceptance pending.",
     "limitations": "Offline workspace still supports attendance and teacher followup and parent reply only; separate local phrase protects private drafts, unsupported workflows remain online only. No claim measured physical speed until user tests.",
     "runs": {
-      "full": 51095546595,
-      "rootless": 51095546001,
+      "full": 51095898442,
+      "rootless": 51095898369,
       "navigation": 51095545955,
+      "navigation_ref": "2072fad1cbbaae4727ab4b177fe25d794a73da71",
       "offline": 51094864438,
       "offline_test_ref": "2f428253099e6cbea584d10b4003290de1820ccd",
       "raw_sync": 51094577060,
-      "account": 51095545974
+      "account": 51095898410
     },
-    "status": "Offline and cross-device tests passed; new exact nav correction pushed; live remains 77f1060 pending gates",
+    "status": "Offline passed. Current exact candidate is test-only correction atop 2072fad1; full/rootless pending, navigation 2072fad1 identical runtime.",
     "original_candidate": "45bcf8c4fa4065bc48b4af72232e80f98773c54d",
     "first_offline_run": {
       "run": 51094577301,
@@ -3770,7 +3771,7 @@
       "fix": "2f42825 waits for native dialog removal, test-only",
       "next": "a9b323c adds staging gate path triggers, workflow-only; no runtime changes"
     },
-    "previous_candidate": "a9b323c0288c6897852f7b1cdca20b24b3873a9d",
+    "previous_candidate": "2072fad1cbbaae4727ab4b177fe25d794a73da71",
     "offline_pass": {
       "run": 51094864438,
       "pg_job": 157774221415,
@@ -3782,6 +3783,12 @@
       "job": 157773209034,
       "result": "6/7 focused checks; actual disabled Back fallback regression intercepted Next link on first central page with no backward history. Restored hidden/disabled when no preceding step and removed Home fallback (user wants one step, not Home).",
       "fix": "2072fad1"
+    },
+    "full_first_result": {
+      "run": 51094577135,
+      "job": 157773212738,
+      "result": "54/55 browser checks passed; only assertion expected redundant login toast on already authenticated home. Changed fixture to wait visible authenticated home, hidden login and manager runtime response; retained permission count assertions exactly. No runtime changes.",
+      "fix": "3c990b1"
     }
   }
 }

@@ -10,7 +10,7 @@
   "external_acceptance_run": 50966463219,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "No active shared release lease; latest existing-host release exact public readback verified. Preserve scope split; staff core issue #14 pending Dot.",
-  "next": "PR #29 adjusts existing cumulative-route regression without weakening assertions, plus rehearsal trigger coverage; await focused WebKit/PostgreSQL 50985177961 then merge if passing. Exact combined full/Hodoor/rehearsal must pass before ordinary current server deployment; investigate owner dashboard rehearsal failure in Dot's non-overlapping scope if reproducible.",
+  "next": "Await focused reviewed-calendar run 50985434680 on full synthetic schema, merge PR #29 only if passing. Dot issue #30 independently diagnoses actual owner HTTPS rehearsal failure. Then exact ordinary deployment checks; no production change yet.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3008,13 +3008,17 @@
       "run": 50984240796,
       "job": 157399342547,
       "result": "failure",
-      "failure": "exclusive owner HTTPS step after first login and allowed=true; subsequent dashboard/snapshot assertions, exact specific predicate not isolated; backup/restore and staged update checks passed"
+      "failure": "exclusive owner HTTPS step after first login and allowed=true; subsequent dashboard/snapshot assertions, exact specific predicate not isolated; backup/restore and staged update checks passed",
+      "dot_issue": 30
     },
     "fix_pr": 29,
     "fix_head": "9fd6dc86daeb2dd1c214a56721791f8609b4bd6e",
     "focused_head": "465907943cc77ecf3ce061e01156e8e9bdd47451",
     "focused_run": 50985177961,
     "release": "NOT_DEPLOYED",
-    "previous_deployed_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced"
+    "previous_deployed_sha": "98041e472aeddcc5d5e5ca518fce8ca6435ebced",
+    "focused_first_result": "failure: focused runner omitted sessions.sql; no product conclusion",
+    "focused_corrected_run": 50985434680,
+    "focused_corrected_head": "70bce610e2f1067044762d384a9f2f73f6a7c86e"
   }
 }

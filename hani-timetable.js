@@ -38,14 +38,14 @@
   });
  }
 
- function pdfFromCanvases(canvases){
+ function pdfFromCanvases(pages){
   const enc=new TextEncoder(),chunks=[],offsets=[0];let size=0;
   function add(v){const b=typeof v==='string'?enc.encode(v):v;chunks.push(b);size+=b.length}
   function obj(i,...values){offsets[i]=size;add(i+' 0 obj\n');values.forEach(add);add('\nendobj\n')}
-  add('%PDF-1.4\n');obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,'<< /Type /Pages /Count '+canvases.length+' /Kids ['+canvases.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] >>');
-  canvases.forEach((cv,i)=>{const base=3+i*3,bytes=Uint8Array.from(atob(cv.toDataURL('image/jpeg',.95).split(',')[1]),v=>v.charCodeAt(0)),stream='q 841.89 0 0 595.276 0 0 cm /Im0 Do Q\n';
+  add('%PDF-1.4\n');obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,'<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] >>');
+  pages.forEach(({width,height,bytes},i)=>{const base=3+i*3,stream='q 841.89 0 0 595.276 0 0 cm /Im0 Do Q\n';
    obj(base,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 841.89 595.276] /Resources << /XObject << /Im0 '+(base+1)+' 0 R >> >> /Contents '+(base+2)+' 0 R >>');
-   obj(base+1,'<< /Type /XObject /Subtype /Image /Width '+cv.width+' /Height '+cv.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+bytes.length+' >>\nstream\n',bytes,'\nendstream');
+   obj(base+1,'<< /Type /XObject /Subtype /Image /Width '+width+' /Height '+height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+bytes.length+' >>\nstream\n',bytes,'\nendstream');
    obj(base+2,'<< /Length '+enc.encode(stream).length+' >>\nstream\n'+stream+'endstream');
   });
   const start=size;add('xref\n0 '+offsets.length+'\n0000000000 65535 f \n');offsets.slice(1).forEach(v=>add(String(v).padStart(10,'0')+' 00000 n \n'));add('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF');return new Blob(chunks,{type:'application/pdf'});
@@ -53,7 +53,7 @@
  function renderPdfPages(sheet){
   const pages=[...sheet.querySelectorAll('.tv-page')];
   if(!pages.length||pages.length>72)throw Error('اختر عدد نسخ أقل أو اعرض الجدول أولاً');
-  return pages.map(page=>{
+  let totalBytes=0;return pages.map(page=>{
    const cv=document.createElement('canvas');cv.width=3508;cv.height=2480;const ctx=cv.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,cv.width,cv.height);ctx.textAlign='center';ctx.textBaseline='middle';ctx.direction='rtl';
    const cards=[...page.querySelectorAll('.tv-card')],four=sheet.classList.contains('four'),cols=four?2:1,rows=four?2:1,margin=48,gap=30,W=(cv.width-2*margin-(cols-1)*gap)/cols,H=(cv.height-2*margin-(rows-1)*gap)/rows;
    function text(t,x,y,w,h,max){const lines=t.split(/\n+/).map(v=>v.trim()).filter(Boolean);if(!lines.length)return;let font=Math.min(max,h/(lines.length+1));ctx.fillStyle='#16342f';ctx.font='bold '+font+'px Arial';const widest=Math.max(...lines.map(v=>ctx.measureText(v).width),1);font=Math.max(8,font*Math.min(1,(w-4)/widest));ctx.font='bold '+font+'px Arial';lines.forEach((v,i)=>ctx.fillText(v,x+w/2,y+h/2+(i-(lines.length-1)/2)*font*1.15,w-3));}
@@ -64,7 +64,7 @@
     all.forEach((row,i)=>{let j=0;for(const cell of row.cells){while(occupied[i][j])j++;const span=cell.colSpan,rs=cell.rowSpan,w=j===0?labelW+(span-1)*cw:span*cw,xx=left(j)-(span-1)*cw,yy=y+titleH+i*rowH,h=rowH*rs;for(let r=i;r<Math.min(i+rs,all.length);r++)for(let c=j;c<Math.min(j+span,n);c++)occupied[r][c]=true;j+=span;
      const colored=cell.querySelector('.tv-lesson'),bg=getComputedStyle(cell).backgroundColor,fg=colored&&getComputedStyle(colored).backgroundColor;ctx.fillStyle=bg==='rgba(0, 0, 0, 0)'?(fg&&fg!=='rgba(0, 0, 0, 0)'?fg:'#fff'):bg;ctx.fillRect(xx,yy,w,h);ctx.strokeStyle='#34544b';ctx.lineWidth=2;ctx.strokeRect(xx,yy,w,h);text(cell.innerText,xx,yy,w,h,unified?30:44);
     }});
-   });return cv;
+   });const width=cv.width,height=cv.height,bytes=Uint8Array.from(atob(cv.toDataURL('image/jpeg',.95).split(',')[1]),v=>v.charCodeAt(0));cv.width=cv.height=1;totalBytes+=bytes.length;if(totalBytes>30*1024*1024)throw Error('ملف PDF كبير؛ اختر عدد نسخ أقل');return {width,height,bytes};
   });
  }
  function mount(host){

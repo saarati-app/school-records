@@ -9,8 +9,8 @@
   "deployment_run": 51078788390,
   "external_acceptance_run": 51079635396,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "80b94f1 live, current HEAD dea872d runtime same as 7d246b8; test fixture correction after functional raw sync passed. Full/rootless/related gates pending, no deployment yet.",
-  "next": "Exact dea872d full/rootless and raw sync, earlier 7d246b8 timetable/role focused valid if same runtime and passed. Check any new failures. Do not publish until verified maintenance and backup/replay proof + raw sync. User's Windows work must remain intact.",
+  "active_scope": "80b94f1 live; shared HEAD bc933d3. Actual raw Windows/iPad central sync and timetable PG/browser passed on prior same-runtime; navigation disabled button intercept fixed, TLS test own school profile field updated. Exact publication gates pending.",
+  "next": "bc933d3377ac75346de32dc42996508e93cff438 exact full/rootless/focused (raw sync same runtime dea872d 51084225454 passed; timetable 51083805543 PG 4/4 and layout marker passed, only nav disabled pointer failed, fixed; actual nav retest). Preserve all prior evidence. Await safe deployment and publicly verify. No actual school data accepted yet.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3665,11 +3665,26 @@
     "patch": "dot-ux-prepared/combined-raw-sync-ux.patch",
     "sha256": "30b182ace66cb9f0c680f96586cc25e9cce6c39ba399e78f6c172c0969b92b0b",
     "status": "PUSHED SHARED, NOT DEPLOYED; user actual acceptance not confirmed",
-    "latest_candidate": "dea872dbf4c62da4348a06d51b5d61b47e30908b",
+    "latest_candidate": "bc933d3377ac75346de32dc42996508e93cff438",
     "raw_sync_first_run": {
       "run": 51083805985,
       "job": 157735547643,
       "result": "All raw Windows/iPad real PG data merge, distinct teacher IDs, actual server roundtrip, protected active draft, server reference preservation passed before final assertion. Fixture used Authorization bearer for original owner-protected HTML; it correctly returned 401 rather than expected cookie-authenticated other-school 403. Corrected fixture to verify both cookie 403 and bearer 401; runtime identical. Fresh exact gates pending."
-    }
+    },
+    "raw_sync_pass": {
+      "commit": "dea872dbf4c62da4348a06d51b5d61b47e30908b",
+      "run": 51084225454,
+      "result": "SUCCESS actual Chromium Windows + WebKit tablet on PG real raw asset route; pre-existing local staff merged, new staff changes visible both ways, draft preserved, timetable reference retained, other school cookie denied; same sync runtime in latest."
+    },
+    "timetable_pass": {
+      "run": 51083805543,
+      "job": 157735547992,
+      "markers": [
+        "TEACHER_SETTINGS_PG_HTTP_BROWSER_DRAFT_SCOPE_AND_COLOR_PASS",
+        "TIMETABLE_FULL_VIEW_DEFAULT_CLASSES_TEACHER_SCOPE_REFRESH_ZOOM_PDF_PASS"
+      ],
+      "note": "4/4 PG, actual browser layout marker; only nav focused case failed due disabled arrow intercepting pointer; latest CSS hidden+pointer-events none when disabled."
+    },
+    "latest_changes": "bc933d3 disables pointer interception and hides unavailable back arrow; TLS recovery fixture expects own school added to /me, not changing actual recovery; exact gates rerun."
   }
 }

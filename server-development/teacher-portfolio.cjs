@@ -1,0 +1,33 @@
+'use strict';
+const catalog=require('./teacher-portfolio-catalog.cjs'),attachments=require('./message-attachments.cjs');
+const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
+const year=v=>{if(typeof v!=='string'||!/^\d{4}-\d{4}$/.test(v)||Number(v.slice(5))!==Number(v.slice(0,4))+1)fail(400,'حدد عامًا دراسيًا متتابعًا');return v};
+const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(v);
+const text=(v,n)=>typeof v==='string'&&v.length<=n&&!/[\p{Cc}\p{Cf}]/u.test(v);
+const meta='id::text,teacher,school_year AS year,category,subcategory,title,name,mime,sha256,octet_length(content) AS size,created_at AS "createdAt"';
+function open(pool,{boundRoster=false}={}){
+ async function tx(session,fn){const c=await pool.connect();try{await c.query('BEGIN');const q=await c.query("SELECT id,role,school FROM hani_sign_accounts WHERE id=$1 AND active=true FOR SHARE",[session.id]);if(!q.rowCount)fail(401,'Unauthorized');const a=q.rows[0];if(!['manager','teacher'].includes(a.role))fail(403,'Forbidden');const result=await fn(c,a);await c.query('COMMIT');return result}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}}
+ async function directory(c,a){
+  const accounts=(await c.query("SELECT id FROM hani_sign_accounts WHERE active=true AND role='teacher' AND school=$1 AND ($2='manager' OR id=$3) ORDER BY id",[a.school,a.role,a.id])).rows;
+  if(!boundRoster)return accounts.map(x=>({id:x.id,name:x.id}));
+  const roster=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1',[a.school])).rows[0]?.payload?.staff||[];
+  const bindings=(await c.query('SELECT account,source_staff_id FROM hani_staff_account_bindings WHERE school=$1 AND account=ANY($2::text[])',[a.school,accounts.map(x=>x.id)])).rows;
+  return accounts.map(x=>{const map=bindings.find(b=>b.account===x.id),matches=map?roster.filter(r=>String(r.id??'')===map.source_staff_id):[],name=matches.length===1&&text(matches[0].name,150)&&matches[0].name.trim()?matches[0].name.trim():x.id;return {id:x.id,name}});
+ }
+ return {
+  list(session,teacher,schoolYear){return tx(session,async(c,a)=>{year(schoolYear);const teachers=await directory(c,a);if(a.role==='teacher'&&teacher&&teacher!==a.id)fail(404,'Teacher unavailable');const selected=a.role==='teacher'?a.id:teacher||teachers[0]?.id||null;if(selected&&!teachers.some(x=>x.id===selected))fail(404,'Teacher unavailable');const rows=selected?(await c.query('SELECT '+meta+' FROM hani_teacher_portfolio_evidence WHERE school=$1 AND teacher=$2 AND school_year=$3 ORDER BY category,created_at,id',[a.school,selected,schoolYear])).rows:[];return {account:a.id,role:a.role,teachers,teacher:selected,year:schoolYear,catalog,rows}})},
+  upload(session,b){return tx(session,async(c,a)=>{
+    if(a.role!=='teacher')fail(403,'Teacher only');
+    if(!b||b.expectedAccount!==a.id||!uuid(b.id)||!text(b.title,160))fail(400,'Invalid upload');
+    year(b.year);if(!Number.isInteger(b.category)||!Number.isInteger(b.subcategory)||b.category<1||b.category>catalog.length||b.subcategory<1||b.subcategory>=catalog[b.category-1].length)fail(400,'Invalid requirement');
+    const f=attachments.validate([b.file])[0];if(!['image/png','image/jpeg','application/pdf'].includes(f.type))fail(400,'Unsupported evidence');
+    await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[JSON.stringify(['teacher-portfolio',a.school,a.id,b.year,b.category])]);
+    const old=(await c.query('SELECT '+meta+' FROM hani_teacher_portfolio_evidence WHERE id=$1 AND school=$2 AND teacher=$3',[b.id,a.school,a.id])).rows[0];
+    if(old){if(old.year!==b.year||old.category!==b.category||old.subcategory!==b.subcategory||old.title!==b.title.trim()||old.name!==f.name||old.mime!==f.type||old.sha256!==f.sha)fail(409,'Upload identity conflict');return old}
+    const count=(await c.query('SELECT count(*)::int AS n FROM hani_teacher_portfolio_evidence WHERE school=$1 AND teacher=$2 AND school_year=$3 AND category=$4',[a.school,a.id,b.year,b.category])).rows[0].n;if(count>=5)fail(409,'اكتمل حد الشواهد لهذا البند الرئيسي');
+    const q=await c.query('INSERT INTO hani_teacher_portfolio_evidence(id,school,teacher,school_year,category,subcategory,title,name,mime,sha256,content) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT DO NOTHING RETURNING '+meta,[b.id,a.school,a.id,b.year,b.category,b.subcategory,b.title.trim(),f.name,f.type,f.sha,f.bytes]);if(!q.rowCount)fail(409,'Upload identity conflict');return q.rows[0]
+  })},
+  file(session,id){return tx(session,async(c,a)=>{if(!uuid(id))fail(404,'Not found');const q=await c.query("SELECT e.name,e.mime,e.content,e.sha256 FROM hani_teacher_portfolio_evidence e JOIN hani_sign_accounts t ON t.id=e.teacher AND t.school=e.school AND t.role='teacher' AND t.active=true WHERE e.id=$1 AND e.school=$2 AND ($3='manager' OR e.teacher=$4)",[id,a.school,a.role,a.id]);if(!q.rowCount)fail(404,'Not found');return q.rows[0]})}
+ }
+}
+module.exports={open};

@@ -23,6 +23,10 @@ try{
   if(bootError)throw bootError;
  }
  if(!window.schoolStorage492.state.revision){if(!(await save()))throw Error('تعذر حفظ البيانات الابتدائية')}
+ if(/^\/api\/signing\/v5(?:-original)?\/index\.html$/.test(location.pathname)){
+  try{for(const file of ['raw-central-sync-model.js','raw-central-sync.js'])await new Promise((res,rej)=>{const el=document.createElement('script');el.src=file;el.onload=res;el.onerror=()=>rej(Error('تعذر تشغيل المزامنة المركزية'));document.head.append(el)});void window.HaniRawCentralSync?.start()}catch{}
+ }
+
  cover.remove();
 }catch(e){cover.remove();window.schoolStorage492?.fail(e);if(!window.schoolStorage492){alert('تعذر بدء التخزين. لا تمسح بيانات Safari.')}}finally{window.removeEventListener('error',watch)}
 })();

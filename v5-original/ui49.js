@@ -23,4 +23,15 @@ const v87=document.createElement('style');v87.textContent=`.viewer49[open]{displ
 {let z=document.createElement("style");z.textContent=`.viewer49 .stage49{touch-action:pan-x pan-y!important}.viewer49 .stage49 section{width:max(100%,calc(100% * var(--v95zoom,1)));box-sizing:border-box}.viewer49 .stage49 .paper49{width:min(100%,calc(820px * var(--v95zoom,1)));max-width:100%}.v95marks{width:min(90vw,440px);border:1px solid #bdd3cb;border-radius:14px;padding:18px}.v95marks label{display:block;margin:12px 0}.v95marks input{width:100%}`;document.head.append(z)}
 
 // Hosted navigation is initialized from the existing UI script so original V5 index bytes remain unchanged.
-(()=>{if(!location.pathname.startsWith('/api/signing/v5-original/')&&!location.pathname.startsWith('/api/signing/v5/'))return;const btn=document.getElementById('back');if(!btn)return;const priorBack=btn.onclick;window.schoolLocalViewBack=()=>{if(typeof stack==='undefined'||!stack.length)return false;back();return true};btn.textContent='‹ رجوع';btn.setAttribute('aria-label','رجوع خطوة واحدة');btn.setAttribute('data-hani-view-controls','');btn.onclick=()=>{if(window.HaniViewGuard?.back())return;if(window.schoolLocalViewBack())return;if(typeof priorBack==='function'&&typeof stack==='undefined')priorBack.call(btn)};if(!window.HaniViewGuard&&!document.querySelector('script[src="/hani-view-guard.js"]')){const script=document.createElement('script');script.src='/hani-view-guard.js';script.async=true;document.head.append(script)}})();
+(()=>{if(!location.pathname.startsWith('/api/signing/v5-original/')&&!location.pathname.startsWith('/api/signing/v5/'))return;
+ const btn=document.getElementById('back');if(!btn)return;
+ const priorBack=btn.onclick;
+ window.schoolLocalViewBack=()=>{if(typeof stack==='undefined'||!stack.length)return false;back();return true};
+ window.schoolLocalViewOpen=view=>{const target={home:'home',favorites:'favorites4990',settings:'settings'}[view];if(!target||typeof go!=='function')return false;
+  for(const dialog of [...document.querySelectorAll('dialog[open]')].reverse())dialog.close();
+  if(route!==target)go(target);else window.scrollTo(0,0);return true;};
+ btn.textContent='‹';btn.setAttribute('aria-label','رجوع خطوة واحدة');btn.title='رجوع';btn.setAttribute('data-hani-view-controls','');btn.classList.add('hani-floating-back');
+ btn.onclick=()=>{if(window.HaniViewGuard?.back())return;if(window.schoolLocalViewBack())return;if(typeof priorBack==='function'&&typeof stack==='undefined')priorBack.call(btn)};
+ const query=new URLSearchParams(location.search),target=query.get('nav');if(['home','favorites','settings'].includes(target)){query.delete('nav');history.replaceState(history.state,'',location.pathname+(query.size?'?'+query:'')+location.hash);let attempts=0;const openRequestedView=()=>{if(typeof window.favoriteToggle4987==='function'||attempts++>=300)window.schoolLocalViewOpen(target);else setTimeout(openRequestedView,25)};setTimeout(openRequestedView,0);}
+ if(!window.HaniViewGuard&&!document.querySelector('script[src="/hani-view-guard.js"]')){const script=document.createElement('script');script.src='/hani-view-guard.js';script.async=true;document.head.append(script)}
+})();

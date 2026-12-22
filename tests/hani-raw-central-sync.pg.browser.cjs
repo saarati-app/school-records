@@ -1,0 +1,35 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{Pool}=require('pg'),{chromium,webkit,devices}=require('playwright');
+const {serve,sessions}=require('../server-development/sequential-http.cjs'),stageOpen=require('../server-development/legacy-stage.cjs').open,signOpen=require('../server-development/sequential-store.cjs').open,{originalV5Assets}=require('../server-development/original-v5-assets.cjs');
+test('actual raw V5 Windows and iPad same account merge saved teacher registrations and preserve drafts', {timeout:90000},async()=>{
+ const url=new URL(process.env.HANI_RAW_SYNC_TEST_DB);assert.ok(['127.0.0.1','localhost'].includes(url.hostname)||(process.env.GITHUB_ACTIONS==='true'&&url.hostname==='postgres'));assert.equal(url.pathname,'/hani_raw_sync');assert.equal(url.username,'hani_test');
+ const pool=new Pool({connectionString:url.href});let server,win,ipad;
+ try{
+  for(const file of ['schema.sql','sessions.sql','legacy-stage.sql'])await pool.query(fs.readFileSync(path.join(__dirname,'../server-development',file),'utf8'));
+  await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES('raw-sync-owner','raw-sync-fixture','manager'),('raw-sync-foreign','other-fixture','manager')");
+  const owner={id:'raw-sync-owner'},auth=sessions(pool),stage=stageOpen(pool);
+  const seed={schema:1,school:'مدرستي',director:'مدير المدرسة',year:'١٤٤٨',staff:[],events:[],late:[],letters:[],meetings:[],duties:[],plans:{},serial:1,archives:[],lastSync:null,dirty:true};
+  await stage.write(owner,{revision:0,expectedAccount:owner.id,payload:{...seed,staff:[{id:'teacher-a',name:'معلم اختبار أول'}],v5TimetableReference:{fixture:'central reference'}}});
+  const assets=originalV5Assets();
+  for(const name of ['hani-view-guard.js','hani-push-client.js','hani-visual-status.js','hani-push-worker.js'])assets['/'+name]={type:'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(__dirname,'..',name))};
+  server=serve(signOpen(pool),auth,assets,{legacyStage:stage,ownerDashboard:{allowed:async a=>a.id===owner.id},ownerProtectedAssets:new Set(Object.keys(assets).filter(x=>x.startsWith('/api/signing/v5-original/'))),legacyOwnerOnly:true,allowInsecureDevelopment:true});
+  await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port,entry=origin+'/api/signing/v5-original/index.html';
+  win=await chromium.launch();ipad=await webkit.launch();const wc=await win.newContext({viewport:{width:1280,height:800}}),ic=await ipad.newContext({...devices['iPad Mini']});
+  for(const c of [wc,ic])await c.addCookies([{name:'hani_session',value:await auth.issue(owner.id),url:origin,httpOnly:true,sameSite:'Strict'}]);
+  // Simulates the local work already entered in the user's previous raw Windows version.
+  await wc.addInitScript(({seed})=>{if(!localStorage.getItem('school-idb-492-migrated')&&!localStorage.getItem('school-web-v1'))localStorage.setItem('school-web-v1',JSON.stringify({...seed,staff:[{id:'teacher-a',name:'معلم اختبار أول',subjects:['رياضيات']},{id:'teacher-b',name:'معلم اختبار ثان',subjects:['علوم']}]}))},{seed});
+  const a=await wc.newPage(),b=await ic.newPage();await a.goto(entry);await a.waitForFunction(()=>document.getElementById('hani-central-sync-state')?.textContent.includes('متزامن مع مرفقي'));
+  let remote=await stage.read(owner);assert.deepEqual(remote.payload.staff.map(x=>x.id).sort(),['teacher-a','teacher-b']);assert.equal(remote.payload.v5TimetableReference.fixture,'central reference');
+  const own=await a.request.get(origin+'/api/signing/me');assert.equal((await own.json()).school,'raw-sync-fixture');
+  await b.goto(entry);await b.waitForFunction(()=>window.schoolStorage492?.readInitial()?.staff?.some(x=>x.id==='teacher-b'));assert.equal(await b.evaluate(()=>db.staff.length),2);
+  await b.evaluate(async()=>{db.staff.push({id:'teacher-c',name:'معلم اختبار ثالث'});await writeSchool49(db);await HaniRawCentralSync.sync()});await b.waitForFunction(()=>document.getElementById('hani-central-sync-state')?.textContent.includes('متزامن مع مرفقي'));await a.evaluate(()=>HaniRawCentralSync.sync());await a.waitForFunction(()=>db.staff.some(x=>x.id==='teacher-c'));
+  // A live native draft must not be replaced while another device writes.
+  await b.evaluate(()=>{draft={id:'unsaved-local-draft'};});
+  await a.evaluate(async()=>{db.staff.push({id:'teacher-d',name:'معلم اختبار رابع'});await writeSchool49(db);await HaniRawCentralSync.sync()});await a.waitForFunction(()=>document.getElementById('hani-central-sync-state')?.textContent.includes('متزامن مع مرفقي'));
+  await b.evaluate(()=>HaniRawCentralSync.sync());assert.equal(await b.evaluate(()=>draft.id),'unsaved-local-draft');assert.equal(await b.evaluate(()=>db.staff.some(x=>x.id==='teacher-d')),false);
+  await b.evaluate(async()=>{draft=null;await HaniRawCentralSync.sync()});await b.waitForFunction(()=>db.staff.some(x=>x.id==='teacher-d'));
+  remote=await stage.read(owner);assert.deepEqual(remote.payload.staff.map(x=>x.id).sort(),['teacher-a','teacher-b','teacher-c','teacher-d']);assert.equal(remote.payload.v5TimetableReference.fixture,'central reference');
+  const denied=await fetch(entry,{headers:{Authorization:'Bearer '+await auth.issue('raw-sync-foreign')}});assert.equal(denied.status,403);
+  console.log('HANI_RAW_V5_WINDOWS_IPAD_CENTRAL_STAFF_PRESERVED_PASS');
+ }finally{if(win)await win.close();if(ipad)await ipad.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
+});

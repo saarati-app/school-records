@@ -21,5 +21,10 @@ async function idle(){await chain;if(fault)throw fault}
 async function verify(){await idle();let rec=await read('current');if(!rec||rec.rev!==rev||rec.json!==initial)throw Error('لم تتطابق القراءة مع آخر نسخة مؤكدة في هذه النافذة');let d=valid(rec.json);return {revision:rec.rev,bytes:size(rec.json),staff:d.staff.length,events:d.events.length,at:rec.at}}
 for(const kind of ['click','submit','change'])document.addEventListener(kind,e=>{if(active>0&&!fault&&e.isTrusted){e.preventDefault();e.stopImmediatePropagation()}},true);
 window.addEventListener('beforeunload',e=>{if(active){e.preventDefault();e.returnValue=''}});
-window.schoolStorage492={start,foundationScope,write,idle,verify,fail,exportText,state,readInitial:()=>initial?valid(initial):null,exportCommitted:()=>exportText(initial),get busy(){return active>0},get failed(){return !!fault}};
+async function centralSyncRead(){return read('central-sync-base-v1')}
+async function centralSyncApply(payload,expected,meta){
+ await idle();if(fault||active||rev!==expected)return false;
+ let json=JSON.stringify(payload);valid(json);active++;try{const result=await tx('readwrite',(s,done,abort)=>{let r=s.get('current');r.onsuccess=()=>{try{const old=r.result;if(!old||old.rev!==expected||old.json!==initial){done(null);return}let next=old;if(json!==old.json){next={rev:old.rev+1,json,at:new Date().toISOString()};s.put(old,'central-before-'+crypto.randomUUID());s.put(old,'previous');s.put(next,'current')}s.put(meta,'central-sync-base-v1');done(next)}catch(e){abort(e)}}});if(!result)return false;syncState(result);return true;}finally{active--}
+}
+window.schoolStorage492={start,foundationScope,write,idle,verify,fail,exportText,state,centralSyncRead,centralSyncApply,readInitial:()=>initial?valid(initial):null,exportCommitted:()=>exportText(initial),get busy(){return active>0},get failed(){return !!fault}};
 })();

@@ -1,0 +1,42 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {Pool}=require('pg'),{randomUUID}=require('node:crypto'),fs=require('node:fs'),path=require('node:path');
+const {webkit,devices}=require('playwright');
+const {open:studentOpen}=require('../server-development/student-store.cjs');
+const {open:recordOpen}=require('../server-development/sequential-store.cjs');
+const {serve,sessions}=require('../server-development/sequential-http.cjs');
+test('manager chooses only permitted approved lessons and sees atomic conflict rejection in timetable UI',{timeout:90000},async()=>{
+ const db=new URL(process.env.HANI_TEST_DB);assert.ok(['localhost','127.0.0.1'].includes(db.hostname)&&db.pathname==='/hani_test'&&db.username==='hani_test');
+ const pool=new Pool({connectionString:db.href}),school='swap-ui-'+randomUUID(),m=school+'-m',t1=school+'-a',t2=school+'-b',t3=school+'-c';
+ let browser,server;
+ try{
+  for(const [id,role] of [[m,'manager'],[t1,'teacher'],[t2,'teacher'],[t3,'teacher'],...[1,2,3,4,5].map(g=>[school+'-s'+g,'student'])])await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[id,school,role]);
+  const st=studentOpen(pool),auth=sessions(pool),actor={id:m},initial='2027-02-01',effective='2027-02-08';
+  for(const g of [1,2,3,4,5])await st.profile(actor,school+'-s'+g,'Synthetic '+g,g,'أ');
+  const slot=(period,subject,teacher)=>({period,subject,teacher,start:420+(period-1)*45,end:465+(period-1)*45});
+  const put=(g,w,periods,at=initial)=>st.timetable(actor,g,'أ',w,at,periods);
+  await put(1,0,[slot(1,'لغتي',t1),slot(2,'رياضيات',t2),slot(3,'قرآن',t1)]);
+  await put(2,1,[slot(1,'علوم',t3)]);
+  await put(3,2,[slot(1,'علوم',t3)]);
+  await put(4,2,[slot(1,'لغتي',t1),slot(2,'العلوم',t3)]);
+  await put(5,2,[slot(1,'لغتي',t1)],'2027-02-15');
+  const assets={};for(const f of ['hani-timetable.html','hani-timetable.js','hani-visual-status.js'])assets['/'+f]={type:f.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8',body:fs.readFileSync(path.resolve(__dirname,'..',f))};
+  server=serve(recordOpen(pool),auth,assets,{studentStore:st,allowInsecureDevelopment:true});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const url='http://127.0.0.1:'+server.address().port;browser=await webkit.launch();
+  const page=await browser.newPage({...devices['iPad Mini']});await page.context().addCookies([{name:'hani_session',value:await auth.issue(m),url}]);
+  await page.clock.setFixedTime(new Date('2027-02-07T09:00:00Z'));await page.addInitScript(()=>{window.confirm=()=>true});
+  await page.goto(url+'/hani-timetable.html?portal=1');await page.locator('#swapToggle').waitFor();await page.locator('#swapToggle').click();
+  const labels=await page.locator('#swapFirst option').allTextContents();assert.ok(!labels.some(s=>s.includes('قرآن')));assert.ok(labels.some(s=>s.includes('الصف 1')));
+  const choose=async(id,grade,period)=>{const select=page.locator(id);const opts=await select.locator('option').evaluateAll(nodes=>nodes.map(o=>({label:o.textContent,value:o.value})));const v=opts.find(o=>o.label.includes('الصف '+grade+' /')&&o.label.includes('الحصة '+period+' —'));assert.ok(v);await select.selectOption(v.value);};
+  await choose('#swapFirst',1,1);await choose('#swapSecond',2,1);await page.locator('#swapEffective').fill(effective);await page.locator('#swapApply').click();
+  await page.waitForFunction(()=>document.querySelector('#swapStatus')?.textContent.includes('تم اعتماد التبديل'));
+  assert.deepEqual((await st.timetableRead(actor,1,'أ',0,effective)).periods,[slot(1,'علوم',t3),slot(2,'رياضيات',t2),slot(3,'قرآن',t1)]);
+  assert.equal((await st.timetableRead(actor,2,'أ',1,effective)).periods[0].teacher,t1);
+  assert.equal((await st.timetableRead(actor,1,'أ',0,initial)).periods[0].teacher,t1);
+  await page.locator('#swapToggle').click();await choose('#swapFirst',3,1);await choose('#swapSecond',4,1);await page.locator('#swapEffective').fill(effective);await page.locator('#swapApply').click();
+  await page.waitForFunction(()=>document.querySelector('#swapStatus')?.textContent.includes('تعارض'));
+  assert.ok((await page.locator('#swapStatus').textContent()).includes('الصف 5'));assert.equal((await st.timetableRead(actor,3,'أ',2,effective)).effective,initial);assert.equal((await st.timetableRead(actor,4,'أ',2,effective)).effective,initial);
+  assert.equal(await page.locator('#swapPanel').isVisible(),true);
+  console.log('V5_TIMETABLE_MANAGER_TWO_LESSON_ATOMIC_SWAP_CONFLICT_WEBKIT_PASS');
+ }finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));await pool.end();}
+});

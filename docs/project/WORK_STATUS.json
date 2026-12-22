@@ -2744,7 +2744,7 @@
     "remote_head": "e954f597dfbf6bb47f4991a8dbe945471f2c0d0b",
     "pr": 20,
     "pr_draft": true,
-    "status": "ISOLATED_BACKEND_DRAFT_REAL_PG_WEBKIT_VALIDATION_PENDING",
+    "status": "ISOLATED_REAL_PG_WEBKIT_PASS_READY_FOR_CHATGPT_REVIEW",
     "scope": [
       "server-development/staff-ledger.cjs",
       "tests/hani-staff-ledger.test.cjs",
@@ -2760,11 +2760,17 @@
     },
     "ci": {
       "run": 50976270954,
-      "status": "PENDING",
-      "scope": "Disposable PostgreSQL 16, teacher WebKit portal, waiting constraints and exact PDF archive; synthetic only"
+      "status": "SUCCESS",
+      "scope": "Disposable PostgreSQL 16, teacher WebKit portal, waiting constraints and exact PDF archive; synthetic only",
+      "job": 157373382384,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "marker": "DOT_REAL_PG_STAFF_BATCH_TEACHER_PORTAL_WAITING_ARCHIVE_PASS",
+      "evidence": "Actual PostgreSQL 16, iPhone-emulated WebKit teacher portal with typed reply and own ink, wrong-school/other-role denial, manager approval plus archived PDF, 2 simultaneous absences with nonconflicting cover, cumulative links, exact retry, overlap rejection, audited pristine-only upgrade and signed historical record byte equality."
     },
     "implementation": "Structured teacher reply and manager decision in new batch drafts, serialized overlap checks with exact replay, waiting runs only for newly written batch absences, audit/version upgrade for pristine generic version 1; never rewrite signed/approved/edited history.",
-    "next": "Check exact draft CI, fix only impacted code/tests if needed; ChatGPT reviews and integrates with UI PR #13 on its own coordinated branch. No merge, server changes, account deletion, data transfer or deployment by Dot.",
+    "next": "ChatGPT review and integrate with PR #13 using exact current development base, run combined changed-code/UI and routine release checks. No merge or publication by Dot; device/live acceptance open.",
     "safe_to_merge": false,
     "safe_to_deploy": false
   }

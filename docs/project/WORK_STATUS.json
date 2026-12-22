@@ -1,13 +1,13 @@
 {
-  "last_verified": "2026-12-22T17:32:37Z",
+  "last_verified": "2026-12-22T19:26:21Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "Exact 4ca9cf7 STAGE_READY on Mrfqy; approved modern staff records preserved, teacher settings live draft and colors tested PG/HTTP/WebKit; owner real school import and device acceptance pending.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "1120e8252febd9edcc55d0b52b15b235164d6b36",
+  "verified_code_base": "33ff972f29aea3c94d42ea87d236377d18a54bc6",
   "staging_deployed_sha": "33ff972f29aea3c94d42ea87d236377d18a54bc6",
   "infra_ref": "ec284315570059abb922365e45fefa8e7e384195",
   "deployment_run": 51148218793,
-  "external_acceptance_run": 51123960173,
+  "external_acceptance_run": 51148709589,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "1120e82 live on Mرفقي and independently HTTPS verified at 20:32 Riyadh. User told to begin testing, no further unrequested development.",
   "next": "User-led acceptance of current release (same original V5 URL, refresh without clearing data). Follow specific new issues; existing offline scope limited and physical acceptance not yet evidenced.",
@@ -57,18 +57,16 @@
   },
   "previous_staging_deployed_sha": "1120e8252febd9edcc55d0b52b15b235164d6b36",
   "verified_release": {
-    "sha": "1120e8252febd9edcc55d0b52b15b235164d6b36",
-    "scope": "Complete current user-requested V5 package: accountability original facts/reply/attachment & current-only actions, daily canonical absence/waiting, 16 approved meeting template previews, record reminders, central timed notices and canonical teacher portfolio, official letter sequence and numeric Hijri PDF, real raw owner release badge, prior navigation/sync and scoped encrypted offline preserved.",
-    "full": 51122214999,
-    "rehearsal": 51122214917,
-    "raw": 51122215042,
-    "account": 51122214826,
-    "combined_runtime": 51109759015,
-    "accountability": 51104000284,
-    "letter": 51104060195,
-    "deployment": 51123352421,
-    "external": 51123960173,
-    "verified_at_utc": "2026-12-22T17:32:37Z",
+    "sha": "33ff972f29aea3c94d42ea87d236377d18a54bc6",
+    "scope": "Owner-approved three Ministry models: direct focused paper attendance with recipient and notes, actual sequence and A4 archive; raw correspondence fixed sender/free To/high-density approved format and central number; assignment manager then linked teacher, one native reference/number, complete current PDF and archived vector actual signatures. No new paper file upload or applied stamp; previous records and school data preserved.",
+    "full": 51147058650,
+    "rehearsal": 51147058683,
+    "raw": 51147059047,
+    "letter": 51147058658,
+    "paper": 51146772064,
+    "deployment": 51148218793,
+    "external": 51148709589,
+    "verified_at_utc": "2026-12-22T19:26:21Z",
     "physical_device_acceptance": false
   },
   "private_workbook_version": 14,
@@ -264,16 +262,18 @@
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   },
   "previous_verified_release": {
-    "sha": "3c990b125a0f6cd0f89fd5326124cb5972fc3595",
-    "scope": "Original V5 nav compact bar, one-step Back, no login flash, concurrent script downloads preserving execution order, in-place scope-limited secure offline preparation; physical acceptance pending.",
-    "full": 51095898442,
-    "rehearsal": 51095898369,
-    "offline": 51094864438,
-    "focused": 51098090033,
-    "account_recovery": 51095898410,
-    "deployment": 51098382237,
-    "external": 51098809797,
-    "verified_at_utc": "2026-12-22T15:41:07Z",
+    "sha": "1120e8252febd9edcc55d0b52b15b235164d6b36",
+    "scope": "Complete current user-requested V5 package: accountability original facts/reply/attachment & current-only actions, daily canonical absence/waiting, 16 approved meeting template previews, record reminders, central timed notices and canonical teacher portfolio, official letter sequence and numeric Hijri PDF, real raw owner release badge, prior navigation/sync and scoped encrypted offline preserved.",
+    "full": 51122214999,
+    "rehearsal": 51122214917,
+    "raw": 51122215042,
+    "account": 51122214826,
+    "combined_runtime": 51109759015,
+    "accountability": 51104000284,
+    "letter": 51104060195,
+    "deployment": 51123352421,
+    "external": 51123960173,
+    "verified_at_utc": "2026-12-22T17:32:37Z",
     "physical_device_acceptance": false
   },
   "chatgpt_v5_continuity": {
@@ -4048,7 +4048,7 @@
     "status": "DEPLOYED actual host HANI_PILOT_RELEASE_VISIBLE_OK and exact authenticated raw rootless HANI_RAW_V5_VISIBLE_DEPLOYED_RELEASE_OK; physical user display pending"
   },
   "v5_approved_admin_forms_20261222": {
-    "status": "ACTUAL_STAGE_DEPLOYED_EXTERNAL_VERIFICATION_PENDING",
+    "status": "PUBLISHED_EXISTING_MRFQY_AND_EXTERNALLY_VERIFIED",
     "base": "1120e8252febd9edcc55d0b52b15b235164d6b36",
     "integration_branch": "task/v5-approved-admin-models-20261222",
     "navigation_checkpoint": "ef13666836e7953f3a235841fab2d0f4a3afec46",
@@ -4056,9 +4056,9 @@
     "scope": "Three approved Ministry models. Existing raw V5 source preserved; new letters canonical numbering, from fixed and To free, acting-principal assignment signed with central manager/teacher account binding / same transaction reference and exact archived source PDF. Paper attendance uses existing synthetic gate and three real vector slots; notes only, no new attachment uploader or actual stamp mechanism. Candidate tests pending. No new school data.",
     "preview": "معاينة_النماذج_بعد_التعديل.pdf",
     "school_data_mutated": false,
-    "safe_to_deploy": false,
+    "safe_to_deploy": true,
     "physical_acceptance": false,
-    "updated_at_utc": "2026-12-22T19:26:02.469Z",
+    "updated_at_utc": "2026-12-22T19:28:00.654Z",
     "navigation_ci": {
       "run": 51144136291,
       "job": 157947296868,
@@ -4107,7 +4107,7 @@
       ],
       "result": "passed; only boot-mount corrective change from prior tested paper and native navigation candidate"
     },
-    "next": "Observe external check only; no additional publish required.",
+    "next": "Wait for user physical use and specific corrections; no automatic unrelated development.",
     "exact_full_run": 51147058650,
     "exact_rootless_run": 51147058683,
     "exact_letter_run": 51147058658,
@@ -4132,6 +4132,18 @@
       "HANI_STAGE_UPDATE_OK",
       "HANI_STAGE_READY 33ff972f29aea3c94d42ea87d236377d18a54bc6"
     ],
-    "external_commit": "4d5168d679d283d67a15cc22d3a4f73555f5f1d0"
+    "external_commit": "4d5168d679d283d67a15cc22d3a4f73555f5f1d0",
+    "external_run": 51148709589,
+    "external_job": 157963173787,
+    "external_markers": [
+      "HANI_PUBLIC_CERT_PRESENT",
+      "HANI_CERT_AUTO_RENEW_ENABLED",
+      "HANI_PREMIUM_PORTAL_EXTERNAL_OK",
+      "HANI_EXTERNAL_PORTAL_AND_PORT_CHECK_OK",
+      "HANI_STAGE_READY 33ff972f29aea3c94d42ea87d236377d18a54bc6"
+    ],
+    "verified_at_utc": "2026-12-22T19:26:21Z",
+    "remaining": "Owner device trial; paper attendance actual file attachment/stamp not newly implemented, synthetic pilot gate retained. No school data touched.",
+    "user_result_sent": "2026-12-22T19:27:52Z"
   }
 }

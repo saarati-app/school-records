@@ -1,15 +1,15 @@
 {
   "last_verified": "2026-12-22",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Complete V5 timetable UI deployed on existing synthetic staging server; exact server readiness/normal rollback markers verified; independent public asset readback pending. New staff absence UI tested isolated, core teacher response pending.",
+  "status": "Complete V5 timetable UI deployed and exact public assets verified on the existing staging server. Staff absence frontend isolated browser pass; teacher response core dependency open.",
   "shared_branch": "hani-v5-6-development",
   "verified_code_base": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
   "staging_deployed_sha": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
   "infra_ref": "7da603aff20716fdf2031eeba401b2ba8a9a7219",
   "deployment_run": 50957137419,
-  "external_acceptance_run": null,
+  "external_acceptance_run": 50957516272,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "No shared code write lease; controlled complete timetable release succeeded on existing staging; public readback pending.",
+  "active_scope": "No active shared release lease; complete timetable published and externally verified; isolated staff candidate pending core.",
   "next": "Verify existing-server timetable release; finish simple teacher absence UI CI, coordinate structured staff accountability and cumulative/waiting core with Dot, remove only verified old synthetic teacher accounts via existing private controls, then student absence and related records.",
   "pending": [
     "physical device acceptance",
@@ -64,7 +64,7 @@
     "workflow_groups_passed": 12,
     "workflow_groups_failed": 0,
     "deployment": 50957137419,
-    "external": null
+    "external": 50957516272
   },
   "private_workbook_version": 14,
   "owner_dashboard_checkpoint": {
@@ -398,8 +398,9 @@
   "active_checkpoint": {
     "sha": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
     "branch": "hani-v5-6-development",
-    "status": "staging-deployed-server-ready-external-readback-pending",
-    "deployment": 50957137419
+    "status": "published-synthetic-verified",
+    "deployment": 50957137419,
+    "external": 50957516272
   },
   "counter_evidence_checkpoint": {
     "owner": "ChatGPT",
@@ -1010,8 +1011,8 @@
       "base_sha": null,
       "remote_head": null,
       "file_scope": [],
-      "checkpoint": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8",
-      "next_step": "No open shared lease. Normal scoped V5 work authorized under restored roles; coordinate nonoverlap and release checks. Historic independent recovery risks remain open but no longer impose a global administrative hold."
+      "checkpoint": "be042a6bef36f791ae280c8f44b5ab844ebc1772",
+      "next_step": "No active lease; exact timetable published and externally verified. Continue scoped staff absence and outstanding records under restored ChatGPT/Dot division."
     },
     "restore_points": {
       "original_main": "d8d753e5c9a615ebdd1df3edfd8f903d2343b305",
@@ -2143,7 +2144,7 @@
       "complete_timetable_native_entry_20261222": {
         "owner": "ChatGPT",
         "source": "Owner reported broken static class preview and empty legacy teacher PDF on actual iPhone Safari and requested complete timetable inside existing V5 website.",
-        "status": "PUBLISHED_ON_EXISTING_SYNTHETIC_STAGING_EXACT_SERVER_READY_PUBLIC_READBACK_PENDING",
+        "status": "PUBLISHED_EXISTING_STAGING_EXACT_PUBLIC_ASSETS_VERIFIED",
         "branch": "integration/timetable-complete-ui-20261222",
         "base_sha": "360e9fbe4df4636aac661d84ab4b9eaaa64926f8",
         "remote_head": "82ea2ccae870a416e173391ea33c3c5395f674cd",
@@ -2323,7 +2324,11 @@
         "external_verification": {
           "branch": "verification/timetable-complete-public-20261222",
           "head": "07285ad288e79543515ab1c4a12998a4c088692b",
-          "status": "PENDING"
+          "status": "PASS",
+          "run": 50957516272,
+          "job": 157311744602,
+          "marker": "HANI_COMPLETE_TIMETABLE_PUBLIC_ASSETS_TLS_DENIAL_PASS",
+          "scope": "TLS exact HTML and JS byte comparison, public readiness and unauthorized API denial. No physical device, actual timetable school data or private account acceptance."
         }
       }
     },
@@ -2339,7 +2344,7 @@
       "school_data": "Only through authorized private authenticated school workflow, correct verified account mapping and existing role controls; never GitHub, synthetic fixtures, public links, unverified destinations, or secrets in logs. Do not bypass login, TLS, access control, backup mechanism or branch protection.",
       "provider": "No contact, purchase, server relocation or restore required as prerequisite.",
       "baseline": "Keep original V5 and current verified site; do not roll back or rebuild merely to remove administrative gate.",
-      "current_candidate": "PR #12 integrated into hani-v5-6-development at be042a6bef36f791ae280c8f44b5ab844ebc1772; exact five-file diff verified; standard post-merge CI and rootless rehearsal running; not deployed.",
+      "current_candidate": "Complete timetable PR #12 now published on original server and exact public assets verified; latest staff absence isolated PR #13 browser pass, core dependency recorded in #14.",
       "single_existing_server": "Use existing primary Mrfqy server only. No second server, clone, replacement, purchase, migration, or destructive rollback for the administrative gate; retain V5 original design and current database/workflows.",
       "priority_order": [
         "New timetable on existing V5 (PR #12 merged to development; exact release checks in progress)",

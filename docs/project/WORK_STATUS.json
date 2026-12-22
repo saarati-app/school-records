@@ -9,8 +9,8 @@
   "deployment_run": 51078788390,
   "external_acceptance_run": 51079635396,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "80b94f1 remains public. bc933d3 exact timetable/navigation and recovery green; rootless rehearsal proved maintenance, backup, volume persistence and replay migration, then transient owner dashboard source assertion failed. Exact failed run retry requested. Full ongoing.",
-  "next": "Check bc933d3 full 51084616452 and rootless 51084617745 attempt 2; timetable/navigation 51084616211 SUCCESS, recovery 51084616278 SUCCESS, raw actual sync same runtime 51084225454 SUCCESS. If exact full/rootless success and HEAD unchanged, stage update, verify external. No redundant test runs.",
+  "active_scope": "80b94f1 live, current HEAD 77f1060 test-only hosted TLS /me fixture correction. bc933d3 exact rootless attempt 2 proved all maintenance, backup, replay, owner isolation checks then old Python teacher /me expectation. New exact checks pending.",
+  "next": "Check 77f1060449b12a0f034ed29efb4d1bd703880c64 full/rootless; same runtime as bc933d3, prior exact focused sync/timetable/navigation/recovery successful. New hosted TLS fixture correctly checks teacher and owner school IDs. No live publishing until gates pass.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -3665,7 +3665,7 @@
     "patch": "dot-ux-prepared/combined-raw-sync-ux.patch",
     "sha256": "30b182ace66cb9f0c680f96586cc25e9cce6c39ba399e78f6c172c0969b92b0b",
     "status": "PUSHED SHARED, NOT DEPLOYED; user actual acceptance not confirmed",
-    "latest_candidate": "bc933d3377ac75346de32dc42996508e93cff438",
+    "latest_candidate": "77f1060449b12a0f034ed29efb4d1bd703880c64",
     "raw_sync_first_run": {
       "run": 51083805985,
       "job": 157735547643,
@@ -3693,7 +3693,8 @@
       "timetable_navigation": 51084616211,
       "recovery": 51084616278,
       "focused_status": "SUCCESS",
-      "rootless_first": "HANI_STAGE_MAINTENANCE_READY; HANI_STUDENT_REPLAY_MIGRATION_PRESERVED_ALL_ROWS; HANI_STAGE_BACKUP_RESTORE_VERIFIED; HANI_STAGE_DATABASE_RESTART_PERSISTENCE_OK; HANI_STUDENT_REPLAY_HOSTED_READY; HANI_STAGE_UPDATE_REHEARSAL_OK. Failed prior known transient owner dashboard assertion after owner login; exact failed job rerun requested, no deployment."
+      "rootless_first": "HANI_STAGE_MAINTENANCE_READY; HANI_STUDENT_REPLAY_MIGRATION_PRESERVED_ALL_ROWS; HANI_STAGE_BACKUP_RESTORE_VERIFIED; HANI_STAGE_DATABASE_RESTART_PERSISTENCE_OK; HANI_STUDENT_REPLAY_HOSTED_READY; HANI_STAGE_UPDATE_REHEARSAL_OK. Failed prior known transient owner dashboard assertion after owner login; exact failed job rerun requested, no deployment.",
+      "rootless_retry": "Job 157744881718 passed maintenance, replay, backup, persistence, owner dashboard, HANI_NATIVE_V5_HTTPS_SNAPSHOT_OK, HANI_ORIGINAL_V5_ROLE_DENIAL_PASS and HANI_OWNER_HTTPS_ROLE_ISOLATION_OK; failed old test in tests/hani-account-hosted-https.py teacher exact /me dict missing newly returned own school. Both teacher+owner test assertions corrected with hani-acceptance-synthetic. No runtime change."
     }
   }
 }

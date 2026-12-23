@@ -1,15 +1,15 @@
 {
-  "last_verified": "2026-12-23T15:02:49Z",
+  "last_verified": "2026-12-23T15:55:55Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Raw V5 folder tree, raised visual cards, and unified exact teacher portal-account retirement deployed on Mrfqy; physical user acceptance pending.",
+  "status": "V5 physical-feedback fixes published and independently verified. Pre-launch source checkpoint 01 frozen and portable ZIP delivered. Signed offline absence and extended archive remain independent tested candidates, integration ongoing.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "3f86e54140650033786c79a03e6bbb196fe7cdb2",
-  "staging_deployed_sha": "3f86e54140650033786c79a03e6bbb196fe7cdb2",
-  "infra_ref": "04ce4d7bc6f4110aeddb4743da87e5d1d492af9d",
-  "deployment_run": 51362715651,
-  "external_acceptance_run": 51363320886,
+  "verified_code_base": "39f269f720e7bb2d11a7a2cfb495f182a43db49b",
+  "staging_deployed_sha": "39f269f720e7bb2d11a7a2cfb495f182a43db49b",
+  "infra_ref": "ed9059818f6cacc7d66b5c878c174ee784c320c7",
+  "deployment_run": 51374297546,
+  "external_acceptance_run": 51374790053,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Dot correcting 18:09–18:13 live feedback in isolated branches; no production data deletion",
+  "active_scope": "Published 39f; continue isolated integrated signed absence/extended encrypted archive. Never move checkpoint 01.",
   "next": "User-led acceptance of current release (same original V5 URL, refresh without clearing data). Follow specific new issues; existing offline scope limited and physical acceptance not yet evidenced.",
   "pending": [
     "physical device acceptance",
@@ -5021,7 +5021,7 @@
     "external_verified_at": "2026-12-23T15:02:49Z"
   },
   "v5_physical_followup_20261223_1809": {
-    "status": "in_progress, live 3f86e54 unchanged",
+    "status": "published externally verified",
     "actual_feedback": [
       "Teacher retirement blocked by saved schedule or record dependency, user asks vacancy notice of duties/grades/subjects on reassignment.",
       "Other files opens modal; user requests real internal folder page.",
@@ -5059,8 +5059,8 @@
       "result": "15/15 passed; student offline role lock and same-account replay; prepared owner draft encrypted, preserved across cold reload; existing bounded prepared archive; public cache update retains previous verified shell; teacher absence auto official replay is separate ongoing task."
     },
     "pending": [
-      "full and rootless exact verified gates then actual Mrfqy stage and external check",
-      "teacher absence actual signed offline automatic replay remains independent in development (not declared complete)"
+      "physical user acceptance",
+      "actual signed offline teacher absence and extended approved PDF archive follow-up isolated integration"
     ],
     "integrated": {
       "sha": "7a16ad17cc705c95887a8ee6d7cf031bf6a032ae",
@@ -5073,6 +5073,56 @@
       ],
       "result": "all passed",
       "rootless_previous_failure": "51369280419 checked old untransformed expected HTML; actual hosted retired name resolver deliberately added; test now derives exact approved runtime transform and asserts frozen default and role guards unchanged."
+    },
+    "live_sha": "39f269f720e7bb2d11a7a2cfb495f182a43db49b",
+    "integration_sha": "39f269f720e7bb2d11a7a2cfb495f182a43db49b",
+    "integration_tests": {
+      "previous_product": "0ad5a7003ff0e9d1866015eccf0ee9145d2b15ff",
+      "exact": [
+        51372370519,
+        51372370504,
+        51372370453,
+        51372370582
+      ],
+      "result": "all successful after bounding network-first public fallback and preserving exact role/logout checks"
+    },
+    "safe_gate_runs": [
+      51372848348,
+      51372847768
+    ],
+    "deployment_run": 51374297546,
+    "external_verification_run": 51374790053
+  },
+  "restore_point_01": {
+    "name": "سجلاتي المدرسية — ما قبل الإطلاق النهائي 1",
+    "branch": "backup/v5-pre-launch-01",
+    "sha": "39f269f720e7bb2d11a7a2cfb495f182a43db49b",
+    "tree_sha": "f2d7e9def0688fbc26cc982dd0ffaa5605e0200a",
+    "verified_at": "2026-12-23T15:55:55Z",
+    "tracked_files": 815,
+    "pdf_files_parsed": 192,
+    "portable_file": "School-Records-V5-Pre-Launch-01.zip",
+    "size_bytes": 119681862,
+    "sha256": "dde47a2b49eeceddd2aa03222704f4b3defb30a3ff6d704e70b6da1065ed98ce",
+    "export_run": 51373013055,
+    "library_delivery": "verified private owner link sent; actual Library download materialized and decompressed with 815/815 matching SHA and 192/192 PDF parse; no real school data or secrets included"
+  },
+  "v5_offline_signed_and_extended_archive_followup": {
+    "status": "isolated integration pending",
+    "branch": "dot-v5-integrated-offline-archive-absence-20261223",
+    "candidate_sha": "424f0aef647cb9f5f0f9139ccb652fc809f3f8af",
+    "signed_independent": {
+      "sha": "99f0104f3ca2ed4e76c5c7a099cbd2a2ffdb6cdd",
+      "runs": [
+        51373875116,
+        51373875105
+      ]
+    },
+    "archive_independent": {
+      "sha": "4612d56990386abb2eddcff60b6ffcc565e37d34",
+      "runs": [
+        51373034321
+      ]
     }
   }
 }

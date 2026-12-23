@@ -4980,7 +4980,7 @@
     "status": "in_progress; no new deployment",
     "live_sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
     "candidate_branch": "task/v5-folder-picker-cards-20261223",
-    "candidate_sha": "57c20d093665e96501e63643bfe5d95cf63dcc59",
+    "candidate_sha": "3f86e54140650033786c79a03e6bbb196fe7cdb2",
     "earlier_candidate": "23e1a2c07fb2079b12faee450e1252add07b6012",
     "earlier_test": {
       "run": 51359703592,
@@ -4989,9 +4989,28 @@
       "proof": "actual Chromium/WebKit V5 folder tree, home to other files to favorites to home; 12 nonblank PDF checks, fonts/shadow measured"
     },
     "pending": [
-      "current candidate adds larger desktop viewport and portal menu treatment, await CI",
-      "teacher exact-ID linked-account removal isolated separate branch; preserve historical signed documents and no actual user data deletion",
-      "safe merge, full and rootless release gates, staging update and external verification"
+      "integration test results exact SHA",
+      "safe merge full/rootless and external confirmation"
+    ],
+    "folder_test": {
+      "sha": "3fc8913e56ef3029f89c9bc47ec56a119f2892a2",
+      "run": 51360768638,
+      "passed": 6,
+      "failed": 0,
+      "proof": "Actual 3 contexts Chromium phone, Windows-size 1440x900 and WebKit iPad. Move paper attendance from home to other files, actual PDF preview, then favorites and return; exact counts. Desktop font 22px, icon 43px, raised shadow."
+    },
+    "teacher_test": {
+      "sha": "b0b6451f60daa024ebbfa0a097546a7f08711b13",
+      "runs": [
+        51360560295,
+        51360560327
+      ],
+      "result": "Both successful; exact bound teacher one confirmation, revoke sessions and disable portal account in existing protected server transaction; other same-name row unchanged; roster revision retry; signed or assigned history guarded."
+    },
+    "integration_tests": [
+      51360954539,
+      51360954644,
+      51360954542
     ]
   }
 }

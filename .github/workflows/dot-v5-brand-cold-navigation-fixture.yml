@@ -1,0 +1,20 @@
+name: V5 brand cold navigation targeted fixture
+on:
+  push:
+    branches: [task/v5-brand-cold-navigation-fixture-20261223]
+permissions:
+  contents: read
+jobs:
+  cold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: node --test --test-concurrency=1 tests/hani-cold-offline-home.browser.cjs tests/hani-manzoomati-brand.test.cjs

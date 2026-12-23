@@ -95,7 +95,11 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    assert.deepEqual(await created.locator('#app input[name=groupAttendee4998]:checked').evaluateAll(x=>x.map(y=>y.value)),['teacher-b']);
    await created.getByLabel('القرارات الفعلية').fill('fixture-decision-unique');
    await created.getByLabel('المهام',{exact:true}).fill('fixture-duty-unique');
-   await created.getByLabel('راجعت البيانات الفعلية وأوافق على حفظها').check();await created.getByRole('button',{name:'حفظ وفتح الملف المتكامل',exact:true}).click();
+   assert.equal(await created.locator('dialog[open]').count(),0);
+   assert.deepEqual(await created.evaluate(()=>({bodyFixed:document.body.style.position==='fixed',htmlLocked:document.documentElement.style.overflow==='hidden',inert:document.getElementById('app').hasAttribute('inert')})),{bodyFixed:false,htmlLocked:false,inert:false});
+   const roleReview=created.getByLabel('راجعت البيانات الفعلية وأوافق على حفظها');
+   try{await roleReview.check()}catch(e){console.log('HANI_REVIEW_VIEWPORT_DIAGNOSTIC',await roleReview.evaluate(el=>({rect:el.getBoundingClientRect().toJSON(),parent:el.parentElement.getBoundingClientRect().toJSON(),viewport:[innerWidth,innerHeight],scroll:[scrollX,scrollY],bodyStyle:document.body.getAttribute('style'),htmlStyle:document.documentElement.getAttribute('style'),scrollSize:[document.documentElement.scrollWidth,document.documentElement.scrollHeight]})));throw e}
+   await created.getByRole('button',{name:'حفظ وفتح الملف المتكامل',exact:true}).click();
    await created.getByRole('button',{name:'إرسال ومتابعة التوقيع التتابعي المركزي',exact:true}).waitFor();
    const teacherMeeting=await created.evaluate(()=>db.meetings.find(x=>x.readyGroup4998==='integrated'));
    await created.evaluate(()=>HaniRawCentralSync.sync());await created.waitForFunction(async id=>{const r=await fetch('/api/signing/legacy-stage');return r.ok&&(await r.json()).payload?.meetings?.some(m=>m.id===id)},teacherMeeting.id);

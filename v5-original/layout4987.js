@@ -63,7 +63,7 @@ let logoutBusy=false,logoutFinished=false;
 const logoutSignal='hani-v5-owner-logout-v1';
 function leaveOwner(){if(logoutFinished)return;logoutFinished=true;window.HaniOfflineQueue?.lock();window.dispatchEvent(new Event('hani-offline-device-locked'));document.body.replaceChildren();location.replace('/manzoomati.html')}
 if(hostedHome){window.addEventListener('storage',e=>{if(e.key===logoutSignal&&e.newValue)leaveOwner()});window.addEventListener('pageshow',async e=>{if(!e.persisted||logoutFinished||!navigator.onLine)return;try{const response=await fetch('/api/signing/me',{credentials:'same-origin',cache:'no-store',redirect:'error'});if(response.status===401||response.status===403){leaveOwner();return}if(response.ok){const actor=await response.json();if(actor.role!=='manager')leaveOwner()}}catch{}})}
-async function logoutOwner(button,status){if(logoutBusy)return;logoutBusy=true;button.disabled=true;let queueRevoked=false;try{
+async function logoutOwner(button,status){if(logoutBusy)return;logoutBusy=true;button.disabled=true;let queueRevoked=false,posted=false;try{
  if(!navigator.onLine||document.documentElement.dataset.haniNetwork==='offline')throw Error('اتصل بالإنترنت أولاً لتسجيل الخروج بأمان. بياناتك محفوظة.');
  if(!window.HaniRawCentralSync?.confirmLogout)throw Error('تعذر التحقق من المزامنة. أعد فتح منظومتي المدرسية ثم حاول مجدداً.');
  status.textContent='جارٍ التحقق من حفظ السجلات…';const actor=await window.HaniRawCentralSync.confirmLogout();
@@ -71,10 +71,10 @@ async function logoutOwner(button,status){if(logoutBusy)return;logoutBusy=true;b
  await window.HaniOfflineQueue.guardLogout(actor);queueRevoked=true;
  try{await window.HaniDevicePush?.disable()}catch{} // Browser subscription is removed in the existing helper.
  const again=await window.HaniRawCentralSync.confirmLogout();if(again.id!==actor.id||again.school!==actor.school)throw Error('تغير الحساب أثناء التحقق؛ لم يتم تسجيل الخروج من الحساب الآخر.');
- const result=await fetch('/api/signing/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expectedAccount:actor.id}),credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
+ posted=true;const result=await fetch('/api/signing/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expectedAccount:actor.id}),credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
  if(!result.ok||!(await result.json()).ok)throw Error('لم يؤكد الخادم تسجيل الخروج. حاول مرة أخرى.');
  try{localStorage.setItem(logoutSignal,crypto.randomUUID())}catch{}leaveOwner();
- }catch(e){status.textContent=(e?.message||'تعذر تسجيل الخروج')+(queueRevoked?' يمكنك إعادة تجهيز العمل دون اتصال بعد تسجيل الدخول بالحساب نفسه.':'');}
+ }catch(e){if(posted&&navigator.onLine){try{const current=await fetch('/api/signing/me',{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)});if(current.status===401){try{localStorage.setItem(logoutSignal,crypto.randomUUID())}catch{}leaveOwner();return}}catch{}}status.textContent=(e?.message||'تعذر تسجيل الخروج')+(queueRevoked?' يمكنك إعادة تجهيز العمل دون اتصال بعد تسجيل الدخول بالحساب نفسه.':'');}
  finally{logoutBusy=false;button.disabled=false}}
 function settings(){if(app.querySelector('#g87settings'))return;let all=[...app.children];let root=document.createElement('div');root.id='g87settings';let [school,sg]=section('بيانات المدرسة وشؤونها'),[design,dg]=section('صناعة السجلات والتصميم'),[look,lg]=section('الواجهة والتنظيم'),[port,pg]=section('الحسابات والبوابات');let tech=document.createElement('details');tech.className='g87section g87tech';let sum=document.createElement('summary');sum.textContent='إعدادات تقنية — المزامنة والتخزين والنسخ الاحتياطي';tech.append(sum);let other=document.createElement('div');other.className='g87section';let oh=document.createElement('h3');oh.textContent='إعدادات إضافية';other.append(oh);
 let moved=new Set();function put(el,group,id,label){if(!el||moved.has(el))return;moved.add(el);group.append(wrap(el,id,label))}

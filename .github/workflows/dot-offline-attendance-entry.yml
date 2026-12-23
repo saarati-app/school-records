@@ -1,0 +1,14 @@
+name: Dot offline attendance entry browser
+on:
+  push:
+    branches: [dot-v5-offline-attendance-entry-20261223, task/v5-folder-page-fast-preview-20261223]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --ignore-scripts playwright@1.58.2
+      - run: node --test tests/hani-cold-offline-home.browser.cjs tests/hani-offline-shell.test.cjs tests/hani-offline-queue.browser.cjs

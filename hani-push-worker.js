@@ -2,6 +2,8 @@
 // Only explicit public shell code is cached. Never store navigated HTML, API
 // payloads, credentials, or attachments; never replay a request in this worker.
 const CACHE='hani-offline-public-shell-v11',PREVIOUS=['hani-offline-public-shell-v10','hani-offline-public-shell-v9','hani-offline-public-shell-v8'];
+// Content revision within the v11 public format. Preserve existing v11 cache until all new public bytes are confirmed.
+const REVISION_CACHE=CACHE+'-attendance-r1';
 const SHELL='/hani-offline.html';
 const PREVIOUS_STATIC=[SHELL,'/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js'];
 const STATIC=new Set([...PREVIOUS_STATIC,'/hani-native-records.js','/hani-native-records-frame.html']);
@@ -12,26 +14,27 @@ let preparation=null;
 async function prepare(){
  if(preparation)return preparation;
  const p=(async()=>{const responses=await Promise.all([...STATIC].map(async path=>{
-  const res=await fetch(address(path),{credentials:'omit',cache:'no-store',redirect:'error'});
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),7000);let res;try{res=await fetch(address(path),{credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});}finally{clearTimeout(timer)}
   if(!staticOK(path,res))throw Error('Invalid versioned public offline resource: '+path);
   return [path,res];}));
   // Keep the freshly fetched approved public bytes for one bounded repair.
   // Only the current code cache is recreated; prior complete caches and all
   // private encrypted data are untouched.
-  const write=async()=>{const cache=await caches.open(CACHE);for(const [path,res] of responses)await cache.put(address(path),res.clone());for(const path of STATIC)if(!staticOK(path,await cache.match(address(path))))throw Error('Public offline cache incomplete: '+path);};
-  try{await write()}catch(e){await caches.delete(CACHE);await write();}
+  const write=async(name)=>{const cache=await caches.open(name);for(const [path,res] of responses)await cache.put(address(path),res.clone());for(const path of STATIC)if(!staticOK(path,await cache.match(address(path))))throw Error('Public offline cache incomplete: '+path);};
+  await write(REVISION_CACHE); // verified new shell before touching the previous one
+  try{await write(CACHE)}catch{} // old clients use the compatible v11 format; new worker prefers the complete revision
  })();
  preparation=p;try{await p}finally{if(preparation===p)preparation=null}
 }
 // Installing/activating a worker must never wait for the public asset network,
 // CacheStorage cleanup or a previous tab. Preparation verifies those separately.
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
-self.addEventListener('activate',e=>e.waitUntil(Promise.race([Promise.resolve().then(()=>self.clients.claim()).catch(()=>{}),new Promise(resolve=>setTimeout(resolve,2500))])));
+self.addEventListener('activate',e=>{e.waitUntil(Promise.race([Promise.resolve().then(()=>self.clients.claim()).catch(()=>{}),new Promise(resolve=>setTimeout(resolve,2500))]));e.waitUntil(Promise.race([(async()=>{try{if((await caches.keys()).includes(CACHE))await prepare()}catch{}})(),new Promise(resolve=>setTimeout(resolve,2500))]));});
 async function publicFallback(path){
  // A partial new cache is not usable; keep a verified prior public shell for
  // already prepared devices while the new release's assets are being saved.
- for(const name of [CACHE,...PREVIOUS]){try{const paths=name===CACHE||name.endsWith('-v10')?[...STATIC]:PREVIOUS_STATIC;if(!paths.includes(path))continue;const cache=await caches.open(name),all=await Promise.all(paths.map(p=>cache.match(address(p))));
-  if(paths.every((p,i)=>staticOK(p,all[i],name===CACHE)&&all[i].headers.get('X-Hani-Offline-Static-Version')===name.split('-v').at(-1)))return all[paths.indexOf(path)];}catch{}}
+ for(const name of [REVISION_CACHE,CACHE,...PREVIOUS]){try{const paths=name===REVISION_CACHE||name===CACHE||name.endsWith('-v10')?[...STATIC]:PREVIOUS_STATIC;if(!paths.includes(path))continue;const cache=await caches.open(name),all=await Promise.all(paths.map(p=>cache.match(address(p))));
+  if(paths.every((p,i)=>staticOK(p,all[i],name===CACHE||name===REVISION_CACHE)&&all[i].headers.get('X-Hani-Offline-Static-Version')===(name===REVISION_CACHE?'11':name.split('-v').at(-1))))return all[paths.indexOf(path)];}catch{}}
  // If an optional native viewer asset was evicted after verified preparation,
  // preserve the complete exact-version core shell and existing encrypted queue.
  // Never substitute a partial core or a protected response.
@@ -63,7 +66,7 @@ self.addEventListener('fetch',e=>{
 self.addEventListener('message',e=>{
  if(e.data?.type==='hani-offline-cache-version'&&e.ports?.[0])e.ports[0].postMessage({cacheVersion:CACHE});
  if(e.data?.type==='hani-offline-activate')e.waitUntil(self.skipWaiting());
- if(e.data?.type==='hani-offline-public-status'&&e.ports?.[0])e.waitUntil((async()=>{try{const c=await caches.open(CACHE),paths=[...STATIC],all=await Promise.all(paths.map(p=>c.match(address(p))));e.ports[0].postMessage({ok:paths.every((p,i)=>staticOK(p,all[i])),cacheVersion:CACHE,missing:paths.filter((p,i)=>!staticOK(p,all[i]))});}catch{e.ports[0].postMessage({ok:false,cacheVersion:CACHE});}})());
+ if(e.data?.type==='hani-offline-public-status'&&e.ports?.[0])e.waitUntil((async()=>{try{const c=await caches.open(REVISION_CACHE),paths=[...STATIC],all=await Promise.all(paths.map(p=>c.match(address(p))));e.ports[0].postMessage({ok:paths.every((p,i)=>staticOK(p,all[i])),cacheVersion:CACHE,missing:paths.filter((p,i)=>!staticOK(p,all[i]))});}catch{e.ports[0].postMessage({ok:false,cacheVersion:CACHE});}})());
  if(e.data?.type==='hani-offline-prepare-public'&&e.ports?.[0])e.waitUntil(prepare().then(()=>e.ports[0].postMessage({ok:true,cacheVersion:CACHE}),err=>e.ports[0].postMessage({ok:false,error:String(err?.message||'prepare unavailable').slice(0,180)})));
 });
 self.addEventListener('push',e=>{let kind='inbox';try{const k=e.data?.json()?.kind;if(k==='tasks'||k==='test')kind=k}catch{}e.waitUntil(self.registration.showNotification('سجلاتي المدرسية',{body:kind==='tasks'?'لديك مهام مدرسية مستحقة اليوم':kind==='test'?'تم تفعيل إشعارات الجهاز — رسالة اختبار':'لديك إشعار أو معاملة بحاجة إلى المتابعة',tag:'hani-'+kind,renotify:true,data:{kind}}))});

@@ -9,7 +9,7 @@
   "deployment_run": 51362715651,
   "external_acceptance_run": 51363320886,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Release 3f86e54 published 18:01, externally verified 18:02 Riyadh. User notified; await user acceptance and new feedback.",
+  "active_scope": "Dot correcting 18:09–18:13 live feedback in isolated branches; no production data deletion",
   "next": "User-led acceptance of current release (same original V5 URL, refresh without clearing data). Follow specific new issues; existing offline scope limited and physical acceptance not yet evidenced.",
   "pending": [
     "physical device acceptance",
@@ -5019,5 +5019,30 @@
     "deployment_run": 51362715651,
     "external_verification_run": 51363320886,
     "external_verified_at": "2026-12-23T15:02:49Z"
+  },
+  "v5_physical_followup_20261223_1809": {
+    "status": "in_progress, live 3f86e54 unchanged",
+    "actual_feedback": [
+      "Teacher retirement blocked by saved schedule or record dependency, user asks vacancy notice of duties/grades/subjects on reassignment.",
+      "Other files opens modal; user requests real internal folder page.",
+      "PDF opens slowly, actual approved archive should stay exact; daily red reminder appears under preview, Home doesn't navigate until Close.",
+      "Windows red offline home works but student and teacher absence routes empty; needs usable local/queue functions and safe prepared archive access."
+    ],
+    "folder": {
+      "branch": "task/v5-folder-page-fast-preview-20261223",
+      "sha": "1c7aea25d385d11328bfe8fd7563e8cead90aeb8",
+      "test": 51365940919
+    },
+    "navigation": {
+      "branch": "task/v5-preview-bottom-nav-home-20261223",
+      "sha": "1f0a9d5e6c74158dae887c44dad81f23dd1e1c77",
+      "test": 51365967545
+    },
+    "teacher": "independent task in progress; retain exact historical name and documents, retire portal and mark unassigned duties/timetable, prevent stale resurrection",
+    "offline": "independent task in progress, refresh snapshot and route actual usable, preserve secure prepared archive and drafts",
+    "pending": [
+      "targeted CI and integrate without conflicts",
+      "full/rootless safe gates for exact release, actual Mrfqy update and external verification"
+    ]
   }
 }

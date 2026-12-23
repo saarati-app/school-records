@@ -1,6 +1,6 @@
 'use strict';
-// Preview blank approved templates on the actual owner-hosted V5 entry. Never
-// inspect school records or fetch an archive PDF here.
+// Authenticated in-app preview of exact versioned PDFs and genuine blank templates.
+// No preview operation writes a record or allocates an official number.
 (function(){
  function spec(button,title,currentRoute,currentDraft,catalog){
   const direct={waiting:'waiting',inquiries:'accountability',ledger:'identity-04'};
@@ -8,7 +8,7 @@
   const name=title.replace(/ — (?:محفوظ|جزئي|جاهز للتعبئة)$/,'');
   const dataGo=button.dataset.go;
   if(/^[a-zA-Z0-9_-]{1,128}$/.test(button.dataset.recordPreviewId||'')&&Number.isSafeInteger(Number(button.dataset.recordPreviewVersion))&&Number(button.dataset.recordPreviewVersion)>0)return {asset:null,native:'central-record',source:button.dataset.recordPreviewId,version:Number(button.dataset.recordPreviewVersion)};
-  const registryId=Number(button.dataset.recordTemplateId||button.dataset.groupTemplatePreview||(/^catalog:\d+$/.test(button.dataset.recordKey||'')?button.dataset.recordKey.slice(8):0));if(Number.isInteger(registryId)&&registryId>=1&&catalog.some(c=>c.id===registryId))return {asset:'identity-'+String(registryId).padStart(2,'0'),record:'catalog:'+registryId,reference:button.dataset.groupTemplateReference==='1'};
+  const registryId=Number(button.dataset.recordTemplateId||button.dataset.groupTemplatePreview||(/^catalog:\d+$/.test(button.dataset.recordKey||'')?button.dataset.recordKey.slice(8):0));if(Number.isInteger(registryId)&&registryId>=1&&catalog.some(c=>c.id===registryId))return {asset:'identity-'+String(registryId).padStart(2,'0'),record:({3:'attendance',4:'staff',5:'writing',7:'accountability',8:'waiting'})[registryId]||'catalog:'+registryId,reference:button.dataset.groupTemplateReference==='1'};
   if(button.dataset.wordRecordId)return {asset:null,record:'word:'+button.dataset.wordRecordId,native:'word',source:button.dataset.wordRecordId};
   if(button.dataset.a13==='open'&&button.dataset.id)return {asset:null,record:'custom:'+button.dataset.id,native:'custom',source:button.dataset.id};
   if(button.dataset.act==='openDoc'&&button.dataset.kind==='letters'&&button.dataset.id)return {asset:null,native:'letter-saved',source:button.dataset.id};

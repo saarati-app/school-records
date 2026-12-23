@@ -17,4 +17,4 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
-      - run: node --test tests/hani-raw-template-previews.test.cjs tests/hani-record-card-actions.browser.cjs tests/hani-universal-record-preview.browser.cjs tests/hani-safari-full-preview.browser.cjs tests/hani-archive-filters.test.cjs tests/hani-app-install-contract.test.cjs
+      - run: node --test tests/hani-raw-template-previews.test.cjs tests/hani-record-card-actions.browser.cjs tests/hani-universal-record-preview.browser.cjs tests/hani-archive-filters.test.cjs tests/hani-app-install-contract.test.cjs

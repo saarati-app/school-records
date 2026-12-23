@@ -1,7 +1,7 @@
 name: Offline signing replay scoped HTTP and PostgreSQL
 on:
   push:
-    branches: [dot-offline-messages-backend-20261222, task/v5-offline-red-instructions-20261222, hani-v5-6-development, task/v5-offline-full-document-review-20261223]
+    branches: [dot-offline-messages-backend-20261222, task/v5-offline-red-instructions-20261222, hani-v5-6-development, task/v5-offline-full-document-review-20261223, task/v5-universal-app-preview-20261223]
     paths:
       - 'server-development/sequential-store.cjs'
       - 'server-development/sequential-http.cjs'
@@ -27,7 +27,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 12
     env:
       HANI_OFFLINE_SIGNING_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_offline_signing
-      HANI_TEST_FULL_REQUEST_PDF: ${{ github.ref_name == 'task/v5-offline-full-document-review-20261223' && '1' || '0' }}
+      HANI_TEST_FULL_REQUEST_PDF: ${{ (github.ref_name == 'task/v5-offline-full-document-review-20261223' || github.ref_name == 'task/v5-universal-app-preview-20261223' || github.ref_name == 'hani-v5-6-development') && '1' || '0' }}
       HANI_PDF_PYTHON: /usr/bin/python3
     steps:
       - uses: actions/checkout@v4
@@ -37,7 +37,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --ignore-scripts --no-audit --no-fund
-      - if: github.ref_name == 'task/v5-offline-full-document-review-20261223'
+      - if: (github.ref_name == 'task/v5-offline-full-document-review-20261223' || github.ref_name == 'task/v5-universal-app-preview-20261223' || github.ref_name == 'hani-v5-6-development')
         run: sudo apt-get update -qq && sudo apt-get install -y -qq weasyprint fonts-noto-core
       - run: |
           node --check server-development/sequential-store.cjs

@@ -1,16 +1,16 @@
 {
-  "last_verified": "2026-12-23T21:42:58Z",
+  "last_verified": "2026-12-23T21:58:21Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "V5.12 published externally verified: actionable notifications, deferred unresolved conflict, independent student operation.",
+  "status": "V5.13 published externally verified; approved role-specific login designs and public HTTPS role links.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "86f6874965b74a2937cd0430c48b77ea78d9508c",
-  "staging_deployed_sha": "86f6874965b74a2937cd0430c48b77ea78d9508c",
-  "infra_ref": "f3c1e8f5a38d8a04f02e600c77e775d085b4fd4f",
-  "deployment_run": 51444323812,
-  "external_acceptance_run": 51444871822,
+  "verified_code_base": "80fa8f25aa085fdb2ab5facdce1347714cdc8303",
+  "staging_deployed_sha": "80fa8f25aa085fdb2ab5facdce1347714cdc8303",
+  "infra_ref": "3517041f5ae35aba4e5f8338e32b9fe93e09a04a",
+  "deployment_run": 51447346034,
+  "external_acceptance_run": 51447725156,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "V5.12 live. Three approved role designs integrated; exact shared gate pending.",
-  "next": "Publish V5.13 role-specific login after exact full/rootless and actual role auth tests; verify external public entry.",
+  "active_scope": "V5.13 live, physical user acceptance pending; public search indexing watch remains.",
+  "next": "Await feedback from user-led device testing; no pending deployment.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,7 +55,7 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "cb0b5ec4e0729958a18bb58c89a069a34efd9e68",
+  "previous_staging_deployed_sha": "86f6874965b74a2937cd0430c48b77ea78d9508c",
   "verified_release": {
     "sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
     "scope": "V5 exact universal PDF preview, native raster/WebKit white fix, in-app PDF attachments/timetable, shared menu visual system/settings, public root PWA install identity",
@@ -5495,7 +5495,7 @@
     "physical_acceptance": false
   },
   "v5_role_login_designs_20261224": {
-    "status": "user approved actual screenshots and exact candidate integrated, gates pending",
+    "status": "published externally verified after explicit visual approval",
     "candidate": "fbd0c8533b275696dfa316a0927e9182252bcd05",
     "product_candidate": "4e716946c1df861219d7d3ed0540df60dda62dc6",
     "branch": "task/v5-role-login-design-20261224",
@@ -5504,6 +5504,26 @@
     "visual_gate": 51444138319,
     "visual_artifact": 17709783243,
     "scope": "Manager emerald/gold, teacher navy/sage, guardian cream/blue role login, exact role validation server-side, no disclosure or privilege gain, landing retained.",
-    "deployed": false
+    "deployed": true,
+    "version": "V5.13",
+    "live_sha": "80fa8f25aa085fdb2ab5facdce1347714cdc8303",
+    "final_candidate": "80fa8f25aa085fdb2ab5facdce1347714cdc8303",
+    "full": 51446029996,
+    "rootless": 51446030046,
+    "shared_actual_role_auth": 51445164578,
+    "brand": 51445164543,
+    "student_portal": 51445164577,
+    "recovery": 51445164561,
+    "stage": 51447346034,
+    "external": 51447725156,
+    "public_live": 51447777895,
+    "public_role_links": {
+      "manager": "https://91.226.221.62/hani-portal.html?role=manager",
+      "teacher": "https://91.226.221.62/hani-portal.html?role=teacher",
+      "parent": "https://91.226.221.62/hani-portal.html?role=parent"
+    },
+    "deployed_at_utc": "2026-12-23T21:57:23Z",
+    "verified_at_utc": "2026-12-23T21:58:21Z",
+    "physical_acceptance": false
   }
 }

@@ -23,7 +23,7 @@ on:
       - 'tests/hani-raw-central-sync*.cjs'
       - 'tests/hani-account-recovery-tls.cjs'
       - 'hani-view-guard.js'
-      - 'v5-original/boot492.js'
+      - 'v5-original/**'
       - 'hani-offline*'
       - 'hani-push-worker.js'
       - 'tests/hani-offline*.cjs'

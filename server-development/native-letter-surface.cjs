@@ -30,7 +30,7 @@ function identityLetterPages(d,p,logo){
    if(images.length)t('تابع — '+ar(images.length+1),297.5,162,10,false,'center');
    y=178;
   }
-  function end(){line(30,805,565,805);t(isDraft?'نموذج معاينة فقط • غير معتمد للإصدار':'صفحة '+ar(images.length+1),297.5,820,9,false,'center');images.push(c.toDataURL('image/jpeg',.99).split(',')[1]);}
+  function end(){line(30,805,565,805);t(isDraft?'نموذج معاينة فقط • غير معتمد للإصدار':'صفحة '+ar(images.length+1),297.5,820,9,false,'center');images.push(c.toDataURL('image/jpeg',.99).split(',')[1]);c.width=1;c.height=1;}
   function ensure(h){if(y+h>795){end();start();}}
   function paragraph(value,{size=12,gap=5,bold=false,dotted=false}={}){
    const rows=wrap(value,520,size);
@@ -111,6 +111,9 @@ swap("p('من: مدير '+db.school);p('إلى: '+d.recipient);p('السلام �
 swap("return {title,path,pages:[{lines,signature:d.signature}]}}","return {title,path,...(d.letterIdentityVersion===1?{letterIdentityVersion:1,id:String(d.id),teacherSourceId:d.assignment?String(d.teacher||\'\'):\'\'}:{}),pages:[{lines,signature:d.signature,...(d.letterIdentityVersion===1?{letterIdentity:{assignment:!!d.assignment,recipient:d.recipient||'',topic:d.title||'',body:d.body||'',...(d.tableV1?{tableV1:d.tableV1}:{}),teacher:d.assignment?name(d.teacher):'',reason:d.reason||'',details:d.details||'',from:d.from?hij(d.from)+' هـ':'',to:d.to?hij(d.to)+' هـ':'',director:db.director||'',draft:!d.transactionNumber,ackDate:d.signatures4951?.['0']?.date?hij(String(d.signatures4951['0'].date).slice(0,10))+' هـ':''}}:{})}]}}");
 swap("for(let p of d.pages){if(p.official14)","for(let p of d.pages){if(p.letterIdentity){images.push(...await identityLetterPages(d,p,logo));continue;}if(p.official14)");
 swap("async function pdf(d){",identityLetterPages.toString()+"\nasync function pdf(d){");
+ // Release large source canvases immediately after encoding, especially on iPad Safari.
+ swap("images.push(cc.toDataURL(\"image/jpeg\",.99).split(\",\")[1]);continue;","images.push(cc.toDataURL(\"image/jpeg\",.99).split(\",\")[1]);cc.width=1;cc.height=1;continue;");
+ swap("images.push(c.toDataURL('image/jpeg',.99).split(',')[1])}start();","images.push(c.toDataURL('image/jpeg',.99).split(',')[1]);c.width=1;c.height=1;}start();");
 swap("d.querySelector('#edit35').onclick=()=>d.close();","if(out.pages[0]?.letterIdentity){let logo=new Image();logo.src='moe-logo4955.png';void logo.decode().then(()=>identityLetterPages(out,out.pages[0],logo)).then(images=>{if(!d.isConnected||!d.open)return;a.replaceChildren();for(const b of images){let im=new Image();im.alt='معاينة الخطاب';im.src='data:image/jpeg;base64,'+b;im.style.cssText='width:100%;height:auto;display:block';a.append(im)}d.querySelector('.marks35').replaceChildren()}).catch(()=>{})}d.querySelector('#edit35').onclick=()=>d.close();");
 
  return source;

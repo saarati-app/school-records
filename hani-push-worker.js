@@ -47,6 +47,15 @@ async function suspendTrustedDevice(){
  try{await new Promise((resolve,reject)=>{const tx=d.transaction('vault','readwrite');tx.objectStore('vault').put({enabled:false,until:0,epoch:crypto.randomUUID()},'device-trust');tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);})}finally{d.close()}
  for(const client of await self.clients.matchAll({type:'window',includeUncontrolled:true}))client.postMessage({type:'hani-offline-device-locked'});
 }
+// The browser may leave a service-worker network request unresolved when it
+// switches offline during a reload. A bounded GET can fall back only to the
+// verified public shell; never cache or return a private response on failure.
+async function boundedNetwork(request){
+ if(self.navigator?.onLine===false)throw Error('Offline');
+ const controller=new AbortController();let timer;
+ try{return await Promise.race([fetch(request,{signal:controller.signal}),new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('Public navigation network timeout'))},5000)})]);}
+ finally{clearTimeout(timer)}
+}
 self.addEventListener('fetch',e=>{
  const request=e.request,u=new URL(request.url);
  if(request.method==='POST'&&u.origin===self.location.origin&&['/api/signing/login','/api/signing/logout'].includes(u.pathname)){e.waitUntil(suspendTrustedDevice().catch(()=>{}));return;}
@@ -57,7 +66,7 @@ self.addEventListener('fetch',e=>{
  e.respondWith((async()=>{
   // Requests are always sent normally first, including authentication checks.
   // A 401, 403 or 500 is NEVER replaced by a local authenticated page.
-  try{const response=await fetch(request);if(response.status!==503||response.headers.get('X-Hani-Maintenance')!=='1')return response;}catch{}
+  try{const response=await boundedNetwork(request);if(response.status!==503||response.headers.get('X-Hani-Maintenance')!=='1')return response;}catch{}
   const result=await publicFallback(staticPath?u.pathname:SHELL);
   return result||Response.error();
  })());

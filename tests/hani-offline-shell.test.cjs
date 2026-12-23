@@ -3,11 +3,11 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const previousPaths=['/hani-offline.html','/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js'];const shellPaths=[...previousPaths,'/hani-native-records.js','/hani-native-records-frame.html'];
 function worker(){
  const handlers={},stored=new Map(),prior=new Map(),prior10=new Map(),requests=[],deleted=[];
- let online=true,invalid=false,status=200,maintenance=false;
+ let online=true,invalid=false,status=200,maintenance=false,hanging=false;
  const scope='https://school.example';
  const reply=(url,options)=>{
   requests.push({url:String(url?.url||url),options});
-  if(!online)throw Error('offline');
+  if(!online)throw Error('offline');if(hanging)return new Promise(()=>{});
   const path=new URL(String(url?.url||url)).pathname;
   if(shellPaths.includes(path))return new Response('STATIC '+path,{headers:{'Content-Type':path.endsWith('.html')?'text/html':'text/javascript','X-Hani-Offline-Static':invalid?'0':'1','X-Hani-Offline-Static-Version':'11'}});
   return new Response('PRIVATE server response',{status,headers:maintenance?{'X-Hani-Maintenance':'1'}:{}});
@@ -15,8 +15,8 @@ function worker(){
  const adapter=map=>({put:async(k,v)=>map.set(k,v),match:async k=>map.get(k)?.clone()});const cache=adapter(stored);
  const caches={open:async(name)=>name==='hani-offline-public-shell-v11'?cache:name==='hani-offline-public-shell-v10'?adapter(prior10):name==='hani-offline-public-shell-v9'?adapter(prior):adapter(new Map()),delete:async name=>{deleted.push(name);if(name==='hani-offline-public-shell-v11')stored.clear();},keys:async()=>[...(stored.size?['hani-offline-public-shell-v11']:[]),'school-web-4.9.9.9','unrelated','hani-offline-public-shell-v3','hani-offline-public-shell-v4','hani-offline-public-shell-v5','hani-offline-public-shell-v6','hani-offline-public-shell-v7','hani-offline-public-shell-v9']};
  const self={location:{origin:scope},addEventListener:(e,fn)=>handlers[e]=fn,skipWaiting:async()=>{},clients:{claim:async()=>{}}};
- vm.runInNewContext(fs.readFileSync('hani-push-worker.js','utf8'),{URL,Response,AbortController,self,caches,setTimeout:(fn)=>{fn();},clearTimeout:()=>{},fetch:async(...a)=>reply(...a)});
- return {stored,prior,prior10,requests,deleted,online:v=>online=v,invalid:v=>invalid=v,status:v=>status=v,maintenance:v=>maintenance=v,dispatch:(name,arg={})=>{let pending;handlers[name]({...arg,waitUntil:p=>pending=p,respondWith:p=>pending=p});return pending;},request:(path,method='GET',mode='navigate',headers={})=>({url:new URL(path,scope).href,method,mode,headers:new Headers(headers)})};
+ vm.runInNewContext(fs.readFileSync('hani-push-worker.js','utf8'),{URL,Response,AbortController,self,caches,setTimeout:(fn,ms)=>setTimeout(fn,ms===5000?8:20),clearTimeout,fetch:async(...a)=>reply(...a)});
+ return {stored,prior,prior10,requests,deleted,online:v=>online=v,invalid:v=>invalid=v,status:v=>status=v,maintenance:v=>maintenance=v,hanging:v=>hanging=v,dispatch:(name,arg={})=>{let pending;handlers[name]({...arg,waitUntil:p=>pending=p,respondWith:p=>pending=p});return pending;},request:(path,method='GET',mode='navigate',headers={})=>({url:new URL(path,scope).href,method,mode,headers:new Headers(headers)})};
 }
 async function prepare(w){let response;await w.dispatch('message',{data:{type:'hani-offline-prepare-public'},ports:[{postMessage:r=>response=r}]});return response}
 test('worker activates independently and caches only exact-version public assets on explicit preparation',async()=>{
@@ -62,3 +62,5 @@ test('a missing optional native asset never breaks a complete exact-version queu
 test('worker confirms exact complete public cache without reading private storage',async()=>{const w=worker();let r;await w.dispatch('message',{data:{type:'hani-offline-public-status'},ports:[{postMessage:x=>r=x}]});assert.equal(r.ok,false);assert.equal((await prepare(w)).ok,true);await w.dispatch('message',{data:{type:'hani-offline-public-status'},ports:[{postMessage:x=>r=x}]});assert.equal(r.ok,true);assert.equal(r.cacheVersion,'hani-offline-public-shell-v11');});
 
 test('failed public content refresh leaves prior verified v11 shell intact; next prepare uses fresh bytes',async()=>{const w=worker();for(const p of shellPaths)w.stored.set(new URL(p,'https://school.example').href,new Response('OLD '+p,{headers:{'Content-Type':p.endsWith('.html')?'text/html':'text/javascript','X-Hani-Offline-Static':'1','X-Hani-Offline-Static-Version':'11'}}));w.invalid(true);assert.equal((await prepare(w)).ok,false);assert.equal(w.stored.size,7);w.online(false);assert.match(await (await w.dispatch('fetch',{request:w.request('/api/signing/v5-original/index.html')})).text(),/^OLD/);w.online(true);w.invalid(false);assert.equal((await prepare(w)).ok,true);w.online(false);assert.match(await (await w.dispatch('fetch',{request:w.request('/api/signing/v5-original/index.html')})).text(),/^STATIC/);});
+
+test('hung navigation GET uses only the verified public fallback within bounded wait; private API is not intercepted',async()=>{const w=worker();assert.equal((await prepare(w)).ok,true);w.hanging(true);assert.match(await (await w.dispatch('fetch',{request:w.request('/api/signing/v5-original/index.html')})).text(),/^STATIC \/hani-offline.html$/);assert.match(await (await w.dispatch('fetch',{request:w.request('/hani-offline-queue.js','GET','cors')})).text(),/^STATIC \/hani-offline-queue.js$/);assert.equal(w.dispatch('fetch',{request:w.request('/api/signing/me','GET','cors')}),undefined);assert.equal(w.stored.size,7);});

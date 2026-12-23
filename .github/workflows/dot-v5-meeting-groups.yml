@@ -1,7 +1,7 @@
 name: Dot raw V5 integrated meeting folders
 on:
   push:
-    branches: [hani-v5-6-development, task/dot-v5-meeting-groups-20261223, task/v5-ui-catalog-offline-20261223, task/dot-v5-two-meeting-categories-20261223, dot-v5-universal-record-preview-20261223, task/v5-combined-feedback-20261223, task/dot-v5-meeting-modal-scroll-20261223, task/v5-committee-role-formation-20261223]
+    branches: [hani-v5-6-development, task/dot-v5-meeting-groups-20261223, task/v5-ui-catalog-offline-20261223, task/dot-v5-two-meeting-categories-20261223, dot-v5-universal-record-preview-20261223, task/v5-combined-feedback-20261223, task/dot-v5-meeting-modal-scroll-20261223, task/v5-committee-role-formation-20261223, task/v5-separate-committee-signatures-20261223]
 permissions:
   contents: read
 jobs:

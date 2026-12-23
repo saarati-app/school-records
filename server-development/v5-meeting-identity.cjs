@@ -3,12 +3,14 @@ const fs=require('node:fs'),path=require('node:path'),{createHash}=require('node
 const {renderHtml,vectors}=require('./accountability-pdf.cjs'),{meetingHtml}=require('./v5-meeting-pdf.cjs');
 const catalog=require('../hani-v6-catalog.json').filter(c=>/^t(1[2-9]|2[0-7])$/.test(c.id));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const purposes=require('./v5-meeting-purpose.cjs');
 function parse(body){
- const m=String(body).match(/^([^\n]+)\nالمدرسة: ([^\n]*)\nرئيس الاجتماع: ([^\n]*)\nالتاريخ: (\d{4}-\d{2}-\d{2})\nرقم الاجتماع: ([^\n]*)\nالفصل والفترة: ([^\n]*)\nالمكان: ([^\n]*)\nالوقت: ([^\n]*)\nجدول الأعمال:\n([\s\S]*?)\nالتوصيات المقترحة:\n([\s\S]*?)\nالقرارات المعتمدة:\n([\s\S]*?)\nموعد الاجتماع القادم: ([^\n]*)(?:\nحضور مدير المدرسة: ([^\n]*))?\nالحاضرون:\n([\s\S]*)$/);
+ const purpose=purposes.parse(body);const text=purpose?purpose.prefix+'\nالحاضرون:\n'+purpose.attendance.join('\n'):String(body);
+ const m=text.match(/^([^\n]+)\nالمدرسة: ([^\n]*)\nرئيس الاجتماع: ([^\n]*)\nالتاريخ: (\d{4}-\d{2}-\d{2})\nرقم الاجتماع: ([^\n]*)\nالفصل والفترة: ([^\n]*)\nالمكان: ([^\n]*)\nالوقت: ([^\n]*)\nجدول الأعمال:\n([\s\S]*?)\nالتوصيات المقترحة:\n([\s\S]*?)\nالقرارات المعتمدة:\n([\s\S]*?)\nموعد الاجتماع القادم: ([^\n]*)(?:\nحضور مدير المدرسة: ([^\n]*))?\nالحاضرون:\n([\s\S]*)$/);
  if(!m)return null;
  const [,title,school,director,date,number,period,place,time,agenda,recommendations,decisions,next,managerAttendance,people]=m;
  const item=catalog.find(c=>c.title===title);if(!item)return null;
- return {title,school,director,date,number,period,place,time,agenda,recommendations,decisions,next,managerAttendance,people:people.split('\n').filter(Boolean),id:Number(item.id.slice(1))};
+ return {title,school,director,date,number,period,place,time,agenda,recommendations,decisions,next,managerAttendance,people:people.split('\n').filter(Boolean),...(purpose?{purpose}:{}),id:Number(item.id.slice(1))};
 }
 function overlayHtml(d,rects,r,{preview=false}={}){
  let annex=false;
@@ -24,8 +26,8 @@ function overlayHtml(d,rects,r,{preview=false}={}){
  field('agenda_heading','محاور الاجتماع',0,{heading:true});field('recommendations_heading','توصيات مقترحة للمناقشة والاعتماد',0,{heading:true});
  field('agenda',d.agenda,0,{long:true});field('meeting_recommendations',d.recommendations,0,{long:true});field('actual_decisions',d.decisions,0,{long:true});
  dst[0].push('<div class="field status" style="left:150pt;top:156pt;width:295pt;height:18pt">'+(r.transactionNumber?'رقم المعاملة: '+esc(r.transactionNumber)+' · ':'')+''+(preview?'معاينة قبل الاعتماد · ليست مستندًا معتمدًا':'محضر معتمد بالتوقيع التتابعي · النسخة التجريبية')+'</div>');
- const teachers=r.slots.filter(x=>x.role==='teacher'),manager=r.slots.find(x=>x.role==='manager');if(!manager||teachers.length!==d.people.length)throw Error('Attendance and signer mismatch');
- if(d.people.length>6||teachers.length>6||d.next!=='—'||d.managerAttendance)annex=true;
+ const separate=d.purpose?purposes.layout(r):null;const teachers=separate?separate.attendanceSlots:r.slots.filter(x=>x.role==='teacher'),manager=separate?separate.approval:r.slots.find(x=>x.role==='manager');if(!manager||teachers.length!==d.people.length)throw Error('Attendance and signer mismatch');
+ if(separate||d.people.length>6||teachers.length>6||d.next!=='—'||d.managerAttendance)annex=true;
  for(let i=0;i<6;i++){
    field('person_'+(i+1),d.people[i]||'',1);
    if(teachers[i]?.ink)field('signature_slot_'+(i+1),vectors(teachers[i]),1,{svg:true});
@@ -37,7 +39,7 @@ function overlayHtml(d,rects,r,{preview=false}={}){
 }
 async function identityPdf(r,{preview=false}={}){
  if(!preview&&(!policy.verify(r)||r.slots.some(x=>!x.ink)))throw Error('Approved meeting required');
- const d=parse(r.body);if(d&&r.transactionNumber)d.number=r.transactionNumber;if(!d||r.slots.filter(x=>x.role==='teacher').length!==d.people.length)return null;
+ const d=parse(r.body);if(d&&r.transactionNumber)d.number=r.transactionNumber;if(!d)return null;if(d.purpose)purposes.layout(r);else if(r.slots.filter(x=>x.role==='teacher').length!==d.people.length)return null;
  const sourceBytes=fs.readFileSync(path.join(__dirname,'..','templates4985','identity-'+d.id+'.pdf'));
  // New integrated groups bind the approved template bytes to the central,
  // immutable body. Never change the source silently after a request is created.

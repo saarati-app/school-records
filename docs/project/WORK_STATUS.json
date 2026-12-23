@@ -1,16 +1,16 @@
 {
-  "last_verified": "2026-12-23T21:20:52Z",
+  "last_verified": "2026-12-23T21:42:58Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "V5.11 published externally verified; scoped conflict recovery for teacher roles/subject and schedule20.",
+  "status": "V5.12 published externally verified: actionable notifications, deferred unresolved conflict, independent student operation.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "cb0b5ec4e0729958a18bb58c89a069a34efd9e68",
-  "staging_deployed_sha": "cb0b5ec4e0729958a18bb58c89a069a34efd9e68",
-  "infra_ref": "4d9d8f85aa5d0bfc22f1821b5d08a072cd53f89d",
-  "deployment_run": 51440191565,
-  "external_acceptance_run": 51440802440,
+  "verified_code_base": "86f6874965b74a2937cd0430c48b77ea78d9508c",
+  "staging_deployed_sha": "86f6874965b74a2937cd0430c48b77ea78d9508c",
+  "infra_ref": "f3c1e8f5a38d8a04f02e600c77e775d085b4fd4f",
+  "deployment_run": 51444323812,
+  "external_acceptance_run": 51444871822,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "V5.11 live. Physical user conflict resolution and device acceptance pending.",
-  "next": "User can review exact conflict and choose server or device values. No live data changed by Dot; await feedback.",
+  "active_scope": "V5.12 live. Three approved role designs integrated; exact shared gate pending.",
+  "next": "Publish V5.13 role-specific login after exact full/rootless and actual role auth tests; verify external public entry.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,7 +55,7 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "952de99fc52aa80bf5737299d82bc1f68204df59",
+  "previous_staging_deployed_sha": "cb0b5ec4e0729958a18bb58c89a069a34efd9e68",
   "verified_release": {
     "sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
     "scope": "V5 exact universal PDF preview, native raster/WebKit white fix, in-app PDF attachments/timetable, shared menu visual system/settings, public root PWA install identity",
@@ -5474,5 +5474,36 @@
     "verified_at_utc": "2026-12-23T21:20:52Z",
     "physical_acceptance": false,
     "actual_user_conflicts_unmodified": true
+  },
+  "v5_diagnostic_notifications_deferred_logout_20261224": {
+    "status": "published externally verified",
+    "version": "V5.12",
+    "live_sha": "86f6874965b74a2937cd0430c48b77ea78d9508c",
+    "scope": "Owner-protected precise local conflict hold on online logout; manager re-login review remains and teacher denied. Student absence independent. Central revision-bound vacancy recommendations check exact timetable, subject/grade, clash, 24 cap; opens teacher setting, no automatic assignment. Offline/unsent operations or unavailable escrow still fail closed.",
+    "focused": 51442706440,
+    "full": 51443085617,
+    "rootless": 51443085640,
+    "raw_shared": 51443085795,
+    "removal": 51443086218,
+    "teacher_timetable": 51443085676,
+    "offline_queue": 51443085773,
+    "permissions": 51443086008,
+    "stage": 51444323812,
+    "external": 51444871822,
+    "deployed_at_utc": "2026-12-23T21:41:06Z",
+    "verified_at_utc": "2026-12-23T21:42:58Z",
+    "physical_acceptance": false
+  },
+  "v5_role_login_designs_20261224": {
+    "status": "user approved actual screenshots and exact candidate integrated, gates pending",
+    "candidate": "fbd0c8533b275696dfa316a0927e9182252bcd05",
+    "product_candidate": "4e716946c1df861219d7d3ed0540df60dda62dc6",
+    "branch": "task/v5-role-login-design-20261224",
+    "approval_message": "Sentinel_d740adb1045481918043d4bcc3464ed6",
+    "actual_auth": 51444035793,
+    "visual_gate": 51444138319,
+    "visual_artifact": 17709783243,
+    "scope": "Manager emerald/gold, teacher navy/sage, guardian cream/blue role login, exact role validation server-side, no disclosure or privilege gain, landing retained.",
+    "deployed": false
   }
 }

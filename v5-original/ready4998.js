@@ -26,7 +26,7 @@ function recordsFor(p,k,n){
 function groupPairs(p,k,n,records){
  return groupKinds(k).map(kind=>({kind,m:records.meetings.find(x=>x.readySlot4998===slot(p,kind+'-meeting',n))||(kind==='comm'?records.meetings.find(x=>x.readySlot4998===slot(p,'meet',approvedName(committeeRefs[n]))):null),d:records.duties.find(x=>x.readySlot4998===slot(p,kind,n))}));
 }
-function tileWithPreview(title,fn,ref,reference=true){let b=btn(title,fn);if(ref){b.dataset.groupTemplatePreview=String(ref);b.dataset.groupTemplateReference=reference?'1':'0'}return b}
+function tileWithPreview(title,fn,ref,reference=true,meta=null){let b=btn(title,fn);if(ref){b.dataset.groupTemplatePreview=String(ref);b.dataset.groupTemplateReference=reference?'1':'0'}if(meta){const data={year:years(),...meta};b.dataset.meetingGroup=JSON.stringify(data);b.dataset.recordKey='meeting-group:'+slot(meta.p,meta.k,meta.n)}return b}
 function openMeeting(p,n,i,key){let existing=db.meetings.find(d=>d.readySlot4998===key);if(existing){showDoc('meetings',existing);return;}draft={id:uid(),period:p,date:today(),readySlot4998:key,readyTemplate4998:i,readyTitle4998:n};go('meetingForm')}
 function history(title,meetings,duties=[]){
  if(!meetings.length&&!duties.length)return;
@@ -50,16 +50,22 @@ function packs(p){app.replaceChildren(el('h2',periodName(p)),el('p','اختر ا
  history('محاضر وتكليفات محفوظة سابقًا',db.meetings.filter(d=>d.period===p&&!knownMeet.has(d.readySlot4998)),db.duties.filter(d=>d.period===p&&!knownDuty.has(d.readySlot4998)));
 }
 function listPacks(){let {p,k}=draft;app.replaceChildren(el('h2',periodName(p)),el('h3',k==='meet'?'الاجتماعات العامة':k==='comm'?'ملفات اللجان والفرق':'ملفات الوظائف والتكليفات'));let g=grid();
- if(k==='meet'){for(let {n,i,ref} of generalMeetings()){let key=slot(p,k,n);g.append(tileWithPreview(n+' — '+(db.meetings.some(d=>d.readySlot4998===key)?'محفوظ':'جاهز للتعبئة'),()=>openMeeting(p,n,i,key),ref,false))}}
- else{for(let n of Object.keys(k==='comm'?committees():tasks32)){let records=recordsFor(p,k,n),pairs=groupPairs(p,k,n,records),complete=pairs.some(x=>x.m&&x.d);let t=n+' — '+(complete?'محفوظ':records.meetings.length||records.duties.length?'جزئي':'جاهز للتعبئة');let b=tileWithPreview(t,()=>{draft={p,k,n};go('pack4998')},groupRef(k,n));
+ if(k==='meet'){for(let {n,i,ref} of generalMeetings()){let key=slot(p,k,n);g.append(tileWithPreview(n+' — '+(db.meetings.some(d=>d.readySlot4998===key)?'محفوظ':'جاهز للتعبئة'),()=>openMeeting(p,n,i,key),ref,false,{p,k:'meet',n}))}}
+ else{for(let n of Object.keys(k==='comm'?committees():tasks32)){let records=recordsFor(p,k,n),pairs=groupPairs(p,k,n,records),complete=pairs.some(x=>x.m&&x.d);let t=n+' — '+(complete?'محفوظ':records.meetings.length||records.duties.length?'جزئي':'جاهز للتعبئة');let b=tileWithPreview(t,()=>{draft={p,k,n};go('pack4998')},groupRef(k,n),true,{p,k,n});
    if(k!=='comm'){let note=el('small',membersOf(n).map(x=>x.name).join('، ')||'لم يحدد المكلف في إعدادات المدرسة');note.className='muted';b.append(note)}g.append(b)}}
  app.append(g);
  if(k==='role'||k==='comm'){
   let items=meetingItems(k==='role'?[14,20]:[18,19]);
   if(items.length){app.append(el('h3',k==='role'?'محاضر تعريف وتوزيع مشتركة لجميع الوظائف':'محاضر تشكيل مشتركة لجميع اللجان والفرق'));let shared=grid();
-  for(let {n,i,ref} of items){let key=slot(p,'meet',n);shared.append(tileWithPreview(n+' — '+(db.meetings.some(d=>d.readySlot4998===key)?'محفوظ':'جاهز للتعبئة'),()=>openMeeting(p,n,i,key),ref,false))}app.append(shared)}
+  for(let {n,i,ref} of items){let key=slot(p,'meet',n);shared.append(tileWithPreview(n+' — '+(db.meetings.some(d=>d.readySlot4998===key)?'محفوظ':'جاهز للتعبئة'),()=>openMeeting(p,n,i,key),ref,false,{p,k:'meet',n}))}app.append(shared)}
  }
 }
+window.HaniMeetingGroups=Object.freeze({open(spec){
+ if(!spec||spec.year!==years()||![0,1,2,3].includes(spec.p))return false;
+ let {p,k,n}=spec;if(k==='meet'){let match=[...generalMeetings(),...meetingItems([14,18,19,20])].find(x=>x.n===n);if(!match)return false;openMeeting(p,n,match.i,slot(p,'meet',n));return true}
+ if((k!=='role'&&k!=='comm')||!Object.hasOwn(k==='comm'?committees():tasks32,n))return false;
+ draft={p,k,n};go('pack4998');return true;
+}});
 function combinedPreview(p,k,n,m,d){let a=doc('meetings',m),b=doc('duties',d);let title=k==='comm'?'قرار تشكيل '+n:k==='job'?'قرار التكليف — '+n:'قرار التكليف وتوزيع المهام — '+n;let decision={...d,title,tasks:'المكلفون / الأعضاء المبينون أدناه|يعمل بالتكليف وفق المهام والاختصاصات المرفقة',people:d.people};let c=doc('duties',decision);let bundle={title:n+' — ملف متكامل',path:'السجلات/السجلات السنوية/'+years()+'/'+periodName(p)+'/'+k+'/'+n+'.pdf',pages:[...a.pages,...c.pages,...b.pages]};showPreview(bundle)}
 function pack(){let {p,k,n}=draft,records=recordsFor(p,k,n),pairs=groupPairs(p,k,n,records),pair=pairs.find(x=>x.m&&x.d)||pairs.find(x=>x.m||x.d)||pairs[0];k=pair.kind;let m=pair.m,d=pair.d,mkey=slot(p,k+'-meeting',n),dkey=slot(p,k,n),v=(k==='comm'?committees():tasks32)[n];if(!v){app.replaceChildren(el('p','النموذج غير متاح'));return}app.replaceChildren(el('h2',n),el('p',periodName(p)),el('p','ملف موحد: محضر الاجتماع، قرار التشكيل أو التكليف، والمهام والاختصاصات. النص الحالي مبني على ملخصات البرنامج، ويحتاج مراجعة واعتماداً.'));history('الوثائق الموجودة — دون تغيير مستند أو توقيع محفوظ',records.meetings,records.duties);
  for(let pair of pairs)if(pair.m&&pair.d)app.append(btn('معاينة وتصدير الملف المتكامل'+(pairs.filter(x=>x.m&&x.d).length>1?' — '+(pair.kind==='job'?'الوصف الوظيفي':'توزيع المهام'):''),()=>combinedPreview(p,pair.kind,n,pair.m,pair.d)));

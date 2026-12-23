@@ -49,7 +49,8 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    const committee=page.locator('[data-group-template-preview="16"]');await committee.waitFor();await committee.scrollIntoViewIfNeeded();
    await page.waitForFunction(()=>document.querySelector('[data-template-preview="identity-16"]')?.naturalWidth>=848);
    assert.match(await committee.innerText(),/ليست المستند الفعلي/);
-   await committee.click();
+   const meta=JSON.parse(await committee.getAttribute('data-meeting-group'));assert.deepEqual(meta,{year:'١٤٤٨',p:0,k:'comm',n:'اللجنة الإدارية'});assert.match(await committee.getAttribute('data-record-key'),/^meeting-group:/);
+   assert.equal(await page.evaluate(o=>HaniMeetingGroups.open({...o,year:'invalid'}),meta),false);await committee.click();
    assert.match(await page.locator('#app').innerText(),/١\. محضر الاجتماع/);
    assert.match(await page.locator('#app').innerText(),/٢\. قرار التشكيل أو التكليف/);
    assert.match(await page.locator('#app').innerText(),/٣\. المهام والاختصاصات/);

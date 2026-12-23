@@ -60,6 +60,7 @@ self.addEventListener('fetch',e=>{
 self.addEventListener('message',e=>{
  if(e.data?.type==='hani-offline-cache-version'&&e.ports?.[0])e.ports[0].postMessage({cacheVersion:CACHE});
  if(e.data?.type==='hani-offline-activate')e.waitUntil(self.skipWaiting());
+ if(e.data?.type==='hani-offline-public-status'&&e.ports?.[0])e.waitUntil((async()=>{try{const c=await caches.open(CACHE),paths=[...STATIC],all=await Promise.all(paths.map(p=>c.match(address(p))));e.ports[0].postMessage({ok:paths.every((p,i)=>staticOK(p,all[i])),cacheVersion:CACHE});}catch{e.ports[0].postMessage({ok:false,cacheVersion:CACHE});}})());
  if(e.data?.type==='hani-offline-prepare-public'&&e.ports?.[0])e.waitUntil(prepare().then(()=>e.ports[0].postMessage({ok:true,cacheVersion:CACHE}),()=>e.ports[0].postMessage({ok:false})));
 });
 self.addEventListener('push',e=>{let kind='inbox';try{const k=e.data?.json()?.kind;if(k==='tasks'||k==='test')kind=k}catch{}e.waitUntil(self.registration.showNotification('سجلاتي المدرسية',{body:kind==='tasks'?'لديك مهام مدرسية مستحقة اليوم':kind==='test'?'تم تفعيل إشعارات الجهاز — رسالة اختبار':'لديك إشعار أو معاملة بحاجة إلى المتابعة',tag:'hani-'+kind,renotify:true,data:{kind}}))});

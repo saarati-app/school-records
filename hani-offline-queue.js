@@ -311,6 +311,7 @@ async function prepareShellVersion(){
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  async function ensureCache(reg){
   const cache=await bounded(caches.open(version),3000,'تعذر فتح تخزين ملفات التشغيل');
+  async function workerCheck(type){if(typeof MessageChannel!=='function')throw Error('تعذر التحقق من عامل التشغيل');const channel=new MessageChannel();try{return await bounded(new Promise(resolve=>{channel.port1.onmessage=e=>resolve(e.data?.ok===true&&e.data.cacheVersion===version);reg.active.postMessage({type},[channel.port2])}),type==='hani-offline-prepare-public'?12000:3500);}finally{channel.port1.close()}}
   const all=()=>bounded(Promise.all(paths.map(path=>cache.match(new URL(path,location.origin).href))),3000);
   let existing=await all();
   if(!paths.every((path,i)=>staticOK(path,existing[i]))){
@@ -329,6 +330,7 @@ async function prepareShellVersion(){
    }
   }
   const final=await all();if(!paths.every((path,i)=>staticOK(path,final[i])))throw Error('لم يؤكد المتصفح اكتمال ملفات التشغيل لهذا الإصدار.');
+  if(!await workerCheck('hani-offline-public-status')){if(!await workerCheck('hani-offline-prepare-public')||!await workerCheck('hani-offline-public-status'))throw Error('لم يؤكد عامل التشغيل النسخة العامة المحفوظة.');}
  }
  const registrations=await bounded(navigator.serviceWorker.getRegistrations(),3000,'تعذر التحقق من التسجيلات السابقة');
  await bounded(Promise.all(registrations.filter(reg=>{const old=reg.active||reg.waiting||reg.installing;if(!old)return false;const u=new URL(old.scriptURL,location.origin);return u.origin===location.origin&&['/api/signing/v5-original/sw.js','/api/signing/v5/sw.js'].includes(u.pathname)}).map(reg=>reg.unregister())),5000,'تعذر إغلاق عامل التشغيل القديم');
@@ -424,12 +426,14 @@ async function resumePending(){
  backgroundBusy=true;
  try{if(await window.HaniOfflineQueue.mode()!=='device'||preparing||secret)return;await window.HaniOfflineQueue.unlockDevice();const before=await window.HaniOfflineQueue.list();if(before.items.some(x=>x.state==='pending'||x.state==='sending'))await window.HaniOfflineQueue.flush();if(['manager','teacher'].includes(before.account.role)&&!preparing){try{const current=await window.HaniOfflineQueue.timetable();if(!current||Date.now()-current.capturedAt>300000)await window.HaniOfflineQueue.captureTimetable()}catch{}}if(before.account.role==='manager'&&!preparing)await captureNativeRecords();const after=await window.HaniOfflineQueue.list();window.dispatchEvent(new CustomEvent('hani-offline-queue-summary',{detail:{pending:after.items.filter(x=>x.state==='pending'||x.state==='sending').length,needsReview:after.items.filter(x=>x.state==='conflict'||x.state==='blocked').length}}));}catch{}finally{if(!preparing&&!inlineOpening&&!inlinePanel?.open)window.HaniOfflineQueue.lock();backgroundBusy=false;}
 }
-async function refreshPreparedPublic(){
- if(publicVersionVerified||!navigator.onLine||document.documentElement.dataset.haniNetwork==='offline'||document.hidden)return;
- try{if(localStorage.getItem(preparedMarker)!=='1')return;await shellReady();}catch{}
+let lastPublicCheck=0;
+async function refreshPreparedPublic(force=false){
+ if(!navigator.onLine||document.documentElement.dataset.haniNetwork==='offline'||document.hidden)return false;
+ if(!force&&publicVersionVerified&&Date.now()-lastPublicCheck<30000)return true;
+ try{if(location.pathname!=='/hani-offline.html'&&localStorage.getItem(preparedMarker)!=='1')return false;await shellReady();lastPublicCheck=Date.now();return true;}catch{return false}
 }
 function resumeBackground(){void refreshPreparedPublic();return resumePending();}
-window.HaniOfflinePrepare=Object.freeze({show:showPreparation,resume:resumeBackground,registerWorker:requestRootRegistration,openInlineWorkspace});
+window.HaniOfflinePrepare=Object.freeze({show:showPreparation,resume:resumeBackground,registerWorker:requestRootRegistration,openInlineWorkspace,refreshPublic:()=>refreshPreparedPublic(true)});
 window.addEventListener('online',()=>void resumeBackground());window.addEventListener('focus',()=>void resumeBackground());setTimeout(()=>void resumeBackground(),350);
 
 const portalButton=document.getElementById("haniOfflinePrepareButton");if(portalButton)portalButton.onclick=()=>showPreparation(portalButton);

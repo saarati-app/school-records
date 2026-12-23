@@ -56,7 +56,7 @@ test('owner encrypted editable local drafts survive cold native route and review
   // Cross-account invalidates local trust and never exposes projected drafts.
   await c.clearCookies();await c.addCookies([{name:'hani_session',value:await auth.issue('teacher-account'),url:origin,httpOnly:true,sameSite:'Strict'}]);await p.goto(origin+'/hani-offline.html');await p.waitForFunction(()=>document.querySelector('#state')?.textContent.includes('مختلف'));
   assert.equal(await p.locator('#offlineNav').isVisible(),false);assert.equal(await p.locator('[data-draft-id]').count(),0);
-  console.log('V11_OWNER_CACHE_BEFORE_LOCKED_COLD',await p.evaluate(async()=>{const c=await caches.open('hani-offline-public-shell-v11');return Promise.all((await c.keys()).map(async x=>[new URL(x.url).pathname,(await c.match(x))?.headers.get('X-Hani-Offline-Static-Version')]))}));await goOffline();await p.close();p=await c.newPage();await p.goto(origin+'/hani-offline.html',{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>document.querySelector('#state')?.textContent.includes('غير مجهز'));assert.equal(await p.locator('[data-draft-id]').count(),0);
+  assert.equal(await p.evaluate(()=>HaniOfflinePrepare.refreshPublic()),true);await goOffline();await p.close();p=await c.newPage();await p.goto(origin+'/hani-offline.html',{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>document.querySelector('#state')?.textContent.includes('غير مجهز'));assert.equal(await p.locator('[data-draft-id]').count(),0);
   await goOnline();await c.close();
  }
  console.log('HANI_OWNER_DRAFT_ENCRYPTED_COLD_RELOAD_EDIT_DELETE_NATIVE_REVIEW_NO_ISSUE_CROSS_ACCOUNT_PASS');

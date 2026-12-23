@@ -33,7 +33,7 @@ if(!document.getElementById('offlineNav')){
    else await vault.unlock(passphrase);
    unlocked=true;manualLock=false;$('queue').hidden=false;$('unlockForm').hidden=true;await list();await window.HaniOfflineWorkspace?.mount($('offlineWorkspace'));status('تم فتح نسخة العمل المحفوظة لهذا الجهاز.');
   }catch(e){try{vault.lock()}catch{}closed();status(e.message||'تعذر فتح النسخة؛ سجّل الدخول بالحساب نفسه وجهّز الجهاز أثناء الاتصال.');}
-  finally{busy=false;connection();}
+  finally{if(navigator.onLine&&!document.hidden)await window.HaniOfflinePrepare?.refreshPublic?.();busy=false;connection();}
   if(unlocked&&navigator.onLine)await flush();
  }
  async function flush(){
@@ -211,7 +211,7 @@ if(!document.getElementById('offlineNav')){
    else await vault.unlock(passphrase);
    unlocked=true;manualLock=false;await list();if(!unlocked)return;if(!vault.isOpen())throw Error('أُقفلت النسخة لحماية الحساب. افتح الحساب نفسه أثناء الاتصال.');await window.HaniOfflineWorkspace?.mount($('offlineWorkspace'));if(!unlocked)return;if(!vault.isOpen())throw Error('أُقفلت النسخة لحماية الحساب. افتح الحساب نفسه أثناء الاتصال.');$('queue').hidden=false;$('unlockForm').hidden=true;$('lockedInfo').hidden=true;$('offlineNav').hidden=false;const initial=initialView();if(initial==='timetable')await openTimetable(false);else setView(initial,false);status('');
   }catch(e){try{vault.lock()}catch{}closed();status(e.message||'تعذر فتح النسخة؛ سجّل الدخول بالحساب نفسه وجهّز الجهاز أثناء الاتصال.');}
-  finally{busy=false;connection();}
+  finally{if(navigator.onLine&&!document.hidden)await window.HaniOfflinePrepare?.refreshPublic?.();busy=false;connection();}
   if(unlocked&&navigator.onLine)await flush();
  }
  async function flush(){

@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
-const {normalize,teacherColors}=require('../server-development/v5-timetable-reference.cjs');
+const {normalize,teacherColors,legacyAssignmentSuggestions}=require('../server-development/v5-timetable-reference.cjs');
 const {open}=require('../server-development/legacy-stage.cjs');
 const accounts=['manager','teacher-a','teacher-b','teacher-c','teacher-d'].map(id=>({id,role:id==='manager'?'manager':'teacher'}));
 function reference(assignments,other='A'){
@@ -45,5 +45,15 @@ test('raw local teacher can be atomically registered and linked to an explicitly
 });
 test('timetable editor boot validates exact binding and provides return to teacher settings; owner gate protects registration',()=>{
  const raw=fs.readFileSync(require.resolve('../v5-original/settings39.js'),'utf8'),timetable=fs.readFileSync(require.resolve('../hani-v5-timetable.html'),'utf8'),http=fs.readFileSync(require.resolve('../server-development/sequential-http.cjs'),'utf8');
- assert.ok(raw.includes("sourceStaff='+encodeURIComponent(source)"));assert.ok(raw.includes('profileName:String(profile.name)'));assert.ok(raw.includes("staffSettings"));assert.ok(timetable.includes("x.source===sourceStaff&&x.active===true")&&timetable.includes("boundAccount=matches[0].target")&&timetable.includes("teacherSelect').disabled=!!boundAccount"));assert.ok(timetable.includes("new Set(items.map(a=>a.key)).size>1"));assert.ok(http.includes("input?.profileName!==undefined&&(!options.ownerDashboard||!await options.ownerDashboard.allowed(a))"));
+ assert.ok(raw.includes("sourceStaff='+encodeURIComponent(source)"));assert.ok(raw.includes('profileName:String(profile.name)'));assert.ok(raw.includes("staffSettings"));assert.ok(timetable.includes("x.source===sourceStaff&&x.active===true")&&timetable.includes("boundAccount=matches[0].target")&&timetable.includes("select.disabled=!!boundAccount")&&timetable.includes("profileMatrix"));assert.ok(timetable.includes("new Set(items.map(a=>a.key)).size>1"));assert.ok(http.includes("input?.profileName!==undefined&&(!options.ownerDashboard||!await options.ownerDashboard.allowed(a))"));
+});
+
+test('legacy saved teacher assignment suggestions use exact source binding and occurring subject/grade only',()=>{
+ const ref=reference([{account:'teacher-b',grade:5,key:'B'}],'B');
+ const payload={year:'1448',sem12:1,staff:[{id:'src-a',name:'same'},{id:'src-b',name:'same'}],schedule20:{'1448|1':{assign:{'src-a':{'رياضيات':[1],'علوم':[5,1]},'src-b':{'غير معروف':[1]}}}}};
+ const links=[{source_staff_id:'src-a',account:'teacher-a'},{source_staff_id:'src-b',account:'teacher-b'}];
+ const r=legacyAssignmentSuggestions(payload,ref,accounts,links);
+ assert.deepEqual(r.items,[{account:'teacher-a',grade:1,key:'A',conflict:false},{account:'teacher-a',grade:5,key:'B',conflict:true}]);
+ assert.equal(r.unresolved,2);assert.equal(legacyAssignmentSuggestions({...payload,v5LegacyAssignmentImport:{accounts:['teacher-a']}},ref,accounts,links).items.length,0);
+ assert.equal(legacyAssignmentSuggestions({...payload,rawRetiredStaff2026:[{id:'src-a'}]},ref,accounts,links).items.length,0);
 });

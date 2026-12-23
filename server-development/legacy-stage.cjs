@@ -138,7 +138,10 @@ function open(pool,{numbering=false}={}){
     const draftPending=!!draft&&JSON.stringify(draft)!==JSON.stringify(approved);
     return {revision:row?.revision||0,actor:w.id,reference:draftPending?draft:approved,approvedReference:approved,draftPending,approvedEffective:row?.payload?.v5ApprovedTimetableReference?.effective||null,approvedSections:{},accounts:accounts.filter(x=>x.id===w.id)};
    }
-   return {revision:row?.revision||0,actor:w.id,reference,approvedEffective:row?.payload?.v5ApprovedTimetableReference?.effective||null,approvedSections:row?.payload?.v5ApprovedTimetableReference?.sections||{},accounts};
+   const bindingTable=(await c.query("SELECT to_regclass('public.hani_staff_account_bindings') IS NOT NULL AS present")).rows[0].present;
+   const bindings=bindingTable?(await c.query('SELECT source_staff_id,account FROM hani_staff_account_bindings WHERE school=$1',[w.school])).rows:[];
+   const legacy=require('./v5-timetable-reference.cjs').legacyAssignmentSuggestions(row?.payload||{},reference,accounts,bindings);
+   return {revision:row?.revision||0,actor:w.id,reference,approvedEffective:row?.payload?.v5ApprovedTimetableReference?.effective||null,approvedSections:row?.payload?.v5ApprovedTimetableReference?.sections||{},accounts,legacyAssignmentSuggestions:legacy.items,legacyAssignmentPending:legacy.pending,legacyAssignmentUnresolved:legacy.unresolved};
   };
   if(owner)return transaction(a,(c,w)=>q(c,w,false));
   return (async()=>{const c=await pool.connect();try{await c.query('BEGIN');const r=await c.query("SELECT id,school FROM hani_sign_accounts WHERE id=$1 AND active=true AND role='teacher' FOR SHARE",[a.id]);if(r.rowCount!==1)fail(403,'Teacher only');const out=await q(c,r.rows[0],true);await c.query('COMMIT');return out}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}})();
@@ -148,7 +151,19 @@ function open(pool,{numbering=false}={}){
   const reference=require('./v5-timetable-reference.cjs').normalize(b.reference,await referenceAccounts(c,w.school));
   const old=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[w.school])).rows[0];
   if((old?.revision||0)!==b.revision)fail(409,'تغيرت النسخة المركزية؛ أعد تحميل الجدول');
-  const payload={...(old?.payload||{schema:1,staff:[],events:[]}),v5TimetableReference:reference},manifest=inventory(payload),json=JSON.stringify(payload);
+  let legacyMarker=old?.payload?.v5LegacyAssignmentImport;
+  if(b.scopedAccount!==undefined){
+   if(typeof b.scopedAccount!=='string'||!old?.payload?.v5TimetableReference)fail(400,'حدد المعلم المرتبط أولًا');
+   const target=(await c.query("SELECT a.id,b.source_staff_id FROM hani_staff_account_bindings b JOIN hani_sign_accounts a ON a.school=b.school AND a.id=b.account WHERE b.school=$1 AND b.account=$2 AND a.role='teacher' AND a.active=true",[w.school,b.scopedAccount])).rows;
+   if(target.length!==1||(old.payload.staff||[]).filter(x=>String(x.id)===target[0].source_staff_id).length!==1)fail(409,'حساب المعلم غير مرتبط بمنسوب نشط');
+   const {assignments:prevAssignments,...prevLayout}=old.payload.v5TimetableReference,{assignments:nextAssignments,...nextLayout}=reference;
+   const canonical=require('../v5-original/raw-central-sync-model.js').canonical;
+   if(canonical(prevLayout)!==canonical(nextLayout))fail(409,'لا يغير ملف المعلم جدول الحصص الأصلي');
+   const before=new Map(prevAssignments.map(a=>[a.grade+':'+a.key,a.account])),after=new Map(nextAssignments.map(a=>[a.grade+':'+a.key,a.account]));
+   for(const pair of new Set([...before.keys(),...after.keys()])){const prev=before.get(pair),next=after.get(pair);if(prev===next)continue;if(next!==b.scopedAccount&&!(prev===b.scopedAccount&&!next))fail(409,'لا يمكن تعديل تكليف معلم آخر من هذا الملف');}
+   if(b.ackLegacyAccount===b.scopedAccount)legacyMarker={accounts:[...new Set([...(Array.isArray(legacyMarker?.accounts)?legacyMarker.accounts:[]),b.scopedAccount])],at:new Date().toISOString(),owner:w.id};
+  }
+  const payload={...(old?.payload||{schema:1,staff:[],events:[]}),v5TimetableReference:reference,...(legacyMarker?{v5LegacyAssignmentImport:legacyMarker}:{})},manifest=inventory(payload),json=JSON.stringify(payload);
   const result=old?await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,b.revision]):await c.query('INSERT INTO hani_legacy_stage(school,revision,payload,updated_by) VALUES($1,1,$2::jsonb,$3) ON CONFLICT DO NOTHING RETURNING revision',[w.school,json,w.id]);
   if(result.rowCount!==1)fail(409,'تغيرت النسخة المركزية؛ أعد تحميل الجدول');
   await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,result.rows[0].revision,json,manifest.sha256,w.id]);

@@ -111,3 +111,34 @@ async function publishWeek(c,actor,reference,sections,effective){
  return {effective,sections:Object.fromEntries(groups.map(g=>[String(g.grade),g.section])),days:groups.length*5};
 }
 module.exports.publishWeek=publishWeek;
+
+// Read only one explicitly stored legacy semester assignment map. Resolve the
+// immutable roster ID through its active binding and only unambiguous subjects
+// actually present in the imported class timetable. Never infer a teacher by name.
+function legacyAssignmentSuggestions(payload,reference,accounts,bindings){
+ if(!reference)return {pending:false,items:[],unresolved:0};
+ const alreadyImported=new Set(Array.isArray(payload?.v5LegacyAssignmentImport?.accounts)?payload.v5LegacyAssignmentImport.accounts:[]);
+ const all=payload?.schedule20;if(!all||typeof all!=='object')return {pending:false,items:[],unresolved:0};
+ const scope=String(payload.year)+'|'+payload.sem12,keys=Object.keys(all),entry=all[scope]||(keys.length===1?all[keys[0]]:null);
+ if(!entry?.assign||typeof entry.assign!=='object')return {pending:false,items:[],unresolved:0};
+ const normalizeLabel=v=>String(v??'').trim().replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/^ال/,'').replace(/\s+/g,' ');
+ const candidates=new Map(),active=new Set(accounts.filter(a=>a.role==='teacher').map(a=>a.id));let unresolved=0;
+ for(const [source,subjects] of Object.entries(entry.assign)){
+  if(!subjects||typeof subjects!=='object')continue;
+  const profiles=(payload.staff||[]).filter(x=>String(x?.id)===source),matches=bindings.filter(b=>b.source_staff_id===source&&active.has(b.account));
+  const retired=(payload.rawRetiredStaff2026||[]).some(x=>String(x.id)===source);
+  for(const [subject,grades] of Object.entries(subjects)){
+   if(!Array.isArray(grades))continue;
+   for(const rawGrade of grades){
+    const g=reference.grades.find(x=>x.grade===Number(rawGrade)),name=normalizeLabel(subject);
+    const matching=g?[...new Set(g.lessons.flat().filter(Boolean))].filter(k=>[reference.subjects[k]?.name,reference.subjects[k]?.short].some(v=>normalizeLabel(v)===name)): [];
+    if(profiles.length!==1||matches.length!==1||retired||matching.length!==1){unresolved++;continue}
+    const key=matching[0],pair=g.grade+':'+key;const value={grade:g.grade,key,account:matches[0].account};if(alreadyImported.has(value.account))continue;
+    if(!candidates.has(pair))candidates.set(pair,new Map());candidates.get(pair).set(value.account,value);
+   }
+  }
+ }
+ const items=[];for(const [pair,values] of candidates){if(values.size!==1){unresolved++;continue}const value=[...values.values()][0],old=reference.assignments.find(a=>a.grade===value.grade&&a.key===value.key);if(old?.account===value.account)continue;items.push({...value,conflict:!!old});}
+ return {pending:true,items,unresolved};
+}
+module.exports.legacyAssignmentSuggestions=legacyAssignmentSuggestions;

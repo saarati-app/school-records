@@ -20,7 +20,7 @@ function identityIssues(local,remote){
  return out;
 }
 const ignored=new Set(['dirty','lastSync','lastAttempt','bridge27']);
-const serverOnly=new Set(['v5TimetableReference','v5ApprovedTimetableReference','v5TeacherSettings','rawRetiredStaff2026','ownerPendingAbsences2026']);
+const serverOnly=new Set(['v5TimetableReference','v5ApprovedTimetableReference','v5LegacyAssignmentImport','v5TeacherSettings','rawRetiredStaff2026','ownerPendingAbsences2026']);
 const emptyRef=v=>v==null||v===''||typeof v==='object'&&Object.values(v).every(emptyRef);
 function staffRef(node,id,root=true){
  if(node===null||typeof node!=='object')return ['string','number'].includes(typeof node)&&String(node)===id;

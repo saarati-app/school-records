@@ -75,7 +75,7 @@ draw=function(){oldDraw();decorate();app.querySelectorAll("[data-bridge27=toggle
   const current=()=>section.isConnected&&route==='staffForm'&&String(draft?.id)===source;
   const status=t=>{if(current())info.textContent=t};
   const button=(label,fn)=>{const b=add(controls,'button',label);b.type='button';b.className='primary';b.style.margin='5px';b.onclick=fn;return b};
-  const open=()=>{if(current())(window.HaniViewGuard?.navigate||location.assign.bind(location))('/hani-v5-timetable.html?sourceStaff='+encodeURIComponent(source));};
+  const open=()=>{if(current())(window.HaniViewGuard?.navigate||location.assign.bind(location))('/hani-v5-timetable.html?sourceStaff='+encodeURIComponent(source)+'&assignMatrix=1');};
   const disable=value=>{for(const x of controls.querySelectorAll('button,input,select'))x.disabled=value};
   async function clipboard(text){try{await navigator.clipboard.writeText(text);status('تم النسخ.')}catch{status('تعذر النسخ التلقائي؛ يمكنك نسخ المعلومات الظاهرة يدوياً.');}}
   async function load(note=''){

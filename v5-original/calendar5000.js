@@ -17,7 +17,7 @@
 })();
 
 // V5 timetable entry replaces the former timetable display, not attendance data.
-(()=>{'use strict';const previousGo=go;go=function(r){if(r==='schedule'){(window.HaniViewGuard?.navigate||location.assign.bind(location))('/hani-v5-timetable.html');return}return previousGo(r)};})();
+(()=>{'use strict';const previousGo=go;go=function(r){if(r==='assign20'){const source=route==='staffForm'&&draft?.id&&db.staff.some(x=>String(x.id)===String(draft.id))?String(draft.id):null;if(!source){alert('احفظ بيانات المعلم واربط حسابه أولًا.');return}(window.HaniViewGuard?.navigate||location.assign.bind(location))('/hani-v5-timetable.html?sourceStaff='+encodeURIComponent(source)+'&assignMatrix=1');return}if(r==='schedule'){(window.HaniViewGuard?.navigate||location.assign.bind(location))('/hani-v5-timetable.html');return}return previousGo(r)};})();
 
  // Approved Hodoor exception record: a direct entry in the same V5 workspace.
  (()=>{'use strict';
@@ -35,3 +35,6 @@
   }
   const previous=draw;draw=function(){previous();addPaperEntry()};addPaperEntry();
  })();
+
+// The general roster/timetable has no assignment editor; enter via saved teacher profile.
+(()=>{const previous=draw;const clean=()=>{for(const button of document.querySelectorAll('#app [data-go="assign20"]'))button.remove();};draw=function(){previous();clean()};clean()})();

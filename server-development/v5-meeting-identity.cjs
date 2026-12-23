@@ -4,11 +4,11 @@ const {renderHtml,vectors}=require('./accountability-pdf.cjs'),{meetingHtml}=req
 const catalog=require('../hani-v6-catalog.json').filter(c=>/^t(1[2-9]|2[0-7])$/.test(c.id));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 function parse(body){
- const m=String(body).match(/^([^\n]+)\nالمدرسة: ([^\n]*)\nرئيس الاجتماع: ([^\n]*)\nالتاريخ: (\d{4}-\d{2}-\d{2})\nرقم الاجتماع: ([^\n]*)\nالفصل والفترة: ([^\n]*)\nالمكان: ([^\n]*)\nالوقت: ([^\n]*)\nجدول الأعمال:\n([\s\S]*?)\nالتوصيات المقترحة:\n([\s\S]*?)\nالقرارات المعتمدة:\n([\s\S]*?)\nموعد الاجتماع القادم: ([^\n]*)\nالحاضرون:\n([\s\S]*)$/);
+ const m=String(body).match(/^([^\n]+)\nالمدرسة: ([^\n]*)\nرئيس الاجتماع: ([^\n]*)\nالتاريخ: (\d{4}-\d{2}-\d{2})\nرقم الاجتماع: ([^\n]*)\nالفصل والفترة: ([^\n]*)\nالمكان: ([^\n]*)\nالوقت: ([^\n]*)\nجدول الأعمال:\n([\s\S]*?)\nالتوصيات المقترحة:\n([\s\S]*?)\nالقرارات المعتمدة:\n([\s\S]*?)\nموعد الاجتماع القادم: ([^\n]*)(?:\nحضور مدير المدرسة: ([^\n]*))?\nالحاضرون:\n([\s\S]*)$/);
  if(!m)return null;
- const [,title,school,director,date,number,period,place,time,agenda,recommendations,decisions,next,people]=m;
+ const [,title,school,director,date,number,period,place,time,agenda,recommendations,decisions,next,managerAttendance,people]=m;
  const item=catalog.find(c=>c.title===title);if(!item)return null;
- return {title,school,director,date,number,period,place,time,agenda,recommendations,decisions,next,people:people.split('\n').filter(Boolean),id:Number(item.id.slice(1))};
+ return {title,school,director,date,number,period,place,time,agenda,recommendations,decisions,next,managerAttendance,people:people.split('\n').filter(Boolean),id:Number(item.id.slice(1))};
 }
 function overlayHtml(d,rects,r,{preview=false}={}){
  let annex=false;
@@ -25,7 +25,7 @@ function overlayHtml(d,rects,r,{preview=false}={}){
  field('agenda',d.agenda,0,{long:true});field('meeting_recommendations',d.recommendations,0,{long:true});field('actual_decisions',d.decisions,0,{long:true});
  dst[0].push('<div class="field status" style="left:150pt;top:156pt;width:295pt;height:18pt">'+(r.transactionNumber?'رقم المعاملة: '+esc(r.transactionNumber)+' · ':'')+''+(preview?'معاينة قبل الاعتماد · ليست مستندًا معتمدًا':'محضر معتمد بالتوقيع التتابعي · النسخة التجريبية')+'</div>');
  const teachers=r.slots.filter(x=>x.role==='teacher'),manager=r.slots.find(x=>x.role==='manager');if(!manager||teachers.length!==d.people.length)throw Error('Attendance and signer mismatch');
- if(d.people.length>6||teachers.length>6||d.next!=='—')annex=true;
+ if(d.people.length>6||teachers.length>6||d.next!=='—'||d.managerAttendance)annex=true;
  for(let i=0;i<6;i++){
    field('person_'+(i+1),d.people[i]||'',1);
    if(teachers[i]?.ink)field('signature_slot_'+(i+1),vectors(teachers[i]),1,{svg:true});

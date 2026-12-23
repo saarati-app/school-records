@@ -20,7 +20,7 @@ function identityLetterPages(d,p,logo){
    return ret;
   }
   function start(){
-   c=document.createElement('canvas');c.width=2480;c.height=3508;x=c.getContext('2d');x.scale(c.width/width,c.height/height);x.fillStyle='#fff';x.fillRect(0,0,width,height);
+   c=document.createElement('canvas');c.width=2480;c.height=3508;x=c.getContext('2d',{alpha:false,willReadFrequently:true});x.scale(c.width/width,c.height/height);x.fillStyle='#fff';x.fillRect(0,0,width,height);
    ['المملكة العربية السعودية','وزارة التعليم','الإدارة العامة للتعليم بالأحساء','مدرسة الحني الابتدائية'].forEach((v,i)=>t(v,565,31+i*18,10));
    if(logo.naturalWidth){let sc=Math.min(110/logo.width,64/logo.height);x.drawImage(logo,297.5-logo.width*sc/2,25,logo.width*sc,logo.height*sc)}
    else throw Error('تعذر تحميل شعار الهوية الوزارية؛ أعد المحاولة');
@@ -30,7 +30,7 @@ function identityLetterPages(d,p,logo){
    if(images.length)t('تابع — '+ar(images.length+1),297.5,162,10,false,'center');
    y=178;
   }
-  function end(){line(30,805,565,805);t(isDraft?'نموذج معاينة فقط • غير معتمد للإصدار':'صفحة '+ar(images.length+1),297.5,820,9,false,'center');images.push(c.toDataURL('image/jpeg',.99).split(',')[1]);c.width=1;c.height=1;}
+  function end(){line(30,805,565,805);t(isDraft?'نموذج معاينة فقط • غير معتمد للإصدار':'صفحة '+ar(images.length+1),297.5,820,9,false,'center');x.getImageData(0,0,1,1);images.push(c.toDataURL('image/jpeg',.99).split(',')[1]);c.width=1;c.height=1;}
   function ensure(h){if(y+h>795){end();start();}}
   function paragraph(value,{size=12,gap=5,bold=false,dotted=false}={}){
    const rows=wrap(value,520,size);
@@ -111,8 +111,11 @@ swap("p('من: مدير '+db.school);p('إلى: '+d.recipient);p('السلام �
 swap("return {title,path,pages:[{lines,signature:d.signature}]}}","return {title,path,...(d.letterIdentityVersion===1?{letterIdentityVersion:1,id:String(d.id),teacherSourceId:d.assignment?String(d.teacher||\'\'):\'\'}:{}),pages:[{lines,signature:d.signature,...(d.letterIdentityVersion===1?{letterIdentity:{assignment:!!d.assignment,recipient:d.recipient||'',topic:d.title||'',body:d.body||'',...(d.tableV1?{tableV1:d.tableV1}:{}),teacher:d.assignment?name(d.teacher):'',reason:d.reason||'',details:d.details||'',from:d.from?hij(d.from)+' هـ':'',to:d.to?hij(d.to)+' هـ':'',director:db.director||'',draft:!d.transactionNumber,ackDate:d.signatures4951?.['0']?.date?hij(String(d.signatures4951['0'].date).slice(0,10))+' هـ':''}}:{})}]}}");
 swap("for(let p of d.pages){if(p.official14)","for(let p of d.pages){if(p.letterIdentity){images.push(...await identityLetterPages(d,p,logo));continue;}if(p.official14)");
 swap("async function pdf(d){",identityLetterPages.toString()+"\nasync function pdf(d){");
+ // Prefer CPU-backed canvas for reliable rasterization on iPad/WebKit; retain the original 2480x3508 output.
+ swap("x=c.getContext(\'2d\');x.scale(2,2);","x=c.getContext(\'2d\',{alpha:false,willReadFrequently:true});x.scale(2,2);");
+ swap("let cx=cc.getContext(\"2d\");cx.fillStyle=\"white\"","let cx=cc.getContext(\"2d\",{alpha:false,willReadFrequently:true});cx.fillStyle=\"white\"");
  // Release large source canvases immediately after encoding, especially on iPad Safari.
- swap("images.push(cc.toDataURL(\"image/jpeg\",.99).split(\",\")[1]);continue;","images.push(cc.toDataURL(\"image/jpeg\",.99).split(\",\")[1]);cc.width=1;cc.height=1;continue;");
+ swap("images.push(cc.toDataURL(\"image/jpeg\",.99).split(\",\")[1]);continue;","cx.getImageData(0,0,1,1);images.push(cc.toDataURL(\"image/jpeg\",.99).split(\",\")[1]);cc.width=1;cc.height=1;continue;");
  swap("images.push(c.toDataURL('image/jpeg',.99).split(',')[1])}start();","images.push(c.toDataURL('image/jpeg',.99).split(',')[1]);c.width=1;c.height=1;}start();");
 swap("d.querySelector('#edit35').onclick=()=>d.close();","if(out.pages[0]?.letterIdentity){let logo=new Image();logo.src='moe-logo4955.png';void logo.decode().then(()=>identityLetterPages(out,out.pages[0],logo)).then(images=>{if(!d.isConnected||!d.open)return;a.replaceChildren();for(const b of images){let im=new Image();im.alt='معاينة الخطاب';im.src='data:image/jpeg;base64,'+b;im.style.cssText='width:100%;height:auto;display:block';a.append(im)}d.querySelector('.marks35').replaceChildren()}).catch(()=>{})}d.querySelector('#edit35').onclick=()=>d.close();");
 

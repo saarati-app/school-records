@@ -11,33 +11,95 @@ status19();if('serviceWorker'in navigator&&window.isSecureContext&&navigator.onL
  return text.slice(0,start)+replacement+text.slice(end);
 }
 if(typeof module==='object'&&module.exports){module.exports={hostedV5BootText}}else (async()=>{
-let cover=document.createElement('div');cover.style.cssText='position:fixed;inset:0;z-index:99999;background:#f3f7f6;color:#115b55;display:grid;place-items:center;text-align:center;padding:20px';cover.textContent='سجلاتي — جارٍ فتح التخزين والتحقق من البيانات…';document.body.append(cover);
-let bootError=null;const watch=e=>{bootError=e.error||Error(e.message||'خطأ في بدء البرنامج')};window.addEventListener('error',watch);
+const hosted=/^\/api\/signing\/v5(?:-original)?\/index\.html$/.test(location.pathname);
+const cover=document.createElement('div');cover.id='hani-boot-cover';cover.setAttribute('role','status');cover.setAttribute('aria-live','polite');cover.style.cssText='position:fixed;inset:0;z-index:2147483646;background:#f3f7f6;color:#115b55;display:flex;flex-direction:column;gap:14px;justify-content:center;align-items:center;padding:24px;text-align:center;direction:rtl';document.body.append(cover);
+function bootNotice(text,state='loading'){cover.dataset.haniBootState=state;cover.replaceChildren(document.createTextNode(text))}
+bootNotice('سجلاتي — جارٍ فتح التخزين والتحقق من البيانات…');
+let bootError=null,storageVerified=false;const watch=e=>{bootError=e.error||Error(e.message||'خطأ في بدء البرنامج')};window.addEventListener('error',watch);
+const loaded=new Set(),pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function assetURL(path){
+ const u=new URL(path,location.href);
+ if(hosted){const root=new URL('./',location.href);
+  if(u.origin!==root.origin||!u.pathname.startsWith(root.pathname)||!/^[a-zA-Z0-9_.-]+\.js$/.test(u.pathname.slice(root.pathname.length))||u.hash)throw Error('مسار ملف تشغيل غير صالح');
+ }
+ return u.href;
+}
+function removePreload(url){for(const link of document.querySelectorAll('link[rel=preload][as=script]'))if(link.href===url)link.remove()}
+function loadOnce(url){
+ if(loaded.has(url))return Promise.resolve();
+ return new Promise((resolve,reject)=>{const s=document.createElement('script');s.async=false;s.src=url;
+  s.onload=()=>{s.onload=s.onerror=null;loaded.add(url);resolve()};
+  s.onerror=()=>{s.onload=s.onerror=null;s.remove();removePreload(url);reject(Object.assign(Error('تعذر تحميل '+new URL(url).pathname.split('/').pop()),{bootAsset:true}))};
+  document.head.append(s);
+ });
+}
+function waitForConnection(path,first){
+ bootNotice('تعذر تحميل ملف تشغيل سجلاتي مؤقتاً. بيانات الجهاز لم تُحذف؛ ستتم إعادة المحاولة عند عودة الاتصال.','waiting');
+ const b=document.createElement('button');b.type='button';b.textContent='إعادة المحاولة';cover.append(b);
+ return new Promise(resolve=>{let timer=null,done=false;
+  const wake=()=>{if(done||!navigator.onLine)return;done=true;clearTimeout(timer);window.removeEventListener('online',wake);window.removeEventListener('focus',wake);document.removeEventListener('visibilitychange',visible);b.onclick=null;bootNotice('جارٍ استكمال فتح سجلاتي…');resolve()};
+  const visible=()=>{if(!document.hidden)wake()};
+  window.addEventListener('online',wake);window.addEventListener('focus',wake);document.addEventListener('visibilitychange',visible);b.onclick=wake;
+  // One extra automatic maintenance recovery, then only reconnect/focus or the
+  // explicit retry button. No reload, cache purge or duplicate executed code.
+  if(first&&navigator.onLine)timer=setTimeout(wake,10000);
+ });
+}
+async function loadBootAsset(path,required=true){
+ const url=assetURL(path);let rounds=0;
+ for(;;){for(let n=0;n<(hosted?3:1);n++){
+   try{await loadOnce(url);return}catch(e){
+    if(!e.bootAsset||bootError||!hosted)throw bootError||e;
+    if(n<2)await pause(n===0?350:900);
+    else if(!required)throw e;
+   }
+  }
+  if(bootError)throw bootError;
+  await waitForConnection(path,rounds++===0);if(bootError)throw bootError;
+ }
+}
+// Optional central scripts recover independently once the local V5 shell is safe.
+// Failure here never faults verified storage or prevents local work.
+function startCentral(){
+ let running=false,done=false,index=0,timer=null;const files=['raw-central-sync-model.js','raw-central-sync.js'];
+ const pending=document.createElement('p');pending.id='hani-central-sync-pending';pending.setAttribute('role','status');pending.style.cssText='color:#9a3030;background:#fff0f0;padding:6px 14px;margin:0;font:13px system-ui';
+ function label(){pending.textContent=window.schoolStorage492?.state.revision?'المزامنة غير متاحة مؤقتاً — آخر نسخة محفوظة على الجهاز':'المزامنة غير متاحة مؤقتاً';}
+ async function boot(){if(running||done||window.schoolStorage492?.failed)return;clearTimeout(timer);running=true;
+  try{while(index<files.length){await loadBootAsset(files[index],false);index++}
+   if(!window.HaniRawCentralSync?.start)throw Error('لم تبدأ وحدة المزامنة');
+   done=true;pending.remove();window.removeEventListener('online',boot);window.removeEventListener('focus',boot);document.removeEventListener('visibilitychange',visible);void window.HaniRawCentralSync.start();
+  }catch(e){label();if(!pending.isConnected)document.body.prepend(pending);if(navigator.onLine&&index<files.length)timer=setTimeout(boot,8000)}finally{running=false}}
+ const visible=()=>{if(!document.hidden)void boot()};window.addEventListener('online',boot);window.addEventListener('focus',boot);document.addEventListener('visibilitychange',visible);void boot();
+}
 try{
  // Fetch independent, authenticated code resources concurrently on the hosted path.
- // Preload does not execute scripts, persist private state, or remove the storage gate.
- // The replay below remains strictly ordered for the original V5 dependencies.
- if(/^\/api\/signing\/v5(?:-original)?\/index\.html$/.test(location.pathname)){
+ // Ordered script execution uses the same exact URL and never reexecutes a loaded file.
+ if(hosted){
   const resources=[...document.querySelectorAll('script[data-school-boot][data-src]')].map(el=>el.dataset.src).concat(['raw-central-sync-model.js','raw-central-sync.js']);
-  for(const href of new Set(resources)){const link=document.createElement('link');link.rel='preload';link.as='script';link.href=href;document.head.append(link)}
+  for(const href of new Set(resources)){const link=document.createElement('link');link.rel='preload';link.as='script';link.href=assetURL(href);document.head.append(link)}
  }
  await window.schoolStorage492.start();
  const ctx=window.SchoolFoundation.context(await window.schoolStorage492.foundationScope());
  window.schoolDataContext=ctx;
- window.schoolDataRepository=window.SchoolFoundation.repository(window.schoolStorage492,ctx);
+ window.schoolDataRepository=window.SchoolFoundation.repository(window.schoolStorage492,ctx);storageVerified=true;
  for(let old of document.querySelectorAll('script[data-school-boot]')){
-  let s=document.createElement('script');if(old.dataset.src){await new Promise((res,rej)=>{s.src=old.dataset.src;s.onload=res;s.onerror=()=>rej(Error('تعذر تحميل '+old.dataset.src));document.head.append(s)})}else{s.text=hostedV5BootText(old.textContent,location.pathname);document.head.append(s)}
+  if(old.dataset.src){await loadBootAsset(old.dataset.src)}else{let s=document.createElement('script');s.text=hostedV5BootText(old.textContent,location.pathname);document.head.append(s)}
   if(bootError)throw bootError;
  }
- if(!window.schoolStorage492.state.revision){if(!(await save()))throw Error('تعذر حفظ البيانات الابتدائية')}
- if(/^\/api\/signing\/v5(?:-original)?\/index\.html$/.test(location.pathname)){
-  try{for(const file of ['raw-central-sync-model.js','raw-central-sync.js'])await new Promise((res,rej)=>{const el=document.createElement('script');el.src=file;el.onload=res;el.onerror=()=>rej(Error('تعذر تشغيل المزامنة المركزية'));document.head.append(el)});void window.HaniRawCentralSync?.start()}catch{}
- }
-
+ if(!window.schoolStorage492.state.revision){if(!(await save())){const e=Error('تعذر حفظ البيانات الابتدائية');window.schoolStorage492.fail(e);throw e}}
  cover.remove();
- // Optional blank-template previews; never delay the storage gate or raw startup.
- if(/^\/api\/signing\/v5(?:-original)?\/index\.html$/.test(location.pathname)){
+ if(hosted){startCentral();
+  // Optional blank-template previews; never delay the storage gate or raw startup.
   try{const preview=document.createElement('script');preview.src='template-preview.js';document.head.append(preview)}catch{}
  }
-}catch(e){cover.remove();window.schoolStorage492?.fail(e);if(!window.schoolStorage492){alert('تعذر بدء التخزين. لا تمسح بيانات Safari.')}}finally{window.removeEventListener('error',watch)}
+}catch(e){
+ if(!storageVerified||window.schoolStorage492?.failed||!hosted){cover.remove();window.schoolStorage492?.fail(e);if(!window.schoolStorage492){alert('تعذر بدء التخزين. لا تمسح بيانات Safari.')}}
+ else{
+  // Executed-code failures are not storage corruption. Fail closed behind the
+  // boot cover; preserve the last verified snapshot and allow a safe reload.
+  bootNotice('تعذر تشغيل واجهة سجلاتي. آخر نسخة مؤكدة محفوظة على الجهاز. لم يتم حذف البيانات.','error');
+  const reload=document.createElement('button');reload.type='button';reload.textContent='إعادة فتح سجلاتي';reload.onclick=()=>location.reload();cover.append(reload);
+  if(window.schoolStorage492?.state.revision){const backup=document.createElement('button');backup.type='button';backup.textContent='تنزيل آخر نسخة مؤكدة';backup.onclick=()=>window.schoolStorage492.exportCommitted();cover.append(backup)}
+ }
+}finally{window.removeEventListener('error',watch)}
 })();

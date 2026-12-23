@@ -11,4 +11,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: npm install --no-save --ignore-scripts playwright@1.58.2
-      - run: node --test tests/hani-cold-offline-home.browser.cjs
+      - run: node --test tests/hani-cold-offline-home.browser.cjs tests/hani-offline-shell.test.cjs tests/hani-offline-queue.browser.cjs

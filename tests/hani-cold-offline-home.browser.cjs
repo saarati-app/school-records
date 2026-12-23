@@ -17,7 +17,7 @@ for(const [engineName,engine] of [['Chromium',chromium],['WebKit',webkit]])test(
    if(files.includes(u.pathname.slice(1))){const f=u.pathname.slice(1),type=f.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8';res.writeHead(200,{'content-type':type,'X-Hani-Offline-Static':'1','X-Hani-Offline-Static-Version':'9','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"});return res.end(read(f));}
    if(['/hani-push-worker.js','/hani-view-guard.js'].includes(u.pathname)){res.writeHead(200,{'content-type':'text/javascript'});return res.end(read(u.pathname.slice(1)));}
    if(u.pathname==='/api/signing/me')return logout?json({},401):json(actor);
-   if(u.pathname==='/api/signing/logout'){logout=true;return json({ok:true});}
+   if(u.pathname==='/api/signing/logout'){logout=true;return json({ok:true});}if(u.pathname==='/api/signing/login'){actor.id='different-actor';return json({ok:true});}
    if(u.pathname==='/api/signing/attendance/period-workflow')return req.method==='GET'?json(workflow):json({},409);
    if(u.pathname==='/api/signing/attendance')return json([{state,version:1}]);
    if(u.pathname==='/api/signing/attendance/lessons')return json([{grade:1,section:'أ',period:1,subject:'رياضيات',students:[{student:'student1',name:profile.name,version:1,status:'present'}]}]);
@@ -26,10 +26,10 @@ for(const [engineName,engine] of [['Chromium',chromium],['WebKit',webkit]])test(
    if([raw,'/hani-portal.html'].includes(u.pathname)){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(html(role));}
    return json({},404);
   });
-  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port,origin='http://127.0.0.1:'+port;
   const context=await browser.newContext({viewport:{width:role==='parent'?390:1024,height:768},serviceWorkers:'allow',hasTouch:true});
   try{
-   const page=await context.newPage(),entry=role==='manager'?raw:'/hani-portal.html';await page.goto(origin+entry);
+   const page=await context.newPage(),goOffline=async()=>{if(engineName==='WebKit'){await new Promise(r=>{server.close(r);server.closeAllConnections()});await page.evaluate(()=>window.dispatchEvent(new Event('offline')));}else await context.setOffline(true);},goOnline=async()=>{if(engineName==='WebKit'){await new Promise(r=>server.listen(port,'127.0.0.1',r));await page.evaluate(()=>window.dispatchEvent(new Event('online')));}else await context.setOffline(false);},entry=role==='manager'?raw:'/hani-portal.html';await page.goto(origin+entry);
    await page.evaluate(async()=>{
     const q=HaniOfflineQueue;await q.prepareDevice();await q.capture(new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date()));q.lock();
     const reg=await navigator.serviceWorker.register('/hani-push-worker.js?offline=9',{scope:'/',updateViaCache:'none'});await navigator.serviceWorker.ready;
@@ -38,7 +38,7 @@ for(const [engineName,engine] of [['Chromium',chromium],['WebKit',webkit]])test(
    await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
    const cached=await page.evaluate(async()=>{const c=await caches.open('hani-offline-public-shell-v9');return (await c.keys()).map(r=>new URL(r.url).pathname).sort()});
    assert.deepEqual(cached,[...files].map(f=>'/'+f).sort());
-   await context.setOffline(true);
+   await goOffline();
    await page.locator('#hani-network-notice').waitFor({state:'visible'});
    assert.equal(page.url(),origin+entry);assert.equal(await page.locator('#retained').inputValue(),'unsaved');
    await page.reload({waitUntil:'domcontentloaded'});assert.equal(page.url(),origin+entry);
@@ -62,9 +62,9 @@ for(const [engineName,engine] of [['Chromium',chromium],['WebKit',webkit]])test(
    await page.locator('#offlineBack').click();await page.locator('#dailyTiles').waitFor();
    await page.locator('#offlineNav [data-view=favorites]').click();assert.equal(await page.locator('#favoriteTiles .tile').first().isVisible(),true);
    await page.locator('#offlineNav [data-view=settings]').click();await page.locator('#lock').waitFor();
-   await context.setOffline(false);await page.evaluate(()=>fetch('/api/signing/logout',{method:'POST'}));
+   await goOnline();await page.evaluate(path=>fetch(path,{method:'POST'}),role==='teacher'?'/api/signing/login':'/api/signing/logout');
    await page.locator('#queue').waitFor({state:'hidden'});assert.equal(await page.locator('#offlineRows').count(),0);
-   await context.setOffline(true);await page.reload({waitUntil:'domcontentloaded'});
+   await goOffline();await page.reload({waitUntil:'domcontentloaded'});
    await page.waitForFunction(()=>document.querySelector('#state')?.textContent.includes('غير مجهز'));
    assert.equal(await page.locator('#offlineNav').isVisible(),false);assert.equal(await page.locator('#dailyTiles .tile').count(),0);assert.equal(await page.getByText(profile.name,{exact:true}).count(),0);
   }finally{await context.close();await new Promise(r=>server.close(r));}

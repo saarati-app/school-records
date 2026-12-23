@@ -99,10 +99,11 @@ test('actual owner teacher profile controls exact account, revokes sessions and 
  assert.equal((await auth.verify(await auth.login('new-teacher.alias','orchidlamp',true))).id,chosenID);assert.ok(!JSON.stringify((await stage.read(owner)).payload).includes('58310497'));
  // A teacher with no portal account and no tasks must also be deletable from
  // the real roster UI under the same restricted database role.
+ // Leave the chosen teacher edit form before another device changes the roster.
+ await a.evaluate(()=>{draft=null;go('staff')});
  const latest=await stage.read(owner),unbound={id:'unbound-extra',name:'معلم بلا بوابة',roles:['معلم']};
  await stage.write(owner,{revision:latest.revision,expectedAccount:owner.id,payload:{...latest.payload,staff:[...latest.payload.staff,unbound]}});
  await a.waitForFunction(()=>db.staff.some(x=>x.id==='unbound-extra'),undefined,{timeout:30000});
- await a.evaluate(()=>{draft=null;go('staff')});
  const unboundResponse=a.waitForResponse(r=>r.url().endsWith('/api/signing/legacy-stage/bindings')&&r.request().method()==='POST'&&r.request().postDataJSON().action==='retire');
  await a.locator('[data-raw-delete-staff2026="unbound-extra"]').click();
  assert.equal((await unboundResponse).status(),200);

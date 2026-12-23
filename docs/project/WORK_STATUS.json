@@ -1,13 +1,13 @@
 {
-  "last_verified": "2026-12-23T19:04:41Z",
+  "last_verified": "2026-12-23T19:25:10Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "V5.3 published and externally verified. Home 5 cards and taller shared actual staff-absence signature. V5.4 internal cards, typed password eye, scoped teacher assignment matrix in isolated integration.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "080b750856f6aae92a68bbbea3caf3951b81056f",
-  "staging_deployed_sha": "080b750856f6aae92a68bbbea3caf3951b81056f",
-  "infra_ref": "a469933f8d09c48c3e5fe3a261a5b935c8c56154",
-  "deployment_run": 51413705991,
-  "external_acceptance_run": 51414145907,
+  "verified_code_base": "47601778925e795b6fcf9cff4b27be6712a39731",
+  "staging_deployed_sha": "47601778925e795b6fcf9cff4b27be6712a39731",
+  "infra_ref": "d15791ab259a59cc0bf7a8bfb862a1f2ef9c351d",
+  "deployment_run": 51417797899,
+  "external_acceptance_run": 51418315926,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "V5.3 live; V5.4 exact shared candidate awaiting final full/rootless and timetable test. No more production deployments until exact gates; restore point 01 immutable.",
   "next": "Publish V5.4 after exact successful gates and external confirmation, then user-led actual device acceptance.",
@@ -55,7 +55,7 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "2746658223ae143f5813938c7710bb6c72781a96",
+  "previous_staging_deployed_sha": "080b750856f6aae92a68bbbea3caf3951b81056f",
   "verified_release": {
     "sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
     "scope": "V5 exact universal PDF preview, native raster/WebKit white fix, in-app PDF attachments/timetable, shared menu visual system/settings, public root PWA install identity",
@@ -5308,7 +5308,7 @@
     "database_restart_check": "pass"
   },
   "v5_committee_home_sync_conflicts_20261223": {
-    "status": "integrated candidate, tests in progress; V5.5 live",
+    "status": "published and externally verified",
     "scope": "Committee specific formal roles from exact source guide; actual attendance must remain explicit. Keep approved layout; compact semester/search header and home card move/rename/favorite. Actual sync conflict explanation, no deletion.",
     "sync_conflict_candidate": "beb98900e9f58632cc655fe1e1fa050d26678bf8",
     "next": "Integrate isolated branch changes only when validated. Verify V5.6 exact gates and publication.",
@@ -5334,11 +5334,26 @@
         51415542961
       ]
     },
-    "full": 51415984556,
-    "rootless": 51415984676,
+    "full": 51416497030,
+    "rootless": 51416496870,
     "home_gate": 51415984666,
-    "sync_gate": 51415984757,
+    "sync_gate": 51416497088,
     "exact_pdf": 51415984746,
-    "physical_acceptance": false
+    "physical_acceptance": false,
+    "live_sha": "47601778925e795b6fcf9cff4b27be6712a39731",
+    "version": "V5.6",
+    "sync_result": "raw model + actual local/central diverging event + roster conflict suites PASS. Final roster picker fixture missing /ink496.js; corrected isolated fixture 987539600777e2bac273588686c4fe51a1eb0245 PASS 51417143594, product source identical.",
+    "stage": 51417797899,
+    "external": 51418315926,
+    "deployed_at_utc": "2026-12-23T19:23:52Z",
+    "verified_at_utc": "2026-12-23T19:25:10Z"
+  },
+  "v5_manzoomati_brand_20261223": {
+    "status": "isolated development; V5.6 live",
+    "explicit_brand": "منظومتي المدرسية",
+    "candidate": "7ca5b1bf4a3a2462d2dfd25b682b76fe39220e1f",
+    "branch": "task/v5-manzoomati-brand-20261223",
+    "scope": "Exact visible branding; dynamically authenticated manager school greeting; public privacy-safe discovery page /manzoomati.html with role choices; no index private data, no changed data/storage paths, no domain purchase; Google appearance not yet confirmed.",
+    "next": "Await focused proof; integrate, exact full/rootless and actual external verification."
   }
 }

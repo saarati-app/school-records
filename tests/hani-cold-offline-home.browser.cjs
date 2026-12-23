@@ -7,7 +7,7 @@ const html=role=>'<!doctype html><html dir="rtl"><head><meta charset="UTF-8"></h
 for(const [engineName,engine] of [['Chromium',chromium],['WebKit',webkit]])test(engineName+' cold offline route, role-aware prepared records, real encrypted vault and logout',async()=>{
  const browser=await engine.launch({headless:true,...(engineName==='Chromium'?{args:['--no-sandbox']}: {})});
  try{
- for(const role of ['manager','teacher','parent']){
+ for(const entryRole of ['manager','teacher','parent','manager-empty']){const role=entryRole==='manager-empty'?'manager':entryRole,empty=entryRole==='manager-empty';
   const actor={id:'fixture-'+role,school:'test-school',role};let logout=false,unexpectedPosts=0;
   const profile={name:'طالب تجريبي خاص',grade:1,section:'أ'};
   const state={student:'student1',profile,slots:[{teacher:actor.id,period:1,subject:'رياضيات',status:'present'}]};
@@ -20,7 +20,7 @@ for(const [engineName,engine] of [['Chromium',chromium],['WebKit',webkit]])test(
    if(u.pathname==='/api/signing/me')return logout?json({},401):json(actor);
    if(u.pathname==='/api/signing/logout'){logout=true;return json({ok:true});}if(u.pathname==='/api/signing/login'){actor.id='different-actor';return json({ok:true});}
    if(u.pathname==='/api/signing/attendance/period-workflow')return req.method==='GET'?json(workflow):json({},409);
-   if(u.pathname==='/api/signing/attendance')return json([{state,version:1}]);
+   if(u.pathname==='/api/signing/attendance')return json(empty?[]:[{state,version:1}]);
    if(u.pathname==='/api/signing/attendance/lessons')return json([{grade:1,section:'أ',period:1,subject:'رياضيات',students:[{student:'student1',name:profile.name,version:1,status:'present'}]}]);
    if(u.pathname==='/api/signing/offline/records')return json({offlineReplay:true,role,teachers:[{account:'teacher1',displayName:'معلم تجريبي خاص'}],records:[]});
    if(u.pathname==='/healthz')return json({ok:true});
@@ -51,11 +51,12 @@ for(const [engineName,engine] of [['Chromium',chromium],['WebKit',webkit]])test(
    assert.match(await page.locator('#offlineRole').textContent(),new RegExp(role==='manager'?'مدير المدرسة':role==='teacher'?'بوابة المعلم':'بوابة ولي الأمر'));
    const layout=await page.locator('main').evaluate(m=>({w:m.getBoundingClientRect().width,body:window.innerWidth,overflow:document.documentElement.scrollWidth}));assert.ok(layout.w>=layout.body*.95&&layout.overflow<=layout.body+1,JSON.stringify(layout));
    assert.equal(await page.locator('#offlineWorkspace').isVisible(),false);
+   if(empty){assert.equal(await page.locator('#dailyTiles [data-offline-tile=attendance]').getAttribute('aria-disabled'),'true');await page.locator('#dailyTiles [data-offline-tile=signatures]').click();await page.locator('#offlineRequestTeacher').selectOption('teacher1');await page.locator('#offlineRequestBody').fill('طلب توقيع معلم دون وجود حضور طلاب');await page.locator('#offlineRequestQueue').click();}else{
    await page.locator('#dailyTiles [data-offline-tile=attendance]').click();await page.locator('#offlineRows article').first().waitFor();
    assert.match(await page.locator('#offlineRows article').first().innerText(),/طالب تجريبي خاص/);
    if(role==='manager')await page.locator('#offlineRows article select').first().selectOption('absent');
    if(role==='parent')await page.locator('#offlineRows article textarea').first().fill('رد محلي');
-   await page.getByRole('button',{name:'حفظ محلي دون اتصال',exact:true}).click();
+   await page.getByRole('button',{name:'حفظ محلي دون اتصال',exact:true}).click();}
    await page.waitForFunction(()=>document.querySelector('#homeQueueCount')?.textContent.includes('1'));
    await page.locator('#offlineNav [data-view=home]').click();
    assert.equal(await page.locator('#offlineWorkspace').isVisible(),false);

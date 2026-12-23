@@ -62,7 +62,7 @@ if(!document.getElementById('offlineNav')){
 }else{
 (()=>{
  const $=id=>document.getElementById(id), vault=window.HaniOfflineQueue;
- let unlocked=false,busy=false,mode=null,manualLock=false,serverUnavailable=!navigator.onLine,networkGeneration=0,role=null,view='home',trail=[];
+ let unlocked=false,busy=false,mode=null,manualLock=false,serverUnavailable=!navigator.onLine,networkGeneration=0,role=null,view='home',trail=[],preparedViews=new Set();
  const actionNames={'record-create':'طلب توقيع إلى المعلم','record-sign':'توقيع أو إفادة المعلم',mark:'حضور الحصة','mark-day':'حضور اليوم','mark-leave':'استئذان الطالب',submit:'متابعة الطالب','parent-reply':'إفادة ولي الأمر'};const stateNames={pending:'محفوظ محليًا — لم يرسل',sending:'بانتظار تأكيد الخادم',confirmed:'أكد الخادم الاستلام',blocked:'معلق — يحتاج مراجعة',conflict:'تعارض — لم يرسل'};
  function status(text){$('state').textContent=text;}
 
@@ -72,13 +72,13 @@ if(!document.getElementById('offlineNav')){
   if(!unlocked||!role||!Object.hasOwn(titles,next))return false;
   if(next==='signatures'&&role==='parent')return false;
   if(remember&&next!==view){if(next==='home')trail=[];else trail.push(view);}
-  view=next;$('queue').dataset.view=next;$('offlineTitle').textContent=titles[next];$('offlineBack').hidden=next==='home';
+  view=next;$('queue').dataset.view=next;$('offlineTitle').textContent=titles[next];const heading=$('offlineWorkspaceHeading');if(heading)heading.textContent=next==='signatures'?(role==='manager'?'طلبات التوقيع إلى المعلمين':'الطلبات والإفادات المستلمة'):'متابعة الطلاب — بيانات اليوم';$('offlineBack').hidden=next==='home';
   for(const b of $('offlineNav').querySelectorAll('button')){if(b.dataset.view===next)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
   window.scrollTo(0,0);return true;
  }
- function tile(icon,title,detail,target){
+ function tile(icon,title,detail,target,enabled=true){
   const b=document.createElement('button');b.className='tile';b.type='button';b.dataset.offlineTile=target||'unavailable';const i=document.createElement('span');i.className='ico';i.textContent=icon;i.setAttribute('aria-hidden','true');const label=document.createElement('b');label.textContent=title;const note=document.createElement('small');note.textContent=detail;b.append(i,label,note);
-  if(target)b.onclick=()=>{status('');setView(target);};else{b.setAttribute('aria-disabled','true');b.onclick=()=>status(title+' — لا توجد نسخة مجهزة لهذا القسم على الجهاز؛ افتحه عند عودة الاتصال.');}return b;
+  if(target&&enabled)b.onclick=()=>{status('');setView(target);};else{b.setAttribute('aria-disabled','true');b.onclick=()=>status(title+' — '+(target?detail:'لا توجد نسخة مجهزة لهذا القسم على الجهاز؛ افتحه عند عودة الاتصال.'));}return b;
  }
  function renderHome(account,snap,counts){
   if(!roles[account?.role]||snap&&snap.role!==account.role)throw Error('تعذر التحقق من بوابة النسخة المحفوظة.');
@@ -87,17 +87,19 @@ if(!document.getElementById('offlineNav')){
   $('homeQueueCount').textContent='بانتظار الإرسال: '+(counts.pending+counts.sending)+' · للمراجعة: '+(counts.blocked+counts.conflict);
   const daily=$('dailyTiles'),records=$('recordTiles'),favorites=$('favoriteTiles');daily.replaceChildren();records.replaceChildren();favorites.replaceChildren();
   const rows=snap?.rows?.length||0,seq=snap?.sequential;
-  const available=role==='manager'?[['✓','غياب وحضور الطلاب',rows+' متابعة محفوظة','attendance'],['✍','التوقيع التتابعي',seq?.teachers?.length?seq.teachers.length+' حسابات معلمين مجهزة':'لا توجد حسابات توقيع مجهزة','signatures']]:role==='teacher'?[['▦','حصصي اليوم',rows+' متابعة طلاب محفوظة','attendance'],['✍','مهامي اليومية والتوقيعات',seq?.records?.length?seq.records.length+' طلبات توقيع مجهزة':'لا توجد طلبات توقيع مجهزة','signatures']]:[['▦','متابعة الأبناء وإفادات ولي الأمر',rows+' متابعة محفوظة','attendance']];
+  const hasTeachers=!!seq?.teachers?.length,hasTasks=!!seq?.records?.length,attendanceDetail=rows?rows+' متابعة محفوظة — افتح السجل':'لا توجد حصص أو متابعات مجهزة لهذا الحساب';
+  const attendance=['✓','غياب وحضور الطلاب',attendanceDetail,'attendance',!!rows],requests=['✍','التوقيع التتابعي — طلبات المعلمين',hasTeachers?seq.teachers.length+' حسابات معلمين جاهزة لاستلام الطلب بعد الاتصال':'لا توجد حسابات معلمين مرتبطة ومجهزة؛ اربط الحسابات أثناء الاتصال','signatures',hasTeachers];
+  const available=role==='manager'?(rows?[attendance,requests]:[requests,attendance]):role==='teacher'?[['▦','حصصي اليوم',attendanceDetail,'attendance',!!rows],['✍','مهامي اليومية والتوقيعات',hasTasks?seq.records.length+' طلبات توقيع جاهزة':'لا توجد طلبات توقيع مجهزة','signatures',hasTasks]]:[['▦','متابعة الأبناء وإفادات ولي الأمر',attendanceDetail,'attendance',!!rows]];
   $('dailyTitle').textContent=role==='teacher'?'حصصي ومهامي اليوم':role==='parent'?'متابعة الأبناء':'أعمالي اليومية';
-  for(const item of available){daily.append(tile(...item));favorites.append(tile(...item));}
+  preparedViews=new Set(available.filter(item=>item[4]).map(item=>item[3]));for(const item of available){daily.append(tile(...item));favorites.append(tile(...item));}
   daily.append(tile('↻','الطابور والإشعارات',counts.pending+counts.sending+' عمليات بانتظار الإرسال','operations'));
   const unavailable=role==='manager'?[['▦','جدول المدرسة'],['✓','غياب المعلمين وحصص الانتظار'],['▤','السجلات السنوية والاجتماعات'],['▧','الأرشيف والمرفقات']]:role==='teacher'?[['▦','الجدول المدرسي الكامل'],['▤','ملف إنجاز المعلم'],['▧','السجلات والملفات المعتمدة']]:[['▦','جدول الاختبارات'],['▤','إعلانات المدرسة'],['▧','السجلات الكاملة']];
   for(const [icon,name] of unavailable)records.append(tile(icon,name,'يحتاج اتصالًا بالخادم',null));
  }
  function initialView(){
   const p=location.pathname;
-  if(['/hani-attendance-ui.html','/hani-teacher-followup.html','/hani-parent-day.html'].includes(p))return 'attendance';
-  if(p==='/hani-sequential-ui.html'&&role!=='parent')return 'signatures';
+  if(['/hani-attendance-ui.html','/hani-teacher-followup.html','/hani-parent-day.html'].includes(p)&&preparedViews.has('attendance'))return 'attendance';
+  if(p==='/hani-sequential-ui.html'&&preparedViews.has('signatures'))return 'signatures';
   return 'home';
  }
  $('offlineNav').addEventListener('click',e=>{const b=e.target.closest('button[data-view]');if(b){status('');setView(b.dataset.view);}});
@@ -111,7 +113,7 @@ if(!document.getElementById('offlineNav')){
   $('passContainer').hidden=mode!=='legacy';$('passphrase').required=mode==='legacy';
   $('sync').disabled=!vault||!unlocked||busy||!connected;
  }
- function closed(){unlocked=false;role=null;view='home';trail=[];$('queueCounts').textContent='';$('queue').hidden=true;$('records').replaceChildren();window.HaniOfflineWorkspace?.unmount($('offlineWorkspace'));$('dailyTiles').replaceChildren();$('recordTiles').replaceChildren();$('favoriteTiles').replaceChildren();$('snapshotDate').textContent='';$('homeQueueCount').textContent='';$('offlineTitle').textContent='سجلاتي المدرسية';$('offlineRole').textContent='مدرسة الحني الابتدائية';$('offlineNav').hidden=true;$('offlineBack').hidden=true;$('lockedInfo').hidden=false;$('unlockForm').hidden=false;$('passphrase').value='';$('returnOnline').href='/hani-portal.html';connection();}
+ function closed(){unlocked=false;role=null;view='home';trail=[];preparedViews.clear();$('queueCounts').textContent='';$('queue').hidden=true;$('records').replaceChildren();window.HaniOfflineWorkspace?.unmount($('offlineWorkspace'));$('dailyTiles').replaceChildren();$('recordTiles').replaceChildren();$('favoriteTiles').replaceChildren();$('snapshotDate').textContent='';$('homeQueueCount').textContent='';$('offlineTitle').textContent='سجلاتي المدرسية';$('offlineRole').textContent='مدرسة الحني الابتدائية';$('offlineNav').hidden=true;$('offlineBack').hidden=true;$('lockedInfo').hidden=false;$('unlockForm').hidden=false;$('passphrase').value='';$('returnOnline').href='/hani-portal.html';connection();}
  async function list(){
   const result=await vault.list(),snap=await vault.snapshot(),items=Array.isArray(result?.items)?result.items:[];if(!unlocked||!vault.isOpen())return;
   if(result?.returnPath==='/api/signing/v5-original/index.html'||result?.returnPath==='/hani-portal.html')$('returnOnline').href=result.returnPath;

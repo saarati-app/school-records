@@ -43,7 +43,7 @@ function addSequential(view,snap,queued,q){
 }
 async function mount(root){
  const q=window.HaniOfflineQueue;if(!q)return;
- revokePreviews();root.replaceChildren();const heading=t('h2','متابعة اليوم دون اتصال'),status=t('p'),view=t('div'),grab=t('button','تجهيز بيانات اليوم لهذا الجهاز');status.setAttribute('role','status');root.append(heading,grab,status,view);
+ revokePreviews();root.replaceChildren();const heading=t('h2','متابعة اليوم دون اتصال'),status=t('p'),view=t('div'),grab=t('button','تجهيز بيانات اليوم لهذا الجهاز');heading.id='offlineWorkspaceHeading';status.setAttribute('role','status');root.append(heading,grab,status,view);
  const show=async()=>{const snap=await q.snapshot();if(!root.contains(view))return;revokePreviews();view.replaceChildren();if(!snap)return view.append(t('p','جهّز بيانات اليوم وأنت متصل بالحساب المرتبط، ثم افتحها هنا دون إنترنت.'));view.append(t('p','نسخة مجمّدة بتاريخ '+snap.date+'؛ الحفظ هنا محلي حتى يؤكده الخادم.'));
  const rows=t('section');rows.id='offlineRows';view.append(rows);const shownStudents=new Set();for(const r of snap.rows){const card=t('article');card.append(t('h3',r.name||'متابعة الطالب'),t('p',[r.grade!=null?'الصف '+r.grade:'',r.section||'',r.period?'الحصة '+r.period:'',r.subject||'',r.waiting?'انتظار':''].filter(Boolean).join(' · ')));const message=t('p');message.setAttribute('role','status');rows.append(card);
  const base={date:snap.date};let produce;

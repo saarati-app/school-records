@@ -80,7 +80,7 @@ async function ownerGrant(account){
  let r;try{r=await fetch('/api/signing/project-owner/access',{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)})}catch(e){throw Object.assign(Error('لا يوجد اتصال للتحقق من صلاحية المدير'),{network:true})}
  if(r.status===503&&r.headers.get('X-Hani-Maintenance')==='1')throw Object.assign(Error('الخادم في الصيانة'),{network:true});
  if(!r.ok){if(r.status===401||r.status===403)await disableTrust();throw ownerDraftError()}
- const g=await r.json();if(g.allowed!==true||g.nativeV5!==true){await disableTrust();throw ownerDraftError()}if(!same(account,await verify())){await disableTrust();throw ownerDraftError()}
+ const g=await r.json();if(g.allowed!==true||g.nativeV5!==true){await disableTrust();throw ownerDraftError()}let again;try{again=await verify()}catch(e){if(!e.network)await disableTrust();throw e;}if(!same(account,again)){await disableTrust();throw ownerDraftError()}
 }
 async function ownerDraftScope(v,{requireOnline=false,source=false}={}){
  if(v.account?.role!=='manager'||!deviceMode(await record()))throw ownerDraftError();

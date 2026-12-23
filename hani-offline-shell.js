@@ -180,7 +180,7 @@ if(!document.getElementById('offlineNav')){
    else if(mode==='device')await vault.unlockDevice({reauthorize:explicit});
    else if(mode==='legacy'&&navigator.onLine){await vault.prepareDevice(passphrase);mode='device';}
    else await vault.unlock(passphrase);
-   unlocked=true;manualLock=false;await list();await window.HaniOfflineWorkspace?.mount($('offlineWorkspace'));if(!unlocked||!vault.isOpen())return;$('queue').hidden=false;$('unlockForm').hidden=true;$('lockedInfo').hidden=true;$('offlineNav').hidden=false;const initial=initialView();if(initial==='timetable')await openTimetable(false);else setView(initial,false);status('');
+   unlocked=true;manualLock=false;await list();if(!unlocked)return;if(!vault.isOpen())throw Error('أُقفلت النسخة لحماية الحساب. افتح الحساب نفسه أثناء الاتصال.');await window.HaniOfflineWorkspace?.mount($('offlineWorkspace'));if(!unlocked)return;if(!vault.isOpen())throw Error('أُقفلت النسخة لحماية الحساب. افتح الحساب نفسه أثناء الاتصال.');$('queue').hidden=false;$('unlockForm').hidden=true;$('lockedInfo').hidden=true;$('offlineNav').hidden=false;const initial=initialView();if(initial==='timetable')await openTimetable(false);else setView(initial,false);status('');
   }catch(e){try{vault.lock()}catch{}closed();status(e.message||'تعذر فتح النسخة؛ سجّل الدخول بالحساب نفسه وجهّز الجهاز أثناء الاتصال.');}
   finally{busy=false;connection();}
   if(unlocked&&navigator.onLine)await flush();

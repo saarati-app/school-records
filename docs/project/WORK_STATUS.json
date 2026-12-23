@@ -1,13 +1,13 @@
 {
-  "last_verified": "2026-12-23T07:36:18.746Z",
+  "last_verified": "2026-12-23T09:07:22.066Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "Exact 4ca9cf7 STAGE_READY on Mrfqy; approved modern staff records preserved, teacher settings live draft and colors tested PG/HTTP/WebKit; owner real school import and device acceptance pending.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "ac641103e2dde384c5f1c8dbd6f854d284e11f87",
-  "staging_deployed_sha": "ac641103e2dde384c5f1c8dbd6f854d284e11f87",
+  "verified_code_base": "41459468d9203dee693231f0beaecc3ffd1eb7cc",
+  "staging_deployed_sha": "41459468d9203dee693231f0beaecc3ffd1eb7cc",
   "infra_ref": "ec284315570059abb922365e45fefa8e7e384195",
-  "deployment_run": 51268213828,
-  "external_acceptance_run": 51268690298,
+  "deployment_run": 51293163267,
+  "external_acceptance_run": 51293633960,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "1120e82 live on Mرفقي and independently HTTPS verified at 20:32 Riyadh. User told to begin testing, no further unrequested development.",
   "next": "User-led acceptance of current release (same original V5 URL, refresh without clearing data). Follow specific new issues; existing offline scope limited and physical acceptance not yet evidenced.",
@@ -55,18 +55,25 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "2e55a494f16e2207fffb5a44b427ac81e65e8194",
+  "previous_staging_deployed_sha": "ac641103e2dde384c5f1c8dbd6f854d284e11f87",
   "verified_release": {
-    "sha": "ac641103e2dde384c5f1c8dbd6f854d284e11f87",
-    "scope": "Red cold offline role home with prepared student/signature/parent operations and encrypted local editable owner drafts; preserves deployed UI groups/navigation",
-    "full": 51267161781,
-    "rehearsal": 51267161792,
-    "offline": 51267161861,
-    "owner_drafts": 51266444275,
-    "cold_role_browser": 51266444344,
-    "deployment": 51268213828,
-    "external": 51268690298,
-    "verified_at_utc": "2026-12-23T06:44:14Z",
+    "sha": "41459468d9203dee693231f0beaecc3ffd1eb7cc",
+    "scope": "Combined user feedback: exactly two meeting categories, direct truthful record previews, modal scroll, retry raw startup/preview, automatic calm central sync, v10 timetable and encrypted native saved records read-only with actual supported queues/drafts",
+    "full": 51291495158,
+    "rehearsal": 51291495187,
+    "offline_windows": 51291495098,
+    "meeting": 51291459666,
+    "preview": 51291459605,
+    "reconnect": 51291459721,
+    "native_pg": 51291459597,
+    "product_equivalent_cold_fixture": {
+      "sha": "c16bd1ed3deba451a64481eead007ed3ab74d278",
+      "run": 51291993282,
+      "evidence": "compare only test helper line; all runtime unchanged"
+    },
+    "deployment": 51293163267,
+    "external": 51293633960,
+    "verified_at_utc": "2026-12-23T09:06:09Z",
     "physical_device_acceptance": false
   },
   "private_workbook_version": 14,
@@ -262,20 +269,17 @@
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   },
   "previous_verified_release": {
-    "sha": "2e55a494f16e2207fffb5a44b427ac81e65e8194",
-    "scope": "Integrated raw V5 meeting role/committee groups and full PDF signing, in-app record previews/reminders, direct timetable navigation",
-    "full": 51265087777,
-    "rehearsal": 51265087766,
-    "offline": 51265087794,
-    "teacher_account": 51260633167,
-    "deployment": 51266479084,
-    "external": 51266866513,
-    "verified_at_utc": "2026-12-23T06:33:29Z",
-    "physical_device_acceptance": false,
-    "full_run": 51265087777,
-    "rootless_run": 51265087766,
-    "deployment_run": 51266479084,
-    "external_run": 51266866513
+    "sha": "ac641103e2dde384c5f1c8dbd6f854d284e11f87",
+    "scope": "Red cold offline role home with prepared student/signature/parent operations and encrypted local editable owner drafts; preserves deployed UI groups/navigation",
+    "full": 51267161781,
+    "rehearsal": 51267161792,
+    "offline": 51267161861,
+    "owner_drafts": 51266444275,
+    "cold_role_browser": 51266444344,
+    "deployment": 51268213828,
+    "external": 51268690298,
+    "verified_at_utc": "2026-12-23T06:44:14Z",
+    "physical_device_acceptance": false
   },
   "chatgpt_v5_continuity": {
     "owner": "ChatGPT",
@@ -4631,7 +4635,7 @@
     }
   },
   "v5_two_meeting_categories_universal_preview_20261223": {
-    "status": "COMBINED_RELEASE_REQUIRED_BY_USER_NO_INTERIM_STAGE",
+    "status": "COMBINED_PUBLISHED_EXTERNALLY_VERIFIED",
     "base": "ac641103e2dde384c5f1c8dbd6f854d284e11f87",
     "user_request": "09:49 actual two categories, visible direct preview for every record, direct home verified",
     "navigation": {
@@ -4640,7 +4644,7 @@
       "live_release": "ac641103e2dde384c5f1c8dbd6f854d284e11f87"
     },
     "meetings": {
-      "status": "INTEGRATED_PASS_FINAL_SHARED_GATES",
+      "status": "PUBLISHED_EXTERNALLY_VERIFIED",
       "sha": "2d3107d0342a6c12a2c79e7a78ee7ea82862a1be",
       "branch": "task/dot-v5-two-meeting-categories-20261223",
       "run": 51276171239,
@@ -4653,44 +4657,49 @@
       "combined_run": 51279974853,
       "viewport_fix_sha": "3d0cb7c82ffa87c737fee7fd5a8e5531324139a6",
       "viewport_run": 51286566527,
-      "integrated_run": 51287094621
+      "integrated_run": 51287094621,
+      "published_sha": "41459468d9203dee693231f0beaecc3ffd1eb7cc"
     },
     "previews": {
-      "status": "COMBINED_TARGETED_PASS_HELD",
+      "status": "PUBLISHED_EXTERNALLY_VERIFIED",
       "target": "visible same-page preview every record with actual approved/native source, no fabricated preview or accidental official issue",
       "branch": "dot-v5-universal-record-preview-20261223",
       "sha": "2b5459c6199ec4066943c48bb085a7b0892b5d17",
       "run": 51279723383,
       "combined_sha": "3c45564fe49250bbb05f7ec735b1a957455910c6",
       "combined_meeting_run": 51279974853,
-      "combined_run": 51279974866
+      "combined_run": 51279974866,
+      "published_sha": "41459468d9203dee693231f0beaecc3ffd1eb7cc"
     },
     "offline_followup": {
-      "status": "TARGETED_10_BROWSER_1_PG_PASS_NATIVE_HOOK_PENDING",
+      "status": "PUBLISHED_EXTERNALLY_VERIFIED",
       "scope": "encrypted read-only timetable actual snapshot authorized by exact identity, ownership stamp checked before raw read, v10 with v9/v8 fallback, preserves queues. Does not claim all native records.",
       "sha": "c31092e8e5bbd18e149eed348722cf54ec30219b",
       "branch": "dot-v5-offline-timetable-v10-20261223",
       "run": 51279692002,
-      "first_run": 51276410764
+      "first_run": 51276410764,
+      "published_sha": "41459468d9203dee693231f0beaecc3ffd1eb7cc"
     },
-    "updated_at_utc": "2026-12-23T08:54:27.425Z",
+    "updated_at_utc": "2026-12-23T09:07:22.066Z",
     "native_offline": {
-      "status": "ACTUAL_NATIVE_PG_AND_DRAFTS_PASS_COLD_FIXTURE_TRANSITION_CORRECTED",
+      "status": "PUBLISHED_EXTERNALLY_VERIFIED",
       "scope": "actual cold V5 URL sandbox native read-only school/staff/absence/waiting/letters/meetings, two category groups, exact trusted owner, encrypted, tamper and forged ready denied, queue/draft route only; not full native editing/archived PDF",
       "sha": "96e8b738841ccf75ecdc2e6b9f7e5621d1c98661",
       "run": 51286163802,
       "production_sha": "5ac02e5d1f6438d0336891ed2dd4f3a7ecfb4af6",
       "production_run": 51290714753,
       "combined_sha": "7dfb3716247f8e98021f5d280d567b2369056a9f",
-      "combined_run": 51290812430
+      "combined_run": 51290812430,
+      "published_sha": "41459468d9203dee693231f0beaecc3ffd1eb7cc"
     },
     "latest_user_reconnect": {
-      "status": "TARGETED_PASS_HELD",
+      "status": "PUBLISHED_EXTERNALLY_VERIFIED",
       "source": "actual Windows Edge 10:45 screenshot shows failed daily4992.js?v=5000 loading and false 'storage stopped' rescue screen after reconnect",
       "scope": "bounded exact assets retry; distinguish true local data failure, keep automatic sync and concise accurate status, no deletion or forced merge",
       "sha": "b5b9a92403e2158d84f3b1a954dbb2b783c97727",
       "run": 51284681621,
-      "result": "actual Chromium/WebKit transient script, negative preload retry nonce, real corrupt data fail-closed, actual 503 vs /me 401, central save/retry conflict preserved"
+      "result": "actual Chromium/WebKit transient script, negative preload retry nonce, real corrupt data fail-closed, actual 503 vs /me 401, central save/retry conflict preserved",
+      "published_sha": "41459468d9203dee693231f0beaecc3ffd1eb7cc"
     },
     "combined_all_base": {
       "sha": "a573d3bfbb565e78f6380d9f9b6e3a91cd6b5d14",
@@ -4709,7 +4718,7 @@
       "sha": "41459468d9203dee693231f0beaecc3ffd1eb7cc",
       "product_sha": "7dfb3716247f8e98021f5d280d567b2369056a9f",
       "shared": true,
-      "status": "EXACT_SHARED_GATES_RUNNING_NOT_DEPLOYED",
+      "status": "PUBLISHED_EXTERNALLY_VERIFIED",
       "full": 51291495158,
       "rootless": 51291495187,
       "windows": 51291495098,
@@ -4719,7 +4728,16 @@
         "boot": 51291459721,
         "offline": 51291459597
       },
-      "scope": "two meeting categories, actual PDF/Word/native preview, direct nav, reconnect daily asset retry, automatic calm sync, v10 native saved read-only record view and real timetable, existing offline actionable queues/drafts, one bottom nav, unchanged canonical approval/issuance"
-    }
+      "scope": "two meeting categories, actual PDF/Word/native preview, direct nav, reconnect daily asset retry, automatic calm sync, v10 native saved read-only record view and real timetable, existing offline actionable queues/drafts, one bottom nav, unchanged canonical approval/issuance",
+      "deployment_commit": "75214047545b9df50bbe449d7fa5e78adcd233d6",
+      "deployment_run": 51293163267,
+      "deployment_job": 158449258770,
+      "external_commit": "ce531bd5235b4c9ce019c197bf1c8770566e5c43",
+      "external_run": 51293633960,
+      "external_job": 158450851821,
+      "verified_at_utc": "2026-12-23T09:06:09Z",
+      "test_only_fixture_equivalence": "c16bd1ed3deba451a64481eead007ed3ab74d278 51291993282 all PASS after waiting actual async route in test"
+    },
+    "limits": "Native cold visible saved read-only records and prepared permitted actions, not every native edit/official issuance or full archive; source Word native previews not fake PDF, paper attendance preview form until real authoritative data/signatures. Physical acceptance pending. User informed."
   }
 }

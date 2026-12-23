@@ -22,7 +22,7 @@ for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]])test(name+'
     case '/api/signing/me':meRequests++;return revoked?r.fulfill({status:401,json:{}}):r.fulfill({json:actor});
     case '/api/signing/project-owner/access':return r.fulfill({json:{allowed:native,nativeV5:native}});
     case '/api/signing/v5-timetable-reference':return r.fulfill({json:{actor:'owner',revision:1,reference,accounts:[{id:'teacher1',role:'teacher',name:'معلم تجريبي'}],approvedSections:{},approvedEffective:'2026-12-20'}});
-    case '/hani-portal.html':portalRequests++;return r.fulfill({contentType:'text/html',body:'<h1>تسجيل الدخول</h1>'});
+    case '/hani-portal.html':portalRequests++;return r.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><html><head><meta charset="UTF-8"></head><body><h1 id="login-screen">تسجيل الدخول</h1></body></html>'});
     case '/healthz':return r.fulfill({json:{ok:true}});
     default:return r.fulfill({status:404,json:{}});
    }
@@ -60,7 +60,7 @@ for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]])test(name+'
   revoked=true;
   await frame.locator('.hani-bottom-nav [data-hani-destination=home]').click();
   await page.waitForURL(origin+'/hani-portal.html');
-  await page.getByRole('heading',{name:'تسجيل الدخول'}).waitFor();
+  await page.locator('#login-screen').waitFor();assert.equal(await page.locator('#login-screen').textContent(),'تسجيل الدخول');
   assert.equal(portalRequests,1);assert.equal(rawRequests,1);assert.ok(meRequests>=8);
  }finally{await browser.close();}
 });

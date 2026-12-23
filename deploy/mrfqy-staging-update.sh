@@ -20,6 +20,12 @@ oldimage="localhost/hani-mrfqy-stage:$old"
 newimage="localhost/hani-mrfqy-stage:$1"
 # Ensure this is exactly the isolated staging instance; never update another application.
 [[ "$(podman inspect --format '{{.ImageName}}' "$app")" == "$oldimage" ]] || exit 3
+# The last successfully published container is the sequence authority. A failed
+# update restores that exact container and therefore does not consume a number.
+previous_number="$(podman inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$app" | sed -n 's/^HANI_PILOT_RELEASE_NUMBER=//p')"
+if [[ -z "$previous_number" ]]; then previous_number=0; fi
+[[ "$previous_number" =~ ^(0|[1-9][0-9]{0,5})$ && "$previous_number" -lt 999999 ]] || exit 3
+release_number=$((previous_number+1))
 podman pod exists "$pod"
 podman volume exists hani-mrfqy-stage-db-data
 podman secret inspect "$key" >/dev/null
@@ -637,7 +643,7 @@ stop_maintenance
 new_attempted=true
 published_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 podman run -d --init --name "$app" --restart=unless-stopped --pod "$pod" \
-  --env-file "$state/app.env" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" "${device_env[@]}" "${period_env[@]}" "${replay_env[@]}" "${school_features_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
+  --env-file "$state/app.env" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" "${device_env[@]}" "${period_env[@]}" "${replay_env[@]}" "${school_features_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" -e "HANI_PILOT_RELEASE_NUMBER=$release_number" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
   -v "$state/tls.crt:/app/.hani-tls/cert.pem:ro" --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop=ALL --security-opt=no-new-privileges "$newimage" >/dev/null
 for i in $(seq 1 60); do
@@ -652,6 +658,8 @@ if (( ${#reconciliation_env[@]} )); then
   curl -fsS --max-time 4 --cacert "$state/tls.crt" https://127.0.0.1:18443/hani-portal.html -o "$work/published-portal.html"
   grep -Fq "data-release=\"$1\"" "$work/published-portal.html"
   grep -Fq "datetime=\"$published_at\"" "$work/published-portal.html"
+  grep -Fq "data-release-number=\"$release_number\"" "$work/published-portal.html"
+  grep -Fq "<bdi>V5.$release_number</bdi>" "$work/published-portal.html"
   echo HANI_PILOT_RELEASE_VISIBLE_OK
   test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' 'https://127.0.0.1:18443/api/signing/staff-reconciliation/summary?from=2026-12-13&to=2026-12-13')" = 401
 fi
@@ -708,4 +716,5 @@ printf '%s\n' "$1" > "$state/release.sha.new"
 mv -T "$state/release.sha.new" "$state/release.sha"
 committed=true
 podman rm "$rollback" >/dev/null || echo 'Previous stopped container retained for review'
+echo "HANI_STAGE_RELEASE_NUMBER=V5.$release_number"
 echo HANI_STAGE_UPDATE_OK

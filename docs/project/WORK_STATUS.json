@@ -1,16 +1,16 @@
 {
-  "last_verified": "2026-12-23T19:53:20Z",
+  "last_verified": "2026-12-23T20:04:22Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "V5.3 published and externally verified. Home 5 cards and taller shared actual staff-absence signature. V5.4 internal cards, typed password eye, scoped teacher assignment matrix in isolated integration.",
+  "status": "V5.8 published and externally verified; separate attendance, duty and final manager signature purposes.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "1ecb2bb2f12a023a9a1ad46f03ca3a38550c5c86",
-  "staging_deployed_sha": "1ecb2bb2f12a023a9a1ad46f03ca3a38550c5c86",
-  "infra_ref": "651c93addc4af94a8ec8c44da80a8e08607e292e",
-  "deployment_run": 51423478882,
-  "external_acceptance_run": 51423925357,
+  "verified_code_base": "45e5e1a5d58b4d4a44ee97bfc2abe9f98cd349a3",
+  "staging_deployed_sha": "45e5e1a5d58b4d4a44ee97bfc2abe9f98cd349a3",
+  "infra_ref": "32806de30c1b313fbc4577b4f27e71456e927e72",
+  "deployment_run": 51425592099,
+  "external_acceptance_run": 51426107670,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "V5.3 live; V5.4 exact shared candidate awaiting final full/rootless and timetable test. No more production deployments until exact gates; restore point 01 immutable.",
-  "next": "Publish V5.4 after exact successful gates and external confirmation, then user-led actual device acceptance.",
+  "active_scope": "V5.8 live. Offline readiness button and Settings notification center in isolated development/test.",
+  "next": "Verify isolated compact readiness/settings package, integrate exact tested changes without overlap, deploy and externally verify V5.9.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,7 +55,7 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "47601778925e795b6fcf9cff4b27be6712a39731",
+  "previous_staging_deployed_sha": "1ecb2bb2f12a023a9a1ad46f03ca3a38550c5c86",
   "verified_release": {
     "sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
     "scope": "V5 exact universal PDF preview, native raster/WebKit white fix, in-app PDF attachments/timetable, shared menu visual system/settings, public root PWA install identity",
@@ -5374,11 +5374,37 @@
     "verified_at_utc": "2026-12-23T19:53:20Z"
   },
   "v5_separate_attendance_duty_signatures_20261223": {
-    "status": "isolated proof passed; ready to integrate after V5.7",
+    "status": "published externally verified",
     "candidate": "aefbf75af0283374f7cecb764a652533bfd14ccb",
     "branch": "task/v5-separate-committee-signatures-20261223",
     "focused": 51421532478,
     "scope": "Separate exact attendance vs duty signer slots, manager independent approval, proof of nonmember attendance only, absent member duty only, same teacher signs both, actual seven signatures in PDF and archived bytes preserved.",
-    "physical_acceptance": false
+    "physical_acceptance": false,
+    "live_sha": "45e5e1a5d58b4d4a44ee97bfc2abe9f98cd349a3",
+    "version": "V5.8",
+    "full": 51424239191,
+    "rootless": 51424239223,
+    "meeting": 51424239131,
+    "offline": 51424239101,
+    "cancellation": 51424239270,
+    "letters": 51424239178,
+    "supervisor": 51424239157,
+    "stage": 51425592099,
+    "external": 51426107670,
+    "deployed_at_utc": "2026-12-23T20:03:11Z",
+    "verified_at_utc": "2026-12-23T20:04:22Z"
+  },
+  "v5_compact_ready_settings_notifications_20261223": {
+    "status": "isolated candidate tests pending",
+    "branch": "task/v5-offline-ready-settings-notifications-20261223",
+    "product_candidate": "3654264a2d69c661c679d2d19f1f3f1874a4dfc1",
+    "candidate": "6e6d22c2ab85689ec76425c05a9212942c3c1e71",
+    "scope": "Compact real-progress offline button, verified ready green check, Settings-only conflict/vacancy review and queue, actual unresolved badge, preserve current home visual design and offline behavior",
+    "tests_pending": [
+      51426163472,
+      51426163549,
+      51426163403
+    ],
+    "deployed": false
   }
 }

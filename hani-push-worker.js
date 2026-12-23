@@ -8,12 +8,11 @@ const STATIC=new Set([...PREVIOUS_STATIC,'/hani-native-records.js','/hani-native
 const NAV=new Set(['/','/hani-portal.html','/hani-sequential-ui.html','/hani-attendance-ui.html','/hani-teacher-followup.html','/hani-parent-day.html','/hani-messages.html','/hani-student-history.html','/hani-student-statistics.html','/hani-student-communications.html','/hani-timetable.html','/hani-notification-inbox.html','/hani-staff-ledger.html','/hani-archive.html','/hani-account-admin.html','/hani-account-recovery.html','/hani-v5-timetable.html','/hani-appreciation.html','/hani-school-notices.html','/hani-teacher-portfolio.html','/api/signing/v5/index.html','/api/signing/v5-original/index.html']);
 const address=path=>new URL(path,self.location.origin).href;
 const staticOK=(path,res,current=true)=>!!res?.ok&&!res.redirected&&res.headers.get('X-Hani-Offline-Static')==='1'&&(!current||res.headers.get('X-Hani-Offline-Static-Version')==='11')&&(res.headers.get('Content-Type')||'').startsWith(path.endsWith('.html')?'text/html':'text/javascript');
-let preparation=null,refreshed=false; // worker-script revision validates fresh public bytes after integrated signed replay and encrypted archive
+let preparation=null,refreshed=false; // worker-script revision validates fresh public bytes including bounded public body after integrated signed replay and encrypted archive
 async function prepare(){
  if(preparation)return preparation;
  const p=(async()=>{const responses=await Promise.all([...STATIC].map(async path=>{
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),11000);let res;try{res=await fetch(address(path),{credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});}finally{clearTimeout(timer)}
-  if(!staticOK(path,res))throw Error('Invalid versioned public offline resource: '+path);
+  const controller=new AbortController();let timer,res;try{res=await Promise.race([(async()=>{const r=await fetch(address(path),{credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});if(!staticOK(path,r))throw Error('Invalid versioned public offline resource: '+path);await r.clone().arrayBuffer();return r;})(),new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('Public preparation network timeout: '+path))},11000)})]);}finally{clearTimeout(timer)}
   return [path,res];}));
   // Keep the freshly fetched approved public bytes for one bounded repair.
   // Only the current code cache is recreated; prior complete caches and all
@@ -50,10 +49,10 @@ async function suspendTrustedDevice(){
 // The browser may leave a service-worker network request unresolved when it
 // switches offline during a reload. A bounded GET can fall back only to the
 // verified public shell; never cache or return a private response on failure.
-async function boundedNetwork(request){
+async function boundedNetwork(request,publicPath=null){
  if(self.navigator?.onLine===false)throw Error('Offline');
  const controller=new AbortController();let timer;
- try{return await Promise.race([fetch(request,{signal:controller.signal}),new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('Public navigation network timeout'))},5000)})]);}
+ try{return await Promise.race([(async()=>{const response=await fetch(request,{signal:controller.signal});if(publicPath&&response.status===200&&staticOK(publicPath,response)){await response.clone().arrayBuffer();}return response;})(),new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('Public navigation network timeout'))},5000)})]);}
  finally{clearTimeout(timer)}
 }
 self.addEventListener('fetch',e=>{
@@ -66,7 +65,7 @@ self.addEventListener('fetch',e=>{
  e.respondWith((async()=>{
   // Requests are always sent normally first, including authentication checks.
   // A 401, 403 or 500 is NEVER replaced by a local authenticated page.
-  try{const response=await boundedNetwork(request);if(response.status!==503||response.headers.get('X-Hani-Maintenance')!=='1')return response;}catch{}
+  try{const response=await boundedNetwork(request,staticPath?u.pathname:null);if(response.status!==503||response.headers.get('X-Hani-Maintenance')!=='1')return response;}catch{}
   const result=await publicFallback(staticPath?u.pathname:SHELL);
   return result||Response.error();
  })());

@@ -1,7 +1,8 @@
 name: Dot V5 home preview navigation
 on:
   push:
-    branches: [task/v5-preview-bottom-nav-home-20261223, task/v5-folder-page-fast-preview-20261223, task/v5-five-home-cards-20261223]
+    branches: [task/v5-preview-bottom-nav-home-20261223, task/v5-folder-page-fast-preview-20261223, task/v5-five-home-cards-20261223, hani-v5-6-development, dot-v5-home-and-signature-20261223]
+    paths: ['v5-original/layout4987.js','v5-original/calendar5000.js','v5-original/template-preview.js','v5-original/resume4996.js','v5-original/fix4997.js','tests/hani-home-preview-navigation.browser.cjs','tests/hani-universal-record-preview.browser.cjs','.github/workflows/dot-home-preview-navigation.yml']
 permissions:
   contents: read
 jobs:

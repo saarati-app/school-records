@@ -3,7 +3,7 @@ const {createHash}=require('node:crypto');
 const marker='مسار التوقيعات: حضور / إقرار المهام / اعتماد المدير';
 const separator='المقرون بالمهام والمسؤوليات:';
 const fail=(message,status=409)=>{throw Object.assign(Error(message),{status})};
-const enabled=r=>typeof r==='object'&&/^v5-meeting-[a-f0-9]{64}$/.test(r.id||'')&&typeof r.body==='string'&&r.body.includes('\n'+marker+'\n');
+const enabled=r=>!!r&&typeof r==='object'&&/^v5-meeting-[a-f0-9]{64}$/.test(r.id||'')&&typeof r.body==='string'&&r.body.includes('\n'+marker+'\n');
 const label=p=>String(p.name)+' — '+String(p.role);
 function parse(body){const at=String(body).lastIndexOf('\n'+marker+'\n');if(at<0)return null;const prefix=String(body).slice(0,at),tail=String(body).slice(at+marker.length+2),head='الحاضرون:\n',join='\n'+separator+'\n';if(!tail.startsWith(head)||tail.split(join).length!==2)fail('صيغة التوقيعات المنفصلة غير صحيحة',400);const [a,d]=tail.slice(head.length).split(join);const rows=x=>x?x.split('\n'):[];let attendance=rows(a),duties=rows(d);if(!duties.length||[...attendance,...duties].some(x=>!x.trim()||x.length>500||!x.includes(' — ')))fail('الموقعون على كل جزء غير محددين',400);return {prefix,attendance,duties};}
 function layout(r){const p=parse(r.body);if(!p)return null;const expected=[...p.attendance.map((_,i)=>'attendance-'+(i+1)),...p.duties.map((_,i)=>'duty-'+(i+1)),'manager'];if(r.slots.length!==expected.length||r.slots.some((s,i)=>s.id!==expected[i])||r.slots.at(-1).role!=='manager'||r.slots.slice(0,-1).some(s=>!['manager','teacher'].includes(s.role)))fail('مواضع التوقيع لا تطابق قائمة الحضور والتكليف',400);return {...p,attendanceSlots:r.slots.slice(0,p.attendance.length),dutySlots:r.slots.slice(p.attendance.length,-1),approval:r.slots.at(-1)}}

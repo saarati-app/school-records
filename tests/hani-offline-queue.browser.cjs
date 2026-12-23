@@ -144,8 +144,8 @@ for(const [name,engine] of browserEngines)test(name+' upgrades an installed olde
   await page.evaluate(()=>localStorage.setItem('hani-offline-device-prepared-v1','1'));await page.locator('#haniOfflinePrepareButton').click();
   await page.waitForFunction(async()=>{const r=await navigator.serviceWorker.getRegistration('/');return r?.active?.scriptURL.endsWith('?offline=11')&&r.active.state==='activated'});
   for(let i=0;i<40&&!assetRequested;i++)await new Promise(r=>setTimeout(r,100));assert.ok(assetRequested);
-  assert.notEqual(await page.locator('#haniOfflinePrepareButton').getAttribute('data-offline-ready'),'true','activation alone is not offline readiness');
-  await page.waitForFunction(()=>document.getElementById('haniOfflinePrepareButton').dataset.offlineReady==='true',{},{timeout:40000});
+  assert.notEqual(await page.locator('#haniOfflinePrepareButton').getAttribute('data-offline-ready'),'true','activation alone is not offline readiness');assert.notEqual(await page.locator('#haniOfflinePrepareButton').getAttribute('data-offline-stage'),'3');
+  await page.waitForFunction(()=>document.getElementById('haniOfflinePrepareButton').dataset.offlineReady==='true',{},{timeout:40000});assert.equal(await page.locator('#haniOfflinePrepareButton').getAttribute('data-offline-stage'),'3');
   assert.equal(new URL(page.url()).pathname,'/api/signing/v5-original/index.html');assert.equal(loginRequests,0);
   assert.equal(await page.locator('#localDraft').inputValue(),'local data stays');
   assert.equal(await page.evaluate(()=>localStorage.getItem('keep-school-fixture')),'never-delete');

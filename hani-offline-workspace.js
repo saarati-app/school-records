@@ -45,7 +45,7 @@ async function mount(root){
  const q=window.HaniOfflineQueue;if(!q)return;
  revokePreviews();root.replaceChildren();const heading=t('h2','متابعة اليوم دون اتصال'),status=t('p'),view=t('div'),grab=t('button','تجهيز بيانات اليوم لهذا الجهاز');status.setAttribute('role','status');root.append(heading,grab,status,view);
  const show=async()=>{const snap=await q.snapshot();if(!root.contains(view))return;revokePreviews();view.replaceChildren();if(!snap)return view.append(t('p','جهّز بيانات اليوم وأنت متصل بالحساب المرتبط، ثم افتحها هنا دون إنترنت.'));view.append(t('p','نسخة مجمّدة بتاريخ '+snap.date+'؛ الحفظ هنا محلي حتى يؤكده الخادم.'));
- const shownStudents=new Set();for(const r of snap.rows){const card=t('article');card.append(t('h3',r.name||'متابعة الطالب'),t('p',[r.grade!=null?'الصف '+r.grade:'',r.section||'',r.period?'الحصة '+r.period:'',r.subject||'',r.waiting?'انتظار':''].filter(Boolean).join(' · ')));const message=t('p');message.setAttribute('role','status');view.append(card);
+ const rows=t('section');rows.id='offlineRows';view.append(rows);const shownStudents=new Set();for(const r of snap.rows){const card=t('article');card.append(t('h3',r.name||'متابعة الطالب'),t('p',[r.grade!=null?'الصف '+r.grade:'',r.section||'',r.period?'الحصة '+r.period:'',r.subject||'',r.waiting?'انتظار':''].filter(Boolean).join(' · ')));const message=t('p');message.setAttribute('role','status');rows.append(card);
  const base={date:snap.date};let produce;
  if(snap.role==='parent'){
   card.append(t('p',r.notice));for(const [k,label] of [['attendanceStatus','الحضور'],['participation','المشاركة'],['homework','الواجب'],['recitation','التسميع']])if(r.fields?.[k])card.append(t('p',label+': '+(att[r.fields[k]]||marks[r.fields[k]]||r.fields[k])));
@@ -75,7 +75,7 @@ async function mount(root){
  }
  const button=t('button','حفظ محلي دون اتصال');button.type='button';button.onclick=async()=>{button.disabled=true;try{await q.enqueue(await produce());if(!card.isConnected)return;message.textContent='حُفظ مشفرًا على هذا الجهاز. لم يُرسل إلى الخادم.';for(const el of card.querySelectorAll('input,select,textarea,button'))el.disabled=true;window.dispatchEvent(new Event('hani-offline-changed'));}catch(e){message.textContent=e.message;button.disabled=false}};card.append(button,message);
  }
- if(!snap.rows.length)view.append(t('p','لا توجد متابعة طلاب مسندة لهذا الحساب في نسخة اليوم.'));const queued=(await q.list()).items;if(root.contains(view))addSequential(view,snap,queued,q);
+ if(!snap.rows.length)rows.append(t('p','لا توجد متابعة طلاب مسندة لهذا الحساب في نسخة اليوم.'));const queued=(await q.list()).items;if(root.contains(view))addSequential(view,snap,queued,q);
  };
  grab.type='button';if(!navigator.onLine||document.documentElement.dataset.haniNetwork==='offline'){grab.disabled=true;grab.title='تجهيز بيانات جديدة يحتاج اتصالًا بالخادم';}grab.onclick=async()=>{grab.disabled=true;try{const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date());await q.capture(day);if(root.contains(view)){await show();status.textContent='جُهزت نسخة مشفرة من بيانات اليوم لهذا الحساب';}}catch(e){status.textContent=e.message}finally{grab.disabled=false}};
  try{await show()}catch(e){status.textContent=e.message;}

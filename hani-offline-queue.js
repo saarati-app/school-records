@@ -188,17 +188,17 @@ async function openInlineWorkspace(){
 // promise; Chromium can serialize the jobs while an earlier install is pending.
 function requestRootRegistration(){
  if(window.HaniRootWorkerRegistration)return window.HaniRootWorkerRegistration;
- const p=Promise.resolve().then(()=>navigator.serviceWorker.register('/hani-push-worker.js?offline=8',{scope:'/',updateViaCache:'none'}));
+ const p=Promise.resolve().then(()=>navigator.serviceWorker.register('/hani-push-worker.js?offline=9',{scope:'/',updateViaCache:'none'}));
  window.HaniRootWorkerRegistration=p;
  p.finally(()=>{if(window.HaniRootWorkerRegistration===p)delete window.HaniRootWorkerRegistration}).catch(()=>{});
  return p;
 }
 async function shellReady(){
  if(!navigator.serviceWorker||!window.isSecureContext)throw Error('المتصفح لا يسمح بالعمل دون اتصال؛ تحقق من أمان اتصال الموقع.');
- const version='hani-offline-public-shell-v8',script='/hani-push-worker.js?offline=8',scriptURL=new URL(script,location.origin).href,rootScope=new URL('/',location.origin).href,paths=['/hani-offline.html','/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js'];
+ const version='hani-offline-public-shell-v9',script='/hani-push-worker.js?offline=9',scriptURL=new URL(script,location.origin).href,rootScope=new URL('/',location.origin).href,paths=['/hani-offline.html','/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js'];
  const bounded=(p,ms,message='انتهت مهلة تجهيز ملفات التشغيل')=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error(message)),ms);Promise.resolve(p).then(x=>{clearTimeout(timer);resolve(x)},e=>{clearTimeout(timer);reject(e)})});
  const active=reg=>reg?.scope===rootScope&&reg.active?.scriptURL===scriptURL&&reg.active.state==='activated';
- const staticOK=(path,res)=>res?.ok&&!res.redirected&&res.headers.get('X-Hani-Offline-Static')==='1'&&res.headers.get('X-Hani-Offline-Static-Version')==='8'&&(res.headers.get('Content-Type')||'').startsWith(path.endsWith('.html')?'text/html':'text/javascript');
+ const staticOK=(path,res)=>res?.ok&&!res.redirected&&res.headers.get('X-Hani-Offline-Static')==='1'&&res.headers.get('X-Hani-Offline-Static-Version')==='9'&&(res.headers.get('Content-Type')||'').startsWith(path.endsWith('.html')?'text/html':'text/javascript');
  const getRoot=()=>bounded(navigator.serviceWorker.getRegistration('/'),3000,'تعذر التحقق من عامل التشغيل');
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  async function ensureCache(reg){

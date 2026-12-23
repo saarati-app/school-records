@@ -1,0 +1,14 @@
+name: Dot cold offline home
+on:
+  push:
+    branches: [dot-v5-cold-offline-home-20261223]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --ignore-scripts playwright@1.58.2
+      - run: node --test tests/hani-cold-offline-home.browser.cjs

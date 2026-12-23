@@ -1,12 +1,12 @@
 'use strict';
 // Only explicit public shell code is cached. Never store navigated HTML, API
 // payloads, credentials, or attachments; never replay a request in this worker.
-const CACHE='hani-offline-public-shell-v8',PREVIOUS=['hani-offline-public-shell-v7','hani-offline-public-shell-v6'];
+const CACHE='hani-offline-public-shell-v9',PREVIOUS=['hani-offline-public-shell-v8','hani-offline-public-shell-v7'];
 const SHELL='/hani-offline.html';
 const STATIC=new Set([SHELL,'/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js']);
 const NAV=new Set(['/','/hani-portal.html','/hani-sequential-ui.html','/hani-attendance-ui.html','/hani-teacher-followup.html','/hani-parent-day.html','/hani-messages.html','/hani-student-history.html','/hani-student-statistics.html','/hani-student-communications.html','/hani-timetable.html','/hani-notification-inbox.html','/hani-staff-ledger.html','/hani-archive.html','/hani-account-admin.html','/hani-account-recovery.html','/hani-v5-timetable.html','/hani-appreciation.html','/hani-school-notices.html','/hani-teacher-portfolio.html','/api/signing/v5/index.html','/api/signing/v5-original/index.html']);
 const address=path=>new URL(path,self.location.origin).href;
-const staticOK=(path,res,current=true)=>!!res?.ok&&!res.redirected&&res.headers.get('X-Hani-Offline-Static')==='1'&&(!current||res.headers.get('X-Hani-Offline-Static-Version')==='8')&&(res.headers.get('Content-Type')||'').startsWith(path===SHELL?'text/html':'text/javascript');
+const staticOK=(path,res,current=true)=>!!res?.ok&&!res.redirected&&res.headers.get('X-Hani-Offline-Static')==='1'&&(!current||res.headers.get('X-Hani-Offline-Static-Version')==='9')&&(res.headers.get('Content-Type')||'').startsWith(path===SHELL?'text/html':'text/javascript');
 let preparation=null;
 async function prepare(){
  if(preparation)return preparation;

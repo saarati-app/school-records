@@ -227,8 +227,16 @@ function applyChoice(snapshot,items,side){
  }
  return copy;
 }
-function holdDiff(local,remote){const fields=[];for(const key of new Set([...Object.keys(local||{}),...Object.keys(remote||{})])){if(ignored.has(key)||serverOnly.has(key)||!safeKey(key))continue;const l=has(local||{},key)?pack(local[key]):pack(absent),r=has(remote||{},key)?pack(remote[key]):pack(absent);if(!same(l,r))fields.push({tokens:[key],local:l});}return fields.sort((a,b)=>a.tokens[0].localeCompare(b.tokens[0]));}
-function validHoldFields(fields){return Array.isArray(fields)&&fields.length>0&&fields.length<=100&&new Set(fields.map(x=>x?.tokens?.[0])).size===fields.length&&fields.every(x=>plain(x)&&Array.isArray(x.tokens)&&x.tokens.length===1&&safeKey(x.tokens[0])&&!ignored.has(x.tokens[0])&&!serverOnly.has(x.tokens[0])&&plain(x.local)&&typeof x.local.present==='boolean'&&(x.local.present?has(x.local,'value'):!has(x.local,'value')));}
+function holdDiff(local,remote){
+ const fields=[];function compare(l,r,tokens){if(same(l,r))return;if(tokens.length>=12){fields.push({tokens,local:pack(l)});return}
+ if(plain(l)&&plain(r)){for(const key of new Set([...Object.keys(l),...Object.keys(r)])){if(!safeKey(key))throw Error('Unsupported local field');compare(has(l,key)?l[key]:absent,has(r,key)?r[key]:absent,[...tokens,key])}return}
+ if(Array.isArray(l)&&Array.isArray(r)){const lm=idMap(l),rm=idMap(r);if(lm&&rm){for(const id of new Set([...lm.keys(),...rm.keys()])){if(!safeKey(id))throw Error('Unsupported local record identifier');compare(lm.has(id)?lm.get(id):absent,rm.has(id)?rm.get(id):absent,[...tokens,{id}])}return}}
+ fields.push({tokens,local:pack(l)});
+ }
+ for(const key of new Set([...Object.keys(local||{}),...Object.keys(remote||{})])){if(ignored.has(key)||serverOnly.has(key))continue;if(!safeKey(key))throw Error('Unsupported local field');compare(has(local||{},key)?local[key]:absent,has(remote||{},key)?remote[key]:absent,[key]);}
+ return fields.sort((a,b)=>canonical(a.tokens).localeCompare(canonical(b.tokens)));
+}
+function validHoldFields(fields){const validTokens=t=>Array.isArray(t)&&t.length>=1&&t.length<=12&&safeKey(t[0])&&!ignored.has(t[0])&&!serverOnly.has(t[0])&&t.slice(1).every(x=>safeKey(x)||plain(x)&&Object.keys(x).length===1&&safeKey(x.id));return Array.isArray(fields)&&fields.length>0&&fields.length<=500&&new Set(fields.map(x=>canonical(x?.tokens))).size===fields.length&&fields.every(x=>plain(x)&&validTokens(x.tokens)&&plain(x.local)&&typeof x.local.present==='boolean'&&(x.local.present?has(x.local,'value'):!has(x.local,'value')));}
 function partialStudents(base,local,remote){if(!base||!Array.isArray(base.students)||!Array.isArray(local.students)||!Array.isArray(remote.students))return null;const b=idMap(base.students),l=idMap(local.students),r=idMap(remote.students);if(!b||!l||!r||[...b.keys()].some(id=>!l.has(id)||!r.has(id)))return null;const merged=merge({students:base.students},{students:local.students},{students:remote.students});return merged.payload?.students||null;}
 return {holdDiff,validHoldFields,partialStudents,allowedChoice,choiceValue,pathValue,applyChoice,merge,partialRosterMerge,identityIssues,equivalent,canonical,retireProjection,retiredRecordRefs,describeConflicts};
 });

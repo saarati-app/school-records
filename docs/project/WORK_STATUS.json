@@ -4670,12 +4670,12 @@
       "run": 51279692002,
       "first_run": 51276410764
     },
-    "updated_at_utc": "2026-12-23T08:19:43.345Z",
+    "updated_at_utc": "2026-12-23T08:27:29.481Z",
     "native_offline": {
-      "status": "ACTUAL_COLD_CHROMIUM_RENDERER_OBSERVED_FULL_TEST_RUNNING",
-      "scope": "pinned body hash + opaque srcdoc frame, verified same-account school vault owner stamp, actual read-only native lists, supported queue/draft entry",
-      "sha": "cd54335b1c2eff11b15d467ffa9dc3659b77656d",
-      "run": 51284082756
+      "status": "ACTUAL_CHROMIUM_WEBKIT_PG_GREEN_PRODUCTION_HOOK_PENDING",
+      "scope": "actual cold V5 URL sandbox native read-only school/staff/absence/waiting/letters/meetings, two category groups, exact trusted owner, encrypted, tamper and forged ready denied, queue/draft route only; not full native editing/archived PDF",
+      "sha": "96e8b738841ccf75ecdc2e6b9f7e5621d1c98661",
+      "run": 51286163802
     },
     "latest_user_reconnect": {
       "status": "TARGETED_PASS_HELD",
@@ -4694,8 +4694,9 @@
         51285078847,
         51285078840
       ],
-      "status": "ISOLATED_TARGETED_GATES_RUNNING_AWAIT_NATIVE_HOOK",
-      "scope": "Meetings+preview+boot+sync+v10 timetable, optional preview auto retry, no release"
+      "status": "3_TARGETED_PASS_1_REAL_SCROLL_REGRESSION",
+      "scope": "Meetings+preview+boot+sync+v10 timetable, optional preview auto retry, no release",
+      "result": "preview 51285078847 pass; boot 51285078899 pass; v10 51285078840 pass; meeting 51285078788 failure review checkbox outside viewport after closing modal; fix isolated"
     }
   }
 }

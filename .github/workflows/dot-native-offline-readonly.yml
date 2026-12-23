@@ -3,25 +3,29 @@ on:
   push:
     branches:
       - dot-v5-native-offline-readonly-20261223
+permissions:
+  contents: read
 jobs:
   native-browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
     services:
       postgres:
         image: postgres:16
         env:
           POSTGRES_USER: hani_test
-          POSTGRES_PASSWORD: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
           POSTGRES_DB: hani_native_records
-        ports: ['5432:5432']
-        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+        options: --health-cmd "pg_isready -U hani_test -d hani_native_records" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_NATIVE_RECORDS_TEST_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_native_records
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-      - run: npm install --no-save pg playwright
-      - run: npx playwright install --with-deps chromium webkit
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2 pg
       - run: node --test tests/hani-native-offline-readonly.pg.browser.cjs
-        env:
-          HANI_NATIVE_RECORDS_TEST_DB: postgres://hani_test:hani_test@127.0.0.1:5432/hani_native_records

@@ -147,13 +147,47 @@ async function readTimetable(){
  });
 }
 
+const archiveError=()=>Error('الأرشيف المحفوظ متاح فقط لمدير المدرسة على الجهاز المجهز.');
+async function archiveScope(v,requireOnline=false){
+ if(v.account?.role!=='manager'||!deviceMode(await record()))throw archiveError();
+ if(requireOnline||navigator.onLine)try{await ownerGrant(v.account)}catch(e){if(requireOnline||!e.network)throw e;}
+ await nativeDraftSource(v.account,false);
+}
+const archiveKey=r=>r.record+'@'+r.version;
+async function digestHex(bytes){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')}
+async function captureArchive(){
+ return opened(async(v,save,g)=>{
+  await archiveScope(v,true);
+  const rr=await fetch('/api/signing/offline/archive',{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(4000)});if(!rr.ok){if(rr.status===401||rr.status===403)await disableTrust();throw archiveError()}
+  const rows=await rr.json();if(!Array.isArray(rows)||rows.length>8)throw archiveError();
+  const entries=[],seen=new Set(),deadline=Date.now()+3500;let total=0;
+  for(const x of rows){
+   if(entries.length>=3||Date.now()>=deadline)break;if(!/^[A-Za-z0-9_-]{1,128}$/.test(x?.record||'')||!Number.isSafeInteger(x.version)||x.version<1||!/^([a-f0-9]{64})$/.test(x.byte_digest||'')||!Number.isSafeInteger(x.bytes)||x.bytes<5||x.bytes>1500000||total+x.bytes>3000000||!Number.isFinite(Date.parse(x.created_at)))continue;
+   const key=archiveKey(x);if(seen.has(key))continue;seen.add(key);
+   let pdf=null;
+   try{const res=await fetch('/api/signing/records/'+encodeURIComponent(x.record)+'/pdf?version='+x.version,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(Math.max(1,deadline-Date.now()))});if(res.status===401){await disableTrust();throw archiveError()}if(!res.ok||!res.headers.get('content-type')?.includes('application/pdf'))continue;const blob=await res.blob();if(blob.size!==x.bytes||await blob.slice(0,5).text()!=='%PDF-'||await digestHex(await blob.arrayBuffer())!==x.byte_digest)continue;pdf=await new Promise((resolve,reject)=>{const f=new FileReader();f.onload=()=>resolve(String(f.result).split(',')[1]);f.onerror=reject;f.readAsDataURL(blob)});}catch(e){if(!secret||g!==generation)throw e;continue}
+   if(pdf){total+=x.bytes;entries.push({record:x.record,version:x.version,digest:x.byte_digest,bytes:x.bytes,createdAt:x.created_at,title:typeof x.title==='string'?x.title.slice(0,160):'مستند معتمد',category:typeof x.category==='string'?x.category.slice(0,40):'document',pdf})}
+  }
+  await archiveScope(v,true);if(g!==generation||!secret)throw archiveError();
+  // A network or rendering failure must not erase a previously verified pack.
+  // A successfully returned empty index is a legitimate empty archive.
+  if(rows.length&&!entries.length)throw Error('تعذر تجهيز ملفات الأرشيف؛ بقيت النسخة السابقة محفوظة.');
+  const previous=v.archiveProjection;v.archiveProjection={account:v.account,capturedAt:Date.now(),entries};try{await save()}catch(e){v.archiveProjection=previous;throw e}return {count:entries.length,capturedAt:v.archiveProjection.capturedAt};
+ });
+}
+async function readArchive(){
+ return opened(async(v,save,g)=>{const p=v.archiveProjection;if(!p||!same(p.account,v.account)||!Number.isFinite(p.capturedAt)||Date.now()<p.capturedAt||Date.now()-p.capturedAt>=trustDays||!Array.isArray(p.entries))return null;await archiveScope(v);if(g!==generation||!secret)throw archiveError();return {capturedAt:p.capturedAt,entries:p.entries.map(({pdf,...x})=>x)};});
+}
+async function readArchivePdf(recordId,version){
+ return opened(async(v,save,g)=>{const p=v.archiveProjection;if(!p||!same(p.account,v.account)||!Number.isFinite(p.capturedAt)||Date.now()<p.capturedAt||Date.now()-p.capturedAt>=trustDays||!Array.isArray(p.entries))throw archiveError();await archiveScope(v);const x=p.entries.find(x=>x.record===recordId&&x.version===version);if(!x||!x.pdf)throw archiveError();const raw=Uint8Array.from(atob(x.pdf),c=>c.charCodeAt(0));if(raw.length!==x.bytes||dec.decode(raw.slice(0,5))!=='%PDF-'||await digestHex(raw)!==x.digest||g!==generation||!secret)throw archiveError();return {record:x.record,version:x.version,title:x.title,pdf:x.pdf};});
+}
 function form(payload,role){if(!payload||!Object.hasOwn(forms,payload.action))throw Error('هذا الإجراء غير مدعوم دون اتصال');const {action}=payload;if((action==='parent-reply')!==(role==='parent')||action==='submit'&&role!=='teacher')throw Error('هذا الإجراء غير متاح لهذه البوابة');const data={action};for(const k of forms[action])if(Object.hasOwn(payload,k))data[k]=payload[k];if(!/^\d{4}-\d{2}-\d{2}$/.test(data.date||''))throw Error('التاريخ مطلوب');if(action==='parent-reply'?typeof data.noticeId!=='string':!Number.isSafeInteger(data.version)||!data.student)throw Error('مرجع النسخة المعروضة مطلوب ليُرسل الحفظ بأمان');if(action==='submit'&&!(typeof data.expectedWorkflowRevision==='string'||data.expectedWorkflowRevision===null))throw Error('مرجع المتابعة مطلوب');return data;}
 function lock(){secret=null;generation++;}
 window.addEventListener('pagehide',lock);
 if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='hani-offline-device-locked'){lock();window.dispatchEvent(new Event('hani-offline-device-locked'));}});
 window.HaniOfflineQueue=Object.freeze({lock,prepareDevice,unlockDevice,isOpen:()=>!!secret,
 
- captureTimetable, timetable:readTimetable,
+ captureTimetable, timetable:readTimetable,captureArchive,archiveIndex:readArchive,archivePdf:readArchivePdf,
  async captureOwnerDrafts(){return opened(async(v,save)=>{if(!rawPath()||!window.schoolStorage492)throw ownerDraftError();const native=await ownerDraftScope(v,{requireOnline:true,source:true});await ownerGrant(v.account);v.ownerDraftProjection={account:{...v.account},capturedAt:Date.now(),sourceRevision:native.centralRevision,localRevision:native.localRevision,teachers:native.teachers};if(!Array.isArray(v.ownerDraftItems))v.ownerDraftItems=[];await save();return true;})},
  async ownerDrafts(){return opened(async(v,save,g)=>{if(v.account?.role!=='manager'||!v.ownerDraftProjection)return null;await ownerDraftScope(v);if(g!==generation)throw Error('أُغلق الطابور');return {teachers:v.ownerDraftProjection.teachers,capturedAt:v.ownerDraftProjection.capturedAt,drafts:(v.ownerDraftItems||[]).map(x=>({...x}))}})},
  async saveOwnerDraft(p){return opened(async(v,save)=>{await ownerDraftScope(v);const list=v.ownerDraftItems||[],fields=ownerDraftFields(p,v.ownerDraftProjection.teachers),old=p.id?list.find(x=>x.id===p.id):null;if(p.id&&!old)throw Error('لم تعد المسودة موجودة');if(old&&old.kind!==fields.kind)throw Error('نوع المسودة ثابت');if(!old&&list.length>=40)throw Error('بلغت الحد المسموح للمسودات المحلية');const now=new Date().toISOString(),item={id:old?.id||crypto.randomUUID(),...fields,created:old?.created||now,updated:now};v.ownerDraftItems=old?list.map(x=>x.id===old.id?item:x):[...list,item];await save();return item.id})},
@@ -398,7 +432,7 @@ async function showPreparation(button){
    if(!snapshot){open.hidden=false;open.style.display='inline';throw Error('توجد عمليات معلقة محفوظة؛ افتح الطابور ثم جهّز نسخة جديدة.');}
    if(pending||rawPath()){open.hidden=false;open.style.display='inline';}
    stage(3,(pending?'النسخة السابقة محفوظة، والطابور بانتظار الإرسال.':'تم حفظ نسخة اليوم على هذا الجهاز'+(recent?' (مجهزة مسبقًا).':'.'))+(rawPath()?(nativeReady?' السجلات الأصلية المجهزة متاحة للعرض.':' عرض السجلات الأصلية لم يُجهّز؛ الأعمال المدعومة محفوظة.'):''));
-   button.textContent='جاهز للعمل بدون إنترنت ✓';button.dataset.offlineReady='true';button.style.setProperty('background','#16794a','important');button.style.setProperty('color','#ffffff','important');state.style.color='#16794a';release();
+   button.textContent='جاهز للعمل بدون إنترنت ✓';button.dataset.offlineReady='true';button.style.setProperty('background','#16794a','important');button.style.setProperty('color','#ffffff','important');state.style.color='#16794a';release();setTimeout(()=>void resumeBackground(),500);
   }catch(e){if(mode==='legacy'){form.hidden=false;form.style.display='inline-flex';send.disabled=false;}fail(e);}
  }
  try{
@@ -415,7 +449,7 @@ async function resumePending(){
  if(backgroundBusy||preparing||inlineOpening||inlinePanel?.open||secret||!navigator.onLine||document.documentElement.dataset.haniNetwork==='offline'||document.hidden||location.pathname==='/hani-offline.html'||document.getElementById('offlineWorkspace'))return;
  try{if(localStorage.getItem(preparedMarker)!=='1')return;}catch{return;}
  backgroundBusy=true;
- try{if(await window.HaniOfflineQueue.mode()!=='device'||preparing||secret)return;await window.HaniOfflineQueue.unlockDevice();const before=await window.HaniOfflineQueue.list();if(before.items.some(x=>x.state==='pending'||x.state==='sending'))await window.HaniOfflineQueue.flush();if(['manager','teacher'].includes(before.account.role)&&!preparing){try{const current=await window.HaniOfflineQueue.timetable();if(!current||Date.now()-current.capturedAt>300000)await window.HaniOfflineQueue.captureTimetable()}catch{}}if(before.account.role==='manager'&&!preparing)await captureNativeRecords();const after=await window.HaniOfflineQueue.list();window.dispatchEvent(new CustomEvent('hani-offline-queue-summary',{detail:{pending:after.items.filter(x=>x.state==='pending'||x.state==='sending').length,needsReview:after.items.filter(x=>x.state==='conflict'||x.state==='blocked').length}}));}catch{}finally{if(!preparing&&!inlineOpening&&!inlinePanel?.open)window.HaniOfflineQueue.lock();backgroundBusy=false;}
+ try{if(await window.HaniOfflineQueue.mode()!=='device'||preparing||secret)return;await window.HaniOfflineQueue.unlockDevice();const before=await window.HaniOfflineQueue.list();if(before.items.some(x=>x.state==='pending'||x.state==='sending'))await window.HaniOfflineQueue.flush();if(['manager','teacher'].includes(before.account.role)&&!preparing){try{const current=await window.HaniOfflineQueue.timetable();if(!current||Date.now()-current.capturedAt>300000)await window.HaniOfflineQueue.captureTimetable()}catch{}}if(before.account.role==='manager'&&!preparing){await captureNativeRecords();try{const a=await window.HaniOfflineQueue.archiveIndex();if(!a||Date.now()-a.capturedAt>300000)await window.HaniOfflineQueue.captureArchive()}catch{}}const after=await window.HaniOfflineQueue.list();window.dispatchEvent(new CustomEvent('hani-offline-queue-summary',{detail:{pending:after.items.filter(x=>x.state==='pending'||x.state==='sending').length,needsReview:after.items.filter(x=>x.state==='conflict'||x.state==='blocked').length}}));}catch{}finally{if(!preparing&&!inlineOpening&&!inlinePanel?.open)window.HaniOfflineQueue.lock();backgroundBusy=false;}
 }
 let lastPublicCheck=0,lastPublicFailure='';
 async function refreshPreparedPublic(force=false){

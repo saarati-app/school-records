@@ -68,7 +68,7 @@ if(!document.getElementById('offlineNav')){
  function status(text){$('state').textContent=text;}
 
  const roles={manager:'مدير المدرسة',teacher:'بوابة المعلم',parent:'بوابة ولي الأمر'};
- const titles={home:'سجلاتي المدرسية',attendance:'متابعة الطلاب',drafts:'مسودات السجلات',timetable:'الجدول المدرسي',signatures:'المهام والتوقيعات',operations:'طابور العمليات',favorites:'المفضلة',settings:'الإعدادات'};
+ const titles={home:'سجلاتي المدرسية',attendance:'متابعة الطلاب',drafts:'مسودات السجلات',timetable:'الجدول المدرسي',archive:'الأرشيف المحفوظ',signatures:'المهام والتوقيعات',operations:'طابور العمليات',favorites:'المفضلة',settings:'الإعدادات'};
 
  let nativeMountBusy=false,nativeMountEpoch=0,nativeActive=false;
  function nativeNav(active){nativeActive=!!active;document.documentElement.dataset.nativeHome=active?'1':'0';if(unlocked)$('offlineNav').hidden=!!active;}
@@ -100,8 +100,8 @@ if(!document.getElementById('offlineNav')){
 
  function setView(next,remember=true){
   if(!unlocked||!role||!Object.hasOwn(titles,next))return false;
-  if(next==='signatures'&&role==='parent'||next==='drafts'&&(role!=='manager'||!preparedViews.has('drafts'))||next==='timetable'&&(!preparedViews.has('timetable')||!$('offlineTimetable')))return false;
-  if(next!=='timetable')$('offlineTimetable')?.replaceChildren();if(next!=='home')closeNativeHome();
+  if(next==='signatures'&&role==='parent'||next==='drafts'&&(role!=='manager'||!preparedViews.has('drafts'))||next==='timetable'&&(!preparedViews.has('timetable')||!$('offlineTimetable'))||next==='archive'&&(role!=='manager'||!$('offlineArchive')))return false;
+  if(next!=='timetable')$('offlineTimetable')?.replaceChildren();if(next!=='archive')closeArchive();if(next!=='home')closeNativeHome();
   if(remember&&next!==view){if(next==='home')trail=[];else trail.push(view);}
   view=next;$('queue').dataset.view=next;$('offlineTitle').textContent=titles[next];const heading=$('offlineWorkspaceHeading');if(heading)heading.textContent=next==='signatures'?(role==='manager'?'طلبات التوقيع إلى المعلمين':'الطلبات والإفادات المستلمة'):'متابعة الطلاب — بيانات اليوم';$('offlineBack').hidden=next==='home';
   for(const b of $('offlineNav').querySelectorAll('button')){if(b.dataset.view===next)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
@@ -109,9 +109,9 @@ if(!document.getElementById('offlineNav')){
  }
  function tile(icon,title,detail,target,enabled=true){
   const b=document.createElement('button');b.className='tile';b.type='button';b.dataset.offlineTile=target||'unavailable';const i=document.createElement('span');i.className='ico';i.textContent=icon;i.setAttribute('aria-hidden','true');const label=document.createElement('b');label.textContent=title;const note=document.createElement('small');note.textContent=detail;b.append(i,label,note);
-  if(target&&enabled)b.onclick=()=>{status('');if(target==='timetable')void openTimetable();else setView(target);};else{b.setAttribute('aria-disabled','true');b.onclick=()=>status(title+' — '+(target?detail:'لا توجد نسخة مجهزة لهذا القسم على الجهاز؛ افتحه عند عودة الاتصال.'));}return b;
+  if(target&&enabled)b.onclick=()=>{status('');if(target==='timetable')void openTimetable();else if(target==='archive')void openArchive();else setView(target);};else{b.setAttribute('aria-disabled','true');b.onclick=()=>status(title+' — '+(target?detail:'لا توجد نسخة مجهزة لهذا القسم على الجهاز؛ افتحه عند عودة الاتصال.'));}return b;
  }
- function renderHome(account,snap,counts,draftPack,timetablePack){
+ function renderHome(account,snap,counts,draftPack,timetablePack,archivePack){
   if(!roles[account?.role]||snap&&snap.role!==account.role)throw Error('تعذر التحقق من بوابة النسخة المحفوظة.');
   role=account.role;$('offlineRole').textContent='مدرسة الحني الابتدائية · '+roles[role];
   $('snapshotDate').textContent=snap?'بيانات اليوم المحفوظة: '+snap.date:'لم تُجهّز بيانات اليوم على هذا الجهاز بعد.';
@@ -121,15 +121,36 @@ if(!document.getElementById('offlineNav')){
   const hasTeachers=!!seq?.teachers?.length,hasTasks=!!seq?.records?.length,attendanceDetail=rows?rows+' متابعة محفوظة — افتح السجل':'لا توجد حصص أو متابعات مجهزة لهذا الحساب';
   const attendance=['✓','غياب وحضور الطلاب',attendanceDetail,'attendance',!!rows],requests=['✍','التوقيع التتابعي — طلبات المعلمين',hasTeachers?seq.teachers.length+' حسابات معلمين جاهزة لاستلام الطلب بعد الاتصال':'لا توجد حسابات معلمين مرتبطة ومجهزة؛ اربط الحسابات أثناء الاتصال','signatures',hasTeachers];
   const available=role==='manager'?(rows?[attendance,requests]:[requests,attendance]):role==='teacher'?[['▦','حصصي اليوم',attendanceDetail,'attendance',!!rows],['✍','مهامي اليومية والتوقيعات',hasTasks?seq.records.length+' طلبات توقيع جاهزة':'لا توجد طلبات توقيع مجهزة','signatures',hasTasks]]:[['▦','متابعة الأبناء وإفادات ولي الأمر',attendanceDetail,'attendance',!!rows]];
+  if(role==='manager'){const a=$('offlineArchiveOpen');if(a){a.hidden=false;a.textContent='الأرشيف المحفوظ'+(archivePack?.entries?.length?' ('+archivePack.entries.length+')':'');}available.push(['▧','الأرشيف المحفوظ',archivePack?.entries?.length?archivePack.entries.length+' مستندات معتمدة محفوظة':'يحتاج تجهيزًا أثناء الاتصال','archive',true]);}else if($('offlineArchiveOpen'))$('offlineArchiveOpen').hidden=true;
   if(role==='manager')available.push(['▤','مسودات الخطابات وغياب المعلمين',draftPack?draftPack.drafts.length+' مسودات محفوظة — لا تصدر دون مراجعة':'جهّز المسودات من سجلاتي الأصلية','drafts',!!draftPack]);
   if(role!=='parent'&&$('offlineTimetable'))available.unshift(['▦',role==='teacher'?'جدولي المدرسي':'الجدول المدرسي',timetablePack?'نسخة مركزية محفوظة — عرض الجدول الفعلي':'لم يُجهّز جدول لهذا الحساب؛ افتحه عند الاتصال','timetable',!!timetablePack]);
   $('dailyTitle').textContent=role==='teacher'?'حصصي ومهامي اليوم':role==='parent'?'متابعة الأبناء':'أعمالي اليومية';
   preparedViews=new Set(available.filter(item=>item[4]).map(item=>item[3]));for(const item of available){daily.append(tile(...item));favorites.append(tile(...item));}
   daily.append(tile('↻','الطابور والإشعارات',counts.pending+counts.sending+' عمليات بانتظار الإرسال','operations'));
-  const unavailable=role==='manager'?[['✓','سجل الغياب المعتمد وحصص الانتظار'],['▤','السجلات السنوية والاجتماعات'],['▧','الأرشيف والمرفقات']]:role==='teacher'?[['▤','ملف إنجاز المعلم'],['▧','السجلات والملفات المعتمدة']]:[['▦','جدول الاختبارات'],['▤','إعلانات المدرسة'],['▧','السجلات الكاملة']];
+  const unavailable=role==='manager'?[['✓','سجل الغياب المعتمد وحصص الانتظار'],['▤','السجلات السنوية والاجتماعات'],['▧','بقية الأرشيف والمرفقات']]:role==='teacher'?[['▤','ملف إنجاز المعلم'],['▧','السجلات والملفات المعتمدة']]:[['▦','جدول الاختبارات'],['▤','إعلانات المدرسة'],['▧','السجلات الكاملة']];
   for(const [icon,name] of unavailable)records.append(tile(icon,name,'يحتاج اتصالًا بالخادم',null));
  }
 
+ let archiveURL=null,archiveEpoch=0;
+ function closeArchive(){archiveEpoch++;if(archiveURL){URL.revokeObjectURL(archiveURL);archiveURL=null}$('offlineArchive')?.replaceChildren()}
+ async function openArchive(remember=true){
+  if(!unlocked||role!=='manager'||!$('offlineArchive'))return;
+  if(!setView('archive',remember))return;closeArchive();const root=$('offlineArchive'),epoch=archiveEpoch;
+  const el=(tag,value)=>{const e=document.createElement(tag);if(value!==undefined)e.textContent=value;return e};
+  root.append(el('h2','الأرشيف المعتمد — النسخة المحفوظة'),el('p','عرض فقط، من ملفات PDF المعتمدة التي حفظها الخادم. تُجهّز أحدث ثلاثة ملفات مناسبة تلقائيًا أثناء الاتصال؛ ليست نسخة الأرشيف الكامل.'));
+  let pack;try{pack=await vault.archiveIndex()}catch(e){if(!vault.isOpen())closed();else status(e.message);return}
+  if(epoch!==archiveEpoch||view!=='archive'||!unlocked||!vault.isOpen())return;
+  if(!pack||!pack.entries.length){root.append(el('p','لا توجد ملفات معتمدة مجهزة لهذا الجهاز. تُجهز تلقائيًا عند اتصال الحساب نفسه.'));return}
+  root.append(el('p','آخر تجهيز: '+new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Riyadh'}).format(new Date(pack.capturedAt))));
+  const list=el('div'),viewer=el('div');root.append(list,viewer);
+  for(const x of pack.entries){const b=el('button',x.title+' — إصدار '+x.version);b.type='button';b.dataset.archivedPdf=x.record;b.onclick=async()=>{
+   const clicked=++archiveEpoch;b.disabled=true;viewer.replaceChildren();
+   try{const file=await vault.archivePdf(x.record,x.version);if(clicked!==archiveEpoch||view!=='archive'||!unlocked||!vault.isOpen())return;if(archiveURL)URL.revokeObjectURL(archiveURL);
+    archiveURL=URL.createObjectURL(new Blob([Uint8Array.from(atob(file.pdf),c=>c.charCodeAt(0))],{type:'application/pdf'}));const frame=el('iframe');frame.title='المستند المعتمد المحفوظ: '+file.title;frame.src=archiveURL;const link=el('a','تنزيل PDF الأصلي المحفوظ');link.href=archiveURL;link.download=x.record+'-v'+x.version+'.pdf';link.rel='noopener';viewer.append(el('h3',file.title),frame,link);
+   }catch(e){if(!vault.isOpen())closed();else if(clicked===archiveEpoch)status(e.message)}finally{b.disabled=false}
+  };list.append(b);}
+ }
+ $('offlineArchiveOpen')?.addEventListener('click',()=>{status('');void openArchive()});
  function renderTimetable(p){
   const root=$('offlineTimetable');if(!root)return;root.replaceChildren();
   const make=(tag,value)=>{const e=document.createElement(tag);if(value!==undefined)e.textContent=value;return e;};
@@ -178,11 +199,11 @@ if(!document.getElementById('offlineNav')){
  function initialView(){
   const p=location.pathname;
   if(['/hani-attendance-ui.html','/hani-teacher-followup.html','/hani-parent-day.html'].includes(p)&&preparedViews.has('attendance'))return 'attendance';
-  if(p==='/hani-sequential-ui.html'&&preparedViews.has('signatures'))return 'signatures';if(p==='/hani-v5-timetable.html'&&preparedViews.has('timetable'))return 'timetable';
+  if(p==='/hani-archive.html'&&role==='manager')return 'archive';if(p==='/hani-sequential-ui.html'&&preparedViews.has('signatures'))return 'signatures';if(p==='/hani-v5-timetable.html'&&preparedViews.has('timetable'))return 'timetable';
   return 'home';
  }
  $('offlineNav').addEventListener('click',e=>{const b=e.target.closest('button[data-view]');if(b){status('');setView(b.dataset.view);}});
- $('offlineBack').onclick=()=>{status('');const target=trail.pop()||'home';if(target==='timetable')void openTimetable(false);else setView(target,false);};
+ $('offlineBack').onclick=()=>{status('');const target=trail.pop()||'home';if(target==='timetable')void openTimetable(false);else if(target==='archive')void openArchive(false);else setView(target,false);};
 
  function connection(){
   const connected=navigator.onLine&&!serverUnavailable;document.documentElement.dataset.haniNetwork=connected?'online':'offline';
@@ -192,11 +213,11 @@ if(!document.getElementById('offlineNav')){
   $('passContainer').hidden=mode!=='legacy';$('passphrase').required=mode==='legacy';
   $('sync').disabled=!vault||!unlocked||busy||!connected;
  }
- function closed(){unlocked=false;closeNativeHome();role=null;view='home';trail=[];preparedViews.clear();$('queueCounts').textContent='';$('queue').hidden=true;$('records').replaceChildren();window.HaniOfflineWorkspace?.unmount($('offlineWorkspace'));$('dailyTiles').replaceChildren();$('recordTiles').replaceChildren();$('favoriteTiles').replaceChildren();$('offlineTimetable')?.replaceChildren();$('snapshotDate').textContent='';$('homeQueueCount').textContent='';$('offlineTitle').textContent='سجلاتي المدرسية';$('offlineRole').textContent='مدرسة الحني الابتدائية';$('offlineNav').hidden=true;$('offlineBack').hidden=true;$('lockedInfo').hidden=false;$('unlockForm').hidden=false;$('passphrase').value='';$('returnOnline').href='/hani-portal.html';connection();}
+ function closed(){unlocked=false;closeArchive();closeNativeHome();role=null;view='home';trail=[];preparedViews.clear();$('queueCounts').textContent='';$('queue').hidden=true;$('records').replaceChildren();window.HaniOfflineWorkspace?.unmount($('offlineWorkspace'));$('dailyTiles').replaceChildren();$('recordTiles').replaceChildren();$('favoriteTiles').replaceChildren();$('offlineTimetable')?.replaceChildren();$('snapshotDate').textContent='';$('homeQueueCount').textContent='';$('offlineTitle').textContent='سجلاتي المدرسية';$('offlineRole').textContent='مدرسة الحني الابتدائية';$('offlineNav').hidden=true;$('offlineBack').hidden=true;$('lockedInfo').hidden=false;$('unlockForm').hidden=false;$('passphrase').value='';$('returnOnline').href='/hani-portal.html';connection();}
  async function list(){
   const result=await vault.list(),snap=await vault.snapshot(),items=Array.isArray(result?.items)?result.items:[];if(!unlocked||!vault.isOpen())return;
   if(result?.returnPath==='/api/signing/v5-original/index.html'||result?.returnPath==='/hani-portal.html')$('returnOnline').href=result.returnPath;
-  const list=$('records');list.replaceChildren();const counts={pending:0,sending:0,confirmed:0,blocked:0,conflict:0};for(const item of items)if(Object.hasOwn(counts,item.state))counts[item.state]++;$('queueCounts').textContent='بانتظار الإرسال: '+(counts.pending+counts.sending)+' | تحتاج مراجعة: '+(counts.conflict+counts.blocked)+' | أكد الخادم: '+counts.confirmed;let draftPack=null,timetablePack=null;if(result.account.role==='manager')try{draftPack=await vault.ownerDrafts()}catch{}if(result.account.role!=='parent'&&$('offlineTimetable'))try{timetablePack=await vault.timetable()}catch{}if(!unlocked||!vault.isOpen())return;renderHome(result.account,snap,counts,draftPack,timetablePack);if(view==='timetable'&&!timetablePack)setView('home',false);
+  const list=$('records');list.replaceChildren();const counts={pending:0,sending:0,confirmed:0,blocked:0,conflict:0};for(const item of items)if(Object.hasOwn(counts,item.state))counts[item.state]++;$('queueCounts').textContent='بانتظار الإرسال: '+(counts.pending+counts.sending)+' | تحتاج مراجعة: '+(counts.conflict+counts.blocked)+' | أكد الخادم: '+counts.confirmed;let draftPack=null,timetablePack=null,archivePack=null;if(result.account.role==='manager'){try{draftPack=await vault.ownerDrafts()}catch{}try{archivePack=await vault.archiveIndex()}catch{}}if(result.account.role!=='parent'&&$('offlineTimetable'))try{timetablePack=await vault.timetable()}catch{}if(!unlocked||!vault.isOpen())return;renderHome(result.account,snap,counts,draftPack,timetablePack,archivePack);if(view==='timetable'&&!timetablePack)setView('home',false);
   if(!items.length){const item=document.createElement('li');item.textContent='لا توجد مسودات محلية.';list.append(item);return;}
   for(const item of items){const li=document.createElement('li');li.textContent=(actionNames[item.action]||'مسودة محلية')+' — '+(stateNames[item.state]||'غير مؤكد')+(item.label?' · '+item.label:'');if(item.state!=='confirmed'&&item.state!=='sending'){const b=document.createElement('button');b.type='button';b.textContent='إلغاء النسخة المحلية';b.onclick=async()=>{if(confirm('إلغاء المسودة المحلية؟ لا يلغي ذلك أي إجراء وصل للخادم.')){try{await vault.discard(item.id);await list()}catch(e){status(e.message)}}};li.append(b)}list.append(li);}
  }
@@ -209,7 +230,7 @@ if(!document.getElementById('offlineNav')){
    else if(mode==='device')await vault.unlockDevice({reauthorize:explicit});
    else if(mode==='legacy'&&navigator.onLine){await vault.prepareDevice(passphrase);mode='device';}
    else await vault.unlock(passphrase);
-   unlocked=true;manualLock=false;await list();if(!unlocked)return;if(!vault.isOpen())throw Error('أُقفلت النسخة لحماية الحساب. افتح الحساب نفسه أثناء الاتصال.');await window.HaniOfflineWorkspace?.mount($('offlineWorkspace'));if(!unlocked)return;if(!vault.isOpen())throw Error('أُقفلت النسخة لحماية الحساب. افتح الحساب نفسه أثناء الاتصال.');$('queue').hidden=false;$('unlockForm').hidden=true;$('lockedInfo').hidden=true;$('offlineNav').hidden=false;const initial=initialView();if(initial==='timetable')await openTimetable(false);else setView(initial,false);status('');
+   unlocked=true;manualLock=false;await list();if(!unlocked)return;if(!vault.isOpen())throw Error('أُقفلت النسخة لحماية الحساب. افتح الحساب نفسه أثناء الاتصال.');await window.HaniOfflineWorkspace?.mount($('offlineWorkspace'));if(!unlocked)return;if(!vault.isOpen())throw Error('أُقفلت النسخة لحماية الحساب. افتح الحساب نفسه أثناء الاتصال.');$('queue').hidden=false;$('unlockForm').hidden=true;$('lockedInfo').hidden=true;$('offlineNav').hidden=false;const initial=initialView();if(initial==='timetable')await openTimetable(false);else if(initial==='archive')await openArchive(false);else setView(initial,false);status('');
   }catch(e){try{vault.lock()}catch{}closed();status(e.message||'تعذر فتح النسخة؛ سجّل الدخول بالحساب نفسه وجهّز الجهاز أثناء الاتصال.');}
   finally{if(navigator.onLine&&!document.hidden)await window.HaniOfflinePrepare?.refreshPublic?.();busy=false;connection();}
   if(unlocked&&navigator.onLine)await flush();

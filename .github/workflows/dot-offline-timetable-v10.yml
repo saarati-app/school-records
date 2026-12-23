@@ -1,7 +1,7 @@
 name: Dot offline timetable v10
 on:
   push:
-    branches: [dot-v5-offline-timetable-v10-20261223, task/v5-combined-feedback-20261223, task/v5-offline-full-document-review-20261223]
+    branches: [dot-v5-offline-timetable-v10-20261223, task/v5-combined-feedback-20261223, task/v5-offline-full-document-review-20261223, task/v5-offline-approved-archive-20261223]
 permissions:
   contents: read
 jobs:

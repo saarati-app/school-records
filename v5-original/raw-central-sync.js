@@ -25,20 +25,26 @@
   }
  }
  const old=document.getElementById('offlineText19');if(old)old.parentElement?.insertAdjacentElement('afterend',node);else document.body.prepend(node);
- function status(text,issue=false){label.textContent=text;backup.hidden=!issue;retry.disabled=running;node.dataset.state=issue?'attention':'ready';if(!issue)showReview([],null,null)}
- const request=async(path,body)=>{const r=await fetch('/api/signing/'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});if(!r.ok){const e=Error('تعذر اتصال المزامنة');e.status=r.status;throw e}return r.json()};
- async function identity(){const [a,g]=await Promise.all([request('me'),request('project-owner/access')]);if(a.role!=='manager'||!a.id||!a.school||g.allowed!==true||g.nativeV5!==true)throw Error('لا توجد جلسة مدير مخولة بمزامنة السجلات');return {id:a.id,school:a.school}}
+ const hasLocal=()=>storage.state.verified&&storage.state.revision>0&&!storage.failed;
+ const localHint=()=>hasLocal()?'آخر نسخة مؤكدة محفوظة على الجهاز':'لم يتأكد الحفظ المحلي';
+ function status(text,issue=false,mode='normal'){label.textContent=text;backup.hidden=!issue||!hasLocal();retry.disabled=running;node.dataset.state=mode==='offline'?'offline':issue?'attention':mode==='pending'?'pending':'ready';
+  node.style.color=mode==='offline'||issue?'#972c2c':mode==='pending'?'#675727':'#17654d';node.style.background=mode==='offline'||issue?'#fff0f0':mode==='pending'?'#fff8e6':'#edf7f3';if(mode==='confirmed')showReview([],null,null)}
+ const offlineStatus=()=>status('غير متصل بالخادم — '+localHint(),false,'offline');
+ const request=async(path,body)=>{let r;try{r=await fetch('/api/signing/'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)})}catch{throw Object.assign(Error('تعذر اتصال المزامنة'),{network:true})}
+  if(!r.ok){const e=Error('تعذر اتصال المزامنة');e.status=r.status;throw e}try{return await r.json()}catch{throw Object.assign(Error('تعذر قراءة استجابة المزامنة'),{network:true})}};
+
+ async function identity(){const [a,g]=await Promise.all([request('me'),request('project-owner/access')]);if(a.role!=='manager'||!a.id||!a.school||g.allowed!==true||g.nativeV5!==true)throw Object.assign(Error('لا توجد جلسة مدير مخولة بمزامنة السجلات'),{authorization:true});return {id:a.id,school:a.school}}
  const sameOwner=(a,b)=>a?.id===b?.id&&a?.school===b?.school;
  const safeApply=()=>typeof db!=='undefined'&&typeof draw==='function'&&typeof draft!=='undefined'&&!draft&&typeof renderedDraft!=='undefined'&&!renderedDraft&&!storage.busy&&!document.querySelector('dialog[open],#editor :focus,input:focus,textarea:focus,select:focus');
- async function local(){await storage.idle();if(storage.state.revision)await storage.verify();return {payload:storage.readInitial(),revision:storage.state.revision}}
+ async function local(){await storage.idle();const revision=storage.state.revision;try{if(revision)await storage.verify();return {payload:storage.readInitial(),revision:storage.state.revision}}catch(e){if(storage.busy||storage.state.revision!==revision)throw Object.assign(Error('جارٍ حفظ البيانات'),{retryLocal:true});throw Object.assign(Error(e.message||'تعذر التحقق من التخزين المحلي'),{storageFault:true})}}
  async function tick(manual=false){
-  if(running){pending=true;return}if(!navigator.onLine){status('غير متصل — محفوظ على هذا الجهاز فقط',true);return}
+  if(running){pending=true;return}if(!navigator.onLine){offlineStatus();return}
   if(document.hidden&&!manual)return;running=true;retry.disabled=true;try{
-   const a=await identity();if(owner&&!sameOwner(owner,a))throw Error('تغير الحساب؛ لم تُرسل بيانات هذا الجهاز');owner=a;
+   const a=await identity();if(owner&&!sameOwner(owner,a))throw Object.assign(Error('تغير الحساب؛ لم تُرسل بيانات هذا الجهاز'),{integrity:true});owner=a;
    const before=await local();if(!before.payload)return;
-   const meta=await storage.centralSyncRead();if(meta&&!sameOwner(meta.owner,a))throw Error('بيانات هذا الجهاز مرتبطة بحساب آخر؛ لم تُرسل');
-   let remote=await request('legacy-stage');if(!Number.isSafeInteger(remote.revision)||remote.revision<0)throw Error('تعذر التحقق من النسخة المركزية');
-   if(meta&&remote.revision< meta.revision)throw Error('النسخة المركزية أقدم من آخر مزامنة؛ راجع النسخ قبل الاستمرار');
+   const meta=await storage.centralSyncRead();if(meta&&!sameOwner(meta.owner,a))throw Object.assign(Error('بيانات هذا الجهاز مرتبطة بحساب آخر؛ لم تُرسل'),{integrity:true});
+   let remote=await request('legacy-stage');if(!Number.isSafeInteger(remote.revision)||remote.revision<0)throw Object.assign(Error('تعذر التحقق من النسخة المركزية'),{integrity:true});
+   if(meta&&remote.revision< meta.revision)throw Object.assign(Error('النسخة المركزية أقدم من آخر مزامنة؛ راجع النسخ قبل الاستمرار'),{integrity:true});
    if(!remote.payload){const issues=model.identityIssues(before.payload,before.payload);if(issues.length){showReview(issues,before.payload,{staff:[]});status('توجد هويات معلمين بحاجة إلى مراجعة قبل مزامنة النسخة الأولى. بيانات الجهاز محفوظة.',true);return}}
    const combined=remote.payload?model.merge(meta?.base??null,before.payload,remote.payload,meta?.rosterBase??null):{payload:before.payload,conflicts:[]};
    if(combined.conflicts.length){
@@ -65,23 +71,39 @@
    }
    if(!sameOwner(a,await identity())||storage.state.revision!==before.revision){pending=true;return}
    if(!remote.payload||!model.equivalent(combined.payload,remote.payload)){
-    status('جارٍ حفظ التعديلات في مرفقي…');
+    status('جارٍ المزامنة…',false,'pending');
     try{await request('legacy-stage',{revision:remote.revision,payload:combined.payload,expectedAccount:a.id})}catch(e){if(e.status===409){pending=true;return}throw e}
     remote=await request('legacy-stage');if(!remote.payload)throw Error('لم يصل تأكيد حفظ الخادم');if(!model.equivalent(combined.payload,remote.payload)){pending=true;return}
    }
    if(!sameOwner(a,await identity())||storage.state.revision!==before.revision){pending=true;return}
    // Fresh/merged data should reflect the exact confirmed central revision, not independently change during rendering.
    const target=remote.payload;
-   if(!model.equivalent(before.payload,target)&&!safeApply()){status('تم حفظ النسخة على الخادم؛ أكمل تحريرك لتحديث الجهاز',true);return}
+   if(!model.equivalent(before.payload,target)&&!safeApply()){status('تم حفظ النسخة على الخادم؛ يكتمل التحديث بعد التحرير',false,'pending');return}
    const needsRefresh=!model.equivalent(before.payload,target);
    if(!await storage.centralSyncApply(target,before.revision,{owner:a,revision:remote.revision,base:target})){pending=true;return}
    if(needsRefresh){db=storage.readInitial();draw();}
-   status('متزامن مع مرفقي — تم التأكيد من الخادم، الإصدار '+remote.revision);
-  }catch(e){status(e.status===401||e.status===403?'انتهت جلسة المزامنة المركزية؛ بيانات الجهاز محفوظة':e.status===413?'حجم النسخة أكبر من حد الحفظ المركزي؛ البيانات المحلية محفوظة بالكامل':'تعذر تأكيد المزامنة مع مرفقي؛ بيانات الجهاز محفوظة',true)}
+   if(navigator.onLine){status('تم الحفظ — متزامن مع مرفقي',false,'confirmed');label.title='الإصدار المركزي '+remote.revision}else offlineStatus();
+  }catch(e){
+   if(e.retryLocal){pending=true;return}
+   if(storage.failed||e.storageFault){if(!storage.failed)storage.fail(e);status('توقف الحفظ لحماية السجلات؛ تحقق من النسخة المحلية',true);return}
+   if(e.network||[408,429].includes(e.status)||e.status>=500||!navigator.onLine){offlineStatus();return}
+   if(e.authorization){status('الحساب الحالي غير مخول بالمزامنة؛ '+localHint(),true);return}
+   if(e.status===401||e.status===403){
+    // A route-level error alone does not prove the sign-in expired. Confirm
+    // the actual identity endpoint; maintenance/network is still temporary.
+    try{const actor=await request('me');if(actor.role==='manager'&&actor.id){status('تعذر إذن المزامنة للحساب الحالي؛ '+localHint(),true);return}status('الحساب الحالي غير مخول بالمزامنة؛ '+localHint(),true);return}
+    catch(auth){if(auth.status===401){status('انتهت جلسة المزامنة المركزية؛ '+localHint(),true);return}
+     if(auth.status===403){status('الحساب الحالي غير مخول بالمزامنة؛ '+localHint(),true);return}
+     if(auth.network||[408,429].includes(auth.status)||auth.status>=500){offlineStatus();return}
+     status('تعذر التحقق من صلاحية المزامنة؛ '+localHint(),true);return}
+   }
+   if(e.status===413){status('حجم النسخة أكبر من حد الحفظ المركزي؛ '+localHint(),true);return}
+   status((e.integrity?e.message:'تعذر تأكيد المزامنة مع مرفقي')+'؛ '+localHint(),true)
+  }
   finally{running=false;retry.disabled=false;if(pending){pending=false;queue()}}
  }
  function queue(){clearTimeout(timer);timer=setTimeout(()=>void tick(),350)}
- const previous=storage.write;storage.write=async function(d){const ok=await previous.call(storage,d);if(ok){status('محفوظ على هذا الجهاز؛ بانتظار تأكيد الخادم');queue();}return ok};
- addEventListener('online',queue);addEventListener('focus',queue);addEventListener('pageshow',queue);document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue()});setInterval(()=>{if(!document.hidden)queue()},5000);
+ const previous=storage.write;storage.write=async function(d){const ok=await previous.call(storage,d);if(ok){if(navigator.onLine)status('تم الحفظ على الجهاز — جارٍ المزامنة',false,'pending');else offlineStatus();queue();}return ok};
+ addEventListener('offline',offlineStatus);addEventListener('online',queue);addEventListener('focus',queue);addEventListener('pageshow',queue);document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue()});setInterval(()=>{if(!document.hidden)queue()},5000);
  window.HaniRawCentralSync=Object.freeze({start:()=>tick(true),sync:()=>tick(true)});
 })();

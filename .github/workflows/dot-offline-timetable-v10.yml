@@ -1,0 +1,31 @@
+name: Dot offline timetable v10
+on:
+  push:
+    branches: [dot-v5-offline-timetable-v10-20261223, task/v5-combined-feedback-20261223]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --ignore-scripts playwright@1.58.2
+      - run: node --test tests/hani-cold-offline-home.browser.cjs tests/hani-offline-shell.test.cjs tests/hani-offline-queue.browser.cjs
+  owner-drafts-pg:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: hani_test
+          POSTGRES_DB: hani_owner_drafts
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --ignore-scripts pg playwright@1.58.2
+      - run: node --test tests/hani-owner-offline-drafts.pg.browser.cjs
+        env:
+          HANI_OWNER_DRAFT_TEST_DB: postgres://hani_test:hani_test@postgres:5432/hani_owner_drafts

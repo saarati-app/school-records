@@ -21,8 +21,8 @@ test('exact raw index stays unchanged; boot adds optional standalone preview; al
  const assets=originalV5Assets(raw);
  assert.deepEqual(assets[prefix+'index.html'].body,read('index.html'));
  const boot=assets[prefix+'boot492.js'].body.toString();
- assert.match(boot,/preview\.src='template-preview\.js'/);assert.ok(boot.lastIndexOf('cover.remove();')>boot.indexOf("preview.src='template-preview.js'")); // catch path removes cover too
- assert.ok(boot.slice(0,boot.indexOf("preview.src='template-preview.js'")).includes('cover.remove();'));
+ assert.match(boot,/loadBootAsset\('template-preview\.js',false\)/);
+ assert.ok(boot.indexOf('cover.remove();')<boot.lastIndexOf('startPreviews();')); // never block verified storage on optional preview
  const script=assets[prefix+'template-preview.js'].body.toString();assert.ok(script.includes('[data-pilot494] button'));assert.ok(script.includes('template-previews/'));assert.ok(script.includes('ليست مستندًا معتمدًا'));assert.ok(!script.includes('/records/'));assert.ok(script.includes("img.loading='lazy'"));
  const images=Object.keys(assets).filter(k=>k.startsWith(prefix+'template-previews/'));assert.equal(images.length,29);assert.ok(images.includes(prefix+'template-previews/identity-12.jpg'));assert.equal(assets[prefix+'template-previews/manifest.json'],undefined);
  const auth={verify:async token=>{if(!token)throw Object.assign(Error('Unauthorized'),{status:401});return {id:token.startsWith('a')?'owner':'teacher'}}};

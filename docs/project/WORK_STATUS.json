@@ -9,8 +9,8 @@
   "deployment_run": 51387384764,
   "external_acceptance_run": 51387949382,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "V5.2 live; five-card Home and taller touch-safe signing surface in next isolated V5.3; preserve source restore point 01.",
-  "next": "Combine isolated UI and signature branch, run relevant acceptance and exact publish gates.",
+  "active_scope": "V5.2 live; V5.3 home and signature integrated, exact CI running. Do not move source checkpoint 01.",
+  "next": "After exact V5.3 gates stage-update and externally verify V5.3 number; then user-led acceptance.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -5194,12 +5194,24 @@
     "verified_at_utc": "2026-12-23T16:57:32Z"
   },
   "v5_home_signature_20261223": {
-    "status": "isolated work",
+    "status": "combined candidate in shared branch; exact CI running",
     "signature_branch": "task/v5-signature-height-20261223",
     "signature_candidate": "23f8225f39f8b4458cb57fc5aa078dbe16f419d1",
     "signature_test": 51386881999,
     "staff_actual_pad_test": 51386881913,
     "batch_fixture_run": 51387030495,
-    "scope": "Five main home sections, record maker Settings, favorites lower nav, sequential tile hidden only, compact resume/refresh icons, 3/2 responsive grid; shared signature 260–440px, actual absence pad, no drag background."
+    "scope": "Five main home sections, record maker Settings, favorites lower nav, sequential tile hidden only, compact resume/refresh icons, 3/2 responsive grid; shared signature 260–440px, actual absence pad, no drag background.",
+    "home_candidate": "db6a66faecb9edfe949a5f831756bf836eddad43",
+    "home_branch": "task/v5-five-home-cards-20261223",
+    "home_original_pass": 51388375174,
+    "home_cold_followup": 51388773784,
+    "batch_fixture_pass": 51387030495,
+    "combined": "8611ed4cf9afa94334be047203410e0f80588869",
+    "combined_branch": "dot-v5-home-and-signature-20261223",
+    "full_gate": 51388975553,
+    "rootless_gate": 51388975604,
+    "home_gate": 51388975666,
+    "responsive_signing_gate": 51388975686,
+    "actual_absence_pad_gate": 51388975514
   }
 }

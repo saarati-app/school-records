@@ -5142,13 +5142,21 @@
     "scope": "Authorized signed teacher absence with exact-once reconnect replay; unsigned draft pending review; encrypted approved archive cap 60/48MiB, latest 24 progressively."
   },
   "v5_sequential_visible_release_20261223": {
-    "status": "isolated implementation",
+    "status": "integrated in shared branch; checks running",
     "branch": "dot-v5-sequential-release-20261223",
-    "candidate_sha": "192800717f67b413b42ecf10ab4125023ff8685d",
+    "candidate_sha": "8f16da4ef6218dd54163a2bd374ab1b2be15a5da",
     "teacher_chosen_credentials_run": 51379086411,
     "teacher_recovery_run": 51379086360,
     "teacher_daily_integrated_fixtureRun": 51379086335,
     "requested": "V5.1 onward, sequential on successful publish only; exact technical SHA retained",
-    "current_live": "939c9cd8c1c14a3e89ac716eba633f093bb05874"
+    "current_live": "939c9cd8c1c14a3e89ac716eba633f093bb05874",
+    "daily_test_fixture_sha": "63267075b48e80bbfad66360843f69476e5c64b6",
+    "test_runs": [
+      51383914664,
+      51383914683,
+      51383914552
+    ],
+    "visible_label_expected": "V5.1",
+    "numbering": "Previous successfully running container env +1; rollback restores previous container sequence. Technical full SHA retained as data attribute."
   }
 }

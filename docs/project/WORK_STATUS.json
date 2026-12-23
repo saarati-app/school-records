@@ -5031,12 +5031,14 @@
     "folder": {
       "branch": "task/v5-folder-page-fast-preview-20261223",
       "sha": "1c7aea25d385d11328bfe8fd7563e8cead90aeb8",
-      "test": 51365940919
+      "test": 51365940919,
+      "result": "6/6 passed; actual 3 contexts, normal folder page, moved record opens and closes in same folder, immediate PDF view despite held central metadata response, archived exact bytes rendered and downloaded."
     },
     "navigation": {
       "branch": "task/v5-preview-bottom-nav-home-20261223",
-      "sha": "1f0a9d5e6c74158dae887c44dad81f23dd1e1c77",
-      "test": 51365967545
+      "sha": "c19eeadf0ff52ea8f1167ebb9902977ebc4a0575",
+      "test": 51367182992,
+      "status": "focused prior home/time assertions passed; final category fixture fixed, pending"
     },
     "teacher": "independent task in progress; retain exact historical name and documents, retire portal and mark unassigned duties/timetable, prevent stale resurrection",
     "offline": "independent task in progress, refresh snapshot and route actual usable, preserve secure prepared archive and drafts",

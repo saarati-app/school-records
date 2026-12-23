@@ -4886,5 +4886,29 @@
       "Physical owner acceptance Windows/iPad/iPhone, move/rename card UI appearance and any reported issues; actual seal only if supplied, no fake stamp",
       "Some final official approval/numbering/issuance and full archive still require Internet; offline prepared bounded documents only"
     ]
+  },
+  "v5_universal_app_preview_visual_20261223": {
+    "status": "candidate_in_test_not_deployed",
+    "base": "6012d46e5800152d8070e61e72687f77b757803d",
+    "branch": "task/v5-universal-app-preview-20261223",
+    "candidate": "8552f4ff21c65d0f99456745c19bd688023ad2a4",
+    "live_unchanged": "6012d46e5800152d8070e61e72687f77b757803d",
+    "scope": [
+      "Shared exact PDF bytes for blank/current/approved records and future custom template metadata",
+      "First-page thumbnails from actual authorized PDF, lazy and nonpersistent",
+      "Unified visual menu system and settings cards; in-app PDF/attachment view",
+      "Public app manifest single origin root identity, both icons, no change to auth"
+    ],
+    "partial_verified": {
+      "browser_run": 51347079294,
+      "base": "20a0f01f3902970f10545672de7cf82f91ae85",
+      "result": "six tests passed, including actual Chromium/WebKit future custom PDF and version archive, static install identity"
+    },
+    "remaining": [
+      "Latest candidate needs exact CI gates and staging/external proof",
+      "Word without current PDF explicitly not PDF",
+      "Physical native install and device acceptance still pending"
+    ],
+    "user_release_changelog_required": true
   }
 }

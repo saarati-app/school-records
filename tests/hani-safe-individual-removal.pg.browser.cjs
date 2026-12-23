@@ -31,7 +31,7 @@ test('manager removes exact unbound duplicate, protects binding, edits central s
  await a.locator('[data-raw-delete-staff2026="duplicate"]').click();
  await b.waitForFunction(()=>typeof db!=='undefined'&&db.staff.length===1,undefined,{timeout:25000});
  assert.deepEqual((await stage.read(owner)).payload.staff.map(x=>x.id),['keep']);
- assert.equal((await stage.read(owner)).payload.rawRemovalAudit2026[0].removedId,'duplicate');
+ assert.ok((await stage.read(owner)).payload.rawRetiredStaff2026.some(x=>x.id==='duplicate'&&x.account===null));
  // The reported iPad circumstance: an independently created same-name row
  // never reached the server. Removing it uses its own immutable ID only.
  await b.evaluate(async()=>{db.staff.push({id:'ipad-local-duplicate',name:'معلم محفوظ',roles:['معلم']});await save();draw();});
@@ -42,7 +42,7 @@ test('manager removes exact unbound duplicate, protects binding, edits central s
  const beforeBound=await auth.issue('bound-teacher');confirmationCount=0;confirmationText='';await a.locator('[data-raw-delete-staff2026="keep"]').click();
  await b.waitForFunction(()=>typeof db!=='undefined'&&db.staff.length===0&&db.rawRetiredStaff2026?.some(x=>x.id==='keep'),undefined,{timeout:25000});
  assert.match(confirmationText,/bound-teacher/);assert.equal(confirmationCount,1);assert.equal(alertText,'');
- assert.equal((await stage.read(owner)).payload.rawRetiredStaff2026[0].account,'bound-teacher');await assert.rejects(()=>auth.verify(beforeBound),{status:401});
+ assert.equal((await stage.read(owner)).payload.rawRetiredStaff2026.find(x=>x.id==='keep').account,'bound-teacher');await assert.rejects(()=>auth.verify(beforeBound),{status:401});
  await a.goto(origin+'/hani-attendance-ui.html?portal=1&daily=1&date=2026-12-20');
  await a.locator('#attendance').waitFor({state:'visible'});await a.locator('#central-student-roster summary').click();
  await a.locator('#new-student-name').fill('طالب تجريبي');await a.locator('#register-student').click();await a.locator('#status').filter({hasText:'تم حفظ الطالب'}).waitFor();

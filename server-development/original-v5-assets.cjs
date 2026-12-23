@@ -5,12 +5,21 @@
 const fs=require('node:fs'),path=require('node:path');
 const prefix='/api/signing/v5-original/';
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.pdf':'application/pdf','.webmanifest':'application/manifest+json'};
-function originalV5Assets(root=path.join(__dirname,'..','v5-original')){
+function originalV5Assets(root=path.join(__dirname,'..','v5-original'),{retirementHistory=false}={}){
   const out=Object.create(null);
   const include=(rel)=>{
     const file=path.join(root,rel),type=types[path.extname(rel)];
     if(!type||fs.realpathSync(file)!==path.join(fs.realpathSync(root),rel))throw Error('Unexpected original V5 asset');
-    out[prefix+rel]={type,body:fs.readFileSync(file)};
+    let body=fs.readFileSync(file);
+    if(rel==='index.html'&&retirementHistory){
+      let html=body.toString('utf8');
+      const replace=(before,after)=>{if(html.split(before).length!==2)throw Error('Original V5 retirement history integration anchor changed');html=html.replace(before,()=>after)};
+      replace("const name=id=>db.staff.find(p=>p.id===id)?.name||(id==='principal'?db.director:id||'غير مسند');","const retiredProfile2026=id=>(db.rawRetiredStaff2026||[]).find(x=>String(x.id)===String(id))?.profile;const historyStaff2026=()=>[...db.staff,...(db.rawRetiredStaff2026||[]).map(x=>x.profile).filter(p=>p&&!db.staff.some(a=>String(a.id)===String(p.id)))];const name=id=>db.staff.find(p=>p.id===id)?.name||retiredProfile2026(id)?.name||(id==='principal'?db.director:id||'غير مسند');");
+      replace("...db.staff.flatMap(p=>[...(db.events.some(e=>e.absent===p.id)?[teacherDoc(p.id,'inquiries')]:[])","...historyStaff2026().flatMap(p=>[...(db.events.some(e=>e.absent===p.id)?[teacherDoc(p.id,'inquiries')]:[])");
+      replace("p=db.staff.find(p=>p.id===id)||{name:name(id)},title=","p=db.staff.find(p=>p.id===id)||retiredProfile2026(id)||{name:name(id)},title=");
+      body=Buffer.from(html);
+    }
+    out[prefix+rel]={type,body};
   };
   for(const item of fs.readdirSync(root,{withFileTypes:true})){
     if(!item.isFile()||!types[path.extname(item.name)]||/^(?:workspace\d+\.html|sw\.js|portal-config\.js)$/.test(item.name))continue;

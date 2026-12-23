@@ -1,5 +1,5 @@
 'use strict';
-const {test}=require('node:test'),assert=require('node:assert/strict'),{merge,partialRosterMerge,identityIssues,equivalent}=require('../v5-original/raw-central-sync-model.js');
+const {test}=require('node:test'),assert=require('node:assert/strict'),{merge,partialRosterMerge,identityIssues,equivalent,retireProjection,retiredRecordRefs}=require('../v5-original/raw-central-sync-model.js');
 const seed={schema:1,school:'مدرستي',director:'مدير المدرسة',staff:[],events:[],serial:1};
 test('fresh raw V5 hydrates server-only timetable and awarded teacher data without replacing central payload',()=>{
  const server={...seed,school:'مدرسة اختبار',staff:[{id:'a',name:'معلم اصطناعي',subjects:['رياضيات']}],v5TimetableReference:{version:1}};
@@ -89,3 +89,14 @@ test('server retirement removes only untouched acknowledged copies and preserves
 });
 
 test('copying a central same-name identity into local view never revives acknowledged deletion',()=>{const canonical={id:'remote-id',name:'Same name'},duplicate={id:'local-id',name:'Same name'},remote={...seed,staff:[canonical]},base={...seed,staff:[canonical]},local={...seed,staff:[duplicate]};const p=partialRosterMerge(base,local,remote);assert.deepEqual(p.local.staff,[duplicate]);assert.deepEqual(p.remote.staff,[canonical]);});
+
+test('retire assigned teacher by exact stable identity, preserving history and same-name roster',()=>{
+ const keep={id:'keep',name:'اسم متشابه',roles:['معلم']},departed={id:'departed',name:'اسم متشابه',roles:['وكيل المدرسة','معلم']},event={id:'history-absence',absent:'departed'};
+ const approved={reference:{assignments:[{account:'departed-account',grade:2,key:'SCI'}]},effective:'2026-12-20'};
+ const base={...seed,staff:[keep,departed],events:[event],plans:{keep:[[{subject:'لغتي',grades:[1]}]],departed:[[{subject:'علوم',grades:[2]}]]},schedule20:{scope:{assign:{departed:{علوم:[2]}},history:[{assign:{departed:{علوم:[2]}}}]}},v5TimetableReference:{assignments:[{account:'departed-account',grade:2,key:'SCI'},{account:'keep-account',grade:1,key:'LANG'}],subjects:{SCI:{name:'علوم'}},grades:[{grade:2,lessons:[['SCI']]}],periods:[{period:1}],days:['الأحد']},v5ApprovedTimetableReference:approved};
+ const p=retireProjection(base,'departed','departed-account');assert.deepEqual(p.payload.staff,[keep]);assert.deepEqual(p.payload.events,[event]);assert.deepEqual(p.payload.v5ApprovedTimetableReference,approved);assert.ok(p.payload.plans.keep);assert.equal(p.payload.plans.departed,undefined);assert.equal(p.payload.schedule20.scope.assign.departed,undefined);assert.ok(p.payload.schedule20.scope.history[0].assign.departed);assert.ok(p.vacancies.some(x=>x.kind==='duty'&&x.role==='وكيل المدرسة'));assert.ok(p.vacancies.some(x=>x.grade===2&&x.period===1&&x.subject==='علوم'));assert.deepEqual(p.payload.v5TimetableReference.assignments,[{account:'keep-account',grade:1,key:'LANG'}]);
+ const archive={id:'departed',account:'departed-account',profile:departed,deviceProfile:departed,vacancies:p.vacancies};const remote={...p.payload,rawRetiredStaff2026:[archive]};
+ assert.deepEqual([...retiredRecordRefs(remote,'departed','departed-account')],['events:history-absence']);
+ const merged=merge(base,{...base,school:'local school edit'},remote);assert.deepEqual(merged.conflicts,[]);assert.deepEqual(merged.payload.staff,[keep]);assert.deepEqual(merged.payload.events,[event]);assert.equal(merged.payload.plans.departed,undefined);assert.equal(merged.payload.school,'local school edit');
+ assert.equal(merge(base,{...base,events:[event,{id:'unsynced-new',absent:'departed'}]},remote).payload,null);
+});

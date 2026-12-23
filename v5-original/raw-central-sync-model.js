@@ -27,18 +27,74 @@ function staffRef(node,id,root=true){
  if(Array.isArray(node))return node.some(v=>staffRef(v,id,false));
  return Object.entries(node).some(([k,v])=>!(root&&['staff','rawRemovalAudit2026','rawRetiredStaff2026','lastSync','lastAttempt'].includes(k))&&((k===id&&!emptyRef(v))||staffRef(v,id,false)));
 }
+// Retirement is not record deletion. Only current assignment maps and the
+// draft timetable lose the exact retired identity. Archived records, approved
+// timetable editions, historical schedules, and every other teacher stay intact.
+function retireProjection(snapshot,id,account){
+ if(!plain(snapshot))return {payload:snapshot,vacancies:[],formerAssignments:[]};
+ id=String(id);const ids=new Set([id,...(account==null?[]:[String(account)])]),matches=v=>v!=null&&ids.has(String(v));
+ const payload={...snapshot},vacancies=[],formerAssignments=[];
+ const profile=(snapshot.staff||[]).find(p=>String(p.id)===id);
+ for(const role of profile?.roles||[])if(typeof role==='string'&&role.trim()&&role.trim()!=='معلم')vacancies.push({kind:'duty',role});
+ const days=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس'];
+ function stripMap(map,scope,kind){
+  if(!plain(map))return map;const out={...map};
+  for(const k of Object.keys(map))if(matches(k)){
+   formerAssignments.push({scope,kind,key:k,value:map[k]});delete out[k];
+   if(kind==='plan'&&Array.isArray(map[k]))for(const [di,row] of map[k].entries())if(Array.isArray(row))for(const [pi,slot] of row.entries())if(slot&&typeof slot==='object'&&slot.subject){
+    const grades=Array.isArray(slot.grades)?slot.grades:[slot.grade].filter(x=>x!=null);
+    for(const grade of grades.length?grades:[null])vacancies.push({kind:'lesson',scope,weekday:di,day:days[di]||String(di),period:pi+1,grade,subject:String(slot.subject)});
+   }
+   if(kind==='subject'&&plain(map[k]))for(const [subject,grades] of Object.entries(map[k]))if(Array.isArray(grades))for(const grade of grades)vacancies.push({kind:'assignment',scope,grade,subject});
+  }
+  return out;
+ }
+ function stripScope(input,scope){
+  const out={...input};
+  if(Object.hasOwn(out,'plans'))out.plans=stripMap(out.plans,scope,'plan');
+  if(plain(out.schedule20)){out.schedule20={...out.schedule20};for(const [key,entry] of Object.entries(out.schedule20))if(plain(entry)&&plain(entry.assign))out.schedule20[key]={...entry,assign:stripMap(entry.assign,scope+':'+key,'subject')};}
+  if(plain(out.v5TeacherSettings))out.v5TeacherSettings=stripMap(out.v5TeacherSettings,scope,'profilesettings');
+  if(plain(out.deliveryPaused43))out.deliveryPaused43=stripMap(out.deliveryPaused43,scope,'deliveryflag');
+  return out;
+ }
+ Object.assign(payload,stripScope(snapshot,'current'));
+ if(plain(snapshot.semStore12)){payload.semStore12={...snapshot.semStore12};for(const [key,entry] of Object.entries(snapshot.semStore12))if(plain(entry))payload.semStore12[key]=stripScope(entry,'semester:'+key);}
+ const ref=snapshot.v5TimetableReference;
+ if(plain(ref)&&Array.isArray(ref.assignments)){
+  const removed=ref.assignments.filter(a=>matches(a?.account));
+  if(removed.length){formerAssignments.push({scope:'draft-timetable',kind:'assignments',value:removed});
+   payload.v5TimetableReference={...ref,assignments:ref.assignments.filter(a=>!matches(a?.account))};
+   for(const assignment of removed){const group=ref.grades?.find(g=>g.grade===assignment.grade),subject=ref.subjects?.[assignment.key]?.name||assignment.key;let found=false;
+    if(Array.isArray(group?.lessons))for(const [di,row] of group.lessons.entries())if(Array.isArray(row))for(const [slot,key] of row.entries())if(key===assignment.key){found=true;const p=ref.periods?.[slot];vacancies.push({kind:'lesson',scope:'draft-timetable',weekday:di,day:ref.days?.[di]||days[di]||String(di),period:p?.period??slot+1,grade:assignment.grade,subject,subjectKey:assignment.key});}
+    if(!found)vacancies.push({kind:'assignment',scope:'draft-timetable',grade:assignment.grade,subject,subjectKey:assignment.key});
+   }
+  }
+ }
+ if(Array.isArray(payload.staff))payload.staff=payload.staff.filter(p=>String(p.id)!==id);
+ const unique=new Map(vacancies.map(x=>[canonical(x),x]));return {payload,vacancies:[...unique.values()],formerAssignments};
+}
+// References in records from before retirement remain readable. Reject only
+// new record references to a retired identity, including stale-device creates.
+const historicalKinds=['events','late','letters','meetings','duties','entries13','surveys12','tests12','improve12'];
+function retiredRecordRefs(snapshot,id,account){
+ const target=new Set([String(id),...(account==null?[]:[String(account)])]),refs=new Set();
+ const scopes=[snapshot,...Object.values(snapshot?.semStore12||{}),...(Array.isArray(snapshot?.archives)?snapshot.archives:[])];
+ for(const scope of scopes)for(const kind of historicalKinds){if(!Array.isArray(scope?.[kind]))continue;for(const [i,row] of scope[kind].entries())if([...target].some(t=>staffRef(row,t,false)))refs.add(kind+':'+String(row?.id??canonical(row))); }
+ return refs;
+}
 function projectRetired(base,local,remote,rosterBase){
  const retired=Array.isArray(remote?.rawRetiredStaff2026)?remote.rawRetiredStaff2026:[];
  if(!retired.length||!Array.isArray(local?.staff))return {local,issues:[]};
  const archive=new Map(retired.map(x=>[x.id,x])),prior=new Map((rosterBase??base?.staff??[]).map(x=>[String(x.id),x])),issues=[];
  const staff=local.staff.filter(row=>{
   const id=String(row.id),a=archive.get(id);if(!a)return true;
-  // Only an unchanged acknowledged copy or the exact archived copy is remote-removable.
-  // If another device edited it or created dependent records, preserve the local copy.
-  if(!staffRef(local,id)&&!staffRef(local,a.account)&&(same(row,a.profile)||same(row,a.deviceProfile)||same(row,prior.get(id))))return false;
+  // A server-confirmed retirement removes an acknowledged identity even
+  // with historical records. Keep a conflicting edited profile for review.
+  // Local history remains untouched; no silent deletion of offline records.
+  if(same(row,a.profile)||same(row,a.deviceProfile)||same(row,prior.get(id)))return false;
   issues.push({type:'retired',ids:[id]});return true;
  });
- return {local:{...local,staff,rawRetiredStaff2026:retired},issues};
+ let projected={...local,staff,rawRetiredStaff2026:retired};for(const a of retired){if(!staff.some(row=>String(row.id)===a.id))projected=retireProjection(projected,a.id,a.account).payload;const central=retiredRecordRefs(remote,a.id,a.account);if([...retiredRecordRefs(local,a.id,a.account)].some(x=>!central.has(x))&&!issues.some(x=>x.ids.includes(a.id)))issues.push({type:'retired',ids:[a.id]});}return {local:projected,issues};
 }
 
 const initialDefaults={school:'مدرستي',director:'مدير المدرسة',year:'١٤٤٨',serial:1};
@@ -83,7 +139,7 @@ function merge(base,local,remote,rosterBase=null){
  const payload=node(first?absent:base,local,remote,'');
  if(!conflicts.length&&Array.isArray(payload?.staff)&&identityIssues(payload,payload).length)conflict('staff.identity');
  if(conflicts.length)return {conflicts,payload:null};
- const merged={...payload};for(const k of serverOnly)if(has(remote,k))merged[k]=remote[k];return {conflicts:[],payload:merged};
+ let merged={...payload};for(const k of serverOnly)if(has(remote,k))merged[k]=remote[k];for(const a of remote?.rawRetiredStaff2026||[])merged=retireProjection(merged,a.id,a.account).payload;return {conflicts:[],payload:merged};
 }
 // During a root conflict, reconcile independent staff by stable ID. Never synthesize an
 // identity from a name, merge ambiguous rows, delete an acknowledged row, or touch other roots.
@@ -121,5 +177,5 @@ function partialRosterMerge(base,local,remote,priorRosterBase=null){
   rosterBase:[...nextBase.values()],changed:lc||rc,issues};
 }
 function equivalent(a,b){const tidy=x=>Object.fromEntries(Object.entries(x||{}).filter(([k])=>!ignored.has(k)));return same(tidy(a),tidy(b))}
-return {merge,partialRosterMerge,identityIssues,equivalent,canonical};
+return {merge,partialRosterMerge,identityIssues,equivalent,canonical,retireProjection,retiredRecordRefs};
 });

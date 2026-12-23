@@ -24,7 +24,7 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
   const snapshot=(await c.query('SELECT payload,updated_by FROM hani_legacy_stage WHERE school=$1 FOR SHARE',[a.school])).rows[0],stage=snapshot?.payload;
   if(!stage)return {};
   const bound=(await c.query('SELECT source_staff_id FROM hani_staff_account_bindings WHERE school=$1 AND account=$2 FOR SHARE',[a.school,teacher])).rows;
-  const candidates=bound.length===1?(stage.staff||[]).filter(x=>String(x.id??'')===bound[0].source_staff_id):[];
+  const candidates=bound.length===1?[...(stage.staff||[]),...(stage.rawRetiredStaff2026||[]).map(x=>x.profile).filter(Boolean)].filter(x=>String(x.id??'')===bound[0].source_staff_id):[];
   const managers=(await c.query("SELECT id FROM hani_sign_accounts WHERE school=$1 AND active=true AND role='manager' ORDER BY id FOR SHARE",[a.school])).rows;
   const valid=v=>typeof v==='string'&&v.trim().length>0&&v.trim().length<=150&&!/[\p{Cc}\p{Cf}]/u.test(v.trim())?v.trim():null;
   const teacherName=candidates.length===1?valid(candidates[0].name):null;
@@ -145,7 +145,7 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
     if(stage){
      const bound=(await c.query('SELECT source_staff_id,account FROM hani_staff_account_bindings WHERE school=$1 AND account=ANY($2::text[]) FOR SHARE',[a.school,teacherIds])).rows;
      const valid=v=>typeof v==='string'&&v.trim().length>0&&v.trim().length<=150&&!/[\p{Cc}\p{Cf}]/u.test(v.trim())?v.trim():null;
-     for(const b of bound){const matches=(stage.payload?.staff||[]).filter(x=>String(x.id??'')===b.source_staff_id),n=matches.length===1?valid(matches[0].name):null;if(n)names[b.account]=n;}
+     for(const b of bound){const matches=[...(stage.payload?.staff||[]),...(stage.payload?.rawRetiredStaff2026||[]).map(x=>x.profile).filter(Boolean)].filter(x=>String(x.id??'')===b.source_staff_id),n=matches.length===1?valid(matches[0].name):null;if(n)names[b.account]=n;}
      const managers=(await c.query("SELECT id FROM hani_sign_accounts WHERE school=$1 AND active=true AND role='manager' ORDER BY id FOR SHARE",[a.school])).rows;
      const director=valid(stage.payload?.director);if(director&&director!=='مدير المدرسة'&&stage.updated_by===a.id&&managers.length===1&&managers[0].id===a.id)names[a.id]=director;
     }
@@ -169,7 +169,7 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
     const ids=[teacher];
     if(stage){
      const bound=(await c.query('SELECT source_staff_id,account FROM hani_staff_account_bindings WHERE school=$1 AND account=ANY($2::text[]) FOR SHARE',[a.school,ids])).rows;
-     for(const row of bound){const matches=(stage.staff||[]).filter(x=>String(x.id??'')===row.source_staff_id),name=matches.length===1&&typeof matches[0].name==='string'?matches[0].name.trim():'';if(name&&name.length<=150&&!/[\p{Cc}\p{Cf}]/u.test(name))names[row.account]=name;}
+     for(const row of bound){const matches=[...(stage.staff||[]),...(stage.rawRetiredStaff2026||[]).map(x=>x.profile).filter(Boolean)].filter(x=>String(x.id??'')===row.source_staff_id),name=matches.length===1&&typeof matches[0].name==='string'?matches[0].name.trim():'';if(name&&name.length<=150&&!/[\p{Cc}\p{Cf}]/u.test(name))names[row.account]=name;}
     }
    }
    return {teacher,from,to,...result,names};

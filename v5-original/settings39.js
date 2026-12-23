@@ -42,7 +42,23 @@ draw=function(){oldDraw();decorate();app.querySelectorAll("[data-bridge27=toggle
   if(route==='staff'){
    if(app.querySelector('#retiredStaff2026'))return;
    const list=Array.isArray(db.rawRetiredStaff2026)?db.rawRetiredStaff2026:[];
-   if(list.length){const details=add(app,'details');details.id='retiredStaff2026';details.className='panel';add(details,'summary','المعلمون المؤرشفون ('+list.length+')');add(details,'p','للتوثيق فقط. الحسابات مرتبطة بالهوية الأصلية وموقوفة، والسجلات السابقة محفوظة.');for(const item of list)add(details,'p',(item.profile?.name||item.id)+' — حساب موقوف: '+item.account+' — '+item.id);}
+   const activeIds=new Set(db.staff.map(p=>String(p.id)));
+   const activeSources=new Set(db.staff.map(p=>String(p.id)));
+   const unresolved=(v,item)=>{
+    if(v.kind==='duty')return !db.staff.some(p=>Array.isArray(p.roles)&&p.roles.includes(v.role));
+    const reference=db.v5TimetableReference,approved=db.v5ApprovedTimetableReference;
+    if(v.scope==='draft-timetable'&&v.subjectKey)return !(reference?.assignments||[]).some(a=>a.grade===v.grade&&a.key===v.subjectKey&&a.account!==item.account);
+    if(v.scope==='approved-timetable'){
+     const next=approved?.reference,keys=Object.entries(next?.subjects||{}).filter(([,x])=>x.name===v.subject).map(([k])=>k);
+     return !(approved?.effective&&item.day&&approved.effective>=item.day&&(next?.assignments||[]).some(a=>a.grade===Number(v.grade)&&keys.includes(a.key)&&a.account!==item.account));
+    }
+    if(v.kind==='lesson'&&v.scope==='current')return !Object.entries(db.plans||{}).some(([id,plan])=>{if(!activeIds.has(String(id)))return false;const x=plan?.[v.weekday]?.[v.period-1];return x?.subject===v.subject&&(v.grade==null||(x.grades||[x.grade]).map(String).includes(String(v.grade)));});
+    if(v.kind==='assignment')return !Object.values(db.schedule20||{}).some(entry=>Object.entries(entry?.assign||{}).some(([id,assign])=>activeSources.has(String(id))&&Array.isArray(assign?.[v.subject])&&assign[v.subject].map(String).includes(String(v.grade))));
+    return true;
+   };
+   const openVacancies=list.flatMap(item=>(item.vacancies||[]).filter(v=>unresolved(v,item)).map(v=>({...v,teacherName:item.profile?.name||item.id})));
+   if(openVacancies.length){const notice=add(app,'section');notice.id='teacherRetirementVacancies';notice.className='panel';notice.style.cssText='border:2px solid #e9a6a6;background:#fff5f5;color:#9b2424';add(notice,'h3','شواغر تحتاج إعادة الإسناد ('+openVacancies.length+')');const entries=add(notice,'ul');for(const v of openVacancies){const label=v.kind==='duty'?'مهمة: '+v.role:[v.day||'',v.period?'الحصة '+v.period:'',v.grade?'الصف '+v.grade:'',v.section?'الشعبة '+v.section:'',v.subject||''].filter(Boolean).join('، ');add(entries,'li',label+' — بعد نقل '+v.teacherName);}app.prepend(notice);}
+   if(list.length){const details=add(app,'details');details.id='retiredStaff2026';details.className='panel';details.open=list.some(x=>x.vacancies?.length);add(details,'summary','المعلمون المؤرشفون والشواغر عند النقل ('+list.length+')');add(details,'p','السجلات السابقة محفوظة بالهوية الأصلية. الحسابات المؤرشفة لا تستطيع الدخول. الشواغر المسجلة عند النقل تظهر للتوثيق؛ راجع إعادة الإسناد من منسوبو المدرسة والجدول الدراسي.');for(const item of list){add(details,'h4',(item.profile?.name||item.id)+(item.account?' — حساب مغلق':' — بلا حساب بوابة'));if((db.events||[]).some(x=>String(x.absent)===String(item.id))||(db.late||[]).some(x=>String(x.teacher)===String(item.id))){const view=add(details,'button','عرض السجل التراكمي السابق');view.type='button';view.onclick=()=>showPreview(teacherDoc(item.profile?.id??item.id,'ledger'));}if(item.vacancies?.length){const box=add(details,'ul');box.dataset.retirementVacancies=item.id;for(const v of item.vacancies){const text=v.kind==='duty'?'مهمة: '+v.role:[v.day||'',v.period?'الحصة '+v.period:'',v.grade?'الصف '+v.grade:'',v.section?'الشعبة '+v.section:'',v.subject||'',v.scope==='approved-timetable'?'جدول معتمد سابقًا':''].filter(Boolean).join('، ');add(box,'li',text);}}}}
    return;
   }
   if(route!=='staffForm'||!draft?.id)return;
@@ -174,16 +190,16 @@ draw=function(){oldDraw();decorate();app.querySelectorAll("[data-bridge27=toggle
   try{
    const me=await request('me');if(me.role!=='manager'||!me.id||!me.school)throw Error('للمدير فقط');
    let before=await state(me,id);if(!unchanged()||!stillHere())throw Error('تغيرت بيانات المعلم؛ لم يُحذف أي شيء.');
-   const target=before.binding?.target,wasArchived=!!before.archive&&!before.profile;
-   if(hasRefs(db,id,target)||hasRefs(before.remote.payload,id,target))throw Error('المعلم مرتبط بسجل أو جدول محفوظ؛ لم يتم الحذف لحماية هذا السجل. راجع الارتباطات أولاً.');
-   const confirmText=target&&!wasArchived?'حذف المعلم «'+initial.name+'» من القائمة وحذف إمكانية الدخول إلى حساب بوابته «'+(before.account?.login||target)+'» معه؟ سيتم إغلاق الحساب وإلغاء جلساته وأرشفة هويته للتوثيق، دون حذف السجلات السابقة أو أي معلم آخر.':'حذف المعلم «'+initial.name+'» فقط من القائمة؟ لا تُحذف القوالب أو السجلات السابقة أو أي معلم آخر.';
+   const target=before.binding?.target??null,wasArchived=!!before.archive&&!before.profile;
+   const model=window.HaniRawSyncModel;if(!model?.retireProjection)throw Error('حدث الإصدار؛ تعذر تحميل محرك الحذف الآمن.');
+   const confirmText='حذف المعلم «'+initial.name+'» من القائمة النشطة'+(target&&!wasArchived?' وإغلاق حساب بوابته «'+(before.account?.login||target)+'» وإلغاء جلساته':'')+'؟ ستبقى سجلاته السابقة محفوظة باسمه، وتصبح مهامه وحصصه الحالية شاغرة لإعادة الإسناد. لن يُحذف أي معلم آخر.';
    if(!confirm(confirmText))return;
    if(!unchanged()||!stillHere())throw Error('تغيرت بيانات المعلم قبل الحذف؛ لم يُحذف أي شيء.');
    const latest=await state(me,id);
-   if(latest.binding?.target!==target||!!latest.archive!==!!before.archive||(before.profile||latest.profile)&&!sameRow(before.profile,latest.profile)||target&&!wasArchived&&latest.account?.login!==before.account?.login)throw Error('تغير ارتباط المعلم أو حسابه بعد التأكيد؛ أعد فتح سجل المعلم.');
-   if(!unchanged()||!stillHere()||hasRefs(db,id,target)||hasRefs(latest.remote.payload,id,target))throw Error('تغير السجل أو أضيف إليه ارتباط؛ لم يُحذف أي شيء.');
+   if((latest.binding?.target??null)!==target||!!latest.archive!==!!before.archive||(before.profile||latest.profile)&&!sameRow(before.profile,latest.profile)||target&&!wasArchived&&latest.account?.login!==before.account?.login)throw Error('تغير ارتباط المعلم أو حسابه بعد التأكيد؛ أعد فتح سجل المعلم.');
+   if(!unchanged()||!stillHere())throw Error('تغير سجل المعلم؛ لم يُحذف أي شيء.');
    let archive=latest.archive;
-   if(target&&!wasArchived){
+   if(latest.profile&&!wasArchived){
     const payload={action:'retire',expectedAccount:me.id,revision:latest.links.revision,source:id,target,profileName:String(initial.name),deviceProfile:localRow(id)};
     let v;
     try{v=await post('legacy-stage/bindings',payload)}
@@ -194,20 +210,24 @@ draw=function(){oldDraw();decorate();app.querySelectorAll("[data-bridge27=toggle
      const retry=await state(me,id);
      if(retry.archive&&!retry.profile&&same(retry.archive.account,target))v={retired:true,source:id,target,archive:retry.archive};
      else {
-      if(retry.links.revision===latest.links.revision||retry.binding?.target!==target||retry.account?.login!==latest.account?.login||!sameRow(retry.profile,latest.profile)||!unchanged()||!stillHere()||hasRefs(db,id,target)||hasRefs(retry.remote.payload,id,target))throw e;
+      if(retry.links.revision===latest.links.revision||(retry.binding?.target??null)!==target||retry.account?.login!==latest.account?.login||!sameRow(retry.profile,latest.profile)||!unchanged()||!stillHere())throw e;
       v=await post('legacy-stage/bindings',{...payload,revision:retry.links.revision});
      }
     }
     if(!v?.retired||!same(v.source,id)||v.target!==target||!v.archive||!same(v.archive.id,id)||v.archive.account!==target)throw Error('تعذر تأكيد الأرشفة؛ حدّث سجل المعلم.');
     archive=v.archive;
-    if(!sameActor(me,await request('me'))||!unchanged()||!stillHere()||hasRefs(db,id,target))throw Error('تم حذف المعلم وحسابه من العمل على الخادم؛ ستتم المزامنة دون الكتابة فوق تغييراتك المحلية.');
+    if(!sameActor(me,await request('me'))||!unchanged()||!stillHere())throw Error('تمت أرشفة المعلم من القائمة على الخادم؛ ستتم المزامنة دون الكتابة فوق تغييراتك المحلية.');
    }
-   const active=db.staff,oldAudit=db.rawRemovalAudit2026,oldArchive=db.rawRetiredStaff2026;
-   db.staff=active.filter(x=>!same(x.id,id));
-   if(archive)db.rawRetiredStaff2026=[...(oldArchive||[]).filter(x=>!same(x.id,id)),archive];
-   else db.rawRemovalAudit2026=[...(oldAudit||[]),{id:uid(),kind:'staff',removedId:id,at:new Date().toISOString(),actor:me.id}];
-   if(!await save()){db.staff=active;if(oldAudit===undefined)delete db.rawRemovalAudit2026;else db.rawRemovalAudit2026=oldAudit;if(oldArchive===undefined)delete db.rawRetiredStaff2026;else db.rawRetiredStaff2026=oldArchive;throw Error(archive?'تمت الأرشفة على الخادم؛ تعذر تحديث الجهاز. ستتم المزامنة عند توفر الحفظ.':'تعذر الحفظ؛ لم يتم الحذف.');}
-   draft=null;renderedDraft=null;route='staff';draw();toast(archive?'تم حذف المعلم من القائمة وإغلاق حساب بوابته؛ السجلات محفوظة':'تم حذف المعلم من هذا الجهاز؛ يزامَن تلقائياً مع مرفقي');
+   // Protect history for a local-only identity that has never synchronized.
+   if(!archive&&!latest.profile&&model.retiredRecordRefs(db,id,target).size)throw Error('لهذا المعلم سجلات محلية لم تُزامن بعد؛ يلزم حفظها على الخادم قبل حذف هويته.');
+   const original=db,projected=model.retireProjection(db,id,target);
+   const vacancies=[...new Map([...(archive?.vacancies||[]),...projected.vacancies].map(x=>[model.canonical(x),x])).values()];
+   db=projected.payload;
+   if(archive)db.rawRetiredStaff2026=[...(original.rawRetiredStaff2026||[]).filter(x=>!same(x.id,id)),archive];
+   else db.rawRemovalAudit2026=[...(original.rawRemovalAudit2026||[]),{id:uid(),kind:'staff',removedId:id,at:new Date().toISOString(),actor:me.id,retiredDeviceProfile:row,vacancies}];
+   if(!await save()){db=original;throw Error(archive?'تمت الأرشفة على الخادم؛ تعذر تحديث الجهاز. ستتم المزامنة عند توفر الحفظ.':'تعذر الحفظ؛ لم يتم الحذف.');}
+   draft=null;renderedDraft=null;route='staff';draw();toast(archive?'تم حذف المعلم من القائمة'+(target?' وإغلاق حساب بوابته':'')+'؛ السجلات السابقة محفوظة':'تم حذف المعلم من هذا الجهاز؛ يزامَن تلقائياً مع مرفقي');
+   if(vacancies.length){const format=v=>v.kind==='duty'?'مهمة: '+v.role:[v.day||'',v.period?'الحصة '+v.period:'',v.grade?'الصف '+v.grade:'',v.section?'الشعبة '+v.section:'',v.subject||''].filter(Boolean).join('، ');alert('تم حذف المعلم؛ يلزم مراجعة الشواغر لإعادة الإسناد:\n'+[...new Set(vacancies.map(format))].join('\n')+'\nلم تُمس السجلات السابقة، ولم يُسند شيء تلقائياً إلى معلم آخر.');}
    window.HaniRawCentralSync?.sync();
   }catch(e){alert(e.message)}finally{deleting=false;if(control?.isConnected)control.disabled=false;}
  }

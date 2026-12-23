@@ -7,7 +7,7 @@
  if(window.HaniNativeRecords)return;
  const VAULT='hani-private-offline-v1',NATIVE='school-records-durable-492',ENTRY='native-readonly-records-v1',LOCK=VAULT+':guard',MAX=2_000_000,DAYS=7*86400000;
  const enc=new TextEncoder(),dec=new TextDecoder(),aad=enc.encode(ENTRY),vaultAad=enc.encode(VAULT);
- const manifest=Object.freeze({version:1,sourceBlob:'47934c5432b352740a11fc5accf44ffb5bbe60b0',format:'native-draw-readonly',frame:'/hani-native-records-frame.html',frameScriptSha256:'VVzcn//1/087qTlcs/yGjlhXtIbRNz3sqx/o+kmscws=',maxBytes:MAX,includes:['staff','events','late','letters','meetings','duties','plans'],excludes:['credentials','civil-id','signature-ink','attachments','protected-HTML','API-responses']});
+ const manifest=Object.freeze({version:1,sourceBlob:'47934c5432b352740a11fc5accf44ffb5bbe60b0',format:'native-draw-readonly',frame:'/hani-native-records-frame.html',frameScriptSha256:'gD6BA+BNPJAql5TyYLXsJOUPSgMoI16tbSSCC+OEdDs=',frameBodySha256:'lTN9ZLHXsWFVT3VePoscLuU70Jcnh97QpDGH565OOn4=',maxBytes:MAX,includes:['staff','events','late','letters','meetings','duties','plans'],excludes:['credentials','civil-id','signature-ink','attachments','protected-HTML','API-responses']});
  const denied=()=>Error('لم تُجهّز نسخة السجلات المقيدة لهذا المدير أو انتهت صلاحيتها. افتح سجلاتي الأصلية بالحساب نفسه أثناء الاتصال.');
  const same=(a,b)=>a?.id===b?.id&&a?.school===b?.school&&a?.role==='manager'&&b?.role==='manager';
  const owner=(a,b)=>a?.id===b?.id&&a?.school===b?.school;
@@ -51,10 +51,11 @@
  let active=null;
  function unmount(){if(active){clearInterval(active.timer);window.removeEventListener('message',active.receive);window.removeEventListener('hani-offline-device-locked',active.close);window.removeEventListener('pagehide',active.close);document.removeEventListener('visibilitychange',active.visibility);active.frame.remove();active=null}}
  async function mount(container,onCommand=()=>{}){unmount();if(!container?.isConnected)throw denied();const p=await readProjection();const token=crypto.randomUUID(),frame=document.createElement('iframe');frame.title='سجلاتي المدرسية الأصلية — نسخة عرض محلية';frame.setAttribute('sandbox','allow-scripts');frame.setAttribute('referrerpolicy','no-referrer');frame.style.cssText='display:block;width:100%;min-height:70dvh;border:0;background:#f3f7f6';const close=()=>unmount(),visibility=()=>{if(document.hidden)close()};
-  // The frame is a separate code-only public asset with a pinned script hash.
-  // Its fragment is local-only and its sandbox origin must remain opaque.
-  frame.src='/hani-native-records-frame.html#'+token;
-  const receive=async e=>{if(e.source!==frame.contentWindow||e.origin!=='null'||e.data?.token!==token)return;if(e.data.type==='hani-native-ready'){try{const fresh=await readProjection();if(active?.frame===frame&&fresh.capturedAt===p.capturedAt)frame.contentWindow.postMessage({type:'hani-native-init',token,records:fresh.records},'*');else close()}catch{close()}}else if(e.data.type==='hani-native-command'&&['drafts','operations','attendance','timetable','signatures','favorites'].includes(e.data.command))onCommand(e.data.command)};
+  // Opaque sandbox navigations bypass service-worker fallback in Chromium.
+  // The controlled parent fetches only this pinned PUBLIC code-only document,
+  // verifies every byte and mounts srcdoc. Never fetch protected HTML here.
+  const result=await fetch(manifest.frame,{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)});if(!result.ok||result.redirected||result.headers.get('X-Hani-Offline-Static')!=='1'||!(result.headers.get('Content-Type')||'').startsWith('text/html'))throw denied();const bytes=await result.arrayBuffer();if(bytes.byteLength>100000||btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))))!==manifest.frameBodySha256)throw denied();frame.srcdoc=dec.decode(bytes);
+  const receive=async e=>{if(e.source!==frame.contentWindow||e.origin!=='null')return;if(e.data?.type==='hani-native-ready'){try{const fresh=await readProjection();if(active?.frame===frame&&fresh.capturedAt===p.capturedAt)frame.contentWindow.postMessage({type:'hani-native-init',token,records:fresh.records},'*');else close()}catch{close()}}else if(e.data?.type==='hani-native-command'&&e.data.token===token&&['drafts','operations','attendance','timetable','signatures','favorites'].includes(e.data.command))onCommand(e.data.command)};
   window.addEventListener('message',receive);window.addEventListener('hani-offline-device-locked',close);window.addEventListener('pagehide',close);document.addEventListener('visibilitychange',visibility);const timer=setInterval(async()=>{try{await readProjection()}catch{close()}},15000);active={frame,receive,close,visibility,timer};container.append(frame);return {capturedAt:p.capturedAt,manifest};
  }
  window.HaniNativeRecords=Object.freeze({capture,mount,unmount,manifest});

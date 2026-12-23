@@ -426,14 +426,14 @@ async function resumePending(){
  backgroundBusy=true;
  try{if(await window.HaniOfflineQueue.mode()!=='device'||preparing||secret)return;await window.HaniOfflineQueue.unlockDevice();const before=await window.HaniOfflineQueue.list();if(before.items.some(x=>x.state==='pending'||x.state==='sending'))await window.HaniOfflineQueue.flush();if(['manager','teacher'].includes(before.account.role)&&!preparing){try{const current=await window.HaniOfflineQueue.timetable();if(!current||Date.now()-current.capturedAt>300000)await window.HaniOfflineQueue.captureTimetable()}catch{}}if(before.account.role==='manager'&&!preparing)await captureNativeRecords();const after=await window.HaniOfflineQueue.list();window.dispatchEvent(new CustomEvent('hani-offline-queue-summary',{detail:{pending:after.items.filter(x=>x.state==='pending'||x.state==='sending').length,needsReview:after.items.filter(x=>x.state==='conflict'||x.state==='blocked').length}}));}catch{}finally{if(!preparing&&!inlineOpening&&!inlinePanel?.open)window.HaniOfflineQueue.lock();backgroundBusy=false;}
 }
-let lastPublicCheck=0;
+let lastPublicCheck=0,lastPublicFailure='';
 async function refreshPreparedPublic(force=false){
- if(!navigator.onLine||document.documentElement.dataset.haniNetwork==='offline'||document.hidden)return false;
+ if(!navigator.onLine||(!force&&document.documentElement.dataset.haniNetwork==='offline')||document.hidden){lastPublicFailure='network or hidden';return false;}
  if(!force&&publicVersionVerified&&Date.now()-lastPublicCheck<30000)return true;
- try{if(location.pathname!=='/hani-offline.html'&&localStorage.getItem(preparedMarker)!=='1')return false;await shellReady();lastPublicCheck=Date.now();return true;}catch{return false}
+ try{if(location.pathname!=='/hani-offline.html'&&localStorage.getItem(preparedMarker)!=='1')return false;await shellReady();lastPublicCheck=Date.now();lastPublicFailure='';return true;}catch(e){lastPublicFailure=String(e?.message||'not ready').slice(0,200);return false}
 }
 function resumeBackground(){void refreshPreparedPublic();return resumePending();}
-window.HaniOfflinePrepare=Object.freeze({show:showPreparation,resume:resumeBackground,registerWorker:requestRootRegistration,openInlineWorkspace,refreshPublic:()=>refreshPreparedPublic(true)});
+window.HaniOfflinePrepare=Object.freeze({show:showPreparation,resume:resumeBackground,registerWorker:requestRootRegistration,openInlineWorkspace,refreshPublic:()=>refreshPreparedPublic(true),publicReadiness:()=>({verified:publicVersionVerified,lastCheck:lastPublicCheck,failure:lastPublicFailure})});
 window.addEventListener('online',()=>void resumeBackground());window.addEventListener('focus',()=>void resumeBackground());setTimeout(()=>void resumeBackground(),350);
 
 const portalButton=document.getElementById("haniOfflinePrepareButton");if(portalButton)portalButton.onclick=()=>showPreparation(portalButton);

@@ -215,7 +215,7 @@
   }
   return id;
  }
- function launch(key){const relocated=placement(key);if(relocated?.destination){if(key==='paper-attendance'&&window.HaniOpenPaperAttendance){window.HaniOpenPaperAttendance(document.activeElement);return true}const source=sourceButton(relocated);if(source){source.click();return true}}
+ function launch(key){if(key==='paper-attendance'&&window.HaniOpenPaperAttendance){window.HaniOpenPaperAttendance(document.activeElement);return true}const relocated=placement(key);if(relocated?.destination){const source=sourceButton(relocated);if(source){source.click();return true}}
   if(key.startsWith('meeting-group:')){try{const [year,p,k,n]=JSON.parse(key.slice(14));return window.HaniMeetingGroups?.open({year,p,k,n})}catch{return false}}
   const [id,period,kind]=key.split('@');
   if(id.startsWith('catalog:')&&period!==undefined){draft={p:Number(period),k:kind};go('packs4998');requestAnimationFrame(()=>{mount();root.querySelectorAll('[data-record-favorite]').forEach(b=>{if(b.dataset.recordFavorite===key)b.focus()})});return true}

@@ -543,6 +543,7 @@ async function showPreparation(button){
    stage(2,'٣. تثبيت ملفات التشغيل العامة والتحقق منها…');const installed=await staticResult;if(!installed.ok){if(snapshot){open.hidden=false;open.style.display='inline';}throw installed.error;}
    if(!snapshot){open.hidden=false;open.style.display='inline';throw Error('توجد عمليات معلقة محفوظة؛ افتح الطابور ثم جهّز نسخة جديدة.');}
    if(pending||rawPath()){open.hidden=false;open.style.display='inline';}
+   if(rawPath()&&window.schoolStorage492&&!nativeReady)throw Error('تم حفظ نسخة اليوم وتجهيز الطابور، لكن لم يتأكد تجهيز عرض السجلات الأصلية على الجهاز. افتح الطابور أو أعد التجهيز عند الاتصال.');
    stage(3,(pending?'النسخة السابقة محفوظة، والطابور بانتظار الإرسال.':'تم حفظ نسخة اليوم على هذا الجهاز'+(recent?' (مجهزة مسبقًا).':'.'))+(rawPath()?(nativeReady?' السجلات الأصلية المجهزة متاحة للعرض.':' عرض السجلات الأصلية لم يُجهّز؛ الأعمال المدعومة محفوظة.'):''));
    button.textContent='جاهز للعمل بدون إنترنت ✓';button.dataset.offlineReady='true';button.style.setProperty('background','#16794a','important');button.style.setProperty('color','#ffffff','important');state.style.color='#16794a';release();setTimeout(()=>void resumeBackground(),500);
   }catch(e){if(mode==='legacy'){form.hidden=false;form.style.display='inline-flex';send.disabled=false;}fail(e);}

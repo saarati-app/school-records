@@ -27,6 +27,8 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 12
     env:
       HANI_OFFLINE_SIGNING_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_offline_signing
+      HANI_TEST_FULL_REQUEST_PDF: ${{ github.ref_name == 'task/v5-offline-full-document-review-20261223' && '1' || '0' }}
+      HANI_PDF_PYTHON: /usr/bin/python3
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,6 +37,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --ignore-scripts --no-audit --no-fund
+      - if: github.ref_name == 'task/v5-offline-full-document-review-20261223'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq python3-weasyprint fonts-noto-core
       - run: |
           node --check server-development/sequential-store.cjs
           node --check server-development/sequential-http.cjs

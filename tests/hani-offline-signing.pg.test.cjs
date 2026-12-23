@@ -33,6 +33,8 @@ test('offline manager request and personal teacher signature/reply commit once, 
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM hani_document_numbers WHERE school=$1 AND reference=$2',[school,id])).rows[0].n,1);
   const target=(await (await call(t,'/offline/records')).json()).records;assert.equal(target.length,1);assert.equal(target[0].id,id);assert.equal(target[0].version,1);assert.equal(target[0].slot,'teacher');assert.equal(target[0].accountability,null);
   for(const other of [u,unbound,foreigner])assert.equal((await (await call(other,'/offline/records')).json()).records.length,0);
+  if(process.env.HANI_TEST_FULL_REQUEST_PDF==='1'){const r=await call(t,'/records/'+id+'/preview-pdf?version=1');assert.equal(r.status,200);assert.match(r.headers.get('content-type'),/application\/pdf/);const bytes=Buffer.from(await r.arrayBuffer());assert.equal(bytes.subarray(0,5).toString(),'%PDF-');assert.ok((await require('pdf-lib').PDFDocument.load(bytes)).getPageCount()>=1);assert.equal((await call(u,'/records/'+id+'/preview-pdf?version=1')).status,404);assert.equal((await call(t,'/records/'+id+'/preview-pdf?version=2')).status,409);assert.equal((await (await call(t,'/records/'+id)).json()).version,1);}
+
   const sig={version:1,slot:'teacher',ink,method:'remote',size:1,replay:replay(t,'teacher')};
   assert.equal((await call(u,'/records/'+id+'/sign',{...sig,replay:replay(u,'teacher')})).status,404);
   assert.equal((await call(t,'/records/'+id+'/sign',{...sig,replay:{...sig.replay,actor:u}})).status,403);

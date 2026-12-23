@@ -1,16 +1,16 @@
 {
-  "last_verified": "2026-12-23T16:57:32Z",
+  "last_verified": "2026-12-23T17:38:49Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "V5.2 actual published and externally verified; hosted immutable staff-binding permissions fixed and tested with restricted role. Home and signing height isolated development.",
+  "status": "V5.3 published and externally verified. Home 5 cards and taller shared actual staff-absence signature. V5.4 internal cards, typed password eye, scoped teacher assignment matrix in isolated integration.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "5afad97484d847d4785c221a637079461a283f18",
-  "staging_deployed_sha": "5afad97484d847d4785c221a637079461a283f18",
-  "infra_ref": "cc25da914f2a7fec7c19a74197637276791687bf",
-  "deployment_run": 51387384764,
-  "external_acceptance_run": 51387949382,
+  "verified_code_base": "64cfb774f7caaaae8b55c9b1898ce02fd246ab22",
+  "staging_deployed_sha": "64cfb774f7caaaae8b55c9b1898ce02fd246ab22",
+  "infra_ref": "083b516021316b9a22821e9a5133df91e6473b91",
+  "deployment_run": 51396053956,
+  "external_acceptance_run": 51396666370,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "V5.2 live; V5.3 home and signature integrated, exact CI running. Do not move source checkpoint 01.",
-  "next": "After exact V5.3 gates stage-update and externally verify V5.3 number; then user-led acceptance.",
+  "active_scope": "V5.3 published; V5.4 focused integration. Preserve source checkpoint 01.",
+  "next": "Review teacher-profile-only central assignment actual browser/PG, fix genuine failures, integrate final candidate and verify exact release gates.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,7 +55,7 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "8f16da4ef6218dd54163a2bd374ab1b2be15a5da",
+  "previous_staging_deployed_sha": "5afad97484d847d4785c221a637079461a283f18",
   "verified_release": {
     "sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
     "scope": "V5 exact universal PDF preview, native raster/WebKit white fix, in-app PDF attachments/timetable, shared menu visual system/settings, public root PWA install identity",
@@ -5194,7 +5194,7 @@
     "verified_at_utc": "2026-12-23T16:57:32Z"
   },
   "v5_home_signature_20261223": {
-    "status": "combined candidate in shared branch; exact CI running",
+    "status": "published externally verified",
     "signature_branch": "task/v5-signature-height-20261223",
     "signature_candidate": "23f8225f39f8b4458cb57fc5aa078dbe16f419d1",
     "signature_test": 51386881999,
@@ -5212,6 +5212,42 @@
     "rootless_gate": 51388975604,
     "home_gate": 51388975666,
     "responsive_signing_gate": 51388975686,
-    "actual_absence_pad_gate": 51388975514
+    "actual_absence_pad_gate": 51388975514,
+    "live_sha": "64cfb774f7caaaae8b55c9b1898ce02fd246ab22",
+    "version": "V5.3",
+    "full": 51391026603,
+    "full_attempt": 2,
+    "rootless": 51391026648,
+    "home": 51391026601,
+    "stage": 51396053956,
+    "external": 51396666370,
+    "deployed_at_utc": "2026-12-23T17:37:23Z",
+    "verified_at_utc": "2026-12-23T17:38:49Z"
+  },
+  "v5_unified_internal_password_timetable_20261223": {
+    "status": "isolated candidate CI",
+    "candidate": "ee2a90b3f23d683e394f2beee3a1491fa399869c",
+    "branch": "task/v5-unified-inner-cards-signatures-20261223",
+    "user_feedback": [
+      "All internal visual record cards and signing surfaces",
+      "Show/hide only typed password, not stored",
+      "Edit teacher subjects/classes only from exact saved teacher profile; general timetable view/print only",
+      "Old V6 unified classes screenshot read-only comparison"
+    ],
+    "cause": "Legacy assign20 writes schedule20/plans, while actual canonical timetable D.assignments uses exact account bindings. Waiting based on approved canonical periods.",
+    "proof_prior": {
+      "eye_guest_parent": 51394663665,
+      "eye_dynamic_teacher": 51394663813,
+      "raw_legacy_shared_sign": 51395093450,
+      "internal_cards": 51395227932,
+      "central_staff_cards": 51393101331
+    },
+    "focused_latest": [
+      51396611062,
+      51396611073,
+      51396611134,
+      51396611119
+    ],
+    "next": "Confirm profile-scoped assignment and completed-week official waiting synthetic, then exact gates V5.4. Never publish partial undefined periods as official."
   }
 }

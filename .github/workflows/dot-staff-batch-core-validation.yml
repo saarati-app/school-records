@@ -1,7 +1,7 @@
 name: Dot staff batch core isolated validation
 on:
   push:
-    branches: [task/dot-staff-absence-core-20261222, hani-v5-6-development]
+    branches: [task/v5-signature-height-20261223, task/dot-staff-absence-core-20261222, hani-v5-6-development]
     paths: ['server-development/staff-ledger.cjs','server-development/v5-accountability-identity.cjs','server-development/v5-waiting-identity.cjs','server-development/v5-staff-waiting-report.cjs','server-development/v5-staff-rolling-pdf.cjs','server-development/waiting-planner.cjs','server-development/accountability-pdf.cjs','server-development/render-accountability-pdf.py','hani-staff-ledger.js','tests/hani-waiting-planner.test.cjs','tests/hani-dot-staff-batch-core.pg.test.cjs','.github/workflows/dot-staff-batch-core-validation.yml']
 permissions:
   contents: read

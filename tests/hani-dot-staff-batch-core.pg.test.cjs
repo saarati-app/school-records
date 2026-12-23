@@ -3,6 +3,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const {Pool}=require('pg'),{randomUUID}=require('node:crypto'),fs=require('node:fs'),path=require('node:path');
 const {webkit,devices}=require('playwright');
 const {open:ledgerOpen}=require('../server-development/staff-ledger.cjs');
+const {open:stageOpen}=require('../server-development/legacy-stage.cjs');
 const {open:studentOpen}=require('../server-development/student-store.cjs');
 const {open:recordOpen}=require('../server-development/sequential-store.cjs');
 const {serve,sessions}=require('../server-development/sequential-http.cjs');
@@ -18,16 +19,16 @@ test('daily batch creates per-teacher reply, prevents overlapping absence, cover
  let browser,server;
  try{
   for(const [id,role,scope] of [[m,'manager',school],[t1,'teacher',school],[t2,'teacher',school],[cover,'teacher',school],[foreign,'teacher',school+'-other'],[s1,'student',school],[s2,'student',school],[s3,'student',school]])await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[id,scope,role]);
-  const fixtureRoster={schema:1,staff:[{id:'source-1',name:'معلم تجريبي أول'}],events:[],director:'مدير تجريبي'};
+  const fixtureRoster={schema:1,staff:[{id:'source-1',name:'معلم تجريبي أول'},{id:'source-2',name:'معلم تجريبي ثان'},{id:'source-cover',name:'معلم انتظار'}],events:[],director:'مدير تجريبي'};
   await pool.query('INSERT INTO hani_legacy_stage(school,revision,payload,updated_by) VALUES($1,1,$2,$3)',[school,fixtureRoster,m]);
-  await pool.query('INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,$2,$3,$4)',[school,'source-1',t1,m]);
+  for(const [source,account] of [['source-1',t1],['source-2',t2],['source-cover',cover]])await pool.query('INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,$2,$3,$4)',[school,source,account,m]);
   const staff=ledgerOpen(pool,{boundRoster:true}), student=studentOpen(pool),record=recordOpen(pool),auth=sessions(pool);
   const assets={};for(const f of ['hani-sequential-ui.html','hani-sequential-ui.js','ink496.js','hani-visual-status.js','hani-staff-ledger.html','hani-staff-ledger.js','hani-ledger-calendar.js']){
    assets['/'+f]={type:f.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(project,f))};
   }
   assets['/hani-staff-cover-identity04.png']={type:'image/png',body:fs.readFileSync(path.join(project,'hani-staff-cover-identity04.png'))};
   assets['/api/signing/v5-original/moe-logo4955.png']={type:'image/png',body:fs.readFileSync(path.join(project,'moe-logo4955.png'))};
-  server=serve(record,auth,assets,{staffLedger:staff,studentStore:student,allowInsecureDevelopment:true});
+  server=serve(record,auth,assets,{legacyStage:stageOpen(pool),staffLedger:staff,studentStore:student,allowInsecureDevelopment:true});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const url='http://127.0.0.1:'+server.address().port;
   const tokens=new Map();for(const id of [m,t1,t2,cover,foreign])tokens.set(id,await auth.issue(id));
@@ -46,7 +47,7 @@ test('daily batch creates per-teacher reply, prevents overlapping absence, cover
   assert.equal(payload.results.length,2);assert.ok(payload.results.every(e=>e.created&&e.draft.structured));
   const [r1,r2]=[t1,t2].map(id=>payload.results.find(e=>e.teacher===id).draft.id);
   for(const [teacher,id] of [[t1,r1],[t2,r2]]){
-   const state=await record.read({id:m},id);assert.deepEqual(state.accountability,{schema:1,teacher,from:fixtureDay,to:fixtureDay,managerName:'مدير تجريبي',...(teacher===t1?{teacherName:'معلم تجريبي أول'}:{})});
+   const state=await record.read({id:m},id);assert.deepEqual(state.accountability,{schema:1,teacher,from:fixtureDay,to:fixtureDay,managerName:'مدير تجريبي',teacherName:teacher===t1?'معلم تجريبي أول':'معلم تجريبي ثان'});
    assert.equal((await req(foreign,'records/'+id)).status,404);
    assert.equal((await req(cover,'records/'+id)).status,404);
    assert.equal((await req(teacher===t1?t2:t1,'records/'+id)).status,404);
@@ -184,7 +185,7 @@ test('daily batch creates per-teacher reply, prevents overlapping absence, cover
    for(const mode of ['absence','waiting','ledger']){
     await mp.goto(url+'/hani-staff-ledger.html?portal=1&v5=1&view='+mode+'&date='+fixtureDay);
     await mp.locator('#panel').waitFor({state:'visible'});
-    if(mode==='waiting'){await mp.getByText('حصص الانتظار لهذا اليوم',{exact:true}).waitFor();const shared=mp.locator('#rows article').last().locator('p').filter({hasText:'1 / أ + 5 / أ'});assert.equal(await shared.count(),1);assert.equal(await shared.locator('a').count(),2,'both exact signed documents are linked within one shared waiting row');assert.equal(await mp.locator('#rows article').last().locator('p').count(),2,'two unique waiting jobs displayed');}
+    if(mode==='waiting'){await mp.getByText('حصص الانتظار لهذا اليوم',{exact:true}).waitFor();const shared=mp.locator('#rows article').last().locator('p').filter({hasText:'1 / أ + 5 / أ'});await shared.waitFor({state:'visible'});assert.equal(await shared.count(),1);assert.equal(await shared.locator('a').count(),2,'both exact signed documents are linked within one shared waiting row');assert.equal(await mp.locator('#rows article').last().locator('p').count(),2,'two unique waiting jobs displayed');}
     if(mode==='ledger'){await mp.locator('#teacher').selectOption(t1);await mp.locator('#load').click();await mp.locator('#rows article').first().waitFor();}
     await mp.evaluate(()=>{const el=document.createElement('div');el.textContent='معاينة اصطناعية فقط — ليست بيانات المدرسة';el.style.cssText='background:#fff3cd;padding:8px;text-align:center;font-weight:bold';document.querySelector('main').prepend(el)});
     await mp.screenshot({path:path.join(artifactDir,'synthetic-'+mode+'.png'),fullPage:true});

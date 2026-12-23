@@ -33,7 +33,7 @@ jobs:
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.51.1
       - run: npx playwright install --with-deps webkit chromium
       - run: |
-          for schema in schema sessions student-schema legacy-stage staff-account-binding; do
+          for schema in schema sessions student-schema legacy-stage staff-account-binding account-login-name; do
             psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"
           done
           node --test tests/hani-teacher-settings-timetable.test.cjs tests/hani-teacher-settings-timetable.pg.test.cjs

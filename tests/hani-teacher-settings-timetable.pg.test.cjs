@@ -10,7 +10,7 @@ test('actual PG and owner HTTP registration: exact raw teacher settings, new own
   for(const [id,role] of [[m,'manager'],[restricted,'manager'],[other,'teacher']])await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[id,school,role]);
   const legacy=legacyOpen(pool),auth=sessions(pool),record=recordOpen(pool),student=require('../server-development/student-store.cjs').open(pool),staff=require('../server-development/staff-ledger.cjs').open(pool,{boundRoster:true});
   const raw=originalV5Assets(path.join(root,'v5-original')),assets={...raw,'/hani-v5-timetable.html':{type:'text/html; charset=utf-8',body:fs.readFileSync(path.join(root,'hani-v5-timetable.html'))}};
-  server=serve(record,auth,assets,{legacyStage:legacy,studentStore:student,staffLedger:staff,ownerDashboard:{allowed:async a=>a?.id===m},ownerProtectedAssets:new Set(Object.keys(raw)),allowInsecureDevelopment:true});
+  server=serve(record,auth,assets,{legacyStage:legacy,studentStore:student,staffLedger:staff,loginNames:true,ownerDashboard:{allowed:async a=>a?.id===m},ownerProtectedAssets:new Set(Object.keys(raw)),allowInsecureDevelopment:true});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const url='http://127.0.0.1:'+server.address().port;
   const token=await auth.issue(m),restrictedToken=await auth.issue(restricted);
   const call=(t,p,body)=>fetch(url+'/api/signing/'+p,{method:body?'POST':'GET',headers:{authorization:'Bearer '+t,'content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
@@ -34,7 +34,7 @@ test('actual PG and owner HTTP registration: exact raw teacher settings, new own
   const newStaff=owner.locator('#app [data-act="staffEdit"]').filter({hasText:'معلم تجريبي جديد'});
   await newStaff.waitFor();source=await newStaff.getAttribute('data-id');assert.ok(source);
   await newStaff.click();
-  await owner.getByLabel('اسم المستخدم للحساب الجديد').fill('fixture-science');await owner.getByLabel('كلمة المرور للحساب الجديد').fill('58310497');await owner.getByRole('button',{name:'إنشاء الحساب وربطه بالمعلم'}).click();
+  await owner.getByLabel('اسم المستخدم للحساب الجديد').fill('fixture-science');await owner.getByLabel('كلمة المرور للحساب الجديد').fill('58310497');const creation=owner.waitForResponse(r=>r.url().endsWith('/api/signing/legacy-stage/bindings')&&r.request().method()==='POST');await owner.getByRole('button',{name:'إنشاء الحساب وربطه بالمعلم'}).click();const created=await creation;assert.equal(created.status(),200,await created.text());
   await owner.getByRole('button',{name:'تعديل المواد والصفوف وجدول هذا المعلم'}).waitFor();
   const links=await (await call(token,'legacy-stage/bindings')).json(),bound=links.bindings.find(x=>x.source===source&&x.active);
   assert.ok(bound);assert.equal((await pool.query('SELECT count(*)::int n FROM hani_sign_credentials WHERE account=$1',[bound.target])).rows[0].n,1);

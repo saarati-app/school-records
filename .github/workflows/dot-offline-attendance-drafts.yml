@@ -3,6 +3,9 @@ on:
   push:
     branches:
       - dot-v5-offline-attendance-entry-20261223
+      - task/v5-folder-page-fast-preview-20261223
+permissions:
+  contents: read
 jobs:
   draft-browser:
     runs-on: ubuntu-latest

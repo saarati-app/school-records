@@ -201,7 +201,7 @@ function describeConflicts(paths,local,remote){
 const pack=v=>v===absent?{present:false}:{present:true,value:v};
 const safeKey=k=>typeof k==='string'&&k.length>0&&k.length<=128&&!['__proto__','prototype','constructor'].includes(k)&&!/[\p{Cc}]/u.test(k);
 function allowedChoice(tokens){
- if(!Array.isArray(tokens)||tokens.length<2||tokens.length>12)return false;
+ if(!Array.isArray(tokens)||tokens.length<1||tokens.length>12)return false;if(tokens.length===1)return tokens[0]==='schedule20';
  if(tokens[0]==='staff')return tokens.length===3&&plain(tokens[1])&&Object.keys(tokens[1]).length===1&&safeKey(tokens[1].id)&&['roles','subject','subjects'].includes(tokens[2]);
  return tokens[0]==='schedule20'&&tokens.slice(1).every(safeKey);
 }
@@ -221,7 +221,7 @@ function pathValue(snapshot,tokens){
 function applyChoice(snapshot,items,side){
  if(!['local','remote'].includes(side)||!Array.isArray(items)||!items.length||items.length>100)throw Error('Invalid conflict choice');
  const copy=JSON.parse(JSON.stringify(snapshot));const seen=new Set();
- for(const item of items){const tokens=item.tokens;if(!allowedChoice(tokens)||!choiceValue(tokens,item.local)||!choiceValue(tokens,item.remote)||same(item.local,item.remote)||seen.has(canonical(tokens)))throw Error('Invalid conflict field');seen.add(canonical(tokens));let parent=copy;
+ for(const item of items){const tokens=item.tokens;if(!allowedChoice(tokens)||tokens.length===1&&side!=='remote'||!choiceValue(tokens,item.local)||!choiceValue(tokens,item.remote)||same(item.local,item.remote)||seen.has(canonical(tokens)))throw Error('Invalid conflict field');seen.add(canonical(tokens));let parent=copy;
   for(const t of tokens.slice(0,-1)){if(typeof t==='string'){if(!plain(parent)||!has(parent,t))throw Error('Conflict path changed');parent=parent[t];}else{const rows=Array.isArray(parent)?parent.filter(x=>String(x?.id)===t.id):[];if(rows.length!==1)throw Error('Conflict identity changed');parent=rows[0];}}
   const key=tokens.at(-1),next=item[side];if(!plain(parent)||!safeKey(key))throw Error('Invalid conflict parent');if(next.present)parent[key]=JSON.parse(JSON.stringify(next.value));else delete parent[key];
  }

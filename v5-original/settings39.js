@@ -37,7 +37,7 @@ draw=function(){oldDraw();decorate();app.querySelectorAll("[data-bridge27=toggle
  const add=(parent,tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;parent.append(n);return n};
  const sameActor=(a,b)=>a?.role==='manager'&&b?.role==='manager'&&a.id===b.id&&a.school===b.school;
  const empty=v=>v==null||v===''||typeof v==='object'&&Object.values(v).every(empty);
- const refs=(node,id,root=true)=>{if(node===null||typeof node!=='object')return ['string','number'].includes(typeof node)&&String(node)===id;if(Array.isArray(node))return node.some(v=>refs(v,id,false));return Object.entries(node).some(([k,v])=>!(root&&['staff','rawRemovalAudit2026','rawRetiredStaff2026','lastSync','lastAttempt'].includes(k))&&((k===id&&!empty(v))||refs(v,id,false)));};
+ const refs=(node,id,root=true)=>{if(node===null||typeof node!=='object')return ['string','number'].includes(typeof node)&&String(node)===id;if(Array.isArray(node))return node.some(v=>refs(v,id,false));return Object.entries(node).some(([k,v])=>!(root&&['staff','rawRemovalAudit2026','rawRetiredStaff2026','rawSyncRecovery2026','lastSync','lastAttempt'].includes(k))&&((k===id&&!empty(v))||refs(v,id,false)));};
  function vacancies2026(){
    const list=Array.isArray(db.rawRetiredStaff2026)?db.rawRetiredStaff2026:[];
    const activeIds=new Set(db.staff.map(p=>String(p.id)));

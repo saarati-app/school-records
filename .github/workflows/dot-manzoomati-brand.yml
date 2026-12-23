@@ -1,0 +1,21 @@
+name: Dot Manzoomati product brand and private/public route boundary
+on:
+  push:
+    branches: [task/v5-manzoomati-brand-20261223, hani-v5-6-development]
+    paths: ['manzoomati.html','robots.txt','hani-push-manifest.webmanifest','hani-portal.html','hani-native-records-frame.html','server-development/hosted-app-surface.cjs','server-development/raw-release-badge.cjs','server-development/sequential-http.cjs','server-development/start.cjs','tests/hani-manzoomati-brand.test.cjs','.github/workflows/dot-manzoomati-brand.yml']
+permissions:
+  contents: read
+jobs:
+  brand:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: node --test tests/hani-manzoomati-brand.test.cjs tests/hani-app-install-contract.test.cjs tests/hani-raw-release-badge.test.cjs tests/hani-home-preview-navigation.browser.cjs tests/hani-universal-record-preview.browser.cjs tests/hani-cold-offline-home.browser.cjs

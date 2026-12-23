@@ -293,11 +293,11 @@
   const owner=account;
   workspaceOpening=true;
   try{
-   if(!owner||!navigator.onLine||!(await sameAccount(owner))||account!==owner){alert('انتهت جلسة سجلاتي، أعد الدخول من الصفحة الرئيسية.');return}
+   if(!owner||!navigator.onLine||!(await sameAccount(owner))||account!==owner){alert('انتهت جلسة منظومتي المدرسية، أعد الدخول من الصفحة الرئيسية.');return}
    const dialog=document.createElement('dialog');dialog.dataset.centralWorkspace='1';dialog.style.cssText='box-sizing:border-box;width:min(1180px,96vw);height:92vh;max-height:92vh;margin:auto;padding:0;border:1px solid #aac8b7;border-radius:16px;overflow:hidden;background:white';
    const header=document.createElement('header');header.style.cssText='display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 14px;background:#174c43;color:white';
    const title=document.createElement('strong');title.textContent=label;
-   const close=document.createElement('button');close.type='button';close.textContent='العودة إلى سجلاتي';close.style.cssText='min-height:44px;color:#174c43;background:white;padding:8px 14px;border-radius:9px';
+   const close=document.createElement('button');close.type='button';close.textContent='العودة إلى منظومتي المدرسية';close.style.cssText='min-height:44px;color:#174c43;background:white;padding:8px 14px;border-radius:9px';
    const frame=document.createElement('iframe');frame.title=label;frame.style.cssText='border:0;width:100%;height:calc(100% - 66px);display:block;background:white';
    close.onclick=()=>dialog.close();
    dialog.addEventListener('close',()=>{frame.src='about:blank';dialog.remove();workspace=null;if(anchor?.isConnected)anchor.focus();});
@@ -341,7 +341,7 @@
   const h=pnode('h2','تقويم الأعمال المدرسية'),body=pnode('div'),msg=pnode('p');msg.setAttribute('role','status');
   const close=pbutton('إغلاق التقويم',()=>d.close());d.append(h,msg,body,close);document.body.append(d);d.addEventListener('close',()=>{d.remove();if(plannerDialog===d)plannerDialog=null;anchor?.focus()});
   const valid=()=>d.open&&account===owner;
-  async function update(fn,success){if(!valid())return;try{const p=clonePlanner();fn(p);await persistPlanner(p,owner);if(!valid())return;render();msg.textContent=success+(central?.payload&&canonical(central.payload.adminPlanner2026)===canonical(db.adminPlanner2026)?' — محفوظ مركزيًا':' — محفوظ في سجلاتي؛ تحقق من حالة المزامنة المركزية');mountPlannerBadge()}catch(e){if(valid())msg.textContent=e.message}}
+  async function update(fn,success){if(!valid())return;try{const p=clonePlanner();fn(p);await persistPlanner(p,owner);if(!valid())return;render();msg.textContent=success+(central?.payload&&canonical(central.payload.adminPlanner2026)===canonical(db.adminPlanner2026)?' — محفوظ مركزيًا':' — محفوظ في منظومتي المدرسية؛ تحقق من حالة المزامنة المركزية');mountPlannerBadge()}catch(e){if(valid())msg.textContent=e.message}}
   function render(){
    if(!valid())return;body.replaceChildren();
    const p=plannerData(),settings=pnode('section');settings.className='panel';

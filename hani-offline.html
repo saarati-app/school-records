@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ar" dir="rtl" data-hani-network="offline"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#a1192e">
-<title>سجلاتي المدرسية</title>
+<title>منظومتي المدرسية</title>
 <style>
 :root{color-scheme:light;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;--ink:#183532;--accent:#115b55;--bg:#f3f7f6;--line:#cbdad4;--tile:#fff;--nav:calc(58px + env(safe-area-inset-bottom,0px));color:var(--ink);background:var(--bg)}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--ink);padding-bottom:var(--nav)}[hidden]{display:none!important}
@@ -34,10 +34,10 @@ output{display:block;padding:.65rem;background:var(--tile);border:1px solid var(
 main:has(#queue:not([hidden])) #lockedInfo{display:none}#unlockForm{background:var(--tile);border:1px solid var(--line);border-radius:14px;padding:16px}#lockedInfo{margin:10px 0 16px}#offlineSettings,#offlineFavorites,#operationList{background:var(--tile);border:1px solid var(--line);border-radius:14px;padding:16px}
 @media(max-width:420px){.tile-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tile{min-height:116px;padding:10px 6px}.tile b{font-size:.9rem}}
 </style></head><body>
-<header><h1 id="offlineTitle">سجلاتي المدرسية</h1><p id="offlineRole">مدرسة الحني الابتدائية</p><button id="offlineBack" type="button" aria-label="رجوع خطوة واحدة" hidden>‹</button></header>
+<header><h1 id="offlineTitle">منظومتي المدرسية</h1><p id="offlineRole">مساحة العمل المدرسية</p><button id="offlineBack" type="button" aria-label="رجوع خطوة واحدة" hidden>‹</button></header>
 <output id="connection" role="status">🔴 العمل دون إنترنت</output>
 <main>
-<section id="lockedInfo"><h2>سجلاتي المدرسية</h2><p>فتح هذا الجهاز مرتبط بالحساب الذي جهّز العمل دون إنترنت. إذا انتهت صلاحية النسخة أو تغير الحساب، يلزم الاتصال لتأكيد الدخول.</p></section>
+<section id="lockedInfo"><h2>منظومتي المدرسية</h2><p>فتح هذا الجهاز مرتبط بالحساب الذي جهّز العمل دون إنترنت. إذا انتهت صلاحية النسخة أو تغير الحساب، يلزم الاتصال لتأكيد الدخول.</p></section>
 <form id="unlockForm"><fieldset><label id="passContainer" hidden><span id="passLabel">عبارة النسخة القديمة (مرة واحدة للترحيل)</span><input id="passphrase" type="password" autocomplete="off" maxlength="128"></label><button id="unlock" type="submit">فتح العمل دون إنترنت</button> <button id="enroll" type="button" class="secondary">تجهيز الجهاز لأول مرة</button></fieldset></form>
 <section id="queue" hidden>
 <section id="offlineHome"><div id="homeStatus"><p id="snapshotDate"></p><span class="tag" id="homeQueueCount">بانتظار الإرسال: ٠</span><button type="button" id="offlineArchiveOpen" hidden>الأرشيف المحفوظ</button></div><section id="nativeRecordsHost" hidden aria-label="السجلات الأصلية المحفوظة"></section><h2 id="dailyTitle">أعمالي اليومية</h2><div class="tile-grid" id="dailyTiles"></div><h2 id="recordTitle">السجلات والملفات</h2><div class="tile-grid" id="recordTiles"></div><small id="offlineRecordNote">تُتاح السجلات المجهزة لهذا الحساب فقط. السجلات الكاملة والأرشيف غير المحفوظين تُفتح عند عودة الاتصال.</small></section>
@@ -47,5 +47,5 @@ main:has(#queue:not([hidden])) #lockedInfo{display:none}#unlockForm{background:v
 <section id="offlineSettings"><h2>الإعدادات</h2><p>الحساب الحالي فقط — الأعمال المجهزة مشفرة على الجهاز. قفل النسخة يمنع استخدامها حتى تؤكد الحساب أثناء الاتصال.</p><button id="lock" class="secondary" type="button">قفل النسخة على الجهاز</button><p>الملفات والإعدادات المركزية الكاملة متاحة عند الاتصال.</p></section>
 </section>
 <output id="state" role="status" aria-live="polite"></output><p><a id="returnOnline" href="/hani-portal.html" hidden>فتح الموقع المتصل</a></p>
-</main><nav id="offlineNav" aria-label="التنقل في سجلاتي" hidden><button type="button" data-view="home" aria-label="الرئيسية"><span aria-hidden="true">⌂</span><span>الرئيسية</span></button><button type="button" data-view="favorites" aria-label="المفضلة"><span aria-hidden="true">★</span><span>المفضلة</span></button><button type="button" data-view="settings" aria-label="الإعدادات"><span aria-hidden="true">⚙</span><span>الإعدادات</span></button></nav>
+</main><nav id="offlineNav" aria-label="التنقل في منظومتي المدرسية" hidden><button type="button" data-view="home" aria-label="الرئيسية"><span aria-hidden="true">⌂</span><span>الرئيسية</span></button><button type="button" data-view="favorites" aria-label="المفضلة"><span aria-hidden="true">★</span><span>المفضلة</span></button><button type="button" data-view="settings" aria-label="الإعدادات"><span aria-hidden="true">⚙</span><span>الإعدادات</span></button></nav>
 <script src="/ink496.js"></script><script src="/hani-offline-queue.js"></script><script src="/hani-offline-workspace.js"></script><script src="/hani-native-records.js"></script><script src="/hani-offline-shell.js"></script></body></html>

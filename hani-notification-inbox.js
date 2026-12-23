@@ -52,7 +52,7 @@
   function managerCenter(me,records,workflow,items){
     const box=$('manager-center');if(!box)return;
     box.hidden=me.role!=='manager';if(box.hidden)return;
-    if(new URLSearchParams(location.search).get('v5')==='1'){$('back-link').href='/api/signing/v5-original/index.html';$('back-link').textContent='العودة إلى سجلاتي المدرسية'}
+    if(new URLSearchParams(location.search).get('v5')==='1'){$('back-link').href='/api/signing/v5-original/index.html';$('back-link').textContent='العودة إلى منظومتي المدرسية'}
     const el=(name,text)=>{const e=document.createElement(name);e.textContent=text;return e};
     const tiles=$('manager-tiles');tiles.replaceChildren();
     const add=(title,value,href)=>{const a=el('a','');a.href=href;a.append(el('strong',value),el('span',title));tiles.append(a)};

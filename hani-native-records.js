@@ -8,7 +8,7 @@
  const VAULT='hani-private-offline-v1',NATIVE='school-records-durable-492',ENTRY='native-readonly-records-v1',LOCK=VAULT+':guard',MAX=2_000_000,DAYS=7*86400000;
  const enc=new TextEncoder(),dec=new TextDecoder(),aad=enc.encode(ENTRY),vaultAad=enc.encode(VAULT);
  const manifest=Object.freeze({version:1,sourceBlob:'47934c5432b352740a11fc5accf44ffb5bbe60b0',format:'native-draw-readonly',frame:'/hani-native-records-frame.html',frameScriptSha256:'HQebhly6Tu/m0J+b+4+JoYoGFn+qug1tP+UbiJMR6N8=',frameBodySha256:'aHPqPb1lavdAWoJcgfyRIxSjKcdd1tM0KtWMrr7aQAQ=',maxBytes:MAX,includes:['staff','events','late','letters','meetings','duties','plans'],excludes:['credentials','civil-id','signature-ink','attachments','protected-HTML','API-responses']});
- const denied=()=>Error('لم تُجهّز نسخة السجلات المقيدة لهذا المدير أو انتهت صلاحيتها. افتح سجلاتي الأصلية بالحساب نفسه أثناء الاتصال.');
+ const denied=()=>Error('لم تُجهّز نسخة السجلات المقيدة لهذا المدير أو انتهت صلاحيتها. افتح منظومتي المدرسية الأصلية بالحساب نفسه أثناء الاتصال.');
  const same=(a,b)=>a?.id===b?.id&&a?.school===b?.school&&a?.role==='manager'&&b?.role==='manager';
  const owner=(a,b)=>a?.id===b?.id&&a?.school===b?.school;
  const validTrust=t=>t?.enabled===true&&Number.isFinite(t.until)&&Date.now()<t.until&&typeof t.epoch==='string';
@@ -52,7 +52,7 @@
 
  let active=null,mountGeneration=0;
  function unmount(){mountGeneration++;if(active){const old=active;active=null;clearInterval(old.timer);clearTimeout(old.deadline);window.removeEventListener('message',old.receive);window.removeEventListener('hani-offline-device-locked',old.close);window.removeEventListener('pagehide',old.close);document.removeEventListener('visibilitychange',old.visibility);old.frame.remove();old.finish(denied())}}
- async function mount(container,onCommand=()=>{}){unmount();const generation=mountGeneration;if(!container?.isConnected)throw denied();const p=await readProjection();const token=crypto.randomUUID(),frame=document.createElement('iframe');frame.title='سجلاتي المدرسية الأصلية — نسخة عرض محلية';frame.setAttribute('sandbox','allow-scripts');frame.setAttribute('referrerpolicy','no-referrer');frame.style.cssText='display:block;width:100%;min-height:70dvh;border:0;background:#f3f7f6';const close=()=>{if(active?.frame===frame)unmount()},visibility=()=>{if(document.hidden)close()};
+ async function mount(container,onCommand=()=>{}){unmount();const generation=mountGeneration;if(!container?.isConnected)throw denied();const p=await readProjection();const token=crypto.randomUUID(),frame=document.createElement('iframe');frame.title='منظومتي المدرسية الأصلية — نسخة عرض محلية';frame.setAttribute('sandbox','allow-scripts');frame.setAttribute('referrerpolicy','no-referrer');frame.style.cssText='display:block;width:100%;min-height:70dvh;border:0;background:#f3f7f6';const close=()=>{if(active?.frame===frame)unmount()},visibility=()=>{if(document.hidden)close()};
   // Opaque sandbox navigations bypass service-worker fallback in Chromium.
   // The controlled parent fetches only this pinned PUBLIC code-only document,
   // verifies every byte and mounts srcdoc. Never fetch protected HTML here.

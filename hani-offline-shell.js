@@ -68,7 +68,7 @@ if(!document.getElementById('offlineNav')){
  function status(text){$('state').textContent=text;}
 
  const roles={manager:'مدير المدرسة',teacher:'بوابة المعلم',parent:'بوابة ولي الأمر'};
- const titles={home:'سجلاتي المدرسية',attendance:'متابعة الطلاب',drafts:'مسودات السجلات',timetable:'الجدول المدرسي',archive:'الأرشيف المحفوظ',signatures:'المهام والتوقيعات',operations:'طابور العمليات',favorites:'المفضلة',settings:'الإعدادات'};
+ const titles={home:'منظومتي المدرسية',attendance:'متابعة الطلاب',drafts:'مسودات السجلات',timetable:'الجدول المدرسي',archive:'الأرشيف المحفوظ',signatures:'المهام والتوقيعات',operations:'طابور العمليات',favorites:'المفضلة',settings:'الإعدادات'};
 
  let nativeMountBusy=false,nativeMountEpoch=0,nativeActive=false;
  function nativeNav(active){nativeActive=!!active;document.documentElement.dataset.nativeHome=active?'1':'0';if(unlocked)$('offlineNav').hidden=!!active;}
@@ -113,7 +113,7 @@ if(!document.getElementById('offlineNav')){
  }
  function renderHome(account,snap,counts,draftPack,timetablePack,archivePack){
   if(!roles[account?.role]||snap&&snap.role!==account.role)throw Error('تعذر التحقق من بوابة النسخة المحفوظة.');
-  role=account.role;$('offlineRole').textContent='مدرسة الحني الابتدائية · '+roles[role];
+  role=account.role;$('offlineRole').textContent='مساحة العمل المدرسية · '+roles[role];
   $('snapshotDate').textContent=snap?'بيانات اليوم المحفوظة: '+snap.date:'لم تُجهّز بيانات اليوم على هذا الجهاز بعد.';
   $('homeQueueCount').textContent='بانتظار الإرسال: '+(counts.pending+counts.sending)+' · للمراجعة: '+(counts.blocked+counts.conflict);
   const daily=$('dailyTiles'),records=$('recordTiles'),favorites=$('favoriteTiles');daily.replaceChildren();records.replaceChildren();favorites.replaceChildren();
@@ -122,7 +122,7 @@ if(!document.getElementById('offlineNav')){
   const attendance=['✓','غياب وحضور الطلاب',attendanceDetail,'attendance',!!snap],requests=['✍','التوقيع التتابعي — طلبات المعلمين',hasTeachers?seq.teachers.length+' حسابات معلمين جاهزة لاستلام الطلب بعد الاتصال':'لا توجد حسابات معلمين مرتبطة ومجهزة؛ اربط الحسابات أثناء الاتصال','signatures',hasTeachers];
   const available=role==='manager'?(rows?[attendance,requests]:[requests,attendance]):role==='teacher'?[['▦','حصصي اليوم',attendanceDetail,'attendance',!!rows],['✍','مهامي اليومية والتوقيعات',hasTasks?seq.records.length+' طلبات توقيع جاهزة':'لا توجد طلبات توقيع مجهزة','signatures',hasTasks]]:[['▦','متابعة الأبناء وإفادات ولي الأمر',attendanceDetail,'attendance',!!rows]];
   if(role==='manager'){const a=$('offlineArchiveOpen');if(a){a.hidden=false;a.textContent='الأرشيف المحفوظ'+(archivePack?.entries?.length?' ('+archivePack.entries.length+')':'');}available.push(['▧','الأرشيف المحفوظ',archivePack?.entries?.length?archivePack.entries.length+' مستندات معتمدة محفوظة':'يحتاج تجهيزًا أثناء الاتصال','archive',true]);}else if($('offlineArchiveOpen'))$('offlineArchiveOpen').hidden=true;
-  if(role==='manager')available.push(['▤','مسودات الخطابات وغياب المعلمين',draftPack?draftPack.drafts.filter(x=>x.syncState!=='sent').length+' مسودات / طلبات — الموقعة تُرسل عند الاتصال':'جهّز المسودات من سجلاتي الأصلية','drafts',!!draftPack]);
+  if(role==='manager')available.push(['▤','مسودات الخطابات وغياب المعلمين',draftPack?draftPack.drafts.filter(x=>x.syncState!=='sent').length+' مسودات / طلبات — الموقعة تُرسل عند الاتصال':'جهّز المسودات من منظومتي المدرسية الأصلية','drafts',!!draftPack]);
   if(role!=='parent'&&$('offlineTimetable'))available.unshift(['▦',role==='teacher'?'جدولي المدرسي':'الجدول المدرسي',timetablePack?'نسخة مركزية محفوظة — عرض الجدول الفعلي':'لم يُجهّز جدول لهذا الحساب؛ افتحه عند الاتصال','timetable',!!timetablePack]);
   $('dailyTitle').textContent=role==='teacher'?'حصصي ومهامي اليوم':role==='parent'?'متابعة الأبناء':'أعمالي اليومية';
   preparedViews=new Set(available.filter(item=>item[4]).map(item=>item[3]));for(const item of available){daily.append(tile(...item));favorites.append(tile(...item));}
@@ -219,7 +219,7 @@ if(!document.getElementById('offlineNav')){
   $('passContainer').hidden=mode!=='legacy';$('passphrase').required=mode==='legacy';
   $('sync').disabled=!vault||!unlocked||busy||!connected;
  }
- function closed(){unlocked=false;closeArchive();closeNativeHome();role=null;view='home';trail=[];preparedViews.clear();$('queueCounts').textContent='';$('queue').hidden=true;$('records').replaceChildren();window.HaniOfflineWorkspace?.unmount($('offlineWorkspace'));$('dailyTiles').replaceChildren();$('recordTiles').replaceChildren();$('favoriteTiles').replaceChildren();$('offlineTimetable')?.replaceChildren();$('snapshotDate').textContent='';$('homeQueueCount').textContent='';$('offlineTitle').textContent='سجلاتي المدرسية';$('offlineRole').textContent='مدرسة الحني الابتدائية';$('offlineNav').hidden=true;$('offlineBack').hidden=true;$('lockedInfo').hidden=false;$('unlockForm').hidden=false;$('passphrase').value='';$('returnOnline').href='/hani-portal.html';connection();}
+ function closed(){unlocked=false;closeArchive();closeNativeHome();role=null;view='home';trail=[];preparedViews.clear();$('queueCounts').textContent='';$('queue').hidden=true;$('records').replaceChildren();window.HaniOfflineWorkspace?.unmount($('offlineWorkspace'));$('dailyTiles').replaceChildren();$('recordTiles').replaceChildren();$('favoriteTiles').replaceChildren();$('offlineTimetable')?.replaceChildren();$('snapshotDate').textContent='';$('homeQueueCount').textContent='';$('offlineTitle').textContent='منظومتي المدرسية';$('offlineRole').textContent='مساحة العمل المدرسية';$('offlineNav').hidden=true;$('offlineBack').hidden=true;$('lockedInfo').hidden=false;$('unlockForm').hidden=false;$('passphrase').value='';$('returnOnline').href='/hani-portal.html';connection();}
  async function list(){
   const result=await vault.list(),snap=await vault.snapshot(),items=Array.isArray(result?.items)?result.items:[];if(!unlocked||!vault.isOpen())return;
   if(result?.returnPath==='/api/signing/v5-original/index.html'||result?.returnPath==='/hani-portal.html')$('returnOnline').href=result.returnPath;

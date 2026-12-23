@@ -90,7 +90,7 @@ if(!document.getElementById('offlineNav')){
    await window.HaniNativeRecords.mount(host,cmd=>{
     if(!unlocked||!vault.isOpen()||role!=='manager'||view!=='home')return;
     if(cmd==='operations'||cmd==='favorites'){status('');setView(cmd);return;}
-    if(!preparedViews.has(cmd)){status('هذا القسم يحتاج نسخة مجهزة أو اتصالًا بالخادم؛ لم تُنفذ أي عملية.');return;}
+    if(!preparedViews.has(cmd)){status('هذا القسم يحتاج نسخة مجهزة أو اتصالًا بالخادم؛ لم تُنفذ أي عملية.');if(cmd==='attendance'||cmd==='drafts'){closeNativeHome();document.getElementById('offlineNav').hidden=false;}return;}
     status('');if(cmd==='timetable')void openTimetable();else setView(cmd);
    });
    if(epoch!==nativeMountEpoch||!unlocked||!vault.isOpen()||view!=='home')return;nativeNav(true);sizeNativeHome();
@@ -100,7 +100,7 @@ if(!document.getElementById('offlineNav')){
 
  function setView(next,remember=true){
   if(!unlocked||!role||!Object.hasOwn(titles,next))return false;
-  if(next==='signatures'&&role==='parent'||next==='drafts'&&(role!=='manager'||!preparedViews.has('drafts'))||next==='timetable'&&(!preparedViews.has('timetable')||!$('offlineTimetable'))||next==='archive'&&(role!=='manager'||!$('offlineArchive')))return false;
+  if(next==='attendance'&&!preparedViews.has('attendance')||next==='signatures'&&role==='parent'||next==='drafts'&&(role!=='manager'||!preparedViews.has('drafts'))||next==='timetable'&&(!preparedViews.has('timetable')||!$('offlineTimetable'))||next==='archive'&&(role!=='manager'||!$('offlineArchive')))return false;
   if(next!=='timetable')$('offlineTimetable')?.replaceChildren();if(next!=='archive')closeArchive();if(next!=='home')closeNativeHome();
   if(remember&&next!==view){if(next==='home')trail=[];else trail.push(view);}
   view=next;$('queue').dataset.view=next;$('offlineTitle').textContent=titles[next];const heading=$('offlineWorkspaceHeading');if(heading)heading.textContent=next==='signatures'?(role==='manager'?'طلبات التوقيع إلى المعلمين':'الطلبات والإفادات المستلمة'):'متابعة الطلاب — بيانات اليوم';$('offlineBack').hidden=next==='home';
@@ -119,7 +119,7 @@ if(!document.getElementById('offlineNav')){
   const daily=$('dailyTiles'),records=$('recordTiles'),favorites=$('favoriteTiles');daily.replaceChildren();records.replaceChildren();favorites.replaceChildren();
   const rows=snap?.rows?.length||0,seq=snap?.sequential;
   const hasTeachers=!!seq?.teachers?.length,hasTasks=!!seq?.records?.length,attendanceDetail=rows?rows+' متابعة محفوظة — افتح السجل':'لا توجد حصص أو متابعات مجهزة لهذا الحساب';
-  const attendance=['✓','غياب وحضور الطلاب',attendanceDetail,'attendance',!!rows],requests=['✍','التوقيع التتابعي — طلبات المعلمين',hasTeachers?seq.teachers.length+' حسابات معلمين جاهزة لاستلام الطلب بعد الاتصال':'لا توجد حسابات معلمين مرتبطة ومجهزة؛ اربط الحسابات أثناء الاتصال','signatures',hasTeachers];
+  const attendance=['✓','غياب وحضور الطلاب',attendanceDetail,'attendance',!!snap],requests=['✍','التوقيع التتابعي — طلبات المعلمين',hasTeachers?seq.teachers.length+' حسابات معلمين جاهزة لاستلام الطلب بعد الاتصال':'لا توجد حسابات معلمين مرتبطة ومجهزة؛ اربط الحسابات أثناء الاتصال','signatures',hasTeachers];
   const available=role==='manager'?(rows?[attendance,requests]:[requests,attendance]):role==='teacher'?[['▦','حصصي اليوم',attendanceDetail,'attendance',!!rows],['✍','مهامي اليومية والتوقيعات',hasTasks?seq.records.length+' طلبات توقيع جاهزة':'لا توجد طلبات توقيع مجهزة','signatures',hasTasks]]:[['▦','متابعة الأبناء وإفادات ولي الأمر',attendanceDetail,'attendance',!!rows]];
   if(role==='manager'){const a=$('offlineArchiveOpen');if(a){a.hidden=false;a.textContent='الأرشيف المحفوظ'+(archivePack?.entries?.length?' ('+archivePack.entries.length+')':'');}available.push(['▧','الأرشيف المحفوظ',archivePack?.entries?.length?archivePack.entries.length+' مستندات معتمدة محفوظة':'يحتاج تجهيزًا أثناء الاتصال','archive',true]);}else if($('offlineArchiveOpen'))$('offlineArchiveOpen').hidden=true;
   if(role==='manager')available.push(['▤','مسودات الخطابات وغياب المعلمين',draftPack?draftPack.drafts.length+' مسودات محفوظة — لا تصدر دون مراجعة':'جهّز المسودات من سجلاتي الأصلية','drafts',!!draftPack]);

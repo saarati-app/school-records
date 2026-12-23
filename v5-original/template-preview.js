@@ -78,6 +78,33 @@
  #app #hani-other-files-page .hani-other-link .ico{font-size:clamp(30px,4vw,43px);line-height:1.15}
  #app #hani-other-files-page .hani-other-link b{font-size:clamp(17px,2vw,22px);font-weight:800}
  #app #hani-other-files-page .hani-other-link small{font-size:clamp(13px,1.35vw,16px)}
+
+#app .hani-collection,#app .hani-record-list{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-rows:auto!important;align-items:stretch!important;gap:12px!important;min-width:0;width:100%;box-sizing:border-box}
+#app .hani-record-list{padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+#app .hani-collection>:not([hidden]),#app .hani-record-list>:not([hidden]){min-width:0;max-width:100%;box-sizing:border-box}
+#app .hani-collection>button:is(.tile,.ops91tile):not([data-record-tool]),#app .hani-collection>a.hani-other-link,#app .hani-collection>.g87item,#app .hani-collection>.g99favitem,#app .hani-record-list>.listrow,#app .hani-collection>.hani-record-card,#app .hani-collection>.hani-compact-preview{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:center!important;text-align:center!important;min-height:144px!important;height:auto!important;max-height:none!important;gap:8px;box-sizing:border-box;padding:10px!important;border:1px solid #bed4c8!important;border-radius:18px!important;background:linear-gradient(155deg,#fff,#e1f3e9)!important;color:#174c43!important;box-shadow:0 3px 0 #c3d9cb,0 7px 12px #254e3917!important;overflow-wrap:anywhere;white-space:normal!important}
+#app .hani-collection>:nth-child(4n+2),#app .hani-record-list>.listrow:nth-child(4n+2){background:linear-gradient(155deg,#fff,#e8f1ff)!important}
+#app .hani-collection>:nth-child(4n+3),#app .hani-record-list>.listrow:nth-child(4n+3){background:linear-gradient(155deg,#fff,#fff2d9)!important}
+#app .hani-collection>:nth-child(4n+4),#app .hani-record-list>.listrow:nth-child(4n+4){background:linear-gradient(155deg,#fff,#eee6fc)!important}
+#app .hani-collection>button.tile:not([data-record-tool]),#app .hani-collection>a.hani-other-link{align-items:center!important}
+#app .hani-collection .tile b,#app .hani-record-list .open,#app .hani-collection .ops91tile,#app .hani-collection .g87item{line-height:1.4!important;font-size:clamp(16px,2vw,21px)!important;font-weight:750!important}
+#app .hani-collection .tile .ico{font-size:clamp(30px,3.6vw,44px)!important}
+#app .hani-collection .hani-preview-tile,#app .hani-record-list>.listrow>.open,#app .hani-collection>.g87item>:first-child,#app .hani-collection>.g99favitem>button:first-child,#app .hani-collection>.hani-compact-preview>button:first-child{display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:center!important;text-align:center!important;background:transparent!important;box-shadow:none!important;min-width:0!important;width:100%;white-space:normal!important;overflow-wrap:anywhere!important;flex:1;padding:8px!important;border:0!important}
+#app .hani-collection .hani-preview-tile{justify-content:flex-start!important}#app .hani-collection.hani-outer-grid .hani-preview-tile{justify-content:center!important}
+#app .hani-collection .hani-template-preview,#app .hani-collection .hani-template-unavailable{height:clamp(110px,15vw,175px);width:100%;object-fit:contain}
+#app .hani-collection.hani-outer-grid>.hani-record-card .hani-template-preview{display:block!important}
+#app .hani-collection.hani-outer-grid>.hani-record-card .hani-template-unavailable{display:grid!important}
+#app .hani-collection.hani-outer-grid>.hani-record-card .hani-template-caption{display:block!important}
+#app .hani-collection.hani-outer-grid>.hani-record-card .hani-preview-tile{justify-content:flex-start!important;background:transparent!important}
+#app .hani-collection.hani-outer-grid>.hani-record-card .hani-preview-tile .ico{display:none!important}
+#app .hani-collection .hani-template-unavailable:has(img){box-sizing:border-box;width:100%;height:clamp(110px,15vw,175px);overflow:hidden}
+#app .hani-collection .hani-template-unavailable:has(img)>img{width:100%;height:100%;object-fit:contain}
+#app .hani-collection .hani-card-tools{flex-direction:row!important;display:flex!important;min-width:0;min-height:44px;justify-content:space-between;gap:4px;padding:4px;box-sizing:border-box}
+#app .hani-collection .hani-card-tools button{padding:5px!important;font-size:12px!important;min-width:0;white-space:normal!important}#app .hani-collection .hani-inline-thumb{margin:0}
+#app .hani-collection .g87star{align-self:center;flex:0 0 auto!important;min-height:42px}
+#app .hani-collection>.hani-compact-preview:has([data-record-tool]){min-height:84px!important;height:auto!important;align-self:start}
+@media(max-width:699px){#app .hani-collection,#app .hani-record-list{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}}
+@media(min-width:1440px) and (hover:hover) and (pointer:fine){#app .hani-collection,#app .hani-record-list{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
 `;document.head.append(css);
  const action=(label,fn)=>{const b=add('button',label);b.type='button';b.onclick=fn;return b};
  const plain=t=>String(t).replace(/ — (?:محفوظ|جزئي|جاهز للتعبئة)$/,'').trim();
@@ -234,6 +261,18 @@ function sourceButton(meta){if(meta.origin==='packs4998'&&meta.draft)draft={...m
 function movedSpec(m){const id=m.id||m.key,record=String(id||'').split('@')[0];if(m.asset&&/^(waiting|accountability|identity-\d{2})$/.test(m.asset))return {asset:m.asset,reference:m.previewReference===true};if(record==='paper-attendance')return {asset:null,record,native:'paper'};if(record==='newLetter'||record==='newAssignment')return {asset:null,record,native:'letter',source:record};if(record.startsWith('word:'))return {asset:null,record,native:'word',source:record.slice(5)};return null}
 function renderMoved(grid,destination){if(!grid)return;for(const [key,m] of Object.entries(db.registry497?.cardPlacement||{})){if(!safeRecordKey(key)||m.destination!==destination||m.origin===destination||[...grid.querySelectorAll('[data-record-favorite]')].some(b=>b.dataset.recordFavorite===key&&!b.closest('[hidden]')))continue;const wrap=add('article');wrap.className='hani-record-card';const b=action('',()=>{if(grid.closest('dialog[open]'))grid.closest('dialog[open]').close();if((m.id||m.key)==='paper-attendance'&&window.HaniOpenPaperAttendance){window.HaniOpenPaperAttendance(b);return}sourceButton(m)?.click()});b.className='tile hani-preview-tile';b.dataset.haniMovedCard=key;b.dataset.recordFavorite=key;if(/^(waiting|accountability|identity-\d{2})$/.test(m.asset||'')){const thumb=add('img');thumb.className='hani-template-preview';thumb.alt='معاينة النموذج: '+m.title;thumb.src=new URL('template-previews/'+m.asset+'.jpg',location.href).href;thumb.loading='lazy';b.append(thumb)}else if(movedSpec(m)){const ph=add('span','معاينة النموذج');ph.className='hani-template-unavailable';b.append(ph);lazyThumb(ph,movedSpec(m),m.title)}b.append(add('b',m.label||m.title),add('small',m.caption||'فتح السجل'));wrap.append(b);const toolbar=add('div');toolbar.className='hani-card-tools';toolbar.append(action('معاينة',()=>{if(grid.closest('dialog[open]'))grid.closest('dialog[open]').close();const p=movedSpec(m);if(p){preview(p,m.title,b);return}const source=sourceButton(m);source?.closest('.hani-record-card')?.querySelector('.hani-card-tools button')?.click()}));attachMenu(wrap,b,toolbar,m);wrap.append(toolbar);grid.append(wrap)}}
 
+function layoutMenus(){
+ const cards='button.tile,button.ops91tile,a.hani-other-link,.hani-record-card,.hani-compact-preview,.g87item,.g99favitem,.listrow';
+ for(const g of root.querySelectorAll('.grid,.ops91grid,.g87grid,.g99favgrid,.hani-preview-grid,.hani-settings-menu')){
+  const children=[...g.children].filter(x=>!x.hidden),valid=children.length>0&&children.every(x=>x.matches(cards))&&!g.closest('form,.hani-preview-pane')&&!g.querySelector('table,canvas,input,select,textarea');
+  g.classList.toggle('hani-collection',valid&&!g.classList.contains('hani-home-main-grid'));
+ }
+ for(const p of root.querySelectorAll('.panel')){
+  const rows=[...p.children].filter(x=>!x.hidden);
+  const valid=rows.length>0&&rows.every(x=>x.matches('.listrow')&&x.querySelector(':scope > button.open.grow:is([data-go],[data-act="openDoc"],[data-act="previewTeacher"],[data-act="eventEdit"],[data-a14="teacher"],[data-a14="waitdate"],[data-a14="event"],[data-a14="ledger"],[data-a14="inquiries"],[data-a14="waitteacher"],[data-a14="waitone"],[data-a14="dayfile"],[data-a13="open"])')&&!x.querySelector('input,select,textarea,table,canvas'));
+  p.classList.toggle('hani-record-list',valid);
+ }
+}
  function mount(){
   if(typeof route!=='string'||!Array.isArray(window.schoolCatalog4990)||root.classList.contains('hani-preview-open'))return;
   if(route==='settings')for(const p of root.querySelectorAll('.panel')){if(p.children.length&&[...p.children].every(x=>x.classList.contains('listrow')&&x.children.length===1))p.classList.add('hani-settings-menu')}
@@ -265,6 +304,7 @@ attachMenu(wrap,b,toolbar,{id,key,title:plain(title),origin:route,draft:route===
    }else wrap.append(toolbar);
   }
   let target=root.querySelector('.grid');if(route==='favorites4990')target=root.querySelector('.g99favgrid');if(route==='attendance'&&!target&&Object.values(db.registry497?.cardPlacement||{}).some(x=>x.destination===route)){target=add('div');target.className='grid hani-preview-grid';root.append(target)}if(route!=='home')renderMoved(target,route);if(route==='other-files'){const relocated=root.querySelector('#hani-home-moved-records');if(relocated){renderMoved(relocated,'home');relocated.parentElement.hidden=!relocated.childElementCount}}
+  layoutMenus();
  }
  let queued=false;new MutationObserver(()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;mount()})}).observe(root,{childList:true,subtree:true});mount();
 })();

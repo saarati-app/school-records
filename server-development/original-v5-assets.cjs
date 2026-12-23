@@ -17,7 +17,7 @@ function originalV5Assets(root=path.join(__dirname,'..','v5-original'),{retireme
       replace("const name=id=>db.staff.find(p=>p.id===id)?.name||(id==='principal'?db.director:id||'غير مسند');","const retiredProfile2026=id=>(db.rawRetiredStaff2026||[]).find(x=>String(x.id)===String(id))?.profile;const historyStaff2026=()=>[...db.staff,...(db.rawRetiredStaff2026||[]).map(x=>x.profile).filter(p=>p&&!db.staff.some(a=>String(a.id)===String(p.id)))];const name=id=>db.staff.find(p=>p.id===id)?.name||retiredProfile2026(id)?.name||(id==='principal'?db.director:id||'غير مسند');");
       replace("...db.staff.flatMap(p=>[...(db.events.some(e=>e.absent===p.id)?[teacherDoc(p.id,'inquiries')]:[])","...historyStaff2026().flatMap(p=>[...(db.events.some(e=>e.absent===p.id)?[teacherDoc(p.id,'inquiries')]:[])");
       replace("p=db.staff.find(p=>p.id===id)||{name:name(id)},title=","p=db.staff.find(p=>p.id===id)||retiredProfile2026(id)||{name:name(id)},title=");
-      body=Buffer.from(html);
+      body=Buffer.from(require('./raw-signature-surface.cjs').apply(html));
     }
     out[prefix+rel]={type,body};
   };

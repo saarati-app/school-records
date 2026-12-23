@@ -21,3 +21,14 @@ test('clean original UI and absence/signature files exact; legacy external confi
   assert.equal((await req('sw.js','a')).status,404);
  }finally{await new Promise(r=>server.close(r));}
 });
+
+test('hosted legacy review and letter use shared ink without altering frozen original',()=>{
+ const root=path.join(__dirname,'..','v5-original'),frozen=fs.readFileSync(path.join(root,'index.html'),'utf8');
+ const base=originalV5Assets(root)[prefix+'index.html'].body.toString('utf8'),hosted=originalV5Assets(root,{retirementHistory:true})[prefix+'index.html'].body.toString('utf8');
+ assert.equal(base,frozen);
+ assert.ok(hosted.includes("inkPad16=SchoolInk496.pad(c)"));assert.ok(hosted.includes("inkPad17=SchoolInk496.pad(c)"));
+ assert.ok(hosted.includes("image:inkPad16.image(),demo:true"));assert.ok(hosted.includes("name:n,image:inkPad17.image(),at:"));
+ assert.ok(hosted.includes("c.haniInkPad2026=SchoolInk496.pad(c"));
+ assert.ok(hosted.includes("$('#sig').haniInkPad2026.clear()"));
+ assert.equal((hosted.match(/c\.onpointerdown=e=>/g)||[]).length,0);
+});

@@ -1,8 +1,8 @@
 name: Dot responsive signing pad and actual portals
 on:
   push:
-    branches: [task/v5-signature-height-20261223, dot-v5-responsive-signature-pad-20261223, hani-v5-6-development, task/v5-portal-offline-cancellation-20261223]
-    paths: ['ink496.js','v5-original/ink496.js','tests/hani-responsive-signature-pad.pg.browser.cjs','.github/workflows/dot-responsive-signing-pad.yml']
+    branches: [task/v5-unified-inner-cards-signatures-20261223, task/v5-signature-height-20261223, dot-v5-responsive-signature-pad-20261223, hani-v5-6-development, task/v5-portal-offline-cancellation-20261223]
+    paths: ['ink496.js','v5-original/ink496.js','tests/hani-responsive-signature-pad.pg.browser.cjs','server-development/raw-signature-surface.cjs','server-development/original-v5-assets.cjs','.github/workflows/dot-responsive-signing-pad.yml']
 permissions:
   contents: read
 jobs:

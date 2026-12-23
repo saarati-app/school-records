@@ -21,7 +21,9 @@ output{display:block;padding:.65rem;background:var(--tile);border:1px solid var(
 #records{padding:0 1.4rem}article{border:1px solid var(--line);background:var(--tile);border-radius:12px;padding:14px;margin:10px 0;min-width:0}canvas,iframe{max-width:100%}canvas{touch-action:none;overscroll-behavior:contain}#queueCounts{font-weight:bold}#offlineSequential{border-top:2px solid var(--accent);padding-top:10px;margin-top:16px}
 #queue[data-view=home] #offlineWorkspace,#queue[data-view=home] #operationList,#queue[data-view=home] #offlineSettings,#queue[data-view=home] #offlineFavorites{display:none}
 #queue:not([data-view=home]) #offlineHome{display:none}
-#queue[data-view]:not([data-view=attendance]):not([data-view=signatures]) #offlineWorkspace{display:none}
+#queue[data-view]:not([data-view=attendance]):not([data-view=signatures]):not([data-view=drafts]) #offlineWorkspace{display:none}
+#queue[data-view]:not([data-view=drafts]) #offlineOwnerDrafts{display:none}
+#queue[data-view=drafts] #offlineWorkspace > :not(#offlineOwnerDrafts){display:none}
 #queue[data-view=attendance] #offlineSequential,#queue[data-view=signatures] #offlineRows{display:none}
 #queue[data-view]:not([data-view=operations]) #operationList,#queue[data-view]:not([data-view=settings]) #offlineSettings,#queue:not([data-view=favorites]) #offlineFavorites{display:none}
 main:has(#queue:not([hidden])) #lockedInfo{display:none}#unlockForm{background:var(--tile);border:1px solid var(--line);border-radius:14px;padding:16px}#lockedInfo{margin:10px 0 16px}#offlineSettings,#offlineFavorites,#operationList{background:var(--tile);border:1px solid var(--line);border-radius:14px;padding:16px}

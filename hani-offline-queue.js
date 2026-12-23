@@ -53,11 +53,65 @@ async function unlockDevice({reauthorize=false}={}){
   secret=row.key;markPrepared();
  });
 }
+
+const rawPath=()=>/^\/api\/signing\/v5(?:-original)?\/index\.html$/.test(location.pathname);
+const ownerDraftError=()=>Error('لا توجد نسخة مسودات مرتبطة بمدير هذه المدرسة؛ جهّزها من سجلاتي الأصلية أثناء الاتصال.');
+const ownerMatch=(m,a)=>m?.id===a?.id&&m?.school===a?.school;
+async function nativeDraftSource(includeRows=false){
+ // Read both the ownership stamp and local snapshot in one read-only transaction.
+ // Never call the raw migration/bootstrap or create its database from a public shell.
+ return new Promise((resolve,reject)=>{
+  const r=indexedDB.open('school-records-durable-492');let settled=false,conn=null;
+  const finish=(e,value)=>{if(settled){conn?.close();return}settled=true;clearTimeout(timer);conn?.close();e?reject(e):resolve(value)};
+  const timer=setTimeout(()=>finish(ownerDraftError()),3500);
+  r.onupgradeneeded=()=>{try{r.transaction.abort()}catch{}};
+  r.onerror=r.onblocked=()=>finish(ownerDraftError());
+  r.onsuccess=()=>{conn=r.result;if(settled){conn.close();return}try{
+   const tx=conn.transaction('snapshots','readonly'),st=tx.objectStore('snapshots'),m=st.get('central-sync-base-v1'),c=includeRows?st.get('current'):null;
+   tx.oncomplete=()=>{try{const meta=m.result;if(!meta?.owner?.id||!meta.owner.school||!Number.isSafeInteger(meta.revision)||meta.revision<0)throw ownerDraftError();if(!includeRows)return finish(null,{owner:meta.owner,centralRevision:meta.revision});const raw=c.result;if(!raw||!Number.isSafeInteger(raw.rev)||typeof raw.json!=='string'||enc.encode(raw.json).length>2_000_000)throw ownerDraftError();const data=JSON.parse(raw.json);if(data.schema!==1||!Array.isArray(data.staff)||!Array.isArray(data.events))throw ownerDraftError();const retired=new Set(Array.isArray(data.rawRetiredStaff2026)?data.rawRetiredStaff2026.map(x=>String(x.source||x.sourceId||x.id||'')):Object.keys(data.rawRetiredStaff2026||{}));const ids=new Set(),teachers=[],counts=new Map();for(const p of data.staff)counts.set(p.id,(counts.get(p.id)||0)+1);for(const p of data.staff){const id=typeof p.id==='string'?p.id:'',name=typeof p.name==='string'?p.name.trim():'';if(!id||id==='principal'||id.length>128||/\p{Cc}/u.test(id)||!name||name.length>200||ids.has(id)||counts.get(id)!==1||retired.has(id)||p.active===false)continue;ids.add(id);teachers.push({id,name});}if(teachers.length>250)throw Error('قائمة المعلمين أكبر من الحد المخصص لمسودات الجهاز');finish(null,{owner:meta.owner,centralRevision:meta.revision,localRevision:raw.rev,teachers})}catch(e){finish(e)}};
+   tx.onerror=tx.onabort=()=>finish(ownerDraftError());
+  }catch(e){finish(ownerDraftError())}};
+ });
+}
+async function ownerGrant(account){
+ let actor;try{actor=await verify()}catch(e){if(!e.network)await disableTrust();throw e}
+ if(!same(account,actor)||actor.role!=='manager'){await disableTrust();throw ownerDraftError()}
+ let r;try{r=await fetch('/api/signing/project-owner/access',{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)})}catch(e){throw Object.assign(Error('لا يوجد اتصال للتحقق من صلاحية المدير'),{network:true})}
+ if(r.status===503&&r.headers.get('X-Hani-Maintenance')==='1')throw Object.assign(Error('الخادم في الصيانة'),{network:true});
+ if(!r.ok){if(r.status===401||r.status===403)await disableTrust();throw ownerDraftError()}
+ const g=await r.json();if(g.allowed!==true||g.nativeV5!==true){await disableTrust();throw ownerDraftError()}
+}
+async function ownerDraftScope(v,{requireOnline=false,source=false}={}){
+ if(v.account?.role!=='manager'||!deviceMode(await record()))throw ownerDraftError();
+ if(requireOnline||navigator.onLine){try{await ownerGrant(v.account)}catch(e){if(requireOnline||!e.network)throw e}}
+ const native=await nativeDraftSource(source);
+ if(!ownerMatch(native.owner,v.account))throw ownerDraftError();
+ const p=v.ownerDraftProjection;
+ if(!source&&(!p||!same(p.account,v.account)||!Number.isFinite(p.capturedAt)||Date.now()<p.capturedAt||Date.now()-p.capturedAt>=trustDays))throw ownerDraftError();
+ return native;
+}
+const draftDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+'T00:00:00Z'))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
+function ownerDraftFields(p,teachers){
+ const bounded=(x,n,required=false)=>{if(typeof x!=='string'||x.length>n||required&&!x.trim())throw Error('راجع الحقول المطلوبة وحدود طول النص');return x.trim()};
+ if(p?.kind==='letter')return {kind:'letter',recipient:bounded(p.recipient,200,true),title:bounded(p.title,200,true),body:bounded(p.body,4000,true)};
+ if(p?.kind==='absence'){
+  if(!teachers.some(x=>x.id===p.teacher))throw Error('المعلم غير موجود بالمعرف المحدد في القائمة المجهزة');
+  if(!draftDate(p.from)||!draftDate(p.to)||p.from>p.to||Date.parse(p.to)-Date.parse(p.from)>366*86400000)throw Error('اختر فترة غياب صحيحة من وإلى');
+  return {kind:'absence',teacher:p.teacher,from:p.from,to:p.to,notes:bounded(p.notes||'',1000)};
+ }
+ throw Error('هذا النوع من المسودات غير متاح');
+}
 function form(payload,role){if(!payload||!Object.hasOwn(forms,payload.action))throw Error('هذا الإجراء غير مدعوم دون اتصال');const {action}=payload;if((action==='parent-reply')!==(role==='parent')||action==='submit'&&role!=='teacher')throw Error('هذا الإجراء غير متاح لهذه البوابة');const data={action};for(const k of forms[action])if(Object.hasOwn(payload,k))data[k]=payload[k];if(!/^\d{4}-\d{2}-\d{2}$/.test(data.date||''))throw Error('التاريخ مطلوب');if(action==='parent-reply'?typeof data.noticeId!=='string':!Number.isSafeInteger(data.version)||!data.student)throw Error('مرجع النسخة المعروضة مطلوب ليُرسل الحفظ بأمان');if(action==='submit'&&!(typeof data.expectedWorkflowRevision==='string'||data.expectedWorkflowRevision===null))throw Error('مرجع المتابعة مطلوب');return data;}
 function lock(){secret=null;generation++;}
 window.addEventListener('pagehide',lock);
 if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='hani-offline-device-locked'){lock();window.dispatchEvent(new Event('hani-offline-device-locked'));}});
 window.HaniOfflineQueue=Object.freeze({lock,prepareDevice,unlockDevice,isOpen:()=>!!secret,
+
+ async captureOwnerDrafts(){return opened(async(v,save)=>{if(!rawPath()||!window.schoolStorage492)throw ownerDraftError();const native=await ownerDraftScope(v,{requireOnline:true,source:true});await ownerGrant(v.account);v.ownerDraftProjection={account:{...v.account},capturedAt:Date.now(),sourceRevision:native.centralRevision,localRevision:native.localRevision,teachers:native.teachers};if(!Array.isArray(v.ownerDraftItems))v.ownerDraftItems=[];await save();return true;})},
+ async ownerDrafts(){return opened(async(v)=>{if(v.account?.role!=='manager'||!v.ownerDraftProjection)return null;await ownerDraftScope(v);return {teachers:v.ownerDraftProjection.teachers,capturedAt:v.ownerDraftProjection.capturedAt,drafts:(v.ownerDraftItems||[]).map(x=>({...x}))}})},
+ async saveOwnerDraft(p){return opened(async(v,save)=>{await ownerDraftScope(v);const list=v.ownerDraftItems||[],fields=ownerDraftFields(p,v.ownerDraftProjection.teachers),old=p.id?list.find(x=>x.id===p.id):null;if(p.id&&!old)throw Error('لم تعد المسودة موجودة');if(old&&old.kind!==fields.kind)throw Error('نوع المسودة ثابت');if(!old&&list.length>=40)throw Error('بلغت الحد المسموح للمسودات المحلية');const now=new Date().toISOString(),item={id:old?.id||crypto.randomUUID(),...fields,created:old?.created||now,updated:now};v.ownerDraftItems=old?list.map(x=>x.id===old.id?item:x):[...list,item];await save();return item.id})},
+ async removeOwnerDraft(id){return opened(async(v,save)=>{await ownerDraftScope(v);const list=v.ownerDraftItems||[];if(!list.some(x=>x.id===id))throw Error('لم تعد المسودة موجودة');v.ownerDraftItems=list.filter(x=>x.id!==id);await save();})},
+ async reviewOwnerDraft(id){return opened(async(v,save)=>{if(!rawPath()||!window.schoolStorage492)throw Error('افتح سجلاتي الأصلية بالحساب نفسه ثم افتح المسودات من طابور العمل دون إنترنت');await ownerDraftScope(v,{requireOnline:true});const native=await ownerDraftScope(v,{requireOnline:true,source:true});const item=(v.ownerDraftItems||[]).find(x=>x.id===id);if(!item)throw Error('لم تعد المسودة موجودة');ownerDraftFields(item,native.teachers);if(item.kind==='absence'){const response=await fetch('/api/signing/legacy-stage',{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)});if(!response.ok)throw Error('لم يتم التحقق من المعلم في مرفقي');const central=await response.json();if(!Number.isSafeInteger(central.revision)||central.payload?.staff?.filter(x=>String(x.id)===item.teacher&&x.active!==false).length!==1)throw Error('لم يؤكد مرفقي هذا المعلم بالمعرف نفسه؛ راجع المزامنة قبل فتح نموذج الغياب.');}await ownerGrant(v.account);item.reviewedAt=new Date().toISOString();await save();return {...item,teacherName:native.teachers.find(x=>x.id===item.teacher)?.name};})},
  async mode(){return locked(async()=>{const row=await record();return !row?'none':deviceMode(row)?'device':'legacy';})},
  async suspendDevice(){lock();return locked(async()=>{await disableTrust();});},
  async hasVault(){return locked(async()=>!!(await record()));},
@@ -282,13 +336,13 @@ async function showPreparation(button){
   stage(0,'١. التحقق من الحساب وحماية الجهاز…');
   const staticResult=shellReady().then(()=>({ok:true}),error=>({ok:false,error}));
   try{
-   await q.prepareDevice(oldPass);mode='device';form.hidden=true;form.style.display='none';
+   await q.prepareDevice(oldPass);mode='device';if(rawPath()&&window.schoolStorage492)try{await q.captureOwnerDrafts()}catch{}form.hidden=true;form.style.display='none';
    stage(1,'٢. تجهيز بيانات اليوم والطلبات المدعومة…');
    const current=await q.list(),pending=current.items.some(i=>i.state!=='confirmed');
    const saved=await q.snapshot();const recent=!!saved&&saved.date===today()&&Date.now()-saved.capturedAt<120000;const snapshot=pending||recent?saved:await q.capture(today());
    stage(2,'٣. تثبيت ملفات التشغيل العامة والتحقق منها…');const installed=await staticResult;if(!installed.ok){if(snapshot){open.hidden=false;open.style.display='inline';}throw installed.error;}
    if(!snapshot){open.hidden=false;open.style.display='inline';throw Error('توجد عمليات معلقة محفوظة؛ افتح الطابور ثم جهّز نسخة جديدة.');}
-   if(pending){open.hidden=false;open.style.display='inline';}
+   if(pending||rawPath()){open.hidden=false;open.style.display='inline';}
    stage(3,pending?'النسخة السابقة محفوظة، والطابور بانتظار الإرسال.':'تم حفظ نسخة اليوم على هذا الجهاز'+(recent?' (مجهزة مسبقًا).':'.'));
    button.textContent='جاهز للعمل بدون إنترنت ✓';button.dataset.offlineReady='true';button.style.setProperty('background','#16794a','important');button.style.setProperty('color','#ffffff','important');state.style.color='#16794a';release();
   }catch(e){if(mode==='legacy'){form.hidden=false;form.style.display='inline-flex';send.disabled=false;}fail(e);}

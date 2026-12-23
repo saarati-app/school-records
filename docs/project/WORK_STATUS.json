@@ -4505,7 +4505,7 @@
   "v5_edge_persistent_worker_and_teacher_portal_20261223": {
     "status": "IN_PROGRESS_ISOLATED",
     "base": "7f9918372d2f39d0a3fcd2a9636e8d5a639071c7",
-    "updated_at_utc": "2026-12-23T05:50:41.699Z",
+    "updated_at_utc": "2026-12-23T05:57:26.754Z",
     "physical_evidence": "Owner Windows Microsoft Edge, actual latest 7f99183. 67% worker activation timeout despite authenticated snapshot; reported earlier repeating login. Owner second iPad screenshot shows exact linked-account removal guard but staff form only timetable; wants portal account management on teacher profile.",
     "offline": {
       "branch": "task/v5-edge-worker-recovery-20261223",
@@ -4522,18 +4522,36 @@
       "branch": "dot-v5-teacher-profile-account-20261223",
       "initial": "d80dff3e65d2ad7c21747919a3ebf2c7ebc43f7f",
       "initial_test": 51257474553,
-      "latest": "00378e1306e8689c7a460fbe52776de7cd463777",
-      "latest_test": 51259549469,
-      "result": "PASS actual UI/full schema; final credential exclusion test pending"
+      "latest": "43b7c86b77556bd15ed01528c8aeeead80fff06c",
+      "latest_test": 51260633167,
+      "result": "PASS 14 unit + actual Chromium/WebKit/PG all 38 tables, bound retire exact no resurrection, credential fields refused, owner role deny, reset/disable/enable session revoke"
     },
     "safe_to_deploy": false,
     "navigation": {
       "status": "IN_PROGRESS_ISOLATED",
-      "evidence": "5.27s actual iPad video: timetable → Home blank boot/loading and then raw home (no login form visible here), user reports intermittent login. Preserve authenticated session, no portal bounce."
+      "evidence": "5.27s actual iPad video: timetable → Home blank boot/loading and then raw home (no login form visible here), user reports intermittent login. Preserve authenticated session, no portal bounce.",
+      "branch": "dot-v5-timetable-direct-home-20261223",
+      "sha": "2ee68cc1f6c832767bd5b79332c53a8d1259274e",
+      "run": 51260707474
     },
     "meetings": {
       "status": "IN_PROGRESS_ISOLATED",
-      "evidence": "actual 7f99183 screenshots show category tiles repeated in annual/period groups and some cards lack previews; user asks one integrated role/committee group with meeting + formation + tasks + responsibilities, general meetings separate, roles drawn from staff settings by stable ID."
+      "evidence": "actual 7f99183 screenshots show category tiles repeated in annual/period groups and some cards lack previews; user asks one integrated role/committee group with meeting + formation + tasks + responsibilities, general meetings separate, roles drawn from staff settings by stable ID.",
+      "branch": "task/dot-v5-meeting-groups-20261223",
+      "sha": "e6ec94517c6c0d8bff9872280d8368e522a7f892"
+    },
+    "urgent_combined": {
+      "branch": "task/v5-edge-and-teacher-account-20261223",
+      "sha": "a36646a02b9d834a1f4d92329be1f91de6b1a59a",
+      "test": 51260681528,
+      "shared_head": "a36646a02b9d834a1f4d92329be1f91de6b1a59a",
+      "full_run": 51260867099,
+      "rootless_run": 51260867151,
+      "status": "EXACT_SHARED_CI_IN_PROGRESS_NOT_YET_DEPLOYED"
+    },
+    "record_cards": {
+      "status": "IN_PROGRESS_ISOLATED",
+      "scope": "consistent colorful category tiles, inner real template previews uniform, deduplicate visible cards not canonical data, ⋮ for favorite/reminders/custom entry edit+delete only, in-app full PDF before filling, fixed back and nav"
     }
   }
 }

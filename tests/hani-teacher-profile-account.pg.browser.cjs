@@ -50,9 +50,12 @@ test('actual owner teacher profile controls exact account, revokes sessions and 
  await card.getByRole('button',{name:'إعادة تفعيل حساب البوابة'}).click();await card.getByText(/حالة حساب البوابة: نشط/).waitFor();
  assert.equal((await pool.query("SELECT active FROM hani_sign_accounts WHERE id='extra-account'")).rows[0].active,true);assert.equal(new URL(a.url()).pathname,'/api/signing/v5-original/index.html');
  const oldSession=await auth.issue('extra-account');
- await card.getByRole('button',{name:'حذف المعلم الزائد من القائمة وأرشفة حسابه'}).waitFor();await a.locator('[data-raw-delete-staff2026="extra"]').click();
+ await card.getByRole('button',{name:'حذف المعلم وحساب البوابة',exact:true}).waitFor();assert.equal(await a.locator('[data-raw-delete-staff2026="extra"]').count(),1);
+ // Force unrelated central sync to win once just before the atomic retirement POST.
+ let changedRevision=false;await a.route('**/api/signing/legacy-stage/bindings',async r=>{if(!changedRevision&&r.request().method()==='POST'&&r.request().postDataJSON().action==='retire'){changedRevision=true;const fresh=await stage.read(owner);await stage.write(owner,{revision:fresh.revision,expectedAccount:owner.id,payload:{...fresh.payload,unrelatedSyncFixture:'preserved'}})}await r.continue()});
+ let deletionConfirmations=0;const capture=d=>{if(d.type()==='confirm'&&/حذف المعلم/.test(d.message())){deletionConfirmations++;assert.match(d.message(),/extra-login/);assert.match(d.message(),/إلغاء جلساته/)}};a.on('dialog',capture);await a.locator('[data-raw-delete-staff2026="extra"]').click();
  await a.locator('#retiredStaff2026').waitFor();await b.waitForFunction(()=>typeof db!=='undefined'&&db.staff.length===1&&db.rawRetiredStaff2026?.some(x=>x.id==='extra'),undefined,{timeout:25000});
- const result=await stage.read(owner);assert.deepEqual(result.payload.staff.map(x=>x.id),['keep']);assert.deepEqual(result.payload.rawRetiredStaff2026[0].profile,extra);
+ const result=await stage.read(owner);a.off('dialog',capture);await a.unroute('**/api/signing/legacy-stage/bindings');assert.equal(changedRevision,true);assert.equal(deletionConfirmations,1);assert.equal(result.payload.unrelatedSyncFixture,'preserved');assert.deepEqual(result.payload.staff.map(x=>x.id),['keep']);assert.deepEqual(result.payload.rawRetiredStaff2026[0].profile,extra);
  assert.equal(result.payload.rawRetiredStaff2026[0].account,'extra-account');
  assert.equal((await pool.query("SELECT active FROM hani_sign_accounts WHERE id='extra-account'")).rows[0].active,false);
  assert.equal((await pool.query("SELECT active FROM hani_sign_accounts WHERE id='keep-account'")).rows[0].active,true);

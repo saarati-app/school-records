@@ -11,7 +11,7 @@
  }
  function card(x){
   const a=el('article');a.dataset.noticeId=x.id;a.dataset.through=x.through;a.append(el('h3',x.title),el('p',x.body),el('p','مدة العرض: '+x.from+' إلى '+x.through));
-  for(const f of x.attachments||[]){const link=el('a','تنزيل المرفق: '+f.name);link.href=api+'/files/'+encodeURIComponent(x.id)+'/'+encodeURIComponent(f.id);a.append(link,el('br'));}
+  for(const f of x.attachments||[]){const link=el('a','تنزيل المرفق: '+f.name);link.href=api+'/files/'+encodeURIComponent(x.id)+'/'+encodeURIComponent(f.id);if(f.mime==='application/pdf'){link.setAttribute('data-hani-pdf-preview','');link.textContent='معاينة PDF: '+f.name}a.append(link,el('br'));}
   if(actor.role==='manager'){
    const label=!x.published?'غير منشور':x.from>today?'مجدول':x.through<today?'منتهي ومحفوظ':'ظاهر في البوابات المحددة';
    a.append(el('p',label+' | '+[x.audienceTeacher?'المعلمون':'',x.audienceParent?'أولياء الأمور':''].filter(Boolean).join('، ')));

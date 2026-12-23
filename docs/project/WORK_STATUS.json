@@ -5308,9 +5308,37 @@
     "database_restart_check": "pass"
   },
   "v5_committee_home_sync_conflicts_20261223": {
-    "status": "independent branches working for V5.6; V5.5 current live",
+    "status": "integrated candidate, tests in progress; V5.5 live",
     "scope": "Committee specific formal roles from exact source guide; actual attendance must remain explicit. Keep approved layout; compact semester/search header and home card move/rename/favorite. Actual sync conflict explanation, no deletion.",
-    "sync_conflict_candidate": "e6b5295fa8a4a5cc808e5295d69dd56a422b849a",
-    "next": "Integrate isolated branch changes only when validated. Verify V5.6 exact gates and publication."
+    "sync_conflict_candidate": "beb98900e9f58632cc655fe1e1fa050d26678bf8",
+    "next": "Integrate isolated branch changes only when validated. Verify V5.6 exact gates and publication.",
+    "candidate": "6e8febe7a26d116678094fc0bdde5eabfd546268",
+    "committee": {
+      "candidate": "ec52c42f0f1a9bc3cbab4ddf3a5c6075f37fc6b6",
+      "passed": 51414817232,
+      "guide_pages": [
+        17,
+        19,
+        21,
+        23,
+        25,
+        27,
+        29
+      ],
+      "unverified_local_committees": 3
+    },
+    "home": {
+      "candidate": "f010c494c18968c5e3ce2d7c8d2612033d673950",
+      "passed": [
+        51415542851,
+        51415542961
+      ]
+    },
+    "full": 51415984556,
+    "rootless": 51415984676,
+    "home_gate": 51415984666,
+    "sync_gate": 51415984757,
+    "exact_pdf": 51415984746,
+    "physical_acceptance": false
   }
 }

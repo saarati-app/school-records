@@ -1,12 +1,16 @@
 name: V5 staff daily canonical ledger verification
 on:
   push:
-    branches: [task/v5-staff-day-view-20261222, hani-v5-6-development]
+    branches: [task/v5-staff-day-view-20261222, task/v5-staff-day-canonical-fixture-20261223, hani-v5-6-development]
     paths: [hani-staff-ledger.js, tests/hani-staff-manager-integrated.pg.test.cjs, .github/workflows/staff-day-view.yml]
 permissions:
   contents: read
 jobs:
   real-pg-teacher-portal:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
     runs-on: ubuntu-24.04
     container: mcr.microsoft.com/playwright:v1.58.2-noble
     timeout-minutes: 12
@@ -22,6 +26,7 @@ jobs:
           --health-cmd "pg_isready -U hani_test -d hani_test"
           --health-interval 5s --health-timeout 5s --health-retries 12
     env:
+      HANI_TEST_BROWSER: ${{ matrix.browser }}
       HANI_TEST_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_test
       HANI_PDF_PYTHON: /usr/bin/python3
     steps:
@@ -34,7 +39,7 @@ jobs:
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core postgresql-client
       - run: |
-          for schema in schema sessions student-schema; do
+          for schema in schema sessions student-schema legacy-stage staff-account-binding; do
             psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"
           done
           node --check hani-staff-ledger.js

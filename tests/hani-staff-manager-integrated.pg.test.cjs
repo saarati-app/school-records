@@ -1,13 +1,15 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {Pool}=require('pg'),{randomUUID}=require('node:crypto'),fs=require('node:fs'),path=require('node:path');
-const {webkit,devices}=require('playwright');
+const {webkit,chromium,devices}=require('playwright');
 const {open:ledgerOpen}=require('../server-development/staff-ledger.cjs');
 const {open:studentOpen}=require('../server-development/student-store.cjs');
+const {open:stageOpen}=require('../server-development/legacy-stage.cjs');
 const {open:recordOpen}=require('../server-development/sequential-store.cjs');
 const {serve,sessions}=require('../server-development/sequential-http.cjs');
 const fixtureDay='2027-02-07'; // Sunday
 const project=path.resolve(__dirname,'..');
+const engine=process.env.HANI_TEST_BROWSER==='chromium'?chromium:webkit;
 
 test('manager daily page publishes two signed absence requests to actual teacher inbox and cumulative ledger', {timeout:90000}, async()=>{
  const db=new URL(process.env.HANI_TEST_DB);
@@ -17,11 +19,14 @@ test('manager daily page publishes two signed absence requests to actual teacher
  let browser,server;
  try{
   for(const [id,role,scope] of [[m,'manager',school],[t1,'teacher',school],[t2,'teacher',school],[cover,'teacher',school],[foreign,'teacher',school+'-other'],[s1,'student',school],[s2,'student',school]])await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[id,scope,role]);
-  const staff=ledgerOpen(pool), student=studentOpen(pool),record=recordOpen(pool),auth=sessions(pool);
+  const stage=stageOpen(pool),staff=ledgerOpen(pool,{boundRoster:true}), student=studentOpen(pool),record=recordOpen(pool),auth=sessions(pool);
+  const roster=[{id:'source-t1',name:'معلم أول',roles:['معلم']},{id:'source-t2',name:'معلم ثان',roles:['معلم']},{id:'source-cover',name:'معلم انتظار',roles:['معلم']}];
+  await stage.write({id:m},{revision:0,expectedAccount:m,payload:{schema:1,school:'مدرسة اصطناعية',director:'مدير المدرسة',year:'١٤٤٨',staff:roster,events:[],late:[],letters:[],meetings:[],duties:[],plans:{},serial:1,archives:[],lastSync:null,dirty:true}});
+  for(const [i,account] of [t1,t2,cover].entries())await pool.query('INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,$2,$3,$4)',[school,roster[i].id,account,m]);
   const assets={};for(const f of ['hani-sequential-ui.html','hani-sequential-ui.js','ink496.js','hani-visual-status.js','hani-staff-ledger.html','hani-staff-ledger.js','hani-ledger-calendar.js']){
    assets['/'+f]={type:f.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(project,f))};
   }
-  server=serve(record,auth,assets,{staffLedger:staff,studentStore:student,notificationInbox:require('../server-development/notification-inbox.cjs').open(pool),allowInsecureDevelopment:true});
+  server=serve(record,auth,assets,{legacyStage:stage,staffLedger:staff,studentStore:student,notificationInbox:require('../server-development/notification-inbox.cjs').open(pool),allowInsecureDevelopment:true});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const url='http://127.0.0.1:'+server.address().port;
   const tokens=new Map();for(const id of [m,t1,t2,cover,foreign])tokens.set(id,await auth.issue(id));
@@ -29,11 +34,11 @@ test('manager daily page publishes two signed absence requests to actual teacher
   await student.profile({id:m},s1,'Synthetic student one',1,'أ');
   await student.profile({id:m},s2,'Synthetic student two',2,'أ');
   for(const [grade,teacher] of [[1,t1],[2,t2]])await student.timetable({id:m},grade,'أ',0,'2027-02-01',[{period:1,start:420,end:465,subject:'Synthetic',teacher}]);
-  browser=await webkit.launch();
+  browser=await engine.launch();
   const manager=await browser.newPage({...devices['iPhone 13']});
   await manager.context().addCookies([{name:'hani_session',value:tokens.get(m),url}]);
   await manager.addInitScript(()=>{window.confirm=()=>true;});
-  await manager.goto(url+'/hani-staff-ledger.html?daily=1&date='+fixtureDay);
+  await manager.goto(url+'/hani-staff-ledger.html?daily=1&v5=1&date='+fixtureDay);
   await manager.locator('#batchTeachers input[value="'+t1+'"]').waitFor();
   await manager.locator('#batchTeachers input[value="'+t1+'"]').check();
   await manager.locator('#batchTeachers input[value="'+t2+'"]').check();
@@ -90,7 +95,7 @@ test('manager daily page publishes two signed absence requests to actual teacher
   assert.equal((await req(foreign,'records/'+r1+'/pdf?version='+final.version)).status,404);
   const ledger=await staff.list({id:m},t1,fixtureDay,fixtureDay);
   assert.equal(ledger.events[0].draft.id,r1);assert.equal(ledger.events[0].draft.approved,true);
-  await manager.goto(url+'/hani-staff-ledger.html?portal=1&view=ledger&date='+fixtureDay);
+  await manager.goto(url+'/hani-staff-ledger.html?portal=1&v5=1&view=ledger&date='+fixtureDay);
   await manager.locator('#teacher').selectOption(t1);
   await manager.locator('#load').click();
   await manager.waitForFunction(id=>[...document.querySelectorAll('#rows a')].some(a=>a.href.includes(encodeURIComponent(id))),r1);
@@ -108,6 +113,7 @@ test('manager daily page publishes two signed absence requests to actual teacher
   const allExpected=[...expectedByTeacher.values()].flatMap(x=>[x.absence,x.waiting]);
   assert.equal(new Set(allExpected).size,4,'two distinct accountabilities and two distinct waiting originals');
   const recordIds=links=>links.map(a=>new URL(a.href).searchParams.get('record'));
+  await manager.waitForFunction(expected=>{const ids=[...document.querySelectorAll('#rows a')].map(a=>new URL(a.href).searchParams.get('record')).sort();return ids.length===expected.length&&ids.every((id,i)=>id===expected[i]);},[...allExpected].sort());
   assert.equal(await manager.locator('#rows a').count(),4);
   assert.deepEqual((await manager.locator('#rows a').evaluateAll(recordIds)).sort(),allExpected.sort());
   assert.equal(await manager.locator('#rows [data-teacher]').count(),2,'each absent teacher is grouped once');
@@ -134,6 +140,6 @@ test('manager daily page publishes two signed absence requests to actual teacher
   assert.ok((await manager.locator('#teacherLedgerLink').getAttribute('href')).includes('date='+fixtureDay));
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM hani_sign_records WHERE school=$1',[school])).rows[0].n,before,'changing dates/viewing never creates a new canonical file');
 
-  console.log('V5_STAFF_DAY_CANONICAL_RECORDS_WAITING_NO_DUPLICATE_PASS');
+  console.log('V5_STAFF_DAY_CANONICAL_RECORDS_WAITING_NO_DUPLICATE_PASS_'+(process.env.HANI_TEST_BROWSER||'webkit'));
  }finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));await pool.end();}
 });

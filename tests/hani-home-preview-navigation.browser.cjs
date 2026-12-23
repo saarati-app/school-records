@@ -9,6 +9,7 @@ const server=http.createServer((req,res)=>{const p=new URL(req.url,'http://fixtu
  if(p==='/api/signing/me'){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({id:'synthetic-owner',role:'manager'}))}
  if(p==='/api/signing/paper-attendance/template.pdf'){res.setHeader('Content-Type','application/pdf');return res.end(assets[prefix+'templates4985/identity-03.pdf'].body)}
  if(p==='/api/signing/records'){res.setHeader('Content-Type','application/json');return res.end('[]')}
+ if(p==='/api/signing/attendance/period-workflow/daily-data'){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({students:[]}))}
  if(p===prefix+'index.html'){res.setHeader('Content-Type',types['.html']);return res.end(html)}
  if(vendor[p]||assets[p]){let a=vendor[p]||assets[p];res.setHeader('Content-Type',a.type);return res.end(a.body)}
  let f;if(p==='/hani-sequential-ui.html')f=path.join(root,p.slice(1));else if(p.startsWith(prefix)&&/^[a-zA-Z0-9_./-]+$/.test(p)&&!p.includes('..')){let rel=p.slice(prefix.length);f=path.join(rel.startsWith('template-previews/')?root:raw,rel)}

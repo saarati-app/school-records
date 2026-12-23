@@ -33,6 +33,9 @@ test('actual manager, teacher, parent and raw V5 signing fit viewport and retain
  assert.ok(await page.locator('#ppad16').evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0)));
  await page.locator('#pclear16').click();assert.ok(await page.locator('#ppad16').evaluate(c=>!c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0)));
  await page.locator('#pclose16').click();
+ // The synthetic test opened a nested school-settings dialog earlier. Close
+ // remaining fixture modals before navigating to a different underlying screen.
+ await page.evaluate(()=>{for(const d of [...document.querySelectorAll('dialog[open]')].reverse())d.close()});await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
  await page.evaluate(()=>{draft={number:1,date:today(),title:'Synthetic letter',recipient:'Synthetic',body:'Synthetic',assignment:false};go('letterForm')});
  await noOverflow(page,'#sig');await page.waitForTimeout(250);await page.locator('#sig').evaluate(c=>c.scrollIntoView({block:'center',inline:'center'}));await page.waitForTimeout(150);
  const beforeLetter=await page.locator('#sig').evaluate(c=>{const r=c.getBoundingClientRect();return {pad:!!c.haniInkPad2026,route,tag:c.dataset.haniSignaturePad,at:document.elementFromPoint(r.left+r.width*.2,r.top+r.height*.18)?.outerHTML?.slice(0,200),rect:[r.top,r.bottom,r.left,r.right],vh:innerHeight}});

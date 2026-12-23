@@ -15,8 +15,11 @@ async function prepare(){
   const res=await fetch(address(path),{credentials:'omit',cache:'no-store',redirect:'error'});
   if(!staticOK(path,res))throw Error('Invalid versioned public offline resource: '+path);
   return [path,res];}));
-  const cache=await caches.open(CACHE);for(const [path,res] of responses)await cache.put(address(path),res);
-  for(const path of STATIC)if(!staticOK(path,await cache.match(address(path))))throw Error('Public offline cache incomplete');
+  // Keep the freshly fetched approved public bytes for one bounded repair.
+  // Only the current code cache is recreated; prior complete caches and all
+  // private encrypted data are untouched.
+  const write=async()=>{const cache=await caches.open(CACHE);for(const [path,res] of responses)await cache.put(address(path),res.clone());for(const path of STATIC)if(!staticOK(path,await cache.match(address(path))))throw Error('Public offline cache incomplete: '+path);};
+  try{await write()}catch(e){await caches.delete(CACHE);await write();}
  })();
  preparation=p;try{await p}finally{if(preparation===p)preparation=null}
 }
@@ -60,8 +63,8 @@ self.addEventListener('fetch',e=>{
 self.addEventListener('message',e=>{
  if(e.data?.type==='hani-offline-cache-version'&&e.ports?.[0])e.ports[0].postMessage({cacheVersion:CACHE});
  if(e.data?.type==='hani-offline-activate')e.waitUntil(self.skipWaiting());
- if(e.data?.type==='hani-offline-public-status'&&e.ports?.[0])e.waitUntil((async()=>{try{const c=await caches.open(CACHE),paths=[...STATIC],all=await Promise.all(paths.map(p=>c.match(address(p))));e.ports[0].postMessage({ok:paths.every((p,i)=>staticOK(p,all[i])),cacheVersion:CACHE});}catch{e.ports[0].postMessage({ok:false,cacheVersion:CACHE});}})());
- if(e.data?.type==='hani-offline-prepare-public'&&e.ports?.[0])e.waitUntil(prepare().then(()=>e.ports[0].postMessage({ok:true,cacheVersion:CACHE}),()=>e.ports[0].postMessage({ok:false})));
+ if(e.data?.type==='hani-offline-public-status'&&e.ports?.[0])e.waitUntil((async()=>{try{const c=await caches.open(CACHE),paths=[...STATIC],all=await Promise.all(paths.map(p=>c.match(address(p))));e.ports[0].postMessage({ok:paths.every((p,i)=>staticOK(p,all[i])),cacheVersion:CACHE,missing:paths.filter((p,i)=>!staticOK(p,all[i]))});}catch{e.ports[0].postMessage({ok:false,cacheVersion:CACHE});}})());
+ if(e.data?.type==='hani-offline-prepare-public'&&e.ports?.[0])e.waitUntil(prepare().then(()=>e.ports[0].postMessage({ok:true,cacheVersion:CACHE}),e=>e.ports[0].postMessage({ok:false,error:String(e?.message||'prepare unavailable').slice(0,180)})));
 });
 self.addEventListener('push',e=>{let kind='inbox';try{const k=e.data?.json()?.kind;if(k==='tasks'||k==='test')kind=k}catch{}e.waitUntil(self.registration.showNotification('سجلاتي المدرسية',{body:kind==='tasks'?'لديك مهام مدرسية مستحقة اليوم':kind==='test'?'تم تفعيل إشعارات الجهاز — رسالة اختبار':'لديك إشعار أو معاملة بحاجة إلى المتابعة',tag:'hani-'+kind,renotify:true,data:{kind}}))});
 self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil((async()=>{const url=new URL(e.notification.data?.kind==='tasks'?'/?push=tasks':'/?push=inbox',self.location.origin).href;const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});const existing=windows.find(c=>new URL(c.url).origin===self.location.origin);if(existing){await existing.navigate(url);await existing.focus()}else await self.clients.openWindow(url)})())});

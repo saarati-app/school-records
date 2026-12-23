@@ -1,16 +1,16 @@
 {
-  "last_verified": "2026-12-23T20:49:45Z",
+  "last_verified": "2026-12-23T21:20:52Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "V5.10 published and externally verified; secure owner logout and legacy-compatible portal session revocation.",
+  "status": "V5.11 published externally verified; scoped conflict recovery for teacher roles/subject and schedule20.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "952de99fc52aa80bf5737299d82bc1f68204df59",
-  "staging_deployed_sha": "952de99fc52aa80bf5737299d82bc1f68204df59",
-  "infra_ref": "fe3aae5a8bc75b09ebb5e5540bafbcd8278db9c6",
-  "deployment_run": 51434302358,
-  "external_acceptance_run": 51434882378,
+  "verified_code_base": "cb0b5ec4e0729958a18bb58c89a069a34efd9e68",
+  "staging_deployed_sha": "cb0b5ec4e0729958a18bb58c89a069a34efd9e68",
+  "infra_ref": "4d9d8f85aa5d0bfc22f1821b5d08a072cd53f89d",
+  "deployment_run": 51440191565,
+  "external_acceptance_run": 51440802440,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "V5.10 live. User-led device acceptance pending; public search indexing watch remains.",
-  "next": "User device acceptance, address reported issues; no new deployment pending.",
+  "active_scope": "V5.11 live. Physical user conflict resolution and device acceptance pending.",
+  "next": "User can review exact conflict and choose server or device values. No live data changed by Dot; await feedback.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,7 +55,7 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "10ccb16bf411dc7a59aac17828495ee49d87d664",
+  "previous_staging_deployed_sha": "952de99fc52aa80bf5737299d82bc1f68204df59",
   "verified_release": {
     "sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
     "scope": "V5 exact universal PDF preview, native raster/WebKit white fix, in-app PDF attachments/timetable, shared menu visual system/settings, public root PWA install identity",
@@ -5452,5 +5452,27 @@
     "deployed_at_utc": "2026-12-23T20:47:58Z",
     "verified_at_utc": "2026-12-23T20:49:45Z",
     "physical_acceptance": false
+  },
+  "v5_scoped_sync_conflict_resolution_20261224": {
+    "status": "published externally verified",
+    "candidate": "cb0b5ec4e0729958a18bb58c89a069a34efd9e68",
+    "live_sha": "cb0b5ec4e0729958a18bb58c89a069a34efd9e68",
+    "version": "V5.11",
+    "branch": "task/v5-scoped-conflict-resolution-20261223",
+    "scope": "Exact nonidentity teacher roles/subject and schedule20 paths, independently changed/order-only set merges converge, owner-only recovery of selected/losing values, stale CAS 409, foreign manager 403, recovery reimport ignored, size bound, unresolved other identity/retirement conflicts guarded.",
+    "focused": 51437879185,
+    "full": 51438389571,
+    "rootless": 51438389573,
+    "raw_shared": 51438389575,
+    "removal": 51438389577,
+    "queue": 51438389541,
+    "permissions": 51438389733,
+    "stage": 51440191565,
+    "external": 51440802440,
+    "deployed": true,
+    "deployed_at_utc": "2026-12-23T21:19:19Z",
+    "verified_at_utc": "2026-12-23T21:20:52Z",
+    "physical_acceptance": false,
+    "actual_user_conflicts_unmodified": true
   }
 }

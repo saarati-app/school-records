@@ -1,15 +1,15 @@
 {
-  "last_verified": "2026-12-23T14:09:52Z",
+  "last_verified": "2026-12-23T15:02:49Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Exact 44c08c9 STAGE_READY; external HTTPS verification, certificate renewal, actual archived PDF and install identity confirmed; awaiting owner device acceptance.",
+  "status": "Raw V5 folder tree, raised visual cards, and unified exact teacher portal-account retirement deployed on Mrfqy; physical user acceptance pending.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
-  "staging_deployed_sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
-  "infra_ref": "ec284315570059abb922365e45fefa8e7e384195",
-  "deployment_run": 51351624457,
-  "external_acceptance_run": 51352134331,
+  "verified_code_base": "3f86e54140650033786c79a03e6bbb196fe7cdb2",
+  "staging_deployed_sha": "3f86e54140650033786c79a03e6bbb196fe7cdb2",
+  "infra_ref": "04ce4d7bc6f4110aeddb4743da87e5d1d492af9d",
+  "deployment_run": 51362715651,
+  "external_acceptance_run": 51363320886,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Dot: V5 hierarchical folder picker, raised cards and single-step exact linked-teacher removal; isolated until verified.",
+  "active_scope": "Release 3f86e54 published 18:01, externally verified 18:02 Riyadh. User notified; await user acceptance and new feedback.",
   "next": "User-led acceptance of current release (same original V5 URL, refresh without clearing data). Follow specific new issues; existing offline scope limited and physical acceptance not yet evidenced.",
   "pending": [
     "physical device acceptance",
@@ -4977,8 +4977,8 @@
   },
   "v5_folder_picker_cards_teacher_remove_20261223": {
     "requested_at": "2026-12-23T14:41:15Z",
-    "status": "in_progress; no new deployment",
-    "live_sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
+    "status": "published and externally verified",
+    "live_sha": "3f86e54140650033786c79a03e6bbb196fe7cdb2",
     "candidate_branch": "task/v5-folder-picker-cards-20261223",
     "candidate_sha": "3f86e54140650033786c79a03e6bbb196fe7cdb2",
     "earlier_candidate": "23e1a2c07fb2079b12faee450e1252add07b6012",
@@ -4989,8 +4989,8 @@
       "proof": "actual Chromium/WebKit V5 folder tree, home to other files to favorites to home; 12 nonblank PDF checks, fonts/shadow measured"
     },
     "pending": [
-      "integration test results exact SHA",
-      "safe merge full/rootless and external confirmation"
+      "Physical device acceptance by user; no real teacher deletion executed by Dot",
+      "Actually referenced approved history or assigned timetable remains guarded; portal account alone no longer prevents deletion"
     ],
     "folder_test": {
       "sha": "3fc8913e56ef3029f89c9bc47ec56a119f2892a2",
@@ -5011,6 +5011,13 @@
       51360954539,
       51360954644,
       51360954542
-    ]
+    ],
+    "safe_gate_runs": [
+      51361277799,
+      51361277946
+    ],
+    "deployment_run": 51362715651,
+    "external_verification_run": 51363320886,
+    "external_verified_at": "2026-12-23T15:02:49Z"
   }
 }

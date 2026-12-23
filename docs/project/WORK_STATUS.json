@@ -4503,7 +4503,7 @@
   "v5_edge_persistent_worker_and_teacher_portal_20261223": {
     "status": "URGENT_PUBLISHED_VERIFIED_UI_FOLLOWUPS_ACTIVE",
     "base": "7f9918372d2f39d0a3fcd2a9636e8d5a639071c7",
-    "updated_at_utc": "2026-12-23T06:34:29.974Z",
+    "updated_at_utc": "2026-12-23T06:36:14.454Z",
     "physical_evidence": "Owner Windows Microsoft Edge, actual latest 7f99183. 67% worker activation timeout despite authenticated snapshot; reported earlier repeating login. Owner second iPad screenshot shows exact linked-account removal guard but staff form only timetable; wants portal account management on teacher profile.",
     "offline": {
       "branch": "task/v5-edge-worker-recovery-20261223",
@@ -4570,7 +4570,7 @@
       "monthly_run": 51263556165
     },
     "cold_offline": {
-      "status": "COMBINED_TARGETED_PASS_READY_SHARED_EXACT_GATES",
+      "status": "SHARED_EXACT_GATES_IN_PROGRESS",
       "scope": "iPad physical cold reload showed standalone fallback; familiar role UI full red, accessible prepared works only, protect encrypted account. v9 candidate works from a36646a.",
       "branch": "dot-v5-cold-offline-home-20261223",
       "latest": "c9aa8b25459c1ced6b30fa729c1d52be10c7cf0a",
@@ -4583,7 +4583,11 @@
       "combined_tests": [
         51266444275,
         51266444344
-      ]
+      ],
+      "shared_sha": "ac641103e2dde384c5f1c8dbd6f854d284e11f87",
+      "full_run": 51267161781,
+      "rootless_run": 51267161792,
+      "offline_windows": 51267161861
     },
     "ui_combined": {
       "branch": "task/v5-ui-catalog-offline-20261223",
@@ -4607,7 +4611,7 @@
       "verified_at_utc": "2026-12-23T06:33:29Z"
     },
     "owner_local_offline_drafts": {
-      "status": "COMBINED_TARGETED_PASS_READY_SHARED_EXACT_GATES",
+      "status": "SHARED_EXACT_GATES_IN_PROGRESS",
       "branch": "dot-v5-owner-offline-drafts-v9-20261223",
       "base": "c37a82e9a3b1bf326886f66564cbeb09c47462b5",
       "scope": "trusted same-owner encrypted local blank-letter/teacher-absence intent drafts, selected exact staff IDs, cold edit/delete and explicit safe review/resume handoff online. Full raw native boot currently opens plain IDB before verifying owner; do not bypass; no unverified official issue or broad cache.",

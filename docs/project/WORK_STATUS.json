@@ -9,7 +9,7 @@
   "deployment_run": 51351624457,
   "external_acceptance_run": 51352134331,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "Live V5 release 44c08c9 published on Mrfqy 17:08 and externally verified 17:09 Riyadh. User notified with changelog and install instructions; leave stable for acceptance.",
+  "active_scope": "Dot: V5 hierarchical folder picker, raised cards and single-step exact linked-teacher removal; isolated until verified.",
   "next": "User-led acceptance of current release (same original V5 URL, refresh without clearing data). Follow specific new issues; existing offline scope limited and physical acceptance not yet evidenced.",
   "pending": [
     "physical device acceptance",
@@ -4974,5 +4974,24 @@
       "portal": true
     },
     "user_notified": true
+  },
+  "v5_folder_picker_cards_teacher_remove_20261223": {
+    "requested_at": "2026-12-23T14:41:15Z",
+    "status": "in_progress; no new deployment",
+    "live_sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
+    "candidate_branch": "task/v5-folder-picker-cards-20261223",
+    "candidate_sha": "57c20d093665e96501e63643bfe5d95cf63dcc59",
+    "earlier_candidate": "23e1a2c07fb2079b12faee450e1252add07b6012",
+    "earlier_test": {
+      "run": 51359703592,
+      "passed": 6,
+      "failed": 0,
+      "proof": "actual Chromium/WebKit V5 folder tree, home to other files to favorites to home; 12 nonblank PDF checks, fonts/shadow measured"
+    },
+    "pending": [
+      "current candidate adds larger desktop viewport and portal menu treatment, await CI",
+      "teacher exact-ID linked-account removal isolated separate branch; preserve historical signed documents and no actual user data deletion",
+      "safe merge, full and rootless release gates, staging update and external verification"
+    ]
   }
 }

@@ -18,4 +18,4 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
-      - run: node --test tests/hani-manzoomati-brand.test.cjs tests/hani-app-install-contract.test.cjs tests/hani-raw-release-badge.test.cjs tests/hani-home-preview-navigation.browser.cjs tests/hani-universal-record-preview.browser.cjs tests/hani-cold-offline-home.browser.cjs
+      - run: node --test --test-concurrency=1 tests/hani-manzoomati-brand.test.cjs tests/hani-app-install-contract.test.cjs tests/hani-raw-release-badge.test.cjs tests/hani-home-preview-navigation.browser.cjs tests/hani-universal-record-preview.browser.cjs tests/hani-cold-offline-home.browser.cjs

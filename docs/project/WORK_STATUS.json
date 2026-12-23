@@ -4758,5 +4758,14 @@
     "latest_run": 51302314583,
     "findings": "Source-backed exact version and full plain-request Arabic PDF actual HTTP+PG tests passed (role denial, version conflict, source pages, nonmutation). Native and owner PG and all Chromium/WebKit actual browser flows pass after versioned worker cache recovery; one test on failed public prepare exposed caught-error variable shadowing message event, corrected in final. Public repair may recreate only exact current public code cache; no touching encrypted private vault or prior caches. No signature without exact PDF prepared. User no new feedback.",
     "result": "All 3 actual browser/native/owner PG jobs GREEN; earlier backend HTTP/PG actual PDF source/plain render 51299834285 PASS unchanged. Runtime protected cache recovery and exact full PDF before every teacher signature, unavailable forms view-only online requirement. Live 4145946 untouched."
+  },
+  "v5_offline_approved_archive_20261223": {
+    "status": "ISOLATED_IN_PROGRESS",
+    "base": "502be3ad42d9fcb80bc97a05533b0a6568ca9093",
+    "candidate": "49f78e37aa0571d88a749bde072167209a6a7514",
+    "branch": "task/v5-offline-approved-archive-20261223",
+    "run": 51303707018,
+    "scope": "Owner manager only exact school account+owner stamp; bounded recent approved archive original PDFs, max 3 and 3 MB total, verify SHA256 stored central immutable bytes at capture and read, separate encrypted vault projection, no protected public cache, no issue/approval/mutation, no fabricated archive; easy archive entry in native and generic offline home, same-page viewer, direct download, revoke blob on route/lock. Automatic background capture after ordinary verified online prepare/reopen; not full archive.",
+    "updated_at_utc": "2026-12-23T09:58:33.445Z"
   }
 }

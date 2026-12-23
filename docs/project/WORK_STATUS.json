@@ -5036,15 +5036,43 @@
     },
     "navigation": {
       "branch": "task/v5-preview-bottom-nav-home-20261223",
-      "sha": "c19eeadf0ff52ea8f1167ebb9902977ebc4a0575",
-      "test": 51367182992,
-      "status": "focused prior home/time assertions passed; final category fixture fixed, pending"
+      "sha": "d34ff6a491f1bf3c95ac394e259b6899650f30d8",
+      "test": 51367832414,
+      "result": "passed actual Chromium and WebKit PDF and direct home after timer; home-only red task strip"
     },
-    "teacher": "independent task in progress; retain exact historical name and documents, retire portal and mark unassigned duties/timetable, prevent stale resurrection",
-    "offline": "independent task in progress, refresh snapshot and route actual usable, preserve secure prepared archive and drafts",
+    "teacher": {
+      "branch": "task/v5-transfer-teacher-history-20261223",
+      "sha": "94e713b0305413948c5823afcea55d1943d3c4e7",
+      "runs": [
+        51367752918,
+        51367752888
+      ],
+      "result": "passed real PG/browser, historical PDF bytes unchanged, exact-ID account/session retirement, future vacancy notices; integrated unique visible vacancy grouping"
+    },
+    "offline": {
+      "branch": "dot-v5-offline-attendance-entry-20261223",
+      "sha": "bf717a5cf63e6ae093f38ee8f7433b285b41394a",
+      "runs": [
+        51369849628,
+        51369849677
+      ],
+      "result": "15/15 passed; student offline role lock and same-account replay; prepared owner draft encrypted, preserved across cold reload; existing bounded prepared archive; public cache update retains previous verified shell; teacher absence auto official replay is separate ongoing task."
+    },
     "pending": [
-      "targeted CI and integrate without conflicts",
-      "full/rootless safe gates for exact release, actual Mrfqy update and external verification"
-    ]
+      "full and rootless exact verified gates then actual Mrfqy stage and external check",
+      "teacher absence actual signed offline automatic replay remains independent in development (not declared complete)"
+    ],
+    "integrated": {
+      "sha": "7a16ad17cc705c95887a8ee6d7cf031bf6a032ae",
+      "pre_gate_product": "0ad5a7003ff0e9d1866015eccf0ee9145d2b15ff",
+      "runs": [
+        51370138568,
+        51370138550,
+        51370138646,
+        51370138635
+      ],
+      "result": "all passed",
+      "rootless_previous_failure": "51369280419 checked old untransformed expected HTML; actual hosted retired name resolver deliberately added; test now derives exact approved runtime transform and asserts frozen default and role guards unchanged."
+    }
   }
 }

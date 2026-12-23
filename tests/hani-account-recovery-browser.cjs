@@ -34,7 +34,7 @@ test('real HTTP and WebKit: enroll the signed-in teaching account, recover once,
   const t=await teacher.newPage(), f=await phone.newPage();
   await t.goto(base+'/hani-account-recovery.html');
   await t.locator('#current').fill('lettersOnly');
-  await t.locator('#enroll button').click();
+  await t.locator('#enroll').getByRole('button',{name:'إصدار رموز استرداد جديدة',exact:true}).click();
   await t.locator('#codes').waitFor({state:'visible'});
   const [first,...siblings]=(await t.locator('#codes').textContent()).split('\n');
   assert.equal(siblings.length,4);assert.match(first,/^[A-Za-z0-9_-]{22}$/);
@@ -45,7 +45,7 @@ test('real HTTP and WebKit: enroll the signed-in teaching account, recover once,
   await f.locator('#newPassword').fill('73182654');
   await f.locator('#confirmPassword').fill('73182654');
   const recoveryResponse=f.waitForResponse(r=>r.url().endsWith('/account-recovery/recover'));
-  await f.locator('#recover button').click();
+  await f.locator('#recover').getByRole('button',{name:'استرداد الحساب',exact:true}).click();
   const recovered=await recoveryResponse;
   assert.equal(recovered.status(),200);
   assert.equal(recovered.headers()['cache-control'],'no-store');
@@ -63,13 +63,13 @@ test('real HTTP and WebKit: enroll the signed-in teaching account, recover once,
   assert.equal((await login).status(),200);
   await f.goto(base+'/hani-account-recovery.html');
   await f.locator('#current').fill('73182654');
-  await f.locator('#enroll button').click();
+  await f.locator('#enroll').getByRole('button',{name:'إصدار رموز استرداد جديدة',exact:true}).click();
   await f.locator('#codes').waitFor({state:'visible'});
   const aliasCode=(await f.locator('#codes').textContent()).split('\n')[0];
   await f.locator('#loginName').fill('ui-teacher-new');
   await f.locator('#namePassword').fill('73182654');
   const rename=f.waitForResponse(r=>r.url().endsWith('/account-recovery/username'));
-  await f.locator('#username button').click();
+  await f.locator('#username').getByRole('button',{name:'حفظ اسم المستخدم',exact:true}).click();
   assert.equal((await rename).status(),200);
   await f.getByText(/تم تغيير اسم المستخدم إلى ui-teacher-new/).waitFor();
   await assert.rejects(auth.login('ui-teacher','73182654',true),{status:401});

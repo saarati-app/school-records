@@ -35,6 +35,8 @@ on:
       - 'tests/hani-interface.spec.cjs'
       - 'tests/hani-sequential-ui.spec.cjs'
       - 'tests/hani-portal-ui.spec.cjs'
+      - 'tests/hani-module-navigation.test.cjs'
+      - 'tests/hani-role-login-visual.browser.cjs'
       - 'hani-v5-timetable.html'
       - 'v5-original/settings39.js'
       - 'drafts/staff-reconciliation/reviewed-calendar.pg.test.cjs'

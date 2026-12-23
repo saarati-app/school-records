@@ -176,6 +176,7 @@ function build({actor,tx,read,audit,validDate,gradeSection}){
   const q=await c.query('SELECT DISTINCT school FROM hani_student_days WHERE day=$1 ORDER BY school',[date]);
   for(const {school} of q.rows)await scan(c,{school},date);
  })},
+ review(session,id,revision){return tx(async c=>{const a=await actor(c,session);if(a.role!=='manager')fail(403,'Manager only');await ready(c);const r=await noteRow(c,a,id);if(r.workflow_revision!==revision)fail(409,'Notice changed');const state=(await read(c,a,r.student,r.date)).state;return {...DTO(r,a),studentName:state.profile?.name||r.student};})},
  list(session,date){return tx(async c=>{const a=await actor(c,session);validDate(date);await ready(c);if(!activeStaff(a)&&a.role!=='parent')fail(403,'Forbidden');
    if(activeStaff(a))await scan(c,a,date);
    const q=await c.query(`SELECT w.*,w.xmin::text AS workflow_revision,w.day::text AS date FROM hani_student_period_work w JOIN hani_sign_accounts s ON s.id=w.student AND s.school=w.school AND s.active AND s.role='student' WHERE w.school=$1 AND w.day=$2 AND ($3='manager' OR $3='teacher' AND w.kind='educational' AND w.teacher=$4 OR $3='parent' AND w.parent=$4 AND w.status IN ('parent-notified','replied','forwarded') AND EXISTS(SELECT 1 FROM hani_sign_parent_links l WHERE l.school=w.school AND l.student=w.student AND l.parent=$4)) ORDER BY w.grade,w.section,w.period,w.student`,[a.school,date,a.role,a.id]);

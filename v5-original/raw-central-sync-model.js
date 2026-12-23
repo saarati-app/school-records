@@ -95,7 +95,7 @@ function partialRosterMerge(base,local,remote,priorRosterBase=null){
  const blocked=new Set([...issues.flatMap(x=>x.ids),...(remote?.rawRetiredStaff2026||[]).map(x=>x.id)]),nextL=new Map(lm),nextR=new Map(rm),nextBase=new Map(bm);
  for(const id of new Set([...lm.keys(),...rm.keys()])){
   const l=lm.get(id),r=rm.get(id),b=bm.get(id);
-  if(blocked.has(id))continue;
+  if(blocked.has(id)){if(!l&&r&&!b&&issues.some(x=>x.type==='identity'&&x.ids.includes(id))&&!(remote?.rawRetiredStaff2026||[]).some(x=>x.id===id)){nextL.set(id,r);nextBase.set(id,r);}continue;}
   let shared;
   if(l&&r){
    // Same immutable ID: three-way merge only when every changed field is compatible.

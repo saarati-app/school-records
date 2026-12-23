@@ -2,7 +2,7 @@
 FROM node:22-bookworm-slim
 WORKDIR /app
 RUN apt-get update \
- && apt-get install -y --no-install-recommends weasyprint fonts-noto-core \
+ && apt-get install -y --no-install-recommends weasyprint fonts-noto-core poppler-utils \
  && rm -rf /var/lib/apt/lists/*
 COPY package.json ./
 RUN npm install --omit=dev --no-audit --no-fund && npm cache clean --force
@@ -14,6 +14,7 @@ COPY --chown=node:node templates-v6/ ./templates-v6/
 COPY --chown=node:node templates4985/ ./templates4985/
 COPY --chown=node:node template-previews/ ./template-previews/
 COPY --chown=node:node v5-original/ ./v5-original/
+RUN node server-development/render-approved-template-pages.cjs
 USER node
 ENV NODE_ENV=production
 EXPOSE 8443

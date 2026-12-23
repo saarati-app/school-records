@@ -6,7 +6,7 @@ const central=/^\/(?:hani-[a-z0-9-]+|staff-reconciliation)\.html$/;
 const raw=/^\/api\/signing\/v5(?:-original)?\/index\.html$/;
 const excluded=new Set(['/hani-account-recovery.html','/hani-offline.html','/hani-supervisor-login.html']);
 const portalPath=p=>p==='/'||p==='/hani-portal.html';
-const known=p=>!excluded.has(p)&&(central.test(p)||raw.test(p)||portalPath(p)||p==='/api/signing/owner-project.html');
+const known=p=>!excluded.has(p)&&(central.test(p)||raw.test(p)||portalPath(p));
 const safe=url=>{try{const u=new URL(url,location.href);if(u.origin!==location.origin||!known(u.pathname))return null;const q=new URLSearchParams();for(const k of ['portal','v5','daily'])if(u.searchParams.get(k)==='1')q.set(k,'1');const date=u.searchParams.get('date');if(/^\d{4}-\d{2}-\d{2}$/.test(date||''))q.set('date',date);const view=u.searchParams.get('view');if(['absence','waiting','ledger','day'].includes(view))q.set('view',view);return u.pathname+(String(q)?'?'+q:'')}catch{return null}};
 function trail(){try{const parsed=JSON.parse(sessionStorage.getItem(trailKey)||'[]');return Array.isArray(parsed)?parsed.filter(x=>typeof x==='string'&&safe(x)===x).slice(-24):[]}catch{return []}}
 function write(t){try{sessionStorage.setItem(trailKey,JSON.stringify(t.slice(-24)))}catch{}}
@@ -92,6 +92,7 @@ async function ownerDestination(view){
 function portalSection(view){const box=doc.querySelector('#home:not([hidden])');if(!box)return false;if(view==='home'){box.scrollIntoView({block:'start'});return true;}const target=view==='favorites'?doc.querySelector('#favoriteControls')?.closest('details'):doc.querySelector('#passwordControls:not([hidden])')||doc.querySelector('#supervisorControls:not([hidden])')||box.querySelector('.home-header');if(!target)return false;if(target.tagName==='DETAILS')target.open=true;target.scrollIntoView({block:'start'});return true;}
 async function destination(view){
  if(navigating)return;
+ try{if(window.parent!==window&&window.parent.location.origin===location.origin&&new URLSearchParams(location.search).get('embed')==='1'&&new URLSearchParams(location.search).get('paper')==='1'){const parent=window.parent,dlg=parent.document.getElementById('hani-paper-attendance-dialog');if(dlg?.open){parent.HaniViewGuard?.closeModal();if(!dlg.open&&view!=='home')parent.schoolLocalViewOpen?.(view);return;}}}catch{}
  const legacy=doc.querySelector('#v5-signing-back:not([hidden])');if(view==='home'&&legacy){legacy.click();return;}
  if(raw.test(location.pathname)&&window.schoolLocalViewOpen?.(view))return;
  try{if(window.parent!==window&&window.parent.location.origin===location.origin){if(window.parent.HaniViewGuard?.returnTimetable(view,window))return;if(window.parent.schoolLocalViewOpen?.(view))return;}}catch{}

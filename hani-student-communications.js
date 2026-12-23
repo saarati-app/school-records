@@ -12,9 +12,13 @@ async function req(path,data){
  const r=await fetch('/api/signing'+path,{credentials:'same-origin',cache:'no-store',method:data?'POST':'GET',...(data?{headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
  const value=await r.json().catch(()=>null);if(!r.ok)throw Object.assign(Error(r.status===401?'انتهت الجلسة. سجّل الدخول مجددًا.':r.status===403?'هذه العملية غير متاحة لهذا الحساب.':r.status===409?'تغيّرت حالة الطلب؛ اعرض اليوم من جديد.':value?.error||'تعذر إتمام الطلب.'),{status:r.status});return value;
 }
-function clear(){epoch++;actor=null;loaded=null;dirty=false;draftRevision++;lastPayload='';$('direct-form').reset();for(const n of ['absence-items','workflow-items'])$(n).replaceChildren();for(const n of ['controls','absence','workflow','day-link','direct-evidence'])$(n).hidden=true;}
+function clear(){closeReview();epoch++;actor=null;loaded=null;dirty=false;draftRevision++;lastPayload='';$('direct-form').reset();for(const n of ['absence-items','workflow-items'])$(n).replaceChildren();for(const n of ['controls','absence','workflow','day-link','direct-evidence'])$(n).hidden=true;}
 async function check(){const current=await req('/me');if(!actor||current.id!==actor.id||current.school!==actor.school||current.role!==actor.role){clear();throw Object.assign(Error('تغيّر الحساب. اعرض الصفحة مجددًا.'),{status:401});}}
 async function act(fn){if(busy)return;busy=true;const b=[...document.querySelectorAll('button')].filter(x=>!x.disabled);b.forEach(x=>x.disabled=true);try{await fn();}catch(e){if([401,403].includes(e.status))clear();msg(e.message,true);}finally{b.forEach(x=>x.disabled=false);busy=false;}}
+let reviewUrl=null,reviewGeneration=0;
+function closeReview(){reviewGeneration++;if(reviewUrl)URL.revokeObjectURL(reviewUrl);reviewUrl=null;const dlg=$('reply-preview');if(dlg?.open)dlg.close();$('reply-preview-pages')?.replaceChildren();$('reply-preview-frame')?.removeAttribute('src');}
+async function openReview(query){await check();closeReview();const g=reviewGeneration,session=actor;const r=await fetch('/api/signing/attendance/review-pdf?'+new URLSearchParams({...query,expectedAccount:actor.id}),{credentials:'same-origin',cache:'no-store'});if(!r.ok)throw Object.assign(Error(r.status===409?'تغيرت الإفادة. حدّث القائمة أولاً.':'تعذرت معاينة الإفادة'),{status:r.status});const bytes=await r.arrayBuffer();await check();if(g!==reviewGeneration||actor!==session)return;reviewUrl=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));$('reply-preview-download').href=reviewUrl;$('reply-preview').showModal();if(window.HaniPdfPreview){$('reply-preview-frame').hidden=true;try{await window.HaniPdfPreview.renderBytes(new Uint8Array(bytes),$('reply-preview-pages'));}catch{if(g===reviewGeneration)$('reply-preview-pages').textContent='تعذر رسم الصفحات؛ يمكن تنزيل PDF الكامل.';}}else{$('reply-preview-frame').hidden=false;$('reply-preview-frame').src=reviewUrl;}}
+$('reply-preview-close').onclick=closeReview;$('reply-preview').addEventListener('cancel',e=>{e.preventDefault();closeReview();});
 const button=(title,run,primary=false)=>{const b=el('button',title);b.type='button';if(primary)b.dataset.primary='';b.onclick=()=>act(run);return b;};
 const status={submitted:'بانتظار مراجعة المدير',internal:'محفوظ داخليًا ولم يُرسل', 'parent-notified':'أُرسل لولي الأمر',replied:'وصل رد ولي الأمر',forwarded:'تم اعتماد الرد وإرساله للمعلم',pending:'بانتظار اعتماد المدير',approved:'معتمدة في سجل الغياب',rejected:'غير معتمدة',unseen:'لم يطّلع ولي الأمر',seen:'اطّلع ولي الأمر'};
 const desc={lateMinutes:'دقائق التأخر',learning:'متابعة تعليمية',homeworkNote:'ملاحظة الواجب',assessment:'التقييم',comment:'التعليق',educational:'المتابعة التعليمية',note:'ملاحظة',notes:'ملاحظات',academic:'متابعة تعليمية',participation:'المشاركة',homework:'الواجب',recitation:'التسميع',behavior:'السلوك',test:'اختبار',instructions:'التعليمات',performance:'الأداء'};
@@ -34,7 +38,7 @@ function workflow(x){
  for(const [k,v] of Object.entries(x.fields||{}))if(Object.hasOwn(desc,k)&&['string','number'].includes(typeof v)&&v!=='')a.append(el('p',desc[k]+': '+({present:'حاضر',absent:'غائب','excused-leave':'مستأذن',unrecorded:'لم يرصد',partial:'حاضر جزئياً',completed:'تم','not-completed':'لم يتم','not-applicable':'لا ينطبق'}[v]||v)));
  const update=async(action,extra={},feedback='تم حفظ الإجراء.')=>{await check();await req(endpoint,{action,...row,...extra});await load(feedback);};
  if(actor.role==='manager'){
-  if(x.waitingNote)a.append(el('p','ملاحظة الانتظار: '+x.waitingNote));
+  a.append(button('معاينة المستند الكامل PDF',()=>openReview({kind:'followup',date:row.date,id:x.id,revision:x.revision})));if(x.waitingNote)a.append(el('p','ملاحظة الانتظار: '+x.waitingNote));
   if(['submitted','internal'].includes(x.status)){
    if(x.status==='submitted')a.append(button('حفظ داخلي دون إشعار',()=>update('internal-save',{},'تم الحفظ داخليًا دون إرسال إشعار.')));
    const panel=el('fieldset'),p=el('input'),signatureRequired=el('input');signatureRequired.type='checkbox';signatureRequired.style.width='auto';p.maxLength=128;p.autocomplete='off';panel.append(el('legend','إرسال متابعة معتمدة'),label('معرّف ولي الأمر عند تعدد الحسابات المرتبطة',p),label('طلب توقيع ولي الأمر على الرد',signatureRequired));
@@ -55,7 +59,7 @@ function absence(x){
  const a=el('article'),student=x.student,day=String(x.day||loaded).slice(0,10);
  a.append(el('h3',x.studentName||student),el('p',status[x.status]||'إفادة غياب'),el('p',x.body));
  attachments(a,x.attachments,id=>'/api/signing/attendance/absence-file/'+encodeURIComponent(id));
- if(x.status==='pending'){
+ if(['pending','approved','rejected'].includes(x.status))a.append(button('معاينة الإفادة والمرفقات PDF',()=>openReview({kind:'absence',date:day,student,parent:x.parent})));if(x.status==='pending'){
   const r=el('textarea');r.maxLength=1000;a.append(label('ملاحظات القرار (سبب الرفض مطلوب)',r));
   const decide=async decision=>{if(decision==='rejected'&&!r.value.trim())throw Error('اكتب سبب الرفض.');await check();await req('/attendance/absence-decision',{student,date:day,parent:x.parent,decision,reason:r.value.trim()});await load(decision==='approved'?'اعتُمدت الإفادة وربطت بسجل غياب الطالب.':'حُفظ قرار رفض الإفادة.');};
   a.append(button('اعتماد الإفادة وربطها بسجل الغياب',()=>decide('approved'),true),button('رفض مع سبب',()=>decide('rejected')));

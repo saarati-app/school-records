@@ -4,7 +4,7 @@
  const storage=window.schoolStorage492,model=window.HaniRawSyncModel;if(!storage||!model)return;
  let running=false,pending=false,timer=null,owner=null;
  const node=document.createElement('div');node.id='hani-central-sync-state';node.setAttribute('role','status');node.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 14px;color:#17654d;font:13px system-ui;background:#edf7f3';
- const label=document.createElement('span'),retry=document.createElement('button');retry.type='button';retry.textContent='مزامنة الآن';retry.hidden=true;retry.style.cssText='padding:4px 9px;font:inherit';const backup=document.createElement('button');backup.type='button';backup.textContent='حفظ نسخة الجهاز';backup.hidden=true;backup.style.cssText=retry.style.cssText;backup.onclick=()=>storage.exportCommitted();retry.onclick=()=>void tick(true);const review=document.createElement('details');review.hidden=true;review.style.cssText='flex:1 0 100%;color:#7a3423;background:#fff8ef;border:1px solid #edd2bb;border-radius:10px;padding:8px;max-width:100%;overflow-wrap:anywhere';const reviewTitle=document.createElement('summary');reviewTitle.textContent='مراجعة اختلافات سجلات المعلمين';reviewTitle.style.cssText='cursor:pointer;font-weight:bold';const reviewBody=document.createElement('div');review.append(reviewTitle,reviewBody);node.append(label,backup,review);
+ const label=document.createElement('span'),retry=document.createElement('button');retry.type='button';retry.textContent='مزامنة الآن';retry.hidden=true;retry.style.cssText='padding:4px 9px;font:inherit';const backup=document.createElement('button');backup.type='button';backup.textContent='حفظ نسخة الجهاز';backup.hidden=true;backup.style.cssText=retry.style.cssText;backup.onclick=()=>storage.exportCommitted();retry.onclick=()=>void tick(true);const review=document.createElement('details');review.hidden=true;review.style.cssText='flex:0 1 auto;color:#7a3423;background:#fff8ef;border:1px solid #edd2bb;border-radius:8px;padding:4px 8px;max-width:100%;overflow-wrap:anywhere';const reviewTitle=document.createElement('summary');reviewTitle.textContent='مراجعة اختلافات سجلات المعلمين';reviewTitle.style.cssText='cursor:pointer;font-weight:bold';const reviewBody=document.createElement('div');review.append(reviewTitle,reviewBody);node.append(label,backup,review);
  let lastReview='';
  function showReview(issues,local,remote){
   const relevant=issues||[],entries=relevant.map(issue=>({...issue,rows:issue.ids.map(id=>({id,local:local?.staff?.find(x=>String(x.id)===id),remote:remote?.staff?.find(x=>String(x.id)===id)}))}));
@@ -36,6 +36,7 @@
  async function identity(){const [a,g]=await Promise.all([request('me'),request('project-owner/access')]);if(a.role!=='manager'||!a.id||!a.school||g.allowed!==true||g.nativeV5!==true)throw Object.assign(Error('لا توجد جلسة مدير مخولة بمزامنة السجلات'),{authorization:true});return {id:a.id,school:a.school}}
  const sameOwner=(a,b)=>a?.id===b?.id&&a?.school===b?.school;
  const safeApply=()=>typeof db!=='undefined'&&typeof draw==='function'&&typeof draft!=='undefined'&&!draft&&typeof renderedDraft!=='undefined'&&!renderedDraft&&!storage.busy&&!document.querySelector('dialog[open],#editor :focus,input:focus,textarea:focus,select:focus');
+ function repaintConfirmed(){const x=window.scrollX,y=window.scrollY,active=document.activeElement;db=storage.readInitial();draw();window.scrollTo(x,y);requestAnimationFrame(()=>{if(document.activeElement===document.body||document.activeElement===active)window.scrollTo(x,y);});}
  async function local(){await storage.idle();const revision=storage.state.revision;try{if(revision)await storage.verify();return {payload:storage.readInitial(),revision:storage.state.revision}}catch(e){if(storage.busy||storage.state.revision!==revision)throw Object.assign(Error('جارٍ حفظ البيانات'),{retryLocal:true});throw Object.assign(Error(e.message||'تعذر التحقق من التخزين المحلي'),{storageFault:true})}}
  async function tick(manual=false){
   if(running){pending=true;return}if(!navigator.onLine){offlineStatus();return}
@@ -48,7 +49,7 @@
    if(!remote.payload){const issues=model.identityIssues(before.payload,before.payload);if(issues.length){showReview(issues,before.payload,{staff:[]});status('توجد هويات معلمين بحاجة إلى مراجعة قبل مزامنة النسخة الأولى. بيانات الجهاز محفوظة.',true);return}}
    const combined=remote.payload?model.merge(meta?.base??null,before.payload,remote.payload,meta?.rosterBase??null):{payload:before.payload,conflicts:[]};
    if(combined.conflicts.length){
-    const conflictText='توجد بيانات متعارضة لم تُعتمد؛ تواصل المزامنة التلقائية لبقية المعلمين دون حذف أي نسخة.';
+    const conflictText='توجد سجلات متعارضة محفوظة للمراجعة؛ تستمر مزامنة بقية البيانات تلقائيًا.';
     const partial=model.partialRosterMerge(meta?.base??null,before.payload,remote.payload,meta?.rosterBase??null);
     showReview(partial.issues,before.payload,remote.payload);
     const previousRoster=meta?.rosterBase??meta?.base?.staff??[];
@@ -66,8 +67,8 @@
     // Persist only the shared roster baseline; untouched conflict ancestors are essential.
     const preservedBase=meta?.base?{...meta.base,staff:partial.rosterBase}:null;
     if(!await storage.centralSyncApply(partial.local,before.revision,{owner:a,revision:remote.revision,base:preservedBase,rosterBase:partial.rosterBase})){pending=true;return}
-    if(refresh){db=storage.readInitial();draw()}
-    status('تمت مزامنة تغييرات المعلمين الآمنة في الاتجاهين تلقائياً. '+conflictText,true);return
+    if(refresh)repaintConfirmed();
+    status('تم حفظ البيانات المتوافقة. '+conflictText,true);return
    }
    if(!sameOwner(a,await identity())||storage.state.revision!==before.revision){pending=true;return}
    if(!remote.payload||!model.equivalent(combined.payload,remote.payload)){
@@ -81,7 +82,7 @@
    if(!model.equivalent(before.payload,target)&&!safeApply()){status('تم حفظ النسخة على الخادم؛ يكتمل التحديث بعد التحرير',false,'pending');return}
    const needsRefresh=!model.equivalent(before.payload,target);
    if(!await storage.centralSyncApply(target,before.revision,{owner:a,revision:remote.revision,base:target})){pending=true;return}
-   if(needsRefresh){db=storage.readInitial();draw();}
+   if(needsRefresh)repaintConfirmed();
    if(navigator.onLine){status('تم الحفظ — متزامن مع مرفقي',false,'confirmed');label.title='الإصدار المركزي '+remote.revision}else offlineStatus();
   }catch(e){
    if(e.retryLocal){pending=true;return}
@@ -104,6 +105,6 @@
  }
  function queue(){clearTimeout(timer);timer=setTimeout(()=>void tick(),350)}
  const previous=storage.write;storage.write=async function(d){const ok=await previous.call(storage,d);if(ok){if(navigator.onLine)status('تم الحفظ على الجهاز — جارٍ المزامنة',false,'pending');else offlineStatus();queue();}return ok};
- addEventListener('offline',offlineStatus);addEventListener('online',queue);addEventListener('focus',queue);addEventListener('pageshow',queue);document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue()});setInterval(()=>{if(!document.hidden)queue()},5000);
+ addEventListener('offline',offlineStatus);addEventListener('online',queue);addEventListener('focus',queue);addEventListener('pageshow',queue);document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue()});setInterval(()=>{if(!document.hidden)queue()},10000);
  window.HaniRawCentralSync=Object.freeze({start:()=>tick(true),sync:()=>tick(true)});
 })();

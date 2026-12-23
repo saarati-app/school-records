@@ -34,11 +34,11 @@ test('partial roster sync brings four teachers to both devices while preserving 
  const deleted={...p.remote,staff:p.remote.staff.filter(x=>x.id!=='d')};
  assert.equal(partialRosterMerge(b,p.local,deleted,p.rosterBase).changed,false);
 });
-test('duplicate names and civil IDs never propagate, unrelated additions still do',()=>{
+test('canonical remote IDs are visible locally, but local same-name and civil-ID duplicates never upload',()=>{
  const local={...seed,staff:[{id:'a',name:'Same  Name'},{id:'c',name:'Civil local',civilId:'١٢٣٤'},{id:'safe',name:'Independent'}]};
  const remote={...seed,staff:[{id:'b',name:'Same Name'},{id:'d',name:'Civil remote',civilId:'1234'}]};
  const p=partialRosterMerge(null,local,remote);
- assert.deepEqual(p.remote.staff.map(x=>x.id),['b','d','safe']);assert.equal(p.local.staff.length,3);
+ assert.deepEqual(p.remote.staff.map(x=>x.id),['b','d','safe']);assert.deepEqual(p.local.staff.map(x=>x.id),['a','c','safe','b','d']);assert.deepEqual(p.rosterBase.map(x=>x.id),['safe','b','d']);
  assert.ok(merge(null,p.local,p.remote,p.rosterBase).conflicts.length);
 });
 test('first-contact partial roster baseline never resurrects a subsequently deleted teacher',()=>{
@@ -57,7 +57,7 @@ test('unresolved duplicate on one device does not block independent edits to alr
  assert.equal(merge(base,local,remote).payload,null);
  const p=partialRosterMerge(base,local,remote);assert.equal(p.changed,true);
  for(const copy of [p.local,p.remote]){assert.equal(copy.staff.find(x=>x.id==='a').subject,'iPad edit');assert.equal(copy.staff.find(x=>x.id==='b').subject,'Windows edit');assert.ok(copy.staff.some(x=>x.id==='ipad-new'));assert.ok(copy.staff.some(x=>x.id==='win-new'))}
- assert.equal(p.local.staff.some(x=>x.id==='windows-majed'),false);assert.equal(p.remote.staff.some(x=>x.id==='ipad-majed'),false);
+ assert.equal(p.local.staff.some(x=>x.id==='windows-majed'),true);assert.equal(p.local.staff.some(x=>x.id==='ipad-majed'),true);assert.equal(p.remote.staff.some(x=>x.id==='ipad-majed'),false);
  assert.ok(p.issues.some(x=>x.type==='identity'&&x.ids.includes('ipad-majed')&&x.ids.includes('windows-majed')));
  const next=partialRosterMerge({...base,staff:p.rosterBase},{...p.local,staff:p.local.staff.filter(x=>x.id!=='ipad-majed')},p.remote,p.rosterBase);
  assert.equal(next.local.staff.some(x=>x.id==='windows-majed'),true);assert.equal(next.local.staff.some(x=>x.id==='ipad-majed'),false);assert.equal(next.remote.staff.some(x=>x.id==='windows-majed'),true);
@@ -87,3 +87,5 @@ test('server retirement removes only untouched acknowledged copies and preserves
  const localRef={...base,events:[{id:'new-event',teacher:'extra'}]};assert.equal(merge(base,localRef,remote).payload,null);
  const conflicted=partialRosterMerge(base,{...base,school:'my edit'},{...remote,school:'remote edit'});assert.deepEqual(conflicted.local.staff,[keep]);assert.deepEqual(conflicted.remote.staff,[keep]);
 });
+
+test('copying a central same-name identity into local view never revives acknowledged deletion',()=>{const canonical={id:'remote-id',name:'Same name'},duplicate={id:'local-id',name:'Same name'},remote={...seed,staff:[canonical]},base={...seed,staff:[canonical]},local={...seed,staff:[duplicate]};const p=partialRosterMerge(base,local,remote);assert.deepEqual(p.local.staff,[duplicate]);assert.deepEqual(p.remote.staff,[canonical]);});

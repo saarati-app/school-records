@@ -5286,5 +5286,17 @@
     "database_restart_check": "pass",
     "physical_device_acceptance": false,
     "legacy_native_fixture": "old-route synthetic expected /v5/index.html; actual canonical /v5-original/index.html, actual two-context PG success; no old route restoration"
+  },
+  "v5_teacher_core_subject_matrix_20261223": {
+    "status": "candidate exact tests pending; V5.4 live",
+    "candidate": "080b750856f6aae92a68bbbea3caf3951b81056f",
+    "scope": "Full height scroll with fixed nav clearance. Only math, Arabic and science assignable. Gray others, already assigned cells locked with exact owner name. No takeover via scoped API; non-core unassigned canonical slots remain null, no invented teacher.",
+    "full": 51412298921,
+    "rootless": 51412299022,
+    "teacher_settings": 51412299013,
+    "timetable_scope": 51412298889,
+    "owner_permissions": 51412298965,
+    "physical_acceptance": false,
+    "next": "Verify latest exact scope, teacher/PG attendance/waiting and full/rootless; then publish V5.5 and external verify."
   }
 }

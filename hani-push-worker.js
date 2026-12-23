@@ -12,7 +12,7 @@ let preparation=null,refreshed=false; // worker-script revision validates fresh 
 async function prepare(){
  if(preparation)return preparation;
  const p=(async()=>{const responses=await Promise.all([...STATIC].map(async path=>{
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),7000);let res;try{res=await fetch(address(path),{credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});}finally{clearTimeout(timer)}
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),11000);let res;try{res=await fetch(address(path),{credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});}finally{clearTimeout(timer)}
   if(!staticOK(path,res))throw Error('Invalid versioned public offline resource: '+path);
   return [path,res];}));
   // Keep the freshly fetched approved public bytes for one bounded repair.

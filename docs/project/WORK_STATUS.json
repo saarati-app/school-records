@@ -1,13 +1,13 @@
 {
-  "last_verified": "2026-12-23T19:25:10Z",
+  "last_verified": "2026-12-23T19:53:20Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "V5.3 published and externally verified. Home 5 cards and taller shared actual staff-absence signature. V5.4 internal cards, typed password eye, scoped teacher assignment matrix in isolated integration.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "47601778925e795b6fcf9cff4b27be6712a39731",
-  "staging_deployed_sha": "47601778925e795b6fcf9cff4b27be6712a39731",
-  "infra_ref": "d15791ab259a59cc0bf7a8bfb862a1f2ef9c351d",
-  "deployment_run": 51417797899,
-  "external_acceptance_run": 51418315926,
+  "verified_code_base": "1ecb2bb2f12a023a9a1ad46f03ca3a38550c5c86",
+  "staging_deployed_sha": "1ecb2bb2f12a023a9a1ad46f03ca3a38550c5c86",
+  "infra_ref": "651c93addc4af94a8ec8c44da80a8e08607e292e",
+  "deployment_run": 51423478882,
+  "external_acceptance_run": 51423925357,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "V5.3 live; V5.4 exact shared candidate awaiting final full/rootless and timetable test. No more production deployments until exact gates; restore point 01 immutable.",
   "next": "Publish V5.4 after exact successful gates and external confirmation, then user-led actual device acceptance.",
@@ -55,7 +55,7 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "080b750856f6aae92a68bbbea3caf3951b81056f",
+  "previous_staging_deployed_sha": "47601778925e795b6fcf9cff4b27be6712a39731",
   "verified_release": {
     "sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
     "scope": "V5 exact universal PDF preview, native raster/WebKit white fix, in-app PDF attachments/timetable, shared menu visual system/settings, public root PWA install identity",
@@ -5349,11 +5349,36 @@
     "verified_at_utc": "2026-12-23T19:25:10Z"
   },
   "v5_manzoomati_brand_20261223": {
-    "status": "isolated development; V5.6 live",
+    "status": "published externally verified",
     "explicit_brand": "منظومتي المدرسية",
-    "candidate": "7ca5b1bf4a3a2462d2dfd25b682b76fe39220e1f",
+    "candidate": "1ecb2bb2f12a023a9a1ad46f03ca3a38550c5c86",
     "branch": "task/v5-manzoomati-brand-20261223",
     "scope": "Exact visible branding; dynamically authenticated manager school greeting; public privacy-safe discovery page /manzoomati.html with role choices; no index private data, no changed data/storage paths, no domain purchase; Google appearance not yet confirmed.",
-    "next": "Await focused proof; integrate, exact full/rootless and actual external verification."
+    "next": "Await focused proof; integrate, exact full/rootless and actual external verification.",
+    "live_sha": "1ecb2bb2f12a023a9a1ad46f03ca3a38550c5c86",
+    "version": "V5.7",
+    "full": 51422222157,
+    "rootless": 51422222423,
+    "meeting": 51422222315,
+    "actualNonmemberSignature": 51420735010,
+    "coldBrandFixture": 51421003009,
+    "stage": 51423478882,
+    "external": 51423925357,
+    "public_landing_verification": 51424006682,
+    "public_landing": "https://91.226.221.62/manzoomati.html",
+    "public_tls_trust": "pass",
+    "public_private_boundary": "pass",
+    "google_indexing": "not verified, page eligible; no claim search listing",
+    "physical_acceptance": false,
+    "deployed_at_utc": "2026-12-23T19:52:28Z",
+    "verified_at_utc": "2026-12-23T19:53:20Z"
+  },
+  "v5_separate_attendance_duty_signatures_20261223": {
+    "status": "isolated proof passed; ready to integrate after V5.7",
+    "candidate": "aefbf75af0283374f7cecb764a652533bfd14ccb",
+    "branch": "task/v5-separate-committee-signatures-20261223",
+    "focused": 51421532478,
+    "scope": "Separate exact attendance vs duty signer slots, manager independent approval, proof of nonmember attendance only, absent member duty only, same teacher signs both, actual seven signatures in PDF and archived bytes preserved.",
+    "physical_acceptance": false
   }
 }

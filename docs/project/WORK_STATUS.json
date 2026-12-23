@@ -4773,7 +4773,7 @@
     "status": "candidate_in_parallel_browser_ci_not_deployed",
     "live_sha": "41459468d9203dee693231f0beaecc3ffd1eb7cc",
     "candidate_branch": "task/v5-ipad-feedback-20261223",
-    "candidate_sha": "88440d85e964c5fc647a8e0791dc40b7d12547f9",
+    "candidate_sha": "c6935a8d9067b53bfd1e0c5fd384cf1b4018969f",
     "base": "49f78e37aa0571d88a749bde072167209a6a7514",
     "source_user_feedback": "2026-12-23 13:21–13:32 Asia/Riyadh",
     "requirements": [
@@ -4797,6 +4797,24 @@
       "Guardian review PDF is generated from saved response and original attachments, not an official archived approval prior to approval",
       "No fabricated school seal, no destructive reset of current data",
       "Physical iPad/iPhone/Windows acceptance still required"
-    ]
+    ],
+    "previous_candidate": "707ea62cdb9b6e7f087e24bab4ca9de4d6828601",
+    "verified_prior_runs": {
+      "base_88440d8": [
+        51310731872,
+        51310732022,
+        51310731889,
+        51310731695
+      ],
+      "current_record_preview_707ea62": 51311353771,
+      "guardian_full_pdf_review_707ea62": 51311353743
+    },
+    "failures_corrected_in_candidate": [
+      "Old static-only assertion no /records/ revised to exact versioned read-only preview no mutation",
+      "Existing DB forbids 10-digit aliases to prevent national ID leakage; added reserved encoded mobile login without schema change and exact uniqueness/credential verification, real phone-style test rerunning",
+      "Paper preview test timeout after refresh now waits enabled and captures any actual HTTP response; preview protected from background redraw"
+    ],
+    "current_release_not_deployed": true,
+    "exact_candidate_runs": "pending"
   }
 }

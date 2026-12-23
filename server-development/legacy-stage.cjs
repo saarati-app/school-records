@@ -276,7 +276,7 @@ function open(pool,{numbering=false}={}){
   return {id:input.id,number,date,...(input.tableV1?{hash}: {})};
  })},
   async holdConflict(a,b){return transaction(a,async(c,w)=>{
- if(!b||b.expectedAccount!==w.id||b.expectedSchool!==w.school||!Number.isSafeInteger(b.revision)||!Number.isSafeInteger(b.localRevision)||!uuid(b.id)||!retirement.validHoldFields(b.fields)||b.fields.some(x=>hasCredentialField(x.local.value)))fail(400,'Invalid preserved conflict');
+ if(!b||b.expectedAccount!==w.id||b.expectedSchool!==w.school||!Number.isSafeInteger(b.revision)||!Number.isSafeInteger(b.localRevision)||!uuid(b.id)||!retirement.validHoldFields(b.fields)||b.fields.some(x=>hasCredentialField(x.local.value)||hasCredentialField(Object.fromEntries(x.tokens.filter(k=>typeof k==='string').map(k=>[k,true])))))fail(400,'Invalid preserved conflict');
  const row=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[w.school])).rows[0];if(!row||row.revision!==b.revision)fail(409,'Snapshot revision conflict');
  const prior=Array.isArray(row.payload.rawSyncRecovery2026)?row.payload.rawSyncRecovery2026:[];const existing=prior.find(x=>x.choice==='hold'&&x.actor===w.id&&x.localRevision===b.localRevision&&retirement.canonical(x.fields)===retirement.canonical(b.fields));if(existing)return {revision:row.revision,recoveryId:existing.id};
  if(prior.length>=500)fail(413,'Recovery history full; no data changed');

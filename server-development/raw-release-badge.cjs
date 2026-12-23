@@ -8,10 +8,10 @@ function apply(source,sha,at,number){
  if(source.split(marker).length!==2)throw Error('Hosted V5 release header changed');
  const stamp=new Intl.DateTimeFormat('ar-SA-u-ca-gregory',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'Asia/Riyadh'}).format(new Date(at));
  const badge='<span id="haniPublishedRelease" data-release="'+sha+'" data-deployed-at="'+at+'"'+(number?' data-release-number="'+number+'"':'')+' style="display:block;font-size:11px;line-height:1.35;margin-top:2px">آخر تحديث منشور: '+(number?'':'<bdi>'+sha.slice(0,7)+'</bdi> · ')+'<time datetime="'+at+'">'+stamp+'</time> (الرياض)</span>';
- const header='سجلاتي المدرسية · Web 5.0.0.0 '+marker;
+ const header=(source.includes('منظومتي المدرسية · Web 5.0.0.0 '+marker)?'منظومتي المدرسية':'سجلاتي المدرسية')+' · Web 5.0.0.0 '+marker;
  if(number){
   if(source.split(header).length!==2)throw Error('Hosted V5 version label changed');
-  return source.replace(header,()=> 'سجلاتي المدرسية · <bdi id="haniVisibleVersion">V5.'+number+'</bdi> '+marker+badge);
+  return source.replace(header,()=> 'منظومتي المدرسية · <bdi id="haniVisibleVersion">V5.'+number+'</bdi> '+marker+badge);
  }
  return source.replace(marker,()=>marker+badge);
 }

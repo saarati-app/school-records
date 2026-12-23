@@ -44,14 +44,14 @@ function addSequential(view,snap,queued,q){
 
 const nativeFormPath=()=>/^\/api\/signing\/v5(?:-original)?\/index\.html$/.test(location.pathname)&&!!window.schoolStorage492;
 function nativeDraftForm(item){
- if(!nativeFormPath()||typeof go!=='function'||typeof uid!=='function'||typeof route==='undefined')throw Error('افتح سجلاتي الأصلية أولًا');
+ if(!nativeFormPath()||typeof go!=='function'||typeof uid!=='function'||typeof route==='undefined')throw Error('افتح منظومتي المدرسية الأصلية أولًا');
  if(!['home','letters','attendance','ledger','inquiries','waiting'].includes(route)&&typeof draft!=='undefined'&&draft)throw Error('أكمل النموذج المفتوح أولًا، ثم أعد فتح المسودة');
  // Letters retain their unique draft ID for duplicate detection; nothing is issued here.
  // No submit, signature, approval, number reservation, or data write is triggered here.
  if(item.kind==='letter'){
-  if(db.letters?.some(x=>String(x.id)===item.id))throw Error('يوجد خطاب بالمعرف نفسه في سجلاتي؛ لا تعد إصداره.');draft={id:item.id,assignment:false,number:db.serial,date:today(),from:today(),to:today(),recipient:item.recipient,title:item.title,body:item.body};go('letterForm');
+  if(db.letters?.some(x=>String(x.id)===item.id))throw Error('يوجد خطاب بالمعرف نفسه في منظومتي المدرسية؛ لا تعد إصداره.');draft={id:item.id,assignment:false,number:db.serial,date:today(),from:today(),to:today(),recipient:item.recipient,title:item.title,body:item.body};go('letterForm');
  }else{
-  if(!db.staff.some(p=>String(p.id)===item.teacher))throw Error('المعلم غير موجود بالمعرف نفسه في سجلاتي الحالية');
+  if(!db.staff.some(p=>String(p.id)===item.teacher))throw Error('المعلم غير موجود بالمعرف نفسه في منظومتي المدرسية الحالية');
   draft={id:uid(),date:item.from,absent:item.teacher,status:'غياب',notes:item.notes};go('eventForm');
  }
  const form=document.getElementById('editor');if(!form)throw Error('لم يتم فتح النموذج؛ بقيت المسودة محفوظة.');
@@ -75,12 +75,12 @@ function nativeDraftForm(item){
  document.getElementById('hani-inline-offline')?.close();
 }
 async function ownerDraftZone(zone,q){
- zone.replaceChildren();const note=t('p');note.setAttribute('role','status');zone.append(t('h2','مسودات سجلاتي غير الصادرة'),note);
+ zone.replaceChildren();const note=t('p');note.setAttribute('role','status');zone.append(t('h2','مسودات منظومتي المدرسية غير الصادرة'),note);
  const capture=t('button','تجهيز قائمة المعلمين لمسودات الجهاز');capture.type='button';capture.hidden=!nativeFormPath()||!navigator.onLine;zone.append(capture);
  capture.onclick=async()=>{capture.disabled=true;try{await q.captureOwnerDrafts();await ownerDraftZone(zone,q)}catch(e){note.textContent=e.message;capture.disabled=false}};
  let pack;try{pack=await q.ownerDrafts()}catch(e){note.textContent=e.message;return}
  if(!zone.isConnected||!q.isOpen())return;
- if(!pack){note.textContent='جهّز المسودات من سجلاتي الأصلية أثناء الاتصال بالحساب المرتبط.';return}
+ if(!pack){note.textContent='جهّز المسودات من منظومتي المدرسية الأصلية أثناء الاتصال بالحساب المرتبط.';return}
  note.textContent='مسودات الغياب غير الموقعة تحفظ مشفرة ثم تتزامن للمراجعة. إذا رسمت توقيعك واخترت الإرسال التلقائي، يسجل غياب المعلم وتُرسل مساءلته عند عودة الاتصال بالحساب نفسه؛ يُحتسب الانتظار من الجدول المركزي، ولا يصدر اعتماد نهائي تلقائيًا. الخطابات تبقى مسودات للمراجعة.';
  const list=t('div'),editor=t('div');zone.append(list,editor);editor.dataset.ownerDraftEditor='1';
  if(!zone.dataset.replayListener){zone.dataset.replayListener='1';const refresh=()=>{if(!zone.isConnected){window.removeEventListener('hani-owner-drafts-synced',refresh);return}if(!zone.querySelector('[data-owner-draft-editor] input,[data-owner-draft-editor] textarea,[data-owner-draft-editor] select'))void ownerDraftZone(zone,q)};window.addEventListener('hani-owner-drafts-synced',refresh);}
@@ -111,7 +111,7 @@ async function ownerDraftZone(zone,q){
   const state=item.kind==='absence'?({pending:item.sendIntent?'موقّعة — بانتظار الإرسال تلقائيًا':'محفوظة على الجهاز — بانتظار المزامنة للمراجعة',sending:'بانتظار تأكيد الخادم؛ لا تكرر التسجيل',synced:'متزامنة مع مرفقي — تحتاج مراجعة وتوقيع المدير',sent:'تم تسجيل الغياب وإرسال المساءلة للمعلم؛ ليست معتمدة نهائيًا',conflict:'تحتاج مراجعة — لم يتأكد الإرسال',blocked:'تحتاج مراجعة'}[item.syncState]||'لم يصدر ولم يرسل.'):(item.reviewedAt?'فُتح للمراجعة سابقًا؛ لا يعني أنه صدر.':'لم يصدر ولم يرسل.');
   card.append(t('h3',item.kind==='letter'?item.title:'غياب '+(pack.teachers.find(x=>x.id===item.teacher)?.name||item.teacher)),t('p',item.kind==='letter'?'إلى: '+item.recipient:item.from+' — '+item.to),t('small',state));
   if(item.syncError)card.append(t('p',item.syncError));if(item.waitingSummary){const w=item.waitingSummary;card.append(t('p','الانتظار: '+w.assignments+' مجموعات، '+w.unassigned+' دون بديل، '+w.missing+' طلاب بلا جدول، '+w.skipped+' أيام تحتاج مراجعة'))}
-  const update=t('button','تعديل'),remove=t('button',item.syncState==='sent'?'إخفاء الإيصال من الجهاز':'حذف المسودة'),review=t('button',item.kind==='absence'&&item.syncState==='synced'?'فتح المسودة المركزية والتوقيع':item.syncState==='sent'?'فتح المساءلة المرسلة':nativeFormPath()?'فتح للمراجعة في النموذج الأصلي':'العودة لسجلاتي لمراجعتها');update.type=remove.type=review.type='button';
+  const update=t('button','تعديل'),remove=t('button',item.syncState==='sent'?'إخفاء الإيصال من الجهاز':'حذف المسودة'),review=t('button',item.kind==='absence'&&item.syncState==='synced'?'فتح المسودة المركزية والتوقيع':item.syncState==='sent'?'فتح المساءلة المرسلة':nativeFormPath()?'فتح للمراجعة في النموذج الأصلي':'العودة لمنظومتي المدرسية لمراجعتها');update.type=remove.type=review.type='button';
   update.disabled=item.kind==='absence'&&item.syncState&&!['pending'].includes(item.syncState);
   update.onclick=()=>edit(item);remove.onclick=async()=>{if(confirm(item.syncState==='sent'?'إخفاء الإيصال المحلي فقط؟ يبقى سجل الغياب والمسألة على الخادم.':'إلغاء المسودة غير الصادرة؟ لا يحذف هذا أي سجل رسمي.'))try{await q.removeOwnerDraft(item.id);await ownerDraftZone(zone,q);window.dispatchEvent(new Event('hani-owner-drafts-changed'))}catch(e){note.textContent=e.message}};
   const navigate=path=>(window.HaniViewGuard?.navigate||location.assign.bind(location))(path);

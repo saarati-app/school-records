@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b4e42">
-<title>بوابة مدرسة الحني الابتدائية | سجلاتي المدرسية</title>
+<title>منظومتي المدرسية</title>
 <style>
 :root{color-scheme:light;--ink:#143d36;--muted:#586f69;--green:#0d6755;--dark:#093f36;--line:#d6e2dd;--gold:#c6a66a;--paper:#fff;--canvas:#eef4f0}
 *{box-sizing:border-box}
@@ -95,20 +95,20 @@ summary{cursor:pointer;font-size:14px;font-weight:650}
 <body>
 <main>
 <header class="site-header">
-  <div class="brand"><div class="brand-mark" aria-hidden="true">س</div><div><p class="brand-name">سجلاتي المدرسية</p><p class="brand-school">مدرسة الحني الابتدائية</p></div></div>
+  <div class="brand"><div class="brand-mark" aria-hidden="true">م</div><div><p class="brand-name">منظومتي المدرسية</p><p class="brand-school">إدارة السجلات والبوابات المدرسية</p></div></div>
   <span class="env">نسخة تجريبية</span>
 </header>
 <section id="login" hidden>
   <div class="login-hero">
     <div class="hero-line"></div>
-    <h1>سجلاتي المدرسية</h1>
+    <h1>منظومتي المدرسية</h1>
     <p class="hero-copy">إدارة السجلات المدرسية والحضور والتوقيعات والمراسلات في مكان واحد.</p>
     <div class="hero-rule"></div>
-    <p class="hero-caption">دخولك إلى سجلاتي المدرسية والبوابات الثلاث</p>
+    <p class="hero-caption">دخولك إلى منظومتي المدرسية والبوابات الثلاث</p>
   </div>
   <div class="login-panel">
     <h2>تسجيل الدخول</h2>
-    <p>دخول الإدارة إلى سجلاتي المدرسية، أو إلى بوابة المعلمين أو بوابة أولياء الأمور بحسب حسابك.</p><p>بوابة المشرف التربوي: الدخول عبر الباركود الذي تفعّله إدارة المدرسة.</p>
+    <p>دخول الإدارة إلى منظومتي المدرسية، أو إلى بوابة المعلمين أو بوابة أولياء الأمور بحسب حسابك.</p><p>بوابة المشرف التربوي: الدخول عبر الباركود الذي تفعّله إدارة المدرسة.</p>
     <form id="form">
       <label>اسم المستخدم<input id="account" autocomplete="username" required></label>
       <label>كلمة المرور<input id="password" type="password" autocomplete="current-password" required></label>
@@ -120,11 +120,11 @@ summary{cursor:pointer;font-size:14px;font-weight:650}
       <label>تأكيد كلمة المرور الجديدة<input id="ownerConfirmPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password"></label>
       <button id="ownerActivate">تغيير كلمة المرور وتفعيل الدخول</button>
     </form>
-    <button id="supervisorEnter" hidden>دخول المشرف بالرابط</button>
+    <button id="supervisorEnter" hidden>دخول المشرف بالرابط</button><p><a href="/manzoomati.html">عن منظومتي المدرسية</a></p>
   </div>
 </section>
 <section id="home" hidden>
-  <div class="home-header"><div><h2 id="welcome"></h2><p>بوابة مدرسة الحني الابتدائية</p></div><button id="logout">تسجيل الخروج</button></div>
+  <div class="home-header"><div><h2 id="welcome"></h2><p>بوابات منظومتي المدرسية</p></div><button id="logout">تسجيل الخروج</button></div>
   <!-- HANI_ACCOUNT_RECOVERY_LINK --><div id="ownerQuickLink" hidden></div><div id="ownerCounters" hidden aria-live="polite" style="padding:12px 16px;margin-bottom:16px;background:#f1f8f4;border:1px solid #b5d7c6;border-radius:12px;line-height:1.75"></div><details id="passwordControls" hidden><summary>تغيير كلمة المرور</summary><form id="passwordChangeForm"><label>كلمة المرور الحالية<input id="currentPassword" type="password" autocomplete="current-password" required></label><label>كلمة المرور الجديدة (٨ أحرف أو أرقام فأكثر)<input id="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><small>يمكن استخدام حروف فقط أو أرقام فقط، دون اشتراط رموز. اختر كلمة غير شائعة.</small><label>تأكيد كلمة المرور<input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><button type="submit">حفظ كلمة المرور</button></form></details>
   <details><summary>تخصيص المفضلة على هذا الجهاز</summary><div id="favoriteControls"></div></details>
   <p><button id="haniOfflinePrepareButton" type="button">تجهيز العمل دون إنترنت</button></p><h3 class="module-heading">السجلات والخدمات</h3>

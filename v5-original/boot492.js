@@ -14,7 +14,7 @@ if(typeof module==='object'&&module.exports){module.exports={hostedV5BootText}}e
 const hosted=/^\/api\/signing\/v5(?:-original)?\/index\.html$/.test(location.pathname);
 const cover=document.createElement('div');cover.id='hani-boot-cover';cover.setAttribute('role','status');cover.setAttribute('aria-live','polite');cover.style.cssText='position:fixed;inset:0;z-index:2147483646;background:#f3f7f6;color:#115b55;display:flex;flex-direction:column;gap:14px;justify-content:center;align-items:center;padding:24px;text-align:center;direction:rtl';document.body.append(cover);
 function bootNotice(text,state='loading'){cover.dataset.haniBootState=state;cover.replaceChildren(document.createTextNode(text))}
-bootNotice('سجلاتي — جارٍ فتح التخزين والتحقق من البيانات…');
+bootNotice('منظومتي المدرسية — جارٍ فتح التخزين والتحقق من البيانات…');
 let bootError=null,storageVerified=false;const watch=e=>{bootError=e.error||Error(e.message||'خطأ في بدء البرنامج')};window.addEventListener('error',watch);
 const loaded=new Set(),pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));let retrySerial=0;const retryEpoch=globalThis.crypto?.randomUUID?.()||String(Date.now());
 function assetURL(path){
@@ -38,10 +38,10 @@ function loadOnce(url,retry=false){
  });
 }
 function waitForConnection(path,first){
- bootNotice('تعذر تحميل ملف تشغيل سجلاتي مؤقتاً. بيانات الجهاز لم تُحذف؛ ستتم إعادة المحاولة عند عودة الاتصال.','waiting');
+ bootNotice('تعذر تحميل ملف تشغيل منظومتي المدرسية مؤقتاً. بيانات الجهاز لم تُحذف؛ ستتم إعادة المحاولة عند عودة الاتصال.','waiting');
  const b=document.createElement('button');b.type='button';b.textContent='إعادة المحاولة';cover.append(b);
  return new Promise(resolve=>{let timer=null,done=false;
-  const wake=()=>{if(done||!navigator.onLine)return;done=true;clearTimeout(timer);window.removeEventListener('online',wake);window.removeEventListener('focus',wake);document.removeEventListener('visibilitychange',visible);b.onclick=null;bootNotice('جارٍ استكمال فتح سجلاتي…');resolve()};
+  const wake=()=>{if(done||!navigator.onLine)return;done=true;clearTimeout(timer);window.removeEventListener('online',wake);window.removeEventListener('focus',wake);document.removeEventListener('visibilitychange',visible);b.onclick=null;bootNotice('جارٍ استكمال فتح منظومتي المدرسية…');resolve()};
   const visible=()=>{if(!document.hidden)wake()};
   window.addEventListener('online',wake);window.addEventListener('focus',wake);document.addEventListener('visibilitychange',visible);b.onclick=wake;
   // One extra automatic maintenance recovery, then only reconnect/focus or the
@@ -52,14 +52,14 @@ function waitForConnection(path,first){
 async function checkBootAuthorization(){
  if(!navigator.onLine)return;
  let r;try{r=await fetch('/api/signing/me',{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(4000)})}catch{return}
- if(r.status===401)throw Object.assign(Error('انتهت جلسة الدخول إلى سجلاتي.'),{bootAuth:true});
- if(r.status===403)throw Object.assign(Error('الحساب الحالي غير مخول بفتح سجلاتي.'),{bootAuth:true});
+ if(r.status===401)throw Object.assign(Error('انتهت جلسة الدخول إلى منظومتي المدرسية.'),{bootAuth:true});
+ if(r.status===403)throw Object.assign(Error('الحساب الحالي غير مخول بفتح منظومتي المدرسية.'),{bootAuth:true});
  if(!r.ok)return;
  let actor;try{actor=await r.json()}catch{return}
- if(actor?.role!=='manager')throw Object.assign(Error('الحساب الحالي غير مخول بفتح سجلاتي.'),{bootAuth:true});
+ if(actor?.role!=='manager')throw Object.assign(Error('الحساب الحالي غير مخول بفتح منظومتي المدرسية.'),{bootAuth:true});
  let access;try{access=await fetch('/api/signing/project-owner/access',{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(4000)})}catch{return}
- if(access.status===401||access.status===403)throw Object.assign(Error('تعذر إذن فتح سجلاتي لهذا الحساب.'),{bootAuth:true});
- if(access.ok){let grant;try{grant=await access.json()}catch{return}if(grant.allowed!==true||grant.nativeV5!==true)throw Object.assign(Error('الحساب الحالي غير مخول بفتح سجلاتي.'),{bootAuth:true})}
+ if(access.status===401||access.status===403)throw Object.assign(Error('تعذر إذن فتح منظومتي المدرسية لهذا الحساب.'),{bootAuth:true});
+ if(access.ok){let grant;try{grant=await access.json()}catch{return}if(grant.allowed!==true||grant.nativeV5!==true)throw Object.assign(Error('الحساب الحالي غير مخول بفتح منظومتي المدرسية.'),{bootAuth:true})}
 }
 async function loadBootAsset(path,required=true){
  const url=assetURL(path);let rounds=0;
@@ -114,8 +114,8 @@ try{
  else{
   // Executed-code failures are not storage corruption. Fail closed behind the
   // boot cover; preserve the last verified snapshot and allow a safe reload.
-  bootNotice((e.bootAuth?e.message+' ': 'تعذر تشغيل واجهة سجلاتي. ')+(window.schoolStorage492?.state.revision?'آخر نسخة مؤكدة محفوظة على الجهاز. ':'')+'لم يتم حذف البيانات.','error');
-  const reload=document.createElement('button');reload.type='button';reload.textContent='إعادة فتح سجلاتي';reload.onclick=()=>location.reload();cover.append(reload);
+  bootNotice((e.bootAuth?e.message+' ': 'تعذر تشغيل واجهة منظومتي المدرسية. ')+(window.schoolStorage492?.state.revision?'آخر نسخة مؤكدة محفوظة على الجهاز. ':'')+'لم يتم حذف البيانات.','error');
+  const reload=document.createElement('button');reload.type='button';reload.textContent='إعادة فتح منظومتي المدرسية';reload.onclick=()=>location.reload();cover.append(reload);
   if(window.schoolStorage492?.state.revision){const backup=document.createElement('button');backup.type='button';backup.textContent='تنزيل آخر نسخة مؤكدة';backup.onclick=()=>window.schoolStorage492.exportCommitted();cover.append(backup)}
  }
 }finally{window.removeEventListener('error',watch)}

@@ -55,7 +55,7 @@ test('real HTTP and WebKit: enroll the signed-in teaching account, recover once,
   assert.equal(replay.status,400);assert.doesNotMatch(await replay.text(),/ui-teacher|ui-owner/);
   await assert.rejects(auth.verify(teacherToken),{status:401});
   assert.equal((await auth.verify(ownerToken)).id,'ui-owner');
-  await f.getByRole('link',{name:'العودة إلى بوابة سجلاتي'}).click();
+  await f.getByRole('link',{name:'العودة إلى بوابة منظومتي المدرسية'}).click();
   await f.locator('#account').fill('ui-teacher');
   await f.locator('#password').fill('73182654');
   const login=f.waitForResponse(r=>r.url().endsWith('/api/signing/login'));

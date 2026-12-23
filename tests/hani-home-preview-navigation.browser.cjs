@@ -24,7 +24,7 @@ try{await Promise.all([[chromium,{viewport:{width:390,height:844}}],[webkit,devi
  await page.locator('#v5-paper-attendance-entry').waitFor();await page.waitForFunction(()=>document.querySelector('#app').dataset.haniHomeTasks==='yes');
  assert.ok(await tasks.count()>0,'home has daily tasks');
  await page.locator('#v5-paper-attendance-entry').locator('..').getByRole('button',{name:'معاينة',exact:true}).click();
- await checkPdf(page);assert.equal(await tasks.count(),0,'home preview hides task strip');
+ await checkPdf(page);assert.equal(await tasks.count(),0,'home preview hides task strip: '+JSON.stringify(await page.evaluate(()=>({route,appClass:document.getElementById('app').className,appData:document.getElementById('app').dataset.haniHomeTasks,preview:!!document.querySelector('#app .hani-preview-pane'),visible:[...document.querySelectorAll('#portalBadge47,[data-hani-home-task-panel]')].map(e=>({id:e.id,cls:e.className,hidden:e.hidden,rendered:e.getBoundingClientRect().height,display:getComputedStyle(e).display,parents:[e.parentElement?.outerHTML.slice(0,150),e.parentElement?.parentElement?.outerHTML.slice(0,120)],text:e.textContent.slice(0,150)}))}))));
  await page.waitForTimeout(31000);assert.equal(await tasks.count(),0,'home preview still hides task strip after actual 15s/30s timers');
  await main.click();await page.waitForFunction(()=>route==='home'&&!document.querySelector('#app .hani-preview-pane')&&!document.querySelector('#app').classList.contains('hani-preview-open'));
  await page.locator('#v5-paper-attendance-entry:visible').waitFor();assert.ok(await tasks.count()>0,'home restores daily tasks');assert.equal(page.url(),entry);

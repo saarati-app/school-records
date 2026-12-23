@@ -4640,7 +4640,7 @@
       "live_release": "ac641103e2dde384c5f1c8dbd6f854d284e11f87"
     },
     "meetings": {
-      "status": "TARGETED_PASS_SHARED_GATES_PENDING",
+      "status": "COMBINED_TARGETED_PASS_HELD_FOR_SINGLE_RELEASE",
       "sha": "2d3107d0342a6c12a2c79e7a78ee7ea82862a1be",
       "branch": "task/dot-v5-two-meeting-categories-20261223",
       "run": 51276171239,
@@ -4648,16 +4648,19 @@
       "shared_sha": "33d6b40697c385a68c548cead4440f3a78d26f87",
       "full": 51276666222,
       "rootless": 51276666465,
-      "stage": "HELD_FOR_COMBINED_DELIVERY"
+      "stage": "HELD_FOR_COMBINED_DELIVERY",
+      "combined_sha": "3c45564fe49250bbb05f7ec735b1a957455910c6",
+      "combined_run": 51279974853
     },
     "previews": {
-      "status": "ISOLATED_PASS_INTEGRATION_RUNNING",
+      "status": "COMBINED_TARGETED_PASS_HELD",
       "target": "visible same-page preview every record with actual approved/native source, no fabricated preview or accidental official issue",
       "branch": "dot-v5-universal-record-preview-20261223",
       "sha": "2b5459c6199ec4066943c48bb085a7b0892b5d17",
       "run": 51279723383,
       "combined_sha": "3c45564fe49250bbb05f7ec735b1a957455910c6",
-      "combined_meeting_run": 51279974853
+      "combined_meeting_run": 51279974853,
+      "combined_run": 51279974866
     },
     "offline_followup": {
       "status": "TARGETED_10_BROWSER_1_PG_PASS_NATIVE_HOOK_PENDING",
@@ -4667,15 +4670,32 @@
       "run": 51279692002,
       "first_run": 51276410764
     },
-    "updated_at_utc": "2026-12-23T07:51:38.217Z",
+    "updated_at_utc": "2026-12-23T08:19:43.345Z",
     "native_offline": {
-      "status": "ISOLATED_RESEARCH_IMPLEMENTATION",
-      "scope": "actual native-like read-only records, explicit static-only manifest and owner gate, encrypted projection and authorized queue/drafts only; no arbitrary raw writes or protected HTML/API cache"
+      "status": "ACTUAL_COLD_CHROMIUM_RENDERER_OBSERVED_FULL_TEST_RUNNING",
+      "scope": "pinned body hash + opaque srcdoc frame, verified same-account school vault owner stamp, actual read-only native lists, supported queue/draft entry",
+      "sha": "cd54335b1c2eff11b15d467ffa9dc3659b77656d",
+      "run": 51284082756
     },
     "latest_user_reconnect": {
-      "status": "IN_PROGRESS_ISOLATED",
+      "status": "TARGETED_PASS_HELD",
       "source": "actual Windows Edge 10:45 screenshot shows failed daily4992.js?v=5000 loading and false 'storage stopped' rescue screen after reconnect",
-      "scope": "bounded exact assets retry; distinguish true local data failure, keep automatic sync and concise accurate status, no deletion or forced merge"
+      "scope": "bounded exact assets retry; distinguish true local data failure, keep automatic sync and concise accurate status, no deletion or forced merge",
+      "sha": "b5b9a92403e2158d84f3b1a954dbb2b783c97727",
+      "run": 51284681621,
+      "result": "actual Chromium/WebKit transient script, negative preload retry nonce, real corrupt data fail-closed, actual 503 vs /me 401, central save/retry conflict preserved"
+    },
+    "combined_all_base": {
+      "sha": "a573d3bfbb565e78f6380d9f9b6e3a91cd6b5d14",
+      "branch": "task/v5-combined-feedback-20261223",
+      "runs": [
+        51285078788,
+        51285078899,
+        51285078847,
+        51285078840
+      ],
+      "status": "ISOLATED_TARGETED_GATES_RUNNING_AWAIT_NATIVE_HOOK",
+      "scope": "Meetings+preview+boot+sync+v10 timetable, optional preview auto retry, no release"
     }
   }
 }

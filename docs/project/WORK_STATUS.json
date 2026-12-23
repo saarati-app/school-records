@@ -1,16 +1,16 @@
 {
-  "last_verified": "2026-12-23T16:45:36Z",
+  "last_verified": "2026-12-23T16:57:32Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "V5.1 actual published and externally verified. User reported actual retirement 500; restricted immutable-binding queries fixed in isolated candidate, testing underway.",
+  "status": "V5.2 actual published and externally verified; hosted immutable staff-binding permissions fixed and tested with restricted role. Home and signing height isolated development.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "8f16da4ef6218dd54163a2bd374ab1b2be15a5da",
-  "staging_deployed_sha": "8f16da4ef6218dd54163a2bd374ab1b2be15a5da",
-  "infra_ref": "4669a8b2f0984aca8ecf246e343238834c5ead6d",
-  "deployment_run": 51384981454,
-  "external_acceptance_run": 51385505190,
+  "verified_code_base": "5afad97484d847d4785c221a637079461a283f18",
+  "staging_deployed_sha": "5afad97484d847d4785c221a637079461a283f18",
+  "infra_ref": "cc25da914f2a7fec7c19a74197637276791687bf",
+  "deployment_run": 51387384764,
+  "external_acceptance_run": 51387949382,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "V5.1 live; repair real retirement and shared binding SQL permission error without widening access. Restore point 01 unchanged.",
-  "next": "Verify limited-role removal and daily flow; then safe full/rootless + deploy V5.2 and externally verify.",
+  "active_scope": "V5.2 live; five-card Home and taller touch-safe signing surface in next isolated V5.3; preserve source restore point 01.",
+  "next": "Combine isolated UI and signature branch, run relevant acceptance and exact publish gates.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,7 +55,7 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "939c9cd8c1c14a3e89ac716eba633f093bb05874",
+  "previous_staging_deployed_sha": "8f16da4ef6218dd54163a2bd374ab1b2be15a5da",
   "verified_release": {
     "sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
     "scope": "V5 exact universal PDF preview, native raster/WebKit white fix, in-app PDF attachments/timetable, shared menu visual system/settings, public root PWA install identity",
@@ -5170,15 +5170,36 @@
     "external": 51385505190
   },
   "v5_actual_teacher_retirement_permission_20261223": {
-    "status": "isolated correction and restricted role CI running",
+    "status": "published and externally verified",
     "feedback": "Owner's screenshots show correct deletion confirmation followed by Internal error; also unbound dummy teacher",
     "cause": "Immutable hani_staff_account_bindings table app granted SELECT/INSERT only; row locking FOR UPDATE/FOR SHARE requires forbidden UPDATE even for non-existing row. Stage row serializes mutations, binding rows remain immutable, account locks preserved.",
-    "candidate": "eb7bb75a614a69271dfa9dfb90a1f824281ec03d",
+    "candidate": "5afad97484d847d4785c221a637079461a283f18",
     "branch": "task/v5-retirement-restricted-role-20261223",
     "tests": [
       51385442072,
       51385442068
     ],
-    "next_version": "V5.2"
+    "next_version": "V5.2",
+    "displayed_version": "V5.2",
+    "restricted_bound_unbound": 51385915841,
+    "exact_shared_teacher_test": 51385966821,
+    "daily_restricted": 51385967110,
+    "offline_signed": 51385966949,
+    "official_letter": 51385966401,
+    "full": 51385966375,
+    "rootless": 51385966948,
+    "deployment_run": 51387384764,
+    "external_verification_run": 51387949382,
+    "deployed_at_utc": "2026-12-23T16:56:05Z",
+    "verified_at_utc": "2026-12-23T16:57:32Z"
+  },
+  "v5_home_signature_20261223": {
+    "status": "isolated work",
+    "signature_branch": "task/v5-signature-height-20261223",
+    "signature_candidate": "23f8225f39f8b4458cb57fc5aa078dbe16f419d1",
+    "signature_test": 51386881999,
+    "staff_actual_pad_test": 51386881913,
+    "batch_fixture_run": 51387030495,
+    "scope": "Five main home sections, record maker Settings, favorites lower nav, sequential tile hidden only, compact resume/refresh icons, 3/2 responsive grid; shared signature 260–440px, actual absence pad, no drag background."
   }
 }

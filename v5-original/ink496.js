@@ -10,7 +10,7 @@ function installStyle(){
  :where(main,section,article,form,fieldset,.panel,.listrow,.row,.toolbar,.form){min-inline-size:0;max-inline-size:100%}
  :where(button,input,select,textarea){max-inline-size:100%;min-inline-size:0;box-sizing:border-box}
  :where(button){overflow-wrap:anywhere}
- [data-hani-signature-pad]{display:block;box-sizing:border-box;inline-size:100%!important;max-inline-size:100%!important;min-inline-size:0!important;height:clamp(220px,42vh,420px)!important;height:clamp(220px,42dvh,420px)!important;touch-action:none!important;overscroll-behavior:contain;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:#fff}
+ [data-hani-signature-pad]{display:block;box-sizing:border-box;inline-size:100%!important;max-inline-size:100%!important;min-inline-size:0!important;height:clamp(260px,46vh,440px)!important;height:clamp(260px,46dvh,440px)!important;touch-action:none!important;overscroll-behavior:contain;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:#fff}
  .hani-ink-control{display:flex!important;flex-wrap:wrap;align-items:center;gap:8px;max-inline-size:100%;font-size:14px;color:#174d43;margin:8px 0;box-sizing:border-box}
  .hani-ink-control input[type=range]{flex:1 1 120px;min-inline-size:0;max-inline-size:100%}
  .hani-ink-control input[type=checkbox]{width:22px!important;min-width:22px!important;height:22px!important;min-height:22px!important;display:inline-block!important;margin:0!important;padding:0!important;flex:none}
@@ -22,7 +22,7 @@ function installStyle(){
 installStyle();
 function crop(c){let x=c.getContext('2d'),a=x.getImageData(0,0,c.width,c.height).data,l=c.width,r=-1,t=c.height,b=-1;for(let y=0;y<c.height;y++)for(let i=0;i<c.width;i++){let j=(y*c.width+i)*4;if(a[j+3]>24&&Math.min(a[j],a[j+1],a[j+2])<185){l=Math.min(l,i);r=Math.max(r,i);t=Math.min(t,y);b=Math.max(b,y)}}if(r<l)return null;let o=document.createElement('canvas');o.width=r-l+21;o.height=b-t+21;o.getContext('2d').drawImage(c,l,t,r-l+1,b-t+1,10,10,r-l+1,b-t+1);return o.toDataURL('image/png')}
 const clamp=v=>Math.min(1,Math.max(0,v));
-function pad(c,initial,onChange){
+function pad(c,initial,onChange,options={}){
  installStyle();
  const ctx=c.getContext('2d');let generation=0,pointer=null,pointerKind=null,active=null,penUntil=0,legacy=null,legacyImage=null,logicalW=0,logicalH=0,fit=1,ox=0,oy=0,strokes=[];
  c.dataset.haniSignaturePad='1';c.setAttribute('aria-label',c.getAttribute('aria-label')||'لوحة التوقيع الشخصي');
@@ -56,7 +56,7 @@ function pad(c,initial,onChange){
  function release(id){try{if(c.hasPointerCapture(id))c.releasePointerCapture(id)}catch{}}
  function abandonTouch(){const old=pointer;pointer=null;pointerKind=null;if(active){strokes=strokes.filter(s=>s!==active);active=null;redraw()}if(old!==null)release(old)}
  c.onpointerdown=e=>{
-  suppress(e);if(e.button!==0||!layout())return;
+  suppress(e);if(e.button!==0||options.canDraw?.()===false||strokes.length>=100||strokes.reduce((n,s)=>n+s.points.length,0)>=12000||!layout())return;
   const kind=e.pointerType||'mouse',now=performance.now();
   if(kind==='touch'&&(pen.checked||now<penUntil))return;
   if(pointer!==null){if(kind==='pen'&&pointerKind==='touch')abandonTouch();else return;}
@@ -66,10 +66,10 @@ function pad(c,initial,onChange){
   active={width:Number(slider.value)/Math.max(1,logicalW*visibleScale),points:[p]};strokes.push(active);dot(active,p)
  };
  c.onpointermove=e=>{
-  suppress(e);if(pointer===null||e.pointerId!==pointer||!active)return;
+  suppress(e);if(pointer===null||e.pointerId!==pointer||!active||options.canDraw?.()===false)return;
   if(pointerKind==='pen')penUntil=performance.now()+900;
   const samples=e.getCoalescedEvents?.();for(const ev of samples?.length?samples:[e]){
-   const p=pt(ev),prev=active.points[active.points.length-1];if(p[0]!==prev[0]||p[1]!==prev[1]){active.points.push(p);segment(active,prev,p)}
+   if(active.points.length>=1200||strokes.reduce((n,s)=>n+s.points.length,0)>=12000)break;const p=pt(ev),prev=active.points[active.points.length-1];if(p[0]!==prev[0]||p[1]!==prev[1]){active.points.push(p);segment(active,prev,p)}
   }
  };
  function finish(e){
@@ -92,6 +92,6 @@ function pad(c,initial,onChange){
   return {version:1,legacy:!!legacy,strokes:strokes.map(s=>({width:s.width*logicalW*scale/REF_W,points:s.points.map(([x,y])=>[clamp(.5+(x*logicalW-cx)*scale/REF_W),clamp(.5+(y*logicalH-cy)*scale/REF_H)])}))}
  }
  const image=()=>strokes.length||legacyImage?crop(c):null;
- return {vector,get:()=>image()||'',value:image,image,clear:()=>{generation++;const old=pointer;pointer=null;pointerKind=null;active=null;strokes=[];legacy=null;legacyImage=null;if(old!==null)release(old);redraw();onChange?.(null)}}
+ return {vector,active:()=>pointer!==null,hasInk:()=>strokes.length>0,get:()=>image()||'',value:image,image,clear:()=>{generation++;const old=pointer;pointer=null;pointerKind=null;active=null;strokes=[];legacy=null;legacyImage=null;if(old!==null)release(old);redraw();onChange?.(null)}}
 }
 root.SchoolInk496=Object.freeze({crop,pad});})(globalThis);

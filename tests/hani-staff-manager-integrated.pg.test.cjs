@@ -46,10 +46,20 @@ test('manager daily page publishes two signed absence requests to actual teacher
   await manager.locator('#batchTeachers input[value="'+t1+'"]').waitFor();
   await manager.locator('#batchTeachers input[value="'+t1+'"]').check();
   await manager.locator('#batchTeachers input[value="'+t2+'"]').check();
-  const canvas=manager.locator('#batchInk');await canvas.scrollIntoViewIfNeeded();
+  async function checkPad(page){
+   const pad=page.locator('#batchInk');await pad.scrollIntoViewIfNeeded();
+   const d=await pad.evaluate(el=>{const b=el.getBoundingClientRect();return {width:b.width,height:b.height,left:b.left,right:b.right,viewport:document.documentElement.clientWidth,touch:getComputedStyle(el).touchAction,tag:el.dataset.haniSignaturePad}});
+   assert.ok(d.width>=220&&d.height>=259&&d.left>=-1&&d.right<=d.viewport+1,JSON.stringify(d));
+   assert.equal(d.touch,'none');assert.equal(d.tag,'1');
+   return pad;
+  }
+  const second=await browser.newPage(process.env.HANI_TEST_BROWSER==='chromium'?{viewport:{width:1280,height:800}}:{viewport:{width:1180,height:820},isMobile:true,hasTouch:true});
+  await second.context().addCookies([{name:'hani_session',value:tokens.get(m),url}]);await second.goto(url+'/hani-staff-ledger.html?daily=1&v5=1&date='+fixtureDay);await second.locator('#batchTeachers input[value="'+t1+'"]').waitFor();await checkPad(second);await second.close();
+  const canvas=await checkPad(manager);
+  const beforeStrokeScroll=await manager.evaluate(()=>scrollY);
   const bounds=await canvas.boundingBox();assert.ok(bounds);
   await manager.mouse.move(bounds.x+bounds.width*.2,bounds.y+bounds.height*.3);await manager.mouse.down();
-  await manager.mouse.move(bounds.x+bounds.width*.6,bounds.y+bounds.height*.6,{steps:8});await manager.mouse.up();
+  await manager.mouse.move(bounds.x+bounds.width*.6,bounds.y+bounds.height*.6,{steps:8});await manager.mouse.up();assert.equal(await manager.evaluate(()=>scrollY),beforeStrokeScroll);
   await manager.locator('#batchSave').click();
   await manager.waitForFunction(()=>document.querySelector('#status')?.textContent.includes('إرسال 2 إفادات'));
   const log1=await staff.list({id:m},t1,fixtureDay,fixtureDay), log2=await staff.list({id:m},t2,fixtureDay,fixtureDay);
@@ -144,6 +154,7 @@ test('manager daily page publishes two signed absence requests to actual teacher
   assert.ok((await manager.locator('#teacherLedgerLink').getAttribute('href')).includes('date='+fixtureDay));
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM hani_sign_records WHERE school=$1',[school])).rows[0].n,before,'changing dates/viewing never creates a new canonical file');
 
+  console.log('V5_ACTUAL_ABSENCE_SIGNATURE_COMFORTABLE_NO_SCROLL_PASS');
   console.log('V5_STAFF_DAY_CANONICAL_RECORDS_WAITING_NO_DUPLICATE_PASS_'+(process.env.HANI_TEST_BROWSER||'webkit'));
  }finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));if(runtime)await runtime.end();await pool.end();}
 });

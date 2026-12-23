@@ -35,3 +35,22 @@ test('existing raw V5 UI uses the same rules on the existing daily panel, with r
  assert.match(source,/HaniReminderRules494.schedules\(db,window.schoolCatalog4990/);assert.match(source,/data-reminder-edit/);assert.match(source,/data-reminder-done/);assert.match(source,/scheduleToday/);assert.match(source,/تأكيد مراجعة الموعد لهذا اليوم فقط/);
  assert.match(source,/t\.schedules=copy\(t\.schedules\|\|\[\]\)/);assert.match(source,/window.HaniViewGuard\?\.remember/);
 });
+
+test('monthly reminders allow the 29th through the 31st and skip months lacking the chosen date',()=>{
+ const month31=r('monthly-31','monthly',{monthDay:31}),month29=r('monthly-29','monthly',{monthDay:29}),month30=r('monthly-30','monthly',{monthDay:30});
+ assert.equal(rules.due(month31,'2027-01-31'),true);
+ assert.equal(rules.due(month31,'2027-02-28'),false);
+ assert.equal(rules.due(month31,'2027-03-31'),true);
+ assert.equal(rules.due({...month31,holiday:'next'},'2027-05-02'),false);
+ assert.equal(rules.due(month30,'2026-04-30'),true);
+ assert.equal(rules.due(month30,'2027-02-28'),false);
+ assert.equal(rules.due(month29,'2028-02-29'),true);
+ assert.equal(rules.due(month29,'2027-02-28'),false);
+ const source=fs.readFileSync(require.resolve('../v5-original/records494.js'),'utf8');
+ assert.match(source,/id="sm" type="number" min="1" max="31" step="1"/);
+ assert.match(source,/monthDay>31/);
+ assert.match(source,/يُتجاوز هذا الشهر/);
+ const payload={recordPilot494:{schedules:[month31,r('attendance','daily',{enabled:false}),r('staff','daily',{enabled:false}),r('writing','weekly',{enabled:false})]}};
+ const pushed=push.dailyTasks(payload,[],new Date('2027-01-31T04:00:00Z'));assert.equal(pushed.length,1);assert.match(pushed[0],/^task:2027-01-31:record:/);
+ assert.deepEqual(push.dailyTasks(payload,[],new Date('2027-02-28T04:00:00Z')),[]);
+});

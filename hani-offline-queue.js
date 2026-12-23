@@ -154,32 +154,96 @@ async function archiveScope(v,requireOnline=false){
  await nativeDraftSource(v.account,false);
 }
 const archiveKey=r=>r.record+'@'+r.version;
+const ARCHIVE_INDEX='archive-v2-index',ARCHIVE_AUTO_LIMIT=24,ARCHIVE_LIMIT=60,ARCHIVE_BYTES=48*1024*1024,ARCHIVE_FILE=8*1024*1024;
+const archiveAAD=(account,part)=>enc.encode(JSON.stringify([dbName,'archive-v2',account.id,account.school,account.role,part]));
 async function digestHex(bytes){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')}
-async function captureArchive(){
+function archiveMeta(x){
+ if(!/^[A-Za-z0-9_-]{1,128}$/.test(x?.record||'')||!Number.isSafeInteger(x.version)||x.version<1||!/^([a-f0-9]{64})$/.test(x.byte_digest||'')||!Number.isSafeInteger(x.bytes)||x.bytes<5||x.bytes>ARCHIVE_FILE||!Number.isFinite(Date.parse(x.created_at)))return null;
+ return {record:x.record,version:x.version,digest:x.byte_digest,bytes:x.bytes,createdAt:x.created_at,title:typeof x.title==='string'?x.title.slice(0,160):'مستند معتمد',category:typeof x.category==='string'?x.category.slice(0,40):'document'};
+}
+async function archiveEncrypt(key,account,part,data){const iv=bytes(12),cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:archiveAAD(account,part)},key,data);return {iv,cipher};}
+async function archiveDecrypt(key,account,part,row){try{return await crypto.subtle.decrypt({name:'AES-GCM',iv:row.iv,additionalData:archiveAAD(account,part)},key,row.cipher)}catch{throw archiveError()}}
+async function archiveStorageIds(){const d=await db();try{return await new Promise((resolve,reject)=>{const tx=d.transaction('vault','readonly'),r=tx.objectStore('vault').getAllKeys();tx.oncomplete=()=>resolve(new Set(r.result));tx.onerror=tx.onabort=()=>reject(archiveError());})}finally{d.close();}}
+async function archiveIndexData(v){
+ const raw=await record(undefined,ARCHIVE_INDEX);
+ if(!raw)return {version:2,account:v.account,capturedAt:0,availableCount:0,catalog:[],entries:[],excluded:[]};
+ const p=JSON.parse(dec.decode(await archiveDecrypt(secret,v.account,'index',raw)));
+ if(p.version!==2||!same(p.account,v.account)||!Array.isArray(p.entries)||p.entries.length>ARCHIVE_LIMIT||!Array.isArray(p.catalog)||p.catalog.length>250)throw archiveError();
+ const ids=await archiveStorageIds();return {...p,entries:p.entries.filter(x=>ids.has(x.storageId)),excluded:Array.isArray(p.excluded)?p.excluded.filter(x=>typeof x==='string').slice(-250):[]};
+}
+const archiveBlobPart=x=>'pdf:'+x.storageId+':'+archiveKey(x)+':'+x.digest;
+async function commitArchive(v,p,g,blob=null,remove=null){
+ const k=secret,trust=await marker();
+ if(!k||g!==generation||!trustValid(trust))throw archiveError();
+ const packed=await archiveEncrypt(k,v.account,'index',enc.encode(JSON.stringify(p)));
+ const dbConn=await db();
+ try{await new Promise((resolve,reject)=>{const tx=dbConn.transaction('vault','readwrite'),st=tx.objectStore('vault'),check=st.get(trustKey);
+ const timer=setTimeout(()=>{try{tx.abort()}catch{}},5000);
+ check.onsuccess=()=>{if(g!==generation||!trustValid(check.result)||check.result.epoch!==trust.epoch){tx.abort();return;}if(blob)st.put(blob.row,blob.id);if(remove)st.delete(remove);st.put(packed,ARCHIVE_INDEX);};
+ tx.oncomplete=()=>{clearTimeout(timer);resolve()};tx.onabort=tx.onerror=()=>{clearTimeout(timer);reject(tx.error||archiveError())};
+ });}finally{dbConn.close();}
+}
+function archiveLegacy(v){const p=v.archiveProjection;return p&&same(p.account,v.account)&&Number.isFinite(p.capturedAt)&&Date.now()>=p.capturedAt&&Date.now()-p.capturedAt<trustDays&&Array.isArray(p.entries)?p:null;}
+function archiveVisible(p){return p.entries.filter(x=>!p.catalog.some(y=>archiveKey(y)===archiveKey(x)&&y.digest!==x.digest)&&Number.isFinite(x.verifiedAt)&&Date.now()>=x.verifiedAt&&Date.now()-x.verifiedAt<trustDays);}
+async function archiveRoom(p,size){
+ const used=p.entries.reduce((n,x)=>n+x.bytes,0);if(p.entries.length>=ARCHIVE_LIMIT||used+size>ARCHIVE_BYTES)return false;
+ try{const e=await navigator.storage?.estimate?.();if(Number.isFinite(e?.quota)&&e.quota>0&&Number.isFinite(e.usage)&&e.quota-e.usage-size<Math.min(16*1024*1024,e.quota*.1))return false;}catch{}
+ return true;
+}
+async function archiveSave(v,p,x,raw,g){
+ if(raw.byteLength!==x.bytes||dec.decode(new Uint8Array(raw,0,5))!=='%PDF-'||await digestHex(raw)!==x.digest)throw Error('لم تتطابق النسخة مع بصمة المستند المعتمد.');
+ if(!await archiveRoom(p,raw.byteLength))throw Error('بلغ الجهاز حد الأرشيف المحفوظ. بقيت الملفات السابقة محفوظة.');
+ const entry={...x,storageId:'archive-v2-pdf-'+crypto.randomUUID(),verifiedAt:Date.now()};
+ const sealed=await archiveEncrypt(secret,v.account,archiveBlobPart(entry),raw);
+ const next={...p,entries:[...p.entries,entry],excluded:(p.excluded||[]).filter(k=>k!==archiveKey(x))};
+ await commitArchive(v,next,g,{id:entry.storageId,row:sealed});return next;
+}
+async function captureArchive(options={}){
  return opened(async(v,save,g)=>{
   await archiveScope(v,true);
-  const rr=await fetch('/api/signing/offline/archive',{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(4000)});if(!rr.ok){if(rr.status===401||rr.status===403)await disableTrust();throw archiveError()}
-  const rows=await rr.json();if(!Array.isArray(rows)||rows.length>8)throw archiveError();
-  const entries=[],seen=new Set(),deadline=Date.now()+3500;let total=0;
-  for(const x of rows){
-   if(entries.length>=3||Date.now()>=deadline)break;if(!/^[A-Za-z0-9_-]{1,128}$/.test(x?.record||'')||!Number.isSafeInteger(x.version)||x.version<1||!/^([a-f0-9]{64})$/.test(x.byte_digest||'')||!Number.isSafeInteger(x.bytes)||x.bytes<5||x.bytes>1500000||total+x.bytes>3000000||!Number.isFinite(Date.parse(x.created_at)))continue;
-   const key=archiveKey(x);if(seen.has(key))continue;seen.add(key);
-   let pdf=null;
-   try{const res=await fetch('/api/signing/records/'+encodeURIComponent(x.record)+'/pdf?version='+x.version,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(Math.max(1,deadline-Date.now()))});if(res.status===401){await disableTrust();throw archiveError()}if(!res.ok||!res.headers.get('content-type')?.includes('application/pdf'))continue;const blob=await res.blob();if(blob.size!==x.bytes||await blob.slice(0,5).text()!=='%PDF-'||await digestHex(await blob.arrayBuffer())!==x.byte_digest)continue;pdf=await new Promise((resolve,reject)=>{const f=new FileReader();f.onload=()=>resolve(String(f.result).split(',')[1]);f.onerror=reject;f.readAsDataURL(blob)});}catch(e){if(!secret||g!==generation)throw e;continue}
-   if(pdf){total+=x.bytes;entries.push({record:x.record,version:x.version,digest:x.byte_digest,bytes:x.bytes,createdAt:x.created_at,title:typeof x.title==='string'?x.title.slice(0,160):'مستند معتمد',category:typeof x.category==='string'?x.category.slice(0,40):'document',pdf})}
+  const params=new URLSearchParams({extended:'1'});if(options?.record&&Number.isSafeInteger(options.version)){params.set('record',options.record);params.set('version',String(options.version));}const rr=await fetch('/api/signing/offline/archive?'+params,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(4000)});if(!rr.ok){if(rr.status===401||rr.status===403)await disableTrust();throw archiveError()}
+  const result=await rr.json(),rows=Array.isArray(result)?result:result?.entries;if(!Array.isArray(rows)||rows.length>250)throw archiveError();
+  const catalog=[],seen=new Set();for(const row of rows){const x=archiveMeta(row);if(x&&!seen.has(archiveKey(x))){seen.add(archiveKey(x));catalog.push(x)}}
+  let p=await archiveIndexData(v),legacy=archiveLegacy(v);
+  const now=Date.now(),availableCount=Array.isArray(result)?catalog.length:result.eligibleCount;
+  if(!Number.isSafeInteger(availableCount)||availableCount<catalog.length)throw archiveError();
+  // Refresh authorization/digest for the exact approved versions in the current server catalog.
+  p={...p,capturedAt:now,availableCount,catalog,entries:p.entries.map(x=>catalog.some(y=>archiveKey(y)===archiveKey(x)&&y.digest===x.digest&&y.bytes===x.bytes)?{...x,verifiedAt:now}:x)};
+  await commitArchive(v,p,g);
+  // Migrate previously prepared exact documents without another private network download.
+  if(legacy){let migrated=true;for(const x of legacy.entries){if(p.entries.some(y=>archiveKey(y)===archiveKey(x)&&y.digest===x.digest))continue;const meta=catalog.find(y=>archiveKey(y)===archiveKey(x)&&y.digest===x.digest&&y.bytes===x.bytes);if(!meta||!x.pdf){migrated=false;continue;}try{const raw=Uint8Array.from(atob(x.pdf),c=>c.charCodeAt(0));p=await archiveSave(v,p,meta,raw.buffer,g)}catch{migrated=false;if(!secret||g!==generation)throw archiveError()}}if(migrated){delete v.archiveProjection;await save();}}
+  const target=options?.record&&Number.isSafeInteger(options.version)?catalog.find(x=>x.record===options.record&&x.version===options.version):null;
+  if(options?.record&&!target)throw Error('هذا الإصدار غير متاح في فهرس الجهاز؛ حدّث الفهرس أثناء الاتصال.');
+  const selected=target?[target]:catalog.slice(0,options?.more===true?catalog.length:ARCHIVE_AUTO_LIMIT),deadline=Date.now()+6000;let added=0,skipped=0,full=false;
+  for(const x of selected){if(added>=4||Date.now()>=deadline)break;if(p.entries.some(y=>archiveKey(y)===archiveKey(x))){if(target&&p.entries.some(y=>archiveKey(y)===archiveKey(x)&&y.digest!==x.digest))throw Error('بصمة هذا الإصدار تغيرت؛ افتح السجل المركزي للتحقق.');continue;}if(!target&&p.excluded?.includes(archiveKey(x)))continue;
+   if(!await archiveRoom(p,x.bytes)){full=true;skipped++;if(target)break;continue;}
+   try{
+    const res=await fetch('/api/signing/records/'+encodeURIComponent(x.record)+'/pdf?version='+x.version,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(Math.max(1,deadline-Date.now()))});
+    if(res.status===401){await disableTrust();throw archiveError()}
+    if(!res.ok||!res.headers.get('content-type')?.includes('application/pdf')){skipped++;continue;}
+    const raw=await res.arrayBuffer();await archiveScope(v,true);p=await archiveSave(v,p,x,raw,g);added++;
+   }catch(e){if(!secret||g!==generation)throw e;skipped++;if(e.name==='QuotaExceededError'||/حد الأرشيف/.test(e.message||''))full=true;if(target)throw e}
   }
-  await archiveScope(v,true);if(g!==generation||!secret)throw archiveError();
-  // A network or rendering failure must not erase a previously verified pack.
-  // A successfully returned empty index is a legitimate empty archive.
-  if(rows.length&&!entries.length)throw Error('تعذر تجهيز ملفات الأرشيف؛ بقيت النسخة السابقة محفوظة.');
-  const previous=v.archiveProjection;v.archiveProjection={account:v.account,capturedAt:Date.now(),entries};try{await save()}catch(e){v.archiveProjection=previous;throw e}return {count:entries.length,capturedAt:v.archiveProjection.capturedAt};
+  if(!!p.blockedByQuota!==full){p={...p,blockedByQuota:full};await commitArchive(v,p,g);}return {count:archiveVisible(p).length+(archiveLegacy(v)?.entries||[]).filter(x=>!p.entries.some(y=>archiveKey(y)===archiveKey(x)&&y.digest===x.digest)).length,capturedAt:p.capturedAt,availableCount,added,skipped,full};
  });
 }
 async function readArchive(){
- return opened(async(v,save,g)=>{const p=v.archiveProjection;if(!p||!same(p.account,v.account)||!Number.isFinite(p.capturedAt)||Date.now()<p.capturedAt||Date.now()-p.capturedAt>=trustDays||!Array.isArray(p.entries))return null;await archiveScope(v);if(g!==generation||!secret)throw archiveError();return {capturedAt:p.capturedAt,entries:p.entries.map(({pdf,...x})=>x)};});
+ return opened(async(v,save,g)=>{await archiveScope(v);const p=await archiveIndexData(v),old=archiveLegacy(v);if(g!==generation||!secret)throw archiveError();if(!p.capturedAt&&!old)return null;
+ const entries=archiveVisible(p).map(({storageId,verifiedAt,...x})=>({...x,localCopy:true}));
+ for(const x of old?.entries||[])if(!p.catalog.some(y=>archiveKey(y)===archiveKey(x)&&y.digest!==x.digest)&&!entries.some(y=>archiveKey(y)===archiveKey(x)&&y.digest===x.digest)){const {pdf,...meta}=x;entries.push(meta);}
+ const current=p.capturedAt&&Date.now()-p.capturedAt<trustDays;
+ const storedBytes=p.entries.reduce((n,x)=>n+x.bytes,0),available=current?p.catalog.filter(x=>!entries.some(y=>archiveKey(y)===archiveKey(x)&&y.digest===x.digest)):[],autoPending=current&&!p.blockedByQuota&&entries.length<ARCHIVE_LIMIT&&p.catalog.slice(0,ARCHIVE_AUTO_LIMIT).some(x=>x.bytes+storedBytes<=ARCHIVE_BYTES&&!p.excluded?.includes(archiveKey(x))&&!p.entries.some(y=>archiveKey(y)===archiveKey(x)));return {capturedAt:p.capturedAt||old?.capturedAt,entries,availableCount:current?p.availableCount:null,maxBytes:ARCHIVE_BYTES,maxEntries:ARCHIVE_LIMIT,storedBytes,available,autoPending,quotaFull:!!p.blockedByQuota};});
 }
 async function readArchivePdf(recordId,version){
- return opened(async(v,save,g)=>{const p=v.archiveProjection;if(!p||!same(p.account,v.account)||!Number.isFinite(p.capturedAt)||Date.now()<p.capturedAt||Date.now()-p.capturedAt>=trustDays||!Array.isArray(p.entries))throw archiveError();await archiveScope(v);const x=p.entries.find(x=>x.record===recordId&&x.version===version);if(!x||!x.pdf)throw archiveError();const raw=Uint8Array.from(atob(x.pdf),c=>c.charCodeAt(0));if(raw.length!==x.bytes||dec.decode(raw.slice(0,5))!=='%PDF-'||await digestHex(raw)!==x.digest||g!==generation||!secret)throw archiveError();return {record:x.record,version:x.version,title:x.title,pdf:x.pdf};});
+ return opened(async(v,save,g)=>{await archiveScope(v);const p=await archiveIndexData(v);let x=archiveVisible(p).find(x=>x.record===recordId&&x.version===version),raw;
+ if(x){const row=await record(undefined,x.storageId);if(!row)throw archiveError();raw=new Uint8Array(await archiveDecrypt(secret,v.account,archiveBlobPart(x),row));}
+ else{x=archiveLegacy(v)?.entries.find(x=>x.record===recordId&&x.version===version);if(!x?.pdf||p.catalog.some(y=>archiveKey(y)===archiveKey(x)&&y.digest!==x.digest))throw archiveError();raw=Uint8Array.from(atob(x.pdf),c=>c.charCodeAt(0));}
+ if(raw.length!==x.bytes||dec.decode(raw.slice(0,5))!=='%PDF-'||await digestHex(raw)!==x.digest||g!==generation||!secret)throw archiveError();
+ const pdf=await new Promise((resolve,reject)=>{const f=new FileReader();f.onload=()=>resolve(String(f.result).split(',')[1]);f.onerror=reject;f.readAsDataURL(new Blob([raw],{type:'application/pdf'}))});
+ if(g!==generation||!secret)throw archiveError();return {record:x.record,version:x.version,title:x.title,pdf};});
+}
+async function removeArchivePdf(recordId,version){
+ return opened(async(v,save,g)=>{await archiveScope(v);const p=await archiveIndexData(v),x=p.entries.find(x=>x.record===recordId&&x.version===version);if(!x)throw archiveError();await commitArchive(v,{...p,entries:p.entries.filter(y=>y!==x),excluded:[...new Set([...(p.excluded||[]),archiveKey(x)])].slice(-250),blockedByQuota:false},g,null,x.storageId);return true;});
 }
 function form(payload,role){if(!payload||!Object.hasOwn(forms,payload.action))throw Error('هذا الإجراء غير مدعوم دون اتصال');const {action}=payload;if((action==='parent-reply')!==(role==='parent')||action==='submit'&&role!=='teacher')throw Error('هذا الإجراء غير متاح لهذه البوابة');const data={action};for(const k of forms[action])if(Object.hasOwn(payload,k))data[k]=payload[k];if(!/^\d{4}-\d{2}-\d{2}$/.test(data.date||''))throw Error('التاريخ مطلوب');if(action==='parent-reply'?typeof data.noticeId!=='string':!Number.isSafeInteger(data.version)||!data.student)throw Error('مرجع النسخة المعروضة مطلوب ليُرسل الحفظ بأمان');if(action==='submit'&&!(typeof data.expectedWorkflowRevision==='string'||data.expectedWorkflowRevision===null))throw Error('مرجع المتابعة مطلوب');return data;}
 function lock(){secret=null;generation++;}
@@ -187,7 +251,7 @@ window.addEventListener('pagehide',lock);
 if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='hani-offline-device-locked'){lock();window.dispatchEvent(new Event('hani-offline-device-locked'));}});
 window.HaniOfflineQueue=Object.freeze({lock,prepareDevice,unlockDevice,isOpen:()=>!!secret,
 
- captureTimetable, timetable:readTimetable,captureArchive,archiveIndex:readArchive,archivePdf:readArchivePdf,
+ captureTimetable, timetable:readTimetable,captureArchive,archiveIndex:readArchive,archivePdf:readArchivePdf,removeArchivePdf,
  async captureOwnerDrafts(){return opened(async(v,save)=>{if(!rawPath()||!window.schoolStorage492)throw ownerDraftError();const native=await ownerDraftScope(v,{requireOnline:true,source:true});await ownerGrant(v.account);v.ownerDraftProjection={account:{...v.account},capturedAt:Date.now(),sourceRevision:native.centralRevision,localRevision:native.localRevision,teachers:native.teachers};if(!Array.isArray(v.ownerDraftItems))v.ownerDraftItems=[];await save();return true;})},
  async ownerDrafts(){return opened(async(v,save,g)=>{if(v.account?.role!=='manager'||!v.ownerDraftProjection)return null;await ownerDraftScope(v);if(g!==generation)throw Error('أُغلق الطابور');return {teachers:v.ownerDraftProjection.teachers,capturedAt:v.ownerDraftProjection.capturedAt,drafts:(v.ownerDraftItems||[]).map(x=>({...x}))}})},
  async saveOwnerDraft(p){return opened(async(v,save)=>{await ownerDraftScope(v);const list=v.ownerDraftItems||[],fields=ownerDraftFields(p,v.ownerDraftProjection.teachers),old=p.id?list.find(x=>x.id===p.id):null;if(p.id&&!old)throw Error('لم تعد المسودة موجودة');if(old&&old.kind!==fields.kind)throw Error('نوع المسودة ثابت');if(!old&&list.length>=40)throw Error('بلغت الحد المسموح للمسودات المحلية');const now=new Date().toISOString(),item={id:old?.id||crypto.randomUUID(),...fields,created:old?.created||now,updated:now};v.ownerDraftItems=old?list.map(x=>x.id===old.id?item:x):[...list,item];await save();return item.id})},
@@ -449,7 +513,7 @@ async function resumePending(){
  if(backgroundBusy||preparing||inlineOpening||inlinePanel?.open||secret||!navigator.onLine||document.documentElement.dataset.haniNetwork==='offline'||document.hidden||location.pathname==='/hani-offline.html'||document.getElementById('offlineWorkspace'))return;
  try{if(localStorage.getItem(preparedMarker)!=='1')return;}catch{return;}
  backgroundBusy=true;
- try{if(await window.HaniOfflineQueue.mode()!=='device'||preparing||secret)return;await window.HaniOfflineQueue.unlockDevice();if(rawPath()&&window.schoolStorage492){let resumeId;try{resumeId=sessionStorage.getItem('hani-resume-owner-draft-v1');if(resumeId)sessionStorage.removeItem('hani-resume-owner-draft-v1')}catch{}if(resumeId){try{await loadPublic('/hani-offline-workspace.js',()=>!!window.HaniOfflineWorkspace);await window.HaniOfflineWorkspace.resumeOwnerDraft(resumeId)}catch{}}}const before=await window.HaniOfflineQueue.list();if(before.items.some(x=>x.state==='pending'||x.state==='sending'))await window.HaniOfflineQueue.flush();if(['manager','teacher'].includes(before.account.role)&&!preparing){try{const current=await window.HaniOfflineQueue.timetable();if(!current||Date.now()-current.capturedAt>300000)await window.HaniOfflineQueue.captureTimetable()}catch{}}if(before.account.role==='manager'&&!preparing){await captureNativeRecords();try{const a=await window.HaniOfflineQueue.archiveIndex();if(!a||Date.now()-a.capturedAt>300000)await window.HaniOfflineQueue.captureArchive()}catch{}}const after=await window.HaniOfflineQueue.list();if(!after.items.some(x=>x.state!=='confirmed')){try{const snap=await window.HaniOfflineQueue.snapshot(),age=Date.now()-(snap?.capturedAt||0);if(!snap||snap.date!==today()||age>(before.account.role==='teacher'?60000:10000))await window.HaniOfflineQueue.capture(today())}catch{}}if(before.account.role==='manager'&&rawPath()&&window.schoolStorage492){try{const drafts=await window.HaniOfflineQueue.ownerDrafts();if(!drafts||Date.now()-drafts.capturedAt>60000)await window.HaniOfflineQueue.captureOwnerDrafts()}catch{}}window.dispatchEvent(new CustomEvent('hani-offline-queue-summary',{detail:{pending:after.items.filter(x=>x.state==='pending'||x.state==='sending').length,needsReview:after.items.filter(x=>x.state==='conflict'||x.state==='blocked').length}}));}catch{}finally{if(!preparing&&!inlineOpening&&!inlinePanel?.open)window.HaniOfflineQueue.lock();backgroundBusy=false;}
+ try{if(await window.HaniOfflineQueue.mode()!=='device'||preparing||secret)return;await window.HaniOfflineQueue.unlockDevice();if(rawPath()&&window.schoolStorage492){let resumeId;try{resumeId=sessionStorage.getItem('hani-resume-owner-draft-v1');if(resumeId)sessionStorage.removeItem('hani-resume-owner-draft-v1')}catch{}if(resumeId){try{await loadPublic('/hani-offline-workspace.js',()=>!!window.HaniOfflineWorkspace);await window.HaniOfflineWorkspace.resumeOwnerDraft(resumeId)}catch{}}}const before=await window.HaniOfflineQueue.list();if(before.items.some(x=>x.state==='pending'||x.state==='sending'))await window.HaniOfflineQueue.flush();if(['manager','teacher'].includes(before.account.role)&&!preparing){try{const current=await window.HaniOfflineQueue.timetable();if(!current||Date.now()-current.capturedAt>300000)await window.HaniOfflineQueue.captureTimetable()}catch{}}if(before.account.role==='manager'&&!preparing){await captureNativeRecords();try{const a=await window.HaniOfflineQueue.archiveIndex();if(!a||Date.now()-a.capturedAt>(a.autoPending?30000:300000))await window.HaniOfflineQueue.captureArchive()}catch{}}const after=await window.HaniOfflineQueue.list();if(!after.items.some(x=>x.state!=='confirmed')){try{const snap=await window.HaniOfflineQueue.snapshot(),age=Date.now()-(snap?.capturedAt||0);if(!snap||snap.date!==today()||age>(before.account.role==='teacher'?60000:10000))await window.HaniOfflineQueue.capture(today())}catch{}}if(before.account.role==='manager'&&rawPath()&&window.schoolStorage492){try{const drafts=await window.HaniOfflineQueue.ownerDrafts();if(!drafts||Date.now()-drafts.capturedAt>60000)await window.HaniOfflineQueue.captureOwnerDrafts()}catch{}}window.dispatchEvent(new CustomEvent('hani-offline-queue-summary',{detail:{pending:after.items.filter(x=>x.state==='pending'||x.state==='sending').length,needsReview:after.items.filter(x=>x.state==='conflict'||x.state==='blocked').length}}));}catch{}finally{if(!preparing&&!inlineOpening&&!inlinePanel?.open)window.HaniOfflineQueue.lock();backgroundBusy=false;}
 }
 let lastPublicCheck=0,lastPublicFailure='';
 async function refreshPreparedPublic(force=false){

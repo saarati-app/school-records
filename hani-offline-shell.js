@@ -137,18 +137,23 @@ if(!document.getElementById('offlineNav')){
   if(!unlocked||role!=='manager'||!$('offlineArchive'))return;
   if(!setView('archive',remember))return;closeArchive();const root=$('offlineArchive'),epoch=archiveEpoch;
   const el=(tag,value)=>{const e=document.createElement(tag);if(value!==undefined)e.textContent=value;return e};
-  root.append(el('h2','الأرشيف المعتمد — النسخة المحفوظة'),el('p','عرض فقط، من ملفات PDF المعتمدة التي حفظها الخادم. تُجهّز أحدث ثلاثة ملفات مناسبة تلقائيًا أثناء الاتصال؛ ليست نسخة الأرشيف الكامل.'));
+  root.append(el('h2','الأرشيف المعتمد — النسخ المحفوظة على الجهاز'),el('p','عرض فقط للملفات المعتمدة بإصدارها وبصمتها الأصلية. تُجهز الملفات الحديثة تلقائيًا أثناء الاتصال؛ الأرشيف المركزي الكامل يبقى على الخادم.'));
   let pack;try{pack=await vault.archiveIndex()}catch(e){if(!vault.isOpen())closed();else status(e.message);return}
   if(epoch!==archiveEpoch||view!=='archive'||!unlocked||!vault.isOpen())return;
-  if(!pack||!pack.entries.length){root.append(el('p','لا توجد ملفات معتمدة مجهزة لهذا الجهاز. تُجهز تلقائيًا عند اتصال الحساب نفسه.'));return}
-  root.append(el('p','آخر تجهيز: '+new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Riyadh'}).format(new Date(pack.capturedAt))));
+  const saved=pack?.entries?.length||0,eligible=pack?.availableCount;
+  root.append(el('p','النسخ المحفوظة: '+saved+' · النسخ المناسبة في الأرشيف المركزي: '+(Number.isSafeInteger(eligible)?eligible:'يتحقق منها عند الاتصال')));
+  if(pack?.capturedAt)root.append(el('p','آخر تجهيز: '+new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Riyadh'}).format(new Date(pack.capturedAt))));
+  if(pack?.maxBytes)root.append(el('p','مساحة النسخ المحلية: '+((pack.storedBytes||0)/1048576).toFixed(1)+' / '+(pack.maxBytes/1048576)+' MiB · حتى '+pack.maxEntries+' ملفًا.'));
+  if(pack?.quotaFull)root.append(el('p','مساحة الأرشيف المحلية غير كافية لتجهيز مزيد من الملفات. النسخ السابقة محفوظة. يمكنك إزالة نسخة محلية فقط لتوفير مساحة.'));
+  const prepare=el('button','تجهيز المزيد من الملفات عند الاتصال');prepare.type='button';prepare.id='offlineMoreArchive';prepare.onclick=async()=>{if(!navigator.onLine||serverUnavailable){status('الملفات غير المحفوظة تحتاج اتصالًا بالخادم. بقيت نسخك السابقة متاحة.');return;}prepare.disabled=true;try{const r=await vault.captureArchive({more:true});await openArchive(false);status(r.full?'بلغت مساحة الجهاز حد الأرشيف؛ يمكنك إزالة نسخة محلية فقط من القائمة.':'تم تجهيز '+r.added+' ملفات إضافية؛ المحفوظ '+r.count+'.');}catch(e){status(e.message)}finally{prepare.disabled=false}};root.append(prepare);
+  if(!saved){root.append(el('p','لا توجد ملفات معتمدة مجهزة لهذا الجهاز. تُجهز تلقائيًا عند اتصال الحساب نفسه.'));return}
   const list=el('div'),viewer=el('div');root.append(list,viewer);
-  for(const x of pack.entries){const b=el('button',x.title+' — إصدار '+x.version);b.type='button';b.dataset.archivedPdf=x.record;b.onclick=async()=>{
+  for(const x of [...pack.entries].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt))){const b=el('button',x.title+' — إصدار '+x.version);b.type='button';b.dataset.archivedPdf=x.record;b.onclick=async()=>{
    const clicked=++archiveEpoch;b.disabled=true;viewer.replaceChildren();
    try{const file=await vault.archivePdf(x.record,x.version);if(clicked!==archiveEpoch||view!=='archive'||!unlocked||!vault.isOpen())return;if(archiveURL)URL.revokeObjectURL(archiveURL);
     archiveURL=URL.createObjectURL(new Blob([Uint8Array.from(atob(file.pdf),c=>c.charCodeAt(0))],{type:'application/pdf'}));const frame=el('iframe');frame.title='المستند المعتمد المحفوظ: '+file.title;frame.src=archiveURL;const link=el('a','تنزيل PDF الأصلي المحفوظ');link.href=archiveURL;link.download=x.record+'-v'+x.version+'.pdf';link.rel='noopener';viewer.append(el('h3',file.title),frame,link);
    }catch(e){if(!vault.isOpen())closed();else if(clicked===archiveEpoch)status(e.message)}finally{b.disabled=false}
-  };list.append(b);}
+  };const row=el('div');row.append(b);if(x.localCopy){const remove=el('button','إزالة النسخة المحلية فقط');remove.type='button';remove.onclick=async()=>{if(!confirm('إزالة نسخة PDF المحفوظة من هذا الجهاز فقط؟ لا يحذف المستند من مرفقي.'))return;try{await vault.removeArchivePdf(x.record,x.version);await openArchive(false)}catch(e){status(e.message)}};row.append(remove)}list.append(row);}
  }
  $('offlineArchiveOpen')?.addEventListener('click',()=>{status('');void openArchive()});
  function renderTimetable(p){

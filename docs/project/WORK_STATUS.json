@@ -4891,7 +4891,7 @@
     "status": "candidate_in_test_not_deployed",
     "base": "6012d46e5800152d8070e61e72687f77b757803d",
     "branch": "task/v5-universal-app-preview-20261223",
-    "candidate": "8552f4ff21c65d0f99456745c19bd688023ad2a4",
+    "candidate": "0e578cf41d19778da803d072febb59a279f708d1",
     "live_unchanged": "6012d46e5800152d8070e61e72687f77b757803d",
     "scope": [
       "Shared exact PDF bytes for blank/current/approved records and future custom template metadata",
@@ -4900,15 +4900,32 @@
       "Public app manifest single origin root identity, both icons, no change to auth"
     ],
     "partial_verified": {
-      "browser_run": 51347079294,
-      "base": "20a0f01f3902970f10545672de7cf82f91ae85",
-      "result": "six tests passed, including actual Chromium/WebKit future custom PDF and version archive, static install identity"
+      "browser_run": 51348130414,
+      "source_preview": 51348130426,
+      "approved_exact_archive": 51347753214,
+      "artifact": 17667868680,
+      "visual_screens": 18
     },
     "remaining": [
-      "Latest candidate needs exact CI gates and staging/external proof",
+      "Exact latest visual gates and production-safe full/rootless/affected gates before deployment",
       "Word without current PDF explicitly not PDF",
-      "Physical native install and device acceptance still pending"
+      "Physical PWA installation and actual device acceptance"
     ],
-    "user_release_changelog_required": true
+    "user_release_changelog_required": true,
+    "shared_sha": "3e204a248ea4f3063770b0850fe58abf944da4f0",
+    "hold_reason": "Do not deploy 3e204a2: physical screenshot simulation revealed white WebKit letter thumbnails despite DOM existence; final isolated patch waits for decoded non-white pixels.",
+    "new_candidate_runs": [
+      51349167308,
+      51349167363
+    ],
+    "corrections": [
+      "Serial observed thumbnail generation, eager decode after observing, release 2480x3508 native canvases after JPEG bytes are encoded; no reduction in PDF quality",
+      "Explicit versioned archive button identity, real paper archive test downloads same original from in-page preview",
+      "Parent scope test asserts five exact allowed routes; old count of four was out of date"
+    ],
+    "historic_test_failures": [
+      "Native old UI expects /api/signing/v5/index.html but user chose /v5-original/index.html",
+      "visual-expanded test expects typed password retained on focus; portal code unchanged, never bypass authentication to satisfy test"
+    ]
   }
 }

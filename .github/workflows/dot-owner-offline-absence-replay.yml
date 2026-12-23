@@ -1,0 +1,33 @@
+name: Dot signed owner offline teacher absence replay
+on:
+  push:
+    branches: [task/v5-offline-teacher-absence-replay-r2-20261223, dot-v5-integrated-offline-archive-absence-20261223]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_absence_replay
+        options: --health-cmd "pg_isready -U hani_test -d hani_absence_replay" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_ABSENCE_REPLAY_TEST_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_absence_replay
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: apt-get update && apt-get install -y --no-install-recommends weasyprint fonts-noto-core
+      - run: node --test tests/hani-offline-shell.test.cjs
+      - run: node --test tests/hani-owner-offline-absence-replay.pg.browser.cjs

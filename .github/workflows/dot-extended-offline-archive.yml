@@ -1,0 +1,29 @@
+name: Dot extended encrypted offline archive
+on:
+  push:
+    branches: [dot-v5-extended-offline-archive-20261223, dot-v5-integrated-offline-archive-absence-20261223]
+permissions:
+  contents: read
+jobs:
+  archive-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: hani_test
+          POSTGRES_DB: hani_native_records
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save pg playwright
+      - run: npx playwright install --with-deps chromium webkit
+      - run: node --test tests/hani-extended-offline-archive.pg.browser.cjs
+        env:
+          HANI_NATIVE_RECORDS_TEST_DB: postgres://hani_test:hani_test@127.0.0.1:5432/hani_native_records

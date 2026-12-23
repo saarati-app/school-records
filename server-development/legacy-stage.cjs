@@ -3,6 +3,10 @@
 const {inventory}=require('./legacy-inventory.cjs');
 const {plan}=require('./legacy-mapping.cjs'),{provision}=require('./generated-account.cjs');
 const retirement=require('../v5-original/raw-central-sync-model.js');
+const sha=v=>require('node:crypto').createHash('sha256').update(JSON.stringify(v)).digest('hex');
+const pendingAbsences=p=>Array.isArray(p?.ownerPendingAbsences2026)?p.ownerPendingAbsences2026:[];
+const isoDay=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
+const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 // Staff identity removals must never orphan an existing central binding or a
 // reference in either the accepted revision or the incoming replacement.
@@ -10,7 +14,7 @@ const emptyRef=v=>v==null||v===''||typeof v==='object'&&Object.values(v).every(e
 function staffReference(node,id,root=true){
  if(node===null||typeof node!=='object')return ['string','number'].includes(typeof node)&&String(node)===id;
  if(Array.isArray(node))return node.some(v=>staffReference(v,id,false));
- return Object.entries(node).some(([k,v])=>!(root&&['staff','rawRemovalAudit2026','rawRetiredStaff2026','lastSync','lastAttempt'].includes(k))&&((k===id&&!emptyRef(v))||staffReference(v,id,false)));
+ return Object.entries(node).some(([k,v])=>!(root&&['staff','rawRemovalAudit2026','rawRetiredStaff2026','ownerPendingAbsences2026','lastSync','lastAttempt'].includes(k))&&((k===id&&!emptyRef(v))||staffReference(v,id,false)));
 }
 async function guardStaffRemovals(c,school,previous,next){
  const current=new Set((next.staff||[]).filter(x=>x?.id!=null).map(x=>String(x.id)));
@@ -64,7 +68,64 @@ function open(pool,{numbering=false}={}){
   for(const r of rows){const matches=bindings.filter(b=>b.account===r.id).flatMap(b=>(stored?.staff||[]).filter(p=>String(p.id)===b.source_staff_id));r.name=matches.length===1&&typeof matches[0].name==='string'?matches[0].name:r.id;r.color=colors.get(r.id);}
   return rows;
  }
+ async function activePendingTeacher(c,w,payload,source){
+  if(archivedStaff(payload).some(x=>x.id===source))return null;
+  const profile=(payload.staff||[]).filter(x=>String(x.id)===source);
+  if(profile.length!==1)return null;
+  const q=await c.query("SELECT b.account FROM hani_staff_account_bindings b JOIN hani_sign_accounts a ON a.id=b.account AND a.school=b.school AND a.role='teacher' AND a.active=true WHERE b.school=$1 AND b.source_staff_id=$2 FOR SHARE OF b,a",[w.school,source]);
+  if(q.rowCount!==1)return null;
+  return {teacher:q.rows[0].account,name:String(profile[0].name||source).slice(0,150)};
+ }
+ async function savePending(c,w,stage,items){
+  const payload={...stage.payload,ownerPendingAbsences2026:items},manifest=inventory(payload),json=JSON.stringify(payload);
+  const q=await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,stage.revision]);if(q.rowCount!==1)fail(409,'تغيرت النسخة المركزية');
+  await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,q.rows[0].revision,json,manifest.sha256,w.id]);return q.rows[0].revision;
+ }
+ async function pendingView(c,w,stage,item){
+  const active=await activePendingTeacher(c,w,stage.payload,item.source);
+  return {...item,canReview:item.status==='pending-review'&&active?.teacher===item.teacher};
+ }
  return {
+ absenceDrafts(a,id=null){return transaction(a,async(c,w)=>{
+  if(id!==null&&!uuid(id))fail(400,'معرف مسودة غير صالح');
+  const stage=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR SHARE',[w.school])).rows[0];
+  if(!stage){if(id)fail(404,'المسودة غير موجودة');return {items:[]};}
+  const own=pendingAbsences(stage.payload).filter(x=>x.actor===w.id&&x.school===w.school);
+  if(id){const item=own.find(x=>x.id===id);if(!item)fail(404,'المسودة غير موجودة');return pendingView(c,w,stage,item);}
+  return {items:await Promise.all(own.filter(x=>x.status==='pending-review').map(x=>pendingView(c,w,stage,x)))};
+ })},
+ queueAbsenceDraft(a,b){return transaction(a,async(c,w)=>{
+  if(!b||b.expectedAccount!==w.id||b.expectedSchool!==w.school||!uuid(b.id)||!['queue','cancel','complete'].includes(b.action))fail(403,'تغيرت هوية حساب المسودة');
+  const stage=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[w.school])).rows[0];if(!stage)fail(409,'يلزم مزامنة بيانات المدرسة أولاً');
+  const items=pendingAbsences(stage.payload),old=items.find(x=>x.id===b.id);
+  if(old&&(old.actor!==w.id||old.school!==w.school))fail(403,'هذه المسودة لحساب آخر');
+  if(b.action==='queue'){
+   const source=b.source,from=b.from,to=b.to,notes=typeof b.notes==='string'?b.notes.trim():null;
+   if(typeof source!=='string'||!source||source.length>128||/\p{Cc}/u.test(source)||!isoDay(from)||!isoDay(to)||from>to||Date.parse(to)-Date.parse(from)>366*86400000||notes===null||notes.length>1000||b.expectedTeacher!==undefined&&(typeof b.expectedTeacher!=='string'||!b.expectedTeacher||b.expectedTeacher.length>128))fail(400,'بيانات مسودة الغياب غير صحيحة');
+   if(old){const fingerprint=sha([w.id,w.school,source,old.teacher,from,to,notes]);if(old.fingerprint!==fingerprint||b.expectedTeacher&&b.expectedTeacher!==old.teacher)fail(409,'تغير محتوى هذه المسودة بعد تسجيلها؛ لم يتم استبدالها');return {item:await pendingView(c,w,stage,old),revision:stage.revision,existing:true};}
+   const binding=await activePendingTeacher(c,w,stage.payload,source);if(!binding||b.expectedTeacher&&binding.teacher!==b.expectedTeacher)fail(409,'المعلم مؤرشف أو لا يوجد حساب بوابة مطابق للمعرف؛ المسودة محفوظة بالجهاز');
+   if(items.length>=1000)fail(409,'بلغت المسودات المحفوظة الحد المسموح؛ راجع الأرشيف');
+   if(items.some(x=>x.status==='pending-review'&&x.teacher===binding.teacher&&x.from<=to&&x.to>=from))fail(409,'توجد مسودة غياب مركزية متداخلة؛ راجعها قبل التكرار');
+   if((await c.query("SELECT to_regclass('public.hani_staff_ledger') IS NOT NULL AS present")).rows[0].present){const q=await c.query("SELECT 1 FROM hani_staff_ledger WHERE school=$1 AND teacher=$2 AND kind='absence' AND from_day<=$4::date AND to_day>=$3::date LIMIT 1",[w.school,binding.teacher,from,to]);if(q.rowCount)fail(409,'يوجد غياب مسجل لهذه الفترة؛ راجع السجل قبل التكرار');}
+   const item={id:b.id,kind:'absence',actor:w.id,school:w.school,source,teacher:binding.teacher,teacherName:binding.name,from,to,notes,fingerprint:sha([w.id,w.school,source,binding.teacher,from,to,notes]),status:'pending-review',receivedAt:new Date().toISOString()};
+   const revision=await savePending(c,w,stage,[...items,item]);return {item:{...item,canReview:true},revision,existing:false};
+  }
+  if(!old)fail(404,'المسودة غير موجودة');
+  const expectedKey='ui-absence-'+sha(['staff-absence-ui-v1',w.id,old.teacher,old.from,old.to]);
+  if(b.action==='cancel'){
+   if(old.status==='cancelled')return {item:old,revision:stage.revision,existing:true};
+   if(old.status!=='pending-review')fail(409,'لا يمكن حذف مسودة صدر عنها إجراء رسمي');
+   const q=await c.query("SELECT 1 FROM hani_staff_ledger WHERE school=$1 AND teacher=$2 AND kind='absence' AND from_day<=$4::date AND to_day>=$3::date LIMIT 1",[w.school,old.teacher,old.from,old.to]);if(q.rowCount)fail(409,'وجد غياب مسجل للفترة؛ راجع السجل أولًا');
+   const item={...old,status:'cancelled',cancelledAt:new Date().toISOString()},revision=await savePending(c,w,stage,items.map(x=>x.id===b.id?item:x));return {item,revision};
+  }
+  if(old.status==='sent-for-teacher')return {item:old,revision:stage.revision,existing:true};
+  if(old.status!=='pending-review'||b.eventKey!==expectedKey)fail(409,'لا يطابق الإجراء الرسمي هذه المسودة');
+  const ledger=(await c.query("SELECT teacher,from_day::text AS \"from\",to_day::text AS \"to\",note,created_by FROM hani_staff_ledger WHERE school=$1 AND event_key=$2 AND kind='absence' FOR SHARE",[w.school,expectedKey])).rows[0];
+  const recordId='absence-'+sha([w.school,expectedKey]),state=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2 FOR SHARE',[w.school,recordId])).rows[0]?.state;
+  const signed=state?.slots?.some(x=>x.role==='manager'&&x.account===w.id&&x.signedBy===w.id&&x.ink);
+  if(!ledger||ledger.teacher!==old.teacher||ledger.created_by!==w.id||ledger.from!==old.from||ledger.to!==old.to||ledger.note!==old.notes||!signed||state.cancelled||state.accountability?.schema!==1||state.accountability.teacher!==old.teacher||state.accountability.from!==old.from||state.accountability.to!==old.to)fail(409,'لم يتأكد تسجيل الغياب وتوقيع المدير لهذه المسودة؛ بقيت للمراجعة');
+  const item={...old,status:'sent-for-teacher',eventKey:expectedKey,recordId,sentAt:new Date().toISOString()},revision=await savePending(c,w,stage,items.map(x=>x.id===b.id?item:x));return {item,revision};
+ })},
  timetableReference(a,owner){const q=async(c,w,teacherOnly)=>{
    const row=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1',[w.school])).rows[0];
    const reference=row?.payload?.v5TimetableReference||null,accounts=await referenceAccounts(c,w.school);
@@ -196,7 +257,7 @@ function open(pool,{numbering=false}={}){
   await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,q.rows[0].revision,json,manifest.sha256,w.id]);
   return {id:input.id,number,date,...(input.tableV1?{hash}: {})};
  })},
- write(a,b){return transaction(a,async(c,w)=>{if(b.expectedAccount!==undefined&&b.expectedAccount!==w.id)fail(409,'Session account changed');if(!Number.isSafeInteger(b.revision)||b.revision<0||!b.payload||typeof b.payload!=='object'||Array.isArray(b.payload))fail(400,'Invalid staged snapshot');const payload=b.payload;let numbered=[];inventory(payload);const old=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[w.school])).rows[0];if((old?.revision||0)!==b.revision)fail(409,'Snapshot revision conflict');preserveRetired(old?.payload,payload);await guardStaffRemovals(c,w.school,old?.payload,payload);if(numbering){for(const kind of ['meetings','letters','duties']){const history=(old?.payload?.[kind]||[]).filter(x=>x.cancelled2026?.record);if(!Array.isArray(payload[kind])&&!history.length)continue;const saved=new Map(history.map(x=>[String(x.id),x]));const incoming=Array.isArray(payload[kind])?payload[kind]:[];payload[kind]=incoming.filter(x=>!saved.has(String(x.id))).map(x=>{const {cancelled2026:ignored,...active}=x;return active}).concat(history);}const canonical=(old?.payload?.letters||[]).filter(x=>x.centralLetterNumberRequired===true&&typeof x.centralLetterHash==='string'&&x.transactionNumber);if(canonical.length){const saved=new Map(canonical.map(x=>[String(x.id),x]));const incoming=Array.isArray(payload.letters)?payload.letters:[];payload.letters=incoming.filter(x=>!saved.has(String(x.id))).concat(canonical);}numbered=await require('./document-numbers.cjs').snapshot(c,w,payload,old?.payload)}const manifest=inventory(payload);const json=JSON.stringify(payload);if(Buffer.byteLength(json)>2000000)fail(413,'Snapshot too large');let q;if(b.revision===0)q=await c.query('INSERT INTO hani_legacy_stage(school,revision,payload,updated_by) VALUES($1,1,$2::jsonb,$3) ON CONFLICT DO NOTHING RETURNING revision',[w.school,json,w.id]);else q=await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,b.revision]);if(q.rowCount!==1)fail(409,'Snapshot revision conflict');await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,q.rows[0].revision,json,manifest.sha256,w.id]);return {...q.rows[0],...(numbering?{numbered}: {})}})}
+ write(a,b){return transaction(a,async(c,w)=>{if(b.expectedAccount!==undefined&&b.expectedAccount!==w.id)fail(409,'Session account changed');if(!Number.isSafeInteger(b.revision)||b.revision<0||!b.payload||typeof b.payload!=='object'||Array.isArray(b.payload))fail(400,'Invalid staged snapshot');const payload=b.payload;let numbered=[];inventory(payload);const old=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[w.school])).rows[0];if((old?.revision||0)!==b.revision)fail(409,'Snapshot revision conflict');preserveRetired(old?.payload,payload);const retainedPending=pendingAbsences(old?.payload);if(retainedPending.length)payload.ownerPendingAbsences2026=retainedPending;else delete payload.ownerPendingAbsences2026;await guardStaffRemovals(c,w.school,old?.payload,payload);if(numbering){for(const kind of ['meetings','letters','duties']){const history=(old?.payload?.[kind]||[]).filter(x=>x.cancelled2026?.record);if(!Array.isArray(payload[kind])&&!history.length)continue;const saved=new Map(history.map(x=>[String(x.id),x]));const incoming=Array.isArray(payload[kind])?payload[kind]:[];payload[kind]=incoming.filter(x=>!saved.has(String(x.id))).map(x=>{const {cancelled2026:ignored,...active}=x;return active}).concat(history);}const canonical=(old?.payload?.letters||[]).filter(x=>x.centralLetterNumberRequired===true&&typeof x.centralLetterHash==='string'&&x.transactionNumber);if(canonical.length){const saved=new Map(canonical.map(x=>[String(x.id),x]));const incoming=Array.isArray(payload.letters)?payload.letters:[];payload.letters=incoming.filter(x=>!saved.has(String(x.id))).concat(canonical);}numbered=await require('./document-numbers.cjs').snapshot(c,w,payload,old?.payload)}const manifest=inventory(payload);const json=JSON.stringify(payload);if(Buffer.byteLength(json)>2000000)fail(413,'Snapshot too large');let q;if(b.revision===0)q=await c.query('INSERT INTO hani_legacy_stage(school,revision,payload,updated_by) VALUES($1,1,$2::jsonb,$3) ON CONFLICT DO NOTHING RETURNING revision',[w.school,json,w.id]);else q=await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,b.revision]);if(q.rowCount!==1)fail(409,'Snapshot revision conflict');await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,q.rows[0].revision,json,manifest.sha256,w.id]);return {...q.rows[0],...(numbering?{numbered}: {})}})}
  }
 }
 module.exports={open};

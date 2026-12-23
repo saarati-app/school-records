@@ -20,12 +20,12 @@ function identityIssues(local,remote){
  return out;
 }
 const ignored=new Set(['dirty','lastSync','lastAttempt','bridge27']);
-const serverOnly=new Set(['v5TimetableReference','v5ApprovedTimetableReference','v5TeacherSettings','rawRetiredStaff2026']);
+const serverOnly=new Set(['v5TimetableReference','v5ApprovedTimetableReference','v5TeacherSettings','rawRetiredStaff2026','ownerPendingAbsences2026']);
 const emptyRef=v=>v==null||v===''||typeof v==='object'&&Object.values(v).every(emptyRef);
 function staffRef(node,id,root=true){
  if(node===null||typeof node!=='object')return ['string','number'].includes(typeof node)&&String(node)===id;
  if(Array.isArray(node))return node.some(v=>staffRef(v,id,false));
- return Object.entries(node).some(([k,v])=>!(root&&['staff','rawRemovalAudit2026','rawRetiredStaff2026','lastSync','lastAttempt'].includes(k))&&((k===id&&!emptyRef(v))||staffRef(v,id,false)));
+ return Object.entries(node).some(([k,v])=>!(root&&['staff','rawRemovalAudit2026','rawRetiredStaff2026','ownerPendingAbsences2026','lastSync','lastAttempt'].includes(k))&&((k===id&&!emptyRef(v))||staffRef(v,id,false)));
 }
 // Retirement is not record deletion. Only current assignment maps and the
 // draft timetable lose the exact retired identity. Archived records, approved
@@ -107,7 +107,7 @@ function merge(base,local,remote,rosterBase=null){
   if(first&&rosterBase!==null&&path==='staff')b=rosterBase;
   const key=path.split('.').at(-1);
   if(path&&!path.includes('.')&&ignored.has(key))return l===absent?r:l;
-  if(path==='rawRetiredStaff2026')return r;
+  if(path==='rawRetiredStaff2026'||path==='ownerPendingAbsences2026')return r;
   if(path&&!path.includes('.')&&serverOnly.has(key))return r===absent?l:r;
   if(same(l,r))return l;
   if(!initial){if(same(l,b))return r;if(same(r,b))return l;}

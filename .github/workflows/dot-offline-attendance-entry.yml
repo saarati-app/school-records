@@ -1,7 +1,7 @@
 name: Dot offline attendance entry browser
 on:
   push:
-    branches: [dot-v5-offline-attendance-entry-20261223, task/v5-folder-page-fast-preview-20261223]
+    branches: [dot-v5-offline-attendance-entry-20261223, task/v5-folder-page-fast-preview-20261223, dot-v5-integrated-offline-archive-absence-20261223]
 permissions:
   contents: read
 jobs:

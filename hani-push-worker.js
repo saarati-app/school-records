@@ -8,7 +8,7 @@ const STATIC=new Set([...PREVIOUS_STATIC,'/hani-native-records.js','/hani-native
 const NAV=new Set(['/','/hani-portal.html','/hani-sequential-ui.html','/hani-attendance-ui.html','/hani-teacher-followup.html','/hani-parent-day.html','/hani-messages.html','/hani-student-history.html','/hani-student-statistics.html','/hani-student-communications.html','/hani-timetable.html','/hani-notification-inbox.html','/hani-staff-ledger.html','/hani-archive.html','/hani-account-admin.html','/hani-account-recovery.html','/hani-v5-timetable.html','/hani-appreciation.html','/hani-school-notices.html','/hani-teacher-portfolio.html','/api/signing/v5/index.html','/api/signing/v5-original/index.html']);
 const address=path=>new URL(path,self.location.origin).href;
 const staticOK=(path,res,current=true)=>!!res?.ok&&!res.redirected&&res.headers.get('X-Hani-Offline-Static')==='1'&&(!current||res.headers.get('X-Hani-Offline-Static-Version')==='11')&&(res.headers.get('Content-Type')||'').startsWith(path.endsWith('.html')?'text/html':'text/javascript');
-let preparation=null,refreshed=false; // worker-script revision validates fresh public bytes after update
+let preparation=null,refreshed=false; // worker-script revision validates fresh public bytes after integrated signed replay and encrypted archive
 async function prepare(){
  if(preparation)return preparation;
  const p=(async()=>{const responses=await Promise.all([...STATIC].map(async path=>{

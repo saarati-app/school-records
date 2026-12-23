@@ -98,11 +98,46 @@ function ownerDraftFields(p,teachers){
  if(p?.kind==='absence'){
   if(!teachers.some(x=>x.id===p.teacher))throw Error('المعلم غير موجود بالمعرف المحدد في القائمة المجهزة');
   if(!draftDate(p.from)||!draftDate(p.to)||p.from>p.to||Date.parse(p.to)-Date.parse(p.from)>366*86400000)throw Error('اختر فترة غياب صحيحة من وإلى');
-  return {kind:'absence',teacher:p.teacher,from:p.from,to:p.to,notes:bounded(p.notes||'',1000)};
+  const chosen=teachers.find(x=>x.id===p.teacher);const fields={kind:'absence',teacher:p.teacher,from:p.from,to:p.to,notes:bounded(p.notes||'',1000),...(chosen?.target?{expectedTeacher:chosen.target}:{})};if(p.sendIntent!==undefined){if(p.sendIntent!==ownerSignedIntent||!chosen?.target||!validOwnerInk(p.ink)||Date.parse(p.to)-Date.parse(p.from)>30*86400000)throw Error('للإرسال التلقائي يلزم حساب معلم مرتبط وتوقيعك الحقيقي وفترة لا تتجاوز ٣١ يومًا؛ يمكنك حفظ مسودة للمراجعة.');fields.sendIntent=ownerSignedIntent;fields.ink=p.ink;}return fields;
  }
  throw Error('هذا النوع من المسودات غير متاح');
 }
 
+const ownerSignedIntent='sign-and-send-on-reconnect';
+function validOwnerInk(v){return v?.version===1&&!v.legacy&&Array.isArray(v.strokes)&&v.strokes.length>=1&&v.strokes.length<=100&&v.strokes.some(x=>Array.isArray(x.points)&&x.points.length>=2)&&v.strokes.every(x=>Number.isFinite(x.width)&&x.width>=.001&&x.width<=.1&&Array.isArray(x.points)&&x.points.length>=1&&x.points.length<=1200&&x.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(n=>Number.isFinite(n)&&n>=0&&n<=1)))&&v.strokes.reduce((n,x)=>n+x.points.length,0)<=12000;}
+async function ownerDraftRequest(account,path,payload){
+ await ownerGrant(account);
+ let response;try{response=await fetch('/api/signing/legacy-stage/absence-drafts'+path,{credentials:'same-origin',cache:'no-store',redirect:'error',method:payload?'POST':'GET',headers:payload?{'Content-Type':'application/json'}:{},body:payload?JSON.stringify({expectedAccount:account.id,expectedSchool:account.school,...payload}):undefined,signal:AbortSignal.timeout(path==='/replay'?45000:12000)})}catch{throw Object.assign(Error('بانتظار تأكيد الخادم؛ لا تحذف المسودة'),{network:true});}
+ const v=await response.json().catch(()=>null);if(!response.ok)throw Object.assign(Error(v?.error||'تعذر تأكيد المسودة من الخادم'),{status:response.status,network:response.status>=500||response.status===429});
+ await ownerGrant(account);return v;
+}
+function ownerDraftSummary(v){const a=(v.ownerDraftItems||[]).filter(x=>x.kind==='absence');return {pending:a.filter(x=>!x.syncState||['pending','sending'].includes(x.syncState)).length,review:a.filter(x=>['synced','conflict','blocked'].includes(x.syncState)).length,sent:a.filter(x=>x.syncState==='sent').length};}
+async function flushOwnerAbsences(v,save,g){
+ let ownerSynced=0,ownerSent=0,ownerChanged=0;
+ if(v.account?.role!=='manager'||!deviceMode(await record())||!(v.ownerDraftItems||[]).some(x=>x.kind==='absence'&&(!x.syncState||['pending','sending'].includes(x.syncState))))return {ownerSynced,ownerSent,ownerChanged};
+ await ownerDraftScope(v,{requireOnline:true});
+ for(const d of v.ownerDraftItems){if(d.kind!=='absence'||d.syncState&&!['pending','sending'].includes(d.syncState))continue;
+  if(g!==generation)break;
+  d.syncState='sending';await save();
+  try{
+   const result=await ownerDraftRequest(v.account,'',{action:'queue',id:d.id,source:d.teacher,from:d.from,to:d.to,notes:d.notes,...(d.expectedTeacher?{expectedTeacher:d.expectedTeacher}:{})});
+   const ack=result?.item;
+   if(!ack||ack.id!==d.id||ack.actor!==v.account.id||ack.school!==v.account.school||ack.source!==d.teacher||ack.from!==d.from||ack.to!==d.to||ack.notes!==String(d.notes||'').trim()||typeof ack.teacher!=='string'||d.expectedTeacher&&ack.teacher!==d.expectedTeacher)throw Error('لم يؤكد الخادم هوية المسودة نفسها');
+   if(ack.status==='cancelled')throw Object.assign(Error('ألغيت المسودة من جهاز آخر؛ لم تُرسل'),{status:409});
+   d.centralFingerprint=ack.fingerprint;d.centralTeacher=ack.teacher;d.centralStatus=ack.status;d.centralReceivedAt=ack.receivedAt;await save();
+   if(d.sendIntent===ownerSignedIntent){
+    if(!d.expectedTeacher||!validOwnerInk(d.ink))throw Object.assign(Error('لم يُثبت توقيع أو ربط المعلم من نسخة الجهاز؛ تحتاج مراجعة'),{status:409});
+    const sent=await ownerDraftRequest(v.account,'/replay',{id:d.id,fingerprint:ack.fingerprint,intent:ownerSignedIntent,ink:d.ink});
+    if(sent?.item?.id!==d.id||sent.item.actor!==v.account.id||sent.item.school!==v.account.school||sent.item.teacher!==ack.teacher||sent.item.status!=='sent-for-teacher'||!sent.item.recordId)throw Error('لم يؤكد الخادم إرسال المساءلة');
+    d.syncState='sent';d.centralStatus=sent.item.status;d.recordId=sent.item.recordId;d.waitingSummary=sent.item.waitingSummary;d.sentAt=sent.item.sentAt;delete d.ink;ownerSent++;
+   }else if(ack.status==='sent-for-teacher'){d.syncState='sent';d.recordId=ack.recordId;d.sentAt=ack.sentAt;ownerSent++;}
+   else if(ack.status==='pending-review'){d.syncState='synced';ownerSynced++;}
+   else throw Object.assign(Error('حالة المسودة تحتاج مراجعتك'),{status:409});
+   delete d.syncError;ownerChanged++;await save();
+  }catch(e){if(g!==generation)throw e;if(e.network)break;if([400,403,404,409,422].includes(e.status)){d.syncState='conflict';d.syncError=String(e.message||'تعذر إرسال المسودة').slice(0,300);ownerChanged++;await save();continue;}break;}
+ }
+ return {ownerSynced,ownerSent,ownerChanged};
+}
 const timetableError=()=>Error('لم تُجهّز نسخة جدول موثوقة لهذا الحساب.');
 async function timetableScope(v,onlineRequired=false){
  if(!['manager','teacher'].includes(v.account?.role)||!deviceMode(await record()))throw timetableError();
@@ -154,32 +189,101 @@ async function archiveScope(v,requireOnline=false){
  await nativeDraftSource(v.account,false);
 }
 const archiveKey=r=>r.record+'@'+r.version;
+const ARCHIVE_INDEX='archive-v2-index',ARCHIVE_AUTO_LIMIT=24,ARCHIVE_LIMIT=60,ARCHIVE_BYTES=48*1024*1024,ARCHIVE_FILE=8*1024*1024;
+const archiveAAD=(account,part)=>enc.encode(JSON.stringify([dbName,'archive-v2',account.id,account.school,account.role,part]));
 async function digestHex(bytes){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')}
-async function captureArchive(){
+function archiveMeta(x){
+ if(!/^[A-Za-z0-9_-]{1,128}$/.test(x?.record||'')||!Number.isSafeInteger(x.version)||x.version<1||!/^([a-f0-9]{64})$/.test(x.byte_digest||'')||!Number.isSafeInteger(x.bytes)||x.bytes<5||x.bytes>ARCHIVE_FILE||!Number.isFinite(Date.parse(x.created_at)))return null;
+ return {record:x.record,version:x.version,digest:x.byte_digest,bytes:x.bytes,createdAt:x.created_at,title:typeof x.title==='string'?x.title.slice(0,160):'مستند معتمد',category:typeof x.category==='string'?x.category.slice(0,40):'document'};
+}
+async function archiveEncrypt(key,account,part,data){const iv=bytes(12),cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:archiveAAD(account,part)},key,data);return {iv,cipher};}
+async function archiveDecrypt(key,account,part,row){try{return await crypto.subtle.decrypt({name:'AES-GCM',iv:row.iv,additionalData:archiveAAD(account,part)},key,row.cipher)}catch{throw archiveError()}}
+async function archiveStorageIds(){const d=await db();try{return await new Promise((resolve,reject)=>{const tx=d.transaction('vault','readonly'),r=tx.objectStore('vault').getAllKeys();tx.oncomplete=()=>resolve(new Set(r.result));tx.onerror=tx.onabort=()=>reject(archiveError());})}finally{d.close();}}
+async function archiveIndexData(v){
+ const raw=await record(undefined,ARCHIVE_INDEX);
+ if(!raw)return {version:2,account:v.account,capturedAt:0,availableCount:0,catalog:[],entries:[],excluded:[]};
+ const p=JSON.parse(dec.decode(await archiveDecrypt(secret,v.account,'index',raw)));
+ if(p.version!==2||!same(p.account,v.account)||!Array.isArray(p.entries)||p.entries.length>ARCHIVE_LIMIT||!Array.isArray(p.catalog)||p.catalog.length>250)throw archiveError();
+ const ids=await archiveStorageIds();return {...p,entries:p.entries.filter(x=>ids.has(x.storageId)),excluded:Array.isArray(p.excluded)?p.excluded.filter(x=>typeof x==='string').slice(-250):[]};
+}
+const archiveBlobPart=x=>'pdf:'+x.storageId+':'+archiveKey(x)+':'+x.digest;
+async function commitArchive(v,p,g,blob=null,remove=null){
+ const k=secret,trust=await marker();
+ if(!k||g!==generation||!trustValid(trust))throw archiveError();
+ const packed=await archiveEncrypt(k,v.account,'index',enc.encode(JSON.stringify(p)));
+ const dbConn=await db();
+ try{await new Promise((resolve,reject)=>{const tx=dbConn.transaction('vault','readwrite'),st=tx.objectStore('vault'),check=st.get(trustKey);
+ const timer=setTimeout(()=>{try{tx.abort()}catch{}},5000);
+ check.onsuccess=()=>{if(g!==generation||!trustValid(check.result)||check.result.epoch!==trust.epoch){tx.abort();return;}if(blob)st.put(blob.row,blob.id);if(remove)st.delete(remove);st.put(packed,ARCHIVE_INDEX);};
+ tx.oncomplete=()=>{clearTimeout(timer);resolve()};tx.onabort=tx.onerror=()=>{clearTimeout(timer);reject(tx.error||archiveError())};
+ });}finally{dbConn.close();}
+}
+function archiveLegacy(v){const p=v.archiveProjection;return p&&same(p.account,v.account)&&Number.isFinite(p.capturedAt)&&Date.now()>=p.capturedAt&&Date.now()-p.capturedAt<trustDays&&Array.isArray(p.entries)?p:null;}
+function archiveVisible(p){return p.entries.filter(x=>!p.catalog.some(y=>archiveKey(y)===archiveKey(x)&&y.digest!==x.digest)&&Number.isFinite(x.verifiedAt)&&Date.now()>=x.verifiedAt&&Date.now()-x.verifiedAt<trustDays);}
+async function archiveRoom(p,size){
+ const used=p.entries.reduce((n,x)=>n+x.bytes,0);if(p.entries.length>=ARCHIVE_LIMIT||used+size>ARCHIVE_BYTES)return false;
+ try{const e=await navigator.storage?.estimate?.();if(Number.isFinite(e?.quota)&&e.quota>0&&Number.isFinite(e.usage)&&e.quota-e.usage-size<Math.min(16*1024*1024,e.quota*.1))return false;}catch{}
+ return true;
+}
+async function archiveSave(v,p,x,raw,g){
+ if(raw.byteLength!==x.bytes||dec.decode(new Uint8Array(raw,0,5))!=='%PDF-'||await digestHex(raw)!==x.digest)throw Error('لم تتطابق النسخة مع بصمة المستند المعتمد.');
+ if(!await archiveRoom(p,raw.byteLength))throw Error('بلغ الجهاز حد الأرشيف المحفوظ. بقيت الملفات السابقة محفوظة.');
+ const entry={...x,storageId:'archive-v2-pdf-'+crypto.randomUUID(),verifiedAt:Date.now()};
+ const sealed=await archiveEncrypt(secret,v.account,archiveBlobPart(entry),raw);
+ const next={...p,entries:[...p.entries,entry],excluded:(p.excluded||[]).filter(k=>k!==archiveKey(x))};
+ await commitArchive(v,next,g,{id:entry.storageId,row:sealed});return next;
+}
+async function captureArchive(options={}){
  return opened(async(v,save,g)=>{
   await archiveScope(v,true);
-  const rr=await fetch('/api/signing/offline/archive',{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(4000)});if(!rr.ok){if(rr.status===401||rr.status===403)await disableTrust();throw archiveError()}
-  const rows=await rr.json();if(!Array.isArray(rows)||rows.length>8)throw archiveError();
-  const entries=[],seen=new Set(),deadline=Date.now()+3500;let total=0;
-  for(const x of rows){
-   if(entries.length>=3||Date.now()>=deadline)break;if(!/^[A-Za-z0-9_-]{1,128}$/.test(x?.record||'')||!Number.isSafeInteger(x.version)||x.version<1||!/^([a-f0-9]{64})$/.test(x.byte_digest||'')||!Number.isSafeInteger(x.bytes)||x.bytes<5||x.bytes>1500000||total+x.bytes>3000000||!Number.isFinite(Date.parse(x.created_at)))continue;
-   const key=archiveKey(x);if(seen.has(key))continue;seen.add(key);
-   let pdf=null;
-   try{const res=await fetch('/api/signing/records/'+encodeURIComponent(x.record)+'/pdf?version='+x.version,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(Math.max(1,deadline-Date.now()))});if(res.status===401){await disableTrust();throw archiveError()}if(!res.ok||!res.headers.get('content-type')?.includes('application/pdf'))continue;const blob=await res.blob();if(blob.size!==x.bytes||await blob.slice(0,5).text()!=='%PDF-'||await digestHex(await blob.arrayBuffer())!==x.byte_digest)continue;pdf=await new Promise((resolve,reject)=>{const f=new FileReader();f.onload=()=>resolve(String(f.result).split(',')[1]);f.onerror=reject;f.readAsDataURL(blob)});}catch(e){if(!secret||g!==generation)throw e;continue}
-   if(pdf){total+=x.bytes;entries.push({record:x.record,version:x.version,digest:x.byte_digest,bytes:x.bytes,createdAt:x.created_at,title:typeof x.title==='string'?x.title.slice(0,160):'مستند معتمد',category:typeof x.category==='string'?x.category.slice(0,40):'document',pdf})}
+  const params=new URLSearchParams({extended:'1'});if(options?.record&&Number.isSafeInteger(options.version)){params.set('record',options.record);params.set('version',String(options.version));}const rr=await fetch('/api/signing/offline/archive?'+params,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(4000)});if(!rr.ok){if(rr.status===401||rr.status===403)await disableTrust();throw archiveError()}
+  const result=await rr.json(),rows=Array.isArray(result)?result:result?.entries;if(!Array.isArray(rows)||rows.length>250)throw archiveError();
+  const catalog=[],seen=new Set();for(const row of rows){const x=archiveMeta(row);if(x&&!seen.has(archiveKey(x))){seen.add(archiveKey(x));catalog.push(x)}}
+  let p=await archiveIndexData(v),legacy=archiveLegacy(v);
+  const now=Date.now(),availableCount=Array.isArray(result)?catalog.length:result.eligibleCount;
+  if(!Number.isSafeInteger(availableCount)||availableCount<catalog.length)throw archiveError();
+  // Refresh authorization/digest for the exact approved versions in the current server catalog.
+  p={...p,capturedAt:now,availableCount,catalog,entries:p.entries.map(x=>catalog.some(y=>archiveKey(y)===archiveKey(x)&&y.digest===x.digest&&y.bytes===x.bytes)?{...x,verifiedAt:now}:x)};
+  await commitArchive(v,p,g);
+  // Migrate previously prepared exact documents without another private network download.
+  if(legacy){let migrated=true;for(const x of legacy.entries){if(p.excluded?.includes(archiveKey(x))){migrated=false;continue;}if(p.entries.some(y=>archiveKey(y)===archiveKey(x)&&y.digest===x.digest))continue;const meta=catalog.find(y=>archiveKey(y)===archiveKey(x)&&y.digest===x.digest&&y.bytes===x.bytes);if(!meta||!x.pdf){migrated=false;continue;}try{const raw=Uint8Array.from(atob(x.pdf),c=>c.charCodeAt(0));p=await archiveSave(v,p,meta,raw.buffer,g)}catch{migrated=false;if(!secret||g!==generation)throw archiveError()}}if(migrated){delete v.archiveProjection;await save();}}
+  const target=options?.record&&Number.isSafeInteger(options.version)?catalog.find(x=>x.record===options.record&&x.version===options.version):null;
+  if(options?.record&&!target)throw Error('هذا الإصدار غير متاح في فهرس الجهاز؛ حدّث الفهرس أثناء الاتصال.');
+  const selected=target?[target]:catalog.slice(0,options?.more===true?catalog.length:ARCHIVE_AUTO_LIMIT),deadline=Date.now()+6000;let added=0,skipped=0,full=false;
+  for(const x of selected){if(added>=4||Date.now()>=deadline)break;if(p.entries.some(y=>archiveKey(y)===archiveKey(x))){if(target&&p.entries.some(y=>archiveKey(y)===archiveKey(x)&&y.digest!==x.digest))throw Error('بصمة هذا الإصدار تغيرت؛ افتح السجل المركزي للتحقق.');continue;}if(!target&&p.excluded?.includes(archiveKey(x)))continue;
+   if(!await archiveRoom(p,x.bytes)){full=true;skipped++;if(target)break;continue;}
+   try{
+    const res=await fetch('/api/signing/records/'+encodeURIComponent(x.record)+'/pdf?version='+x.version,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(Math.max(1,deadline-Date.now()))});
+    if(res.status===401){await disableTrust();throw archiveError()}
+    if(!res.ok||!res.headers.get('content-type')?.includes('application/pdf')){skipped++;continue;}
+    const raw=await res.arrayBuffer();await archiveScope(v,true);p=await archiveSave(v,p,x,raw,g);added++;
+   }catch(e){if(!secret||g!==generation)throw e;skipped++;if(e.name==='QuotaExceededError'||/حد الأرشيف/.test(e.message||''))full=true;if(target)throw e}
   }
-  await archiveScope(v,true);if(g!==generation||!secret)throw archiveError();
-  // A network or rendering failure must not erase a previously verified pack.
-  // A successfully returned empty index is a legitimate empty archive.
-  if(rows.length&&!entries.length)throw Error('تعذر تجهيز ملفات الأرشيف؛ بقيت النسخة السابقة محفوظة.');
-  const previous=v.archiveProjection;v.archiveProjection={account:v.account,capturedAt:Date.now(),entries};try{await save()}catch(e){v.archiveProjection=previous;throw e}return {count:entries.length,capturedAt:v.archiveProjection.capturedAt};
+  if(!!p.blockedByQuota!==full){p={...p,blockedByQuota:full};await commitArchive(v,p,g);}return {count:archiveVisible(p).length+(archiveLegacy(v)?.entries||[]).filter(x=>!p.excluded?.includes(archiveKey(x))&&!p.entries.some(y=>archiveKey(y)===archiveKey(x)&&y.digest===x.digest)).length,capturedAt:p.capturedAt,availableCount,added,skipped,full};
  });
 }
 async function readArchive(){
- return opened(async(v,save,g)=>{const p=v.archiveProjection;if(!p||!same(p.account,v.account)||!Number.isFinite(p.capturedAt)||Date.now()<p.capturedAt||Date.now()-p.capturedAt>=trustDays||!Array.isArray(p.entries))return null;await archiveScope(v);if(g!==generation||!secret)throw archiveError();return {capturedAt:p.capturedAt,entries:p.entries.map(({pdf,...x})=>x)};});
+ return opened(async(v,save,g)=>{await archiveScope(v);const p=await archiveIndexData(v),old=archiveLegacy(v);if(g!==generation||!secret)throw archiveError();if(!p.capturedAt&&!old)return null;
+ const entries=archiveVisible(p).map(({storageId,verifiedAt,...x})=>({...x,localCopy:true}));
+ for(const x of old?.entries||[])if(!p.excluded?.includes(archiveKey(x))&&!p.catalog.some(y=>archiveKey(y)===archiveKey(x)&&y.digest!==x.digest)&&!entries.some(y=>archiveKey(y)===archiveKey(x)&&y.digest===x.digest)){const {pdf,...meta}=x;entries.push({...meta,localCopy:true});}
+ const current=p.capturedAt&&Date.now()-p.capturedAt<trustDays;
+ const legacyBytes=(old?.entries||[]).reduce((n,x)=>n+(Number.isSafeInteger(x.bytes)&&x.bytes>0?x.bytes:0),0),storedBytes=p.entries.reduce((n,x)=>n+x.bytes,0)+legacyBytes,available=current?p.catalog.filter(x=>!entries.some(y=>archiveKey(y)===archiveKey(x)&&y.digest===x.digest)):[],autoPending=current&&!p.blockedByQuota&&entries.length<ARCHIVE_LIMIT&&p.catalog.slice(0,ARCHIVE_AUTO_LIMIT).some(x=>x.bytes+storedBytes<=ARCHIVE_BYTES&&!p.excluded?.includes(archiveKey(x))&&!p.entries.some(y=>archiveKey(y)===archiveKey(x)));return {capturedAt:p.capturedAt||old?.capturedAt,entries,availableCount:current?p.availableCount:null,maxBytes:ARCHIVE_BYTES,maxEntries:ARCHIVE_LIMIT,storedBytes,legacyBytes,available,autoPending,quotaFull:!!p.blockedByQuota};});
 }
 async function readArchivePdf(recordId,version){
- return opened(async(v,save,g)=>{const p=v.archiveProjection;if(!p||!same(p.account,v.account)||!Number.isFinite(p.capturedAt)||Date.now()<p.capturedAt||Date.now()-p.capturedAt>=trustDays||!Array.isArray(p.entries))throw archiveError();await archiveScope(v);const x=p.entries.find(x=>x.record===recordId&&x.version===version);if(!x||!x.pdf)throw archiveError();const raw=Uint8Array.from(atob(x.pdf),c=>c.charCodeAt(0));if(raw.length!==x.bytes||dec.decode(raw.slice(0,5))!=='%PDF-'||await digestHex(raw)!==x.digest||g!==generation||!secret)throw archiveError();return {record:x.record,version:x.version,title:x.title,pdf:x.pdf};});
+ return opened(async(v,save,g)=>{await archiveScope(v);const p=await archiveIndexData(v);let x=archiveVisible(p).find(x=>x.record===recordId&&x.version===version),raw;
+ if(x){const row=await record(undefined,x.storageId);if(!row)throw archiveError();raw=new Uint8Array(await archiveDecrypt(secret,v.account,archiveBlobPart(x),row));}
+ else{x=archiveLegacy(v)?.entries.find(x=>x.record===recordId&&x.version===version);if(!x?.pdf||p.excluded?.includes(archiveKey(x))||p.catalog.some(y=>archiveKey(y)===archiveKey(x)&&y.digest!==x.digest))throw archiveError();raw=Uint8Array.from(atob(x.pdf),c=>c.charCodeAt(0));}
+ if(raw.length!==x.bytes||dec.decode(raw.slice(0,5))!=='%PDF-'||await digestHex(raw)!==x.digest||g!==generation||!secret)throw archiveError();
+ const pdf=await new Promise((resolve,reject)=>{const f=new FileReader();f.onload=()=>resolve(String(f.result).split(',')[1]);f.onerror=reject;f.readAsDataURL(new Blob([raw],{type:'application/pdf'}))});
+ if(g!==generation||!secret)throw archiveError();return {record:x.record,version:x.version,title:x.title,pdf};});
+}
+async function removeArchivePdf(recordId,version){
+ return opened(async(v,save,g)=>{await archiveScope(v);const p=await archiveIndexData(v),x=p.entries.find(x=>x.record===recordId&&x.version===version),legacy=archiveLegacy(v),old=legacy?.entries.find(x=>x.record===recordId&&x.version===version);if(!x&&!old)throw archiveError();
+ // Explicit user removal only: discard the same version from the legacy queue
+ // first (if present), preserving every other draft and PDF. A successful
+ // encrypted index tombstone prevents automatic preparation from restoring it.
+ if(old){v.archiveProjection={...legacy,entries:legacy.entries.filter(y=>y.record!==recordId||y.version!==version)};await save();}
+ const key=archiveKey(x||old);await commitArchive(v,{...p,entries:p.entries.filter(y=>y!==x),excluded:[...new Set([...(p.excluded||[]),key])].slice(-250),blockedByQuota:false},g,null,x?.storageId||null);return true;});
 }
 function form(payload,role){if(!payload||!Object.hasOwn(forms,payload.action))throw Error('هذا الإجراء غير مدعوم دون اتصال');const {action}=payload;if((action==='parent-reply')!==(role==='parent')||action==='submit'&&role!=='teacher')throw Error('هذا الإجراء غير متاح لهذه البوابة');const data={action};for(const k of forms[action])if(Object.hasOwn(payload,k))data[k]=payload[k];if(!/^\d{4}-\d{2}-\d{2}$/.test(data.date||''))throw Error('التاريخ مطلوب');if(action==='parent-reply'?typeof data.noticeId!=='string':!Number.isSafeInteger(data.version)||!data.student)throw Error('مرجع النسخة المعروضة مطلوب ليُرسل الحفظ بأمان');if(action==='submit'&&!(typeof data.expectedWorkflowRevision==='string'||data.expectedWorkflowRevision===null))throw Error('مرجع المتابعة مطلوب');return data;}
 function lock(){secret=null;generation++;}
@@ -187,12 +291,13 @@ window.addEventListener('pagehide',lock);
 if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='hani-offline-device-locked'){lock();window.dispatchEvent(new Event('hani-offline-device-locked'));}});
 window.HaniOfflineQueue=Object.freeze({lock,prepareDevice,unlockDevice,isOpen:()=>!!secret,
 
- captureTimetable, timetable:readTimetable,captureArchive,archiveIndex:readArchive,archivePdf:readArchivePdf,
- async captureOwnerDrafts(){return opened(async(v,save)=>{if(!rawPath()||!window.schoolStorage492)throw ownerDraftError();const native=await ownerDraftScope(v,{requireOnline:true,source:true});await ownerGrant(v.account);v.ownerDraftProjection={account:{...v.account},capturedAt:Date.now(),sourceRevision:native.centralRevision,localRevision:native.localRevision,teachers:native.teachers};if(!Array.isArray(v.ownerDraftItems))v.ownerDraftItems=[];await save();return true;})},
+ captureTimetable, timetable:readTimetable,captureArchive,archiveIndex:readArchive,archivePdf:readArchivePdf,removeArchivePdf,
+ async captureOwnerDrafts(){return opened(async(v,save)=>{if(!rawPath()||!window.schoolStorage492)throw ownerDraftError();const native=await ownerDraftScope(v,{requireOnline:true,source:true});await ownerGrant(v.account);const response=await fetch('/api/signing/legacy-stage/bindings',{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)});if(!response.ok)throw ownerDraftError();const links=await response.json();await ownerGrant(v.account);const teachers=native.teachers.map(p=>{const found=(links.bindings||[]).filter(x=>x.source===p.id&&x.active===true);return found.length===1?{...p,target:found[0].target}:p});v.ownerDraftProjection={account:{...v.account},capturedAt:Date.now(),sourceRevision:native.centralRevision,localRevision:native.localRevision,teachers};if(!Array.isArray(v.ownerDraftItems))v.ownerDraftItems=[];await save();return true;})},
  async ownerDrafts(){return opened(async(v,save,g)=>{if(v.account?.role!=='manager'||!v.ownerDraftProjection)return null;await ownerDraftScope(v);if(g!==generation)throw Error('أُغلق الطابور');return {teachers:v.ownerDraftProjection.teachers,capturedAt:v.ownerDraftProjection.capturedAt,drafts:(v.ownerDraftItems||[]).map(x=>({...x}))}})},
- async saveOwnerDraft(p){return opened(async(v,save)=>{await ownerDraftScope(v);const list=v.ownerDraftItems||[],fields=ownerDraftFields(p,v.ownerDraftProjection.teachers),old=p.id?list.find(x=>x.id===p.id):null;if(p.id&&!old)throw Error('لم تعد المسودة موجودة');if(old&&old.kind!==fields.kind)throw Error('نوع المسودة ثابت');if(!old&&list.length>=40)throw Error('بلغت الحد المسموح للمسودات المحلية');const now=new Date().toISOString(),item={id:old?.id||crypto.randomUUID(),...fields,created:old?.created||now,updated:now};v.ownerDraftItems=old?list.map(x=>x.id===old.id?item:x):[...list,item];await save();return item.id})},
- async removeOwnerDraft(id){return opened(async(v,save)=>{await ownerDraftScope(v);const list=v.ownerDraftItems||[];if(!list.some(x=>x.id===id))throw Error('لم تعد المسودة موجودة');v.ownerDraftItems=list.filter(x=>x.id!==id);await save();})},
- async reviewOwnerDraft(id){return opened(async(v,save)=>{if(!rawPath()||!window.schoolStorage492)throw Error('افتح سجلاتي الأصلية بالحساب نفسه ثم افتح المسودات من طابور العمل دون إنترنت');await ownerDraftScope(v,{requireOnline:true});const native=await ownerDraftScope(v,{requireOnline:true,source:true});const item=(v.ownerDraftItems||[]).find(x=>x.id===id);if(!item)throw Error('لم تعد المسودة موجودة');ownerDraftFields(item,native.teachers);const response=await fetch('/api/signing/legacy-stage',{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)});if(!response.ok)throw Error('لم يتم التحقق من السجل الحالي في مرفقي');const central=await response.json();if(!Number.isSafeInteger(central.revision)||!central.payload)throw Error('تعذر تأكيد النسخة المركزية');if(item.kind==='absence'&&central.payload.staff?.filter(x=>String(x.id)===item.teacher&&x.active!==false).length!==1)throw Error('لم يؤكد مرفقي هذا المعلم بالمعرف نفسه؛ راجع المزامنة قبل فتح نموذج الغياب.');if(item.kind==='letter'&&central.payload.letters?.some(x=>String(x.id)===item.id))throw Error('يوجد خطاب رسمي بالمعرّف نفسه؛ لا تعد إصداره. راجع السجل الأصلي.');await ownerGrant(v.account);item.reviewedAt=new Date().toISOString();await save();return {...item,teacherName:native.teachers.find(x=>x.id===item.teacher)?.name};})},
+ async saveOwnerDraft(p){return opened(async(v,save)=>{await ownerDraftScope(v);const list=v.ownerDraftItems||[],fields=ownerDraftFields(p,v.ownerDraftProjection.teachers),old=p.id?list.find(x=>x.id===p.id):null;if(p.id&&!old)throw Error('لم تعد المسودة موجودة');if(old&&old.kind!==fields.kind)throw Error('نوع المسودة ثابت');if(old?.kind==='absence'&&old.syncState&&!['pending'].includes(old.syncState))throw Error('هذه المسودة بانتظار تأكيد الخادم أو وصلت إليه؛ راجعها بدل استبدال البيانات');if(!old&&list.length>=40)throw Error('بلغت الحد المسموح للمسودات المحلية');const now=new Date().toISOString(),item={id:old?.id||crypto.randomUUID(),...fields,created:old?.created||now,updated:now,...(fields.kind==='absence'?{syncState:'pending'}:{})};v.ownerDraftItems=old?list.map(x=>x.id===old.id?item:x):[...list,item];await save();return item.id})},
+ async removeOwnerDraft(id){return opened(async(v,save)=>{await ownerDraftScope(v);const list=v.ownerDraftItems||[],item=list.find(x=>x.id===id);if(!item)throw Error('لم تعد المسودة موجودة');if(item.kind==='absence'&&['sending','synced','conflict','blocked'].includes(item.syncState)){if(!navigator.onLine)throw Error('اتصل بالخادم قبل إلغاء مسودة قد وصلت إليه');try{const result=await ownerDraftRequest(v.account,'',{action:'cancel',id:item.id});if(result?.item?.id!==id||result.item.status!=='cancelled')throw Error('لم يؤكد الخادم إلغاء المسودة');}catch(e){if(e.status!==404)throw e;}}v.ownerDraftItems=list.filter(x=>x.id!==id);await save();})},
+ async retryOwnerDraft(id){return opened(async(v,save)=>{await ownerDraftScope(v,{requireOnline:true});const item=(v.ownerDraftItems||[]).find(x=>x.id===id&&x.kind==='absence');if(!item||!['conflict','blocked','sending'].includes(item.syncState))throw Error('لا توجد مسودة معلقة لإعادة المحاولة');item.syncState='pending';delete item.syncError;await save();})},
+ async reviewOwnerDraft(id){return opened(async(v,save)=>{if(!rawPath()||!window.schoolStorage492)throw Error('افتح سجلاتي الأصلية بالحساب نفسه ثم افتح المسودات من طابور العمل دون إنترنت');await ownerDraftScope(v,{requireOnline:true});const native=await ownerDraftScope(v,{requireOnline:true,source:true});const item=(v.ownerDraftItems||[]).find(x=>x.id===id);if(!item)throw Error('لم تعد المسودة موجودة');if(item.kind==='absence'&&item.syncState==='sent')throw Error('أرسلت المساءلة بالفعل؛ افتح المستند الفعلي');ownerDraftFields(item.kind==='absence'?{...item,sendIntent:undefined}:item,native.teachers);const response=await fetch('/api/signing/legacy-stage',{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)});if(!response.ok)throw Error('لم يتم التحقق من السجل الحالي في مرفقي');const central=await response.json();if(!Number.isSafeInteger(central.revision)||!central.payload)throw Error('تعذر تأكيد النسخة المركزية');if(item.kind==='absence'&&central.payload.staff?.filter(x=>String(x.id)===item.teacher&&x.active!==false).length!==1)throw Error('لم يؤكد مرفقي هذا المعلم بالمعرف نفسه؛ راجع المزامنة قبل فتح نموذج الغياب.');if(item.kind==='letter'&&central.payload.letters?.some(x=>String(x.id)===item.id))throw Error('يوجد خطاب رسمي بالمعرّف نفسه؛ لا تعد إصداره. راجع السجل الأصلي.');await ownerGrant(v.account);item.reviewedAt=new Date().toISOString();await save();return {...item,teacherName:native.teachers.find(x=>x.id===item.teacher)?.name};})},
  async mode(){return locked(async()=>{const row=await record();return !row?'none':deviceMode(row)?'device':'legacy';})},
  async suspendDevice(){lock();return locked(async()=>{await disableTrust();});},
  async hasVault(){return locked(async()=>!!(await record()));},
@@ -231,7 +336,7 @@ window.HaniOfflineQueue=Object.freeze({lock,prepareDevice,unlockDevice,isOpen:()
  if(!same(v.account,await verify()))throw Error('تغير الحساب');
  v.snapshot={date,role:v.account.role,rows,capturedAt:Date.now(),...(sequential?{sequential}:{})};await save();return v.snapshot;
  });},
- list(){return opened(v=>({account:v.account,returnPath:v.returnPath==='/api/signing/v5-original/index.html'?v.returnPath:'/hani-portal.html',items:v.items.map(({id,created,state,data})=>({id,created,state,action:data.action,...(data.recordId?{recordId:data.recordId}:{}),...(data.action==='record-create'&&data.body?{label:data.body.slice(0,120)}:{})}))}));},
+ list(){return opened(v=>({account:v.account,ownerDraftSummary:ownerDraftSummary(v),returnPath:v.returnPath==='/api/signing/v5-original/index.html'?v.returnPath:'/hani-portal.html',items:v.items.map(({id,created,state,data})=>({id,created,state,action:data.action,...(data.recordId?{recordId:data.recordId}:{}),...(data.action==='record-create'&&data.body?{label:data.body.slice(0,120)}:{})}))}));},
  enqueue(payload){return opened(async(v,save)=>{
  if(['record-create','record-sign'].includes(payload?.action)){
   const snap=v.snapshot,seq=snap?.sequential;if(!seq||Date.now()-snap.capturedAt>=trustDays)throw Error('جهّز نسخة حديثة من الطلبات أثناء الاتصال');
@@ -266,7 +371,7 @@ window.HaniOfflineQueue=Object.freeze({lock,prepareDevice,unlockDevice,isOpen:()
  }catch{break;}
  if(r.ok&&r.headers.get('content-type')?.includes('application/json')){const ack=await r.json();if(ack.operationKey!==i.id)throw Error('لم يؤكد الخادم معرّف العملية');const d=i.data;if(d.action==='record-sign'&&v.snapshot?.sequential)v.snapshot.sequential.records=v.snapshot.sequential.records.filter(x=>x.id!==d.recordId);if(v.snapshot?.date===d.date){if(d.noticeId)v.snapshot.rows=v.snapshot.rows.filter(x=>x.noticeId!==d.noticeId);if(d.student){const increments=d.action==='mark'||d.action==='mark-day'||d.action==='mark-leave'||d.action==='submit'&&d.attendanceStatus!==undefined;for(const row of v.snapshot.rows.filter(x=>x.student===d.student)){if(increments)row.version=d.version+1;if(row.period===d.period&&(d.status||d.attendanceStatus))row.status=d.status||d.attendanceStatus;}if(d.action==='submit')v.snapshot.rows=v.snapshot.rows.filter(x=>x.student!==d.student||x.period!==d.period);if(['mark-day','mark-leave'].includes(d.action))v.snapshot.rows=v.snapshot.rows.filter(x=>x.student!==d.student)}}i.state='confirmed';i.data={action:d.action};confirmed++;await save();continue;}
  if(r.status===409){i.state='conflict';await save();}else if([400,403,404,422].includes(r.status)){i.state='blocked';await save();}break;
- }const old=v.items.filter(i=>i.state==='confirmed').slice(0,-50);if(old.length){v.items=v.items.filter(i=>!old.includes(i));await save()}return {confirmed};});}
+ }const old=v.items.filter(i=>i.state==='confirmed').slice(0,-50);if(old.length){v.items=v.items.filter(i=>!old.includes(i));await save()}const owner=await flushOwnerAbsences(v,save,g);return {confirmed,...(owner.ownerChanged?owner:{})};});}
 });
 
 const offlineURL='/hani-offline.html';
@@ -292,22 +397,22 @@ async function openInlineWorkspace(){
  const names={'record-create':'طلب توقيع','record-sign':'توقيع أو إفادة','mark':'حضور الحصة','mark-day':'حضور اليوم','mark-leave':'استئذان','submit':'متابعة الطالب','parent-reply':'إفادة ولي الأمر'};
  async function update(){
   if(!dialog.open||!q.isOpen())return;
-  const list=(await q.list()).items,summary=summarize(list);
+  const stateList=await q.list(),list=stateList.items,summary=summarize(list);summary.pending+=stateList.ownerDraftSummary?.pending||0;summary.needsReview+=stateList.ownerDraftSummary?.review||0;summary.confirmed+=stateList.ownerDraftSummary?.sent||0;
   if(!dialog.open)return;
   counts.textContent='بانتظار الإرسال: '+summary.pending+' | تحتاج مراجعة: '+summary.needsReview+' | أكد الخادم: '+summary.confirmed;notifySummary(summary);
   items.replaceChildren();for(const item of list){const li=make('li',(names[item.action]||'مسودة')+' — '+({pending:'محفوظ محليًا',sending:'بانتظار تأكيد الخادم',confirmed:'أكد الخادم',blocked:'يحتاج مراجعة',conflict:'تعارض'}[item.state]||'غير مؤكد'));if(item.state==='pending'){const discard=make('button','إلغاء المسودة المحلية');discard.type='button';discard.onclick=async()=>{if(confirm('إلغاء المسودة المحلية؟ لا يلغي ذلك أي إجراء وصل للخادم.'))try{await q.discard(item.id);await update();}catch(e){state.textContent=e.message}};li.append(discard)}items.append(li);}
  }
  async function flushInline(){
   if(inlineFlushing||!dialog.open||!navigator.onLine||document.documentElement.dataset.haniNetwork==='offline'||!q.isOpen())return;
-  inlineFlushing=true;try{const result=await q.flush();if(dialog.open&&q.isOpen()){await update();if(result.confirmed)state.textContent='أكد الخادم '+result.confirmed+' عملية؛ يمكنك إغلاق النافذة ومتابعة عملك.';}}catch(e){if(dialog.open)state.textContent=e.message||'لم يُرسل الطابور؛ تبقى المسودات محفوظة.';}finally{inlineFlushing=false;}
+  inlineFlushing=true;try{const result=await q.flush();if(dialog.open&&q.isOpen()){await update();if(result.confirmed||result.ownerChanged){state.textContent='أكد الخادم '+(result.confirmed||0)+' عملية، '+(result.ownerSynced||0)+' مسودة غياب للمراجعة، و'+(result.ownerSent||0)+' مساءلة مرسلة.';window.dispatchEvent(new Event('hani-owner-drafts-synced'));}}}catch(e){if(dialog.open)state.textContent=e.message||'لم يُرسل الطابور؛ تبقى المسودات محفوظة.';}finally{inlineFlushing=false;}
  }
  const changed=()=>{void update().catch(e=>{if(dialog.open)state.textContent=e.message});if(navigator.onLine)void flushInline();};
  const reconnected=()=>void flushInline();
  const lockInline=()=>{if(dialog.open)dialog.close();};
  const hidden=()=>{if(document.hidden)lockInline();};
- const cleanup=()=>{q.lock();if(inlinePanel===dialog)inlinePanel=null;window.HaniOfflineWorkspace?.unmount(view);view.replaceChildren();items.replaceChildren();dialog.remove();window.removeEventListener('hani-offline-changed',changed);window.removeEventListener('online',reconnected);window.removeEventListener('hani-network-restored',reconnected);window.removeEventListener('hani-offline-device-locked',lockInline);document.removeEventListener('visibilitychange',hidden);if(navigator.onLine)void resumePending();};
+ const cleanup=()=>{q.lock();if(inlinePanel===dialog)inlinePanel=null;window.HaniOfflineWorkspace?.unmount(view);view.replaceChildren();items.replaceChildren();dialog.remove();window.removeEventListener('hani-offline-changed',changed);window.removeEventListener('hani-owner-drafts-changed',changed);window.removeEventListener('online',reconnected);window.removeEventListener('hani-network-restored',reconnected);window.removeEventListener('hani-offline-device-locked',lockInline);document.removeEventListener('visibilitychange',hidden);if(navigator.onLine)void resumePending();};
  dialog.addEventListener('close',cleanup,{once:true});dialog.showModal();
- window.addEventListener('hani-offline-changed',changed);window.addEventListener('online',reconnected);window.addEventListener('hani-network-restored',reconnected);window.addEventListener('hani-offline-device-locked',lockInline);document.addEventListener('visibilitychange',hidden);
+ window.addEventListener('hani-offline-changed',changed);window.addEventListener('hani-owner-drafts-changed',changed);window.addEventListener('online',reconnected);window.addEventListener('hani-network-restored',reconnected);window.addEventListener('hani-offline-device-locked',lockInline);document.addEventListener('visibilitychange',hidden);
  try{
   if(await q.mode()!=='device')throw Error('جهّز هذا الجهاز أولًا أثناء الاتصال بالحساب نفسه.');
   if(!dialog.open)return;
@@ -449,7 +554,7 @@ async function resumePending(){
  if(backgroundBusy||preparing||inlineOpening||inlinePanel?.open||secret||!navigator.onLine||document.documentElement.dataset.haniNetwork==='offline'||document.hidden||location.pathname==='/hani-offline.html'||document.getElementById('offlineWorkspace'))return;
  try{if(localStorage.getItem(preparedMarker)!=='1')return;}catch{return;}
  backgroundBusy=true;
- try{if(await window.HaniOfflineQueue.mode()!=='device'||preparing||secret)return;await window.HaniOfflineQueue.unlockDevice();if(rawPath()&&window.schoolStorage492){let resumeId;try{resumeId=sessionStorage.getItem('hani-resume-owner-draft-v1');if(resumeId)sessionStorage.removeItem('hani-resume-owner-draft-v1')}catch{}if(resumeId){try{await loadPublic('/hani-offline-workspace.js',()=>!!window.HaniOfflineWorkspace);await window.HaniOfflineWorkspace.resumeOwnerDraft(resumeId)}catch{}}}const before=await window.HaniOfflineQueue.list();if(before.items.some(x=>x.state==='pending'||x.state==='sending'))await window.HaniOfflineQueue.flush();if(['manager','teacher'].includes(before.account.role)&&!preparing){try{const current=await window.HaniOfflineQueue.timetable();if(!current||Date.now()-current.capturedAt>300000)await window.HaniOfflineQueue.captureTimetable()}catch{}}if(before.account.role==='manager'&&!preparing){await captureNativeRecords();try{const a=await window.HaniOfflineQueue.archiveIndex();if(!a||Date.now()-a.capturedAt>300000)await window.HaniOfflineQueue.captureArchive()}catch{}}const after=await window.HaniOfflineQueue.list();if(!after.items.some(x=>x.state!=='confirmed')){try{const snap=await window.HaniOfflineQueue.snapshot(),age=Date.now()-(snap?.capturedAt||0);if(!snap||snap.date!==today()||age>(before.account.role==='teacher'?60000:10000))await window.HaniOfflineQueue.capture(today())}catch{}}if(before.account.role==='manager'&&rawPath()&&window.schoolStorage492){try{const drafts=await window.HaniOfflineQueue.ownerDrafts();if(!drafts||Date.now()-drafts.capturedAt>60000)await window.HaniOfflineQueue.captureOwnerDrafts()}catch{}}window.dispatchEvent(new CustomEvent('hani-offline-queue-summary',{detail:{pending:after.items.filter(x=>x.state==='pending'||x.state==='sending').length,needsReview:after.items.filter(x=>x.state==='conflict'||x.state==='blocked').length}}));}catch{}finally{if(!preparing&&!inlineOpening&&!inlinePanel?.open)window.HaniOfflineQueue.lock();backgroundBusy=false;}
+ try{if(await window.HaniOfflineQueue.mode()!=='device'||preparing||secret)return;await window.HaniOfflineQueue.unlockDevice();if(rawPath()&&window.schoolStorage492){let resumeId;try{resumeId=sessionStorage.getItem('hani-resume-owner-draft-v1');if(resumeId)sessionStorage.removeItem('hani-resume-owner-draft-v1')}catch{}if(resumeId){try{await loadPublic('/hani-offline-workspace.js',()=>!!window.HaniOfflineWorkspace);await window.HaniOfflineWorkspace.resumeOwnerDraft(resumeId)}catch{}}}const before=await window.HaniOfflineQueue.list();if(before.items.some(x=>x.state==='pending'||x.state==='sending')||before.ownerDraftSummary?.pending){const result=await window.HaniOfflineQueue.flush();if(result.ownerChanged)window.dispatchEvent(new Event('hani-owner-drafts-synced'));}if(['manager','teacher'].includes(before.account.role)&&!preparing){try{const current=await window.HaniOfflineQueue.timetable();if(!current||Date.now()-current.capturedAt>300000)await window.HaniOfflineQueue.captureTimetable()}catch{}}if(before.account.role==='manager'&&!preparing){await captureNativeRecords();try{const a=await window.HaniOfflineQueue.archiveIndex();if(!a||Date.now()-a.capturedAt>(a.autoPending?30000:300000))await window.HaniOfflineQueue.captureArchive()}catch{}}const after=await window.HaniOfflineQueue.list();if(!after.items.some(x=>x.state!=='confirmed')){try{const snap=await window.HaniOfflineQueue.snapshot(),age=Date.now()-(snap?.capturedAt||0);if(!snap||snap.date!==today()||age>(before.account.role==='teacher'?60000:10000))await window.HaniOfflineQueue.capture(today())}catch{}}if(before.account.role==='manager'&&rawPath()&&window.schoolStorage492){try{const drafts=await window.HaniOfflineQueue.ownerDrafts();if(!drafts||Date.now()-drafts.capturedAt>60000)await window.HaniOfflineQueue.captureOwnerDrafts()}catch{}}window.dispatchEvent(new CustomEvent('hani-offline-queue-summary',{detail:{pending:after.items.filter(x=>x.state==='pending'||x.state==='sending').length+(after.ownerDraftSummary?.pending||0),needsReview:after.items.filter(x=>x.state==='conflict'||x.state==='blocked').length+(after.ownerDraftSummary?.review||0)}}));}catch{}finally{if(!preparing&&!inlineOpening&&!inlinePanel?.open)window.HaniOfflineQueue.lock();backgroundBusy=false;}
 }
 let lastPublicCheck=0,lastPublicFailure='';
 async function refreshPreparedPublic(force=false){

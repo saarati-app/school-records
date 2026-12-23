@@ -18,7 +18,7 @@ if(!document.getElementById('offlineNav')){
  async function list(){
   const result=await vault.list(),items=Array.isArray(result?.items)?result.items:[];
   if(result?.returnPath==='/api/signing/v5-original/index.html'||result?.returnPath==='/hani-portal.html')$('returnOnline').href=result.returnPath;
-  const list=$('records');list.replaceChildren();const counts={pending:0,sending:0,confirmed:0,blocked:0,conflict:0};for(const item of items)if(Object.hasOwn(counts,item.state))counts[item.state]++;$('queueCounts').textContent='بانتظار الإرسال: '+(counts.pending+counts.sending)+' | تحتاج مراجعة: '+(counts.conflict+counts.blocked)+' | أكد الخادم: '+counts.confirmed;
+  const list=$('records');list.replaceChildren();const counts={pending:0,sending:0,confirmed:0,blocked:0,conflict:0};for(const item of items)if(Object.hasOwn(counts,item.state))counts[item.state]++;counts.pending+=result.ownerDraftSummary?.pending||0;counts.conflict+=result.ownerDraftSummary?.review||0;counts.confirmed+=result.ownerDraftSummary?.sent||0;$('queueCounts').textContent='بانتظار الإرسال: '+(counts.pending+counts.sending)+' | تحتاج مراجعة: '+(counts.conflict+counts.blocked)+' | أكد الخادم: '+counts.confirmed;
   if(!items.length){const item=document.createElement('li');item.textContent='لا توجد مسودات محلية.';list.append(item);return;}
   for(const item of items){const li=document.createElement('li');li.textContent=(actionNames[item.action]||'مسودة محلية')+' — '+(stateNames[item.state]||'غير مؤكد')+(item.label?' · '+item.label:'');if(item.state!=='confirmed'&&item.state!=='sending'){const b=document.createElement('button');b.type='button';b.textContent='إلغاء النسخة المحلية';b.onclick=async()=>{if(confirm('إلغاء المسودة المحلية؟ لا يلغي ذلك أي إجراء وصل للخادم.')){try{await vault.discard(item.id);await list()}catch(e){status(e.message)}}};li.append(b)}list.append(li);}
  }
@@ -39,7 +39,7 @@ if(!document.getElementById('offlineNav')){
  async function flush(){
   if(!vault||!unlocked||busy||!navigator.onLine)return;
   busy=true;connection();
-  try{const result=await vault.flush();if(unlocked){await list();if(result.confirmed)await window.HaniOfflineWorkspace?.mount($('offlineWorkspace'))}status('العمليات التي أكدها الخادم في هذه المحاولة: '+(result.confirmed||0)+'. تُعرض بقية الحالات في الطابور.');}
+  try{const result=await vault.flush();if(unlocked){await list();if(result.confirmed&&!$('offlineWorkspace').querySelector('[data-owner-draft-editor] input,[data-owner-draft-editor] textarea'))await window.HaniOfflineWorkspace?.mount($('offlineWorkspace'));if(result.ownerChanged)window.dispatchEvent(new Event('hani-owner-drafts-synced'))}status('أكد الخادم '+(result.confirmed||0)+' عملية، '+(result.ownerSynced||0)+' مسودة غياب للمراجعة، و'+(result.ownerSent||0)+' مساءلة مرسلة.');}
   catch{if(!vault.isOpen())closed();status('تعذرت المزامنة. افتح الحساب نفسه عند الاتصال ثم أعد المحاولة؛ تبقى المسودات المحلية محفوظة.');}
   finally{busy=false;connection();}
  }
@@ -48,7 +48,7 @@ if(!document.getElementById('offlineNav')){
  $('sync').onclick=()=>void flush();
  $('lock').onclick=async()=>{manualLock=true;if(mode==='device')try{await vault.suspendDevice()}catch{}vault?.lock();closed();status('تم قفل النسخة؛ يمكن فتحها بالحساب نفسه عند الاتصال.');};
  async function checkNetwork(){const g=++networkGeneration;if(!navigator.onLine){serverUnavailable=true;connection();return;}try{const r=await fetch('/healthz',{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(5000)});if(g!==networkGeneration)return;serverUnavailable=r.status===503&&r.headers.get('X-Hani-Maintenance')==='1';}catch{if(g===networkGeneration)serverUnavailable=true;}connection();if(!serverUnavailable&&unlocked)void flush();}
- window.addEventListener('hani-owner-drafts-changed',()=>{if(unlocked)void list()});
+ window.addEventListener('hani-owner-drafts-changed',()=>{if(unlocked){void list();if(navigator.onLine&&!serverUnavailable)void flush()}});
  window.addEventListener('hani-offline-changed',()=>{if(unlocked){void list();if(navigator.onLine)void flush()}});window.addEventListener('online',()=>{void checkNetwork();});
  window.addEventListener('offline',()=>{networkGeneration++;serverUnavailable=true;connection()});window.addEventListener('focus',()=>void checkNetwork());window.setInterval(()=>{if(unlocked&&navigator.onLine&&!document.hidden)void checkNetwork()},30000);
  window.addEventListener('hani-offline-device-locked',()=>{closed();status('أُقفلت النسخة بسبب تغيير الحساب أو إنهاء الجلسة. لم تُحذف المسودات.');});
@@ -122,7 +122,7 @@ if(!document.getElementById('offlineNav')){
   const attendance=['✓','غياب وحضور الطلاب',attendanceDetail,'attendance',!!snap],requests=['✍','التوقيع التتابعي — طلبات المعلمين',hasTeachers?seq.teachers.length+' حسابات معلمين جاهزة لاستلام الطلب بعد الاتصال':'لا توجد حسابات معلمين مرتبطة ومجهزة؛ اربط الحسابات أثناء الاتصال','signatures',hasTeachers];
   const available=role==='manager'?(rows?[attendance,requests]:[requests,attendance]):role==='teacher'?[['▦','حصصي اليوم',attendanceDetail,'attendance',!!rows],['✍','مهامي اليومية والتوقيعات',hasTasks?seq.records.length+' طلبات توقيع جاهزة':'لا توجد طلبات توقيع مجهزة','signatures',hasTasks]]:[['▦','متابعة الأبناء وإفادات ولي الأمر',attendanceDetail,'attendance',!!rows]];
   if(role==='manager'){const a=$('offlineArchiveOpen');if(a){a.hidden=false;a.textContent='الأرشيف المحفوظ'+(archivePack?.entries?.length?' ('+archivePack.entries.length+')':'');}available.push(['▧','الأرشيف المحفوظ',archivePack?.entries?.length?archivePack.entries.length+' مستندات معتمدة محفوظة':'يحتاج تجهيزًا أثناء الاتصال','archive',true]);}else if($('offlineArchiveOpen'))$('offlineArchiveOpen').hidden=true;
-  if(role==='manager')available.push(['▤','مسودات الخطابات وغياب المعلمين',draftPack?draftPack.drafts.length+' مسودات محفوظة — لا تصدر دون مراجعة':'جهّز المسودات من سجلاتي الأصلية','drafts',!!draftPack]);
+  if(role==='manager')available.push(['▤','مسودات الخطابات وغياب المعلمين',draftPack?draftPack.drafts.filter(x=>x.syncState!=='sent').length+' مسودات / طلبات — الموقعة تُرسل عند الاتصال':'جهّز المسودات من سجلاتي الأصلية','drafts',!!draftPack]);
   if(role!=='parent'&&$('offlineTimetable'))available.unshift(['▦',role==='teacher'?'جدولي المدرسي':'الجدول المدرسي',timetablePack?'نسخة مركزية محفوظة — عرض الجدول الفعلي':'لم يُجهّز جدول لهذا الحساب؛ افتحه عند الاتصال','timetable',!!timetablePack]);
   $('dailyTitle').textContent=role==='teacher'?'حصصي ومهامي اليوم':role==='parent'?'متابعة الأبناء':'أعمالي اليومية';
   preparedViews=new Set(available.filter(item=>item[4]).map(item=>item[3]));for(const item of available){daily.append(tile(...item));favorites.append(tile(...item));}
@@ -137,18 +137,23 @@ if(!document.getElementById('offlineNav')){
   if(!unlocked||role!=='manager'||!$('offlineArchive'))return;
   if(!setView('archive',remember))return;closeArchive();const root=$('offlineArchive'),epoch=archiveEpoch;
   const el=(tag,value)=>{const e=document.createElement(tag);if(value!==undefined)e.textContent=value;return e};
-  root.append(el('h2','الأرشيف المعتمد — النسخة المحفوظة'),el('p','عرض فقط، من ملفات PDF المعتمدة التي حفظها الخادم. تُجهّز أحدث ثلاثة ملفات مناسبة تلقائيًا أثناء الاتصال؛ ليست نسخة الأرشيف الكامل.'));
+  root.append(el('h2','الأرشيف المعتمد — النسخ المحفوظة على الجهاز'),el('p','عرض فقط للملفات المعتمدة بإصدارها وبصمتها الأصلية. تُجهز الملفات الحديثة تلقائيًا أثناء الاتصال؛ الأرشيف المركزي الكامل يبقى على الخادم.'));
   let pack;try{pack=await vault.archiveIndex()}catch(e){if(!vault.isOpen())closed();else status(e.message);return}
   if(epoch!==archiveEpoch||view!=='archive'||!unlocked||!vault.isOpen())return;
-  if(!pack||!pack.entries.length){root.append(el('p','لا توجد ملفات معتمدة مجهزة لهذا الجهاز. تُجهز تلقائيًا عند اتصال الحساب نفسه.'));return}
-  root.append(el('p','آخر تجهيز: '+new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Riyadh'}).format(new Date(pack.capturedAt))));
+  const saved=pack?.entries?.length||0,eligible=pack?.availableCount;
+  root.append(el('p','النسخ المحفوظة: '+saved+' · النسخ المناسبة في الأرشيف المركزي: '+(Number.isSafeInteger(eligible)?eligible:'يتحقق منها عند الاتصال')));
+  if(pack?.capturedAt)root.append(el('p','آخر تجهيز: '+new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Riyadh'}).format(new Date(pack.capturedAt))));
+  if(pack?.maxBytes)root.append(el('p','مساحة النسخ المحلية: '+((pack.storedBytes||0)/1048576).toFixed(1)+' / '+(pack.maxBytes/1048576)+' MiB · حتى '+pack.maxEntries+' ملفًا.'));
+  if(pack?.quotaFull)root.append(el('p','مساحة الأرشيف المحلية غير كافية لتجهيز مزيد من الملفات. النسخ السابقة محفوظة. يمكنك إزالة نسخة محلية فقط لتوفير مساحة.'));
+  const prepare=el('button','تجهيز المزيد من الملفات عند الاتصال');prepare.type='button';prepare.id='offlineMoreArchive';prepare.onclick=async()=>{if(!navigator.onLine||serverUnavailable){status('الملفات غير المحفوظة تحتاج اتصالًا بالخادم. بقيت نسخك السابقة متاحة.');return;}prepare.disabled=true;try{const r=await vault.captureArchive({more:true});await openArchive(false);status(r.full?'بلغت مساحة الجهاز حد الأرشيف؛ يمكنك إزالة نسخة محلية فقط من القائمة.':'تم تجهيز '+r.added+' ملفات إضافية؛ المحفوظ '+r.count+'.');}catch(e){status(e.message)}finally{prepare.disabled=false}};root.append(prepare);
+  if(!saved){root.append(el('p','لا توجد ملفات معتمدة مجهزة لهذا الجهاز. تُجهز تلقائيًا عند اتصال الحساب نفسه.'));return}
   const list=el('div'),viewer=el('div');root.append(list,viewer);
-  for(const x of pack.entries){const b=el('button',x.title+' — إصدار '+x.version);b.type='button';b.dataset.archivedPdf=x.record;b.onclick=async()=>{
+  for(const x of [...pack.entries].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt))){const b=el('button',x.title+' — إصدار '+x.version);b.type='button';b.dataset.archivedPdf=x.record;b.onclick=async()=>{
    const clicked=++archiveEpoch;b.disabled=true;viewer.replaceChildren();
    try{const file=await vault.archivePdf(x.record,x.version);if(clicked!==archiveEpoch||view!=='archive'||!unlocked||!vault.isOpen())return;if(archiveURL)URL.revokeObjectURL(archiveURL);
     archiveURL=URL.createObjectURL(new Blob([Uint8Array.from(atob(file.pdf),c=>c.charCodeAt(0))],{type:'application/pdf'}));const frame=el('iframe');frame.title='المستند المعتمد المحفوظ: '+file.title;frame.src=archiveURL;const link=el('a','تنزيل PDF الأصلي المحفوظ');link.href=archiveURL;link.download=x.record+'-v'+x.version+'.pdf';link.rel='noopener';viewer.append(el('h3',file.title),frame,link);
    }catch(e){if(!vault.isOpen())closed();else if(clicked===archiveEpoch)status(e.message)}finally{b.disabled=false}
-  };list.append(b);}
+  };const row=el('div');row.append(b);if(x.localCopy){const remove=el('button','إزالة النسخة المحلية فقط');remove.type='button';remove.onclick=async()=>{if(!confirm('إزالة نسخة PDF المحفوظة من هذا الجهاز فقط؟ لا يحذف المستند من مرفقي.'))return;try{await vault.removeArchivePdf(x.record,x.version);await openArchive(false)}catch(e){status(e.message)}};row.append(remove)}list.append(row);}
  }
  $('offlineArchiveOpen')?.addEventListener('click',()=>{status('');void openArchive()});
  function renderTimetable(p){
@@ -217,7 +222,7 @@ if(!document.getElementById('offlineNav')){
  async function list(){
   const result=await vault.list(),snap=await vault.snapshot(),items=Array.isArray(result?.items)?result.items:[];if(!unlocked||!vault.isOpen())return;
   if(result?.returnPath==='/api/signing/v5-original/index.html'||result?.returnPath==='/hani-portal.html')$('returnOnline').href=result.returnPath;
-  const list=$('records');list.replaceChildren();const counts={pending:0,sending:0,confirmed:0,blocked:0,conflict:0};for(const item of items)if(Object.hasOwn(counts,item.state))counts[item.state]++;$('queueCounts').textContent='بانتظار الإرسال: '+(counts.pending+counts.sending)+' | تحتاج مراجعة: '+(counts.conflict+counts.blocked)+' | أكد الخادم: '+counts.confirmed;let draftPack=null,timetablePack=null,archivePack=null;if(result.account.role==='manager'){try{draftPack=await vault.ownerDrafts()}catch{}try{archivePack=await vault.archiveIndex()}catch{}}if(result.account.role!=='parent'&&$('offlineTimetable'))try{timetablePack=await vault.timetable()}catch{}if(!unlocked||!vault.isOpen())return;renderHome(result.account,snap,counts,draftPack,timetablePack,archivePack);if(view==='timetable'&&!timetablePack)setView('home',false);
+  const list=$('records');list.replaceChildren();const counts={pending:0,sending:0,confirmed:0,blocked:0,conflict:0};for(const item of items)if(Object.hasOwn(counts,item.state))counts[item.state]++;counts.pending+=result.ownerDraftSummary?.pending||0;counts.conflict+=result.ownerDraftSummary?.review||0;counts.confirmed+=result.ownerDraftSummary?.sent||0;$('queueCounts').textContent='بانتظار الإرسال: '+(counts.pending+counts.sending)+' | تحتاج مراجعة: '+(counts.conflict+counts.blocked)+' | أكد الخادم: '+counts.confirmed;let draftPack=null,timetablePack=null,archivePack=null;if(result.account.role==='manager'){try{draftPack=await vault.ownerDrafts()}catch{}try{archivePack=await vault.archiveIndex()}catch{}}if(result.account.role!=='parent'&&$('offlineTimetable'))try{timetablePack=await vault.timetable()}catch{}if(!unlocked||!vault.isOpen())return;renderHome(result.account,snap,counts,draftPack,timetablePack,archivePack);if(view==='timetable'&&!timetablePack)setView('home',false);
   if(!items.length){const item=document.createElement('li');item.textContent='لا توجد مسودات محلية.';list.append(item);return;}
   for(const item of items){const li=document.createElement('li');li.textContent=(actionNames[item.action]||'مسودة محلية')+' — '+(stateNames[item.state]||'غير مؤكد')+(item.label?' · '+item.label:'');if(item.state!=='confirmed'&&item.state!=='sending'){const b=document.createElement('button');b.type='button';b.textContent='إلغاء النسخة المحلية';b.onclick=async()=>{if(confirm('إلغاء المسودة المحلية؟ لا يلغي ذلك أي إجراء وصل للخادم.')){try{await vault.discard(item.id);await list()}catch(e){status(e.message)}}};li.append(b)}list.append(li);}
  }
@@ -238,7 +243,7 @@ if(!document.getElementById('offlineNav')){
  async function flush(){
   if(!vault||!unlocked||busy||!navigator.onLine)return;
   busy=true;connection();
-  try{const result=await vault.flush();if(unlocked){await list();if(result.confirmed)await window.HaniOfflineWorkspace?.mount($('offlineWorkspace'))}status('العمليات التي أكدها الخادم في هذه المحاولة: '+(result.confirmed||0)+'. تُعرض بقية الحالات في الطابور.');}
+  try{const result=await vault.flush();if(unlocked){await list();if(result.confirmed&&!$('offlineWorkspace').querySelector('[data-owner-draft-editor] input,[data-owner-draft-editor] textarea'))await window.HaniOfflineWorkspace?.mount($('offlineWorkspace'));if(result.ownerChanged)window.dispatchEvent(new Event('hani-owner-drafts-synced'))}status('أكد الخادم '+(result.confirmed||0)+' عملية، '+(result.ownerSynced||0)+' مسودة غياب للمراجعة، و'+(result.ownerSent||0)+' مساءلة مرسلة.');}
   catch{if(!vault.isOpen())closed();status('تعذرت المزامنة. افتح الحساب نفسه عند الاتصال ثم أعد المحاولة؛ تبقى المسودات المحلية محفوظة.');}
   finally{busy=false;connection();}
  }
@@ -247,6 +252,7 @@ if(!document.getElementById('offlineNav')){
  $('sync').onclick=()=>void flush();
  $('lock').onclick=async()=>{manualLock=true;if(mode==='device')try{await vault.suspendDevice()}catch{}vault?.lock();closed();status('تم قفل النسخة؛ يمكن فتحها بالحساب نفسه عند الاتصال.');};
  async function checkNetwork(){const g=++networkGeneration;if(!navigator.onLine){serverUnavailable=true;connection();return;}try{const r=await fetch('/healthz',{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(5000)});if(g!==networkGeneration)return;serverUnavailable=r.status===503&&r.headers.get('X-Hani-Maintenance')==='1';}catch{if(g===networkGeneration)serverUnavailable=true;}connection();if(!serverUnavailable&&unlocked)void flush();}
+ window.addEventListener('hani-owner-drafts-changed',()=>{if(unlocked){void list();if(navigator.onLine&&!serverUnavailable)void flush()}});
  window.addEventListener('hani-offline-changed',()=>{if(unlocked){void list();if(navigator.onLine)void flush()}});window.addEventListener('online',()=>{void checkNetwork();});
  window.addEventListener('offline',()=>{networkGeneration++;serverUnavailable=true;connection()});window.addEventListener('focus',()=>void checkNetwork());window.setInterval(()=>{if(unlocked&&navigator.onLine&&!document.hidden)void checkNetwork()},30000);
  window.addEventListener('hani-offline-device-locked',()=>{closed();status('أُقفلت النسخة بسبب تغيير الحساب أو إنهاء الجلسة. لم تُحذف المسودات.');});

@@ -1,7 +1,7 @@
 name: Dot V5 home preview navigation
 on:
   push:
-    branches: [task/v5-preview-bottom-nav-home-20261223, task/v5-folder-page-fast-preview-20261223]
+    branches: [task/v5-preview-bottom-nav-home-20261223, task/v5-folder-page-fast-preview-20261223, task/v5-five-home-cards-20261223]
 permissions:
   contents: read
 jobs:
@@ -17,4 +17,4 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
-      - run: node --test tests/hani-home-preview-navigation.browser.cjs
+      - run: node --test tests/hani-home-preview-navigation.browser.cjs tests/hani-universal-record-preview.browser.cjs

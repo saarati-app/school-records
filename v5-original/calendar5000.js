@@ -4,7 +4,7 @@
 (()=>{'use strict';
  const id='v5-sequential-entry',url='/hani-sequential-ui.html?portal=1&v5=1';
  function addEntry(){
-  if(!['home','all13'].includes(route))return;
+  if(route!=='all13')return;
   const app=document.getElementById('app');
   if(!app||app.querySelector('#'+id))return;
   const button=document.createElement('button');
@@ -22,14 +22,16 @@
  // Approved Hodoor exception record: a direct entry in the same V5 workspace.
  (()=>{'use strict';
   const id='v5-paper-attendance-entry',url='/hani-sequential-ui.html?portal=1&paper=1';
+  const openPaper=window.HaniOpenPaperAttendance||=(anchor=>{if(document.getElementById('hani-paper-attendance-dialog'))return;const dlg=document.createElement('dialog');dlg.id='hani-paper-attendance-dialog';dlg.dir='rtl';dlg.setAttribute('aria-label','تعطل حضوري للمعلم');dlg.style.cssText='box-sizing:border-box;width:min(1120px,96vw);max-width:96vw;height:min(92dvh,960px);max-height:92dvh;padding:0;border:0;border-radius:16px;overflow:hidden;background:#fff;color:#173e32;overscroll-behavior:contain';const shell=document.createElement('div');shell.style.cssText='display:flex;flex-direction:column;height:100%;min-height:0';const header=document.createElement('div');header.style.cssText='display:flex;align-items:center;justify-content:space-between;padding:8px 14px;flex:0 0 auto;background:#ecf5ef';const title=document.createElement('strong');title.textContent='تعطل حضوري للمعلم';const close=document.createElement('button');close.type='button';close.textContent='إغلاق';header.append(title,close);const frame=document.createElement('iframe');frame.title='سجل تعطل حضوري للمعلم';frame.style.cssText='display:block;width:100%;flex:1;min-height:0;border:0;background:white;overscroll-behavior:contain';frame.src=url+'&embed=1';const tryClose=()=>{try{if(frame.contentWindow?.HaniPaperEmbeddedCanClose?.()===false)return}catch{}dlg.close()};close.onclick=tryClose;dlg.addEventListener('cancel',e=>{e.preventDefault();tryClose()});dlg.addEventListener('close',()=>{frame.remove();dlg.remove();anchor?.focus({preventScroll:true})},{once:true});shell.append(header,frame);dlg.append(shell);document.body.append(dlg);dlg.showModal();});
   function addPaperEntry(){
-   if(!['home','all13'].includes(route))return;
+   if(!['other-files','all13'].includes(route))return;
    const app=document.getElementById('app');if(!app||app.querySelector('#'+id))return;
+   const placement=db.registry497?.cardPlacement?.['paper-attendance'];if(route==='other-files'&&placement?.destination&&!(placement.destination===placement.origin&&['home','other-files'].includes(placement.origin)))return;
    const button=document.createElement('button');button.id=id;button.type='button';button.className='tile';
    button.innerHTML='<span class="ico">✓</span><b>تعطل حضوري للمعلم</b><small>إثبات الحضور والانصراف والتوقيع</small>';
-   const openPaper=window.HaniOpenPaperAttendance||=(anchor=>{if(document.getElementById('hani-paper-attendance-dialog'))return;const dlg=document.createElement('dialog');dlg.id='hani-paper-attendance-dialog';dlg.dir='rtl';dlg.setAttribute('aria-label','تعطل حضوري للمعلم');dlg.style.cssText='box-sizing:border-box;width:min(1120px,96vw);max-width:96vw;height:min(92dvh,960px);max-height:92dvh;padding:0;border:0;border-radius:16px;overflow:hidden;background:#fff;color:#173e32;overscroll-behavior:contain';const shell=document.createElement('div');shell.style.cssText='display:flex;flex-direction:column;height:100%;min-height:0';const header=document.createElement('div');header.style.cssText='display:flex;align-items:center;justify-content:space-between;padding:8px 14px;flex:0 0 auto;background:#ecf5ef';const title=document.createElement('strong');title.textContent='تعطل حضوري للمعلم';const close=document.createElement('button');close.type='button';close.textContent='إغلاق';header.append(title,close);const frame=document.createElement('iframe');frame.title='سجل تعطل حضوري للمعلم';frame.style.cssText='display:block;width:100%;flex:1;min-height:0;border:0;background:white;overscroll-behavior:contain';frame.src=url+'&embed=1';const tryClose=()=>{try{if(frame.contentWindow?.HaniPaperEmbeddedCanClose?.()===false)return}catch{}dlg.close()};close.onclick=tryClose;dlg.addEventListener('cancel',e=>{e.preventDefault();tryClose()});dlg.addEventListener('close',()=>{frame.remove();dlg.remove();anchor?.focus({preventScroll:true})},{once:true});shell.append(header,frame);dlg.append(shell);document.body.append(dlg);dlg.showModal();});button.onclick=()=>openPaper(button);
+   button.onclick=()=>openPaper(button);
    const existing=app.querySelector('#v5-sequential-entry');
-   if(existing)existing.after(button);else (app.querySelector('.grid')||app).append(button);
+   if(existing)existing.after(button);else (route==='other-files'?app.querySelector('#hani-other-files-page .grid'):app.querySelector('.grid')||app)?.append(button);
   }
   const previous=draw;draw=function(){previous();addPaperEntry()};addPaperEntry();
  })();

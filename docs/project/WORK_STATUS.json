@@ -1,15 +1,15 @@
 {
-  "last_verified": "2026-12-23T09:07:22.066Z",
+  "last_verified": "2026-12-23T14:09:52Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "Exact 4ca9cf7 STAGE_READY on Mrfqy; approved modern staff records preserved, teacher settings live draft and colors tested PG/HTTP/WebKit; owner real school import and device acceptance pending.",
+  "status": "Exact 44c08c9 STAGE_READY; external HTTPS verification, certificate renewal, actual archived PDF and install identity confirmed; awaiting owner device acceptance.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "41459468d9203dee693231f0beaecc3ffd1eb7cc",
-  "staging_deployed_sha": "41459468d9203dee693231f0beaecc3ffd1eb7cc",
+  "verified_code_base": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
+  "staging_deployed_sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
   "infra_ref": "ec284315570059abb922365e45fefa8e7e384195",
-  "deployment_run": 51293163267,
-  "external_acceptance_run": 51293633960,
+  "deployment_run": 51351624457,
+  "external_acceptance_run": 51352134331,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "1120e82 live on Mرفقي and independently HTTPS verified at 20:32 Riyadh. User told to begin testing, no further unrequested development.",
+  "active_scope": "Live V5 release 44c08c9 published on Mrfqy 17:08 and externally verified 17:09 Riyadh. User notified with changelog and install instructions; leave stable for acceptance.",
   "next": "User-led acceptance of current release (same original V5 URL, refresh without clearing data). Follow specific new issues; existing offline scope limited and physical acceptance not yet evidenced.",
   "pending": [
     "physical device acceptance",
@@ -55,25 +55,25 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "ac641103e2dde384c5f1c8dbd6f854d284e11f87",
+  "previous_staging_deployed_sha": "6012d46e5800152d8070e61e72687f77b757803d",
   "verified_release": {
-    "sha": "41459468d9203dee693231f0beaecc3ffd1eb7cc",
-    "scope": "Combined user feedback: exactly two meeting categories, direct truthful record previews, modal scroll, retry raw startup/preview, automatic calm central sync, v10 timetable and encrypted native saved records read-only with actual supported queues/drafts",
-    "full": 51291495158,
-    "rehearsal": 51291495187,
-    "offline_windows": 51291495098,
-    "meeting": 51291459666,
-    "preview": 51291459605,
-    "reconnect": 51291459721,
-    "native_pg": 51291459597,
-    "product_equivalent_cold_fixture": {
-      "sha": "c16bd1ed3deba451a64481eead007ed3ab74d278",
-      "run": 51291993282,
-      "evidence": "compare only test helper line; all runtime unchanged"
+    "sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
+    "scope": "V5 exact universal PDF preview, native raster/WebKit white fix, in-app PDF attachments/timetable, shared menu visual system/settings, public root PWA install identity",
+    "full": 51350464662,
+    "rehearsal": 51350464839,
+    "preview": 51350063738,
+    "waiting_preview": 51350464655,
+    "paper_archive": 51350464693,
+    "letters": 51350464843,
+    "approved_archive": 51347753214,
+    "notification_test_only": 51351083589,
+    "absence_archive_test_only": {
+      "run": 51351279477,
+      "result": "relevant reviewed-transfer/archive subtest 31 passed; unrelated calendar and legacy appreciation link assertions remain"
     },
-    "deployment": 51293163267,
-    "external": 51293633960,
-    "verified_at_utc": "2026-12-23T09:06:09Z",
+    "deployment": 51351624457,
+    "external": 51352134331,
+    "verified_at_utc": "2026-12-23T14:09:52Z",
     "physical_device_acceptance": false
   },
   "private_workbook_version": 14,
@@ -4888,11 +4888,11 @@
     ]
   },
   "v5_universal_app_preview_visual_20261223": {
-    "status": "publication_requested_not_externally_verified",
+    "status": "published_external_verified",
     "base": "6012d46e5800152d8070e61e72687f77b757803d",
     "branch": "task/v5-universal-app-preview-20261223",
     "candidate": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
-    "live_unchanged": "6012d46e5800152d8070e61e72687f77b757803d",
+    "live_unchanged": null,
     "scope": [
       "Shared exact PDF bytes for blank/current/approved records and future custom template metadata",
       "First-page thumbnails from actual authorized PDF, lazy and nonpersistent",
@@ -4907,10 +4907,9 @@
       "visual_screens": 18
     },
     "remaining": [
-      "Actual publication and independent external verification pending; previous live still active until verified",
-      "Word without matching PDF cannot be previewed as PDF",
-      "Physical device/native app installation acceptance pending",
-      "Old synthetic developed-version tests not applicable to raw V5 route; actual role denials and raw owner release were checked"
+      "Actual device acceptance and installation on Windows/iPad/iPhone",
+      "Word files without matching PDF explicitly identified",
+      "No new work until user feedback; historical test-only assertions documented separately"
     ],
     "user_release_changelog_required": true,
     "shared_sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
@@ -4952,6 +4951,28 @@
       "notification": "3d8984952e933f72f1fc708d7c0d77bc377fdf9b",
       "absence_archive": "3074576b60532aa1ad160036a436dc2d4d88ff80",
       "reason": "Legacy assertions omitted ?portal=1 or expected direct download link; product bytes and actual five role routes unchanged."
-    }
+    },
+    "live_sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
+    "deployed_at_utc": "2026-12-23T14:08:27Z",
+    "externally_verified_at_utc": "2026-12-23T14:09:52Z",
+    "stage": {
+      "run": 51351624457,
+      "job": 158648459721,
+      "command_commit": "085d4e20fa1ecc4854c7d7d9980ff708d4425fef",
+      "backup_restore": true,
+      "restart_persistence": true,
+      "release_visible": true,
+      "roles_denied": true
+    },
+    "external": {
+      "run": 51352134331,
+      "job": 158650226549,
+      "command_commit": "345071b8c32ff25c7269eb5f30e19cb1346b8886",
+      "certificate": true,
+      "auto_renew": true,
+      "exact_sha": true,
+      "portal": true
+    },
+    "user_notified": true
   }
 }

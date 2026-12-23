@@ -1,5 +1,5 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path'),{PDFDocument}=require('pdf-lib'),policy=require('./sequential-policy.cjs');
+const fs=require('node:fs'),path=require('node:path'),{createHash}=require('node:crypto'),{PDFDocument}=require('pdf-lib'),policy=require('./sequential-policy.cjs');
 const {renderHtml,vectors}=require('./accountability-pdf.cjs'),{meetingHtml}=require('./v5-meeting-pdf.cjs');
 const catalog=require('../hani-v6-catalog.json').filter(c=>/^t(1[2-9]|2[0-7])$/.test(c.id));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -38,7 +38,12 @@ function overlayHtml(d,rects,r,{preview=false}={}){
 async function identityPdf(r,{preview=false}={}){
  if(!preview&&(!policy.verify(r)||r.slots.some(x=>!x.ink)))throw Error('Approved meeting required');
  const d=parse(r.body);if(d&&r.transactionNumber)d.number=r.transactionNumber;if(!d||r.slots.filter(x=>x.role==='teacher').length!==d.people.length)return null;
- const source=await PDFDocument.load(fs.readFileSync(path.join(__dirname,'..','templates4985','identity-'+d.id+'.pdf')),{updateMetadata:false});
+ const sourceBytes=fs.readFileSync(path.join(__dirname,'..','templates4985','identity-'+d.id+'.pdf'));
+ // New integrated groups bind the approved template bytes to the central,
+ // immutable body. Never change the source silently after a request is created.
+ const group=d.decisions.match(/(?:^|\n)الملف المتكامل للقرار والتكليف والمهام — قالب الهوية (\d+) SHA256:([a-f0-9]{64})(?:\n|$)/);
+ if(group&&(Number(group[1])!==d.id||createHash('sha256').update(sourceBytes).digest('hex')!==group[2]))throw Error('Integrated meeting identity bytes changed');
+ const source=await PDFDocument.load(sourceBytes,{updateMetadata:false});
  if(source.getPageCount()!==2||source.getPages().some(p=>Math.abs(p.getWidth()-595)>1||Math.abs(p.getHeight()-842)>1))throw Error('Unexpected identity dimensions');
  const form=source.getForm(),rects=new Map();
  for(const f of form.getFields()){const widgets=f.acroField.getWidgets();if(widgets.length!==1)throw Error('Unexpected identity field widgets');rects.set(f.getName(),widgets[0].getRectangle());}
@@ -47,7 +52,7 @@ async function identityPdf(r,{preview=false}={}){
  const overlay=await PDFDocument.load(await renderHtml(rendered.html));if(overlay.getPageCount()!==2)throw Error('Identity overlay pagination error');
  for(let i=0;i<2;i++){const p=source.getPage(i),cover=await source.embedPage(overlay.getPage(i));p.drawPage(cover,{x:0,y:0,width:p.getWidth(),height:p.getHeight()});}
  // Preserve every approved field in a complete appendix when any cannot fit the original form.
- if(rendered.annex){const extra=await PDFDocument.load(await renderHtml(meetingHtml(r,{preview})));for(const page of await source.copyPages(extra,extra.getPageIndices()))source.addPage(page);}
+ if(rendered.annex||group){const extra=await PDFDocument.load(await renderHtml(meetingHtml(r,{preview})));for(const page of await source.copyPages(extra,extra.getPageIndices()))source.addPage(page);}
  source.setTitle(d.title);source.setSubject(preview?'Unapproved preview identity '+d.id+' · version '+r.version:'Approved identity '+d.id+' · '+r.approval.digest);if(!preview){source.setCreationDate(new Date(r.approval.at));source.setModificationDate(new Date(r.approval.at));}
  return Buffer.from(await source.save());
 }

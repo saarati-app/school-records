@@ -71,8 +71,8 @@ async function waitKind(page,kind){await page.locator('.hani-visual-status[data-
    assert(await visual.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),kind);
    await visual.screenshot({path:path.join(__dirname,'portal-visual-evidence',kind+'-login.png'),fullPage:true});
    authed=true;await visual.reload({waitUntil:'networkidle'});assert(await visual.locator('#home').isVisible());
-   assert.equal(await visual.locator('#links a').count(),5);
-   for(const name of ['حصصي ومتابعة الطلاب','المراسلات','السجلات والتوقيعات','مركز الإشعارات','السجل التراكمي للمعلمين'])assert.equal(await visual.getByRole('link',{name,exact:true}).count(),1,kind+' accessible '+name);
+   assert.equal(await visual.locator('#links a').count(),6);
+   for(const name of ['جدولي الدراسي','حصصي ومتابعة الطلاب','المراسلات','السجلات والتوقيعات','مركز الإشعارات','السجل التراكمي للمعلمين'])assert.equal(await visual.getByRole('link',{name,exact:true}).count(),1,kind+' accessible '+name);
    const tiles=await visual.locator('#links a').evaluateAll(nodes=>nodes.map(el=>({font:parseFloat(getComputedStyle(el).fontSize),height:el.getBoundingClientRect().height,inside:el.scrollWidth<=el.clientWidth+1})));assert(tiles.every(x=>x.font>=16&&x.height>=106&&x.inside),kind+' tile');
    assert.equal(await visual.locator('body').evaluate(el=>getComputedStyle(el).userSelect),'none');
    if(await visual.locator('.hani-visual-status').isVisible())await visual.getByRole('button',{name:'إخفاء التنبيه'}).click();

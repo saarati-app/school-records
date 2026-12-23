@@ -7,7 +7,7 @@
  if(window.HaniNativeRecords)return;
  const VAULT='hani-private-offline-v1',NATIVE='school-records-durable-492',ENTRY='native-readonly-records-v1',LOCK=VAULT+':guard',MAX=2_000_000,DAYS=7*86400000;
  const enc=new TextEncoder(),dec=new TextDecoder(),aad=enc.encode(ENTRY),vaultAad=enc.encode(VAULT);
- const manifest=Object.freeze({version:1,sourceBlob:'47934c5432b352740a11fc5accf44ffb5bbe60b0',format:'native-draw-readonly',frame:'/hani-native-records-frame.html',frameScriptSha256:'TBZPfjiqqytysFxinXTrHSpbCPia3AhStPcb2rU3kqU=',maxBytes:MAX,includes:['staff','events','late','letters','meetings','duties','plans'],excludes:['credentials','civil-id','signature-ink','attachments','protected-HTML','API-responses']});
+ const manifest=Object.freeze({version:1,sourceBlob:'47934c5432b352740a11fc5accf44ffb5bbe60b0',format:'native-draw-readonly',frame:'/hani-native-records-frame.html',frameScriptSha256:'VVzcn//1/087qTlcs/yGjlhXtIbRNz3sqx/o+kmscws=',maxBytes:MAX,includes:['staff','events','late','letters','meetings','duties','plans'],excludes:['credentials','civil-id','signature-ink','attachments','protected-HTML','API-responses']});
  const denied=()=>Error('لم تُجهّز نسخة السجلات المقيدة لهذا المدير أو انتهت صلاحيتها. افتح سجلاتي الأصلية بالحساب نفسه أثناء الاتصال.');
  const same=(a,b)=>a?.id===b?.id&&a?.school===b?.school&&a?.role==='manager'&&b?.role==='manager';
  const owner=(a,b)=>a?.id===b?.id&&a?.school===b?.school;
@@ -24,9 +24,10 @@
  const text=(v,n=300)=>typeof v==='string'?v.slice(0,n):'';
  const id=v=>typeof v==='string'&&v.length>0&&v.length<=128&&!/\p{Cc}/u.test(v)?v:'';
  const list=(v,n)=>Array.isArray(v)?v.slice(0,n):[];
- const int=(v,min,max)=>Number.isSafeInteger(Number(v))&&Number(v)>=min&&Number(v)<=max?Number(v):null;
+ const int=(v,min,max)=>v!==null&&v!==''&&typeof v!=='boolean'&&Number.isSafeInteger(Number(v))&&Number(v)>=min&&Number(v)<=max?Number(v):null;
  const date=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v?v:'';
  const slot=x=>x&&typeof x==='object'?{subject:text(x.subject,100),grades:list(x.grades||[x.grade],8).map(g=>int(g,1,12)).filter(Boolean)}:null;
+ const readySlot=(v,year)=>{if(typeof v!=='string'||v.length>600)return null;try{const x=JSON.parse(v);if(!Array.isArray(x)||x.length!==4||String(x[0])!==String(year)||!Number.isInteger(x[1])||x[1]<0||x[1]>3||!['meet','job-meeting','duty-meeting','comm-meeting','job','duty','comm'].includes(x[2])||typeof x[3]!=='string'||!x[3]||x[3].length>200)return null;return {period:x[1],kind:x[2],name:x[3]}}catch{return null}};
  const safePeople=v=>list(v,100).map(p=>({id:id(p?.id),name:text(p?.name,200),role:text(p?.role||p?.roles,200)})).filter(p=>p.name);
  function projection(d){
   // Explicit scalar fields and bounded nested structures ONLY. Never copy
@@ -38,8 +39,8 @@
   const events=d.events.filter(x=>id(x?.id)&&id(x?.absent)&&date(x?.date)).map(e=>({id:id(e.id),absent:id(e.absent),date:date(e.date),status:text(e.status,100),notes:text(e.notes,1000),directorOpinion:text(e.directorOpinion,1000),rows:list(e.rows,32).map(r=>({period:int(r?.period,1,7),subject:text(r?.subject,100),grade:int(r?.grade,1,12),grades:list(r?.grades,8).map(g=>int(g,1,12)).filter(Boolean),cover:id(r?.cover)})).filter(r=>r.period)}));
   const late=list(d.late,2000).filter(x=>id(x?.teacher)&&date(x?.date)).map(x=>({id:id(x.id),teacher:id(x.teacher),date:date(x.date),type:text(x.type,100),minutes:int(x.minutes,0,1440),notes:text(x.notes,1000)}));
   const letters=list(d.letters,1000).filter(x=>id(x?.id)&&date(x?.date)).map(x=>({id:id(x.id),date:date(x.date),number:int(x.number,1,1e9),title:text(x.title,300),recipient:text(x.recipient,300),body:text(x.body,4000),assignment:x.assignment===true,teacher:id(x.teacher),from:date(x.from),to:date(x.to),reason:text(x.reason,300),details:text(x.details,1000)}));
-  const meetings=list(d.meetings,1000).filter(x=>id(x?.id)&&date(x?.date)).map(x=>({id:id(x.id),date:date(x.date),title:text(x.title,300),period:int(x.period,0,3),place:text(x.place,200),time:text(x.time,40),next:date(x.next),agenda:text(x.agenda,2000),decisions:text(x.decisions,2000),recommendations:text(x.recommendations4991,1000),people:safePeople(x.people)}));
-  const duties=list(d.duties,1000).filter(x=>id(x?.id)&&date(x?.date)).map(x=>({id:id(x.id),date:date(x.date),title:text(x.title,300),comm:x.comm===true,jobRole4992:x.jobRole4992===true,people:safePeople(x.people)}));
+  const meetings=list(d.meetings,1000).filter(x=>id(x?.id)&&date(x?.date)).map(x=>({id:id(x.id),date:date(x.date),title:text(x.title,300),period:int(x.period,0,3),place:text(x.place,200),time:text(x.time,40),next:date(x.next),agenda:text(x.agenda,2000),decisions:text(x.decisions,2000),recommendations:text(x.recommendations4991,1000),ready:readySlot(x.readySlot4998,d.year),people:safePeople(x.people)}));
+  const duties=list(d.duties,1000).filter(x=>id(x?.id)&&date(x?.date)).map(x=>({id:id(x.id),date:date(x.date),title:text(x.title,300),period:int(x.period,0,3),comm:x.comm===true,jobRole4992:text(x.jobRole4992,200),meetingId:id(x.meetingId),ready:readySlot(x.readySlot4998,d.year),people:safePeople(x.people)}));
   const plans=Object.create(null);for(const p of staff){const rows=d.plans?.[p.id];if(Array.isArray(rows))plans[p.id]=list(rows,5).map(r=>list(r,7).map(slot))}
   const out={schema:1,school:text(d.school,200),director:text(d.director,200),year:text(d.year,30),staff,events,late,letters,meetings,duties,plans};if(enc.encode(JSON.stringify(out)).length>MAX)throw Error('حجم العرض المحلي يفوق حد الحماية.');return out;
  }
@@ -53,7 +54,7 @@
   // The frame is a separate code-only public asset with a pinned script hash.
   // Its fragment is local-only and its sandbox origin must remain opaque.
   frame.src='/hani-native-records-frame.html#'+token;
-  const receive=async e=>{if(e.source!==frame.contentWindow||e.origin!=='null'||e.data?.token!==token)return;if(e.data.type==='hani-native-ready'){try{const fresh=await readProjection();if(active?.frame===frame&&fresh.capturedAt===p.capturedAt)frame.contentWindow.postMessage({type:'hani-native-init',token,records:fresh.records},'*');else close()}catch{close()}}else if(e.data.type==='hani-native-command'&&['drafts','operations','attendance','timetable','signatures'].includes(e.data.command))onCommand(e.data.command)};
+  const receive=async e=>{if(e.source!==frame.contentWindow||e.origin!=='null'||e.data?.token!==token)return;if(e.data.type==='hani-native-ready'){try{const fresh=await readProjection();if(active?.frame===frame&&fresh.capturedAt===p.capturedAt)frame.contentWindow.postMessage({type:'hani-native-init',token,records:fresh.records},'*');else close()}catch{close()}}else if(e.data.type==='hani-native-command'&&['drafts','operations','attendance','timetable','signatures','favorites'].includes(e.data.command))onCommand(e.data.command)};
   window.addEventListener('message',receive);window.addEventListener('hani-offline-device-locked',close);window.addEventListener('pagehide',close);document.addEventListener('visibilitychange',visibility);const timer=setInterval(async()=>{try{await readProjection()}catch{close()}},15000);active={frame,receive,close,visibility,timer};container.append(frame);return {capturedAt:p.capturedAt,manifest};
  }
  window.HaniNativeRecords=Object.freeze({capture,mount,unmount,manifest});

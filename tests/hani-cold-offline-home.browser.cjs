@@ -15,6 +15,7 @@ for(const [engineName,engine] of [['Chromium',chromium],['WebKit',webkit]])test(
   const server=http.createServer((req,res)=>{
    const u=new URL(req.url,'http://localhost');if(req.method==='POST'&&!['/api/signing/logout','/api/signing/login'].includes(u.pathname))unexpectedPosts++;const json=(v,code=200)=>{res.writeHead(code,{'content-type':'application/json'});res.end(JSON.stringify(v))};
    if(files.includes(u.pathname.slice(1))){const f=u.pathname.slice(1),type=f.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8';res.writeHead(200,{'content-type':type,'X-Hani-Offline-Static':'1','X-Hani-Offline-Static-Version':'9','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"});return res.end(read(f));}
+   if(u.pathname==='/hani-push-worker.js'&&u.searchParams.get('offline')==='8'){res.writeHead(200,{'content-type':'text/javascript'});return res.end("self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>{if(new URL(e.request.url).pathname==='/hani-offline-workspace.js')e.respondWith(new Response('OLD PUBLIC SCRIPT',{headers:{'Content-Type':'text/javascript','X-Hani-Offline-Static':'1'}}));});");}
    if(['/hani-push-worker.js','/hani-view-guard.js'].includes(u.pathname)){res.writeHead(200,{'content-type':'text/javascript'});return res.end(read(u.pathname.slice(1)));}
    if(u.pathname==='/api/signing/me')return logout?json({},401):json(actor);
    if(u.pathname==='/api/signing/logout'){logout=true;return json({ok:true});}if(u.pathname==='/api/signing/login'){actor.id='different-actor';return json({ok:true});}
@@ -36,7 +37,7 @@ for(const [engineName,engine] of [['Chromium',chromium],['WebKit',webkit]])test(
     await navigator.serviceWorker.register('/hani-push-worker.js?offline=8',{scope:'/',updateViaCache:'none'});await navigator.serviceWorker.ready;
    });
    await page.evaluate(()=>localStorage.setItem('hani-offline-device-prepared-v1','1'));await page.reload({waitUntil:'domcontentloaded'});
-   await page.waitForFunction(async()=>{const r=await navigator.serviceWorker.getRegistration('/');if(!navigator.serviceWorker.controller||!r?.active?.scriptURL.endsWith('?offline=9'))return false;const c=await caches.open('hani-offline-public-shell-v9');return (await c.keys()).length===5;});assert.equal(unexpectedPosts,0);
+   await page.waitForFunction(async()=>{const r=await navigator.serviceWorker.getRegistration('/');if(!navigator.serviceWorker.controller||!r?.active?.scriptURL.endsWith('?offline=9'))return false;const c=await caches.open('hani-offline-public-shell-v9');return (await c.keys()).length===5;});assert.equal(unexpectedPosts,0);assert.equal(actor.id,'fixture-'+role);assert.equal(logout,false);
    assert.equal(await page.evaluate(async()=> (await (await caches.open('hani-offline-public-shell-v8')).keys()).length),5);
    const cached=await page.evaluate(async()=>{const c=await caches.open('hani-offline-public-shell-v9');return (await c.keys()).map(r=>new URL(r.url).pathname).sort()});
    assert.deepEqual(cached,[...files].map(f=>'/'+f).sort());

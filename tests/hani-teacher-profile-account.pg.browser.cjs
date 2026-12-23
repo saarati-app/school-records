@@ -3,12 +3,21 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const {serve,sessions}=require('../server-development/sequential-http.cjs'),stageOpen=require('../server-development/legacy-stage.cjs').open,signOpen=require('../server-development/sequential-store.cjs').open,{originalV5Assets}=require('../server-development/original-v5-assets.cjs'),accountOpen=require('../server-development/account-admin.cjs').open;
 test('actual owner teacher profile controls exact account, revokes sessions and retires referenced same-name teacher and preserves approved history across devices',{timeout:120000},async()=>{
  const url=new URL(process.env.HANI_TEACHER_ACCOUNT_TEST_DB);assert.ok(['127.0.0.1','localhost'].includes(url.hostname)||(process.env.GITHUB_ACTIONS==='true'&&url.hostname==='postgres'));assert.equal(url.pathname,'/hani_teacher_account');assert.equal(url.username,'hani_test');
- const pool=new Pool({connectionString:url.href});let server;const browsers=[];
+ const pool=new Pool({connectionString:url.href});let server,runtime;const browsers=[];
  try{
  for(const name of ['schema','sessions','student-schema','legacy-stage','migrations/project-owner-grant','account-login-name','account-recovery','account-recovery-rate','staff-account-binding','daily-device','student-period-workflow','student-period-replay','school-notices','teacher-portfolio','supervisor-reviews'])await pool.query(fs.readFileSync(path.join(__dirname,'../server-development',name+'.sql'),'utf8'));
  for(const name of ['hodoor-schema','staff-evidence-schema'])await pool.query(fs.readFileSync(path.join(__dirname,'../drafts/staff-reconciliation',name+'.sql'),'utf8'));
  assert.equal((await pool.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n,38);
- const auth=sessions(pool),stage=stageOpen(pool),accounts=accountOpen(pool),sign=signOpen(pool),students=require('../server-development/student-store.cjs').open(pool),owner={id:'owner-profile'},school='synthetic-profile';
+ // Run the application with an actual non-superuser. Mirror the deployed
+ // append-only staff-binding grants; fixture administration uses the owner pool.
+ await pool.query("CREATE ROLE hani_runtime_fixture LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD 'synthetic_role_fixture'");
+ await pool.query("GRANT USAGE ON SCHEMA public TO hani_runtime_fixture; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO hani_runtime_fixture; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO hani_runtime_fixture; REVOKE UPDATE, DELETE ON hani_staff_account_bindings FROM hani_runtime_fixture");
+ const runtimeUrl=new URL(url.href);runtimeUrl.username='hani_runtime_fixture';runtimeUrl.password='synthetic_role_fixture';runtime=new Pool({connectionString:runtimeUrl.href});
+ const permissions=(await runtime.query("SELECT current_user AS who,has_table_privilege(current_user,'hani_staff_account_bindings','SELECT') AS can_read,has_table_privilege(current_user,'hani_staff_account_bindings','INSERT') AS can_insert,has_table_privilege(current_user,'hani_staff_account_bindings','UPDATE') AS can_update,has_table_privilege(current_user,'hani_staff_account_bindings','DELETE') AS can_delete")).rows[0];
+ assert.deepEqual(permissions,{who:'hani_runtime_fixture',can_read:true,can_insert:true,can_update:false,can_delete:false});
+ await assert.rejects(()=>runtime.query("SELECT account FROM hani_staff_account_bindings WHERE source_staff_id='not-present' FOR UPDATE"),{code:'42501'});
+ await assert.rejects(()=>runtime.query("SELECT account FROM hani_staff_account_bindings WHERE source_staff_id='not-present' FOR SHARE"),{code:'42501'});
+ const auth=sessions(runtime),stage=stageOpen(runtime),accounts=accountOpen(runtime),sign=signOpen(runtime),students=require('../server-development/student-store.cjs').open(runtime),owner={id:'owner-profile'},school='synthetic-profile';
  await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ('owner-profile','synthetic-profile','manager'),('nonowner-profile','synthetic-profile','manager'),('keep-account','synthetic-profile','teacher'),('extra-account','synthetic-profile','teacher'),('foreign-account','foreign-profile','teacher'),('student-retirement','synthetic-profile','student')");
  await pool.query("UPDATE hani_sign_accounts SET login_name='extra-login' WHERE id='extra-account'");
  const keep={id:'keep',name:'معلم متشابه',roles:['معلم']},extra={id:'extra',name:'معلم متشابه',roles:['معلم','وكيل المدرسة']};
@@ -88,7 +97,22 @@ test('actual owner teacher profile controls exact account, revokes sessions and 
  await assert.rejects(()=>accounts.change(owner,{action:'username',id:chosenID,expectedManager:owner.id,expectedSource:added.id,expectedLogin:'0501239876',loginName:'stale-name'}),{status:409});
  const teacher=await auth.verify(await auth.login('new-teacher.alias','58310497',true));await auth.changePassword(teacher,{expectedAccount:chosenID,password:'58310497',newPassword:'orchidlamp'});
  assert.equal((await auth.verify(await auth.login('new-teacher.alias','orchidlamp',true))).id,chosenID);assert.ok(!JSON.stringify((await stage.read(owner)).payload).includes('58310497'));
+ // A teacher with no portal account and no tasks must also be deletable from
+ // the real roster UI under the same restricted database role.
+ const latest=await stage.read(owner),unbound={id:'unbound-extra',name:'معلم بلا بوابة',roles:['معلم']};
+ await stage.write(owner,{revision:latest.revision,expectedAccount:owner.id,payload:{...latest.payload,staff:[...latest.payload.staff,unbound]}});
+ await a.waitForFunction(()=>db.staff.some(x=>x.id==='unbound-extra'),undefined,{timeout:30000});
+ await a.evaluate(()=>{draft=null;go('staff')});
+ const unboundResponse=a.waitForResponse(r=>r.url().endsWith('/api/signing/legacy-stage/bindings')&&r.request().method()==='POST'&&r.request().postDataJSON().action==='retire');
+ await a.locator('[data-raw-delete-staff2026="unbound-extra"]').click();
+ assert.equal((await unboundResponse).status(),200);
+ await a.waitForFunction(()=>!db.staff.some(x=>x.id==='unbound-extra')&&db.rawRetiredStaff2026.some(x=>x.id==='unbound-extra'));
+ const last=await stage.read(owner);assert.equal(last.payload.rawRetiredStaff2026.find(x=>x.id==='unbound-extra').account,null);
+ assert.deepEqual(last.payload.staff.map(x=>x.id).sort(),['chosen-profile','keep']);
+ assert.equal((await pool.query("SELECT count(*)::int AS n FROM hani_staff_account_bindings WHERE source_staff_id='unbound-extra'")).rows[0].n,0);
+ assert.deepEqual(Buffer.from(await sign.pdf(owner,doc.id)),pdfBefore);
+ console.log('HANI_RESTRICTED_MRFQY_BINDINGS_BOUND_AND_UNBOUND_RETIRE_PASS');
  console.log('HANI_CHOSEN_USERNAME_PASSWORD_ACCOUNT_ID_AND_SELF_CHANGE_PASS');
  console.log('HANI_TEACHER_TRANSFER_HISTORY_PDF_BYTES_VACANCIES_ONE_CONFIRMATION_BIDIRECTIONAL_PASS');
- }finally{for(const b of browsers)await b.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
+ }finally{for(const b of browsers)await b.close();if(server)await new Promise(r=>server.close(r));if(runtime)await runtime.end();await pool.end()}
 });

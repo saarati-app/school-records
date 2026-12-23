@@ -49,7 +49,7 @@ function open(pool){
   if(Array.isArray(staged?.rawRetiredStaff2026)&&staged.rawRetiredStaff2026.some(x=>x.account===b.id))fail(409,'الحساب مؤرشف مع سجل المعلم؛ لا يمكن تشغيله من إدارة الحسابات.');
   if(b.expectedSource!==undefined){
    if(!tables.bindings||typeof b.expectedSource!=='string'||!b.expectedSource||b.expectedSource.length>128||b.action==='create')fail(400,'Invalid staff binding');
-   const exact=await c.query('SELECT 1 FROM hani_staff_account_bindings WHERE school=$1 AND source_staff_id=$2 AND account=$3 FOR SHARE',[a.school,b.expectedSource,b.id]);
+   const exact=await c.query('SELECT 1 FROM hani_staff_account_bindings WHERE school=$1 AND source_staff_id=$2 AND account=$3',[a.school,b.expectedSource,b.id]);
    if(exact.rowCount!==1)fail(409,'تغير ارتباط حساب المعلم؛ أعد فتح سجله.');
   }
  }

@@ -72,7 +72,7 @@ function open(pool,{numbering=false}={}){
   if(archivedStaff(payload).some(x=>x.id===source))return null;
   const profile=(payload.staff||[]).filter(x=>String(x.id)===source);
   if(profile.length!==1)return null;
-  const q=await c.query("SELECT b.account FROM hani_staff_account_bindings b JOIN hani_sign_accounts a ON a.id=b.account AND a.school=b.school AND a.role='teacher' AND a.active=true WHERE b.school=$1 AND b.source_staff_id=$2 FOR SHARE OF b,a",[w.school,source]);
+  const q=await c.query("SELECT b.account FROM hani_staff_account_bindings b JOIN hani_sign_accounts a ON a.id=b.account AND a.school=b.school AND a.role='teacher' AND a.active=true WHERE b.school=$1 AND b.source_staff_id=$2 FOR SHARE OF a",[w.school,source]);
   if(q.rowCount!==1)return null;
   return {teacher:q.rows[0].account,name:String(profile[0].name||source).slice(0,150)};
  }
@@ -180,7 +180,10 @@ function open(pool,{numbering=false}={}){
   const matches=(stage?.payload?.staff||[]).filter(x=>String(x.id??'')===b.source);
   if(b.action==='retire'){
    if(matches.length!==1||!stage||b.generate===true)fail(409,'تعذر تحديد سجل المعلم المركزي بدقة؛ حدّث البيانات.');
-   const binding=(await c.query('SELECT account FROM hani_staff_account_bindings WHERE school=$1 AND source_staff_id=$2 FOR UPDATE',[w.school,b.source])).rows[0];
+   // The stage row above serializes binding creation and retirement. Bindings are
+   // append-only: the hosted application has SELECT/INSERT, never UPDATE/DELETE.
+   // Locking this immutable table would require forbidden UPDATE privilege.
+   const binding=(await c.query('SELECT account FROM hani_staff_account_bindings WHERE school=$1 AND source_staff_id=$2',[w.school,b.source])).rows[0];
    if((binding?.account??null)!==b.target)fail(409,'تغير ارتباط حساب المعلم؛ راجع الصفحة.');
    if(b.target!==null){const target=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role='teacher' FOR UPDATE",[b.target,w.school]);if(target.rowCount!==1)fail(409,'تعذر التأكد من حساب المعلم.');}
    const profile=matches[0],deviceProfile=b.deviceProfile;

@@ -60,7 +60,7 @@ function open(pool,{paperAttendance=false,appreciation=false,paperBoundRoster=fa
   // supplies the immutable account. Ambiguous or retired entries fail closed.
   const staged=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1 FOR SHARE',[a.school])).rows[0];
   const staff=Array.isArray(staged?.payload?.staff)?staged.payload.staff:[];
-  const bound=await c.query("SELECT b.source_staff_id,b.account FROM hani_staff_account_bindings b JOIN hani_sign_accounts x ON x.id=b.account AND x.school=b.school AND x.active AND x.role='teacher' WHERE b.school=$1 ORDER BY b.source_staff_id FOR SHARE OF b,x",[a.school]);
+  const bound=await c.query("SELECT b.source_staff_id,b.account FROM hani_staff_account_bindings b JOIN hani_sign_accounts x ON x.id=b.account AND x.school=b.school AND x.active AND x.role='teacher' WHERE b.school=$1 ORDER BY b.source_staff_id FOR SHARE OF x",[a.school]);
   const out=[];
   for(const b of bound.rows){const matches=staff.filter(x=>String(x?.id??'')===b.source_staff_id);if(matches.length!==1)continue;const displayName=String(matches[0].name??'').trim();if(displayName&&displayName.length<=150&&!/[\p{Cc}\p{Cf}]/u.test(displayName))out.push({account:b.account,displayName});}
   return out;

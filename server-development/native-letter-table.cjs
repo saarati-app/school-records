@@ -30,7 +30,7 @@ async function validateSigners(c,a,table){
   const q=await c.query('SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role=$3 AND active=true FOR SHARE',[s.account,a.school,s.role]);
   if(!q.rowCount)fail(404,'Signer account unavailable');
   if(s.role==='teacher'){
-   const q=await c.query('SELECT account FROM hani_staff_account_bindings WHERE school=$1 AND source_staff_id=$2 AND account=$3 FOR SHARE',[a.school,s.sourceStaff,s.account]);
+   const q=await c.query('SELECT account FROM hani_staff_account_bindings WHERE school=$1 AND source_staff_id=$2 AND account=$3',[a.school,s.sourceStaff,s.account]);
    if(!q.rowCount)fail(409,'Teacher account binding changed');
   }
   if(s.role==='teacher'||s.role==='supervisor'){

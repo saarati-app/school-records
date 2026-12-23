@@ -16,17 +16,21 @@ test('manager daily page publishes two signed absence requests to actual teacher
  assert.ok((['localhost','127.0.0.1'].includes(db.hostname)||(process.env.GITHUB_ACTIONS==='true'&&db.hostname==='postgres'))&&db.pathname==='/hani_test'&&db.username==='hani_test');
  const pool=new Pool({connectionString:db.href}),school='ui-staff-'+randomUUID();
  const m=school+'-m', t1=school+'-t1',t2=school+'-t2',cover=school+'-cover',foreign=school+'-foreign',s1=school+'-s1',s2=school+'-s2';
- let browser,server;
+ let browser,server,runtime;
  try{
   for(const [id,role,scope] of [[m,'manager',school],[t1,'teacher',school],[t2,'teacher',school],[cover,'teacher',school],[foreign,'teacher',school+'-other'],[s1,'student',school],[s2,'student',school]])await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[id,scope,role]);
-  const stage=stageOpen(pool),staff=ledgerOpen(pool,{boundRoster:true}), student=studentOpen(pool),record=recordOpen(pool),auth=sessions(pool);
+  await pool.query("CREATE ROLE hani_daily_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD 'synthetic_role_fixture'");
+  await pool.query("GRANT USAGE ON SCHEMA public TO hani_daily_runtime; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO hani_daily_runtime; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO hani_daily_runtime; REVOKE UPDATE, DELETE ON hani_staff_account_bindings FROM hani_daily_runtime");
+  const runUrl=new URL(db.href);runUrl.username='hani_daily_runtime';runUrl.password='synthetic_role_fixture';runtime=new Pool({connectionString:runUrl.href});
+  assert.equal((await runtime.query("SELECT has_table_privilege(current_user,'hani_staff_account_bindings','UPDATE') AS allowed")).rows[0].allowed,false);
+  const stage=stageOpen(runtime),staff=ledgerOpen(runtime,{boundRoster:true}), student=studentOpen(runtime),record=recordOpen(runtime),auth=sessions(runtime);
   const roster=[{id:'source-t1',name:'معلم أول',roles:['معلم']},{id:'source-t2',name:'معلم ثان',roles:['معلم']},{id:'source-cover',name:'معلم انتظار',roles:['معلم']}];
   await stage.write({id:m},{revision:0,expectedAccount:m,payload:{schema:1,school:'مدرسة اصطناعية',director:'مدير المدرسة',year:'١٤٤٨',staff:roster,events:[],late:[],letters:[],meetings:[],duties:[],plans:{},serial:1,archives:[],lastSync:null,dirty:true}});
   for(const [i,account] of [t1,t2,cover].entries())await pool.query('INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,$2,$3,$4)',[school,roster[i].id,account,m]);
   const assets={};for(const f of ['hani-sequential-ui.html','hani-sequential-ui.js','ink496.js','hani-visual-status.js','hani-staff-ledger.html','hani-staff-ledger.js','hani-ledger-calendar.js']){
    assets['/'+f]={type:f.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(project,f))};
   }
-  server=serve(record,auth,assets,{legacyStage:stage,staffLedger:staff,studentStore:student,notificationInbox:require('../server-development/notification-inbox.cjs').open(pool),allowInsecureDevelopment:true});
+  server=serve(record,auth,assets,{legacyStage:stage,staffLedger:staff,studentStore:student,notificationInbox:require('../server-development/notification-inbox.cjs').open(runtime),allowInsecureDevelopment:true});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const url='http://127.0.0.1:'+server.address().port;
   const tokens=new Map();for(const id of [m,t1,t2,cover,foreign])tokens.set(id,await auth.issue(id));
@@ -141,5 +145,5 @@ test('manager daily page publishes two signed absence requests to actual teacher
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM hani_sign_records WHERE school=$1',[school])).rows[0].n,before,'changing dates/viewing never creates a new canonical file');
 
   console.log('V5_STAFF_DAY_CANONICAL_RECORDS_WAITING_NO_DUPLICATE_PASS_'+(process.env.HANI_TEST_BROWSER||'webkit'));
- }finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));await pool.end();}
+ }finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));if(runtime)await runtime.end();await pool.end();}
 });

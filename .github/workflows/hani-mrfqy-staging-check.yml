@@ -321,7 +321,14 @@ jobs:
             sleep 1
           done
           test "$dashboard_ready" = true
-          for file in owner-project.html owner-project.js; do curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/$file" >/dev/null; done
+          if [[ -d v5-original ]]; then
+            test "$(curl -sS "${ca[@]}" -b "$tmp/cookies" -o /dev/null -w '%{http_code}' "$root/owner-project.html")" = 302
+            curl -sS "${ca[@]}" -b "$tmp/cookies" -D "$tmp/legacy-redirect" -o /dev/null "$root/owner-project.html"
+            grep -Eiq '^location: /api/signing/v5-original/index\.html' "$tmp/legacy-redirect"
+            test "$(curl -sS "${ca[@]}" -b "$tmp/cookies" -o /dev/null -w '%{http_code}' "$root/owner-project.js")" = 404
+          else
+            for file in owner-project.html owner-project.js; do curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/$file" >/dev/null; done
+          fi
           if [[ -d v5-original ]]; then
             for file in index.html records494.js signatures37.js workflow44.js templates4985/identity-01.pdf; do
               curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/v5-original/$file" -o "$tmp/raw-asset"

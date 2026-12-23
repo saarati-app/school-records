@@ -15,7 +15,7 @@ test('actual raw V5 entry structure maps native student/staff and all 16 meeting
  assert.equal(choose({go:'waiting'},'حصص الانتظار','cat0').asset,'waiting');
  const meetings=catalog.filter(x=>x.id>=12&&x.id<=27);assert.equal(meetings.length,16);
  for(const m of meetings){assert.equal(choose({},m.name+' — جاهز للتعبئة','packs4998').asset,'identity-'+m.id);assert.equal(choose({},m.name+' — محفوظ','packs4998').asset,'identity-'+m.id);assert.equal(choose({},m.name,'period0'),null)}
- assert.equal(choose({},'المعلم — محفوظ','packs4998',{k:'duty'}).asset,null);assert.equal(choose({},'متابعة الأعمال التحريرية','cat1').asset,null);assert.equal(choose({},'مستند معتمد','cat4'),null);
+ assert.equal(choose({},'المعلم — محفوظ','packs4998',{k:'duty'}).asset,null);assert.equal(choose({},'متابعة الأعمال التحريرية','cat1').asset,'identity-05');assert.equal(choose({},'مستند معتمد','cat4'),null);
 });
 test('exact raw index stays unchanged; boot adds optional standalone preview; all 29 assets owner-protected, no store',async()=>{
  const assets=originalV5Assets(raw);

@@ -1,5 +1,5 @@
 'use strict';
-const {test}=require('node:test'),assert=require('node:assert/strict'),{merge,partialRosterMerge,identityIssues,equivalent,retireProjection,retiredRecordRefs}=require('../v5-original/raw-central-sync-model.js');
+const {test}=require('node:test'),assert=require('node:assert/strict'),{merge,partialRosterMerge,identityIssues,equivalent,retireProjection,retiredRecordRefs,describeConflicts}=require('../v5-original/raw-central-sync-model.js');
 const seed={schema:1,school:'مدرستي',director:'مدير المدرسة',staff:[],events:[],serial:1};
 test('fresh raw V5 hydrates server-only timetable and awarded teacher data without replacing central payload',()=>{
  const server={...seed,school:'مدرسة اختبار',staff:[{id:'a',name:'معلم اصطناعي',subjects:['رياضيات']}],v5TimetableReference:{version:1}};
@@ -100,3 +100,5 @@ test('retire assigned teacher by exact stable identity, preserving history and s
  const merged=merge(base,{...base,school:'local school edit'},remote);assert.deepEqual(merged.conflicts,[]);assert.deepEqual(merged.payload.staff,[keep]);assert.deepEqual(merged.payload.events,[event]);assert.equal(merged.payload.plans.departed,undefined);assert.equal(merged.payload.school,'local school edit');
  assert.equal(merge(base,{...base,events:[event,{id:'unsynced-new',absent:'departed'}]},remote).payload,null);
 });
+
+test('conflict review groups actual affected records and fields without exposing raw values or identifiers',()=>{const local={events:[{id:'secret-event-id',date:'2026-12-23',note:'local hidden note'}],letters:[{id:'secret-letter',title:'خطاب اختبار',number:2,body:'private content'}]},remote={...local,events:[{...local.events[0],note:'remote hidden note'}]};const details=describeConflicts(['events[secret-event-id].note','events[secret-event-id].date','letters[secret-letter].body','settings.hiddenSecret'],local,remote);assert.equal(details.length,3);assert.deepEqual(details[0].fields,['الملاحظات','التاريخ']);assert.equal(details[0].record,'2026-12-23');assert.match(details[1].record,/خطاب اختبار/);assert.doesNotMatch(JSON.stringify(details),/secret-event-id|secret-letter|local hidden note|remote hidden note|private content|hiddenSecret/);});

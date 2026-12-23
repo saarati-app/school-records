@@ -63,5 +63,18 @@ test('actual raw V5 Windows and iPad same account merge saved teacher registrati
   assert.match(await paper.innerText(),/تعطل حضوري للمعلم/);
   const initial=b.url();await paper.click();const dialog=b.locator('#hani-paper-attendance-dialog[open]');await dialog.waitFor();await dialog.frameLocator('iframe').locator('#paper-availability').waitFor();assert.equal(b.url(),initial);assert.equal(ic.pages().length,1);await dialog.getByRole('button',{name:'إغلاق'}).click();await dialog.waitFor({state:'detached'});assert.equal(b.url(),initial);
   console.log('HANI_RAW_V5_HODOOR_DIRECT_ENTRY_IPAD_PASS');
+  // Deliberate divergent edits to the same local record, with real central PG
+  // and an offline Chromium context. The banner should identify the record
+  // without selecting either conflicting value or overwriting either copy.
+  await a.evaluate(async()=>{go('home');db.events.push({id:'synthetic-conflict-event',date:'2026-12-23',absent:'teacher-a',status:'غياب',note:'BASELINE_NOTE',rows:[]});await writeSchool49(db);await HaniRawCentralSync.sync()});
+  await a.waitForFunction(()=>document.getElementById('hani-central-sync-state')?.dataset.state==='ready');
+  const basis=await stage.read(owner);assert.equal(basis.payload.events.find(x=>x.id==='synthetic-conflict-event').note,'BASELINE_NOTE');
+  await wc.setOffline(true);await a.evaluate(async()=>{db.events.find(x=>x.id==='synthetic-conflict-event').note='PRIVATE_LOCAL_NOTE';await writeSchool49(db)});
+  const centralPayload=structuredClone(basis.payload);centralPayload.events.find(x=>x.id==='synthetic-conflict-event').note='PRIVATE_SERVER_NOTE';await stage.write(owner,{expectedAccount:owner.id,revision:basis.revision,payload:centralPayload});
+  await wc.setOffline(false);await a.evaluate(()=>HaniRawCentralSync.sync());await a.waitForFunction(()=>document.getElementById('hani-central-sync-state')?.dataset.state==='attention');
+  const review=a.locator('#hani-central-sync-state details');await review.locator('summary').click();assert.match(await review.innerText(),/غياب المعلمين والانتظار/);assert.match(await review.innerText(),/2026-12-23/);assert.match(await review.innerText(),/الملاحظات/);assert.doesNotMatch(await review.innerText(),/PRIVATE_LOCAL_NOTE|PRIVATE_SERVER_NOTE/);
+  assert.equal((await stage.read(owner)).payload.events.find(x=>x.id==='synthetic-conflict-event').note,'PRIVATE_SERVER_NOTE');assert.equal(await a.evaluate(()=>schoolStorage492.readInitial().events.find(x=>x.id==='synthetic-conflict-event').note),'PRIVATE_LOCAL_NOTE');
+  console.log('HANI_RAW_V5_CONFLICT_DETAIL_BOTH_COPIES_PRESERVED_PASS');
+
  }finally{if(win)await win.close();if(ipad)await ipad.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
 });

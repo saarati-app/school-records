@@ -79,7 +79,7 @@
  #app #hani-other-files-page .hani-other-link b{font-size:clamp(17px,2vw,22px);font-weight:800}
  #app #hani-other-files-page .hani-other-link small{font-size:clamp(13px,1.35vw,16px)}
 
-#app .hani-collection,#app .hani-record-list{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-rows:auto!important;align-items:stretch!important;gap:12px!important;min-width:0;width:100%;box-sizing:border-box}
+#app .hani-collection,#app .hani-record-list{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-rows:1fr!important;align-items:stretch!important;gap:12px!important;min-width:0;width:100%;box-sizing:border-box}
 #app .hani-record-list{padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
 #app .hani-collection>:not([hidden]),#app .hani-record-list>:not([hidden]){min-width:0;max-width:100%;box-sizing:border-box}
 #app .hani-collection>button:is(.tile,.ops91tile):not([data-record-tool]),#app .hani-collection>a.hani-other-link,#app .hani-collection>.g87item,#app .hani-collection>.g99favitem,#app .hani-record-list>.listrow,#app .hani-collection>.hani-record-card,#app .hani-collection>.hani-compact-preview{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:center!important;text-align:center!important;min-height:144px!important;height:auto!important;max-height:none!important;gap:8px;box-sizing:border-box;padding:10px!important;border:1px solid #bed4c8!important;border-radius:18px!important;background:linear-gradient(155deg,#fff,#e1f3e9)!important;color:#174c43!important;box-shadow:0 3px 0 #c3d9cb,0 7px 12px #254e3917!important;overflow-wrap:anywhere;white-space:normal!important}

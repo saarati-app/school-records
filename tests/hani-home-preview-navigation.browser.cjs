@@ -30,7 +30,7 @@ try{await Promise.all([[chromium,{viewport:{width:390,height:844}}],[webkit,devi
  await main.click();await page.waitForFunction(()=>route==='home'&&!document.querySelector('#app .hani-preview-pane')&&!document.querySelector('#app').classList.contains('hani-preview-open'));
  await page.locator('#v5-paper-attendance-entry:visible').waitFor();assert.ok(await tasks.count()>0,'home restores daily tasks');assert.equal(page.url(),entry);
  await page.evaluate(()=>go('cat0'));await page.waitForSelector('[data-template-preview="identity-03"]');assert.equal(await tasks.count(),0,'daily register is not home');
- await page.locator('[data-template-preview="identity-03"]').locator('..').locator('..').getByRole('button',{name:/معاينة/}).first().click();
+ await page.locator('[data-template-preview="identity-03"]').locator('..').locator('..').locator('.hani-card-tools button').first().click();
  await checkPdf(page);assert.equal(await tasks.count(),0,'category preview hides home strip');
  await main.click();await page.waitForFunction(()=>route==='home'&&!document.querySelector('#app .hani-preview-pane'));assert.ok(await tasks.count()>0);
  for(const route of ['records','cat0','cat1','cat2','cat3','cat4','letters','settings']){await page.evaluate(r=>go(r),route);await page.waitForTimeout(100);assert.equal(await tasks.count(),0,route+' must not show daily strip');}

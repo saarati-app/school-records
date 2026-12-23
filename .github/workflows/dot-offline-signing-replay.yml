@@ -6,6 +6,8 @@ on:
       - 'server-development/sequential-store.cjs'
       - 'server-development/sequential-http.cjs'
       - 'server-development/start.cjs'
+      - 'server-development/plain-request-preview.cjs'
+      - 'server-development/sequential-pdf.cjs'
       - 'tests/hani-offline-signing.pg.test.cjs'
       - '.github/workflows/dot-offline-signing-replay.yml'
 permissions:

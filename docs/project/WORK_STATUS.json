@@ -9,8 +9,8 @@
   "deployment_run": 51396053956,
   "external_acceptance_run": 51396666370,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "V5.3 published; V5.4 focused integration. Preserve source checkpoint 01.",
-  "next": "Review teacher-profile-only central assignment actual browser/PG, fix genuine failures, integrate final candidate and verify exact release gates.",
+  "active_scope": "V5.3 live; V5.4 exact shared candidate awaiting final full/rootless and timetable test. No more production deployments until exact gates; restore point 01 immutable.",
+  "next": "Publish V5.4 after exact successful gates and external confirmation, then user-led actual device acceptance.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -5225,8 +5225,8 @@
     "verified_at_utc": "2026-12-23T17:38:49Z"
   },
   "v5_unified_internal_password_timetable_20261223": {
-    "status": "isolated candidate CI",
-    "candidate": "ee2a90b3f23d683e394f2beee3a1491fa399869c",
+    "status": "integrated shared exact CI; waiting for gates",
+    "candidate": "9c36be52ec6fb501dee4066b7fa59fe075aa7184",
     "branch": "task/v5-unified-inner-cards-signatures-20261223",
     "user_feedback": [
       "All internal visual record cards and signing surfaces",
@@ -5248,6 +5248,22 @@
       51396611134,
       51396611119
     ],
-    "next": "Confirm profile-scoped assignment and completed-week official waiting synthetic, then exact gates V5.4. Never publish partial undefined periods as official."
+    "next": "Confirm profile-scoped assignment and completed-week official waiting synthetic, then exact gates V5.4. Never publish partial undefined periods as official.",
+    "full": 51398331162,
+    "rootless": 51398331117,
+    "timetable_gate": 51398331090,
+    "timetable_isolated": 51398303995,
+    "home_visual_gate": 51398330980,
+    "signature_gate": 51398331000,
+    "password_teacher_gate": 51398331044,
+    "password_portal_gate": 51398331020,
+    "staff_daily_gate": 51398330995,
+    "official_waiting_fixture": "prior candidate successfully saved four-grade science mapping, isolated teacher projection, complete canonical approval; absence batch 503 due missing PDF dependencies in fixture, now added renderer to CI",
+    "archived_v6_screenshot": {
+      "source": "3c31bebb42be017fbc0913bff6fcebeabe5b7336",
+      "run": 51397347302,
+      "artifact": 17690765375,
+      "delivery": "private PNG delivered, synthetic data labelled"
+    }
   }
 }

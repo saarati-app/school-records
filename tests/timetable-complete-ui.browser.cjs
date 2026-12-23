@@ -67,5 +67,18 @@ assert.equal(parsePrivateTimetable(sample).count,20);
   assert.equal(await legacy.locator('#app img').count(),0);await legacy.getByRole('button',{name:'Central timetable'}).click();assert.equal(await legacy.locator('body').getAttribute('data-launched'),'timetable');await legacy.close();
  }
  assert.deepEqual(errors,[]);console.log('TIMETABLE_DEFAULT_UNIFIED_TOOLBAR_PRIVATE_IMPORT_A4_PASS');
+ // Visual-only reproduction of the archived V6 UI. No live school data,
+ // account, API or hosting is accessed. The timetable itself is synthetic.
+ const subjects={A:{name:'لغتي',short:'لغتي',color:'#b9dcf6'},B:{name:'الرياضيات',short:'رياضيات',color:'#d2d3f7'},C:{name:'العلوم',short:'علوم',color:'#c8e9c1'},D:{name:'الدراسات الإسلامية',short:'إسلامية',color:'#ffedab'},E:{name:'اللغة الإنجليزية',short:'إنجليزي',color:'#f8c6bd'}};
+ let lesson=0;const fmt=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+ const periods=Array.from({length:9},(_,i)=>{const kind=i===0?'assembly':i===4?'break':'lesson';return {slot:i+1,kind,period:kind==='lesson'?++lesson:null,start:fmt(390+i*30),end:fmt(390+(i+1)*30)};});
+ const keys=Object.keys(subjects),rich={schema:sample.schema,days:sample.days,periods,subjects,grades:[1,2,5,6].map((grade,gi)=>({grade,lessons:Array.from({length:5},(_,d)=>periods.map((p,i)=>p.kind==='lesson'?keys[(gi+d+i)%keys.length]:null))}))};
+ await page.locator('#ttSetup').evaluate(e=>e.open=true);
+ await page.locator('#draftFile').setInputFiles({name:'v6-synthetic-timetable.html',mimeType:'text/html',buffer:Buffer.from('<!doctype html><script>const D='+JSON.stringify(rich)+';</script>')});await page.locator('#draftImport').click();await page.waitForFunction(()=>document.querySelectorAll('.tv-unified tbody tr').length===4);
+ await page.locator('#ttSetup').evaluate(e=>e.open=false);
+ await page.setViewportSize({width:1180,height:820});await page.locator('[data-tt-mode=unified-teacher]').click();await page.locator('[data-tt-mode=unified-class]').click();
+ await page.evaluate(()=>{const h=document.createElement('div');h.textContent='واجهة V6 المؤرشفة — بيانات تجريبية للمقارنة فقط';h.style.cssText='color:#16483e;background:#fff2d3;border:1px solid #e0cca0;padding:7px;text-align:center;font-weight:bold';document.querySelector('main')?.prepend(h);window.scrollTo(0,0)});await page.waitForTimeout(300);
+ await page.screenshot({path:'V6-unified-classes-ipad.png',fullPage:true});console.log('ARCHIVED_V6_TIMETABLE_SCREENSHOT_OK');
+
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

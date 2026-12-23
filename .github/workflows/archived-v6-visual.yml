@@ -1,0 +1,27 @@
+name: Archived V6 timetable visual reproduction
+on:
+  push:
+    branches: [task/v6-archived-timetable-screenshot-20261223]
+    paths: ['tests/timetable-complete-ui.browser.cjs','.github/workflows/archived-v6-visual.yml']
+permissions:
+  contents: read
+jobs:
+  screenshot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: node tests/timetable-complete-ui.browser.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archived-v6-unified-classes
+          path: V6-unified-classes-ipad.png
+          if-no-files-found: error
+          retention-days: 7

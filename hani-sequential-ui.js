@@ -47,8 +47,8 @@ const accountability=r=>r?.accountability?.schema===1?r.accountability:null;
 let accountabilityStale=false;
 function renderAccountability(a,next,own,approved){
  accountabilityStale=false;
- const fmt=new Intl.DateTimeFormat('ar-SA',{timeZone:'Asia/Riyadh',calendar:'islamic-umalqura',year:'numeric',month:'2-digit',day:'2-digit',numberingSystem:'arab'});
- const labelDate=s=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(s||''))return 'غير متاح';const d=new Date(s+'T12:00:00Z');if(!Number.isFinite(+d))return 'غير متاح';const p=Object.fromEntries(fmt.formatToParts(d).map(x=>[x.type,x.value]));return '\u2066'+[p.year,p.month,p.day].join('-')+'\u2069 هـ · \u2066'+s+'\u2069 م'};
+ const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Riyadh',calendar:'islamic-umalqura',year:'numeric',month:'2-digit',day:'2-digit',numberingSystem:'latn'});
+ const labelDate=s=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(s||''))return 'غير متاح';const d=new Date(s+'T12:00:00Z');if(!Number.isFinite(+d))return 'غير متاح';const p=Object.fromEntries(fmt.formatToParts(d).map(x=>[x.type,x.value]));return '\u2066'+[p.year,p.month,p.day].join('/').replace(/\d/g,x=>'٠١٢٣٤٥٦٧٨٩'[x])+'\u2069 هـ · \u2066'+s.replace(/-/g,'/').replace(/\d/g,x=>'٠١٢٣٤٥٦٧٨٩'[x])+'\u2069 م'};
  $('#accountability-origin').hidden=!a;
  $('#accountability-origin-teacher').textContent=a?(a.teacherName||a.teacher):'';
  $('#accountability-origin-from').textContent=a?labelDate(a.from):'';
@@ -88,7 +88,7 @@ const paperToday=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh',yea
 const paperHijri=iso=>Object.fromEntries(paperHijriFormatter.formatToParts(new Date(iso+'T12:00:00Z')).filter(x=>['year','month','day'].includes(x.type)).map(x=>[x.type,Number(x.value)]));
 const paperArabic=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 let paperMonth=null;
-function paperDateLabels(){const value=$('#paper-date').value;if(!value)return;const p=paperHijri(value);$('#paper-hijri-date').textContent=paperArabic(p.year+'/'+String(p.month).padStart(2,'0')+'/'+String(p.day).padStart(2,'0'))+' هـ ▾';$('#paper-gregorian-date').textContent=value+' م'}
+function paperDateLabels(){const value=$('#paper-date').value;if(!value)return;const p=paperHijri(value);$('#paper-hijri-date').textContent='\u2066'+paperArabic(p.year+'/'+String(p.month).padStart(2,'0')+'/'+String(p.day).padStart(2,'0'))+'\u2069 هـ ▾';$('#paper-gregorian-date').textContent='\u2066'+paperArabic(value.replace(/-/g,'/'))+'\u2069 م'}
 function paperStep(){const selected=!!$('#paper-teacher').value,filled=!!$('#paper-date').value;$('#paper-step').textContent=!selected?'١. اختر المعلم':!filled?'٢. حدد التاريخ الهجري':'٢. تحقق من التاريخ الهجري (اليوم افتراضيًا)، ثم ٣. أرسل طلب التسجيل للمعلم';$('#paper-teacher-field').classList.toggle('paper-current',!selected);$('#paper-date-field').classList.toggle('paper-current',selected&&!filled);$('#paper-create').classList.toggle('paper-current',selected&&filled)}
 function paperShiftIso(iso,days){const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)}
 function renderPaperCalendar(){const first=paperShiftIso(paperMonth,1-paperHijri(paperMonth).day),p=paperHijri(first);$('#paper-calendar-title').textContent=paperArabic(p.month+' / '+p.year)+' هـ';const grid=$('#paper-calendar-days');grid.replaceChildren();for(const name of ['أحد','اثن','ثلا','أرب','خمي','جمع','سبت']){const el=document.createElement('small');el.textContent=name;grid.append(el)}for(let i=0;i<new Date(first+'T12:00:00Z').getUTCDay();i++)grid.append(document.createElement('span'));for(let d=0;d<30;d++){const iso=paperShiftIso(first,d),q=paperHijri(iso);if(q.month!==p.month||q.year!==p.year)break;const b=document.createElement('button');b.type='button';b.dataset.iso=iso;b.textContent=paperArabic(q.day);b.setAttribute('aria-selected',String($('#paper-date').value===iso));b.onclick=()=>{setPaperDate(iso);$('#paper-calendar-popup').close()};grid.append(b)}}

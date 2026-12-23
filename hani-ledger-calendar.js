@@ -4,12 +4,6 @@
  const fmt=new Intl.DateTimeFormat('en-GB-u-ca-islamic-umalqura-nu-latn',{
   timeZone:'Asia/Riyadh',day:'numeric',month:'numeric',year:'numeric'
  });
- const display=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{
-  timeZone:'Asia/Riyadh',month:'long',year:'numeric'
- });
- const spoken=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{
-  timeZone:'Asia/Riyadh',day:'numeric',month:'long',year:'numeric'
- });
  const num=new Intl.NumberFormat('ar-SA',{useGrouping:false});
  const oneDay=86400000, iso=ms=>new Date(ms).toISOString().slice(0,10);
  const parts=ms=>Object.fromEntries(fmt.formatToParts(ms).map(p=>[p.type,p.value]));
@@ -31,7 +25,7 @@
   return 30;
  };
  function render(){
-  heading.textContent=display.format(month);
+  heading.dir='ltr';heading.textContent=num.format(+parts(month).year)+'/'+num.format(+parts(month).month);
   grid.replaceChildren();
   for(let i=0;i<new Date(month).getUTCDay();i++){
    const spacer=document.createElement('span');spacer.setAttribute('aria-hidden','true');grid.append(spacer);
@@ -40,7 +34,7 @@
   for(let d=0;d<len;d++){
    const ms=month+d*oneDay,value=iso(ms);
    const b=document.createElement('button');b.type='button';b.textContent=num.format(d+1);
-   b.dataset.date=value;b.setAttribute('aria-label',spoken.format(ms));
+   b.dataset.date=value;b.setAttribute('aria-label',num.format(+parts(ms).year)+'/'+num.format(+parts(ms).month)+'/'+num.format(+parts(ms).day)+' هجري');
    b.setAttribute('aria-pressed',String(target?.value===value));
    b.disabled=!!((target?.min&&value<target.min)||(target?.max&&value>target.max));
    b.onclick=()=>{
@@ -66,7 +60,7 @@
   const input=document.getElementById(button.dataset.ledgerCalendar);if(!input||input.disabled)return;
   const date=Date.parse(input.value+'T12:00:00Z');
   month=first(Number.isFinite(date)&&input.value>='1900-02-01'&&input.value<='2099-12-31'?date:today());
-  trigger=button;target=input;label.textContent=button.textContent;render();dialog.showModal();
+  trigger=button;target=input;label.textContent='اختيار التاريخ الهجري';render();dialog.showModal();
   (grid.querySelector('[aria-pressed="true"]:not(:disabled)')||grid.querySelector('button:not(:disabled)')||back).focus();
  };
 })();

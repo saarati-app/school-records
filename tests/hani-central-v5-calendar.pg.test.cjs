@@ -47,7 +47,7 @@ test('central ledger uses V5 Hijri picker and shares its saved day across indepe
   await choose(tablet,true);await choose(tablet,false);
   for(const id of ['from','to']){
    assert.equal(await tablet.locator('#'+id).inputValue(),chosen);
-   assert.match(await tablet.locator('#'+id+'Hijri').innerText(),/٢٠٢٦-١٢-٢٠/);
+   assert.match(await tablet.locator('#'+id+'Hijri').innerText(),/٢٠٢٦\/١٢\/٢٠/);const primary=tablet.locator('[data-ledger-calendar="'+id+'"] bdi');assert.match(await primary.innerText(),/١٤٤٨\/٠٧\/١١/);assert.equal(await primary.getAttribute('dir'),'ltr');assert.equal(await tablet.locator('#'+id).evaluate(e=>getComputedStyle(e).opacity),'0');
   }
   assert.equal(posts,0,'calendar choice never writes');
   await tablet.getByLabel('الملاحظات').fill('واقعة اصطناعية لاختبار التقويم');
@@ -67,3 +67,5 @@ test('central ledger uses V5 Hijri picker and shares its saved day across indepe
   console.log('HANI_CENTRAL_V5_HIJRI_TWO_ROLE_POSTGRES_OK');
  }finally{if(browser)await browser.close();await app.close()}
 });
+
+test('shared date control uses numeric Hijri primary, read-only Gregorian reference and exact ISO on a dynamic field',async()=>{const browser=await webkit.launch();try{const page=await browser.newPage({...devices['iPhone 13']});await page.setContent('<html dir="rtl"><head></head><body><form><label>التاريخ<input type="date" name="date" value="2026-12-23" min="2026-12-22" max="2026-12-24"></label></form></body></html>');await page.addScriptTag({content:require('node:fs').readFileSync(require('node:path').join(__dirname,'../hani-hijri-date.js'),'utf8')});const trigger=page.locator('.hani-hijri-trigger');assert.equal(await trigger.locator('bdi').innerText(),'١٤٤٨/٠٧/١٤');assert.equal(await trigger.locator('bdi').getAttribute('dir'),'ltr');assert.match(await page.locator('.hani-hijri-field small').innerText(),/٢٠٢٦\/١٢\/٢٣/);await trigger.click();const dialog=page.locator('.hani-hijri-popup');assert.equal(await dialog.locator('[data-date="2026-12-21"]').isDisabled(),true);await dialog.locator('[data-date="2026-12-24"]').click();assert.equal(await page.locator('input').inputValue(),'2026-12-24');assert.equal(await page.locator('form').evaluate(f=>new FormData(f).get('date')),'2026-12-24');assert.equal(await trigger.locator('bdi').innerText(),'١٤٤٨/٠٧/١٥');await page.evaluate(()=>{const i=document.createElement('input');i.type='date';i.value='2026-12-23';document.body.append(i)});await page.locator('.hani-hijri-trigger').nth(1).waitFor();assert.equal(await page.locator('.hani-hijri-trigger').nth(1).locator('bdi').innerText(),'١٤٤٨/٠٧/١٤');}finally{await browser.close()}});

@@ -4770,10 +4770,10 @@
     "result": "Exact shared product base 502be3ad plus bounded archive, all 3 browser and native/owner PG jobs pass 51303707018; actual approved original source archived 2+ pages, SHA256 matches after cold reopen and no raw private public cache; owner-only /offline/archive denied other account/teacher, actual pointer via native home, archive PDF blob/download, close/revoke then native home. No deployment or production data touched."
   },
   "v5_ipad_physical_feedback_20261223": {
-    "status": "candidate_in_parallel_browser_ci_not_deployed",
+    "status": "shared_gates_running_not_live",
     "live_sha": "41459468d9203dee693231f0beaecc3ffd1eb7cc",
     "candidate_branch": "task/v5-ipad-feedback-20261223",
-    "candidate_sha": "c6935a8d9067b53bfd1e0c5fd384cf1b4018969f",
+    "candidate_sha": "5963cbd0f83fb4eef4046a8630d9c9471427cc16",
     "base": "49f78e37aa0571d88a749bde072167209a6a7514",
     "source_user_feedback": "2026-12-23 13:21–13:32 Asia/Riyadh",
     "requirements": [
@@ -4815,6 +4815,37 @@
       "Paper preview test timeout after refresh now waits enabled and captures any actual HTTP response; preview protected from background redraw"
     ],
     "current_release_not_deployed": true,
-    "exact_candidate_runs": "pending"
+    "exact_candidate_runs": "pending",
+    "shared_sha": "5963cbd0f83fb4eef4046a8630d9c9471427cc16",
+    "verified": {
+      "raw_exact_binding_picker": 51312419734,
+      "blank_and_filled_full_waiting_pdf": 51312342711,
+      "phone_alias_and_old_page_redirect": 51312342878,
+      "paper_sequential_signatures": 51313215239,
+      "guardian_preapproval_pdf": 51311353743,
+      "four_device_sync": 51313850330
+    },
+    "four_device": {
+      "test_sha": "352ccdb08e3afd25de0a4134692d9bea3c16d139",
+      "product_parent": "5963cbd0f83fb4eef4046a8630d9c9471427cc16",
+      "devices": [
+        "Chromium desktop",
+        "WebKit iPad Mini",
+        "WebKit iPhone 13",
+        "Chromium fourth"
+      ],
+      "elapsed_ms": 7186,
+      "central_revision": 4,
+      "marker": "HANI_FOUR_DEVICE_AUTO_SYNC_NEWEST_NAME_STALE_RECONNECT_PASS",
+      "no_manual_sync": true,
+      "stale_device_no_overwrite": true,
+      "physical_hardware": false
+    },
+    "required_gates": {
+      "full": 51313647379,
+      "rootless": 51313647262,
+      "paper": 51313647323,
+      "offline_affected_ancestor": 51313057095
+    }
   }
 }

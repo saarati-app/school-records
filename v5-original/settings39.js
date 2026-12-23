@@ -68,13 +68,13 @@ draw=function(){oldDraw();decorate();app.querySelectorAll("[data-bridge27=toggle
     if(found.length>1)throw Error('تعذر التحقق من معرف المعلم الفريد؛ راجع السجل.');
     if(binding){
      const account=(links.accountDetails||[]).find(x=>x.id===binding.target),valid=!!account&&links.staff.some(x=>x.id===source);
-     add(controls,'p','معرف سجل المعلم: '+source);
+     
      add(controls,'p','اسم المستخدم: '+(account?.login||binding.target));
      const link=add(controls,'p','رابط البوابة: '+location.origin+'/hani-portal.html');link.style.overflowWrap='anywhere';
      if(!valid){status('الحساب المرتبط: '+binding.target+' — تعذر التحقق من صحة الارتباط.');button('تحديث الحالة',()=>load());return}
      status((note?note+' — ':'')+'حالة حساب البوابة: '+(account.active?'نشط':'موقوف')+'؛ كلمة المرور الحالية لا تُعرض لحمايتها.');
      button('نسخ اسم المستخدم ورابط البوابة',()=>clipboard((account.login||binding.target)+'\n'+location.origin+'/hani-portal.html'));
-     const loginLabel=add(controls,'label','اسم المستخدم الجديد');const login=add(loginLabel,'input');login.type='text';login.value=account.login||binding.target;login.autocomplete='off';login.autocapitalize='none';login.spellcheck=false;login.maxLength=64;login.setAttribute('aria-label','اسم مستخدم المعلم الجديد');add(controls,'small','٣ إلى ٦٤ حرفًا إنجليزيًا أو رقمًا، ويمكن استخدام . _ -');
+     const loginLabel=add(controls,'label','اسم المستخدم الجديد');const login=add(loginLabel,'input');login.type='text';login.value=account.login||binding.target;login.autocomplete='off';login.autocapitalize='none';login.spellcheck=false;login.maxLength=64;login.setAttribute('aria-label','اسم مستخدم المعلم الجديد');add(controls,'small','اسم مختصر أو رقم جوال سعودي يبدأ بـ 05');
      const passLabel=add(controls,'label','كلمة المرور الجديدة (٨ أحرف أو أرقام فأكثر)');const pw=add(passLabel,'input');pw.type='password';pw.placeholder='كلمة مرور جديدة (لا نعرض السابقة)';pw.autocomplete='new-password';pw.minLength=8;pw.maxLength=128;pw.setAttribute('aria-label','كلمة مرور المعلم الجديدة');add(controls,'small','يمكن أن تكون أرقامًا فقط أو حروفًا فقط؛ لا يلزم مزج الرموز. اختر كلمة غير شائعة.');
      async function act(action){
       if(busy||!current())return;

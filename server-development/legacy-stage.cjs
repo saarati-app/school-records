@@ -123,7 +123,7 @@ function open(pool,{numbering=false}={}){
   const counts=new Map();for(const x of staff)counts.set(x.id,(counts.get(x.id)||0)+1);
   const accounts=(await c.query("SELECT id FROM hani_sign_accounts WHERE school=$1 AND active=true AND role='teacher' ORDER BY id",[w.school])).rows;
   const accountDetails=(await c.query("SELECT a.id,COALESCE(to_jsonb(a)->>'login_name',a.id) AS login,a.active FROM hani_sign_accounts a WHERE a.school=$1 AND a.role='teacher' ORDER BY a.id",[w.school])).rows;
-  return {revision:staged?.revision||0,staff:staff.filter(x=>x.id&&counts.get(x.id)===1),accounts,accountDetails,bindings:rows.map(x=>({...x,active:x.active&&counts.get(x.source)===1})),retired:archivedStaff(staged?.payload).map(x=>({id:x.id,account:x.account,name:x.profile?.name,at:x.at}))};
+  return {revision:staged?.revision||0,staff:staff.filter(x=>x.id&&counts.get(x.id)===1),accounts,accountDetails:accountDetails.map(x=>({...x,login:require('./generated-account.cjs').displayLoginName(x.login)})),bindings:rows.map(x=>({...x,active:x.active&&counts.get(x.source)===1})),retired:archivedStaff(staged?.payload).map(x=>({id:x.id,account:x.account,name:x.profile?.name,at:x.at}))};
  })},
  bindTeacher(a,b){return transaction(a,async(c,w)=>{
   if(!b||b.expectedAccount!==w.id||!Number.isSafeInteger(b.revision)||typeof b.source!=='string'||!b.source||b.source.length>128||(b.generate!==true&&(typeof b.target!=='string'||!b.target||b.target.length>128)))fail(400,'Invalid binding');

@@ -11,7 +11,7 @@ function open(pool){
  return async(actor,input)=>{
   if(!actor?.id||actor.id!==input?.expectedAccount)fail(403,'الحساب غير مخول');
   const name=typeof input.loginName==='string'?input.loginName.trim().toLowerCase():'';
-  if(!/^[a-z0-9][a-z0-9._-]{2,63}$/.test(name)||/^\d{10}$/.test(name))fail(400,'اختر اسمًا من ٣ إلى ٦٤ خانة بحروف إنجليزية أو أرقام أو . _ - ولا تستخدم رقم الهوية.');
+  if(!/^[a-z0-9][a-z0-9._-]{2,63}$/.test(name)||/^\d{10}$/.test(name)||name.startsWith('hani-mobile-'))fail(400,'اختر اسمًا من ٣ إلى ٦٤ خانة بحروف إنجليزية أو أرقام أو . _ - ولا تستخدم رقم الهوية.');
   const initial=(await credential(pool,actor.id)).rows[0];
   if(!initial?.active||!eligible.has(initial.role))fail(403,'الحساب غير مخول');
   const proof=await auth.login(actor.id,input.currentPassword);

@@ -4651,24 +4651,31 @@
       "stage": "HELD_FOR_COMBINED_DELIVERY"
     },
     "previews": {
-      "status": "FIRST_FIXTURE_FAILED_DIAGNOSING",
+      "status": "ISOLATED_PASS_INTEGRATION_RUNNING",
       "target": "visible same-page preview every record with actual approved/native source, no fabricated preview or accidental official issue",
       "branch": "dot-v5-universal-record-preview-20261223",
-      "sha": "a774aaccd315a00eacae7ce2241549152b85197f",
-      "run": 51276978948
+      "sha": "2b5459c6199ec4066943c48bb085a7b0892b5d17",
+      "run": 51279723383,
+      "combined_sha": "3c45564fe49250bbb05f7ec735b1a957455910c6",
+      "combined_meeting_run": 51279974853
     },
     "offline_followup": {
-      "status": "TEST_FIXTURE_DIAGNOSTIC_RUNNING",
+      "status": "TARGETED_10_BROWSER_1_PG_PASS_NATIVE_HOOK_PENDING",
       "scope": "encrypted read-only timetable actual snapshot authorized by exact identity, ownership stamp checked before raw read, v10 with v9/v8 fallback, preserves queues. Does not claim all native records.",
-      "sha": "4c4033f219ff931182bb79f6293cb6a143da4fc2",
+      "sha": "c31092e8e5bbd18e149eed348722cf54ec30219b",
       "branch": "dot-v5-offline-timetable-v10-20261223",
-      "run": 51277340948,
+      "run": 51279692002,
       "first_run": 51276410764
     },
-    "updated_at_utc": "2026-12-23T07:36:18.746Z",
+    "updated_at_utc": "2026-12-23T07:51:38.217Z",
     "native_offline": {
       "status": "ISOLATED_RESEARCH_IMPLEMENTATION",
       "scope": "actual native-like read-only records, explicit static-only manifest and owner gate, encrypted projection and authorized queue/drafts only; no arbitrary raw writes or protected HTML/API cache"
+    },
+    "latest_user_reconnect": {
+      "status": "IN_PROGRESS_ISOLATED",
+      "source": "actual Windows Edge 10:45 screenshot shows failed daily4992.js?v=5000 loading and false 'storage stopped' rescue screen after reconnect",
+      "scope": "bounded exact assets retry; distinguish true local data failure, keep automatic sync and concise accurate status, no deletion or forced merge"
     }
   }
 }

@@ -1,0 +1,68 @@
+name: Portable V5 pre-launch 01 source archive
+on:
+  push:
+    branches: [export/v5-pre-launch-01-20261223]
+permissions:
+  contents: read
+jobs:
+  snapshot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '39f269f720e7bb2d11a7a2cfb495f182a43db49b'
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify exact commit and create portable archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '39f269f720e7bb2d11a7a2cfb495f182a43db49b'
+          work="$RUNNER_TEMP/portable-v5"
+          mkdir -p "$work/src" "$work/out"
+          git archive --format=tar --prefix=school-records/ HEAD | tar -xf - -C "$work/src"
+          python3 - "$GITHUB_WORKSPACE" "$work/src" <<'PY'
+          import hashlib, pathlib, subprocess, sys
+          repo=pathlib.Path(sys.argv[1])
+          root=pathlib.Path(sys.argv[2])/"school-records"
+          rows=subprocess.check_output(["git","-C",str(repo),"ls-tree","-rz","HEAD"]).split(b"\x00")
+          checks=[]; count=0
+          for row in rows:
+              if not row: continue
+              meta, name=row.split(b"\t",1); mode, kind, expected=meta.split(b" ")
+              if kind != b"blob": raise RuntimeError("Tracked non-blob object requires explicit handling")
+              rel=name.decode("utf-8"); path=root/rel
+              if path.is_symlink(): data=str(path.readlink()).encode()
+              else: data=path.read_bytes()
+              actual=hashlib.sha1(b"blob "+str(len(data)).encode()+b"\x00"+data).hexdigest()
+              if actual != expected.decode(): raise RuntimeError("Archive blob does not match exact Git source")
+              if data.startswith(b"version https://git-lfs.github.com/spec/v1\n"):raise RuntimeError("Unmaterialized LFS pointer")
+              checks.append(hashlib.sha256(data).hexdigest()+"  school-records/"+rel)
+              count+=1
+          (root.parent/"SOURCE_SHA256SUMS.txt").write_text("\n".join(checks)+"\n",encoding="utf-8")
+          print("VERIFIED_TRACKED_BLOBS",count)
+          PY
+          cat > "$work/src/RESTORE_POINT_AR.md" <<'EOF'
+          # سجلاتي المدرسية — ما قبل الإطلاق النهائي 1
+          هذه نسخة برمجية قابلة للنقل من المشروع بتاريخ 23/12/2026، وليست ملف HTML منفردًا.
+          مرجع المصدر الثابت: 39f269f720e7bb2d11a7a2cfb495f182a43db49b
+          داخل school-records تجد كل ملفات Git المتعقبة لهذا الإصدار، بما فيها واجهة V5، محركات الخادم وقوالب PDF، قاعدة بيانات المشروع (مخططها وترحيلاتها البرمجية)، اختبارات ووثائق التشغيل. ملف SOURCE_SHA256SUMS.txt للتحقق من تطابق الملفات.
+          طريقة الاستعادة:
+          1. احفظ ZIP في مكانين مستقلين، وفك ضغط نسخة عند الحاجة. لا تعدّل الأرشيف الأصلي. افحص SHA-256 من ملف البصمة أو من رسالة التسليم.
+          2. إذا تعطل GitHub، يمكن إنشاء مستودع جديد من مجلد school-records أو تشغيل البناء من ملفات هذا المجلد دون الحاجة للمستودع الأصلي. لا تنقل مفاتيح أو ملفات .env حقيقية إلى أي مستودع.
+          3. على خادم جديد منفصل، راجع school-records/deploy/START-HERE-AR.md و school-records/deploy/PILOT-SYNTHETIC-AR.md و school-records/server-development/OPERATIONS-AR.md و RECOVERY-AR.md، وملفات Dockerfile و deploy/compose.yaml و deploy/mrfqy-staging-first.sh. تهيئة الخادم الجديد تعتمد على Linux/Docker أو Podman وPostgreSQL وHTTPS وإعدادات الموقع؛ استعمل بيئة اختبار أولًا. لا تشغّل أمر initialize أو تستعد النسخة فوق قاعدة بيانات فعلية. استعد بيانات المدرسة من نسخة احتياطية مشفرة مستقلة بعد التحقق، ثم اختبر الصلاحيات والمزامنة والتوقيعات وPDF قبل توجيه الرابط الحقيقي.
+          4. لعودة إصدار سابق مع بيانات أحدث، خذ نسخة مشفرة جديدة أولًا وتحقق من توافق قاعدة البيانات والترحيلات، ولا تستبدل قاعدة البيانات تلقائيًا أو تحذف السجلات الجديدة.
+          5. الأرشيف لا يتضمن قاعدة بيانات المدرسة الفعلية أو المرفقات الشخصية أو كلمات المرور أو مفاتيح التشفير أو أسرار الخادم. احتفظ بالبيانات الفعلية في نسخة مشفرة منفصلة خارج الخادم، ومفتاحها في مكان آمن منفصل. وجود هذا ZIP وحده يحفظ البرمجة والقوالب وليس البيانات التي تُسجّل بعد ذلك.
+          6. الحزم العامة المطلوبة للبناء (Node، PostgreSQL، حزم النظام) تُثبّت حسب Dockerfile ومواصفات المشروع. لا يعتمد استرجاع المصدر على اشتراك مرفقي أو مستودع GitHub الأصل بعد تنزيل الأرشيف، لكن يحتاج بيئة تشغيل مناسبة.
+          EOF
+          (cd "$work/src"; zip -q -r -X "$work/out/School-Records-V5-Pre-Launch-01.zip" school-records SOURCE_SHA256SUMS.txt RESTORE_POINT_AR.md)
+          unzip -tq "$work/out/School-Records-V5-Pre-Launch-01.zip"
+          (cd "$work/out"; sha256sum School-Records-V5-Pre-Launch-01.zip > School-Records-V5-Pre-Launch-01.zip.sha256; cat School-Records-V5-Pre-Launch-01.zip.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: school-records-v5-pre-launch-01-portable
+          path: ${{ runner.temp }}/portable-v5/out/*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30

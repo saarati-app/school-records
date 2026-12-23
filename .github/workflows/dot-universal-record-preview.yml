@@ -1,7 +1,7 @@
 name: Dot V5 universal record preview
 on:
   push:
-    branches: [dot-v5-universal-record-preview-20261223, task/v5-combined-feedback-20261223, task/v5-universal-app-preview-20261223]
+    branches: [dot-v5-universal-record-preview-20261223, task/v5-combined-feedback-20261223, task/v5-universal-app-preview-20261223, task/v5-folder-picker-cards-20261223]
 permissions:
   contents: read
 jobs:

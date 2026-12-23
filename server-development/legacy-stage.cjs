@@ -2,6 +2,7 @@
 // Explicit development-only staging area. Never imports or overwrites V6 records.
 const {inventory}=require('./legacy-inventory.cjs');
 const {plan}=require('./legacy-mapping.cjs'),{provision}=require('./generated-account.cjs');
+const retirement=require('../v5-original/raw-central-sync-model.js');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 // Staff identity removals must never orphan an existing central binding or a
 // reference in either the accepted revision or the incoming replacement.
@@ -30,40 +31,26 @@ function hasCredentialField(node){
 
 function preserveRetired(previous,next){
  const archived=archivedStaff(previous);
- if(archived.some(x=>(next.staff||[]).some(row=>String(row.id)===x.id)||staffReference(next,x.id)))fail(409,'Retired staff cannot be reassigned or restored by an old snapshot');
+ for(const x of archived){
+  if((next.staff||[]).some(row=>String(row.id)===x.id))fail(409,'Retired staff cannot be restored by an old snapshot');
+  if(retirement.retireProjection(next,x.id,x.account).formerAssignments.length)fail(409,'Retired staff cannot be reassigned by an old snapshot');
+  const old=retirement.retiredRecordRefs(previous,x.id,x.account),incoming=retirement.retiredRecordRefs(next,x.id,x.account);
+  if([...incoming].some(ref=>!old.has(ref)))fail(409,'Retired staff cannot receive new records; review stale device changes');
+ }
  if(archived.length)next.rawRetiredStaff2026=archived;
  else delete next.rawRetiredStaff2026;
 }
-// Account and immutable binding remain in place. Refuse even roster retirement
-// when the account has any central educational, signature or timetable history.
-async function centralStaffReferences(c,school,account){
- const checks=[
- ['hani_sign_records',"school=$1 AND position(to_jsonb($2::text)::text in state::text)>0"],
- ['hani_sign_audit',"school=$1 AND actor=$2"],
- ['hani_sign_receipts',"actor=$2 AND $1::text IS NOT NULL"],
- ['hani_staff_ledger',"school=$1 AND (teacher=$2 OR created_by=$2)"],
- ['hani_class_timetable',"school=$1 AND (approved_by=$2 OR position(to_jsonb($2::text)::text in periods::text)>0)"],
- ['hani_student_days',"school=$1 AND position(to_jsonb($2::text)::text in state::text)>0"],
- ['hani_student_events',"school=$1 AND position(to_jsonb($2::text)::text in payload::text)>0"],
- ['hani_student_audit',"school=$1 AND actor=$2"],
- ['hani_student_messages',"school=$1 AND (sender=$2 OR recipient=$2 OR decided_by=$2)"],
- ['hani_student_period_work',"school=$1 AND teacher=$2"],
- ['hani_student_period_alerts',"school=$1 AND teacher=$2"],
- ['hani_student_period_replay',"school=$1 AND actor=$2"],
- ['hani_teacher_portfolio_evidence',"school=$1 AND teacher=$2"],
- ['hani_document_numbers',"school=$1 AND creator=$2"],
- ['hani_sign_supervisor_reviews',"school=$1 AND actor=$2"],
- ['hani_staff_evidence',"school=$1 AND (teacher=$2 OR created_by=$2 OR reviewed_by=$2)"],
- ['hani_staff_evidence_audit',"school=$1 AND actor=$2"],
- ['hani_hodoor_observations',"school=$1 AND (teacher=$2 OR imported_by=$2)"],
- ['hani_hodoor_provenance',"school=$1 AND imported_by=$2"],
- ['hani_hodoor_import_audit',"school=$1 AND actor=$2"]
- ];
- for(const [table,where] of checks){
-  if(!(await c.query("SELECT to_regclass('public.'||$1) IS NOT NULL AS present",[table])).rows[0].present)continue;
-  if((await c.query('SELECT 1 FROM public.'+table+' WHERE '+where+' LIMIT 1',[school,account])).rowCount)return true;
- }
- return false;
+// Read current and future approved timetable editions without modifying them.
+// A retirement never deletes historical attendance, signed PDFs, old versions,
+// or their immutable account links. Vacancies require a fresh manager assignment.
+async function canonicalVacancies(c,school,account,day){
+ if(account==null||!(await c.query("SELECT to_regclass('public.hani_class_timetable') IS NOT NULL AS present")).rows[0].present)return [];
+ const q=await c.query(`WITH versions AS (SELECT grade,section,weekday,effective,periods,lead(effective) OVER(PARTITION BY grade,section,weekday ORDER BY effective) AS ends FROM hani_class_timetable WHERE school=$1)
+ SELECT grade,section,weekday,effective::text,periods FROM versions WHERE (ends IS NULL OR ends>$2::date) AND EXISTS(SELECT 1 FROM jsonb_array_elements(periods) p WHERE p->>'teacher'=$3) ORDER BY grade,section,weekday,effective LIMIT 1001`,[school,day,account]);
+ if(q.rowCount>1000)fail(409,'عدد نسخ الجدول كبير جدًا؛ تعذر التأكد من جميع الشواغر.');
+ const days=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس'],out=[];
+ for(const row of q.rows)for(const lesson of row.periods||[])if(lesson.teacher===account)out.push({kind:'lesson',scope:'approved-timetable',grade:row.grade,section:row.section,weekday:row.weekday,day:days[row.weekday],period:lesson.period,subject:lesson.subject,effective:row.effective});
+ return out;
 }
 function open(pool,{numbering=false}={}){
  async function actor(c,a){const q=await c.query("SELECT id,school FROM hani_sign_accounts WHERE id=$1 AND active=true AND role='manager' FOR SHARE",[a.id]);if(q.rowCount!==1)fail(403,'Manager only');return q.rows[0]}
@@ -126,24 +113,28 @@ function open(pool,{numbering=false}={}){
   return {revision:staged?.revision||0,staff:staff.filter(x=>x.id&&counts.get(x.id)===1),accounts,accountDetails:accountDetails.map(x=>({...x,login:require('./generated-account.cjs').displayLoginName(x.login)})),bindings:rows.map(x=>({...x,active:x.active&&counts.get(x.source)===1})),retired:archivedStaff(staged?.payload).map(x=>({id:x.id,account:x.account,name:x.profile?.name,at:x.at}))};
  })},
  bindTeacher(a,b){return transaction(a,async(c,w)=>{
-  if(!b||b.expectedAccount!==w.id||!Number.isSafeInteger(b.revision)||typeof b.source!=='string'||!b.source||b.source.length>128||(b.generate!==true&&(typeof b.target!=='string'||!b.target||b.target.length>128)))fail(400,'Invalid binding');
+  if(!b||b.expectedAccount!==w.id||!Number.isSafeInteger(b.revision)||typeof b.source!=='string'||!b.source||b.source.length>128||(b.generate!==true&&!(b.action==='retire'&&b.target===null)&&(typeof b.target!=='string'||!b.target||b.target.length>128)))fail(400,'Invalid binding');
   const stage=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[w.school])).rows[0];
   if((stage?.revision||0)!==b.revision)fail(409,'Snapshot or staff identity changed');
   const matches=(stage?.payload?.staff||[]).filter(x=>String(x.id??'')===b.source);
   if(b.action==='retire'){
    if(matches.length!==1||!stage||b.generate===true)fail(409,'تعذر تحديد سجل المعلم المركزي بدقة؛ حدّث البيانات.');
    const binding=(await c.query('SELECT account FROM hani_staff_account_bindings WHERE school=$1 AND source_staff_id=$2 FOR UPDATE',[w.school,b.source])).rows[0];
-   if(!binding||binding.account!==b.target)fail(409,'تغير ارتباط حساب المعلم؛ راجع الصفحة.');
-   const target=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role='teacher' FOR UPDATE",[b.target,w.school]);if(target.rowCount!==1)fail(409,'تعذر التأكد من حساب المعلم.');
-   if(staffReference(stage.payload,b.source)||staffReference(stage.payload,b.target)||await centralStaffReferences(c,w.school,b.target))fail(409,'المعلم مرتبط بسجلات أو جدول أو معاملات مركزية. يمكن إيقاف حسابه مع إبقاء هويته محفوظة، ولا يمكن حذفه من القائمة.');
+   if((binding?.account??null)!==b.target)fail(409,'تغير ارتباط حساب المعلم؛ راجع الصفحة.');
+   if(b.target!==null){const target=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role='teacher' FOR UPDATE",[b.target,w.school]);if(target.rowCount!==1)fail(409,'تعذر التأكد من حساب المعلم.');}
    const profile=matches[0],deviceProfile=b.deviceProfile;
    if(!deviceProfile||typeof deviceProfile!=='object'||Array.isArray(deviceProfile)||String(deviceProfile.id)!==b.source||typeof deviceProfile.name!=='string'||typeof b.profileName!=='string'||b.profileName!==deviceProfile.name||deviceProfile.name.length>150||Buffer.byteLength(JSON.stringify(deviceProfile))>128000)fail(400,'احفظ بيانات المعلم أولاً.');
-   if(hasCredentialField(profile)||hasCredentialField(deviceProfile))fail(409,'يحتوي سجل المعلم على حقول دخول قديمة؛ أوقف الحساب أولاً وراجع البيانات قبل الأرشفة.');
-   const archive={id:b.source,account:b.target,profile,deviceProfile,actor:w.id,at:new Date().toISOString()};
-   const payload={...stage.payload,staff:stage.payload.staff.filter(x=>String(x.id)!==b.source),rawRetiredStaff2026:[...archivedStaff(stage.payload),archive]},manifest=inventory(payload),json=JSON.stringify(payload);
+   if(hasCredentialField(profile)||hasCredentialField(deviceProfile))fail(409,'يحتوي سجل المعلم على حقول دخول قديمة؛ راجع بيانات الدخول قبل الأرشفة.');
+   const at=new Date().toISOString(),day=require('./document-numbers.cjs').riyadhDay();
+   const projection=retirement.retireProjection(stage.payload,b.source,b.target);
+   const canonical=await canonicalVacancies(c,w.school,b.target,day);
+   const deviceRoles=(Array.isArray(deviceProfile.roles)?deviceProfile.roles:[]).filter(x=>typeof x==='string'&&x.trim()&&x.trim()!=='معلم').map(role=>({kind:'duty',role}));
+   const vacancies=[...new Map([...projection.vacancies,...deviceRoles,...canonical].map(x=>[retirement.canonical(x),x])).values()];
+   const archive={id:b.source,account:b.target,profile,deviceProfile,actor:w.id,at,day,vacancies,formerAssignments:projection.formerAssignments};
+   if(hasCredentialField(archive.formerAssignments))fail(409,'تعذر أرشفة بيانات تكليفات تتضمن حقول دخول.');
+   const payload={...projection.payload,rawRetiredStaff2026:[...archivedStaff(stage.payload),archive]},manifest=inventory(payload),json=JSON.stringify(payload);
    if(Buffer.byteLength(json)>2000000)fail(413,'Snapshot too large');
-   await c.query('UPDATE hani_sign_accounts SET active=false WHERE id=$1',[b.target]);
-   await c.query('DELETE FROM hani_sign_sessions WHERE account=$1',[b.target]);
+   if(b.target!==null){await c.query('UPDATE hani_sign_accounts SET active=false WHERE id=$1',[b.target]);await c.query('DELETE FROM hani_sign_sessions WHERE account=$1',[b.target]);}
    const saved=await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,b.revision]);
    if(saved.rowCount!==1)fail(409,'تغيرت النسخة المركزية؛ حدّث الصفحة.');
    await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,saved.rows[0].revision,json,manifest.sha256,w.id]);

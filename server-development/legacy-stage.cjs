@@ -281,14 +281,14 @@ function open(pool,{numbering=false}={}){
   if(!row||row.revision!==b.revision)fail(409,'Snapshot revision conflict');
   const saved=Array.isArray(row.payload.rawSyncRecovery2026)?row.payload.rawSyncRecovery2026:[];
   if(saved.some(x=>x.id===b.id))fail(409,'Duplicate conflict decision');
-  if(saved.length>=500)fail(409,'Recovery history full; export recovery before further changes');
+  if(saved.length>=500)fail(413,'Recovery history full; export recovery before further changes');
   const items=b.items.map(x=>({tokens:x.tokens,local:x.local,remote:x.remote}));
   for(const x of items){if(!retirement.allowedChoice(x.tokens)||x.tokens.length===1&&b.choice!=='remote'||!retirement.choiceValue(x.tokens,x.local)||!retirement.choiceValue(x.tokens,x.remote)||hasCredentialField(x.local.value)||hasCredentialField(x.remote.value)||retirement.canonical(retirement.pathValue(row.payload,x.tokens))!==retirement.canonical(x.remote))fail(409,'Conflict field changed or unsupported');}
   let next;try{next=retirement.applyChoice(row.payload,items,b.choice)}catch{fail(409,'Conflict fields changed');}
   if(retirement.identityIssues(next,next).length>retirement.identityIssues(row.payload,row.payload).length)fail(409,'Staff identity conflict');
   const entry={id:b.id,actor:w.id,school:w.school,revision:row.revision,choice:b.choice,at:new Date().toISOString(),fields:items.map(x=>({tokens:x.tokens,losing:x[b.choice==='local'?'remote':'local'],selected:x[b.choice]}))};
   next.rawSyncRecovery2026=[...saved,entry];preserveRetired(row.payload,next);await guardStaffRemovals(c,w.school,row.payload,next);
-  const manifest=inventory(next),json=JSON.stringify(next);
+  const json=JSON.stringify(next);if(Buffer.byteLength(json)>2000000)fail(413,'Recovery would exceed staged snapshot size; no conflict decision applied');const manifest=inventory(next);
   const updated=await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,row.revision]);if(updated.rowCount!==1)fail(409,'Snapshot revision conflict');
   await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,updated.rows[0].revision,json,manifest.sha256,w.id]);
   return {revision:updated.rows[0].revision,recoveryId:b.id};

@@ -54,7 +54,7 @@
    const patched=model.applyChoice(before.payload,items,choice);patched.rawSyncRecovery2026=confirmed.payload.rawSyncRecovery2026;
    if(!await storage.centralSyncApply(patched,before.revision,{owner:a,revision:confirmed.revision,base:meta?.base??null,rosterBase:meta?.rosterBase??null}))throw Error('حُفظت النسخة البديلة في مرفقي؛ راجع النسخة المحلية مجدداً.');
    repaintConfirmed();showRecovery(confirmed.payload);report('تم اعتماد الاختيار وحفظ النسخة الأخرى في مرفقي؛ جارٍ تأكيد التزامن.');
-  }catch(e){report(e.status===409?'تغيرت النسخة على جهاز آخر أو لم يعد الحقل متاحاً. أعد الاختيار بعد المزامنة.':(e.message||'تعذر تسوية الاختلافات. بقيت النسخ محفوظة.'));}
+  }catch(e){report(e.status===413?'بلغت النسخة المركزية حد الحفظ الآمن. لم يتغير أي سجل؛ نزّل النسخ المحفوظة وراجع مساحة الحفظ قبل إعادة الاختيار.':e.status===409?'تغيرت النسخة على جهاز آخر أو لم يعد الحقل متاحاً. أعد الاختيار بعد المزامنة.':(e.message||'تعذر تسوية الاختلافات. بقيت النسخ محفوظة.'));}
   finally{running=false;resolving=false;for(const b of box.querySelectorAll('button'))b.disabled=false;pending=false;queue()}
  }
  const offlineStatus=()=>status('غير متصل بالخادم — '+localHint(),false,'offline');

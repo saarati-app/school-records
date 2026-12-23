@@ -4741,7 +4741,7 @@
     "limits": "Native cold visible saved read-only records and prepared permitted actions, not every native edit/official issuance or full archive; source Word native previews not fake PDF, paper attendance preview form until real authoritative data/signatures. Physical acceptance pending. User informed."
   },
   "v5_offline_exact_full_document_review_20261223": {
-    "status": "ISOLATED_FINAL_ERROR_HANDLER_TEST_RUNNING_NOT_DEPLOYED",
+    "status": "ISOLATED_ACTUAL_BROWSER_AND_BACKEND_PASS_HELD_FOR_COHESIVE_RELEASE",
     "base": "c16bd1ed3deba451a64481eead007ed3ab74d278",
     "live": "41459468d9203dee693231f0beaecc3ffd1eb7cc",
     "branch": "task/v5-offline-full-document-review-20261223",
@@ -4752,10 +4752,11 @@
     ],
     "scope": "Found offline non-accountability signature allowed text-only despite user's requirement full PDF. Require exact versioned PDF for every queued signature, including full source and previous valid ink, real plain offline manager request content rendered without claiming official template. Unsupported remain visible/no signing until connected; no new tab, encrypted bounded vault, current v11 code-only assets with v10/v9/v8 fallback; no archive or signature auto-issue.",
     "user_feedback": "No newer user feedback since 12:07 combined verified release; continue isolated only. No premature deploy.",
-    "updated_at_utc": "2026-12-23T09:51:08.711Z",
+    "updated_at_utc": "2026-12-23T09:53:11.831Z",
     "backend_pass": 51299834285,
     "actual_browser_prior": 51301765044,
     "latest_run": 51302314583,
-    "findings": "Source-backed exact version and full plain-request Arabic PDF actual HTTP+PG tests passed (role denial, version conflict, source pages, nonmutation). Native and owner PG and all Chromium/WebKit actual browser flows pass after versioned worker cache recovery; one test on failed public prepare exposed caught-error variable shadowing message event, corrected in final. Public repair may recreate only exact current public code cache; no touching encrypted private vault or prior caches. No signature without exact PDF prepared. User no new feedback."
+    "findings": "Source-backed exact version and full plain-request Arabic PDF actual HTTP+PG tests passed (role denial, version conflict, source pages, nonmutation). Native and owner PG and all Chromium/WebKit actual browser flows pass after versioned worker cache recovery; one test on failed public prepare exposed caught-error variable shadowing message event, corrected in final. Public repair may recreate only exact current public code cache; no touching encrypted private vault or prior caches. No signature without exact PDF prepared. User no new feedback.",
+    "result": "All 3 actual browser/native/owner PG jobs GREEN; earlier backend HTTP/PG actual PDF source/plain render 51299834285 PASS unchanged. Runtime protected cache recovery and exact full PDF before every teacher signature, unavailable forms view-only online requirement. Live 4145946 untouched."
   }
 }

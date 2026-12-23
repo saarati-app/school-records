@@ -33,42 +33,97 @@ draw=function(){oldDraw();decorate();app.querySelectorAll("[data-bridge27=toggle
 (()=>{'use strict';
  if(!location.pathname.startsWith('/api/signing/v5-original/')&&!location.pathname.startsWith('/api/signing/v5/'))return;
  const app=document.getElementById('app');
- const request=async(path,body)=>{const r=await fetch('/api/signing/'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin',cache:'no-store'});const v=await r.json();if(!r.ok)throw Error(v.error||'تعذر الوصول إلى الخادم');return v};
+ const request=async(path,body)=>{const r=await fetch('/api/signing/'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin',cache:'no-store',redirect:'error'});const v=await r.json();if(!r.ok)throw Error(v.error||'تعذر الوصول إلى الخادم');return v};
+ const add=(parent,tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;parent.append(n);return n};
+ const sameActor=(a,b)=>a?.role==='manager'&&b?.role==='manager'&&a.id===b.id&&a.school===b.school;
+ const empty=v=>v==null||v===''||typeof v==='object'&&Object.values(v).every(empty);
+ const refs=(node,id,root=true)=>{if(node===null||typeof node!=='object')return ['string','number'].includes(typeof node)&&String(node)===id;if(Array.isArray(node))return node.some(v=>refs(v,id,false));return Object.entries(node).some(([k,v])=>!(root&&['staff','rawRemovalAudit2026','rawRetiredStaff2026','lastSync','lastAttempt'].includes(k))&&((k===id&&!empty(v))||refs(v,id,false)));};
  function panel(){
+  if(route==='staff'){
+   if(app.querySelector('#retiredStaff2026'))return;
+   const list=Array.isArray(db.rawRetiredStaff2026)?db.rawRetiredStaff2026:[];
+   if(list.length){const details=add(app,'details');details.id='retiredStaff2026';details.className='panel';add(details,'summary','المعلمون المؤرشفون ('+list.length+')');add(details,'p','للتوثيق فقط. الحسابات مرتبطة بالهوية الأصلية وموقوفة، والسجلات السابقة محفوظة.');for(const item of list)add(details,'p',(item.profile?.name||item.id)+' — حساب موقوف: '+item.account+' — '+item.id);}
+   return;
+  }
   if(route!=='staffForm'||!draft?.id)return;
   const profile=db.staff.find(t=>String(t.id)===String(draft.id));
   if(!profile||!profile.name||app.querySelector('#centralTeacherSchedule'))return;
-  // The old local table does not reflect centrally imported subject schedules.
   for(const h of app.querySelectorAll('section h3'))if(['جدول المعلم','حساب منصة المعلم'].includes(h.textContent.trim()))h.closest('section')?.remove();
   const source=String(profile.id),section=document.createElement('section'),h=document.createElement('h3'),info=document.createElement('p'),controls=document.createElement('div');
-  section.id='centralTeacherSchedule';section.className='panel';h.textContent='جدول المعلم وتكليفاته المركزية';info.setAttribute('role','status');section.append(h,info,controls);app.append(section);
+  section.id='centralTeacherSchedule';section.className='panel';h.textContent='حساب بوابة المعلم وتكليفاته';info.setAttribute('role','status');section.append(h,info,controls);
+  const editor=app.querySelector('#editor');if(editor)editor.before(section);else app.prepend(section);
   let busy=false;
   const current=()=>section.isConnected&&route==='staffForm'&&String(draft?.id)===source;
   const status=t=>{if(current())info.textContent=t};
-  const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='primary';b.textContent=label;b.style.margin='5px';b.onclick=fn;controls.append(b);return b};
+  const button=(label,fn)=>{const b=add(controls,'button',label);b.type='button';b.className='primary';b.style.margin='5px';b.onclick=fn;return b};
   const open=()=>{if(current())(window.HaniViewGuard?.navigate||location.assign.bind(location))('/hani-v5-timetable.html?sourceStaff='+encodeURIComponent(source));};
-  async function load(){
+  const disable=value=>{for(const x of controls.querySelectorAll('button,input,select'))x.disabled=value};
+  async function clipboard(text){try{await navigator.clipboard.writeText(text);status('تم النسخ.')}catch{status('تعذر النسخ التلقائي؛ يمكنك نسخ المعلومات الظاهرة يدوياً.');}}
+  async function load(note=''){
    if(busy||!current())return;status('جارٍ التحقق من الحساب المرتبط…');controls.replaceChildren();
    try{
-    const [me,links]=await Promise.all([request('me'),request('legacy-stage/bindings')]);
-    if(!current())return;if(me.role!=='manager')throw Error('يتطلب الربط حساب المدير');
-    const binding=links.bindings.find(x=>x.source===source);
-    if(binding?.active){status('الحساب مرتبط مركزيًا. اختر المواد والصفوف من الجدول المدرسي المعتمد.');button('تعديل المواد والصفوف وجدول هذا المعلم',open);return;}
-    if(binding){status('الحساب المرتبط غير نشط أو معرف الملف غير فريد. عالجه في إدارة الحسابات قبل الجدول.');return;}
+    const [me,links]=await Promise.all([request('me'),request('legacy-stage/bindings')]);const verify=await request('me');
+    if(!current())return;if(!sameActor(me,verify))throw Error('يتطلب الربط جلسة المدير الحالية');
+    const found=links.bindings.filter(x=>x.source===source),binding=found.length===1?found[0]:null;
+    if(found.length>1)throw Error('تعذر التحقق من معرف المعلم الفريد؛ راجع السجل.');
+    if(binding){
+     const account=(links.accountDetails||[]).find(x=>x.id===binding.target),valid=!!account&&links.staff.some(x=>x.id===source);
+     add(controls,'p','معرف سجل المعلم: '+source);
+     add(controls,'p','اسم المستخدم: '+(account?.login||binding.target));
+     const link=add(controls,'p','رابط البوابة: '+location.origin+'/hani-portal.html');link.style.overflowWrap='anywhere';
+     if(!valid){status('الحساب المرتبط: '+binding.target+' — تعذر التحقق من صحة الارتباط.');button('تحديث الحالة',()=>load());return}
+     status((note?note+' — ':'')+'حالة حساب البوابة: '+(account.active?'نشط':'موقوف')+'؛ كلمة المرور الحالية لا تُعرض لحمايتها.');
+     button('نسخ اسم المستخدم ورابط البوابة',()=>clipboard((account.login||binding.target)+'\n'+location.origin+'/hani-portal.html'));
+     const pw=add(controls,'input');pw.type='password';pw.placeholder='كلمة مرور جديدة (لا نعرض السابقة)';pw.autocomplete='new-password';pw.setAttribute('aria-label','كلمة مرور المعلم الجديدة');
+     async function act(action){
+      if(busy||!current())return;
+      if(action==='disable'&&!confirm('إيقاف حساب المعلم «'+profile.name+'» ('+(account.login||binding.target)+') وإلغاء جلساته؟ تبقى سجلاته السابقة محفوظة.'))return;
+      if(action==='enable'&&!confirm('إعادة تفعيل حساب المعلم المحدد فقط؟'))return;
+      const password=pw.value;pw.value='';if(action==='password'&&!password){status('أدخل كلمة مرور جديدة صالحة أولاً.');return}
+      if(action==='password'&&!confirm('تغيير كلمة مرور هذا الحساب وإلغاء جلساته الحالية؟'))return;
+      busy=true;disable(true);
+      try{
+       if(!sameActor(me,await request('me'))||!current())throw Error('تغير الحساب؛ أعد فتح سجل المعلم.');
+       await request('account-admin',{action,id:binding.target,role:'teacher',expectedSource:source,expectedManager:me.id,...(action==='password'?{password}:{})});
+       if(!sameActor(me,await request('me')))throw Error('تغيرت الجلسة؛ تحقق من حالة الحساب لاحقاً.');
+       busy=false;await load(action==='password'?'تم تعيين كلمة المرور الجديدة وإلغاء الجلسات':action==='disable'?'تم إيقاف الحساب وإلغاء الجلسات':'تم تفعيل الحساب');
+      }catch(e){status(e.message)}finally{busy=false;if(current())disable(false)}
+     }
+     button('تعيين كلمة مرور جديدة',()=>act('password'));
+     button(account.active?'إيقاف حساب البوابة':'إعادة تفعيل حساب البوابة',()=>act(account.active?'disable':'enable'));
+     if(account.active)button('تعديل المواد والصفوف وجدول هذا المعلم',open);
+     const retire=button('حذف المعلم الزائد من القائمة وأرشفة حسابه',async()=>{
+      if(busy||!current())return;
+      if(refs(db,source)||refs(db,binding.target)){status('المعلم مرتبط بسجلات أو جدول على الجهاز؛ يمكنك إيقاف الحساب فقط مع الاحتفاظ بهويته.');return}
+      if(!confirm('إزالة سجل «'+profile.name+'» (المعرف '+source+'، الحساب '+(account.login||binding.target)+') من قائمة المعلمين النشطين؟ سيُوقف الحساب ويُحفظ سجل هويته. لن يُمس أي معلم آخر.'))return;
+      busy=true;disable(true);
+      try{
+       if(!sameActor(me,await request('me'))||!current()||db.staff.find(x=>String(x.id)===source)!==profile||refs(db,source)||refs(db,binding.target))throw Error('تغير السجل؛ راجع الصفحة قبل الحذف.');
+       const v=await request('legacy-stage/bindings',{action:'retire',expectedAccount:me.id,revision:links.revision,source,target:binding.target,profileName:String(profile.name),deviceProfile:profile});
+       if(!v.retired||v.source!==source||v.target!==binding.target||!v.archive)throw Error('تعذر تأكيد الأرشفة؛ حدّث بياناتك.');
+       if(!sameActor(me,await request('me'))||!current()||db.staff.find(x=>String(x.id)===source)!==profile||refs(db,source)||refs(db,binding.target))throw Error('تمت الأرشفة على الخادم؛ بقيت التعديلات المحلية محفوظة للمراجعة والمزامنة.');
+       const before=db.staff,oldArchive=db.rawRetiredStaff2026;db.staff=before.filter(x=>String(x.id)!==source);db.rawRetiredStaff2026=[...(oldArchive||[]).filter(x=>x.id!==source),v.archive];
+       if(!await save()){db.staff=before;if(oldArchive===undefined)delete db.rawRetiredStaff2026;else db.rawRetiredStaff2026=oldArchive;throw Error('تمت الأرشفة مركزياً؛ تعذر تحديث الجهاز؛ أعد فتح السجل دون مسح البيانات.');}
+       draft=null;renderedDraft=null;route='staff';draw();toast('تم إيقاف المعلم الزائد وأرشفة هويته دون حذف السجلات');
+      }catch(e){status(e.message)}finally{busy=false;if(current())disable(false)}
+     });retire.className='danger';
+     button('تحديث الحالة',()=>load());
+     return;
+    }
     status('لم يُربط هذا المعلم بحساب مركزي بعد. اربطه صراحة أو أنشئ حسابًا مركزيًا جديدًا.');
     const reserved=new Set(links.bindings.map(x=>x.target)),available=links.accounts.filter(x=>!reserved.has(x.id));let select;
     async function bind(generate){
-     if(busy||!current())return;const target=select?.value;if(!generate&&!target)return;busy=true;for(const b of controls.querySelectorAll('button'))b.disabled=true;
+     if(busy||!current())return;const target=select?.value;if(!generate&&!target)return;busy=true;disable(true);
      try{
+      if(!sameActor(me,await request('me'))||!current())throw Error('تغير الحساب');
       const payload={expectedAccount:me.id,revision:links.revision,source,...(generate?{generate:true}:{target}),...(!links.staff.some(x=>x.id===source)?{profileName:String(profile.name)}:{})};
       const v=await request('legacy-stage/bindings',payload);
-      if(!current())return;controls.replaceChildren();status('تم الربط الدائم لهذا الملف. افتح جدول المعلم للتكليفات.');
-      if(v.generated){const details=document.createElement('p');details.textContent='معرف الدخول: '+v.target+' — كلمة المرور المؤقتة: '+v.password;controls.append(details);button('نسخ بيانات الحساب',async()=>{try{await navigator.clipboard.writeText('سجلاتي — '+profile.name+'\n'+v.target+'\n'+v.password+'\n'+location.origin+'/hani-portal.html');status('تم النسخ.')}catch{status('انسخ البيانات الظاهرة يدوياً.')}});}
-      button('تعديل المواد والصفوف وجدول هذا المعلم',open);
-     }catch(e){status(e.message);button('تحديث حالة الربط',()=>load());}
-     finally{busy=false;if(current())for(const b of controls.querySelectorAll('button'))b.disabled=false;}
+      if(!current()||!sameActor(me,await request('me')))return;controls.replaceChildren();status('تم الربط الدائم لهذا الملف.');
+      if(v.generated){const details=add(controls,'p','معرف الدخول: '+v.target+' — كلمة المرور المؤقتة: '+v.password);button('نسخ بيانات الحساب',()=>clipboard('سجلاتي — '+profile.name+'\n'+v.target+'\n'+v.password+'\n'+location.origin+'/hani-portal.html'));button('إخفاء كلمة المرور وتحديث الحالة',()=>{details.textContent='';load()});}
+      button('تعديل المواد والصفوف وجدول هذا المعلم',open);button('عرض إجراءات الحساب',()=>load());
+     }catch(e){status(e.message);button('تحديث حالة الربط',()=>load());}finally{busy=false;if(current())disable(false)}
     }
-    if(available.length){select=document.createElement('select');select.append(new Option('اختر معرف حساب المعلم الموجود',''));for(const a of available)select.append(new Option(a.id,a.id));controls.append(select);button('ربط الحساب المحدد',()=>bind(false));}
+    if(available.length){select=add(controls,'select');select.append(new Option('اختر معرف حساب المعلم الموجود',''));for(const a of available)select.append(new Option(a.id,a.id));button('ربط الحساب المحدد',()=>bind(false));}
     button('إنشاء حساب مركزي جديد وربطه',()=>bind(true));
    }catch(e){status(e.message);button('إعادة المحاولة',load);}
   }
@@ -90,13 +145,13 @@ draw=function(){oldDraw();decorate();app.querySelectorAll("[data-bridge27=toggle
  const empty=v=>v==null||v===''||typeof v==='object'&&Object.values(v).every(empty);
  const refs=(node,id,root=true)=>{if(node===null||typeof node!=='object')return ['string','number'].includes(typeof node)&&String(node)===id;
   if(Array.isArray(node))return node.some(v=>refs(v,id,false));
-  return Object.entries(node).some(([k,v])=>!(root&&['staff','rawRemovalAudit2026','lastSync','lastAttempt'].includes(k))&&((k===id&&!empty(v))||refs(v,id,false)));
+  return Object.entries(node).some(([k,v])=>!(root&&['staff','rawRemovalAudit2026','rawRetiredStaff2026','lastSync','lastAttempt'].includes(k))&&((k===id&&!empty(v))||refs(v,id,false)));
  };
  const request=async(path)=>{const r=await fetch('/api/signing/'+path,{credentials:'same-origin',cache:'no-store',redirect:'error'});if(!r.ok)throw Error('تعذر التحقق من الخادم');return r.json()};
  async function removeTeacher(id){
   if(deleting)return;
   const row=db.staff.find(x=>same(x.id,id));if(!row)return;
-  if(refs(db,id)){alert('المعلم مرتبط بسجلات أو جدول محفوظ. لا يمكن حذف هويته؛ يمكن إيقاف حسابه من إدارة الحسابات مع بقاء سجلاته.');return;}
+  if(refs(db,id)){alert('المعلم مرتبط بسجلات أو جدول محفوظ. لا يمكن حذف هويته؛ يمكن إيقاف حسابه من قسم حساب بوابة المعلم في سجله مع بقاء السجلات.');return;}
   if(!navigator.onLine){alert('اتصل بالإنترنت للتحقق من عدم وجود ارتباطات قبل الحذف.');return;}
   if(!confirm('حذف المعلم «'+row.name+'» فقط؟ لن تُحذف القوالب أو السجلات المرتبطة.'))return;
   deleting=true;try{
@@ -106,12 +161,13 @@ draw=function(){oldDraw();decorate();app.querySelectorAll("[data-bridge27=toggle
    const again=await request('me');
    if(access.allowed!==true||access.nativeV5!==true||again.id!==me.id||again.school!==me.school||again.role!=='manager')throw Error('تغير الحساب');
    if(!Array.isArray(links.bindings)||!Number.isSafeInteger(remote.revision))throw Error('تعذر التحقق من الارتباطات');
-   if(links.bindings.some(x=>same(x.source,id)))throw Error('المعلم مرتبط بحساب مركزي. أوقف الحساب من إدارة الحسابات، لتبقى التوقيعات والسجلات السابقة محفوظة.');
+   const archived=(links.retired||[]).some(x=>same(x.id,id))&&!(remote.payload?.staff||[]).some(x=>same(x.id,id));
+   if(links.bindings.some(x=>same(x.source,id))&&!archived){if(route==='staffForm')app.querySelector('#centralTeacherSchedule')?.scrollIntoView({block:'start'});throw Error('المعلم مرتبط بحساب مركزي. افتح قسم حساب بوابة المعلم في سجله للإيقاف أو الحذف الآمن من القائمة.');}
    if(refs(remote.payload,id)||refs(db,id))throw Error('المعلم مرتبط بسجلات أو جدول؛ لم يحذف.');
    if(db.staff.find(x=>same(x.id,id))!==row)throw Error('تغيرت بيانات المعلم؛ راجعها مجدداً.');
    const before=db.staff,oldAudit=db.rawRemovalAudit2026;
    db.staff=before.filter(x=>!same(x.id,id));
-   db.rawRemovalAudit2026=[...(oldAudit||[]),{id:uid(),kind:'staff',removedId:id,at:new Date().toISOString(),actor:me.id}];
+   db.rawRemovalAudit2026=[...(oldAudit||[]),{id:uid(),kind:'staff',removedId:id,at:new Date().toISOString(),actor:me.id,...(archived?{retiredDeviceProfile:row}:{})}];
    if(!await save()){db.staff=before;if(oldAudit===undefined)delete db.rawRemovalAudit2026;else db.rawRemovalAudit2026=oldAudit;throw Error('تعذر الحفظ');}
    draft=null;renderedDraft=null;route='staff';draw();toast('تم حذف المعلم من هذا الجهاز؛ يزامَن تلقائياً مع مرفقي');
   }catch(e){alert(e.message)}finally{deleting=false;}

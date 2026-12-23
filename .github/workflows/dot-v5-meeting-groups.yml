@@ -1,7 +1,7 @@
 name: Dot raw V5 integrated meeting folders
 on:
   push:
-    branches: [task/dot-v5-meeting-groups-20261223, task/v5-ui-catalog-offline-20261223]
+    branches: [task/dot-v5-meeting-groups-20261223, task/v5-ui-catalog-offline-20261223, task/dot-v5-two-meeting-categories-20261223]
 permissions:
   contents: read
 jobs:

@@ -43,22 +43,29 @@ function meetingsHome(){
  // Old unassigned documents remain accessible without generating duplicates.
  history('محاضر وتكليفات سابقة غير مرتبطة بفترة',db.meetings.filter(d=>![0,1,2,3].includes(d.period)),db.duties.filter(d=>![0,1,2,3].includes(d.period)));
 }
-function packs(p){app.replaceChildren(el('h2',periodName(p)),el('p','اختر اجتماعًا عامًا، أو ملفًا واحدًا لكل وظيفة أو لجنة يضم المحضر والتكليف والمهام.'));let g=grid();for(let [k,n] of [['meet','الاجتماعات العامة'],['role','اجتماعات التكليف وتوزيع المهام والوصف الوظيفي'],['comm','اجتماعات اللجان والفرق وتشكيلها']])g.append(btn(n,()=>{draft={p,k};go('packs4998')}));app.append(g);
+const combinedLabel='التكليف وتوزيع المهام والوصف الوظيفي واللجان والفرق';
+function packs(p){app.replaceChildren(el('h2',periodName(p)),el('p','اختر الاجتماعات العامة أو الملفات المتكاملة للتكليف والمهام واللجان.'));let g=grid();for(let [k,n] of [['meet','الاجتماعات العامة'],['combined',combinedLabel]])g.append(btn(n,()=>{draft={p,k};go('packs4998')}));app.append(g)}
+function unclassifiedPeriod(p){
  let knownMeet=new Set([...generalMeetings(),...meetingItems([14,18,19,20])].map(({n})=>slot(p,'meet',n))),knownDuty=new Set();
  for(let id of Object.values(committeeRefs))if(approvedName(id))knownMeet.add(slot(p,'meet',approvedName(id)));
  for(let [k,items] of [['role',tasks32],['comm',committees()]])for(let n of Object.keys(items))for(let kind of groupKinds(k)){knownMeet.add(slot(p,kind+'-meeting',n));knownDuty.add(slot(p,kind,n))}
- history('محاضر وتكليفات محفوظة سابقًا',db.meetings.filter(d=>d.period===p&&!knownMeet.has(d.readySlot4998)),db.duties.filter(d=>d.period===p&&!knownDuty.has(d.readySlot4998)));
+ return {meetings:db.meetings.filter(d=>d.period===p&&!knownMeet.has(d.readySlot4998)),duties:db.duties.filter(d=>d.period===p&&!knownDuty.has(d.readySlot4998))};
 }
-function listPacks(){let {p,k}=draft;app.replaceChildren(el('h2',periodName(p)),el('h3',k==='meet'?'الاجتماعات العامة':k==='comm'?'ملفات اللجان والفرق':'ملفات الوظائف والتكليفات'));let g=grid();
- if(k==='meet'){for(let {n,i,ref} of generalMeetings()){let key=slot(p,k,n);g.append(tileWithPreview(n+' — '+(db.meetings.some(d=>d.readySlot4998===key)?'محفوظ':'جاهز للتعبئة'),()=>openMeeting(p,n,i,key),ref,false,{p,k:'meet',n}))}}
- else{for(let n of Object.keys(k==='comm'?committees():tasks32)){let records=recordsFor(p,k,n),pairs=groupPairs(p,k,n,records),complete=pairs.some(x=>x.m&&x.d);let t=n+' — '+(complete?'محفوظ':records.meetings.length||records.duties.length?'جزئي':'جاهز للتعبئة');let b=tileWithPreview(t,()=>{draft={p,k,n};go('pack4998')},groupRef(k,n),true,{p,k,n});
-   if(k!=='comm'){let note=el('small',membersOf(n).map(x=>x.name).join('، ')||'لم يحدد المكلف في إعدادات المدرسة');note.className='muted';b.append(note)}g.append(b)}}
- app.append(g);
- if(k==='role'||k==='comm'){
-  let items=meetingItems(k==='role'?[14,20]:[18,19]);
-  if(items.length){app.append(el('h3',k==='role'?'محاضر تعريف وتوزيع مشتركة لجميع الوظائف':'محاضر تشكيل مشتركة لجميع اللجان والفرق'));let shared=grid();
-  for(let {n,i,ref} of items){let key=slot(p,'meet',n);shared.append(tileWithPreview(n+' — '+(db.meetings.some(d=>d.readySlot4998===key)?'محفوظ':'جاهز للتعبئة'),()=>openMeeting(p,n,i,key),ref,false,{p,k:'meet',n}))}app.append(shared)}
+function listPacks(){
+ let {p,k}=draft,old=unclassifiedPeriod(p);app.replaceChildren(el('h2',periodName(p)),el('h3',k==='meet'?'الاجتماعات العامة':combinedLabel));
+ const meetingCards=items=>{let g=grid();for(let {n,i,ref} of items){let key=slot(p,'meet',n);g.append(tileWithPreview(n+' — '+(db.meetings.some(d=>d.readySlot4998===key)?'محفوظ':'جاهز للتعبئة'),()=>openMeeting(p,n,i,key),ref,false,{p,k:'meet',n}))}app.append(g)};
+ if(k==='meet'){meetingCards(generalMeetings());history('محاضر محفوظة سابقًا (غير مصنفة)',old.meetings);return}
+ // The combined folder is one screen, not two further categories. Role and
+ // committee card metadata stays unchanged for existing slots, reminders,
+ // favorites, real PDF identity, and central sequential signatures.
+ for(let [kind,title,items] of [['role','ملفات الوظائف والتكليفات',tasks32],['comm','ملفات اللجان والفرق',committees()]]){
+  app.append(el('h3',title));let g=grid();
+  for(let n of Object.keys(items)){let records=recordsFor(p,kind,n),pairs=groupPairs(p,kind,n,records),complete=pairs.some(x=>x.m&&x.d);let t=n+' — '+(complete?'محفوظ':records.meetings.length||records.duties.length?'جزئي':'جاهز للتعبئة');let b=tileWithPreview(t,()=>{draft={p,k:kind,n};go('pack4998')},groupRef(kind,n),true,{p,k:kind,n});
+   if(kind==='role'){let note=el('small',membersOf(n).map(x=>x.name).join('، ')||'لم يحدد المكلف في إعدادات المدرسة');note.className='muted';b.append(note)}g.append(b)}
+  app.append(g);
  }
+ let shared=meetingItems([14,20,18,19]);if(shared.length){app.append(el('h3','محاضر التعريف والتكليف والتشكيل المشتركة'));meetingCards(shared)}
+ history('تكليفات محفوظة سابقًا (غير مصنفة)',[],old.duties);
 }
 window.HaniMeetingGroups=Object.freeze({open(spec){
  if(!spec||spec.year!==years()||![0,1,2,3].includes(spec.p))return false;

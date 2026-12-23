@@ -55,6 +55,9 @@ test('clean V5 opens approved sequential signing with the same owner session and
   await manager.context().addCookies([{name:'hani_session',value:token,url:origin,httpOnly:true}]);
   await manager.route(/^https?:/,route=>route.request().url().startsWith(origin)?route.continue():route.abort());
   await manager.goto(origin+prefix+'index.html');
+  await expect(manager.locator('.hani-home-main-grid')).toBeVisible({timeout:30000});
+  await expect(manager.locator('#v5-sequential-entry')).toHaveCount(0);
+  await manager.locator('[data-go="all13"]').click();
   await expect(manager.locator('#v5-sequential-entry')).toBeVisible({timeout:30000});
   await manager.locator('#v5-sequential-entry').click();
   await expect(manager.locator('h1')).toHaveText('التوقيع التتابعي');
@@ -75,6 +78,9 @@ test('clean V5 opens approved sequential signing with the same owner session and
   expect(stored.source.pdf).toBe(pdf.toString('base64'));expect(stored.slots[0].account).toBe('t');
   expect((await store.read({id:'t'},id)).id).toBe(id);
   await manager.locator('#v5-signing-back').click();
+  await expect(manager.locator('.hani-home-main-grid')).toBeVisible({timeout:30000});
+  await expect(manager.locator('#v5-sequential-entry')).toHaveCount(0);
+  await manager.locator('[data-go="all13"]').click();
   await expect(manager.locator('#v5-sequential-entry')).toBeVisible({timeout:30000});
   console.log('V5_RAW_SEQUENTIAL_SAME_SESSION_EXACT_PDF_PASS');
  }finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));await pool.end();}

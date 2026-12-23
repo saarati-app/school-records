@@ -160,7 +160,7 @@ function open(pool,{numbering=false}={}){
    const canonical=require('../v5-original/raw-central-sync-model.js').canonical;
    if(canonical(prevLayout)!==canonical(nextLayout))fail(409,'لا يغير ملف المعلم جدول الحصص الأصلي');
    const before=new Map(prevAssignments.map(a=>[a.grade+':'+a.key,a.account])),after=new Map(nextAssignments.map(a=>[a.grade+':'+a.key,a.account]));
-   for(const pair of new Set([...before.keys(),...after.keys()])){const prev=before.get(pair),next=after.get(pair);if(prev===next)continue;if(next!==b.scopedAccount&&!(prev===b.scopedAccount&&!next))fail(409,'لا يمكن تعديل تكليف معلم آخر من هذا الملف');}
+   for(const pair of new Set([...before.keys(),...after.keys()])){const prev=before.get(pair),next=after.get(pair);if(prev===next)continue;if(prev&&prev!==b.scopedAccount||next&&next!==b.scopedAccount)fail(409,'المادة مسندة لمعلم آخر؛ أزل إسنادها من ملفه أولًا');if(next&&!require('./v5-timetable-reference.cjs').assignableSubject(reference.subjects[pair.slice(pair.indexOf(':')+1)]?.name))fail(400,'الإسناد متاح للرياضيات ولغتي والعلوم فقط');}
    if(b.ackLegacyAccount===b.scopedAccount)legacyMarker={accounts:[...new Set([...(Array.isArray(legacyMarker?.accounts)?legacyMarker.accounts:[]),b.scopedAccount])],at:new Date().toISOString(),owner:w.id};
   }
   const payload={...(old?.payload||{schema:1,staff:[],events:[]}),v5TimetableReference:reference,...(legacyMarker?{v5LegacyAssignmentImport:legacyMarker}:{})},manifest=inventory(payload),json=JSON.stringify(payload);

@@ -4629,5 +4629,29 @@
       "result": "Real cold encrypted local same-owner letter + teacher absence drafts create/edit/delete, review native after reconnect without automatic issue, stable ID and cross-account/expired-trust denied. Not all raw forms.",
       "published_sha": "ac641103e2dde384c5f1c8dbd6f854d284e11f87"
     }
+  },
+  "v5_two_meeting_categories_universal_preview_20261223": {
+    "status": "IN_PROGRESS_ISOLATED",
+    "base": "ac641103e2dde384c5f1c8dbd6f854d284e11f87",
+    "user_request": "09:49 actual two categories, visible direct preview for every record, direct home verified",
+    "navigation": {
+      "status": "PUBLISHED_VERIFIED",
+      "evidence": 51263854061,
+      "live_release": "ac641103e2dde384c5f1c8dbd6f854d284e11f87"
+    },
+    "meetings": {
+      "status": "IN_PROGRESS",
+      "existing": "three tiles meet/role/comm",
+      "target": "two tiles meet + integrated roles/committees, preserve stable IDs and history"
+    },
+    "previews": {
+      "status": "IN_PROGRESS",
+      "target": "visible same-page preview every record with actual approved/native source, no fabricated preview or accidental official issue"
+    },
+    "offline_followup": {
+      "status": "IN_PROGRESS_ISOLATED",
+      "scope": "encrypted read-only timetable actual snapshot authorized by exact identity, ownership stamp checked before raw read, v10 with v9/v8 fallback, preserves queues. Does not claim all native records."
+    },
+    "updated_at_utc": "2026-12-23T06:51:57.384Z"
   }
 }

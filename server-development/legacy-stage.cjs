@@ -275,7 +275,15 @@ function open(pool,{numbering=false}={}){
   await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,q.rows[0].revision,json,manifest.sha256,w.id]);
   return {id:input.id,number,date,...(input.tableV1?{hash}: {})};
  })},
-  async resolveConflict(a,b){return transaction(a,async(c,w)=>{
+  async holdConflict(a,b){return transaction(a,async(c,w)=>{
+ if(!b||b.expectedAccount!==w.id||b.expectedSchool!==w.school||!Number.isSafeInteger(b.revision)||!Number.isSafeInteger(b.localRevision)||!uuid(b.id)||!retirement.validHoldFields(b.fields)||b.fields.some(x=>hasCredentialField(x.local.value)))fail(400,'Invalid preserved conflict');
+ const row=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[w.school])).rows[0];if(!row||row.revision!==b.revision)fail(409,'Snapshot revision conflict');
+ const prior=Array.isArray(row.payload.rawSyncRecovery2026)?row.payload.rawSyncRecovery2026:[];const existing=prior.find(x=>x.choice==='hold'&&x.actor===w.id&&x.localRevision===b.localRevision&&retirement.canonical(x.fields)===retirement.canonical(b.fields));if(existing)return {revision:row.revision,recoveryId:existing.id};
+ if(prior.length>=500)fail(413,'Recovery history full; no data changed');
+ const entry={id:b.id,actor:w.id,school:w.school,revision:row.revision,localRevision:b.localRevision,choice:'hold',at:new Date().toISOString(),fields:b.fields},next={...row.payload,rawSyncRecovery2026:[...prior,entry]},json=JSON.stringify(next);if(Buffer.byteLength(json)>2000000)fail(413,'Recovery would exceed snapshot limit; no data changed');const manifest=inventory(next);
+ const u=await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,row.revision]);if(u.rowCount!==1)fail(409,'Snapshot revision conflict');await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,u.rows[0].revision,json,manifest.sha256,w.id]);return {revision:u.rows[0].revision,recoveryId:b.id};
+ })},
+ async resolveConflict(a,b){return transaction(a,async(c,w)=>{
   if(!b||b.expectedAccount!==w.id||b.expectedSchool!==w.school||!Number.isSafeInteger(b.revision)||!uuid(b.id)||!['local','remote'].includes(b.choice)||!Array.isArray(b.items)||!b.items.length||b.items.length>100)fail(400,'Invalid conflict decision');
   const row=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[w.school])).rows[0];
   if(!row||row.revision!==b.revision)fail(409,'Snapshot revision conflict');

@@ -1,8 +1,8 @@
 name: Dot raw V5 central sync Windows and iPad
 on:
   push:
-    branches: [task/v5-scoped-conflict-resolution-20261223, task/v5-owner-secure-logout-20261223, task/v5-offline-ready-settings-notifications-20261223, task/v5-ipad-feedback-20261223, hani-v5-6-development, task/v5-safari-offline-other-files-sync-20261222, task/dot-raw-v5-central-sync-20261222, task/v5-approved-admin-models-20261222, dot-v5-roster-sync-20261222, dot-v5-bidirectional-roster-20261222, task/v5-windows-offline-bidirectional-delete-20261222, task/v5-portal-offline-cancellation-20261223]
-    paths: ['server-development/legacy-stage.cjs', 'v5-original/layout4987.js','hani-offline-queue.js','v5-original/raw-central-sync*.js','v5-original/durable492.js','v5-original/boot492.js','v5-original/calendar5000.js','server-development/sequential-http.cjs','tests/hani-raw-central-sync*.cjs','tests/hani-raw-central-roster-conflict.pg.browser.cjs','tests/hani-roster-authoritative-pickers.pg.browser.cjs','.github/workflows/dot-raw-v5-central-sync.yml']
+    branches: [task/v5-actionable-notifications-logout-hold-20261224, task/v5-scoped-conflict-resolution-20261223, task/v5-owner-secure-logout-20261223, task/v5-offline-ready-settings-notifications-20261223, task/v5-ipad-feedback-20261223, hani-v5-6-development, task/v5-safari-offline-other-files-sync-20261222, task/dot-raw-v5-central-sync-20261222, task/v5-approved-admin-models-20261222, dot-v5-roster-sync-20261222, dot-v5-bidirectional-roster-20261222, task/v5-windows-offline-bidirectional-delete-20261222, task/v5-portal-offline-cancellation-20261223]
+    paths: ['v5-original/settings39.js', 'server-development/legacy-stage.cjs', 'v5-original/layout4987.js','hani-offline-queue.js','v5-original/raw-central-sync*.js','v5-original/durable492.js','v5-original/boot492.js','v5-original/calendar5000.js','server-development/sequential-http.cjs','tests/hani-raw-central-sync*.cjs','tests/hani-raw-central-roster-conflict.pg.browser.cjs','tests/hani-roster-authoritative-pickers.pg.browser.cjs','.github/workflows/dot-raw-v5-central-sync.yml']
 permissions:
   contents: read
 jobs:

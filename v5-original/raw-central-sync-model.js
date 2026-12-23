@@ -227,5 +227,8 @@ function applyChoice(snapshot,items,side){
  }
  return copy;
 }
-return {allowedChoice,choiceValue,pathValue,applyChoice,merge,partialRosterMerge,identityIssues,equivalent,canonical,retireProjection,retiredRecordRefs,describeConflicts};
+function holdDiff(local,remote){const fields=[];for(const key of new Set([...Object.keys(local||{}),...Object.keys(remote||{})])){if(ignored.has(key)||serverOnly.has(key)||!safeKey(key))continue;const l=has(local||{},key)?pack(local[key]):pack(absent),r=has(remote||{},key)?pack(remote[key]):pack(absent);if(!same(l,r))fields.push({tokens:[key],local:l});}return fields.sort((a,b)=>a.tokens[0].localeCompare(b.tokens[0]));}
+function validHoldFields(fields){return Array.isArray(fields)&&fields.length>0&&fields.length<=100&&new Set(fields.map(x=>x?.tokens?.[0])).size===fields.length&&fields.every(x=>plain(x)&&Array.isArray(x.tokens)&&x.tokens.length===1&&safeKey(x.tokens[0])&&!ignored.has(x.tokens[0])&&!serverOnly.has(x.tokens[0])&&plain(x.local)&&typeof x.local.present==='boolean'&&(x.local.present?has(x.local,'value'):!has(x.local,'value')));}
+function partialStudents(base,local,remote){if(!base||!Array.isArray(base.students)||!Array.isArray(local.students)||!Array.isArray(remote.students))return null;const b=idMap(base.students),l=idMap(local.students),r=idMap(remote.students);if(!b||!l||!r||[...b.keys()].some(id=>!l.has(id)||!r.has(id)))return null;const merged=merge({students:base.students},{students:local.students},{students:remote.students});return merged.payload?.students||null;}
+return {holdDiff,validHoldFields,partialStudents,allowedChoice,choiceValue,pathValue,applyChoice,merge,partialRosterMerge,identityIssues,equivalent,canonical,retireProjection,retiredRecordRefs,describeConflicts};
 });

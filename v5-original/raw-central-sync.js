@@ -108,5 +108,16 @@
  function queue(){clearTimeout(timer);timer=setTimeout(()=>void tick(),350)}
  const previous=storage.write;storage.write=async function(d){const ok=await previous.call(storage,d);if(ok){if(navigator.onLine)status('تم الحفظ على الجهاز — جارٍ المزامنة',false,'pending');else offlineStatus();queue();}return ok};
  addEventListener('offline',offlineStatus);addEventListener('online',queue);addEventListener('focus',queue);addEventListener('pageshow',queue);document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue()});setInterval(()=>{if(!document.hidden)queue()},10000);
- window.HaniRawCentralSync=Object.freeze({start:()=>tick(true),sync:()=>tick(true)});
+ async function confirmLogout(){
+  if(!navigator.onLine)throw Error('اتصل بالإنترنت أولاً حتى يؤكد مرفقي تسجيل الخروج. بيانات الجهاز محفوظة.');
+  if(!safeApply())throw Error('أكمل حفظ النموذج المفتوح أو أغلقه أولاً.');
+  const deadline=Date.now()+15000;while(running&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,100));
+  if(running)throw Error('جارٍ حفظ السجلات. انتظر ثم أعد المحاولة.');
+  await tick(true);
+  const a=await identity(),before=await local(),remote=await request('legacy-stage');
+  if(running||pending||node.dataset.state==='attention'||before.payload&&(!remote.payload||!model.equivalent(before.payload,remote.payload)))throw Error('توجد سجلات غير مؤكدة أو اختلافات محفوظة. راجع تنبيهات النظام في الإعدادات ثم أعد المحاولة؛ لم تُحذف بياناتك.');
+  if(!sameOwner(a,await identity())||before.revision!==storage.state.revision||!safeApply())throw Error('تغيرت الجلسة أو البيانات أثناء التحقق. أعد المحاولة.');
+  return {...a,role:'manager'};
+ }
+ window.HaniRawCentralSync=Object.freeze({start:()=>tick(true),sync:()=>tick(true),confirmLogout});
 })();

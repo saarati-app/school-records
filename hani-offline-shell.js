@@ -70,19 +70,30 @@ if(!document.getElementById('offlineNav')){
  const roles={manager:'مدير المدرسة',teacher:'بوابة المعلم',parent:'بوابة ولي الأمر'};
  const titles={home:'سجلاتي المدرسية',attendance:'متابعة الطلاب',drafts:'مسودات السجلات',timetable:'الجدول المدرسي',signatures:'المهام والتوقيعات',operations:'طابور العمليات',favorites:'المفضلة',settings:'الإعدادات'};
 
- let nativeMountBusy=false,nativeMountEpoch=0;
- function closeNativeHome(){nativeMountEpoch++;nativeMountBusy=false;window.HaniNativeRecords?.unmount();const host=$('nativeRecordsHost');if(host){host.replaceChildren();host.hidden=true;}}
+ let nativeMountBusy=false,nativeMountEpoch=0,nativeActive=false;
+ function nativeNav(active){nativeActive=!!active;document.documentElement.dataset.nativeHome=active?'1':'0';if(unlocked)$('offlineNav').hidden=!!active;}
+ function sizeNativeHome(){const host=$('nativeRecordsHost');if(!host||host.hidden)return;const height=window.visualViewport?.height||window.innerHeight,top=Math.max(0,host.getBoundingClientRect().top),bottom=$('offlineNav').hidden?0:$('offlineNav').getBoundingClientRect().height;host.style.setProperty('--native-frame-height',Math.max(180,Math.floor(height-top-bottom-8))+'px');}
+ function closeNativeHome(){nativeMountEpoch++;nativeMountBusy=false;nativeNav(false);window.HaniNativeRecords?.unmount();const host=$('nativeRecordsHost');if(host){host.replaceChildren();host.hidden=true;}}
+ window.addEventListener('resize',sizeNativeHome);window.visualViewport?.addEventListener('resize',sizeNativeHome);if($('nativeRecordsHost'))new MutationObserver(()=>{const host=$('nativeRecordsHost');if(nativeActive&&!host.querySelector('iframe')){nativeNav(false);host.hidden=true;}}).observe($('nativeRecordsHost'),{childList:true});
+
+ async function hasNativeProjection(){
+  // Presence check only; never decrypt here or touch raw storage. The pinned
+  // module verifies trust, owner, epoch and exact stamp before reading data.
+  try{return await new Promise(resolve=>{const r=indexedDB.open('hani-private-offline-v1');let done=false,timer=setTimeout(()=>finish(false),2000);function finish(value,c){c?.close();if(done)return;done=true;clearTimeout(timer);resolve(!!value)}r.onupgradeneeded=()=>{try{r.transaction.abort()}catch{}finish(false)};r.onerror=r.onblocked=()=>finish(false);r.onsuccess=()=>{const c=r.result;if(done){c.close();return}try{const tx=c.transaction('vault','readonly'),q=tx.objectStore('vault').get('native-readonly-records-v1');tx.oncomplete=()=>finish(!!q.result?.cipher&&!!q.result?.iv,c);tx.onerror=tx.onabort=()=>finish(false,c)}catch{finish(false,c)}}});}catch{return false;}
+ }
+
  async function mountNativeHome(){
-  const host=$('nativeRecordsHost');if(!host||!unlocked||role!=='manager'||view!=='home'||!vault.isOpen()||!window.HaniNativeRecords?.mount||nativeMountBusy||host.querySelector('iframe'))return;
-  const epoch=++nativeMountEpoch;nativeMountBusy=true;host.hidden=false;
+  const host=$('nativeRecordsHost');if(!host||!unlocked||role!=='manager'||view!=='home'||!vault.isOpen()||!window.HaniNativeRecords?.mount||nativeMountBusy)return;if(host.querySelector('iframe')){sizeNativeHome();return;}
+  const epoch=++nativeMountEpoch;nativeMountBusy=true;
   try{
+   if(!await hasNativeProjection()||epoch!==nativeMountEpoch||!unlocked||!vault.isOpen()||view!=='home')return;host.hidden=false;sizeNativeHome();
    await window.HaniNativeRecords.mount(host,cmd=>{
     if(!unlocked||!vault.isOpen()||role!=='manager'||view!=='home')return;
     if(cmd==='operations'||cmd==='favorites'){status('');setView(cmd);return;}
     if(!preparedViews.has(cmd)){status('هذا القسم يحتاج نسخة مجهزة أو اتصالًا بالخادم؛ لم تُنفذ أي عملية.');return;}
     status('');if(cmd==='timetable')void openTimetable();else setView(cmd);
    });
-   if(epoch!==nativeMountEpoch||!unlocked||!vault.isOpen()||view!=='home')return;
+   if(epoch!==nativeMountEpoch||!unlocked||!vault.isOpen()||view!=='home')return;nativeNav(true);sizeNativeHome();
   }catch{if(epoch===nativeMountEpoch)closeNativeHome();}
   finally{if(epoch===nativeMountEpoch)nativeMountBusy=false;}
  }

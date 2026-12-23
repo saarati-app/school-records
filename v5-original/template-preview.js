@@ -7,6 +7,8 @@
   const byLabel={'حصص الانتظار':'waiting','مساءلات المعلمين':'accountability','مساءلة الغياب':'accountability','الغياب والتأخر':'identity-04','الغياب والتأخر والانصراف':'identity-04','سجل غياب وتأخر واستئذان المعلمين':'identity-04','كشف حضور وغياب الطلاب':'identity-03','سجل حضور وغياب الطلاب':'identity-03','متابعة الأعمال التحريرية':'identity-05','سجل متابعة الأعمال التحريرية':'identity-05','سجل الحضور عند تعطل نظام حضوري للمعلم':null};
   const name=title.replace(/ — (?:محفوظ|جزئي|جاهز للتعبئة)$/,'');
   const dataGo=button.dataset.go;
+  if(/^[a-zA-Z0-9_-]{1,128}$/.test(button.dataset.recordPreviewId||'')&&Number.isSafeInteger(Number(button.dataset.recordPreviewVersion))&&Number(button.dataset.recordPreviewVersion)>0)return {asset:null,native:'central-record',source:button.dataset.recordPreviewId,version:Number(button.dataset.recordPreviewVersion)};
+  const registryId=Number(button.dataset.recordTemplateId||button.dataset.groupTemplatePreview||(/^catalog:\d+$/.test(button.dataset.recordKey||'')?button.dataset.recordKey.slice(8):0));if(Number.isInteger(registryId)&&registryId>=1&&catalog.some(c=>c.id===registryId))return {asset:'identity-'+String(registryId).padStart(2,'0'),record:'catalog:'+registryId,reference:button.dataset.groupTemplateReference==='1'};
   if(button.dataset.wordRecordId)return {asset:null,record:'word:'+button.dataset.wordRecordId,native:'word',source:button.dataset.wordRecordId};
   if(button.dataset.a13==='open'&&button.dataset.id)return {asset:null,record:'custom:'+button.dataset.id,native:'custom',source:button.dataset.id};
   if(button.dataset.act==='openDoc'&&button.dataset.kind==='letters'&&button.dataset.id)return {asset:null,native:'letter-saved',source:button.dataset.id};
@@ -88,66 +90,72 @@
   return /^identity-\d\d$/.test(asset||'')?'templates4985/'+asset+'.pdf':null;
  }
 
+ let previewLibrary;
+ function sharedPdf(){if(window.HaniPdfPreview)return Promise.resolve(window.HaniPdfPreview);if(!previewLibrary)previewLibrary=new Promise((resolve,reject)=>{const script=add('script');script.src='/hani-pdf-preview.js';script.onload=()=>window.HaniPdfPreview?resolve(window.HaniPdfPreview):reject(Error('عارض PDF غير متاح'));script.onerror=()=>reject(Error('تعذر تحميل عارض PDF'));document.head.append(script)}).catch(e=>{previewLibrary=null;throw e});return previewLibrary;}
+ async function actualBytes(box,raw,title){const lib=await sharedPdf();if(!box.isConnected)return;const data=raw instanceof Uint8Array?raw:new Uint8Array(await raw.arrayBuffer());if(!box.isConnected)return;const holder=add('div');holder.className='hani-preview-pages';box.append(holder);const dispose=lib.fileControls(data,title,box),watch=new MutationObserver(()=>{if(!box.isConnected){watch.disconnect();dispose()}});watch.observe(root,{childList:true,subtree:true});try{await lib.renderBytes(data,holder)}catch(e){holder.textContent='تعذر رسم صفحات PDF؛ الأصل متاح للتنزيل.'}}
+ const api=path=>fetch('/api/signing/'+path,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(8000)}).then(async r=>{if(!r.ok)throw Object.assign(Error('لم يتأكد الاتصال بالسجلات المركزية'),{status:r.status});return r.json()});
+ async function centralNative(kind,row){
+  if(!navigator.onLine)return null;const me=await api('me');if(me.role!=='manager')throw Error('يلزم حساب المدير');const id=kind==='letters'?row.id:kind==='duties'?row.meetingId:row.id;if(!id)return null;
+  const seed=kind==='letters'?me.id+'\nletters\n'+id:me.id+'\n'+id,prefix=kind==='letters'?'v5-native-':'v5-meeting-',hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(seed))),x=>x.toString(16).padStart(2,'0')).join('');
+  try{const record=await api('records/'+prefix+hash);if(!record||record.cancelled||!Number.isSafeInteger(record.version))throw Error('لا توجد نسخة حالية قابلة للمعاينة');return {url:'/api/signing/records/'+encodeURIComponent(record.id)+'/preview-pdf?version='+record.version,approved:!!record.approval};}catch(e){if(e.status===404)return null;throw e;}
+ }
+ async function showCentralOrLocal(box,kind,row,title,local){const central=await centralNative(kind,row);if(central){box.append(add('p',central.approved?'النسخة المعتمدة المحفوظة في الخادم':'المستند المركزي الحالي قبل الاعتماد'));return actualBytes(box,await (await sharedPdf()).fetchBytes(central.url),title);}box.append(add('p','مسودة السجل المحلي كما يخرجها محرك PDF؛ ليست اعتمادًا نهائيًا.'));return actualBytes(box,await local(),title);}
  function categoryPreview(p,title,b){
-  const type=p.native==='paper'?'paper-attendance':p.asset==='waiting'?'waiting':p.asset==='accountability'?'absence':null;
-  if(!type||!navigator.onLine)return false;
-  const template=type==='paper-attendance'?'/api/signing/paper-attendance/template.pdf':pdfPath(p);
-  const api=path=>fetch('/api/signing/'+path,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(4000)}).then(async r=>{if(!r.ok)throw Error('لم يتأكد الاتصال بالسجلات المركزية');return r.json()});
-  const currentRoute=route;
+  const key=canonical(p,title);if(!key||!navigator.onLine||(!pdfPath(p)&&p.native!=='paper'))return false;
+  const template=p.native==='paper'?'/api/signing/paper-attendance/template.pdf':pdfPath(p);const currentRoute=route;
   (async()=>{try{
-   const [me,all]=await Promise.all([api('me'),api('records')]);if(route!==currentRoute||!b?.isConnected)return;
-   if(me.role!=='manager'||!Array.isArray(all))throw Error('المعاينة المركزية للمدير فقط');
-   const rows=all.filter(r=>typeof r.id==='string'&&r.id.startsWith(type+'-')&&!r.cancelled&&Number.isSafeInteger(r.version)).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
-   if(!rows.length){previewPath(template,p,title);return}
+   if(key==='writing'&&window.HaniRecordMenu494?.previewPdf){const blob=await window.HaniRecordMenu494.previewPdf('writing');if(blob){if(route===currentRoute&&b?.isConnected)nativePane(title+' PDF',box=>actualBytes(box,blob,title));return}}
+   const [me,all]=await Promise.all([api('me'),api('records')]);if(route!==currentRoute||!b?.isConnected)return;if(me.role!=='manager'||!Array.isArray(all))throw Error('المعاينة المركزية للمدير فقط');
+   const legacyPrefixes={'paper-attendance':'paper-attendance-','waiting':'waiting-','accountability':'absence-'};
+   const rows=all.filter(r=>typeof r.id==='string'&&(r.previewKey===key||(!r.previewKey&&legacyPrefixes[key]&&r.id.startsWith(legacyPrefixes[key])))&&!r.cancelled&&Number.isSafeInteger(r.version)).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+   if(!rows.length&&!['attendance','staff'].includes(key)){previewPath(template,p,title);return}
    nativePane(title+' PDF',async box=>{
-    const pages=add('div');pages.className='hani-preview-pages';const tools=add('div'),status=add('p','جارٍ عرض صفحات PDF…'),link=add('a','تنزيل PDF الكامل');link.download='record-preview.pdf';let generation=0;box.append(tools,status,pages,link);
-    const loadLocal=()=>window.HaniPdfPreview?Promise.resolve(window.HaniPdfPreview):new Promise((resolve,reject)=>{const script=add('script');script.src='/hani-pdf-preview.js';script.onload=()=>window.HaniPdfPreview?resolve(window.HaniPdfPreview):reject(Error('عارض غير متاح'));script.onerror=()=>reject(Error('عارض غير متاح'));document.head.append(script)});
-    async function show(url,label){const g=++generation;pages.replaceChildren();const holder=add('div');pages.append(holder);link.href=new URL(url,location.href).href;status.textContent=label;try{const lib=await loadLocal();const count=await lib.renderUrl(link.href,holder);if(g===generation&&box.isConnected)status.textContent=label+' · '+count+' صفحة';}catch(e){if(g===generation&&box.isConnected)status.textContent='تعذر عرض صفحات PDF؛ يمكن تنزيل الملف الكامل.';}}
+    const tools=add('div'),status=add('p','اختر السجل أو الفترة للمعاينة'),pages=add('div');let generation=0,dispose=null;box.append(tools,status,pages);
+    const watch=new MutationObserver(()=>{if(!box.isConnected){watch.disconnect();dispose?.()}});watch.observe(root,{childList:true,subtree:true});
+    async function show(url,label){const g=++generation;dispose?.();dispose=null;pages.replaceChildren();const holder=add('div');pages.append(holder);status.textContent=label;try{const lib=await sharedPdf(),bytes=await lib.fetchBytes(url);if(g!==generation||!box.isConnected)return;dispose=lib.fileControls(bytes,title,holder);const display=add('div');display.className='hani-preview-pages';holder.append(display);const count=await lib.renderBytes(bytes,display);if(g===generation&&box.isConnected)status.textContent=label+' · '+count+' صفحة';}catch(e){if(g===generation&&box.isConnected)status.textContent='تعذر الحصول على نسخة PDF المطابقة؛ لم يُستبدل السجل بقالب فارغ.';}}
     tools.append(action('معاينة النموذج الفارغ',()=>show(template,'القالب الفارغ دون حفظ أو إصدار')));
-    if(type==='waiting'){const date=add('input');date.type='date';date.setAttribute('aria-label','يوم الانتظار');date.value=rows[0].date||today();const first=add('input');first.type='date';first.setAttribute('aria-label','من تاريخ سجل الانتظار الكامل');first.value=rows.at(-1).date||date.value;const last=add('input');last.type='date';last.setAttribute('aria-label','إلى تاريخ سجل الانتظار الكامل');last.value=date.value;const report=(from,to,view,label)=>{if(!from||!to||from>to){status.textContent='اختر فترة صحيحة للمعاينة';return}return show('/api/signing/staff-ledger/waiting-report.pdf?'+new URLSearchParams({from,to,view,expectedAccount:me.id}),label)};tools.append(date,action('معاينة سجل الانتظار اليومي',()=>report(date.value,date.value,'daily','سجل الانتظار اليومي '+date.value)),first,last,action('معاينة سجل الانتظار الكامل',()=>report(first.value,last.value,'general','سجل الانتظار الكامل من '+first.value+' إلى '+last.value)));}
+    const dateInput=(label,value)=>{const el=add('input');el.type='date';el.setAttribute('aria-label',label);el.value=value;return el;};
+    if(key==='waiting'){const date=dateInput('يوم الانتظار',rows[0]?.date||today()),first=dateInput('من تاريخ سجل الانتظار الكامل',rows.at(-1)?.date||date.value),last=dateInput('إلى تاريخ سجل الانتظار الكامل',date.value);const report=(from,to,view,label)=>{if(!from||!to||from>to){status.textContent='اختر فترة صحيحة للمعاينة';return}return show('/api/signing/staff-ledger/waiting-report.pdf?'+new URLSearchParams({from,to,view,expectedAccount:me.id}),label)};tools.append(date,action('معاينة سجل الانتظار اليومي',()=>report(date.value,date.value,'daily','سجل الانتظار اليومي '+date.value)),first,last,action('معاينة سجل الانتظار الكامل',()=>report(first.value,last.value,'general','سجل الانتظار الكامل من '+first.value+' إلى '+last.value)));}
+    if(key==='attendance'){const date=dateInput('تاريخ سجل الطلاب',today());const report=()=>show('/api/signing/attendance/daily.pdf?'+new URLSearchParams({date:date.value,expectedAccount:me.id}),'سجل حضور وغياب الطلاب '+date.value);tools.append(date,action('معاينة سجل الطلاب لليوم المحدد',report));const prepared=await api('attendance/period-workflow/daily-data?'+new URLSearchParams({date:date.value}));if(prepared?.students?.length)await report();else await show(template,'لا توجد بيانات لليوم المحدد؛ القالب المرجعي الفارغ');return;}
+    if(key==='staff'){const [directory,bindings]=await Promise.all([api('staff-directory'),api('legacy-stage/bindings')]),sel=add('select');sel.setAttribute('aria-label','المعلم لسجله التراكمي');for(const row of bindings.staff||[]){const link=(bindings.bindings||[]).find(x=>x.source===row.id&&x.active);if(!link||!directory.some(y=>y.id===link.target&&y.role==='teacher'))continue;const option=add('option',row.name);option.value=link.target;sel.append(option)}const from=dateInput('من تاريخ',today()),to=dateInput('إلى تاريخ',today());tools.append(sel,from,to,action('معاينة سجل المعلم',()=>{if(!sel.value||!from.value||!to.value||from.value>to.value){status.textContent='اختر المعلم والفترة الصحيحة';return}return show('/api/signing/staff-ledger/cumulative.pdf?'+new URLSearchParams({teacher:sel.value,from:from.value,to:to.value,expectedAccount:me.id}),'السجل التراكمي للمعلم') }));await show(template,'القالب المرجعي؛ اختر المعلم والفترة لعرض السجل الفعلي');return;}
     const sel=add('select');sel.setAttribute('aria-label','السجل الموجود للمعاينة');for(const row of rows){const o=add('option',row.title||title+' — '+row.id.slice(-8));o.value=row.id;sel.append(o)}const actual=()=>{const row=rows.find(x=>x.id===sel.value);if(row)void show('/api/signing/records/'+encodeURIComponent(row.id)+'/preview-pdf?version='+row.version,row.approved?'PDF المعتمد المحفوظ':'المستند الحالي قبل الاعتماد')};sel.onchange=actual;tools.prepend(sel);actual();
    });
-  }catch{if(route===currentRoute&&b?.isConnected)previewPath(template,{...p,reference:true},title);}})();
+  }catch(e){if(route===currentRoute&&b?.isConnected)nativePane(title,box=>{box.append(add('p','لم يتأكد الوصول إلى المستندات المحفوظة؛ لم يُستبدل السجل بقالب فارغ.'),action('عرض القالب الفارغ فقط',async()=>actualBytes(box,await (await sharedPdf()).fetchBytes(template),title)));});}})();
   return true;
  }
  function preview(p,title,b){
   if(categoryPreview(p,title,b))return;const path=pdfPath(p);if(path)return previewPath(path,p,title);
-  if(p.native==='paper')return previewPath('/api/signing/paper-attendance/template.pdf',p,title);if(p.native==='read-only'){b?.click();return;}
-  if(p.native==='word'){try{const task=window.schoolWord497?.previewTemplate?.(p.source);if(task){Promise.resolve(task).catch(e=>nativePane(title,box=>box.append(add('p','تعذر عرض قالب Word الأصلي: '+e.message))));return;}}catch(e){return nativePane(title,box=>box.append(add('p',e.message)));}}
-  return nativePane(title,async box=>{
+  if(p.native==='paper')return previewPath('/api/signing/paper-attendance/template.pdf',p,title);
+  if(p.native==='central-record')return nativePane(title,async box=>{const r=await api('records/'+encodeURIComponent(p.source));if(!Number.isSafeInteger(r.version)||r.version!==p.version||r.cancelled)throw Error('تغير الإصدار؛ حدّث السجل');return actualBytes(box,await (await sharedPdf()).fetchBytes('/api/signing/records/'+encodeURIComponent(p.source)+'/preview-pdf?version='+p.version),title)});
+  if(p.native==='read-only'){b?.click();return}
+  return nativePane(title+' PDF',async box=>{
+   if(p.native==='word'){
+    const matches=(db.wordRecords497||[]).filter(x=>String(x.templateId)===String(p.source)&&x.pdf?.data&&x.pdf.revision===x.revision);
+    if(!matches.length){box.append(add('p','لا يوجد PDF مطابق للإصدار الحالي من هذا القالب Word. يُعرض Word الأصلي فقط كتقريب منفصل، ولا يُسمّى PDF.'),action('معاينة Word الأصلية',()=>window.schoolWord497?.previewTemplate?.(p.source)));return;}
+    return chooseDocuments(box,matches.map(x=>({title:x.title||x.pdf.name||title,bytes:()=>Uint8Array.from(atob(x.pdf.data),c=>c.charCodeAt(0))})),title);
+   }
    if(p.native==='letter'||p.native==='letter-saved'){
-    if(typeof identityLetterPages!=='function')return box.append(add('p','عارض الهوية الوزارية غير متاح حاليا. لا يُنشأ خطاب أو رقم جديد.'));
-    const row=p.native==='letter-saved'?(db.letters||[]).find(x=>String(x.id)===String(p.source)):null;
-    if(p.native==='letter-saved'&&!row)return box.append(add('p','لم يعد الخطاب متاحًا في السجل.'));if(row&&row.letterIdentityVersion!==1){if(row.centralLetterNumberRequired&&!row.transactionNumber){box.append(add('p','هذا الخطاب القديم غير مرقّم بعد. لا يُخصّص له رقم عند المعاينة.'));for(const value of [row.recipient,row.title,row.body,row.reason,row.details])if(value)box.append(add('p',String(value)));return;}const d=doc('letters',structuredClone(row));box.append(add('p','معاينة المحتوى المحلي للخطاب الأصلي؛ ليست نسخة PDF مؤرشفة.'));for(const pg of d.pages||[])for(const line of pg.lines||[])box.append(add('p',String(line)));return;}
+    const row=p.native==='letter-saved'?(db.letters||[]).find(x=>String(x.id)===String(p.source)):null;if(p.native==='letter-saved'&&!row)throw Error('لم يعد الخطاب المحفوظ متاحًا');
     const assignment=row?!!row.assignment:p.source==='newAssignment';
-    const meta={assignment,recipient:row?.recipient||'',topic:row?.title||'',body:row?.body||'',...(row?.tableV1?{tableV1:row.tableV1}:{}),teacher:row?.teacher?(db.staff||[]).find(x=>String(x.id)===String(row.teacher))?.name||'':'',reason:row?.reason||'',details:row?.details||'',from:row?.from?fmtUI4932(row.from):'',to:row?.to?fmtUI4932(row.to):'',director:db.director||'',draft:true};
-    const logo=new Image();logo.src='moe-logo4955.png';await logo.decode();
-    const imgs=await identityLetterPages({title,letterUnsignedSource:true},{letterIdentity:meta,header4955:['الرقم: مسودة','التاريخ: —','المرفقات: —']},logo);
-    if(!box.isConnected)return;box.append(add('p','معاينة بالهوية الوزارية الحالية، دون تخصيص رقم أو حفظ أو إرسال أو إدراج توقيع. ليست النسخة المعتمدة من الأرشيف.'));
-    for(const [i,src] of imgs.entries()){const im=add('img');im.src='data:image/jpeg;base64,'+src;im.alt='صفحة '+(i+1)+' من معاينة الخطاب';box.append(im)}return;
+    const local=async()=>{if(row&&row.letterIdentityVersion!==1&&(!row.centralLetterNumberRequired||row.transactionNumber))return pdf(doc('letters',structuredClone(row)));
+     const meta={assignment,recipient:row?.recipient||'',topic:row?.title||'',body:row?.body||'',...(row?.tableV1?{tableV1:row.tableV1}:{}),teacher:row?.teacher?(db.staff||[]).find(x=>String(x.id)===String(row.teacher))?.name||'':'',reason:row?.reason||'',details:row?.details||'',from:row?.from?fmtUI4932(row.from):'',to:row?.to?fmtUI4932(row.to):'',director:db.director||'',draft:true};
+     return pdf({title,path:title+'.pdf',pages:[{lines:[],letterIdentity:meta,header4955:['الرقم: '+(row?.transactionNumber||'مسودة'),'التاريخ: —','المرفقات: —']}]});};
+    if(row)return showCentralOrLocal(box,'letters',row,title,local);box.append(add('p','معاينة نموذج الخطاب الفارغ من محرك إخراج PDF، دون تخصيص رقم أو حفظ.'));return actualBytes(box,await local(),title);
    }
    if(p.native==='custom'){
-    const t=(db.templates13||[]).find(x=>String(x.id)===String(p.source));if(!t||!Array.isArray(t.fields)||!t.fields.length)return box.append(add('p','لا يوجد تعريف حقول محفوظ لهذا السجل.'));
-    box.append(add('p','معاينة حقول السجل المخصص كما حُفظت في المصمم. لا توجد نسخة PDF فارغة معتمدة؛ تُنشأ بعد تعبئة السجل.'));
-    for(const label of t.fields){const l=add('label',String(label)),v=add('span','—');v.className='hani-blank-field';l.append(v);box.append(l)}return;
-   }
-   if(p.native==='paper'){
-    const res=await fetch('/hani-sequential-ui.html?portal=1&paper=1',{credentials:'same-origin',cache:'no-store'});if(!res.ok)throw Error('تعذر تحميل نموذج الحضور.');
-    const html=new DOMParser().parseFromString(await res.text(),'text/html');const form=html.querySelector('#paper-attendance-create');
-    if(!form)throw Error('لم يوجد نموذج الحضور الأصلي.');
-    box.append(add('p','معاينة حقول النموذج الفعلي لتعطل حضوري. لا يُنشأ الطلب ولا يرسل للمعلم؛ المستند النهائي لا يصدر إلا بعد تسجيل الحضور والانصراف والتوقيعات واعتماد المدير.'));
-    for(const field of form.querySelectorAll('label')){const label=field.cloneNode(true);label.querySelectorAll('input,select,textarea,button,script').forEach(x=>x.remove());const txt=label.textContent.trim();if(!txt)continue;const l=add('label',txt),v=add('span','—');v.className='hani-blank-field';l.append(v);box.append(l)}
-    return;
+    const t=(db.templates13||[]).find(x=>String(x.id)===String(p.source));if(!t||!Array.isArray(t.fields)||!t.fields.length)throw Error('لا يوجد تعريف حقول محفوظ لهذا السجل.');
+    const path=t.category+'/سجل-'+t.id+'/',docs=customDocs13().filter(d=>d.path.startsWith(path));
+    if(!docs.length){box.append(add('p','القالب الفارغ للسجل المخصص من نفس محرك التصدير؛ لم يُنشأ سجل أو يُحفظ.'));return actualBytes(box,await pdf({title:t.name,path:path+t.name+'.pdf',pages:[{lines:t.fields.map(f=>f+' : —')}]}),title);}
+    return chooseDocuments(box,docs.map(d=>({title:d.title+' · '+d.path.split('/').at(-1),bytes:()=>pdf(structuredClone(d))})),title,()=>pdf({title:t.name,path:path+t.name+'.pdf',pages:[{lines:t.fields.map(f=>f+' : —')}]}));
    }
    if(p.native==='saved'){
-    const record=(db[p.kind]||[]).find(x=>String(x.id)===String(p.source));if(!record)return box.append(add('p','لم يعد السجل المحفوظ متاحًا.'));
-    const d=doc(p.kind,structuredClone(record));box.append(add('p','معاينة محتوى السجل المحلي؛ يمكن استعراض PDF المعتمد من مساره الأصلي.'));
-    for(const pg of d.pages||[])for(const line of pg.lines||[])box.append(add('p',String(line)));return;
+    const row=(db[p.kind]||[]).find(x=>String(x.id)===String(p.source));if(!row)throw Error('لم يعد السجل المحفوظ متاحًا.');return showCentralOrLocal(box,p.kind,row,title,()=>pdf(doc(p.kind,structuredClone(row))));
    }
-   if(p.native==='data-view')return box.append(add('p','هذا سجل حي يُبنى من بيانات الطالب أو الاعتمادات الفعلية، وليس قالب PDF فارغًا. اختر السجل المعني والطالب للاطلاع عليه.'));
-   box.append(add('p','لا توجد معاينة PDF معتمدة أو قالب مستقل لهذا السجل حاليًا. لم يُنشأ أو يُحفظ أي مستند.'));
+   if(p.native==='data-view'){box.append(add('p','هذا سجل حي؛ اختر الطالب والفترة في السجل لعرض بياناته الفعلية، ولا تُستبدل بملف PDF وهمي.'),action('فتح السجل',()=>b?.click()));return;}
+   box.append(add('p','لا يتوفر لهذا السجل مصدر PDF محفوظ أو قالب مطابق بعد. لم يُنشأ مستند بديل.'));
   });
  }
+ async function chooseDocuments(box,docs,title,blank){const sel=add('select'),output=add('div');sel.setAttribute('aria-label','المستند الموجود للمعاينة');for(let i=0;i<docs.length;i++){const o=add('option',docs[i].title);o.value=String(i);sel.append(o)}let serial=0;const display=async resolver=>{const g=++serial;output.replaceChildren();const holder=add('div');output.append(holder);try{const bytes=await resolver();if(g===serial&&holder.isConnected)await actualBytes(holder,bytes,title)}catch(e){if(g===serial&&holder.isConnected)holder.textContent='تعذرت المعاينة: '+e.message;}};sel.onchange=()=>display(docs[+sel.value].bytes);box.append(sel);if(blank)box.append(action('معاينة النموذج الفارغ',()=>display(blank)));box.append(output);await display(docs[0].bytes);}
  function openPane(title,body){
   const old=[...root.children],pane=add('section');pane.className='hani-preview-pane';
   const header=add('header'),label=add('h2',title+' — معاينة'),close=action('إغلاق المعاينة',()=>finish());close.dataset.haniPreviewClose='1';const backTrigger=action('رجوع',()=>close.click());backTrigger.hidden=true;backTrigger.setAttribute('data-hani-duplicate-page','');header.append(label,close,backTrigger);pane.append(header,body);
@@ -163,16 +171,16 @@
  }
  function nativePane(title,fill){const box=add('div');box.className='hani-native-review';openPane(title,box);const status=add('p','جارٍ إعداد المعاينة…');box.append(status);Promise.resolve().then(()=>fill(box)).catch(e=>{if(box.isConnected)box.append(add('p','تعذرت المعاينة: '+e.message))}).finally(()=>status.remove());}
  function previewPath(path,p,title){
-  const box=add('div');box.className='hani-native-review';const url=new URL(path,location.href),asset=path.split('/').pop().replace(/\.pdf$/,'');
-  if(p.reference||['waiting','accountability'].includes(p.asset))box.append(add('p','القالب الوزاري المرجعي الفارغ؛ المستند الفعلي يُنشأ من السجل وبياناته.'));
-  const status=add('p','جارٍ عرض صفحات PDF الأصلية…');status.setAttribute('role','status');const pages=add('div');pages.className='hani-preview-pages';box.append(status,pages);
-  const item=window.schoolCatalog4990.find(x=>Number(asset.slice(-2))===x.id),thumb=asset.startsWith('identity-')?item?.thumbNew:item?.thumbOriginal;
-  if(/^data:image\/jpeg;base64,/.test(thumb||'')){const img=add('img');img.alt='معاينة الصفحة الأولى من القالب الأصلي';img.src=thumb;img.style.cssText='display:block;width:100%;height:auto;object-fit:contain;margin:0 auto;background:white';pages.append(img);status.textContent='الصفحة الأولى من PDF الأصلي؛ جارٍ عرض جميع الصفحات…';}
-  const note=add('p','يمكن تنزيل الملف الأصلي كاملًا دون ضغط أو تعديل.');const dl=add('a','تنزيل PDF الكامل');dl.href=url.href;dl.download=path.split('/').pop();note.append(' ',dl);box.append(note);openPane(title+' PDF',box);
-  const loadLocal=()=>window.HaniPdfPreview?Promise.resolve(window.HaniPdfPreview):new Promise((resolve,reject)=>{const script=add('script');script.src='/hani-pdf-preview.js';const timer=setTimeout(()=>{script.remove();reject(Error('انتهت مهلة عارض PDF'))},8000);script.onload=()=>{clearTimeout(timer);window.HaniPdfPreview?resolve(window.HaniPdfPreview):reject(Error('عارض غير متاح'))};script.onerror=()=>{clearTimeout(timer);reject(Error('عارض غير متاح'))};document.head.append(script)});
-  (async()=>{try{const res=await fetch(new URL('template-page-previews/manifest.json',location.href),{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(8000)});if(!res.ok)throw Error('لا توجد صفحات جاهزة');const manifest=await res.json(),entry=manifest[asset];if(!entry?.pages?.length||entry.pages.length>100)throw Error('لا توجد صفحات جاهزة');const rx=new RegExp('^'+asset+'-\\d+\\.jpg$');const imgs=await Promise.all(entry.pages.map(async(name,i)=>{if(!rx.test(name))throw Error('صفحة غير متاحة');const img=add('img');img.alt='الصفحة '+(i+1)+' من '+entry.pages.length;img.style.cssText='display:block;width:100%;height:auto;object-fit:contain;margin:8px auto;background:white';img.src=new URL('template-page-previews/'+name,location.href).href;await img.decode();return img}));if(!pages.isConnected)return;pages.replaceChildren(...imgs);pages.dataset.pdfRendered=String(imgs.length);status.textContent='تم عرض جميع صفحات PDF الأصلي ('+imgs.length+').';return}catch(e){}
-   try{if(!pages.isConnected)return;const lib=await loadLocal();const count=await lib.renderUrl(url.href,pages);if(count&&pages.isConnected)status.textContent='تم عرض جميع صفحات PDF الأصلي ('+count+').';}catch(e){if(pages.isConnected)status.textContent=pages.childElementCount?'تعذر عرض كل الصفحات هنا. تظهر الصفحة الأولى من المصدر؛ نزّل PDF الكامل للاطلاع على باقي الصفحات.':'تعذر عرض PDF داخل هذه الشاشة. استخدم تنزيل PDF الكامل.';}
-  })();
+ const box=add('div');box.className='hani-native-review';const url=new URL(path,location.href),asset=path.split('/').pop().replace(/\.pdf$/,'');
+ if(p.reference||['waiting','accountability'].includes(p.asset))box.append(add('p','القالب الوزاري المرجعي الفارغ؛ المستند الفعلي يُنشأ من السجل وبياناته.'));
+ const status=add('p','جارٍ عرض صفحات PDF الأصلية…');status.setAttribute('role','status');const pages=add('div');pages.className='hani-preview-pages';box.append(status,pages);
+ const item=window.schoolCatalog4990.find(x=>Number(asset.slice(-2))===x.id),thumb=asset.startsWith('identity-')?item?.thumbNew:item?.thumbOriginal;
+ if(/^data:image\/jpeg;base64,/.test(thumb||'')){const img=add('img');img.alt='معاينة الصفحة الأولى من القالب الأصلي';img.src=thumb;img.style.cssText='display:block;width:100%;height:auto;object-fit:contain;margin:0 auto;background:white';pages.append(img);}
+ openPane(title+' PDF',box);
+ const prepare=(async()=>{try{const lib=await sharedPdf(),bytes=await lib.fetchBytes(url.href);if(!box.isConnected)return null;const dispose=lib.fileControls(bytes,title,box),watch=new MutationObserver(()=>{if(!box.isConnected){watch.disconnect();dispose()}});watch.observe(root,{childList:true,subtree:true});return {lib,bytes};}catch(e){if(box.isConnected)box.append(add('p','تعذر تجهيز ملف PDF للتنزيل في الوقت الحالي.'));return null}})();
+ (async()=>{try{const res=await fetch(new URL('template-page-previews/manifest.json',location.href),{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(8000)});if(!res.ok)throw Error('لا توجد صفحات جاهزة');const manifest=await res.json(),entry=manifest[asset];if(!entry?.pages?.length||entry.pages.length>100)throw Error('لا توجد صفحات جاهزة');const rx=new RegExp('^'+asset+'-\\d+\\.jpg$');const imgs=await Promise.all(entry.pages.map(async(name,i)=>{if(!rx.test(name))throw Error('صفحة غير متاحة');const img=add('img');img.alt='الصفحة '+(i+1)+' من '+entry.pages.length;img.style.cssText='display:block;width:100%;height:auto;object-fit:contain;margin:8px auto;background:white';img.src=new URL('template-page-previews/'+name,location.href).href;await img.decode();return img}));if(!pages.isConnected)return;pages.replaceChildren(...imgs);pages.dataset.pdfRendered=String(imgs.length);status.textContent='تم عرض جميع صفحات PDF الأصلي ('+imgs.length+').';return}catch(e){}
+ try{const ready=await prepare;if(!ready||!pages.isConnected)throw Error('المصدر غير متاح');const count=await ready.lib.renderBytes(ready.bytes,pages);if(count&&pages.isConnected)status.textContent='تم عرض جميع صفحات PDF الأصلي ('+count+').';}catch(e){if(pages.isConnected)status.textContent=pages.childElementCount?'تعذر عرض كل الصفحات هنا. تظهر الصفحة الأولى من المصدر.':'تعذر عرض PDF داخل هذه الشاشة. لم تُعرض معاينة بديلة.';}
+ })();
  }
  function wordManage(id,kind){
   window.schoolWord497?.library();const attr=kind==='edit'?'data-t496':'data-del497';const b=[...document.querySelectorAll('dialog[open] ['+attr+']')].find(x=>x.getAttribute(attr)===id);
@@ -208,11 +216,11 @@ function renderMoved(grid,destination){if(!grid)return;for(const [key,m] of Obje
   if(['home','records','meetings'].includes(route)||/^period[0-3]$/.test(route))root.querySelectorAll('.grid').forEach(g=>g.classList.add('hani-outer-grid'));
   else root.querySelectorAll('.hani-outer-grid').forEach(g=>g.classList.remove('hani-outer-grid'));
   const seen=new Set();
-  for(const b of root.querySelectorAll('button.tile,[data-pilot494] button,#meetingCatalog4991 button,[data-a13="open"],[data-act="openDoc"],[data-record-readonly]')){
+  for(const b of root.querySelectorAll('button.tile,[data-pilot494] button,#meetingCatalog4991 button,[data-a13="open"],[data-act="openDoc"],[data-record-readonly],[data-record-preview-id],[data-record-template-id]')){
    if(b.closest('[hidden],.hani-preview-pane,.hani-compact-preview')||b.dataset.haniDirectPreview||b.dataset.haniMovedCard)continue;
    const title=b.querySelector('b')?.textContent?.trim()||b.textContent.trim();
    const p=spec(b,title,route,typeof draft!=='undefined'?draft:null,window.schoolCatalog4990);if(!p)continue;
-   if((p.native&&['saved','letter-saved','read-only','data-view'].includes(p.native))||b.dataset.a13==='open'){const prev=action('معاينة',()=>preview(p,plain(title),b));prev.className='hani-direct-preview';prev.setAttribute('aria-label','معاينة '+plain(title));b.dataset.haniDirectPreview='1';if(b.parentElement?.classList.contains('listrow'))b.parentElement.append(prev);else{const hold=add('div');hold.className='hani-compact-preview';b.before(hold);hold.append(b,prev);}continue;}
+   if((p.native&&['saved','letter-saved','read-only','data-view','central-record'].includes(p.native))||b.dataset.a13==='open'){const prev=action('معاينة',()=>preview(p,plain(title),b));prev.className='hani-direct-preview';prev.setAttribute('aria-label','معاينة '+plain(title));b.dataset.haniDirectPreview='1';if(b.parentElement?.classList.contains('listrow'))b.parentElement.append(prev);else{const hold=add('div');hold.className='hani-compact-preview';b.before(hold);hold.append(b,prev);}continue;}
    const id=b.dataset.recordKey||canonical(p,plain(title)),key=id?(b.dataset.recordKey||favoriteKey(id,b)):null;
    const existing=b.closest('.hani-record-card');
    if(key&&seen.has(key)){(existing||b).hidden=true;continue}if(key)seen.add(key);

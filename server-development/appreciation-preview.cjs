@@ -31,4 +31,5 @@ function approvedHtml(record){
  const drawing='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 176" width="134" height="47" aria-hidden="true"><g transform="translate('+n(240*(1-k))+' '+n(88*(1-k))+') scale('+n(k)+')">'+parts+'</g></svg>';
  return layout(cert,drawing,record.id+' | v'+record.version);
 }
-module.exports={draftHtml,approvedHtml};
+function previewHtml(record){const cert=record?.appreciation,slot=record?.slots?.[0];if(cert?.schema!==1||record.cancelled)throw Error('الشهادة غير متاحة');return layout(cert,slot?.ink?require('./accountability-pdf.cjs').vectors(slot):null,null);}
+module.exports={draftHtml,approvedHtml,previewHtml};

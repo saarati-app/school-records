@@ -71,8 +71,8 @@
   const $=id=>host.querySelector('#'+id);
   const el=(tag,str)=>{const n=document.createElement(tag);if(str!==undefined)n.textContent=str;return n;};
   const frame=$('tvFrame'),sheet=$('tvSheet'),scaleLabel=$('tvScale'),print=$('tvPrint'),select=$('tvTeacher'),copy=$('tvCopies'),layout=$('tvLayout');
-  let data=null,scale=1,touches=new Map(),pinch=null,touchStart=null,pdfUrl=null;const classSelect=$('tvClass');
-  function revokePdf(){if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=null;$('tvPdfOpen').hidden=true;$('tvPdfDownload').hidden=true;}
+  let data=null,scale=1,touches=new Map(),pinch=null,touchStart=null,pdfUrl=null,pdfBlob=null;const classSelect=$('tvClass');
+  function revokePdf(){if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=null;pdfBlob=null;$('tvPdfOpen').hidden=true;$('tvPdfDownload').hidden=true;}
   function apply(value){scale=sheet.classList.contains('unified')?Math.max(.15,Math.min(3,value)):bound(value);sheet.style.zoom=String(scale);scaleLabel.textContent=Math.round(scale*100)+'٪';}
   function clear(){revokePdf();data=null;touches.clear();pinch=null;touchStart=null;sheet.replaceChildren();select.replaceChildren();classSelect.replaceChildren();$('tvInfo').textContent='';host.hidden=true;apply(1);}
   function set(next){
@@ -130,7 +130,7 @@
   for(const id of ['tvMode','tvTeacher','tvClass','tvCopies','tvLayout'])$(id).addEventListener('change',render);
   $('tvPlus').onclick=()=>apply(scale+.15);$('tvMinus').onclick=()=>apply(scale-.15);$('tvReset').onclick=()=>apply(1);
   print.onclick=()=>{if(data&&sheet.children.length)window.print();};
-  $('tvPdf').onclick=()=>{if(!data||!sheet.querySelector('tbody tr'))return;try{revokePdf();const blob=pdfFromCanvases(renderPdfPages(sheet));pdfUrl=URL.createObjectURL(blob);const open=$('tvPdfOpen'),download=$('tvPdfDownload');open.href=download.href=pdfUrl;open.hidden=download.hidden=false;download.click();}catch(e){$('tvInfo').textContent=e.message;}};
+  $('tvPdf').onclick=()=>{if(!data||!sheet.querySelector('tbody tr'))return;try{revokePdf();const blob=pdfFromCanvases(renderPdfPages(sheet));pdfBlob=blob;pdfUrl=URL.createObjectURL(blob);const open=$('tvPdfOpen'),download=$('tvPdfDownload');download.href=pdfUrl;open.onclick=async e=>{e.preventDefault();if(!pdfBlob)return;try{await window.HaniPdfPreview.openBytes(new Uint8Array(await pdfBlob.arrayBuffer()),{title:'معاينة الجدول الدراسي',filename:'timetable-A4.pdf'});}catch(err){$('tvInfo').textContent=err.message;}};open.hidden=download.hidden=false;download.click();}catch(e){$('tvInfo').textContent=e.message;}};
   window.addEventListener('pagehide',revokePdf);
   return {set,clear};
  }

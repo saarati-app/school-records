@@ -25,6 +25,10 @@ test('actual owner teacher profile controls exact account, revokes sessions and 
  assert.equal((await call(nonownerToken,{...retireBody,expectedAccount:'nonowner-profile'})).status,403);
  assert.equal((await call(ownerToken,{...retireBody,revision:0})).status,409);
  assert.equal((await call(ownerToken,{...retireBody,target:'keep-account'})).status,409);
+ assert.equal((await call(ownerToken,{...retireBody,deviceProfile:{...extra,legacy:{temporary_password:'SYNTHETIC-MUST-NOT-ARCHIVE'}}})).status,409);
+ const badArchive=(await stage.read(owner)).payload;assert.equal(badArchive.rawRetiredStaff2026,undefined);assert.ok(!JSON.stringify(badArchive).includes('SYNTHETIC-MUST-NOT-ARCHIVE'));
+ assert.equal((await pool.query("SELECT active FROM hani_sign_accounts WHERE id='extra-account'")).rows[0].active,true);
+
  assert.equal((await call(ownerToken,{...retireBody,source:'keep',target:'keep-account',profileName:keep.name,deviceProfile:keep})).status,409,'protected ledger prevents roster retirement');
  await assert.rejects(()=>accounts.change(owner,{action:'disable',id:'keep-account',expectedManager:owner.id,expectedSource:'extra'}),{status:409});
  const win=await chromium.launch(),ipad=await webkit.launch();browsers.push(win,ipad);

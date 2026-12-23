@@ -23,6 +23,11 @@ async function guardStaffRemovals(c,school,previous,next){
  if(exists){const linked=await c.query('SELECT 1 FROM hani_staff_account_bindings WHERE school=$1 AND source_staff_id=ANY($2::text[]) LIMIT 1',[school,removed]);if(linked.rowCount)fail(409,'Cannot remove a centrally bound staff identity');}
 }
 const archivedStaff=p=>Array.isArray(p?.rawRetiredStaff2026)?p.rawRetiredStaff2026:[];
+function hasCredentialField(node){
+ if(!node||typeof node!=='object')return false;
+ return Object.entries(node).some(([key,value])=>/(password|passphrase|secret|credential|token|apikey|privatekey|authorization|session|^pass$|^pw$|^pin$|^otp$|كلمة.?المرور|الرقم.?السري|رمز.?الدخول)/iu.test(key.replace(/[_ -]/g,''))||hasCredentialField(value));
+}
+
 function preserveRetired(previous,next){
  const archived=archivedStaff(previous);
  if(archived.some(x=>(next.staff||[]).some(row=>String(row.id)===x.id)||staffReference(next,x.id)))fail(409,'Retired staff cannot be reassigned or restored by an old snapshot');
@@ -133,6 +138,7 @@ function open(pool,{numbering=false}={}){
    if(staffReference(stage.payload,b.source)||staffReference(stage.payload,b.target)||await centralStaffReferences(c,w.school,b.target))fail(409,'المعلم مرتبط بسجلات أو جدول أو معاملات مركزية. يمكن إيقاف حسابه مع إبقاء هويته محفوظة، ولا يمكن حذفه من القائمة.');
    const profile=matches[0],deviceProfile=b.deviceProfile;
    if(!deviceProfile||typeof deviceProfile!=='object'||Array.isArray(deviceProfile)||String(deviceProfile.id)!==b.source||typeof deviceProfile.name!=='string'||typeof b.profileName!=='string'||b.profileName!==deviceProfile.name||deviceProfile.name.length>150||Buffer.byteLength(JSON.stringify(deviceProfile))>128000)fail(400,'احفظ بيانات المعلم أولاً.');
+   if(hasCredentialField(profile)||hasCredentialField(deviceProfile))fail(409,'يحتوي سجل المعلم على حقول دخول قديمة؛ أوقف الحساب أولاً وراجع البيانات قبل الأرشفة.');
    const archive={id:b.source,account:b.target,profile,deviceProfile,actor:w.id,at:new Date().toISOString()};
    const payload={...stage.payload,staff:stage.payload.staff.filter(x=>String(x.id)!==b.source),rawRetiredStaff2026:[...archivedStaff(stage.payload),archive]},manifest=inventory(payload),json=JSON.stringify(payload);
    if(Buffer.byteLength(json)>2000000)fail(413,'Snapshot too large');

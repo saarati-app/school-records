@@ -138,9 +138,8 @@ function open(pool,{numbering=false}={}){
     const draftPending=!!draft&&JSON.stringify(draft)!==JSON.stringify(approved);
     return {revision:row?.revision||0,actor:w.id,reference:draftPending?draft:approved,approvedReference:approved,draftPending,approvedEffective:row?.payload?.v5ApprovedTimetableReference?.effective||null,approvedSections:{},accounts:accounts.filter(x=>x.id===w.id)};
    }
-   const bindingTable=(await c.query("SELECT to_regclass('public.hani_staff_account_bindings') IS NOT NULL AS present")).rows[0].present;
-   const bindings=bindingTable?(await c.query('SELECT source_staff_id,account FROM hani_staff_account_bindings WHERE school=$1',[w.school])).rows:[];
-   const legacy=require('./v5-timetable-reference.cjs').legacyAssignmentSuggestions(row?.payload||{},reference,accounts,bindings);
+   let legacy={pending:false,items:[],unresolved:0};
+   if(reference&&row?.payload?.schedule20){const bindingTable=(await c.query("SELECT to_regclass('public.hani_staff_account_bindings') IS NOT NULL AS present")).rows[0].present;const bindings=bindingTable?(await c.query('SELECT source_staff_id,account FROM hani_staff_account_bindings WHERE school=$1',[w.school])).rows:[];legacy=require('./v5-timetable-reference.cjs').legacyAssignmentSuggestions(row.payload,reference,accounts,bindings);}
    return {revision:row?.revision||0,actor:w.id,reference,approvedEffective:row?.payload?.v5ApprovedTimetableReference?.effective||null,approvedSections:row?.payload?.v5ApprovedTimetableReference?.sections||{},accounts,legacyAssignmentSuggestions:legacy.items,legacyAssignmentPending:legacy.pending,legacyAssignmentUnresolved:legacy.unresolved};
   };
   if(owner)return transaction(a,(c,w)=>q(c,w,false));
@@ -148,9 +147,10 @@ function open(pool,{numbering=false}={}){
  },
  saveTimetableReference(a,b){return transaction(a,async(c,w)=>{
   if(b?.expectedAccount!==w.id||!Number.isSafeInteger(b.revision)||b.revision<0)fail(409,'تغيرت جلسة الدخول؛ أعد تحميل الجدول');
-  const reference=require('./v5-timetable-reference.cjs').normalize(b.reference,await referenceAccounts(c,w.school));
   const old=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[w.school])).rows[0];
   if((old?.revision||0)!==b.revision)fail(409,'تغيرت النسخة المركزية؛ أعد تحميل الجدول');
+  // Same lock order as exact binding/retirement: stage, then active accounts.
+  const reference=require('./v5-timetable-reference.cjs').normalize(b.reference,await referenceAccounts(c,w.school));
   let legacyMarker=old?.payload?.v5LegacyAssignmentImport;
   if(b.scopedAccount!==undefined){
    if(typeof b.scopedAccount!=='string'||!old?.payload?.v5TimetableReference)fail(400,'حدد المعلم المرتبط أولًا');

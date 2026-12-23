@@ -20,15 +20,15 @@ test('raw V5 retries transient script startup without faulting verified snapshot
    const ctx=await browser.newContext({...options,serviceWorkers:'block'});
    await ctx.addCookies([{name:'hani_session',value:await auth.issue(owner.id),url:origin,httpOnly:true,sameSite:'Strict'}]);
    await ctx.addInitScript(({seed})=>{if(!localStorage.getItem('school-idb-492-migrated')&&!localStorage.getItem('school-web-v1'))localStorage.setItem('school-web-v1',JSON.stringify({...seed,staff:[{id:'teacher-a',name:'معلم اختبار أول'}],v5TimetableReference:{fixture:'central reference'}}))},{seed});
-   let blocked=true,assetFailures=0;
-   await ctx.route('**/daily4992.js*',async route=>{if(blocked){assetFailures++;await route.abort('failed');return}const original=await route.fetch();const body=(await original.text())+'\n;window.__bootDailyExecutions=(window.__bootDailyExecutions||0)+1;';await route.fulfill({response:original,body})});
+   let blocked=true,assetFailures=0,assetSuccesses=0;
+   await ctx.route('**/daily4992.js*',async route=>{if(blocked){assetFailures++;await route.abort('failed');return}assetSuccesses++;const original=await route.fetch();const body=(await original.text())+'\n;window.__bootDailyExecutions=(window.__bootDailyExecutions||0)+1;';await route.fulfill({response:original,body})});
    const page=await ctx.newPage();await page.goto(entry,{waitUntil:'domcontentloaded'});
    const waiting=page.locator('#hani-boot-cover[data-hani-boot-state="waiting"]');await waiting.waitFor({timeout:15000});
    assert.ok(assetFailures>=1);assert.equal(await page.locator('#storage492-error').count(),0);
    assert.equal(await page.evaluate(()=>schoolStorage492.failed),false);assert.equal(await page.evaluate(()=>schoolStorage492.state.verified),true);
    assert.deepEqual(await page.evaluate(()=>schoolStorage492.readInitial().staff.map(x=>x.id)),['teacher-a']);
    // No data reset/reload and no app interaction behind the boot gate.
-   blocked=false;await page.evaluate(()=>window.dispatchEvent(new Event('online')));await page.locator('#hani-boot-cover').waitFor({state:'detached',timeout:15000});
+   blocked=false;await page.evaluate(()=>window.dispatchEvent(new Event('online')));try{await page.locator('#hani-boot-cover').waitFor({state:'detached',timeout:15000})}catch(e){console.log('BOOT_RECOVERY_DIAGNOSTIC',tag,{assetFailures,assetSuccesses,cover:await page.locator('#hani-boot-cover').textContent()});throw e}
    await page.waitForFunction(()=>document.getElementById('hani-central-sync-state')?.textContent.includes('متزامن مع مرفقي'));
    assert.equal(await page.evaluate(()=>window.__bootDailyExecutions),1);
    assert.equal(await page.locator('#storage492-error').count(),0);
@@ -46,6 +46,13 @@ test('raw V5 retries transient script startup without faulting verified snapshot
    assert.equal((await stage.read(owner)).payload.staff.some(x=>x.id===id),true);
    assert.equal(await page.evaluate(()=>window.__bootDailyExecutions),1);
    console.log('HANI_RAW_BOOT_TRANSIENT_ASSET_RECOVERY_AND_LOCAL_CENTRAL_STATUS_PASS',tag);
+   // Confirm a real 401 at the identity endpoint is distinguished from the
+   // earlier HTTP 503; never reset storage or redirect on a transient response.
+   let expired=true;await ctx.route('**/api/signing/me',async route=>{if(expired){await route.fulfill({status:401,contentType:'application/json',body:'{"error":"fixture expired session"}'});return}await route.continue()});
+   await page.evaluate(()=>HaniRawCentralSync.sync());await page.waitForFunction(()=>document.getElementById('hani-central-sync-state')?.textContent.includes('انتهت جلسة المزامنة المركزية'));
+   assert.equal(await page.evaluate(()=>schoolStorage492.failed),false);assert.equal(await page.evaluate(id=>schoolStorage492.readInitial().staff.some(x=>x.id===id),id),true);
+   expired=false;await page.evaluate(()=>window.dispatchEvent(new Event('online')));await page.waitForFunction(()=>document.getElementById('hani-central-sync-state')?.textContent.includes('متزامن مع مرفقي'));
+   console.log('HANI_RAW_TRUE_IDENTITY_401_DISTINGUISHED_FROM_MAINTENANCE_PASS',tag);
    await ctx.close();
    // A genuinely malformed legacy snapshot must remain untouched and show the
    // real storage rescue gate, not retry UI or a success status.

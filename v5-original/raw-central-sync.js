@@ -87,7 +87,16 @@
    if(e.retryLocal){pending=true;return}
    if(storage.failed||e.storageFault){if(!storage.failed)storage.fail(e);status('توقف الحفظ لحماية السجلات؛ تحقق من النسخة المحلية',true);return}
    if(e.network||[408,429].includes(e.status)||e.status>=500||!navigator.onLine){offlineStatus();return}
-   if(e.authorization||e.status===401||e.status===403){status('انتهت جلسة المزامنة المركزية؛ '+localHint(),true);return}
+   if(e.authorization){status('الحساب الحالي غير مخول بالمزامنة؛ '+localHint(),true);return}
+   if(e.status===401||e.status===403){
+    // A route-level error alone does not prove the sign-in expired. Confirm
+    // the actual identity endpoint; maintenance/network is still temporary.
+    try{const actor=await request('me');if(actor.role==='manager'&&actor.id){status('تعذر إذن المزامنة للحساب الحالي؛ '+localHint(),true);return}status('الحساب الحالي غير مخول بالمزامنة؛ '+localHint(),true);return}
+    catch(auth){if(auth.status===401){status('انتهت جلسة المزامنة المركزية؛ '+localHint(),true);return}
+     if(auth.status===403){status('الحساب الحالي غير مخول بالمزامنة؛ '+localHint(),true);return}
+     if(auth.network||[408,429].includes(auth.status)||auth.status>=500){offlineStatus();return}
+     status('تعذر التحقق من صلاحية المزامنة؛ '+localHint(),true);return}
+   }
    if(e.status===413){status('حجم النسخة أكبر من حد الحفظ المركزي؛ '+localHint(),true);return}
    status((e.integrity?e.message:'تعذر تأكيد المزامنة مع مرفقي')+'؛ '+localHint(),true)
   }

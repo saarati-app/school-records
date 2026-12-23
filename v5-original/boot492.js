@@ -16,7 +16,7 @@ const cover=document.createElement('div');cover.id='hani-boot-cover';cover.setAt
 function bootNotice(text,state='loading'){cover.dataset.haniBootState=state;cover.replaceChildren(document.createTextNode(text))}
 bootNotice('سجلاتي — جارٍ فتح التخزين والتحقق من البيانات…');
 let bootError=null,storageVerified=false;const watch=e=>{bootError=e.error||Error(e.message||'خطأ في بدء البرنامج')};window.addEventListener('error',watch);
-const loaded=new Set(),pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const loaded=new Set(),pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));let retrySerial=0;const retryEpoch=globalThis.crypto?.randomUUID?.()||String(Date.now());
 function assetURL(path){
  const u=new URL(path,location.href);
  if(hosted){const root=new URL('./',location.href);
@@ -25,9 +25,13 @@ function assetURL(path){
  return u.href;
 }
 function removePreload(url){for(const link of document.querySelectorAll('link[rel=preload][as=script]'))if(link.href===url)link.remove()}
-function loadOnce(url){
+function loadOnce(url,retry=false){
  if(loaded.has(url))return Promise.resolve();
- return new Promise((resolve,reject)=>{const s=document.createElement('script');s.async=false;s.src=url;
+ // WebKit/Edge may negatively cache a failed preload. Retry only the exact
+ // approved filename on the same origin, with the original version query
+ // unchanged and a fresh request nonce; the execution key remains canonical.
+ const request=new URL(url);if(hosted&&retry)request.searchParams.set('_hani_boot_retry',retryEpoch+'-'+(++retrySerial));
+ return new Promise((resolve,reject)=>{const s=document.createElement('script');s.async=false;s.src=request.href;
   s.onload=()=>{s.onload=s.onerror=null;loaded.add(url);resolve()};
   s.onerror=()=>{s.onload=s.onerror=null;s.remove();removePreload(url);reject(Object.assign(Error('تعذر تحميل '+new URL(url).pathname.split('/').pop()),{bootAsset:true}))};
   document.head.append(s);
@@ -45,17 +49,29 @@ function waitForConnection(path,first){
   if(first&&navigator.onLine)timer=setTimeout(wake,10000);
  });
 }
+async function checkBootAuthorization(){
+ if(!navigator.onLine)return;
+ let r;try{r=await fetch('/api/signing/me',{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(4000)})}catch{return}
+ if(r.status===401)throw Object.assign(Error('انتهت جلسة الدخول إلى سجلاتي.'),{bootAuth:true});
+ if(r.status===403)throw Object.assign(Error('الحساب الحالي غير مخول بفتح سجلاتي.'),{bootAuth:true});
+ if(!r.ok)return;
+ let actor;try{actor=await r.json()}catch{return}
+ if(actor?.role!=='manager')throw Object.assign(Error('الحساب الحالي غير مخول بفتح سجلاتي.'),{bootAuth:true});
+ let access;try{access=await fetch('/api/signing/project-owner/access',{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(4000)})}catch{return}
+ if(access.status===401||access.status===403)throw Object.assign(Error('تعذر إذن فتح سجلاتي لهذا الحساب.'),{bootAuth:true});
+ if(access.ok){let grant;try{grant=await access.json()}catch{return}if(grant.allowed!==true||grant.nativeV5!==true)throw Object.assign(Error('الحساب الحالي غير مخول بفتح سجلاتي.'),{bootAuth:true})}
+}
 async function loadBootAsset(path,required=true){
  const url=assetURL(path);let rounds=0;
  for(;;){for(let n=0;n<(hosted?3:1);n++){
-   try{await loadOnce(url);return}catch(e){
+   try{await loadOnce(url,n>0||rounds>0);return}catch(e){
     if(!e.bootAsset||bootError||!hosted)throw bootError||e;
     if(n<2)await pause(n===0?350:900);
     else if(!required)throw e;
    }
   }
   if(bootError)throw bootError;
-  await waitForConnection(path,rounds++===0);if(bootError)throw bootError;
+  if(hosted)await checkBootAuthorization();await waitForConnection(path,rounds++===0);if(bootError)throw bootError;
  }
 }
 // Optional central scripts recover independently once the local V5 shell is safe.
@@ -97,7 +113,7 @@ try{
  else{
   // Executed-code failures are not storage corruption. Fail closed behind the
   // boot cover; preserve the last verified snapshot and allow a safe reload.
-  bootNotice('تعذر تشغيل واجهة سجلاتي. آخر نسخة مؤكدة محفوظة على الجهاز. لم يتم حذف البيانات.','error');
+  bootNotice((e.bootAuth?e.message+' ': 'تعذر تشغيل واجهة سجلاتي. ')+(window.schoolStorage492?.state.revision?'آخر نسخة مؤكدة محفوظة على الجهاز. ':'')+'لم يتم حذف البيانات.','error');
   const reload=document.createElement('button');reload.type='button';reload.textContent='إعادة فتح سجلاتي';reload.onclick=()=>location.reload();cover.append(reload);
   if(window.schoolStorage492?.state.revision){const backup=document.createElement('button');backup.type='button';backup.textContent='تنزيل آخر نسخة مؤكدة';backup.onclick=()=>window.schoolStorage492.exportCommitted();cover.append(backup)}
  }

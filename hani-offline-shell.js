@@ -51,7 +51,7 @@
  window.addEventListener('hani-offline-device-locked',()=>{closed();status('أُقفلت النسخة بسبب تغيير الحساب أو إنهاء الجلسة. لم تُحذف المسودات.');});
  window.addEventListener('pagehide',()=>{vault?.lock();closed();});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&!busy){vault?.lock();closed();}else if(document.visibilityState==='visible'&&mode==='device'&&!manualLock&&!unlocked&&!busy){void open(false)}});
- if('serviceWorker' in navigator&&window.isSecureContext&&navigator.onLine)navigator.serviceWorker.register('/hani-push-worker.js?offline=7',{scope:'/',updateViaCache:'none'}).catch(()=>{});
+ if('serviceWorker' in navigator&&window.isSecureContext&&navigator.onLine)navigator.serviceWorker.register('/hani-push-worker.js?offline=8',{scope:'/',updateViaCache:'none'}).catch(()=>{});
  if(vault)void vault.mode().then(value=>{mode=value;connection();if(value==='device')void open(false);else if(value==='none'&&!navigator.onLine)status('يجب تجهيز الجهاز أول مرة أثناء الاتصال.');else if(value==='legacy')status('هذه نسخة قديمة؛ أدخل عبارة حمايتها مرة واحدة لترحيلها أثناء الاتصال.');}).catch(e=>status(e.message));
  if(!vault)status('المسودات المشفّرة غير متاحة في هذه النسخة. لا يتم إرسال بيانات من هذه الصفحة.');
  connection();void checkNetwork();

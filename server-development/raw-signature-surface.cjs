@@ -35,6 +35,8 @@ const replacements=[
     "case 'clearSig':draft.signature='';$('#sig').getContext('2d').clearRect(0,0,$('#sig').width,$('#sig').height);break;",
     "case 'clearSig':draft.signature='';if($('#sig').haniInkPad2026)$('#sig').haniInkPad2026.clear();else $('#sig').getContext('2d').clearRect(0,0,$('#sig').width,$('#sig').height);break;"
   ]
+,
+["<label>توقيع المدير (اختياري)<canvas id=\"sig\" class=\"signature\"></canvas></label>","<div class=\"hani-raw-signature-field\"><span>توقيع المدير (اختياري)</span><canvas id=\"sig\" class=\"signature\"></canvas></div>"]
 ];
 function apply(html){for(const [before,after] of replacements){if(html.split(before).length!==2)throw Error('Hosted legacy signature anchor changed');html=html.replace(before,()=>after)}return html}
 module.exports={apply};

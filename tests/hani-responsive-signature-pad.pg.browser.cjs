@@ -34,9 +34,9 @@ test('actual manager, teacher, parent and raw V5 signing fit viewport and retain
  await page.locator('#pclear16').click();assert.ok(await page.locator('#ppad16').evaluate(c=>!c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0)));
  await page.locator('#pclose16').click();
  await page.evaluate(()=>{draft={number:1,date:today(),title:'Synthetic letter',recipient:'Synthetic',body:'Synthetic',assignment:false};go('letterForm')});
- await noOverflow(page,'#sig');await page.waitForTimeout(250);await page.locator('#sig').scrollIntoViewIfNeeded();
- const beforeLetter=await page.locator('#sig').evaluate(c=>{const r=c.getBoundingClientRect();return {pad:!!c.haniInkPad2026,route,tag:c.dataset.haniSignaturePad,at:document.elementFromPoint(r.left+r.width*.2,r.top+r.height*.18)?.id}});
- assert.ok(beforeLetter.pad&&beforeLetter.tag==='1',JSON.stringify(beforeLetter));await line(page,'#sig');
+ await noOverflow(page,'#sig');await page.waitForTimeout(250);await page.locator('#sig').evaluate(c=>c.scrollIntoView({block:'center',inline:'center'}));await page.waitForTimeout(150);
+ const beforeLetter=await page.locator('#sig').evaluate(c=>{const r=c.getBoundingClientRect();return {pad:!!c.haniInkPad2026,route,tag:c.dataset.haniSignaturePad,at:document.elementFromPoint(r.left+r.width*.2,r.top+r.height*.18)?.outerHTML?.slice(0,200),rect:[r.top,r.bottom,r.left,r.right],vh:innerHeight}});
+ assert.ok(beforeLetter.pad&&beforeLetter.tag==='1',JSON.stringify(beforeLetter));await page.locator('#sig').click({position:{x:30,y:30}});await line(page,'#sig');
  const afterLetter=await page.locator('#sig').evaluate(c=>({ink:c.haniInkPad2026.hasInk(),signature:!!draft.signature,route,strokes:c.haniInkPad2026.vector().strokes.length}));
  assert.ok(afterLetter.ink&&afterLetter.signature,JSON.stringify({beforeLetter,afterLetter}));await page.locator('[data-act="clearSig"]').click();
  assert.equal(await page.evaluate(()=>!!draft.signature),false);assert.equal(await page.locator('#sig').evaluate(c=>c.haniInkPad2026.hasInk()),false);

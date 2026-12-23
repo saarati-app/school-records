@@ -1,0 +1,23 @@
+name: Dot actual Edge browser fallback
+on:
+  push:
+    branches: [task/v5-edge-worker-recovery-20261223, hani-v5-6-development]
+    paths: ['.github/workflows/dot-actual-edge-linux.yml']
+permissions:
+  contents: read
+jobs:
+  microsoft-edge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      HANI_EDGE_BROWSER: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: npx playwright install msedge
+      - run: node --test tests/hani-offline-queue.browser.cjs

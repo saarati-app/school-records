@@ -1,30 +1,35 @@
 'use strict';
 // Only explicit public shell code is cached. Never store navigated HTML, API
 // payloads, credentials, or attachments; never replay a request in this worker.
-const CACHE='hani-offline-public-shell-v7';
+const CACHE='hani-offline-public-shell-v8',PREVIOUS=['hani-offline-public-shell-v7','hani-offline-public-shell-v6'];
 const SHELL='/hani-offline.html';
 const STATIC=new Set([SHELL,'/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js']);
 const NAV=new Set(['/','/hani-portal.html','/hani-sequential-ui.html','/hani-attendance-ui.html','/hani-teacher-followup.html','/hani-parent-day.html','/hani-messages.html','/hani-student-history.html','/hani-student-statistics.html','/hani-student-communications.html','/hani-timetable.html','/hani-notification-inbox.html','/hani-staff-ledger.html','/hani-archive.html','/hani-account-admin.html','/hani-account-recovery.html','/hani-v5-timetable.html','/hani-appreciation.html','/hani-school-notices.html','/hani-teacher-portfolio.html','/api/signing/v5/index.html','/api/signing/v5-original/index.html']);
 const address=path=>new URL(path,self.location.origin).href;
+const staticOK=(path,res,current=true)=>!!res?.ok&&!res.redirected&&res.headers.get('X-Hani-Offline-Static')==='1'&&(!current||res.headers.get('X-Hani-Offline-Static-Version')==='8')&&(res.headers.get('Content-Type')||'').startsWith(path===SHELL?'text/html':'text/javascript');
+let preparation=null;
 async function prepare(){
- const cache=await caches.open(CACHE);
- try{
-  const responses=await Promise.all([...STATIC].map(async path=>{
-   const res=await fetch(address(path),{credentials:'omit',cache:'no-store',redirect:'error'});
-   const contentType=res.headers.get('Content-Type')||'';
-   if(!res.ok||res.redirected||res.headers.get('X-Hani-Offline-Static')!=='1'||(path===SHELL?!contentType.startsWith('text/html'):!contentType.startsWith('text/javascript')))throw Error('Invalid public offline resource');
-   return [path,res];
-  }));
-  for(const [path,res] of responses)await cache.put(address(path),res);
- }catch(error){await caches.delete(CACHE);throw error}
+ if(preparation)return preparation;
+ const p=(async()=>{const responses=await Promise.all([...STATIC].map(async path=>{
+  const res=await fetch(address(path),{credentials:'omit',cache:'no-store',redirect:'error'});
+  if(!staticOK(path,res))throw Error('Invalid versioned public offline resource: '+path);
+  return [path,res];}));
+  const cache=await caches.open(CACHE);for(const [path,res] of responses)await cache.put(address(path),res);
+  for(const path of STATIC)if(!staticOK(path,await cache.match(address(path))))throw Error('Public offline cache incomplete');
+ })();
+ preparation=p;try{await p}finally{if(preparation===p)preparation=null}
 }
-self.addEventListener('install',e=>e.waitUntil((async()=>{await prepare();await self.skipWaiting()})()));
-self.addEventListener('activate',e=>e.waitUntil((async()=>{
- // Remove only historical project cache names known to contain old raw UI.
- const obsolete=new Set(['school-web-hani-v6-library-3','school-web-4.9.9.9']);
- for(const name of await caches.keys())if(obsolete.has(name)||(name.startsWith('hani-offline-public-shell-')&&name!==CACHE&&name!=='hani-offline-public-shell-v6'))await caches.delete(name);
- await self.clients.claim();
-})()));
+// Installing/activating a worker must never wait for the public asset network,
+// CacheStorage cleanup or a previous tab. Preparation verifies those separately.
+self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
+self.addEventListener('activate',e=>e.waitUntil(Promise.race([Promise.resolve().then(()=>self.clients.claim()).catch(()=>{}),new Promise(resolve=>setTimeout(resolve,2500))])));
+async function publicFallback(path){
+ // A partial new cache is not usable; keep a verified prior public shell for
+ // already prepared devices while the new release's assets are being saved.
+ for(const name of [CACHE,...PREVIOUS]){try{const cache=await caches.open(name),all=await Promise.all([...STATIC].map(p=>cache.match(address(p))));
+  if([...STATIC].every((p,i)=>staticOK(p,all[i],name===CACHE)))return all[[...STATIC].indexOf(path)];}catch{}}
+ return null;
+}
 // Observe only explicit authentication transitions, without intercepting or
 // replaying the network request or accessing its body. Preserve queued data.
 async function suspendTrustedDevice(){
@@ -43,11 +48,14 @@ self.addEventListener('fetch',e=>{
   // Requests are always sent normally first, including authentication checks.
   // A 401, 403 or 500 is NEVER replaced by a local authenticated page.
   try{const response=await fetch(request);if(response.status!==503||response.headers.get('X-Hani-Maintenance')!=='1')return response;}catch{}
-  const cache=await caches.open(CACHE);
-  const result=await cache.match(address(staticPath?u.pathname:SHELL));
+  const result=await publicFallback(staticPath?u.pathname:SHELL);
   return result||Response.error();
  })());
 });
-self.addEventListener('message',e=>{if(e.data?.type==='hani-offline-cache-version'&&e.ports?.[0])e.ports[0].postMessage({cacheVersion:CACHE})});
+self.addEventListener('message',e=>{
+ if(e.data?.type==='hani-offline-cache-version'&&e.ports?.[0])e.ports[0].postMessage({cacheVersion:CACHE});
+ if(e.data?.type==='hani-offline-activate')e.waitUntil(self.skipWaiting());
+ if(e.data?.type==='hani-offline-prepare-public'&&e.ports?.[0])e.waitUntil(prepare().then(()=>e.ports[0].postMessage({ok:true,cacheVersion:CACHE}),()=>e.ports[0].postMessage({ok:false})));
+});
 self.addEventListener('push',e=>{let kind='inbox';try{const k=e.data?.json()?.kind;if(k==='tasks'||k==='test')kind=k}catch{}e.waitUntil(self.registration.showNotification('سجلاتي المدرسية',{body:kind==='tasks'?'لديك مهام مدرسية مستحقة اليوم':kind==='test'?'تم تفعيل إشعارات الجهاز — رسالة اختبار':'لديك إشعار أو معاملة بحاجة إلى المتابعة',tag:'hani-'+kind,renotify:true,data:{kind}}))});
 self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil((async()=>{const url=new URL(e.notification.data?.kind==='tasks'?'/?push=tasks':'/?push=inbox',self.location.origin).href;const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});const existing=windows.find(c=>new URL(c.url).origin===self.location.origin);if(existing){await existing.navigate(url);await existing.focus()}else await self.clients.openWindow(url)})())});

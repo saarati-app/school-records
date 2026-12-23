@@ -9,24 +9,25 @@ function worker(){
   requests.push({url:String(url?.url||url),options});
   if(!online)throw Error('offline');
   const path=new URL(String(url?.url||url)).pathname;
-  if(shellPaths.includes(path))return new Response('STATIC '+path,{headers:{'Content-Type':path.endsWith('.html')?'text/html':'text/javascript','X-Hani-Offline-Static':invalid?'0':'1'}});
+  if(shellPaths.includes(path))return new Response('STATIC '+path,{headers:{'Content-Type':path.endsWith('.html')?'text/html':'text/javascript','X-Hani-Offline-Static':invalid?'0':'1','X-Hani-Offline-Static-Version':'8'}});
   return new Response('PRIVATE server response',{status,headers:maintenance?{'X-Hani-Maintenance':'1'}:{}});
  };
  const cache={put:async(k,v)=>stored.set(k,v),match:async k=>stored.get(k)?.clone()};
- const caches={open:async()=>cache,delete:async name=>{deleted.push(name);if(name==='hani-offline-public-shell-v7')stored.clear();},keys:async()=>['school-web-4.9.9.9','unrelated','hani-offline-public-shell-v3','hani-offline-public-shell-v4','hani-offline-public-shell-v5','hani-offline-public-shell-v6','hani-offline-public-shell-v7']};
+ const caches={open:async()=>cache,delete:async name=>{deleted.push(name);if(name==='hani-offline-public-shell-v8')stored.clear();},keys:async()=>['school-web-4.9.9.9','unrelated','hani-offline-public-shell-v3','hani-offline-public-shell-v4','hani-offline-public-shell-v5','hani-offline-public-shell-v6','hani-offline-public-shell-v7']};
  const self={location:{origin:scope},addEventListener:(e,fn)=>handlers[e]=fn,skipWaiting:async()=>{},clients:{claim:async()=>{}}};
- vm.runInNewContext(fs.readFileSync('hani-push-worker.js','utf8'),{URL,Response,self,caches,fetch:async(...a)=>reply(...a)});
+ vm.runInNewContext(fs.readFileSync('hani-push-worker.js','utf8'),{URL,Response,self,caches,setTimeout:(fn)=>{fn();},fetch:async(...a)=>reply(...a)});
  return {stored,requests,deleted,online:v=>online=v,invalid:v=>invalid=v,status:v=>status=v,maintenance:v=>maintenance=v,dispatch:(name,arg={})=>{let pending;handlers[name]({...arg,waitUntil:p=>pending=p,respondWith:p=>pending=p});return pending;},request:(path,method='GET',mode='navigate',headers={})=>({url:new URL(path,scope).href,method,mode,headers:new Headers(headers)})};
 }
-test('offline worker caches exact public shell only, fails closed on untagged response',async()=>{
- const w=worker();await w.dispatch('install');assert.equal(w.stored.size,5);
+async function prepare(w){let response;await w.dispatch('message',{data:{type:'hani-offline-prepare-public'},ports:[{postMessage:r=>response=r}]});return response}
+test('worker activates independently and caches only exact-version public assets on explicit preparation',async()=>{
+ const w=worker();await w.dispatch('install');await w.dispatch('activate');assert.equal(w.stored.size,0);assert.equal(w.requests.length,0);assert.deepEqual(w.deleted,[]);
+ assert.equal((await prepare(w)).ok,true);assert.equal(w.stored.size,5);
  assert.deepEqual([...w.stored.keys()].map(u=>new URL(u).pathname),shellPaths);
  assert.ok(w.requests.every(r=>r.options.credentials==='omit'&&r.options.redirect==='error'));
- await w.dispatch('activate');assert.deepEqual(w.deleted,['school-web-4.9.9.9','hani-offline-public-shell-v3','hani-offline-public-shell-v4','hani-offline-public-shell-v5']);
- const bad=worker();bad.invalid(true);await assert.rejects(bad.dispatch('install'),/Invalid public/);assert.equal(bad.stored.size,0);
+ const bad=worker();bad.invalid(true);await bad.dispatch('install');await bad.dispatch('activate');assert.equal((await prepare(bad)).ok,false);assert.equal(bad.stored.size,0);
 });
 test('all portal navigations are network-first; failures use static shell only; API, credentials, file and POST are never intercepted',async()=>{
- const w=worker();await w.dispatch('install');
+ const w=worker();await w.dispatch('install');assert.equal((await prepare(w)).ok,true);
  for(const path of ['/','/hani-parent-day.html','/hani-teacher-followup.html','/api/signing/v5/index.html','/api/signing/v5-original/index.html']){
   assert.match(await (await w.dispatch('fetch',{request:w.request(path)})).text(),/PRIVATE/);
   assert.equal(w.stored.size,5);
@@ -48,7 +49,7 @@ test('hosted V5 legacy offline worker is retired without rewriting its raw asset
  const modified=hostedV5BootText(body.toString(),'/api/signing/v5-original/index.html');
  assert.match(body.toString(),/register\('\.\/sw\.js'/);
  assert.doesNotMatch(modified,/register\('\.\/sw\.js'/);
- assert.match(modified,/register\('\/hani-push-worker\.js\?offline=7'/);
+ assert.match(modified,/register\('\/hani-push-worker\.js\?offline=8'/);
  assert.doesNotMatch(modified,/if\(!navigator.onLine\)\{location.href='\/hani-offline.html'/);assert.match(modified,/HaniOfflinePrepare.show\(offlineButton19\)/);
  assert.equal(hostedV5BootText(body.toString(),'/index.html'),body.toString());assert.throws(()=>hostedV5BootText('let ready19=false,','/api/signing/v5-original/index.html'));
 });

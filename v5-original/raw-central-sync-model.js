@@ -20,16 +20,38 @@ function identityIssues(local,remote){
  return out;
 }
 const ignored=new Set(['dirty','lastSync','lastAttempt','bridge27']);
-const serverOnly=new Set(['v5TimetableReference','v5ApprovedTimetableReference','v5TeacherSettings']);
+const serverOnly=new Set(['v5TimetableReference','v5ApprovedTimetableReference','v5TeacherSettings','rawRetiredStaff2026']);
+const emptyRef=v=>v==null||v===''||typeof v==='object'&&Object.values(v).every(emptyRef);
+function staffRef(node,id,root=true){
+ if(node===null||typeof node!=='object')return ['string','number'].includes(typeof node)&&String(node)===id;
+ if(Array.isArray(node))return node.some(v=>staffRef(v,id,false));
+ return Object.entries(node).some(([k,v])=>!(root&&['staff','rawRemovalAudit2026','rawRetiredStaff2026','lastSync','lastAttempt'].includes(k))&&((k===id&&!emptyRef(v))||staffRef(v,id,false)));
+}
+function projectRetired(base,local,remote,rosterBase){
+ const retired=Array.isArray(remote?.rawRetiredStaff2026)?remote.rawRetiredStaff2026:[];
+ if(!retired.length||!Array.isArray(local?.staff))return {local,issues:[]};
+ const archive=new Map(retired.map(x=>[x.id,x])),prior=new Map((rosterBase??base?.staff??[]).map(x=>[String(x.id),x])),issues=[];
+ const staff=local.staff.filter(row=>{
+  const id=String(row.id),a=archive.get(id);if(!a)return true;
+  // Only an unchanged acknowledged copy or the exact archived copy is remote-removable.
+  // If another device edited it or created dependent records, preserve the local copy.
+  if(!staffRef(local,id)&&!staffRef(local,a.account)&&(same(row,a.profile)||same(row,a.deviceProfile)||same(row,prior.get(id))))return false;
+  issues.push({type:'retired',ids:[id]});return true;
+ });
+ return {local:{...local,staff,rawRetiredStaff2026:retired},issues};
+}
+
 const initialDefaults={school:'مدرستي',director:'مدير المدرسة',year:'١٤٤٨',serial:1};
 function idMap(a){if(!Array.isArray(a)||a.some(x=>!plain(x)||!['string','number'].includes(typeof x.id)||String(x.id).trim()===''))return null;const m=new Map(a.map(x=>[String(x.id),x]));return m.size===a.length?m:null}
 function merge(base,local,remote,rosterBase=null){
+ const projection=projectRetired(base,local,remote,rosterBase);local=projection.local;if(projection.issues.length)return {conflicts:projection.issues.map(x=>'staff.retired['+x.ids[0]+']'),payload:null};
  const first=base===null,conflicts=[];const conflict=path=>{if(!conflicts.includes(path))conflicts.push(path);return absent};
  function node(b,l,r,path){
   const initial=first&&!(rosterBase!==null&&(path==='staff'||path.startsWith('staff[')));
   if(first&&rosterBase!==null&&path==='staff')b=rosterBase;
   const key=path.split('.').at(-1);
   if(path&&!path.includes('.')&&ignored.has(key))return l===absent?r:l;
+  if(path==='rawRetiredStaff2026')return r;
   if(path&&!path.includes('.')&&serverOnly.has(key))return r===absent?l:r;
   if(same(l,r))return l;
   if(!initial){if(same(l,b))return r;if(same(r,b))return l;}
@@ -66,10 +88,11 @@ function merge(base,local,remote,rosterBase=null){
 // During a root conflict, reconcile independent staff by stable ID. Never synthesize an
 // identity from a name, merge ambiguous rows, delete an acknowledged row, or touch other roots.
 function partialRosterMerge(base,local,remote,priorRosterBase=null){
+ const originalLocal=local,projection=projectRetired(base,local,remote,priorRosterBase);local=projection.local;
  const baseline=priorRosterBase??base?.staff??[],bm=idMap(baseline),lm=idMap(local?.staff),rm=idMap(remote?.staff);
- const issues=identityIssues(local,remote);
+ const issues=identityIssues(local,remote).concat(projection.issues);
  if(!bm||!lm||!rm)return {local,remote,rosterBase:baseline,changed:false,issues};
- const blocked=new Set(issues.flatMap(x=>x.ids)),nextL=new Map(lm),nextR=new Map(rm),nextBase=new Map(bm);
+ const blocked=new Set([...issues.flatMap(x=>x.ids),...(remote?.rawRetiredStaff2026||[]).map(x=>x.id)]),nextL=new Map(lm),nextR=new Map(rm),nextBase=new Map(bm);
  for(const id of new Set([...lm.keys(),...rm.keys()])){
   const l=lm.get(id),r=rm.get(id),b=bm.get(id);
   if(blocked.has(id))continue;
@@ -93,8 +116,8 @@ function partialRosterMerge(base,local,remote,priorRosterBase=null){
   nextL.set(id,shared);nextR.set(id,shared);nextBase.set(id,shared);
  }
  const lStaff=[...nextL.values()],rStaff=[...nextR.values()];
- const lc=!same(local.staff,lStaff),rc=!same(remote.staff,rStaff);
- return {local:lc?{...local,staff:lStaff}:local,remote:rc?{...remote,staff:rStaff}:remote,
+ const lc=!same(originalLocal.staff,lStaff)||!same(originalLocal.rawRetiredStaff2026,local.rawRetiredStaff2026),rc=!same(remote.staff,rStaff);
+ return {local:lc?{...local,staff:lStaff}:originalLocal,remote:rc?{...remote,staff:rStaff}:remote,
   rosterBase:[...nextBase.values()],changed:lc||rc,issues};
 }
 function equivalent(a,b){const tidy=x=>Object.fromEntries(Object.entries(x||{}).filter(([k])=>!ignored.has(k)));return same(tidy(a),tidy(b))}

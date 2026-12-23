@@ -12,13 +12,14 @@
   if(!entries.length)return;
   const guide=document.createElement('p');guide.textContent='السجلات ذات المعرّفات المختلفة مستقلة، حتى إذا تشابه الاسم. لم نحذف أو ندمج أيّ سجل. راجع بيانات كل نسخة وافتح السجل الموجود على هذا الجهاز للتعديل أو حذف السجل الزائد إذا لم يكن مرتبطاً بسجلات أو حسابات. لا تحذف سجلاً بناءً على الاسم وحده.';reviewBody.append(guide);
   for(const x of entries){
-   const group=document.createElement('section');group.style.cssText='padding:8px 0;border-top:1px solid #edd2bb';const title=document.createElement('strong');title.textContent=x.type==='identity'?'أسماء أو هويات متشابهة — تحتاج اختياراً منك':x.type==='fields'?'بيانات مختلفة للمعلم نفسه':'معرّف سجل غير صالح أو مكرر';group.append(title);
+   const group=document.createElement('section');group.style.cssText='padding:8px 0;border-top:1px solid #edd2bb';const title=document.createElement('strong');title.textContent=x.type==='retired'?'سجل مؤرشف مركزياً لكن هذه النسخة المحلية تغيرت':x.type==='identity'?'أسماء أو هويات متشابهة — تحتاج اختياراً منك':x.type==='fields'?'بيانات مختلفة للمعلم نفسه':'معرّف سجل غير صالح أو مكرر';group.append(title);
    for(const e of x.rows){
     const block=document.createElement('div');block.style.cssText='margin:8px 0;padding:8px;background:white;border-radius:8px';const id=document.createElement('small');id.textContent='معرّف السجل: '+e.id;block.append(id);
     for(const [source,row] of [['هذا الجهاز',e.local],['الخادم',e.remote]]){const line=document.createElement('div');line.textContent=source+': '+(row?(String(row.name||'بلا اسم')+' | '+(Array.isArray(row.roles)?row.roles.join('، '):'')+' | '+String(row.subject||'')+(Array.isArray(row.subjects)?' '+row.subjects.join('، '):'')):'غير موجود');block.append(line)}
     if(e.local){const edit=document.createElement('button');edit.type='button';edit.textContent='فتح هذا السجل على الجهاز';edit.onclick=()=>{if(!safeApply()||typeof go!=='function'){alert('أكمل تحريرك أولاً ثم افتح السجل.');return}go('staff');const item=[...document.querySelectorAll('[data-act="staffEdit"]')].find(el=>String(el.dataset.id)===e.id);if(item)item.click();else alert('لم يعد السجل موجوداً على هذا الجهاز.');};block.append(edit)}
     group.append(block);
    }
+   if(x.type==='retired'){const msg=document.createElement('small');msg.textContent='لم تُحذف التعديلات المحلية؛ احفظ نسخة الجهاز ثم راجع سجل المعلم قبل الحذف.';group.append(msg)}
    if(x.type==='fields'){const msg=document.createElement('small');msg.textContent='تعديل نفس البيانات على الجهاز والخادم؛ احتفظ بالنسختين إلى أن تختار القيمة من سجل المعلم.';group.append(msg)}
    reviewBody.append(group);
   }

@@ -74,3 +74,16 @@ test('normalized Arabic invisible marks and duplicate identifiers cannot claim f
  assert.equal(merge(null,sameBoth,sameBoth).payload,null);
  assert.ok(identityIssues(sameBoth,sameBoth).length);
 });
+
+test('server retirement removes only untouched acknowledged copies and preserves unrelated local edits',()=>{
+ const keep={id:'keep',name:'معلم محفوظ'},extra={id:'extra',name:'معلم زائد'};
+ const base={...seed,staff:[keep,extra]},archive={id:'extra',account:'extra-account',profile:extra,deviceProfile:extra};
+ const remote={...base,staff:[keep],rawRetiredStaff2026:[archive]};
+ const stale={...base,school:'local school edit'};
+ const synced=merge(base,stale,remote);assert.deepEqual(synced.conflicts,[]);assert.deepEqual(synced.payload.staff,[keep]);assert.equal(synced.payload.school,'local school edit');assert.deepEqual(synced.payload.rawRetiredStaff2026,[archive]);
+ const localEdited={...base,staff:[keep,{...extra,role:'new local edit'}]};
+ assert.equal(merge(base,localEdited,remote).payload,null);
+ const partial=partialRosterMerge(base,localEdited,remote);assert.ok(partial.issues.some(x=>x.type==='retired'));assert.ok(partial.local.staff.some(x=>x.id==='extra'));assert.deepEqual(partial.remote.staff,[keep]);
+ const localRef={...base,events:[{id:'new-event',teacher:'extra'}]};assert.equal(merge(base,localRef,remote).payload,null);
+ const conflicted=partialRosterMerge(base,{...base,school:'my edit'},{...remote,school:'remote edit'});assert.deepEqual(conflicted.local.staff,[keep]);assert.deepEqual(conflicted.remote.staff,[keep]);
+});

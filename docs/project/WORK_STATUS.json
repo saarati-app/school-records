@@ -4640,18 +4640,23 @@
       "live_release": "ac641103e2dde384c5f1c8dbd6f854d284e11f87"
     },
     "meetings": {
-      "status": "IN_PROGRESS",
-      "existing": "three tiles meet/role/comm",
-      "target": "two tiles meet + integrated roles/committees, preserve stable IDs and history"
+      "status": "TARGETED_PASS_SHARED_GATES_PENDING",
+      "sha": "2d3107d0342a6c12a2c79e7a78ee7ea82862a1be",
+      "branch": "task/dot-v5-two-meeting-categories-20261223",
+      "run": 51276171239,
+      "result": "Exact two period categories on all four periods; role and committee inside combined; manual history preserved and signature pipeline actual browser PG pass."
     },
     "previews": {
       "status": "IN_PROGRESS",
       "target": "visible same-page preview every record with actual approved/native source, no fabricated preview or accidental official issue"
     },
     "offline_followup": {
-      "status": "IN_PROGRESS_ISOLATED",
-      "scope": "encrypted read-only timetable actual snapshot authorized by exact identity, ownership stamp checked before raw read, v10 with v9/v8 fallback, preserves queues. Does not claim all native records."
+      "status": "ISOLATED_CI_RUNNING",
+      "scope": "encrypted read-only timetable actual snapshot authorized by exact identity, ownership stamp checked before raw read, v10 with v9/v8 fallback, preserves queues. Does not claim all native records.",
+      "sha": "6eda49c19c7648aae8c5fd82196fc2e31a3a8365",
+      "branch": "dot-v5-offline-timetable-v10-20261223",
+      "run": 51276410764
     },
-    "updated_at_utc": "2026-12-23T06:51:57.384Z"
+    "updated_at_utc": "2026-12-23T07:30:18.169Z"
   }
 }

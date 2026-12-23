@@ -1,7 +1,7 @@
 name: Dot Manzoomati product brand and private/public route boundary
 on:
   push:
-    branches: [task/v5-manzoomati-brand-20261223, hani-v5-6-development]
+    branches: [task/v5-role-login-design-20261224, task/v5-manzoomati-brand-20261223, hani-v5-6-development]
     paths: ['manzoomati.html','robots.txt','hani-push-manifest.webmanifest','hani-portal.html','hani-native-records-frame.html','server-development/hosted-app-surface.cjs','server-development/raw-release-badge.cjs','server-development/sequential-http.cjs','server-development/start.cjs','tests/hani-manzoomati-brand.test.cjs','.github/workflows/dot-manzoomati-brand.yml']
 permissions:
   contents: read

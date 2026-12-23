@@ -90,7 +90,18 @@ summary{cursor:pointer;font-size:14px;font-weight:650}
 }
 @media(max-width:350px){.env{white-space:normal;text-align:center;max-width:65px}.login-panel,.login-hero{padding-inline:19px}#links{grid-template-columns:1fr}.home-header{align-items:flex-start;flex-direction:column}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-.teacher-day-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:12px 0 22px}.teacher-day-grid a{display:flex;flex-direction:column;gap:5px;border:1px solid #bfd4cb;border-radius:15px;padding:14px;background:white;text-decoration:none;color:#174f43;min-height:86px}.teacher-day-grid a:hover{background:#eaf4ef}.teacher-day-grid strong{font-size:18px}.teacher-day-grid small{color:#466f62}.teacher-day-alert{padding:12px;color:#88502f;background:#fff1d6;border-radius:12px}#links{grid-auto-rows:minmax(160px,1fr);gap:14px}#links a{align-items:center;text-align:center;justify-content:center;min-height:160px;padding:18px 14px;gap:12px;border-radius:19px;font-size:clamp(16px,1.8vw,18px)}#links a::before{width:48px;height:48px;font-size:28px;border-radius:14px}#links a::after{display:none}#links a:nth-child(4n+1){background:linear-gradient(150deg,#f3faf6,#dcefe6)}#links a:nth-child(4n+2){background:linear-gradient(150deg,#faf5e9,#f3e7cc)}#links a:nth-child(4n+3){background:linear-gradient(150deg,#f0f1fb,#e0e4f5)}#links a:nth-child(4n){background:linear-gradient(150deg,#fbf1f3,#f2e1e8)}@media(max-width:580px){#links{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(140px,1fr);gap:9px}#links a{min-height:140px;padding:11px;font-size:16px}#links a::before{width:39px;height:39px;font-size:23px}}</style>
+.teacher-day-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:12px 0 22px}.teacher-day-grid a{display:flex;flex-direction:column;gap:5px;border:1px solid #bfd4cb;border-radius:15px;padding:14px;background:white;text-decoration:none;color:#174f43;min-height:86px}.teacher-day-grid a:hover{background:#eaf4ef}.teacher-day-grid strong{font-size:18px}.teacher-day-grid small{color:#466f62}.teacher-day-alert{padding:12px;color:#88502f;background:#fff1d6;border-radius:12px}#links{grid-auto-rows:minmax(160px,1fr);gap:14px}#links a{align-items:center;text-align:center;justify-content:center;min-height:160px;padding:18px 14px;gap:12px;border-radius:19px;font-size:clamp(16px,1.8vw,18px)}#links a::before{width:48px;height:48px;font-size:28px;border-radius:14px}#links a::after{display:none}#links a:nth-child(4n+1){background:linear-gradient(150deg,#f3faf6,#dcefe6)}#links a:nth-child(4n+2){background:linear-gradient(150deg,#faf5e9,#f3e7cc)}#links a:nth-child(4n+3){background:linear-gradient(150deg,#f0f1fb,#e0e4f5)}#links a:nth-child(4n){background:linear-gradient(150deg,#fbf1f3,#f2e1e8)}@media(max-width:580px){#links{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(140px,1fr);gap:9px}#links a{min-height:140px;padding:11px;font-size:16px}#links a::before{width:39px;height:39px;font-size:23px}}
+/* Role entry styling belongs only to the public sign-in view. */
+body[data-entry-role="manager"] #login{border:1px solid #c8ad75;box-shadow:0 24px 60px #103e302d,0 0 0 3px #c8ad751d}
+body[data-entry-role="manager"] .login-hero{background:radial-gradient(ellipse at 15% 10%,#2c745d 0%,transparent 40%),linear-gradient(140deg,#092f29,#063e32 72%,#102c28);color:#fff}
+body[data-entry-role="manager"] .hero-line{background:#efd49a;width:65px}body[data-entry-role="manager"] .role-emblem{color:#efd49a;border-color:#e6c47b;background:#ffffff0d}body[data-entry-role="manager"] #enter{background:linear-gradient(115deg,#0b4f3f,#062e26);border-color:#d0ad64;box-shadow:0 7px 18px #154c4233}body[data-entry-role="manager"] .login-panel h2{color:#073e30}
+body[data-entry-role="teacher"] #login{border:1px solid #b7ced7;box-shadow:0 20px 48px #243d5425}body[data-entry-role="teacher"] .login-hero{background:radial-gradient(ellipse at 10% 10%,#396f89 0%,transparent 45%),linear-gradient(145deg,#193f58,#152d48);color:#f7fbff}
+body[data-entry-role="teacher"] .role-emblem{color:#d4f0e7;border-color:#a7cdbf;background:#a7cdbf20}body[data-entry-role="teacher"] .hero-line{background:#a7cdbf}body[data-entry-role="teacher"] .hero-copy,body[data-entry-role="teacher"] .hero-caption,body[data-entry-role="teacher"] .hero-label{color:#d9ecf2}body[data-entry-role="teacher"] #enter{background:linear-gradient(115deg,#245b76,#193f58)}body[data-entry-role="teacher"] .login-panel h2{color:#193f58}
+body[data-entry-role="parent"] #login{border:1px solid #d6c7ae;box-shadow:0 20px 48px #5d554522}body[data-entry-role="parent"] .login-hero{background:radial-gradient(ellipse at 5% 10%,#fff8e2 0%,transparent 65%),linear-gradient(145deg,#eedfc3,#d9e8ee);color:#243f53}body[data-entry-role="parent"] .login-hero:before,body[data-entry-role="parent"] .login-hero:after{border-color:#243f531c}body[data-entry-role="parent"] .hero-line{background:#356684}body[data-entry-role="parent"] .hero-copy,body[data-entry-role="parent"] .hero-caption,body[data-entry-role="parent"] .hero-label{color:#39596b}body[data-entry-role="parent"] .hero-rule{background:#41657b34}body[data-entry-role="parent"] .role-emblem{color:#2b5874;border-color:#9eb8c7;background:#ffffff70}body[data-entry-role="parent"] #enter{background:linear-gradient(115deg,#446f89,#31546f)}body[data-entry-role="parent"] .login-panel h2{color:#2b5874}
+.role-emblem{display:none;width:72px;height:72px;border:1px solid;border-radius:21px;place-items:center;margin-bottom:20px}.role-emblem svg{width:41px;height:41px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.role-emblem [data-role-icon]{display:none}body[data-entry-role] .role-emblem{display:grid}body[data-entry-role="manager"] [data-role-icon="manager"],body[data-entry-role="teacher"] [data-role-icon="teacher"],body[data-entry-role="parent"] [data-role-icon="parent"]{display:block}
+#roleMismatch{padding:14px;border:1px solid #dcc9a4;border-radius:13px;background:#fff8e9;color:#63481e;line-height:1.7;margin:10px 0}#roleMismatch p{color:inherit;margin:0 0 7px}#roleMismatch a{color:#174b3d;font-weight:700;text-decoration:underline}
+@media(max-width:580px){.role-emblem{width:56px;height:56px;border-radius:16px;margin-bottom:12px}.role-emblem svg{width:32px;height:32px}body[data-entry-role] .login-hero h1{font-size:clamp(27px,7vw,35px)}}
+</style>
 <link rel="manifest" href="/hani-push-manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="/hani-push-icon.png"></head>
 <body>
 <main>
@@ -100,16 +111,16 @@ summary{cursor:pointer;font-size:14px;font-weight:650}
 </header>
 <section id="login" hidden>
   <div class="login-hero">
-    <div class="hero-line"></div>
-    <h1>منظومتي المدرسية</h1>
-    <p class="hero-copy">إدارة السجلات المدرسية والحضور والتوقيعات والمراسلات في مكان واحد.</p>
+    <div class="role-emblem" aria-hidden="true"><svg data-role-icon="manager" viewBox="0 0 32 32"><path d="M16 3l11 5v8c0 6-5 11-11 13C10 27 5 22 5 16V8z"/><path d="M10 16l4 4 8-9"/></svg><svg data-role-icon="teacher" viewBox="0 0 32 32"><path d="M4 7c5-2 8-1 12 2 4-3 7-4 12-2v18c-5-2-8-1-12 2-4-3-7-4-12-2zM16 9v18M8 12l4 1M8 16l4 1M20 12l4-1M20 16l4-1"/></svg><svg data-role-icon="parent" viewBox="0 0 32 32"><circle cx="10" cy="10" r="4"/><circle cx="23" cy="12" r="3"/><circle cx="16" cy="19" r="2.5"/><path d="M3 25v-5c0-4 3-6 7-6 2 0 4 1 5 3M29 25v-5c0-3-2-5-6-5-2 0-3 1-4 2M11 28v-2c0-3 2-5 5-5s5 2 5 5v2"/></svg></div><div class="hero-line"></div>
+    <h1 id="roleHeroTitle">منظومتي المدرسية</h1>
+    <p class="hero-copy" id="roleHeroCopy">إدارة السجلات المدرسية والحضور والتوقيعات والمراسلات في مكان واحد.</p>
     <div class="hero-rule"></div>
-    <p class="hero-caption">دخولك إلى منظومتي المدرسية والبوابات الثلاث</p>
+    <p class="hero-caption" id="roleHeroCaption">دخولك إلى منظومتي المدرسية والبوابات الثلاث</p>
   </div>
   <div class="login-panel">
-    <h2>تسجيل الدخول</h2>
-    <p>دخول الإدارة إلى منظومتي المدرسية، أو إلى بوابة المعلمين أو بوابة أولياء الأمور بحسب حسابك.</p><p>بوابة المشرف التربوي: الدخول عبر الباركود الذي تفعّله إدارة المدرسة.</p>
-    <form id="form">
+    <h2 id="roleLoginTitle">تسجيل الدخول</h2>
+    <p id="roleLoginIntro">دخول الإدارة إلى منظومتي المدرسية، أو إلى بوابة المعلمين أو بوابة أولياء الأمور بحسب حسابك.</p><p id="genericSupervisorNote">بوابة المشرف التربوي: الدخول عبر الباركود الذي تفعّله إدارة المدرسة.</p>
+    <div id="roleMismatch" hidden><p>هناك جلسة نشطة لبوابة أخرى. للحفاظ على أعمالك، ارجع إلى حسابك الحالي وسجّل الخروج منه قبل تبديل البوابة.</p><a href="/">العودة إلى حسابي الحالي</a></div><form id="form">
       <label>اسم المستخدم<input id="account" autocomplete="username" required></label>
       <label>كلمة المرور<input id="password" type="password" autocomplete="current-password" required></label>
       <button id="enter">تسجيل الدخول</button>
@@ -120,7 +131,7 @@ summary{cursor:pointer;font-size:14px;font-weight:650}
       <label>تأكيد كلمة المرور الجديدة<input id="ownerConfirmPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password"></label>
       <button id="ownerActivate">تغيير كلمة المرور وتفعيل الدخول</button>
     </form>
-    <button id="supervisorEnter" hidden>دخول المشرف بالرابط</button><p><a href="/manzoomati.html">عن منظومتي المدرسية</a></p>
+    <button id="supervisorEnter" hidden>دخول المشرف بالرابط</button><p><a id="chooseAnotherRole" href="/manzoomati.html">عن منظومتي المدرسية</a></p>
   </div>
 </section>
 <section id="home" hidden>

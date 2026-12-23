@@ -13,6 +13,11 @@
   }
   // ready4998 is the actual raw V5 annual record chooser. Never substitute
   // a template preview for saved-document cards on the period history itself.
+  if(currentRoute==='packs4998'&&button.dataset.groupTemplatePreview){
+   const id=Number(button.dataset.groupTemplatePreview);
+   const item=catalog.find(x=>x.id===id&&id>=12&&id<=36);
+   if(item)return {asset:'identity-'+String(id).padStart(2,'0'),reference:button.dataset.groupTemplateReference==='1'};
+  }
   if(currentRoute==='packs4998'&&currentDraft?.k==='meet'||button.closest('#meetingCatalog4991')){
    const item=catalog.find(x=>x.id>=12&&x.id<=27&&x.name===name);
    return item?{asset:'identity-'+String(item.id).padStart(2,'0')}:null;

@@ -17,7 +17,7 @@
 })();
 
 // V5 timetable entry replaces the former timetable display, not attendance data.
-(()=>{'use strict';const previousGo=go;go=function(r){if(r==='schedule'){(window.HaniViewGuard?.remember(),location.assign('/hani-v5-timetable.html'));return}return previousGo(r)};})();
+(()=>{'use strict';const previousGo=go;go=function(r){if(r==='schedule'){(window.HaniViewGuard?.navigate||location.assign.bind(location))('/hani-v5-timetable.html');return}return previousGo(r)};})();
 
  // Approved Hodoor exception record: a direct entry in the same V5 workspace.
  (()=>{'use strict';

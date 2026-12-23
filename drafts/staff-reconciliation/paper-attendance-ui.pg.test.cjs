@@ -15,7 +15,7 @@ test('synthetic WebKit paper fallback: distinct attendance signatures, scoped re
   await stage.write({id:manager},{revision:0,expectedAccount:manager,payload:{schema:1,staff:[{id:'local-paper-test',name:'معلم حضور بديل تجريبي'}],events:[]}});
   await stage.bindTeacher({id:manager},{expectedAccount:manager,revision:1,source:'local-paper-test',target:teacher});
   const auth=sessions(pool),signing=open(pool,{paperAttendance:true,paperBoundRoster:true}),assets={},root=path.resolve(__dirname,'../..');
-  for(const f of ['hani-portal.html','hani-portal.js','hani-qr.js','hani-visual-status.js','hani-sequential-ui.html','hani-sequential-ui.js','hani-notification-inbox.html','hani-notification-inbox.js','hani-archive.html','hani-archive.js','ink496.js']){
+  for(const f of ['hani-portal.html','hani-portal.js','hani-qr.js','hani-visual-status.js','hani-sequential-ui.html','hani-sequential-ui.js','hani-notification-inbox.html','hani-notification-inbox.js','hani-archive.html','hani-archive.js','hani-pdf-preview.js','ink496.js']){
    assets['/'+f]={type:f.endsWith('.html')?'text/html; charset=utf-8':'application/javascript; charset=utf-8',body:fs.readFileSync(path.join(root,f))};
   }
   server=serve(signing,auth,assets,{allowInsecureDevelopment:true,paperAttendance:true,staffReconciliation:openHttp(pool,{enableTransfer:true}),notificationInbox:require('../../server-development/notification-inbox.cjs').open(pool)});
@@ -109,8 +109,8 @@ test('synthetic WebKit paper fallback: distinct attendance signatures, scoped re
   assert.doesNotMatch(JSON.stringify(approved.paperAttendance),/national|civil|\b\d{10}\b/i);
   await managerPage.goto(url+'/hani-portal.html');
   await managerPage.locator('a[href="/hani-archive.html"]').click();
-  const pdfLink=managerPage.locator('#rows a[href*="'+id+'"]');await pdfLink.waitFor();
-  const [dl]=await Promise.all([managerPage.waitForEvent('download'),pdfLink.click()]);
+  const pdfLink=managerPage.locator('#rows button[data-record-id="'+id+'"]');await pdfLink.click();const preview=managerPage.locator('.hani-shared-pdf-dialog[open]');await preview.waitFor();assert.equal(managerPage.context().pages().length,1);const download=preview.getByRole('link',{name:'تنزيل PDF الكامل'});await download.waitFor();
+  const [dl]=await Promise.all([managerPage.waitForEvent('download'),download.click()]);await preview.getByRole('button',{name:'إغلاق المعاينة'}).click();
   const downloaded=fs.readFileSync(await dl.path()),parsed=await PDFDocument.load(downloaded),first=parsed.getPage(0).getSize();
   assert.equal(parsed.getPageCount(),1);
   assert.ok(Math.abs(first.width-595.28)<1&&Math.abs(first.height-841.89)<1,'A4 Arabic attendance form');

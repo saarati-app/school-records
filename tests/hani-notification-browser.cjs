@@ -64,6 +64,6 @@ test('portal tile displays available notification count without receiving notice
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     count=2;await context.setOffline(true);await page.waitForFunction(()=>document.querySelector('a[href="/hani-notification-inbox.html"]')?.textContent==='مركز الإشعارات');
     await context.setOffline(false);await page.waitForFunction(()=>document.querySelector('a[href="/hani-notification-inbox.html"]')?.textContent.includes('2 إشعارًا'));
-    assert.equal(await page.locator('#links a').count(),4);
+    assert.deepEqual((await page.locator('#links a').evaluateAll(xs=>xs.map(x=>x.getAttribute('href')))).sort(),['/hani-parent-day.html','/hani-student-communications.html','/hani-messages.html','/hani-sequential-ui.html','/hani-notification-inbox.html'].sort());
   }finally{await context?.close();await browser?.close();await new Promise(r=>server.close(r))}
 });

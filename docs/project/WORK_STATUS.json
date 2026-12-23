@@ -4505,18 +4505,35 @@
   "v5_edge_persistent_worker_and_teacher_portal_20261223": {
     "status": "IN_PROGRESS_ISOLATED",
     "base": "7f9918372d2f39d0a3fcd2a9636e8d5a639071c7",
-    "updated_at_utc": "2026-12-23T05:30:41.386Z",
+    "updated_at_utc": "2026-12-23T05:50:41.699Z",
     "physical_evidence": "Owner Windows Microsoft Edge, actual latest 7f99183. 67% worker activation timeout despite authenticated snapshot; reported earlier repeating login. Owner second iPad screenshot shows exact linked-account removal guard but staff form only timetable; wants portal account management on teacher profile.",
     "offline": {
       "branch": "task/v5-edge-worker-recovery-20261223",
       "sha": "22be3a6b4f9e24488625afa3b2a2198b5429f064",
       "run": 51256665745,
-      "reason": "Previous worker install awaited all public assets and activation awaited old-cache cleanup/claim, can block persistent browser; v8 decouples activation, verifies exact version-tagged public shell via active worker, retains verified v7/v6 fallback, only recovers known obsolete root without push subscription; no private data clear; distinguishes confirmed expired session from network. New actual Edge Windows job and old-controller regression. Local unit 3 pass, local browser binary inaccessible; CI running."
+      "reason": "Previous worker install awaited all public assets and activation awaited old-cache cleanup/claim, can block persistent browser; v8 decouples activation, verifies exact version-tagged public shell via active worker, retains verified v7/v6 fallback, only recovers known obsolete root without push subscription; no private data clear; distinguishes confirmed expired session from network. New actual Edge Windows job and old-controller regression. Local unit 3 pass, local browser binary inaccessible; CI running.",
+      "windows_job": 158328676363,
+      "windows_evidence": "Microsoft Edge actual Win32 version 159.0.4402.55; 2/2 PASS, prior root and delayed assets, verified session behavior, all role inline tests. Chromium/WebKit 5/5 and PG/unit PASS. Additional Edge Linux PASS 51257865765. Product source same at 22be3a6; extra CI-only 5b351520.",
+      "integration_branch": "task/v5-edge-and-teacher-account-20261223"
     },
     "teacher_portal": {
       "status": "IN_PROGRESS",
-      "scope": "in-place exact-ID portal status and admin controls; safe retire unused linked duplicate without orphaning and without reset actual data; delegated isolated"
+      "scope": "in-place exact-ID portal status and admin controls; safe retire unused linked duplicate without orphaning and without reset actual data; delegated isolated",
+      "branch": "dot-v5-teacher-profile-account-20261223",
+      "initial": "d80dff3e65d2ad7c21747919a3ebf2c7ebc43f7f",
+      "initial_test": 51257474553,
+      "latest": "00378e1306e8689c7a460fbe52776de7cd463777",
+      "latest_test": 51259549469,
+      "result": "PASS actual UI/full schema; final credential exclusion test pending"
     },
-    "safe_to_deploy": false
+    "safe_to_deploy": false,
+    "navigation": {
+      "status": "IN_PROGRESS_ISOLATED",
+      "evidence": "5.27s actual iPad video: timetable → Home blank boot/loading and then raw home (no login form visible here), user reports intermittent login. Preserve authenticated session, no portal bounce."
+    },
+    "meetings": {
+      "status": "IN_PROGRESS_ISOLATED",
+      "evidence": "actual 7f99183 screenshots show category tiles repeated in annual/period groups and some cards lack previews; user asks one integrated role/committee group with meeting + formation + tasks + responsibilities, general meetings separate, roles drawn from staff settings by stable ID."
+    }
   }
 }

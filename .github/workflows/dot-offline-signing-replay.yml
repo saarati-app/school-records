@@ -38,7 +38,7 @@ jobs:
           node-version: '22'
       - run: npm install --ignore-scripts --no-audit --no-fund
       - if: github.ref_name == 'task/v5-offline-full-document-review-20261223'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq python3-weasyprint fonts-noto-core
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq weasyprint fonts-noto-core
       - run: |
           node --check server-development/sequential-store.cjs
           node --check server-development/sequential-http.cjs

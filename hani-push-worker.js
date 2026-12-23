@@ -29,6 +29,10 @@ async function publicFallback(path){
  // already prepared devices while the new release's assets are being saved.
  for(const name of [CACHE,...PREVIOUS]){try{const paths=name===CACHE||name.endsWith('-v10')?[...STATIC]:PREVIOUS_STATIC;if(!paths.includes(path))continue;const cache=await caches.open(name),all=await Promise.all(paths.map(p=>cache.match(address(p))));
   if(paths.every((p,i)=>staticOK(p,all[i],name===CACHE)&&all[i].headers.get('X-Hani-Offline-Static-Version')===name.split('-v').at(-1)))return all[paths.indexOf(path)];}catch{}}
+ // If an optional native viewer asset was evicted after verified preparation,
+ // preserve the complete exact-version core shell and existing encrypted queue.
+ // Never substitute a partial core or a protected response.
+ if(PREVIOUS_STATIC.includes(path))for(const name of [CACHE,...PREVIOUS]){try{const c=await caches.open(name),all=await Promise.all(PREVIOUS_STATIC.map(p=>c.match(address(p)))),version=name.split('-v').at(-1);if(PREVIOUS_STATIC.every((p,i)=>staticOK(p,all[i],false)&&all[i].headers.get('X-Hani-Offline-Static-Version')===version))return all[PREVIOUS_STATIC.indexOf(path)];}catch{}}
  return null;
 }
 // Observe only explicit authentication transitions, without intercepting or

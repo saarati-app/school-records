@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path'),{chromium}=require('playwright');
 const pages=['hani-staff-ledger','hani-student-history','hani-student-statistics','hani-timetable','hani-account-admin','hani-archive'];
-const permitted=new Set([...pages.flatMap(p=>[p+'.html',p+'.js']),'hani-visual-status.js','hani-portal.html','hani-portal.js','hani-qr.js']);
+const permitted=new Set([...pages.flatMap(p=>[p+'.html',p+'.js']),'hani-visual-status.js','hani-portal.html','hani-portal.js','hani-qr.js','hani-password-visibility.js','ink496.js']);
 const server=http.createServer((req,res)=>{const name=req.url.split('?')[0].slice(1);if(!permitted.has(name)){res.writeHead(404).end();return}res.setHeader('Content-Type',name.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8');res.end(fs.readFileSync(path.join(__dirname,name)))});
 async function waitKind(page,kind){await page.locator('.hani-visual-status[data-kind="'+kind+'"]').waitFor({state:'visible'})}
 (async()=>{
@@ -31,7 +31,7 @@ async function waitKind(page,kind){await page.locator('.hani-visual-status[data-
   });
   await page.goto(base+'/hani-account-admin.html');await waitKind(page,'success');
   for(const status of [500,200]){
-   answer=status;await page.locator('#id').fill('teacher-test');await page.locator('#password').fill('synthetic-only');await page.locator('#create').click();
+   answer=status;await page.locator('#id').fill('teacher-test');await page.locator('#password').fill('synthetic-only');if(status===200){await page.locator('#role').selectOption('parent');const eye=page.locator('[data-hani-password-toggle][aria-controls="password"]');await eye.click();assert.equal(await page.locator('#password').getAttribute('type'),'text');assert.equal(await page.locator('#password').inputValue(),'synthetic-only');await eye.click();assert.equal(await page.locator('#password').getAttribute('type'),'password');}await page.locator('#create').click();
    await waitKind(page,'pending');assert.equal(await page.locator('.hani-visual-status[data-kind=success]').count(),0);
    for(let i=0;!release&&i<50;i++)await new Promise(r=>setTimeout(r,20));
    assert(release);release();release=null;await waitKind(page,status===200?'success':'error');
@@ -51,6 +51,12 @@ async function waitKind(page,kind){await page.locator('.hani-visual-status[data-
   await login.locator('#account').fill('test-teacher');await login.locator('#password').fill('synthetic-pass');
   await login.evaluate(()=>window.dispatchEvent(new Event('focus')));await login.waitForTimeout(250);
   assert.equal(await login.locator('#password').inputValue(),'synthetic-pass');
+  const eye=login.locator('[data-hani-password-toggle][aria-controls="password"]');
+  await eye.waitFor();assert.equal(await login.locator('#password').getAttribute('type'),'password');
+  assert.equal(await eye.getAttribute('aria-label'),'إظهار كلمة المرور');
+  await eye.click();assert.equal(await login.locator('#password').getAttribute('type'),'text');assert.equal(await login.locator('#password').inputValue(),'synthetic-pass');assert.equal(await eye.getAttribute('aria-label'),'إخفاء كلمة المرور');
+  await eye.click();assert.equal(await login.locator('#password').getAttribute('type'),'password');
+  assert.equal(await login.locator('#password').getAttribute('autocomplete'),'current-password');console.log('HANI_PASSWORD_VISIBILITY_GUEST_AND_PARENT_INPUT_ONLY_PASS');
   for(const rejected of [true,false]){
    failLogin=rejected;await login.locator('#password').fill('synthetic-pass');await login.locator('#enter').click();await waitKind(login,'pending');
    for(let i=0;!releaseLogin&&i<50;i++)await new Promise(r=>setTimeout(r,20));assert(releaseLogin);releaseLogin();releaseLogin=null;

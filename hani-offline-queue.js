@@ -57,7 +57,7 @@ async function unlockDevice({reauthorize=false}={}){
 const rawPath=()=>/^\/api\/signing\/v5(?:-original)?\/index\.html$/.test(location.pathname);
 const ownerDraftError=()=>Error('لا توجد نسخة مسودات مرتبطة بمدير هذه المدرسة؛ جهّزها من سجلاتي الأصلية أثناء الاتصال.');
 const ownerMatch=(m,a)=>m?.id===a?.id&&m?.school===a?.school;
-async function nativeDraftSource(includeRows=false){
+async function nativeDraftSource(expected,includeRows=false){
  // Read both the ownership stamp and local snapshot in one read-only transaction.
  // Never call the raw migration/bootstrap or create its database from a public shell.
  return new Promise((resolve,reject)=>{
@@ -67,8 +67,9 @@ async function nativeDraftSource(includeRows=false){
   r.onupgradeneeded=()=>{try{r.transaction.abort()}catch{}};
   r.onerror=r.onblocked=()=>finish(ownerDraftError());
   r.onsuccess=()=>{conn=r.result;if(settled){conn.close();return}try{
-   const tx=conn.transaction('snapshots','readonly'),st=tx.objectStore('snapshots'),m=st.get('central-sync-base-v1'),c=includeRows?st.get('current'):null;
-   tx.oncomplete=()=>{try{const meta=m.result;if(!meta?.owner?.id||!meta.owner.school||!Number.isSafeInteger(meta.revision)||meta.revision<0)throw ownerDraftError();if(!includeRows)return finish(null,{owner:meta.owner,centralRevision:meta.revision});const raw=c.result;if(!raw||!Number.isSafeInteger(raw.rev)||typeof raw.json!=='string'||enc.encode(raw.json).length>2_000_000)throw ownerDraftError();const data=JSON.parse(raw.json);if(data.schema!==1||!Array.isArray(data.staff)||!Array.isArray(data.events))throw ownerDraftError();const retired=new Set(Array.isArray(data.rawRetiredStaff2026)?data.rawRetiredStaff2026.map(x=>String(x.source||x.sourceId||x.id||'')):Object.keys(data.rawRetiredStaff2026||{}));const ids=new Set(),teachers=[],counts=new Map();for(const p of data.staff)counts.set(p.id,(counts.get(p.id)||0)+1);for(const p of data.staff){const id=typeof p.id==='string'?p.id:'',name=typeof p.name==='string'?p.name.trim():'';if(!id||id==='principal'||id.length>128||/\p{Cc}/u.test(id)||!name||name.length>200||ids.has(id)||counts.get(id)!==1||retired.has(id)||p.active===false)continue;ids.add(id);teachers.push({id,name});}if(teachers.length>250)throw Error('قائمة المعلمين أكبر من الحد المخصص لمسودات الجهاز');finish(null,{owner:meta.owner,centralRevision:meta.revision,localRevision:raw.rev,teachers})}catch(e){finish(e)}};
+   const tx=conn.transaction('snapshots','readonly'),st=tx.objectStore('snapshots'),m=st.get('central-sync-base-v1');let stamp=null,rawRecord=null;
+   m.onsuccess=()=>{const meta=m.result;if(expected?.role!=='manager'||!ownerMatch(meta?.owner,expected)||!Number.isSafeInteger(meta.revision)||meta.revision<0){try{tx.abort()}catch{}return;}stamp=meta;if(includeRows){const c=st.get('current');c.onsuccess=()=>{rawRecord=c.result};}};
+   tx.oncomplete=()=>{try{const meta=stamp;if(!meta||!ownerMatch(meta.owner,expected))throw ownerDraftError();if(!includeRows)return finish(null,{owner:meta.owner,centralRevision:meta.revision});const raw=rawRecord;if(!raw||!Number.isSafeInteger(raw.rev)||typeof raw.json!=='string'||enc.encode(raw.json).length>2_000_000)throw ownerDraftError();const data=JSON.parse(raw.json);if(data.schema!==1||!Array.isArray(data.staff)||!Array.isArray(data.events))throw ownerDraftError();const retired=new Set(Array.isArray(data.rawRetiredStaff2026)?data.rawRetiredStaff2026.map(x=>String(x.source||x.sourceId||x.id||'')):Object.keys(data.rawRetiredStaff2026||{}));const ids=new Set(),teachers=[],counts=new Map();for(const p of data.staff)counts.set(p.id,(counts.get(p.id)||0)+1);for(const p of data.staff){const id=typeof p.id==='string'?p.id:'',name=typeof p.name==='string'?p.name.trim():'';if(!id||id==='principal'||id.length>128||/\p{Cc}/u.test(id)||!name||name.length>200||ids.has(id)||counts.get(id)!==1||retired.has(id)||p.active===false)continue;ids.add(id);teachers.push({id,name});}if(teachers.length>250)throw Error('قائمة المعلمين أكبر من الحد المخصص لمسودات الجهاز');finish(null,{owner:meta.owner,centralRevision:meta.revision,localRevision:raw.rev,teachers})}catch(e){finish(e)}};
    tx.onerror=tx.onabort=()=>finish(ownerDraftError());
   }catch(e){finish(ownerDraftError())}};
  });
@@ -79,12 +80,12 @@ async function ownerGrant(account){
  let r;try{r=await fetch('/api/signing/project-owner/access',{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)})}catch(e){throw Object.assign(Error('لا يوجد اتصال للتحقق من صلاحية المدير'),{network:true})}
  if(r.status===503&&r.headers.get('X-Hani-Maintenance')==='1')throw Object.assign(Error('الخادم في الصيانة'),{network:true});
  if(!r.ok){if(r.status===401||r.status===403)await disableTrust();throw ownerDraftError()}
- const g=await r.json();if(g.allowed!==true||g.nativeV5!==true){await disableTrust();throw ownerDraftError()}
+ const g=await r.json();if(g.allowed!==true||g.nativeV5!==true){await disableTrust();throw ownerDraftError()}if(!same(account,await verify())){await disableTrust();throw ownerDraftError()}
 }
 async function ownerDraftScope(v,{requireOnline=false,source=false}={}){
  if(v.account?.role!=='manager'||!deviceMode(await record()))throw ownerDraftError();
  if(requireOnline||navigator.onLine){try{await ownerGrant(v.account)}catch(e){if(requireOnline||!e.network)throw e}}
- const native=await nativeDraftSource(source);
+ const native=await nativeDraftSource(v.account,source);
  if(!ownerMatch(native.owner,v.account))throw ownerDraftError();
  const p=v.ownerDraftProjection;
  if(!source&&(!p||!same(p.account,v.account)||!Number.isFinite(p.capturedAt)||Date.now()<p.capturedAt||Date.now()-p.capturedAt>=trustDays))throw ownerDraftError();
@@ -101,12 +102,58 @@ function ownerDraftFields(p,teachers){
  }
  throw Error('هذا النوع من المسودات غير متاح');
 }
+
+const timetableError=()=>Error('لم تُجهّز نسخة جدول موثوقة لهذا الحساب.');
+async function timetableScope(v,onlineRequired=false){
+ if(!['manager','teacher'].includes(v.account?.role)||!deviceMode(await record()))throw timetableError();
+ if(v.account.role==='manager'){
+  if(onlineRequired||navigator.onLine)try{await ownerGrant(v.account)}catch(e){if(onlineRequired||!e.network)throw e;}
+  await nativeDraftSource(v.account,false);
+ }else if(onlineRequired||navigator.onLine)try{if(!same(v.account,await verify())){await disableTrust();throw timetableError()}}catch(e){if(!e.network&&[401,403].includes(e.status))await disableTrust();if(onlineRequired||!e.network)throw e;}
+}
+function vettedTimetable(response,account){
+ if(response?.actor!==account.id||!Number.isSafeInteger(response.revision)||response.revision<0)throw timetableError();
+ const teacher=account.role==='teacher',draft=teacher&&!response.approvedReference,ref=teacher?(response.approvedReference||response.reference):response.reference;
+ if(!ref)return null;
+ const days=['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس'],safe=(x,n)=>typeof x==='string'&&x.length>0&&x.length<=n&&!/[<>\x00-\x1f\x7f]/.test(x),time=x=>typeof x==='string'&&/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(x);
+ if(ref.schema!=='hani-timetable-preparation-v2'||!Array.isArray(ref.days)||ref.days.length!==5||ref.days.some((x,i)=>String(x).replace(/[أإآ]/g,'ا')!==days[i].replace(/[أإآ]/g,'ا'))||!Array.isArray(ref.periods)||ref.periods.length!==9||!Array.isArray(ref.grades)||ref.grades.length>6||!ref.subjects||typeof ref.subjects!=='object'||!Array.isArray(ref.assignments)||ref.assignments.length>210||!Array.isArray(response.accounts)||response.accounts.length>300)throw timetableError();
+ const subjects=Object.create(null);for(const [key,x] of Object.entries(ref.subjects)){if(!/^[A-Z0-9]{1,8}$/.test(key)||!safe(x?.name,160)||!safe(x?.short,24)||!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(x?.color||''))throw timetableError();subjects[key]={name:x.name,short:x.short,color:x.color};}
+ if(Object.keys(subjects).length>35)throw timetableError();
+ let n=0,assembly=0,rest=0,last='00:00';const periods=ref.periods.map((p,i)=>{if(p?.slot!==i+1||!safe(p.label,40)||!time(p.start)||!time(p.end)||p.start<last||p.end<=p.start||!['lesson','assembly','break'].includes(p.kind))throw timetableError();last=p.end;if(p.kind==='lesson'){if(p.period!==++n)throw timetableError();}else{if(p.period!==null)throw timetableError();p.kind==='assembly'?assembly++:rest++;}return {slot:p.slot,period:p.period,kind:p.kind,label:p.label,start:p.start,end:p.end};});
+ if(n!==7||assembly!==1||rest!==1||periods[0].kind!=='assembly')throw timetableError();
+ const seen=new Set(),grades=ref.grades.map(g=>{if(!Number.isInteger(g?.grade)||g.grade<1||g.grade>6||seen.has(g.grade)||!safe(g.label,60)||!Array.isArray(g.lessons)||g.lessons.length!==5)throw timetableError();seen.add(g.grade);return {grade:g.grade,label:g.label,lessons:g.lessons.map(row=>{if(!Array.isArray(row)||row.length!==9||row.some((k,i)=>k!==null&&(periods[i].kind!=='lesson'||!Object.hasOwn(subjects,k))))throw timetableError();return [...row]})};});
+ const accounts=new Map();for(const a of response.accounts){if(!safe(a?.id,128)||!['teacher','manager'].includes(a.role)||accounts.has(a.id)||teacher&&(a.id!==account.id||a.role!=='teacher'))throw timetableError();accounts.set(a.id,a);}
+ if(teacher&&!accounts.has(account.id))throw timetableError();
+ const pairs=new Set(),assignments=[];for(const a of ref.assignments){const pair=a?.grade+':'+a?.key,g=grades.find(x=>x.grade===a?.grade);if(!accounts.has(a?.account)||teacher&&a.account!==account.id||!g||!g.lessons.some(row=>row.includes(a.key))||pairs.has(pair))throw timetableError();pairs.add(pair);assignments.push({account:a.account,grade:a.grade,key:a.key});}
+ if(teacher&&grades.some(g=>g.lessons.some(row=>row.some(k=>k!==null&&!assignments.some(a=>a.grade===g.grade&&a.key===k&&a.account===account.id)))))throw timetableError();
+ if(!grades.length)return null;
+ const roster=[...accounts.values()].filter(a=>a.role==='teacher'&&assignments.some(x=>x.account===a.id)&&safe(a.name,200)&&a.name!==a.id).map(a=>({id:a.id,name:a.name,color:/^(?:#[0-9a-f]{6}|hsl\([0-9.]+ 65% 83%\))$/i.test(a.color||'')?a.color:'#c8e9c1'}));
+ return {account:{...account},capturedAt:Date.now(),revision:response.revision,kind:teacher?(draft?'draft':'approved'):'central',effective:/^\d{4}-\d{2}-\d{2}$/.test(response.approvedEffective||'')?response.approvedEffective:null,days,periods,subjects,grades,assignments,roster};
+}
+async function captureTimetable(){
+ return opened(async(v,save,g)=>{
+  if(v.account.role==='parent')return false;if(v.account.role==='manager'&&(!rawPath()||!window.schoolStorage492))throw timetableError();
+  await timetableScope(v,true);
+  const r=await fetch('/api/signing/v5-timetable-reference',{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)});
+  if(!r.ok){if(r.status===401||r.status===403)await disableTrust();throw timetableError();}
+  const response=await r.json();if(response?.actor!==v.account.id){await disableTrust();throw timetableError();}const p=vettedTimetable(response,v.account);await timetableScope(v,true);
+  if(g!==generation)throw timetableError();v.timetableProjection=p;await save();return !!p;
+ });
+}
+async function readTimetable(){
+ return opened(async(v,save,g)=>{
+  const p=v.timetableProjection;if(!p||!same(p.account,v.account)||!Number.isFinite(p.capturedAt)||Date.now()<p.capturedAt||Date.now()-p.capturedAt>=trustDays)return null;
+  await timetableScope(v);if(g!==generation||!secret)throw timetableError();return p;
+ });
+}
+
 function form(payload,role){if(!payload||!Object.hasOwn(forms,payload.action))throw Error('هذا الإجراء غير مدعوم دون اتصال');const {action}=payload;if((action==='parent-reply')!==(role==='parent')||action==='submit'&&role!=='teacher')throw Error('هذا الإجراء غير متاح لهذه البوابة');const data={action};for(const k of forms[action])if(Object.hasOwn(payload,k))data[k]=payload[k];if(!/^\d{4}-\d{2}-\d{2}$/.test(data.date||''))throw Error('التاريخ مطلوب');if(action==='parent-reply'?typeof data.noticeId!=='string':!Number.isSafeInteger(data.version)||!data.student)throw Error('مرجع النسخة المعروضة مطلوب ليُرسل الحفظ بأمان');if(action==='submit'&&!(typeof data.expectedWorkflowRevision==='string'||data.expectedWorkflowRevision===null))throw Error('مرجع المتابعة مطلوب');return data;}
 function lock(){secret=null;generation++;}
 window.addEventListener('pagehide',lock);
 if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='hani-offline-device-locked'){lock();window.dispatchEvent(new Event('hani-offline-device-locked'));}});
 window.HaniOfflineQueue=Object.freeze({lock,prepareDevice,unlockDevice,isOpen:()=>!!secret,
 
+ captureTimetable, timetable:readTimetable,
  async captureOwnerDrafts(){return opened(async(v,save)=>{if(!rawPath()||!window.schoolStorage492)throw ownerDraftError();const native=await ownerDraftScope(v,{requireOnline:true,source:true});await ownerGrant(v.account);v.ownerDraftProjection={account:{...v.account},capturedAt:Date.now(),sourceRevision:native.centralRevision,localRevision:native.localRevision,teachers:native.teachers};if(!Array.isArray(v.ownerDraftItems))v.ownerDraftItems=[];await save();return true;})},
  async ownerDrafts(){return opened(async(v,save,g)=>{if(v.account?.role!=='manager'||!v.ownerDraftProjection)return null;await ownerDraftScope(v);if(g!==generation)throw Error('أُغلق الطابور');return {teachers:v.ownerDraftProjection.teachers,capturedAt:v.ownerDraftProjection.capturedAt,drafts:(v.ownerDraftItems||[]).map(x=>({...x}))}})},
  async saveOwnerDraft(p){return opened(async(v,save)=>{await ownerDraftScope(v);const list=v.ownerDraftItems||[],fields=ownerDraftFields(p,v.ownerDraftProjection.teachers),old=p.id?list.find(x=>x.id===p.id):null;if(p.id&&!old)throw Error('لم تعد المسودة موجودة');if(old&&old.kind!==fields.kind)throw Error('نوع المسودة ثابت');if(!old&&list.length>=40)throw Error('بلغت الحد المسموح للمسودات المحلية');const now=new Date().toISOString(),item={id:old?.id||crypto.randomUUID(),...fields,created:old?.created||now,updated:now};v.ownerDraftItems=old?list.map(x=>x.id===old.id?item:x):[...list,item];await save();return item.id})},
@@ -242,7 +289,7 @@ async function openInlineWorkspace(){
 // promise; Chromium can serialize the jobs while an earlier install is pending.
 function requestRootRegistration(){
  if(window.HaniRootWorkerRegistration)return window.HaniRootWorkerRegistration;
- const p=Promise.resolve().then(()=>navigator.serviceWorker.register('/hani-push-worker.js?offline=9',{scope:'/',updateViaCache:'none'}));
+ const p=Promise.resolve().then(()=>navigator.serviceWorker.register('/hani-push-worker.js?offline=10',{scope:'/',updateViaCache:'none'}));
  window.HaniRootWorkerRegistration=p;
  p.finally(()=>{if(window.HaniRootWorkerRegistration===p)delete window.HaniRootWorkerRegistration}).catch(()=>{});
  return p;
@@ -255,10 +302,10 @@ function shellReady(){
 }
 async function prepareShellVersion(){
  if(!navigator.serviceWorker||!window.isSecureContext)throw Error('المتصفح لا يسمح بالعمل دون اتصال؛ تحقق من أمان اتصال الموقع.');
- const version='hani-offline-public-shell-v9',script='/hani-push-worker.js?offline=9',scriptURL=new URL(script,location.origin).href,rootScope=new URL('/',location.origin).href,paths=['/hani-offline.html','/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js'];
+ const version='hani-offline-public-shell-v10',script='/hani-push-worker.js?offline=10',scriptURL=new URL(script,location.origin).href,rootScope=new URL('/',location.origin).href,paths=['/hani-offline.html','/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js'];
  const bounded=(p,ms,message='انتهت مهلة تجهيز ملفات التشغيل')=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error(message)),ms);Promise.resolve(p).then(x=>{clearTimeout(timer);resolve(x)},e=>{clearTimeout(timer);reject(e)})});
  const active=reg=>reg?.scope===rootScope&&reg.active?.scriptURL===scriptURL&&reg.active.state==='activated';
- const staticOK=(path,res)=>res?.ok&&!res.redirected&&res.headers.get('X-Hani-Offline-Static')==='1'&&res.headers.get('X-Hani-Offline-Static-Version')==='9'&&(res.headers.get('Content-Type')||'').startsWith(path.endsWith('.html')?'text/html':'text/javascript');
+ const staticOK=(path,res)=>res?.ok&&!res.redirected&&res.headers.get('X-Hani-Offline-Static')==='1'&&res.headers.get('X-Hani-Offline-Static-Version')==='10'&&(res.headers.get('Content-Type')||'').startsWith(path.endsWith('.html')?'text/html':'text/javascript');
  const getRoot=()=>bounded(navigator.serviceWorker.getRegistration('/'),3000,'تعذر التحقق من عامل التشغيل');
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  async function ensureCache(reg){
@@ -336,7 +383,7 @@ async function showPreparation(button){
   stage(0,'١. التحقق من الحساب وحماية الجهاز…');
   const staticResult=shellReady().then(()=>({ok:true}),error=>({ok:false,error}));
   try{
-   await q.prepareDevice(oldPass);mode='device';if(rawPath()&&window.schoolStorage492)try{await q.captureOwnerDrafts()}catch{}form.hidden=true;form.style.display='none';
+   await q.prepareDevice(oldPass);mode='device';if(rawPath()&&window.schoolStorage492)try{await q.captureOwnerDrafts()}catch{}try{await q.captureTimetable()}catch{}form.hidden=true;form.style.display='none';
    stage(1,'٢. تجهيز بيانات اليوم والطلبات المدعومة…');
    const current=await q.list(),pending=current.items.some(i=>i.state!=='confirmed');
    const saved=await q.snapshot();const recent=!!saved&&saved.date===today()&&Date.now()-saved.capturedAt<120000;const snapshot=pending||recent?saved:await q.capture(today());
@@ -361,7 +408,7 @@ async function resumePending(){
  if(backgroundBusy||preparing||inlineOpening||inlinePanel?.open||secret||!navigator.onLine||document.documentElement.dataset.haniNetwork==='offline'||document.hidden||location.pathname==='/hani-offline.html'||document.getElementById('offlineWorkspace'))return;
  try{if(localStorage.getItem(preparedMarker)!=='1')return;}catch{return;}
  backgroundBusy=true;
- try{if(await window.HaniOfflineQueue.mode()!=='device'||preparing||secret)return;await window.HaniOfflineQueue.unlockDevice();const before=await window.HaniOfflineQueue.list();if(before.items.some(x=>x.state==='pending'||x.state==='sending'))await window.HaniOfflineQueue.flush();const after=await window.HaniOfflineQueue.list();window.dispatchEvent(new CustomEvent('hani-offline-queue-summary',{detail:{pending:after.items.filter(x=>x.state==='pending'||x.state==='sending').length,needsReview:after.items.filter(x=>x.state==='conflict'||x.state==='blocked').length}}));}catch{}finally{if(!preparing&&!inlineOpening&&!inlinePanel?.open)window.HaniOfflineQueue.lock();backgroundBusy=false;}
+ try{if(await window.HaniOfflineQueue.mode()!=='device'||preparing||secret)return;await window.HaniOfflineQueue.unlockDevice();const before=await window.HaniOfflineQueue.list();if(before.items.some(x=>x.state==='pending'||x.state==='sending'))await window.HaniOfflineQueue.flush();if(['manager','teacher'].includes(before.account.role)&&!preparing){try{const current=await window.HaniOfflineQueue.timetable();if(!current||Date.now()-current.capturedAt>300000)await window.HaniOfflineQueue.captureTimetable()}catch{}}const after=await window.HaniOfflineQueue.list();window.dispatchEvent(new CustomEvent('hani-offline-queue-summary',{detail:{pending:after.items.filter(x=>x.state==='pending'||x.state==='sending').length,needsReview:after.items.filter(x=>x.state==='conflict'||x.state==='blocked').length}}));}catch{}finally{if(!preparing&&!inlineOpening&&!inlinePanel?.open)window.HaniOfflineQueue.lock();backgroundBusy=false;}
 }
 async function refreshPreparedPublic(){
  if(publicVersionVerified||!navigator.onLine||document.documentElement.dataset.haniNetwork==='offline'||document.hidden)return;

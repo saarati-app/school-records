@@ -1,0 +1,28 @@
+name: Dot role login visual preview
+on:
+  push:
+    branches: [task/v5-role-login-design-20261224]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    timeout-minutes: 5
+    env:
+      HANI_ROLE_DESIGN_EVIDENCE: role-design-evidence
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: node --test tests/hani-role-login-visual.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: manzoomati-role-login-preview-pngs
+          path: role-design-evidence/*.png
+          if-no-files-found: error

@@ -26,8 +26,8 @@ test('manager removes exact unbound duplicate, protects binding, edits central s
  const entry=origin+'/api/signing/v5-original/index.html';await Promise.all([a.goto(entry),b.goto(entry)]);
  for(const page of [a,b])await page.waitForFunction(()=>typeof db!=='undefined'&&db.staff.length===2);
  await a.locator('button[data-hani-destination="settings"]').click();await a.locator('#app [data-go="staff"]').click();
- let alertText='';a.on('dialog',async d=>{if(d.type()==='alert'){alertText=d.message();await d.dismiss()}else await d.accept()});
- await a.locator('[data-raw-delete-staff2026="keep"]').click();for(let i=0;i<50&&!alertText;i++)await new Promise(r=>setTimeout(r,100));assert.match(alertText,/حساب مركزي/);assert.equal((await stage.read(owner)).payload.staff.length,2);
+ let alertText='',cancelBound=true,confirmationText='';let confirmationCount=0;a.on('dialog',async d=>{if(d.type()==='alert'){alertText=d.message();await d.dismiss()}else{confirmationText=d.message();confirmationCount++;if(cancelBound){cancelBound=false;await d.dismiss()}else await d.accept()}});
+ await a.locator('[data-raw-delete-staff2026="keep"]').click();for(let i=0;i<50&&!confirmationText;i++)await new Promise(r=>setTimeout(r,100));assert.match(confirmationText,/bound-teacher/);assert.match(confirmationText,/حساب بوابته/);assert.equal(confirmationCount,1);assert.equal((await stage.read(owner)).payload.staff.length,2);
  await a.locator('[data-raw-delete-staff2026="duplicate"]').click();
  await b.waitForFunction(()=>typeof db!=='undefined'&&db.staff.length===1,undefined,{timeout:25000});
  assert.deepEqual((await stage.read(owner)).payload.staff.map(x=>x.id),['keep']);
@@ -39,6 +39,10 @@ test('manager removes exact unbound duplicate, protects binding, edits central s
  b.on('dialog',async d=>d.type()==='confirm'?d.accept():d.dismiss());await b.locator('[data-raw-delete-staff2026="ipad-local-duplicate"]').click();
  await b.waitForFunction(()=>db.staff.length===1&&!db.staff.some(x=>x.id==='ipad-local-duplicate'));
  assert.deepEqual((await stage.read(owner)).payload.staff.map(x=>x.id),['keep']);
+ const beforeBound=await auth.issue('bound-teacher');confirmationCount=0;confirmationText='';await a.locator('[data-raw-delete-staff2026="keep"]').click();
+ await b.waitForFunction(()=>typeof db!=='undefined'&&db.staff.length===0&&db.rawRetiredStaff2026?.some(x=>x.id==='keep'),undefined,{timeout:25000});
+ assert.match(confirmationText,/bound-teacher/);assert.equal(confirmationCount,1);assert.equal(alertText,'');
+ assert.equal((await stage.read(owner)).payload.rawRetiredStaff2026[0].account,'bound-teacher');await assert.rejects(()=>auth.verify(beforeBound),{status:401});
  await a.goto(origin+'/hani-attendance-ui.html?portal=1&daily=1&date=2026-12-20');
  await a.locator('#attendance').waitFor({state:'visible'});await a.locator('#central-student-roster summary').click();
  await a.locator('#new-student-name').fill('طالب تجريبي');await a.locator('#register-student').click();await a.locator('#status').filter({hasText:'تم حفظ الطالب'}).waitFor();
@@ -51,6 +55,6 @@ test('manager removes exact unbound duplicate, protects binding, edits central s
  await a.locator('#managed-students').getByText('لا يوجد طلاب نشطون').waitFor();
  assert.equal((await accounts.list(owner)).students.length,0);assert.equal((await pool.query('SELECT count(*)::int AS n FROM hani_student_days WHERE student=$1',[id])).rows[0].n,1);
  assert.equal((await pool.query('SELECT active FROM hani_sign_accounts WHERE id=$1',[id])).rows[0].active,false);
- console.log('HANI_MANAGER_EXACT_DELETE_BOUND_GUARD_STUDENT_EDIT_RETIRE_HISTORY_PASS');
+ console.log('HANI_MANAGER_ONE_CONFIRMATION_BOUND_DELETE_EXACT_ID_BIDIRECTIONAL_STUDENT_RETIRE_HISTORY_PASS');
  }finally{for(const b of browsers)await b.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
 });

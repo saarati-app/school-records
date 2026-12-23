@@ -1,7 +1,7 @@
 name: Dot safe individual V5 removal
 on:
   push:
-    branches: [dot-v5-safe-record-removal-20261222, hani-v5-6-development, task/v5-windows-offline-bidirectional-delete-20261222, task/v5-portal-offline-cancellation-20261223]
+    branches: [dot-v5-safe-record-removal-20261222, hani-v5-6-development, task/v5-windows-offline-bidirectional-delete-20261222, task/v5-portal-offline-cancellation-20261223, task/v5-unified-teacher-removal-20261223, task/v5-folder-picker-cards-20261223]
     paths: ['v5-original/settings39.js','v5-original/records494.js','hani-attendance-ui.*','server-development/account-admin.cjs','tests/hani-safe-individual-removal.pg.browser.cjs','.github/workflows/dot-safe-individual-removal.yml']
 permissions:
   contents: read

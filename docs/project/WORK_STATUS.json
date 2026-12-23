@@ -4501,5 +4501,22 @@
       "verified_at_utc": "2026-12-22T22:34:35Z"
     },
     "remaining": "User real-device acceptance (Windows, iPhone, iPad, Apple Pencil and role workflows). Limits: cold offline shell only prepared work, not full archive; supervisor review for permitted central documents, local-only/raw forms not automatic; personal signature not impersonated, official approved records immutable; other linked business record cancellation remains separate. No automatic deletion/merging of actual staff identities."
+  },
+  "v5_edge_persistent_worker_and_teacher_portal_20261223": {
+    "status": "IN_PROGRESS_ISOLATED",
+    "base": "7f9918372d2f39d0a3fcd2a9636e8d5a639071c7",
+    "updated_at_utc": "2026-12-23T05:30:41.386Z",
+    "physical_evidence": "Owner Windows Microsoft Edge, actual latest 7f99183. 67% worker activation timeout despite authenticated snapshot; reported earlier repeating login. Owner second iPad screenshot shows exact linked-account removal guard but staff form only timetable; wants portal account management on teacher profile.",
+    "offline": {
+      "branch": "task/v5-edge-worker-recovery-20261223",
+      "sha": "22be3a6b4f9e24488625afa3b2a2198b5429f064",
+      "run": 51256665745,
+      "reason": "Previous worker install awaited all public assets and activation awaited old-cache cleanup/claim, can block persistent browser; v8 decouples activation, verifies exact version-tagged public shell via active worker, retains verified v7/v6 fallback, only recovers known obsolete root without push subscription; no private data clear; distinguishes confirmed expired session from network. New actual Edge Windows job and old-controller regression. Local unit 3 pass, local browser binary inaccessible; CI running."
+    },
+    "teacher_portal": {
+      "status": "IN_PROGRESS",
+      "scope": "in-place exact-ID portal status and admin controls; safe retire unused linked duplicate without orphaning and without reset actual data; delegated isolated"
+    },
+    "safe_to_deploy": false
   }
 }

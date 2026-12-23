@@ -131,6 +131,8 @@ test('manager daily page publishes two signed absence requests to actual teacher
   assert.equal(await manager.locator('#rows a').count(),4);
   assert.deepEqual((await manager.locator('#rows a').evaluateAll(recordIds)).sort(),allExpected.sort());
   assert.equal(await manager.locator('#rows [data-teacher]').count(),2,'each absent teacher is grouped once');
+  const metrics=await manager.locator('#rows').evaluate(g=>({columns:getComputedStyle(g).gridTemplateColumns.split(' ').length,scroll:document.documentElement.scrollWidth,viewport:document.documentElement.clientWidth,cards:[...g.querySelectorAll('[data-teacher]')].map(c=>({width:c.offsetWidth,height:c.offsetHeight,shadow:getComputedStyle(c).boxShadow}))}));
+  assert.ok(metrics.columns===1||metrics.columns===2,JSON.stringify(metrics));assert.ok(metrics.scroll<=metrics.viewport+2,JSON.stringify(metrics));assert.ok(metrics.cards.every(c=>c.width>=200&&c.shadow!=='none'),JSON.stringify(metrics));assert.ok(Math.abs(metrics.cards[0].width-metrics.cards[1].width)<=2,JSON.stringify(metrics));
   for(const [id,expected] of expectedByTeacher){
    const group=manager.locator('#rows [data-teacher="'+id+'"]');
    assert.equal(await group.count(),1);

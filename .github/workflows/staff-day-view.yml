@@ -1,7 +1,7 @@
 name: V5 staff daily canonical ledger verification
 on:
   push:
-    branches: [task/v5-signature-height-20261223, task/v5-retirement-restricted-role-20261223, task/v5-staff-day-view-20261222, task/v5-staff-day-canonical-fixture-20261223, hani-v5-6-development]
+    branches: [task/v5-unified-inner-cards-signatures-20261223, task/v5-signature-height-20261223, task/v5-retirement-restricted-role-20261223, task/v5-staff-day-view-20261222, task/v5-staff-day-canonical-fixture-20261223, hani-v5-6-development]
     paths: [hani-staff-ledger.js, tests/hani-staff-manager-integrated.pg.test.cjs, .github/workflows/staff-day-view.yml]
 permissions:
   contents: read

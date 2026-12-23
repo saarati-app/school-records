@@ -4888,10 +4888,10 @@
     ]
   },
   "v5_universal_app_preview_visual_20261223": {
-    "status": "candidate_in_test_not_deployed",
+    "status": "publication_requested_not_externally_verified",
     "base": "6012d46e5800152d8070e61e72687f77b757803d",
     "branch": "task/v5-universal-app-preview-20261223",
-    "candidate": "0e578cf41d19778da803d072febb59a279f708d1",
+    "candidate": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
     "live_unchanged": "6012d46e5800152d8070e61e72687f77b757803d",
     "scope": [
       "Shared exact PDF bytes for blank/current/approved records and future custom template metadata",
@@ -4907,13 +4907,14 @@
       "visual_screens": 18
     },
     "remaining": [
-      "Exact latest visual gates and production-safe full/rootless/affected gates before deployment",
-      "Word without current PDF explicitly not PDF",
-      "Physical PWA installation and actual device acceptance"
+      "Actual publication and independent external verification pending; previous live still active until verified",
+      "Word without matching PDF cannot be previewed as PDF",
+      "Physical device/native app installation acceptance pending",
+      "Old synthetic developed-version tests not applicable to raw V5 route; actual role denials and raw owner release were checked"
     ],
     "user_release_changelog_required": true,
-    "shared_sha": "3e204a248ea4f3063770b0850fe58abf944da4f0",
-    "hold_reason": "Do not deploy 3e204a2: physical screenshot simulation revealed white WebKit letter thumbnails despite DOM existence; final isolated patch waits for decoded non-white pixels.",
+    "shared_sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
+    "hold_reason": null,
     "new_candidate_runs": [
       51349167308,
       51349167363
@@ -4926,6 +4927,31 @@
     "historic_test_failures": [
       "Native old UI expects /api/signing/v5/index.html but user chose /v5-original/index.html",
       "visual-expanded test expects typed password retained on focus; portal code unchanged, never bypass authentication to satisfy test"
-    ]
+    ],
+    "verified": {
+      "browser": 51350063738,
+      "visual_screens": 18,
+      "artifact": 17670445798,
+      "nonblank_pdf_checks": 10,
+      "full_source_preview": 51350464655,
+      "approved_exact_archive": 51347753214,
+      "paper_archive": 51350464693,
+      "official_letters": 51350464843,
+      "school_notices_portfolio": 51350464774,
+      "full": 51350464662,
+      "rootless": 51350464839,
+      "install_https": true,
+      "role_denial": true
+    },
+    "stage_requested": {
+      "command_commit": "085d4e20fa1ecc4854c7d7d9980ff708d4425fef",
+      "requested": true
+    },
+    "test_only_followup": {
+      "branch": "task/v5-notification-exact-scope-test-20261223",
+      "notification": "3d8984952e933f72f1fc708d7c0d77bc377fdf9b",
+      "absence_archive": "3074576b60532aa1ad160036a436dc2d4d88ff80",
+      "reason": "Legacy assertions omitted ?portal=1 or expected direct download link; product bytes and actual five role routes unchanged."
+    }
   }
 }

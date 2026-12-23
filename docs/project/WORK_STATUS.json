@@ -5225,8 +5225,8 @@
     "verified_at_utc": "2026-12-23T17:38:49Z"
   },
   "v5_unified_internal_password_timetable_20261223": {
-    "status": "integrated shared exact CI; waiting for gates",
-    "candidate": "9c36be52ec6fb501dee4066b7fa59fe075aa7184",
+    "status": "shared candidate testing; V5.3 remains deployed",
+    "candidate": "2746658223ae143f5813938c7710bb6c72781a96",
     "branch": "task/v5-unified-inner-cards-signatures-20261223",
     "user_feedback": [
       "All internal visual record cards and signing surfaces",
@@ -5248,22 +5248,27 @@
       51396611134,
       51396611119
     ],
-    "next": "Confirm profile-scoped assignment and completed-week official waiting synthetic, then exact gates V5.4. Never publish partial undefined periods as official.",
-    "full": 51398331162,
-    "rootless": 51398331117,
-    "timetable_gate": 51398331090,
+    "next": "Validate current exact full/rootless and date/teacher/staff gates before V5.4 staging; optional daily schedule view is suggestion only.",
+    "full": 51400562178,
+    "rootless": 51400562331,
+    "timetable_gate": 51400562469,
     "timetable_isolated": 51398303995,
     "home_visual_gate": 51398330980,
     "signature_gate": 51398331000,
     "password_teacher_gate": 51398331044,
     "password_portal_gate": 51398331020,
-    "staff_daily_gate": 51398330995,
+    "staff_daily_gate": 51400562398,
     "official_waiting_fixture": "prior candidate successfully saved four-grade science mapping, isolated teacher projection, complete canonical approval; absence batch 503 due missing PDF dependencies in fixture, now added renderer to CI",
     "archived_v6_screenshot": {
       "source": "3c31bebb42be017fbc0913bff6fcebeabe5b7336",
       "run": 51397347302,
       "artifact": 17690765375,
       "delivery": "private PNG delivered, synthetic data labelled"
-    }
+    },
+    "calendar_gate": 51400562368,
+    "previous_teacher_matrix_and_colors_proof": 51399031424,
+    "teacher_color_candidate": "ae75d313f9d7fd5ccc24c4c8b066d117e790db37",
+    "teacher_color_rule": "Class and teacher timetable, display and export use exact active assigned account color, not subject; unassigned neutral. V6 screenshot only, no deployment or changes to archived V6.",
+    "date_control": "Numeric Hijri primary entry with day visually right, Gregorian numeric reference underneath; ISO Gregorian unchanged in data requests; shared hosted control, existing ledger calendar, paper and accountability, offline workspace same helper embedded; exact CI pending."
   }
 }

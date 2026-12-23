@@ -41,9 +41,70 @@ function addSequential(view,snap,queued,q){
   card.append(clear,b,note);zone.append(card);
  }
 }
+
+const nativeFormPath=()=>/^\/api\/signing\/v5(?:-original)?\/index\.html$/.test(location.pathname)&&!!window.schoolStorage492;
+function nativeDraftForm(item){
+ if(!nativeFormPath()||typeof go!=='function'||typeof uid!=='function'||typeof route==='undefined')throw Error('افتح سجلاتي الأصلية أولًا');
+ if(!['home','letters','attendance','ledger','inquiries','waiting'].includes(route)&&typeof draft!=='undefined'&&draft)throw Error('أكمل النموذج المفتوح أولًا، ثم أعد فتح المسودة');
+ // Letters retain their unique draft ID for duplicate detection; nothing is issued here.
+ // No submit, signature, approval, number reservation, or data write is triggered here.
+ if(item.kind==='letter'){
+  if(db.letters?.some(x=>String(x.id)===item.id))throw Error('يوجد خطاب بالمعرف نفسه في سجلاتي؛ لا تعد إصداره.');draft={id:item.id,assignment:false,number:db.serial,date:today(),from:today(),to:today(),recipient:item.recipient,title:item.title,body:item.body};go('letterForm');
+ }else{
+  if(!db.staff.some(p=>String(p.id)===item.teacher))throw Error('المعلم غير موجود بالمعرف نفسه في سجلاتي الحالية');
+  draft={id:uid(),date:item.from,absent:item.teacher,status:'غياب',notes:item.notes};go('eventForm');
+ }
+ const form=document.getElementById('editor');if(!form)throw Error('لم يتم فتح النموذج؛ بقيت المسودة محفوظة.');
+ const set=(query,value)=>{const x=form.querySelector(query);if(!x)return false;x.value=value;x.dispatchEvent(new Event('input',{bubbles:true}));x.dispatchEvent(new Event('change',{bubbles:true}));return x.value===value};
+ let transferred=true;
+ if(item.kind==='letter'){
+  transferred=set('[name=recipient]',item.recipient)&&set('[name=title]',item.title)&&set('[name=body]',item.body);
+ }else{
+  const batch=[...form.querySelectorAll('[name=batch44]')];if(batch.length){for(const c of batch)c.checked=c.value===item.teacher;transferred=batch.some(c=>c.checked)}else transferred=set('[name=absent]',item.teacher);
+  const mode=form.querySelector('#calendar4933');if(mode&&[...mode.options].some(x=>x.value==='g')){mode.value='g';mode.dispatchEvent(new Event('change',{bubbles:true}))}
+  const from=set('[name=from], [name=date]',item.from),to=set('[name=to]',item.to);
+  if(item.notes)set('[name=notes]',item.notes);
+  transferred=transferred&&from&&(item.from===item.to||to);
+ }
+ const box=t('section');box.id='haniResumedLocalDraft';box.dir='rtl';box.style.cssText='padding:12px;background:#fff4db;border:1px solid #d6a751;border-radius:12px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere';
+ box.append(t('strong','مراجعة مسودة محلية — لم تصدر ولم تُرسل'));
+ if(item.kind==='letter')box.append(t('p','إلى: '+item.recipient+'\nالموضوع: '+item.title+'\n'+item.body));
+ else box.append(t('p','المعلم: '+item.teacherName+'\nمن: '+item.from+' — إلى: '+item.to+'\n'+item.notes));
+ box.append(t('p',transferred?'راجع الحقول قبل متابعة الإجراء الرسمي. المسودة الأصلية ما زالت محفوظة حتى تحذفها بنفسك.':'لم يتوفر حقل مطابق لبعض البيانات في النموذج الحالي. تُعرض جميع البيانات أعلاه؛ راجعها وأدخل ما بقي يدويًا قبل الإجراء الرسمي.'));
+ form.prepend(box);
+ document.getElementById('hani-inline-offline')?.close();
+}
+async function ownerDraftZone(zone,q){
+ zone.replaceChildren();const note=t('p');note.setAttribute('role','status');zone.append(t('h2','مسودات سجلاتي غير الصادرة'),note);
+ const capture=t('button','تجهيز قائمة المعلمين لمسودات الجهاز');capture.type='button';capture.hidden=!nativeFormPath()||!navigator.onLine;zone.append(capture);
+ capture.onclick=async()=>{capture.disabled=true;try{await q.captureOwnerDrafts();await ownerDraftZone(zone,q)}catch(e){note.textContent=e.message;capture.disabled=false}};
+ let pack;try{pack=await q.ownerDrafts()}catch(e){note.textContent=e.message;return}
+ if(!zone.isConnected||!q.isOpen())return;
+ if(!pack){note.textContent='جهّز المسودات من سجلاتي الأصلية أثناء الاتصال بالحساب المرتبط.';return}
+ note.textContent='هذه المسودات محفوظة مشفرة محليًا. لا رقم معاملة أو توقيع أو اعتماد أو حصص انتظار قبل مراجعتها في سجلاتي أثناء الاتصال.';
+ const list=t('div'),editor=t('div');zone.append(list,editor);
+ const edit=item=>{
+  editor.replaceChildren();const title=t('h3',item?.id?'تعديل المسودة':item.kind==='letter'?'مسودة خطاب فارغ':'مسودة غياب معلم');editor.append(title);
+  const values={kind:item.kind,...(item.id?{id:item.id}:{})};let fields={};
+  const text=(name,label,value,max,tag='input')=>{const x=field(editor,label,t(tag));x.value=value||'';x.maxLength=max;x.name=name;fields[name]=x;return x};
+  if(item.kind==='letter'){text('recipient','إلى',item.recipient,200);text('title','عنوان الخطاب',item.title,200);text('body','نص الخطاب',item.body,4000,'textarea')}
+  else{const teacher=field(editor,'المعلم',t('select'));teacher.name='teacher';const placeholder=t('option','اختر المعلم');placeholder.value='';teacher.append(placeholder);for(const p of pack.teachers){const o=t('option',p.name+' ('+p.id+')');o.value=p.id;teacher.append(o)}teacher.value=item.teacher||'';fields.teacher=teacher;for(const [name,label] of [['from','من'],['to','إلى']]){const x=field(editor,label,t('input'));x.name=name;x.type='date';x.value=item[name]||new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date());fields[name]=x}text('notes','ملاحظات (اختياري)',item.notes,1000,'textarea')}
+  const save=t('button','حفظ المسودة على الجهاز'),cancel=t('button','إلغاء التعديل');save.type=cancel.type='button';
+  save.onclick=async()=>{save.disabled=true;try{for(const [name,x] of Object.entries(fields))values[name]=x.value;await q.saveOwnerDraft(values);await ownerDraftZone(zone,q);window.dispatchEvent(new Event('hani-owner-drafts-changed'))}catch(e){note.textContent=e.message;save.disabled=false}};
+  cancel.onclick=()=>editor.replaceChildren();editor.append(save,cancel);
+ };
+ const letter=t('button','＋ مسودة خطاب فارغ'),absence=t('button','＋ مسودة غياب معلم');letter.type=absence.type='button';letter.id='offlineNewLetterDraft';absence.id='offlineNewAbsenceDraft';letter.onclick=()=>edit({kind:'letter'});absence.disabled=!pack.teachers.length;absence.onclick=()=>edit({kind:'absence'});zone.insertBefore(letter,list);zone.insertBefore(absence,list);
+ for(const item of pack.drafts){
+  const card=t('article');card.dataset.draftId=item.id;card.append(t('h3',item.kind==='letter'?item.title:'غياب '+(pack.teachers.find(x=>x.id===item.teacher)?.name||item.teacher)),t('p',item.kind==='letter'?'إلى: '+item.recipient:item.from+' — '+item.to),t('small',item.reviewedAt?'فُتح للمراجعة سابقًا؛ لا يعني أنه صدر.':'لم يصدر ولم يرسل.'));
+  const update=t('button','تعديل'),remove=t('button','حذف المسودة'),review=t('button',nativeFormPath()?'فتح للمراجعة في النموذج الأصلي':'العودة لسجلاتي لمراجعتها');update.type=remove.type=review.type='button';
+  update.onclick=()=>edit(item);remove.onclick=async()=>{if(confirm('حذف هذه المسودة المحلية فقط؟'))try{await q.removeOwnerDraft(item.id);await ownerDraftZone(zone,q);window.dispatchEvent(new Event('hani-owner-drafts-changed'))}catch(e){note.textContent=e.message}};
+  review.disabled=!navigator.onLine||document.documentElement.dataset.haniNetwork==='offline';review.onclick=async()=>{if(!nativeFormPath()){location.assign('/api/signing/v5-original/index.html');return}if(item.reviewedAt&&!confirm('فُتحت هذه المسودة للمراجعة سابقًا. تأكد من عدم إصدارها قبل إعادة فتح النموذج.'))return;review.disabled=true;try{nativeDraftForm(await q.reviewOwnerDraft(item.id))}catch(e){note.textContent=e.message;review.disabled=false}};
+  card.append(update,remove,review);list.append(card);
+ }
+}
 async function mount(root){
  const q=window.HaniOfflineQueue;if(!q)return;
- revokePreviews();root.replaceChildren();const heading=t('h2','متابعة اليوم دون اتصال'),status=t('p'),view=t('div'),grab=t('button','تجهيز بيانات اليوم لهذا الجهاز');heading.id='offlineWorkspaceHeading';status.setAttribute('role','status');root.append(heading,grab,status,view);
+ revokePreviews();root.replaceChildren();const heading=t('h2','متابعة اليوم دون اتصال'),status=t('p'),view=t('div'),grab=t('button','تجهيز بيانات اليوم لهذا الجهاز');heading.id='offlineWorkspaceHeading';status.setAttribute('role','status');const ownerZone=t('section');ownerZone.id='offlineOwnerDrafts';root.append(heading,grab,status,view,ownerZone);const account=(await q.list()).account;if(account?.role==='manager'){await ownerDraftZone(ownerZone,q)}else ownerZone.hidden=true;
  const show=async()=>{const snap=await q.snapshot();if(!root.contains(view))return;revokePreviews();view.replaceChildren();if(!snap)return view.append(t('p','جهّز بيانات اليوم وأنت متصل بالحساب المرتبط، ثم افتحها هنا دون إنترنت.'));view.append(t('p','نسخة مجمّدة بتاريخ '+snap.date+'؛ الحفظ هنا محلي حتى يؤكده الخادم.'));
  const rows=t('section');rows.id='offlineRows';view.append(rows);const shownStudents=new Set();for(const r of snap.rows){const card=t('article');card.append(t('h3',r.name||'متابعة الطالب'),t('p',[r.grade!=null?'الصف '+r.grade:'',r.section||'',r.period?'الحصة '+r.period:'',r.subject||'',r.waiting?'انتظار':''].filter(Boolean).join(' · ')));const message=t('p');message.setAttribute('role','status');rows.append(card);
  const base={date:snap.date};let produce;

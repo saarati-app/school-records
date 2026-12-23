@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {randomBytes}=require('node:crypto'),{execFileSync}=require('node:child_process');
-const {Pool}=require('pg'),{webkit}=require('playwright'),{PDFDocument}=require('pdf-lib');
+const {Pool}=require('pg'),{webkit,chromium}=require('playwright'),{PDFDocument}=require('pdf-lib');
 const {serve,sessions}=require('../../server-development/sequential-http.cjs');
 const {open}=require('../../server-development/sequential-store.cjs');
 const {openHttp}=require('./staff-evidence-http.cjs');
@@ -21,7 +21,7 @@ test('synthetic WebKit paper fallback: distinct attendance signatures, scoped re
   server=serve(signing,auth,assets,{allowInsecureDevelopment:true,paperAttendance:true,staffReconciliation:openHttp(pool,{enableTransfer:true}),notificationInbox:require('../../server-development/notification-inbox.cjs').open(pool)});
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
   const url='http://127.0.0.1:'+server.address().port,endpoint='/api/signing/paper-attendance',prefix='/api/signing/records/';
-  browser=await webkit.launch({headless:true});
+  browser=await (process.env.HANI_PAPER_BROWSER==='chromium'?chromium:webkit).launch({headless:true});
   const enter=async(id,viewport)=>{
    const password=randomBytes(18).toString('hex');await auth.provision(id,password);
    const context=await browser.newContext({viewport,hasTouch:true,acceptDownloads:true});
@@ -43,7 +43,7 @@ test('synthetic WebKit paper fallback: distinct attendance signatures, scoped re
   assert.equal(await managerPage.locator('#inbox').isVisible(),false);
   assert.equal(await managerPage.locator('#paper-fields').isEnabled(),true);
   await managerPage.locator('#paper-teacher').selectOption(teacher);
-  await managerPage.locator('#paper-date').fill(date);
+  await managerPage.locator('#paper-hijri-date').click();await managerPage.locator('#paper-calendar-popup[open]').waitFor();for(let m=0;m<48&&!await managerPage.locator('#paper-calendar-days [data-iso="'+date+'"]').count();m++){const first=await managerPage.locator('#paper-calendar-days [data-iso]').first().getAttribute('data-iso');await managerPage.locator(date<first?'#paper-prev-month':'#paper-next-month').click()}await managerPage.locator('#paper-calendar-days [data-iso="'+date+'"]').click();assert.equal(await managerPage.locator('#paper-date').inputValue(),date);
   await managerPage.locator('#paper-recipient').fill(recipient);
   await managerPage.locator('#paper-notes').fill(notes);
   const [create]=await Promise.all([managerPage.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname===endpoint),managerPage.locator('#paper-create').click()]);
@@ -53,12 +53,12 @@ test('synthetic WebKit paper fallback: distinct attendance signatures, scoped re
   assert.equal((await managerPage.request.post(url+endpoint,{headers:{origin:url},data:{teacher,date,recipient:'Different'}})).status(),409);
   const summary=async()=>{const res=await managerPage.request.get(url+'/api/signing/staff-reconciliation/summary?from='+date+'&to='+date);assert.equal(res.status(),200);const result=await res.json();const row=result.rows.find(r=>r.teacher===teacher&&r.day===date);assert.ok(row);return row};
   assert.notEqual((await summary()).status,'paper-attendance');
-  assert.equal((await managerPage.request.get(url+prefix+id+'/pdf')).status(),409);
+  assert.equal((await managerPage.request.get(url+prefix+id+'/pdf')).status(),409);const draftVersion=created.version;const draftPdf=await managerPage.request.get(url+prefix+id+'/preview-pdf?version='+draftVersion);assert.equal(draftPdf.status(),200);assert.equal((await PDFDocument.load(await draftPdf.body())).getPageCount(),1);assert.equal((await signing.read({id:manager},id)).version,draftVersion);
   const phone={width:390,height:844},teacherPage=await enter(teacher,phone),otherPage=await enter(other,phone),foreignPage=await enter(foreign,phone);
   for(const p of [otherPage,foreignPage]){
    assert.equal((await p.request.get(url+endpoint)).status(),403);
    assert.equal((await p.request.get(url+prefix+id)).status(),404);
-   assert.equal((await p.request.get(url+prefix+id+'/pdf')).status(),404);
+   assert.equal((await p.request.get(url+prefix+id+'/pdf')).status(),404);assert.equal((await p.request.get(url+prefix+id+'/preview-pdf?version='+draftVersion)).status(),404);
    const denied=await p.request.post(url+endpoint,{headers:{origin:url},data:{teacher,date}});assert.equal(denied.status(),403);
   }
   await teacherPage.locator('a[href="/hani-notification-inbox.html"]').click();
@@ -88,12 +88,12 @@ test('synthetic WebKit paper fallback: distinct attendance signatures, scoped re
   assert.notEqual((await summary()).status,'paper-attendance');
   const invalid=await teacherPage.request.post(url+prefix+id+'/sign',{headers:{origin:url},data:{version:stored.version,slot:'departure',ink:stored.slots[0].ink,attendanceTime:'06:45'}});
   assert.equal(invalid.status(),400);assert.equal((await signing.read({id:manager},id)).version,stored.version);
-  await sign(teacherPage,departure);
+  await teacherPage.reload();await teacherPage.locator('#paper-time').waitFor();assert.equal(await teacherPage.locator('#paper-time-label').innerText(),'وقت الانصراف');assert.match(await teacherPage.locator('#paper-guidance').innerText(),/انتهاء الدوام/);assert.equal((await signing.read({id:manager},id)).paperAttendance.arrival,arrival);await sign(teacherPage,departure);
   stored=await signing.read({id:manager},id);
   assert.equal(stored.paperAttendance.departure,departure);
   assert.deepEqual(stored.slots.map(s=>s.signedBy),[teacher,teacher,undefined]);
   assert.notEqual((await summary()).status,'paper-attendance');
-  await managerPage.locator('#refresh').click();await managerPage.locator('#sign-area').waitFor();
+  await managerPage.locator('#refresh').click();await managerPage.locator('#sign-area').waitFor();const [managerPreview]=await Promise.all([managerPage.waitForResponse(r=>r.url().includes('/preview-pdf?version=')&&r.ok()),managerPage.locator('#source-preview').click()]);const fullBeforeApproval=await managerPreview.body();assert.equal((await PDFDocument.load(fullBeforeApproval)).getPageCount(),1);const previewText=execFileSync('pdftotext',['-layout','-','-'],{input:fullBeforeApproval,encoding:'utf8'}).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu,'').replace(/[ \t]*:[ \t]*/g,':');assert.match(previewText,/06:46/);assert.match(previewText,/11:33/);assert.equal(await managerPage.locator('#source-view').isVisible(),true);await managerPage.locator('#close-source').click();assert.equal((await managerPage.request.get(url+prefix+id+'/preview-pdf?version='+draftVersion)).status(),409);
   await sign(managerPage);
   assert.notEqual((await summary()).status,'paper-attendance');
   await managerPage.locator('#approve').click();await waitText(managerPage,'#state','معتمد ومقفل');

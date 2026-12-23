@@ -1,13 +1,16 @@
 name: V5 focused Hodoor teacher failure
 on:
   push:
-    branches: [task/v5-hodoor-focused-20261222, task/v5-approved-admin-models-20261222, hani-v5-6-development]
+    branches: [task/v5-ipad-feedback-20261223, task/v5-hodoor-focused-20261222, task/v5-approved-admin-models-20261222, hani-v5-6-development]
   pull_request:
     paths: [hani-sequential-ui.html, hani-sequential-ui.js, drafts/staff-reconciliation/paper-attendance-ui.pg.test.cjs]
 permissions:
   contents: read
 jobs:
   focused-paper:
+    strategy:
+      matrix:
+        browser: [chromium, webkit]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
@@ -22,6 +25,7 @@ jobs:
           --health-cmd "pg_isready -U postgres -d hani_draft"
           --health-interval 5s --health-timeout 5s --health-retries 12
     env:
+      HANI_PAPER_BROWSER: ${{ matrix.browser }}
       HANI_PDF_PYTHON: /usr/bin/python3
       HANI_DRAFT_DB: postgresql://postgres:hani-synthetic-ci-only@127.0.0.1:5432/hani_draft
     steps:
@@ -35,7 +39,7 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends weasyprint fonts-noto-core poppler-utils
-          npx playwright install --with-deps webkit
+          npx playwright install --with-deps ${{ matrix.browser }}
       - run: |
           psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f server-development/schema.sql
           psql "$HANI_DRAFT_DB" -v ON_ERROR_STOP=1 -f server-development/sessions.sql

@@ -1,7 +1,7 @@
 name: Dot teacher profile account and safe bound retirement
 on:
   push:
-    branches: [dot-v5-teacher-profile-account-20261223, hani-v5-6-development, task/v5-edge-and-teacher-account-20261223]
+    branches: [task/v5-ipad-feedback-20261223, dot-v5-teacher-profile-account-20261223, hani-v5-6-development, task/v5-edge-and-teacher-account-20261223]
     paths: ['v5-original/settings39.js','v5-original/raw-central-sync*.js','server-development/account-admin.cjs','server-development/legacy-stage.cjs','server-development/sequential-http.cjs','tests/hani-teacher-profile-account.pg.browser.cjs','.github/workflows/dot-teacher-profile-account.yml']
 permissions:
   contents: read

@@ -1,0 +1,23 @@
+name: Dot combined iPad actual full source PDF
+on:
+  push:
+    branches: [task/v5-ipad-feedback-20261223, hani-v5-6-development]
+    paths: ['hani-pdf-preview.js','v5-original/template-preview.js','server-development/original-v5-assets.cjs','server-development/render-approved-template-pages.cjs','tests/hani-safari-full-preview.browser.cjs','.github/workflows/dot-ipad-full-preview.yml','package.json','Dockerfile']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: apt-get update && apt-get install -y --no-install-recommends poppler-utils
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: node server-development/render-approved-template-pages.cjs
+      - run: node --test tests/hani-safari-full-preview.browser.cjs

@@ -11,7 +11,7 @@ test('actual raw V5 Windows and iPad same account merge saved teacher registrati
   const seed={schema:1,school:'مدرستي',director:'مدير المدرسة',year:'١٤٤٨',staff:[],events:[],late:[],letters:[],meetings:[],duties:[],plans:{},serial:1,archives:[],lastSync:null,dirty:true};
   await stage.write(owner,{revision:0,expectedAccount:owner.id,payload:{...seed,staff:[{id:'teacher-a',name:'معلم اختبار أول'}],v5TimetableReference:{fixture:'central reference'}}});
   const assets=originalV5Assets();
-  for(const name of ['hani-view-guard.js','hani-push-client.js','hani-visual-status.js','hani-push-worker.js'])assets['/'+name]={type:'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(__dirname,'..',name))};
+  for(const name of ['hani-view-guard.js','hani-push-client.js','hani-visual-status.js','hani-push-worker.js','hani-sequential-ui.html','hani-sequential-ui.js','ink496.js'])assets['/'+name]={type:name.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(__dirname,'..',name))};
   assets['/hani-school-notices-runtime.json']={type:'application/json',body:Buffer.from(JSON.stringify({enabled:true}))};
   server=serve(signOpen(pool),auth,assets,{teacherPortfolio:{},legacyStage:stage,ownerDashboard:{allowed:async a=>a.id===owner.id},ownerProtectedAssets:new Set(Object.keys(assets).filter(x=>x.startsWith('/api/signing/v5-original/'))),legacyOwnerOnly:true,allowInsecureDevelopment:true});
   await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port,entry=origin+'/api/signing/v5-original/index.html';
@@ -61,7 +61,7 @@ test('actual raw V5 Windows and iPad same account merge saved teacher registrati
   const paper=b.locator('#v5-paper-attendance-entry');
   await paper.waitFor();assert.equal(await paper.count(),1);
   assert.match(await paper.innerText(),/تعطل حضوري للمعلم/);
-  await Promise.all([b.waitForURL('**/hani-sequential-ui.html?portal=1&paper=1'),paper.click()]);
+  const initial=b.url();await paper.click();const dialog=b.locator('#hani-paper-attendance-dialog[open]');await dialog.waitFor();await dialog.frameLocator('iframe').locator('#paper-availability').waitFor();assert.equal(b.url(),initial);assert.equal(ic.pages().length,1);await dialog.getByRole('button',{name:'إغلاق'}).click();await dialog.waitFor({state:'detached'});assert.equal(b.url(),initial);
   console.log('HANI_RAW_V5_HODOOR_DIRECT_ENTRY_IPAD_PASS');
  }finally{if(win)await win.close();if(ipad)await ipad.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
 });

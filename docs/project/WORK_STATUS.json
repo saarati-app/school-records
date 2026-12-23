@@ -4757,7 +4757,10 @@
     "actual_browser_prior": 51301765044,
     "latest_run": 51302314583,
     "findings": "Source-backed exact version and full plain-request Arabic PDF actual HTTP+PG tests passed (role denial, version conflict, source pages, nonmutation). Native and owner PG and all Chromium/WebKit actual browser flows pass after versioned worker cache recovery; one test on failed public prepare exposed caught-error variable shadowing message event, corrected in final. Public repair may recreate only exact current public code cache; no touching encrypted private vault or prior caches. No signature without exact PDF prepared. User no new feedback.",
-    "result": "All 3 actual browser/native/owner PG jobs GREEN; earlier backend HTTP/PG actual PDF source/plain render 51299834285 PASS unchanged. Runtime protected cache recovery and exact full PDF before every teacher signature, unavailable forms view-only online requirement. Live 4145946 untouched."
+    "result": "All 3 actual browser/native/owner PG jobs GREEN; earlier backend HTTP/PG actual PDF source/plain render 51299834285 PASS unchanged. Runtime protected cache recovery and exact full PDF before every teacher signature, unavailable forms view-only online requirement. Live 4145946 untouched.",
+    "published_sha": "6012d46e5800152d8070e61e72687f77b757803d",
+    "actual_stage_run": 51316743656,
+    "external_verification_run": 51318049336
   },
   "v5_offline_approved_archive_20261223": {
     "status": "ISOLATED_BROWSER_NATIVE_PG_PASS_READY_FOR_COHESIVE_RELEASE",
@@ -4767,11 +4770,14 @@
     "run": 51303707018,
     "scope": "Owner manager only exact school account+owner stamp; bounded recent approved archive original PDFs, max 3 and 3 MB total, verify SHA256 stored central immutable bytes at capture and read, separate encrypted vault projection, no protected public cache, no issue/approval/mutation, no fabricated archive; easy archive entry in native and generic offline home, same-page viewer, direct download, revoke blob on route/lock. Automatic background capture after ordinary verified online prepare/reopen; not full archive.",
     "updated_at_utc": "2026-12-23T10:02:27.958Z",
-    "result": "Exact shared product base 502be3ad plus bounded archive, all 3 browser and native/owner PG jobs pass 51303707018; actual approved original source archived 2+ pages, SHA256 matches after cold reopen and no raw private public cache; owner-only /offline/archive denied other account/teacher, actual pointer via native home, archive PDF blob/download, close/revoke then native home. No deployment or production data touched."
+    "result": "Exact shared product base 502be3ad plus bounded archive, all 3 browser and native/owner PG jobs pass 51303707018; actual approved original source archived 2+ pages, SHA256 matches after cold reopen and no raw private public cache; owner-only /offline/archive denied other account/teacher, actual pointer via native home, archive PDF blob/download, close/revoke then native home. No deployment or production data touched.",
+    "published_sha": "6012d46e5800152d8070e61e72687f77b757803d",
+    "actual_stage_run": 51316743656,
+    "external_verification_run": 51318049336
   },
   "v5_ipad_physical_feedback_20261223": {
-    "status": "shared_gates_rerunning_after_ordinary_portal_fix_not_live",
-    "live_sha": "41459468d9203dee693231f0beaecc3ffd1eb7cc",
+    "status": "published_and_externally_verified_awaiting_user_devices",
+    "live_sha": "6012d46e5800152d8070e61e72687f77b757803d",
     "candidate_branch": "task/v5-ipad-feedback-20261223",
     "candidate_sha": "6012d46e5800152d8070e61e72687f77b757803d",
     "base": "49f78e37aa0571d88a749bde072167209a6a7514",
@@ -4814,7 +4820,7 @@
       "Existing DB forbids 10-digit aliases to prevent national ID leakage; added reserved encoded mobile login without schema change and exact uniqueness/credential verification, real phone-style test rerunning",
       "Paper preview test timeout after refresh now waits enabled and captures any actual HTTP response; preview protected from background redraw"
     ],
-    "current_release_not_deployed": true,
+    "current_release_not_deployed": false,
     "exact_candidate_runs": "pending",
     "shared_sha": "6012d46e5800152d8070e61e72687f77b757803d",
     "verified": {
@@ -4851,6 +4857,34 @@
       "Normal non-native manager can enter role portal if older host has no owner access endpoint (404); owner redirect still requires verified nativeV5 grant",
       "Portal mobile cards increased to 140px height, 16px text and centered content; updated browser assertion",
       "Rootless rehearsal intentionally asserts old owner dashboard HTML 302 to raw V5 and legacy JS 404; retains all role denial assertions"
+    ],
+    "live_url": "https://91.226.221.62/api/signing/v5-original/index.html",
+    "deployed_at_utc": "2026-12-23T11:12:33Z",
+    "externally_verified_utc": "2026-12-23T11:13:23Z",
+    "full_run": 51315216477,
+    "rootless_run": 51315216574,
+    "stage": {
+      "run": 51316743656,
+      "job": 158529442291,
+      "command_commit": "0e720cb5f34e10ef1c11b4f5abbe3b59351907c9",
+      "ci": true,
+      "backup_restore": true,
+      "restart_persistence": true,
+      "release_visible": true
+    },
+    "external": {
+      "run": 51318049336,
+      "job": 158533835188,
+      "command_commit": "286a3f2df2a8a86d7dfbf43b0de9ee9999c1decc",
+      "public_cert": true,
+      "renew": true,
+      "portal": true,
+      "stage_sha_match": true
+    },
+    "user_release_changelog_required": true,
+    "remaining": [
+      "Physical owner acceptance Windows/iPad/iPhone, move/rename card UI appearance and any reported issues; actual seal only if supplied, no fake stamp",
+      "Some final official approval/numbering/issuance and full archive still require Internet; offline prepared bounded documents only"
     ]
   }
 }

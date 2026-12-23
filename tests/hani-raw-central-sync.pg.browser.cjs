@@ -20,9 +20,9 @@ test('actual raw V5 Windows and iPad same account merge saved teacher registrati
   // Simulates the local work already entered in the user's previous raw Windows version.
   await wc.addInitScript(({seed})=>{if(!localStorage.getItem('school-idb-492-migrated')&&!localStorage.getItem('school-web-v1'))localStorage.setItem('school-web-v1',JSON.stringify({...seed,staff:[{id:'teacher-a',name:'معلم اختبار أول',subjects:['رياضيات']},{id:'teacher-b',name:'معلم اختبار ثان',subjects:['علوم']}]}))},{seed});
   const a=await wc.newPage(),b=await ic.newPage();await a.goto(entry);await a.waitForFunction(()=>document.getElementById('hani-central-sync-state')?.textContent.includes('متزامن مع مرفقي'));
-  const group=a.locator('#hani-other-files');await group.waitFor();assert.equal(await a.locator('[data-pilot494] [data-school-feature]').count(),0);await group.click();await a.locator('#hani-other-files-dialog[open]').waitFor();await a.locator('[data-school-feature="portfolio"]').waitFor();await a.locator('[data-school-feature="notices"]').waitFor();
+  const group=a.locator('#hani-other-files');await group.waitFor();assert.equal(await a.locator('[data-pilot494] [data-school-feature]').count(),0);await group.click();await a.locator('#hani-other-files-page').waitFor();assert.equal(await a.evaluate(()=>route),'other-files');await a.locator('[data-school-feature="portfolio"]').waitFor();await a.locator('[data-school-feature="notices"]').waitFor();
   assert.match(await a.locator('[data-school-feature="portfolio"]').getAttribute('href'),/hani-teacher-portfolio.html/);assert.match(await a.locator('[data-school-feature="notices"]').getAttribute('href'),/hani-school-notices.html/);
-  await a.locator('#hani-other-files-dialog').getByRole('button',{name:'إغلاق'}).click();await a.locator('#hani-other-files-dialog').waitFor({state:'detached'});
+  await a.evaluate(()=>go('home'));await a.locator('#hani-other-files').waitFor();
   console.log('HANI_RAW_V5_SCHOOL_FEATURE_LINKS_VISIBLE_PASS');console.log('HANI_RAW_V5_OTHER_FILES_GROUP_PASS');
   let remote=await stage.read(owner);assert.deepEqual(remote.payload.staff.map(x=>x.id).sort(),['teacher-a','teacher-b']);assert.equal(remote.payload.v5TimetableReference.fixture,'central reference');
   const own=await a.request.get(origin+'/api/signing/me');assert.equal((await own.json()).school,'raw-sync-fixture');
@@ -57,7 +57,7 @@ test('actual raw V5 Windows and iPad same account merge saved teacher registrati
   const foreign=await auth.issue('raw-sync-foreign');const denied=await fetch(entry,{headers:{Cookie:'hani_session='+foreign}});assert.equal(denied.status,403);assert.equal((await fetch(entry,{headers:{Authorization:'Bearer '+foreign}})).status,401);
   console.log('HANI_RAW_V5_WINDOWS_IPAD_CENTRAL_STAFF_PRESERVED_PASS');
   // The attendance exception has a direct, single entry point in native V5.
-  await b.evaluate(()=>{go('home');draw()});
+  await b.evaluate(()=>{go('other-files');draw()});
   const paper=b.locator('#v5-paper-attendance-entry');
   await paper.waitFor();assert.equal(await paper.count(),1);
   assert.match(await paper.innerText(),/تعطل حضوري للمعلم/);

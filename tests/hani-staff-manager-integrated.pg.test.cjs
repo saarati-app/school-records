@@ -53,7 +53,7 @@ test('manager daily page publishes two signed absence requests to actual teacher
   const r1=log1.events[0].draft.id,r2=log2.events[0].draft.id;
   for(const [teacher,id,other] of [[t1,r1,r2],[t2,r2,r1]]){
     const state=await record.read({id:m},id);assert.equal(state.slots[0].signedBy,m);
-    assert.deepEqual(state.accountability,{schema:1,teacher,from:fixtureDay,to:fixtureDay});
+    assert.deepEqual(state.accountability,{schema:1,teacher,teacherName:teacher===t1?roster[0].name:roster[1].name,from:fixtureDay,to:fixtureDay});
     const inbox=await (await req(teacher,'notification-inbox')).json();
     assert.ok(inbox.items.some(x=>x.id===id&&x.kind==='signature-request'));
     assert.ok(!inbox.items.some(x=>x.id===other));

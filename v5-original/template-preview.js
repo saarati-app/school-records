@@ -127,9 +127,9 @@
  }
  function openPane(title,body){
   const old=[...root.children],pane=add('section');pane.className='hani-preview-pane';
-  const header=add('header'),label=add('h2',title+' — معاينة'),close=action('رجوع',()=>finish());header.append(label,close);pane.append(header,body);
+  const header=add('header'),label=add('h2',title+' — معاينة'),close=action('إغلاق المعاينة',()=>finish());close.dataset.haniPreviewClose='1';const backTrigger=action('رجوع',()=>close.click());backTrigger.hidden=true;backTrigger.setAttribute('data-hani-duplicate-page','');header.append(label,close,backTrigger);pane.append(header,body);
   const oldScroll=window.scrollY,hide=old.map(n=>[n,n.hidden]);for(const n of old)n.hidden=true;
-  root.classList.add('hani-preview-open');root.append(pane);window.scrollTo(0,0);
+  root.classList.add('hani-preview-open');root.prepend(pane);window.scrollTo(0,0);
   let finished=false;function finish(){if(finished)return;finished=true;if(pane.isConnected){pane.remove();for(const [n,v] of hide)if(n.isConnected)n.hidden=v;window.scrollTo(0,oldScroll)}root.classList.remove('hani-preview-open');if(history.state?.haniTemplatePreview===true)history.back()}
   const pop=()=>{if(history.state?.haniTemplatePreview!==true){if(backButton)backButton.onclick=previous;finish()}};
   history.pushState({...history.state,haniTemplatePreview:true},'',location.href);window.addEventListener('popstate',pop,{once:true});

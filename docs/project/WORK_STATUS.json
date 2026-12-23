@@ -1,13 +1,13 @@
 {
-  "last_verified": "2026-12-23T06:34:29.974Z",
+  "last_verified": "2026-12-23T06:45:50.469Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "Exact 4ca9cf7 STAGE_READY on Mrfqy; approved modern staff records preserved, teacher settings live draft and colors tested PG/HTTP/WebKit; owner real school import and device acceptance pending.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "2e55a494f16e2207fffb5a44b427ac81e65e8194",
-  "staging_deployed_sha": "2e55a494f16e2207fffb5a44b427ac81e65e8194",
+  "verified_code_base": "ac641103e2dde384c5f1c8dbd6f854d284e11f87",
+  "staging_deployed_sha": "ac641103e2dde384c5f1c8dbd6f854d284e11f87",
   "infra_ref": "ec284315570059abb922365e45fefa8e7e384195",
-  "deployment_run": 51266479084,
-  "external_acceptance_run": 51266866513,
+  "deployment_run": 51268213828,
+  "external_acceptance_run": 51268690298,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
   "active_scope": "1120e82 live on Mرفقي and independently HTTPS verified at 20:32 Riyadh. User told to begin testing, no further unrequested development.",
   "next": "User-led acceptance of current release (same original V5 URL, refresh without clearing data). Follow specific new issues; existing offline scope limited and physical acceptance not yet evidenced.",
@@ -55,22 +55,19 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "a36646a02b9d834a1f4d92329be1f91de6b1a59a",
+  "previous_staging_deployed_sha": "2e55a494f16e2207fffb5a44b427ac81e65e8194",
   "verified_release": {
-    "sha": "2e55a494f16e2207fffb5a44b427ac81e65e8194",
-    "scope": "Integrated raw V5 meeting role/committee groups and full PDF signing, in-app record previews/reminders, direct timetable navigation",
-    "full": 51265087777,
-    "rehearsal": 51265087766,
-    "offline": 51265087794,
-    "teacher_account": 51260633167,
-    "deployment": 51266479084,
-    "external": 51266866513,
-    "verified_at_utc": "2026-12-23T06:33:29Z",
-    "physical_device_acceptance": false,
-    "full_run": 51265087777,
-    "rootless_run": 51265087766,
-    "deployment_run": 51266479084,
-    "external_run": 51266866513
+    "sha": "ac641103e2dde384c5f1c8dbd6f854d284e11f87",
+    "scope": "Red cold offline role home with prepared student/signature/parent operations and encrypted local editable owner drafts; preserves deployed UI groups/navigation",
+    "full": 51267161781,
+    "rehearsal": 51267161792,
+    "offline": 51267161861,
+    "owner_drafts": 51266444275,
+    "cold_role_browser": 51266444344,
+    "deployment": 51268213828,
+    "external": 51268690298,
+    "verified_at_utc": "2026-12-23T06:44:14Z",
+    "physical_device_acceptance": false
   },
   "private_workbook_version": 14,
   "owner_dashboard_checkpoint": {
@@ -265,16 +262,20 @@
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   },
   "previous_verified_release": {
-    "sha": "a36646a02b9d834a1f4d92329be1f91de6b1a59a",
-    "scope": "v8 decoupled worker activation/verified public shell, actual Windows Edge previous worker upgrade and authenticated session behavior; manager staffForm exact portal account management/retire unused bound teacher while retaining identity and historical references; previous records retained.",
-    "full": 51260867099,
-    "rehearsal": 51260867151,
-    "offline": 51260867098,
-    "teacher_account": 51260867125,
-    "deployment": 51261765504,
-    "external": 51262143126,
-    "verified_at_utc": "2026-12-23T06:05:03Z",
-    "physical_device_acceptance": false
+    "sha": "2e55a494f16e2207fffb5a44b427ac81e65e8194",
+    "scope": "Integrated raw V5 meeting role/committee groups and full PDF signing, in-app record previews/reminders, direct timetable navigation",
+    "full": 51265087777,
+    "rehearsal": 51265087766,
+    "offline": 51265087794,
+    "teacher_account": 51260633167,
+    "deployment": 51266479084,
+    "external": 51266866513,
+    "verified_at_utc": "2026-12-23T06:33:29Z",
+    "physical_device_acceptance": false,
+    "full_run": 51265087777,
+    "rootless_run": 51265087766,
+    "deployment_run": 51266479084,
+    "external_run": 51266866513
   },
   "chatgpt_v5_continuity": {
     "owner": "ChatGPT",
@@ -4503,7 +4504,7 @@
   "v5_edge_persistent_worker_and_teacher_portal_20261223": {
     "status": "URGENT_PUBLISHED_VERIFIED_UI_FOLLOWUPS_ACTIVE",
     "base": "7f9918372d2f39d0a3fcd2a9636e8d5a639071c7",
-    "updated_at_utc": "2026-12-23T06:36:14.454Z",
+    "updated_at_utc": "2026-12-23T06:45:50.469Z",
     "physical_evidence": "Owner Windows Microsoft Edge, actual latest 7f99183. 67% worker activation timeout despite authenticated snapshot; reported earlier repeating login. Owner second iPad screenshot shows exact linked-account removal guard but staff form only timetable; wants portal account management on teacher profile.",
     "offline": {
       "branch": "task/v5-edge-worker-recovery-20261223",
@@ -4570,7 +4571,7 @@
       "monthly_run": 51263556165
     },
     "cold_offline": {
-      "status": "SHARED_EXACT_GATES_IN_PROGRESS",
+      "status": "PUBLISHED_EXTERNALLY_VERIFIED_PREPARED_ACTIONS_ONLY",
       "scope": "iPad physical cold reload showed standalone fallback; familiar role UI full red, accessible prepared works only, protect encrypted account. v9 candidate works from a36646a.",
       "branch": "dot-v5-cold-offline-home-20261223",
       "latest": "c9aa8b25459c1ced6b30fa729c1d52be10c7cf0a",
@@ -4587,7 +4588,15 @@
       "shared_sha": "ac641103e2dde384c5f1c8dbd6f854d284e11f87",
       "full_run": 51267161781,
       "rootless_run": 51267161792,
-      "offline_windows": 51267161861
+      "offline_windows": 51267161861,
+      "deployment_commit": "05e81b290a7655744f6aded646f9c4dadc436da7",
+      "deployment_run": 51268213828,
+      "deployment_job": 158366415173,
+      "external_commit": "a93766ef8419dad6ec312dab7300095db38d8125",
+      "external_run": 51268690298,
+      "external_job": 158367970473,
+      "verified_at_utc": "2026-12-23T06:44:14Z",
+      "limitations": "Full native V5 forms, all original records and central archive are not fully usable on cold offline yet. No broad caching of protected HTML/data or issuing official workflows without server."
     },
     "ui_combined": {
       "branch": "task/v5-ui-catalog-offline-20261223",
@@ -4611,13 +4620,14 @@
       "verified_at_utc": "2026-12-23T06:33:29Z"
     },
     "owner_local_offline_drafts": {
-      "status": "SHARED_EXACT_GATES_IN_PROGRESS",
+      "status": "PUBLISHED_EXTERNALLY_VERIFIED",
       "branch": "dot-v5-owner-offline-drafts-v9-20261223",
       "base": "c37a82e9a3b1bf326886f66564cbeb09c47462b5",
       "scope": "trusted same-owner encrypted local blank-letter/teacher-absence intent drafts, selected exact staff IDs, cold edit/delete and explicit safe review/resume handoff online. Full raw native boot currently opens plain IDB before verifying owner; do not bypass; no unverified official issue or broad cache.",
       "latest": "ad0229d456dd034a01d1ff9a517cc96b1422725d",
       "latest_run": 51265981770,
-      "result": "Real cold encrypted local same-owner letter + teacher absence drafts create/edit/delete, review native after reconnect without automatic issue, stable ID and cross-account/expired-trust denied. Not all raw forms."
+      "result": "Real cold encrypted local same-owner letter + teacher absence drafts create/edit/delete, review native after reconnect without automatic issue, stable ID and cross-account/expired-trust denied. Not all raw forms.",
+      "published_sha": "ac641103e2dde384c5f1c8dbd6f854d284e11f87"
     }
   }
 }

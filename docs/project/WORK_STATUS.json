@@ -4768,5 +4768,35 @@
     "scope": "Owner manager only exact school account+owner stamp; bounded recent approved archive original PDFs, max 3 and 3 MB total, verify SHA256 stored central immutable bytes at capture and read, separate encrypted vault projection, no protected public cache, no issue/approval/mutation, no fabricated archive; easy archive entry in native and generic offline home, same-page viewer, direct download, revoke blob on route/lock. Automatic background capture after ordinary verified online prepare/reopen; not full archive.",
     "updated_at_utc": "2026-12-23T10:02:27.958Z",
     "result": "Exact shared product base 502be3ad plus bounded archive, all 3 browser and native/owner PG jobs pass 51303707018; actual approved original source archived 2+ pages, SHA256 matches after cold reopen and no raw private public cache; owner-only /offline/archive denied other account/teacher, actual pointer via native home, archive PDF blob/download, close/revoke then native home. No deployment or production data touched."
+  },
+  "v5_ipad_physical_feedback_20261223": {
+    "status": "candidate_in_parallel_browser_ci_not_deployed",
+    "live_sha": "41459468d9203dee693231f0beaecc3ffd1eb7cc",
+    "candidate_branch": "task/v5-ipad-feedback-20261223",
+    "candidate_sha": "88440d85e964c5fc647a8e0791dc40b7d12547f9",
+    "base": "49f78e37aa0571d88a749bde072167209a6a7514",
+    "source_user_feedback": "2026-12-23 13:21–13:32 Asia/Riyadh",
+    "requirements": [
+      "Canonical central teacher IDs visible and bound-account pickers distinguish unbound records, no same-name merge/deletion",
+      "Immediate save and 10-second foreground background sync, preserve editor and scroll",
+      "Blank real PDF source pages inside current site, local PDF renderer for exact current signed records and guardian-review PDF",
+      "Consistent compact card sizes, menu overlay, labels/favorites/recurrence/move shortcuts only",
+      "Teacher profile first; custom username/password and teacher self password change; immutable IDs and school role",
+      "Hodoor same-page modal, Hijri picker, arrival and departure signs then manager current preview and approval",
+      "Owner old dashboard route redirected to original V5, existing data unchanged",
+      "Centered role portal card design"
+    ],
+    "runs_pending": [
+      51310731872,
+      51310732022,
+      51310731889,
+      51310731695
+    ],
+    "limitations": [
+      "CI pending; do not report complete or promote before exact combined review and stage gates",
+      "Guardian review PDF is generated from saved response and original attachments, not an official archived approval prior to approval",
+      "No fabricated school seal, no destructive reset of current data",
+      "Physical iPad/iPhone/Windows acceptance still required"
+    ]
   }
 }

@@ -5,7 +5,9 @@ test('actual owner teacher profile controls exact account, revokes sessions and 
  const url=new URL(process.env.HANI_TEACHER_ACCOUNT_TEST_DB);assert.ok(['127.0.0.1','localhost'].includes(url.hostname)||(process.env.GITHUB_ACTIONS==='true'&&url.hostname==='postgres'));assert.equal(url.pathname,'/hani_teacher_account');assert.equal(url.username,'hani_test');
  const pool=new Pool({connectionString:url.href});let server;const browsers=[];
  try{
- for(const name of ['schema','sessions','account-login-name','student-schema','legacy-stage','staff-account-binding','student-period-workflow','student-period-replay'])await pool.query(fs.readFileSync(path.join(__dirname,'../server-development',name+'.sql'),'utf8'));
+ for(const name of ['schema','sessions','student-schema','legacy-stage','migrations/project-owner-grant','account-login-name','account-recovery','account-recovery-rate','staff-account-binding','daily-device','student-period-workflow','student-period-replay','school-notices','teacher-portfolio','supervisor-reviews'])await pool.query(fs.readFileSync(path.join(__dirname,'../server-development',name+'.sql'),'utf8'));
+ for(const name of ['hodoor-schema','staff-evidence-schema'])await pool.query(fs.readFileSync(path.join(__dirname,'../drafts/staff-reconciliation',name+'.sql'),'utf8'));
+ assert.equal((await pool.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n,38);
  const auth=sessions(pool),stage=stageOpen(pool),accounts=accountOpen(pool),owner={id:'owner-profile'},school='synthetic-profile';
  await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ('owner-profile','synthetic-profile','manager'),('nonowner-profile','synthetic-profile','manager'),('keep-account','synthetic-profile','teacher'),('extra-account','synthetic-profile','teacher'),('foreign-account','foreign-profile','teacher')");
  await pool.query("UPDATE hani_sign_accounts SET login_name='extra-login' WHERE id='extra-account'");
@@ -44,7 +46,7 @@ test('actual owner teacher profile controls exact account, revokes sessions and 
  await card.getByRole('button',{name:'إعادة تفعيل حساب البوابة'}).click();await card.getByText(/حالة حساب البوابة: نشط/).waitFor();
  assert.equal((await pool.query("SELECT active FROM hani_sign_accounts WHERE id='extra-account'")).rows[0].active,true);assert.equal(new URL(a.url()).pathname,'/api/signing/v5-original/index.html');
  const oldSession=await auth.issue('extra-account');
- await card.getByRole('button',{name:'حذف المعلم الزائد من القائمة وأرشفة حسابه'}).click();
+ await card.getByRole('button',{name:'حذف المعلم الزائد من القائمة وأرشفة حسابه'}).waitFor();await a.locator('[data-raw-delete-staff2026="extra"]').click();
  await a.locator('#retiredStaff2026').waitFor();await b.waitForFunction(()=>typeof db!=='undefined'&&db.staff.length===1&&db.rawRetiredStaff2026?.some(x=>x.id==='extra'),undefined,{timeout:25000});
  const result=await stage.read(owner);assert.deepEqual(result.payload.staff.map(x=>x.id),['keep']);assert.deepEqual(result.payload.rawRetiredStaff2026[0].profile,extra);
  assert.equal(result.payload.rawRetiredStaff2026[0].account,'extra-account');

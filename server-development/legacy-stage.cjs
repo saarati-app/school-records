@@ -47,7 +47,12 @@ async function centralStaffReferences(c,school,account){
  ['hani_student_period_replay',"school=$1 AND actor=$2"],
  ['hani_teacher_portfolio_evidence',"school=$1 AND teacher=$2"],
  ['hani_document_numbers',"school=$1 AND creator=$2"],
- ['hani_sign_supervisor_reviews',"school=$1 AND actor=$2"]
+ ['hani_sign_supervisor_reviews',"school=$1 AND actor=$2"],
+ ['hani_staff_evidence',"school=$1 AND (teacher=$2 OR created_by=$2 OR reviewed_by=$2)"],
+ ['hani_staff_evidence_audit',"school=$1 AND actor=$2"],
+ ['hani_hodoor_observations',"school=$1 AND (teacher=$2 OR imported_by=$2)"],
+ ['hani_hodoor_provenance',"school=$1 AND imported_by=$2"],
+ ['hani_hodoor_import_audit',"school=$1 AND actor=$2"]
  ];
  for(const [table,where] of checks){
   if(!(await c.query("SELECT to_regclass('public.'||$1) IS NOT NULL AS present",[table])).rows[0].present)continue;
@@ -130,6 +135,7 @@ function open(pool,{numbering=false}={}){
    if(!deviceProfile||typeof deviceProfile!=='object'||Array.isArray(deviceProfile)||String(deviceProfile.id)!==b.source||typeof deviceProfile.name!=='string'||typeof b.profileName!=='string'||b.profileName!==deviceProfile.name||deviceProfile.name.length>150||Buffer.byteLength(JSON.stringify(deviceProfile))>128000)fail(400,'احفظ بيانات المعلم أولاً.');
    const archive={id:b.source,account:b.target,profile,deviceProfile,actor:w.id,at:new Date().toISOString()};
    const payload={...stage.payload,staff:stage.payload.staff.filter(x=>String(x.id)!==b.source),rawRetiredStaff2026:[...archivedStaff(stage.payload),archive]},manifest=inventory(payload),json=JSON.stringify(payload);
+   if(Buffer.byteLength(json)>2000000)fail(413,'Snapshot too large');
    await c.query('UPDATE hani_sign_accounts SET active=false WHERE id=$1',[b.target]);
    await c.query('DELETE FROM hani_sign_sessions WHERE account=$1',[b.target]);
    const saved=await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,b.revision]);

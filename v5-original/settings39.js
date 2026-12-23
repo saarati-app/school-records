@@ -106,7 +106,7 @@ draw=function(){oldDraw();decorate();app.querySelectorAll("[data-bridge27=toggle
        if(!await save()){db.staff=before;if(oldArchive===undefined)delete db.rawRetiredStaff2026;else db.rawRetiredStaff2026=oldArchive;throw Error('تمت الأرشفة مركزياً؛ تعذر تحديث الجهاز؛ أعد فتح السجل دون مسح البيانات.');}
        draft=null;renderedDraft=null;route='staff';draw();toast('تم إيقاف المعلم الزائد وأرشفة هويته دون حذف السجلات');
       }catch(e){status(e.message)}finally{busy=false;if(current())disable(false)}
-     });retire.className='danger';
+     });retire.className='danger';retire.dataset.rawBoundRetire=source;
      button('تحديث الحالة',()=>load());
      return;
     }
@@ -150,6 +150,7 @@ draw=function(){oldDraw();decorate();app.querySelectorAll("[data-bridge27=toggle
  const request=async(path)=>{const r=await fetch('/api/signing/'+path,{credentials:'same-origin',cache:'no-store',redirect:'error'});if(!r.ok)throw Error('تعذر التحقق من الخادم');return r.json()};
  async function removeTeacher(id){
   if(deleting)return;
+  if(route==='staffForm'){const boundAction=[...app.querySelectorAll('[data-raw-bound-retire]')].find(x=>x.dataset.rawBoundRetire===id);if(boundAction){boundAction.scrollIntoView({block:'center'});if(!boundAction.disabled)boundAction.click();return;}}
   const row=db.staff.find(x=>same(x.id,id));if(!row)return;
   if(refs(db,id)){alert('المعلم مرتبط بسجلات أو جدول محفوظ. لا يمكن حذف هويته؛ يمكن إيقاف حسابه من قسم حساب بوابة المعلم في سجله مع بقاء السجلات.');return;}
   if(!navigator.onLine){alert('اتصل بالإنترنت للتحقق من عدم وجود ارتباطات قبل الحذف.');return;}

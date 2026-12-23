@@ -188,17 +188,23 @@ async function openInlineWorkspace(){
 // promise; Chromium can serialize the jobs while an earlier install is pending.
 function requestRootRegistration(){
  if(window.HaniRootWorkerRegistration)return window.HaniRootWorkerRegistration;
- const p=Promise.resolve().then(()=>navigator.serviceWorker.register('/hani-push-worker.js?offline=8',{scope:'/',updateViaCache:'none'}));
+ const p=Promise.resolve().then(()=>navigator.serviceWorker.register('/hani-push-worker.js?offline=9',{scope:'/',updateViaCache:'none'}));
  window.HaniRootWorkerRegistration=p;
  p.finally(()=>{if(window.HaniRootWorkerRegistration===p)delete window.HaniRootWorkerRegistration}).catch(()=>{});
  return p;
 }
-async function shellReady(){
+let shellReadyPromise=null,publicVersionVerified=false;
+function shellReady(){
+ if(shellReadyPromise)return shellReadyPromise;
+ const p=prepareShellVersion();shellReadyPromise=p;
+ p.then(()=>{publicVersionVerified=true;},()=>{publicVersionVerified=false;}).finally(()=>{if(shellReadyPromise===p)shellReadyPromise=null;}).catch(()=>{});return p;
+}
+async function prepareShellVersion(){
  if(!navigator.serviceWorker||!window.isSecureContext)throw Error('المتصفح لا يسمح بالعمل دون اتصال؛ تحقق من أمان اتصال الموقع.');
- const version='hani-offline-public-shell-v8',script='/hani-push-worker.js?offline=8',scriptURL=new URL(script,location.origin).href,rootScope=new URL('/',location.origin).href,paths=['/hani-offline.html','/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js'];
+ const version='hani-offline-public-shell-v9',script='/hani-push-worker.js?offline=9',scriptURL=new URL(script,location.origin).href,rootScope=new URL('/',location.origin).href,paths=['/hani-offline.html','/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js'];
  const bounded=(p,ms,message='انتهت مهلة تجهيز ملفات التشغيل')=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error(message)),ms);Promise.resolve(p).then(x=>{clearTimeout(timer);resolve(x)},e=>{clearTimeout(timer);reject(e)})});
  const active=reg=>reg?.scope===rootScope&&reg.active?.scriptURL===scriptURL&&reg.active.state==='activated';
- const staticOK=(path,res)=>res?.ok&&!res.redirected&&res.headers.get('X-Hani-Offline-Static')==='1'&&res.headers.get('X-Hani-Offline-Static-Version')==='8'&&(res.headers.get('Content-Type')||'').startsWith(path.endsWith('.html')?'text/html':'text/javascript');
+ const staticOK=(path,res)=>res?.ok&&!res.redirected&&res.headers.get('X-Hani-Offline-Static')==='1'&&res.headers.get('X-Hani-Offline-Static-Version')==='9'&&(res.headers.get('Content-Type')||'').startsWith(path.endsWith('.html')?'text/html':'text/javascript');
  const getRoot=()=>bounded(navigator.serviceWorker.getRegistration('/'),3000,'تعذر التحقق من عامل التشغيل');
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  async function ensureCache(reg){
@@ -303,8 +309,13 @@ async function resumePending(){
  backgroundBusy=true;
  try{if(await window.HaniOfflineQueue.mode()!=='device'||preparing||secret)return;await window.HaniOfflineQueue.unlockDevice();const before=await window.HaniOfflineQueue.list();if(before.items.some(x=>x.state==='pending'||x.state==='sending'))await window.HaniOfflineQueue.flush();const after=await window.HaniOfflineQueue.list();window.dispatchEvent(new CustomEvent('hani-offline-queue-summary',{detail:{pending:after.items.filter(x=>x.state==='pending'||x.state==='sending').length,needsReview:after.items.filter(x=>x.state==='conflict'||x.state==='blocked').length}}));}catch{}finally{if(!preparing&&!inlineOpening&&!inlinePanel?.open)window.HaniOfflineQueue.lock();backgroundBusy=false;}
 }
-window.HaniOfflinePrepare=Object.freeze({show:showPreparation,resume:resumePending,registerWorker:requestRootRegistration,openInlineWorkspace});
-if(location.pathname!=='/hani-offline.html'){window.addEventListener('online',()=>void resumePending());window.addEventListener('focus',()=>void resumePending());setTimeout(()=>void resumePending(),350);}
+async function refreshPreparedPublic(){
+ if(publicVersionVerified||!navigator.onLine||document.documentElement.dataset.haniNetwork==='offline'||document.hidden)return;
+ try{if(localStorage.getItem(preparedMarker)!=='1')return;await shellReady();}catch{}
+}
+function resumeBackground(){void refreshPreparedPublic();return resumePending();}
+window.HaniOfflinePrepare=Object.freeze({show:showPreparation,resume:resumeBackground,registerWorker:requestRootRegistration,openInlineWorkspace});
+window.addEventListener('online',()=>void resumeBackground());window.addEventListener('focus',()=>void resumeBackground());setTimeout(()=>void resumeBackground(),350);
 
 const portalButton=document.getElementById("haniOfflinePrepareButton");if(portalButton)portalButton.onclick=()=>showPreparation(portalButton);
 })();

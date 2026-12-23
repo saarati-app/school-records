@@ -46,7 +46,8 @@ test('raw V5 automatically propagates four teachers despite unrelated conflict w
   assert.equal(await b.evaluate(()=>db.staff.some(x=>x.id==='ipad-duplicate')),true);
   assert.equal(await a.evaluate(()=>db.staff.some(x=>x.id==='ipad-duplicate')),false);
   assert.equal((await stage.read(owner)).payload.staff.some(x=>x.id==='ipad-duplicate'),false);
-  assert.equal(await b.locator('#hani-central-sync-state details').isVisible(),true);
+  assert.equal(await b.locator('#hani-central-sync-state details').isVisible(),false);
+  const badge=b.locator('[data-hani-destination=settings] .hani-technical-badge');await badge.waitFor();const count=Number(await badge.textContent());assert.ok(count>=1);await b.evaluate(()=>{db.rawRetiredStaff2026=[{id:'retired-synthetic',profile:{name:'منقول تجريبي'},vacancies:[{kind:'duty',role:'خبير تجريبي'},{kind:'duty',role:'خبير تجريبي'}]}];draw()});await b.waitForFunction(n=>Number(document.querySelector('.hani-technical-badge')?.textContent)===n+1,count);assert.equal(await b.locator('#teacherRetirementVacancies').count(),0);await b.locator('.hani-bottom-nav [data-hani-destination=settings]').click();await b.locator('#hani-technical-notifications #teacherRetirementVacancies li').waitFor();assert.equal(await b.locator('#teacherRetirementVacancies li').count(),1);assert.equal(await b.locator('#hani-central-sync-state details').isVisible(),true);
   await b.locator('#hani-central-sync-state details summary').click();
   assert.match(await b.locator('#hani-central-sync-state details').innerText(),/ipad-duplicate/);
   assert.match(await b.locator('#hani-central-sync-state details').innerText(),/teacher-b/);
@@ -56,9 +57,9 @@ test('raw V5 automatically propagates four teachers despite unrelated conflict w
   assert.equal(await b.locator('#hani-central-sync-state').getAttribute('data-state'),'attention');
   // The user explicitly removes the extra LOCAL id (native commit equivalent); the
   // canonical central teacher remains. No inference or deletion by name.
-  await b.evaluate(async()=>{db.staff=db.staff.filter(x=>x.id!=='ipad-duplicate');await writeSchool49(db)});
+  await b.evaluate(async()=>{db.rawRetiredStaff2026=[];db.staff=db.staff.filter(x=>x.id!=='ipad-duplicate');await writeSchool49(db)});
   await b.waitForFunction(()=>document.querySelector('#hani-central-sync-state')?.dataset.state==='ready',undefined,{timeout:25000});
-  const end=await stage.read(owner);assert.equal(end.payload.staff.some(x=>x.id==='teacher-b'),true);assert.equal(end.payload.staff.some(x=>x.id==='ipad-duplicate'),false);
+  await b.waitForFunction(()=>!document.querySelector('.hani-technical-badge'));const end=await stage.read(owner);assert.equal(end.payload.staff.some(x=>x.id==='teacher-b'),true);assert.equal(end.payload.staff.some(x=>x.id==='ipad-duplicate'),false);
   assert.equal(end.payload.staff.find(x=>x.id==='teacher-c').subject,'iPad editing');assert.equal(end.payload.staff.find(x=>x.id==='teacher-d').subject,'Windows editing');
   assert.equal(await a.evaluate(()=>db.staff.some(x=>x.id==='duplicate')),true);
   assert.equal(await a.locator('#hani-central-sync-state').getAttribute('data-state'),'attention');

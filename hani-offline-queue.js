@@ -528,12 +528,12 @@ async function showPreparation(button){
  const open=el('button','فتح الطابور');open.type='button';open.onclick=()=>void openInlineWorkspace();open.hidden=true;open.style.cssText='display:none;color:#145a39;font-weight:bold';
  host.append(progress,percent,state,form,open);button.after(host);button.disabled=true;
  delete button.dataset.offlineReady;button.textContent='جارٍ تجهيز العمل دون إنترنت';button.style.removeProperty('background');button.style.removeProperty('color');
- let mode='none';
- function stage(value,message){progress.value=value;percent.textContent=['٠٪','٣٣٪','٦٧٪','١٠٠٪'][value];state.textContent=message;}
+ let mode='none';button.dataset.offlineStage='0';delete button.dataset.offlineFailure;
+ function stage(value,message){button.dataset.offlineStage=String(value);progress.value=value;percent.textContent=['٠٪','٣٣٪','٦٧٪','١٠٠٪'][value];state.textContent=message;}
  function release(){q.lock();preparing=false;button.disabled=false;}
- function fail(error){state.textContent=error?.message||'تعذر التجهيز؛ حاول مجددًا.';state.style.color='#a1192e';button.textContent='إعادة تجهيز العمل دون إنترنت';delete button.dataset.offlineReady;release();}
+ function fail(error){button.dataset.offlineFailure='true';button.dataset.offlineStage='0';state.textContent=error?.message||'تعذر التجهيز؛ حاول مجددًا.';state.style.color='#a1192e';button.textContent='إعادة تجهيز العمل دون إنترنت';delete button.dataset.offlineReady;release();}
  async function prepare(oldPass){
-  stage(0,'١. التحقق من الحساب وحماية الجهاز…');
+  delete button.dataset.offlineFailure;stage(0,'١. التحقق من الحساب وحماية الجهاز…');
   const staticResult=shellReady().then(()=>({ok:true}),error=>({ok:false,error}));
   try{
    await q.prepareDevice(oldPass);mode='device';if(rawPath()&&window.schoolStorage492)try{await q.captureOwnerDrafts()}catch{}try{await q.captureTimetable()}catch{}const nativeReady=await captureNativeRecords(true);form.hidden=true;form.style.display='none';
@@ -549,7 +549,7 @@ async function showPreparation(button){
  }
  try{
   mode=await q.mode();if(mode==='legacy'){
-   stage(0,'للنسخة القديمة فقط: أدخل عبارتها مرة واحدة لترحيل المسودات.');form.hidden=false;form.style.display='inline-flex';send.disabled=false;
+   button.dataset.offlineFailure='true';stage(0,'للنسخة القديمة فقط: أدخل عبارتها مرة واحدة لترحيل المسودات.');form.hidden=false;form.style.display='inline-flex';send.disabled=false;
    form.addEventListener('submit',e=>{e.preventDefault();if(!preparing)preparing=true;button.disabled=send.disabled=true;const value=pass.value;pass.value='';void prepare(value)});
    return;
   }

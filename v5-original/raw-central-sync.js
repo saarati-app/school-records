@@ -8,13 +8,13 @@
  let lastReview='';
  function showReview(issues,local,remote,paths=[]){
   const relevant=issues||[],entries=relevant.map(issue=>({...issue,rows:issue.ids.map(id=>({id,local:local?.staff?.find(x=>String(x.id)===id),remote:remote?.staff?.find(x=>String(x.id)===id)}))}));
-  const general=model.describeConflicts(paths,local,remote);const fingerprint=model.canonical({entries,general});review.hidden=!entries.length&&!general.length;if(fingerprint===lastReview)return;lastReview=fingerprint;reviewBody.replaceChildren();
+  const rosterIds=new Set(entries.flatMap(x=>x.ids));const general=model.describeConflicts(paths.filter(p=>{const m=/^staff\[([^\]]+)\]/.exec(p);return !m||!rosterIds.has(m[1]);}),local,remote);node.dataset.issueCount=String(general.length+entries.length);const fingerprint=model.canonical({entries,general});review.hidden=!entries.length&&!general.length;if(fingerprint===lastReview)return;lastReview=fingerprint;reviewBody.replaceChildren();
   if(!entries.length&&!general.length){review.open=false;return;}
-  reviewTitle.textContent='مراجعة اختلافات المزامنة ('+Math.max(general.length,entries.length)+')';
+  reviewTitle.textContent='مراجعة اختلافات المزامنة ('+(general.length+entries.length)+')';
   if(general.length){const explanation=document.createElement('p');explanation.textContent='بيانات هذا الجهاز والخادم لم تتطابق في السجلات التالية. تم الاحتفاظ بالنسختين؛ لا تستبدل أو تحذف أي نسخة. يعاد فحص التغييرات تلقائيًا.';reviewBody.append(explanation);for(const item of general){const line=document.createElement('p');line.style.cssText='margin:5px 0;padding:6px 8px;border:1px solid #e8d4c1;border-radius:6px;background:white';line.textContent=item.category+(item.record?' — '+item.record:'')+' • '+item.fields.join('، ');reviewBody.append(line)}}
   const guide=document.createElement('p');guide.hidden=!entries.length;guide.textContent='السجلات ذات المعرّفات المختلفة مستقلة، حتى إذا تشابه الاسم. لم نحذف أو ندمج أيّ سجل. راجع بيانات كل نسخة وافتح السجل الموجود على هذا الجهاز للتعديل أو حذف السجل الزائد إذا لم يكن مرتبطاً بسجلات أو حسابات. لا تحذف سجلاً بناءً على الاسم وحده.';reviewBody.append(guide);
   for(const x of entries){
-   const group=document.createElement('section');group.style.cssText='padding:8px 0;border-top:1px solid #edd2bb';const title=document.createElement('strong');title.textContent=x.type==='retired'?'سجل مؤرشف مركزياً لكن هذه النسخة المحلية تغيرت':x.type==='identity'?'أسماء أو هويات متشابهة — تحتاج اختياراً منك':x.type==='fields'?'بيانات مختلفة للمعلم نفسه':'معرّف سجل غير صالح أو مكرر';group.append(title);
+   const group=document.createElement('section');group.style.cssText='padding:8px 0;border-top:1px solid #edd2bb';const title=document.createElement('strong');title.textContent=x.type==='retired'?'سجل مؤرشف مركزياً لكن هذه النسخة المحلية تغيرت':x.type==='identity'?'أسماء أو هويات متشابهة — تحتاج اختياراً منك':x.type==='fields'?'بيانات مختلفة للمعلم نفسه':'معرّف سجل غير صالح أو مكرر';group.append(title);if(x.fields?.length){const fields=document.createElement('small');fields.textContent='الحقل المتأثر: '+x.fields.join('، ');group.append(fields);}
    for(const e of x.rows){
     const block=document.createElement('div');block.style.cssText='margin:8px 0;padding:8px;background:white;border-radius:8px';const id=document.createElement('small');id.textContent='معرّف السجل: '+e.id;block.append(id);
     for(const [source,row] of [['هذا الجهاز',e.local],['الخادم',e.remote]]){const line=document.createElement('div');line.textContent=source+': '+(row?(String(row.name||'بلا اسم')+' | '+(Array.isArray(row.roles)?row.roles.join('، '):'')+' | '+String(row.subject||'')+(Array.isArray(row.subjects)?' '+row.subjects.join('، '):'')):'غير موجود');block.append(line)}
@@ -26,7 +26,7 @@
    reviewBody.append(group);
   }
  }
- const old=document.getElementById('offlineText19');if(old)old.parentElement?.insertAdjacentElement('afterend',node);else document.body.prepend(node);
+ const old=document.getElementById('offlineText19');if(old)old.parentElement?.insertAdjacentElement('afterend',node);else document.body.prepend(node);window.dispatchEvent(new Event('hani-technical-status'));
  const hasLocal=()=>storage.state.verified&&storage.state.revision>0&&!storage.failed;
  const localHint=()=>hasLocal()?'آخر نسخة مؤكدة محفوظة على الجهاز':'لم يتأكد الحفظ المحلي';
  function status(text,issue=false,mode='normal'){label.textContent=text;backup.hidden=!issue||!hasLocal();retry.disabled=running;node.dataset.state=mode==='offline'?'offline':issue?'attention':mode==='pending'?'pending':'ready';

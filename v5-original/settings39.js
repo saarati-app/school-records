@@ -38,9 +38,7 @@ draw=function(){oldDraw();decorate();app.querySelectorAll("[data-bridge27=toggle
  const sameActor=(a,b)=>a?.role==='manager'&&b?.role==='manager'&&a.id===b.id&&a.school===b.school;
  const empty=v=>v==null||v===''||typeof v==='object'&&Object.values(v).every(empty);
  const refs=(node,id,root=true)=>{if(node===null||typeof node!=='object')return ['string','number'].includes(typeof node)&&String(node)===id;if(Array.isArray(node))return node.some(v=>refs(v,id,false));return Object.entries(node).some(([k,v])=>!(root&&['staff','rawRemovalAudit2026','rawRetiredStaff2026','lastSync','lastAttempt'].includes(k))&&((k===id&&!empty(v))||refs(v,id,false)));};
- function panel(){
-  if(route==='staff'){
-   if(app.querySelector('#retiredStaff2026'))return;
+ function vacancies2026(){
    const list=Array.isArray(db.rawRetiredStaff2026)?db.rawRetiredStaff2026:[];
    const activeIds=new Set(db.staff.map(p=>String(p.id)));
    const activeSources=new Set(db.staff.map(p=>String(p.id)));
@@ -60,7 +58,14 @@ draw=function(){oldDraw();decorate();app.querySelectorAll("[data-bridge27=toggle
    const vacancyKey=v=>JSON.stringify(v.kind==='duty'?['duty',v.role]:[v.kind,v.day||v.weekday||'',v.period||'',String(v.grade??''),v.section||'',v.subject||'',v.effective&&v.effective>today()?v.effective:'']);
    const vacancyGroups=new Map();for(const v of pendingVacancies){const key=vacancyKey(v),old=vacancyGroups.get(key);if(old){if(!old.names.includes(v.teacherName))old.names.push(v.teacherName)}else vacancyGroups.set(key,{...v,names:[v.teacherName]})}
    const openVacancies=[...vacancyGroups.values()];
-   if(openVacancies.length){const notice=add(app,'section');notice.id='teacherRetirementVacancies';notice.className='panel';notice.style.cssText='border:2px solid #e9a6a6;background:#fff5f5;color:#9b2424';add(notice,'h3','شواغر تحتاج إعادة الإسناد ('+openVacancies.length+')');const entries=add(notice,'ul');for(const v of openVacancies){const label=v.kind==='duty'?'مهمة: '+v.role:[v.day||'',v.period?'الحصة '+v.period:'',v.grade?'الصف '+v.grade:'',v.section?'الشعبة '+v.section:'',v.subject||''].filter(Boolean).join('، ');add(entries,'li',label+(v.effective&&v.effective>today()?' — يبدأ '+v.effective:'')+' — بعد نقل '+v.names.join('، '));}app.prepend(notice);}
+   return openVacancies;
+ }
+ window.HaniRetirementVacancies=Object.freeze({list:vacancies2026,render(){const openVacancies=vacancies2026();   if(openVacancies.length){const notice=document.createElement('section');notice.id='teacherRetirementVacancies';notice.className='panel';notice.style.cssText='border:2px solid #e9a6a6;background:#fff5f5;color:#9b2424';add(notice,'h3','شواغر تحتاج إعادة الإسناد ('+openVacancies.length+')');const entries=add(notice,'ul');for(const v of openVacancies){const label=v.kind==='duty'?'مهمة: '+v.role:[v.day||'',v.period?'الحصة '+v.period:'',v.grade?'الصف '+v.grade:'',v.section?'الشعبة '+v.section:'',v.subject||''].filter(Boolean).join('، ');add(entries,'li',label+(v.effective&&v.effective>today()?' — يبدأ '+v.effective:'')+' — بعد نقل '+v.names.join('، '));}const open=add(notice,'button','إعادة الإسناد من منسوبي المدرسة');open.type='button';open.onclick=()=>go('staff');return notice;}
+return null;}});
+ function panel(){
+  if(route==='staff'){
+   if(app.querySelector('#retiredStaff2026'))return;
+   const list=Array.isArray(db.rawRetiredStaff2026)?db.rawRetiredStaff2026:[];
    if(list.length){const details=add(app,'details');details.id='retiredStaff2026';details.className='panel';details.open=list.some(x=>x.vacancies?.length);add(details,'summary','المعلمون المؤرشفون والشواغر عند النقل ('+list.length+')');add(details,'p','السجلات السابقة محفوظة بالهوية الأصلية. الحسابات المؤرشفة لا تستطيع الدخول. الشواغر المسجلة عند النقل تظهر للتوثيق؛ راجع إعادة الإسناد من منسوبو المدرسة والجدول الدراسي.');for(const item of list){add(details,'h4',(item.profile?.name||item.id)+(item.account?' — حساب مغلق':' — بلا حساب بوابة'));if((db.events||[]).some(x=>String(x.absent)===String(item.id))||(db.late||[]).some(x=>String(x.teacher)===String(item.id))){const view=add(details,'button','عرض السجل التراكمي السابق');view.type='button';view.onclick=()=>showPreview(teacherDoc(item.profile?.id??item.id,'ledger'));}if(item.vacancies?.length){const box=add(details,'ul');box.dataset.retirementVacancies=item.id;for(const v of item.vacancies){const text=v.kind==='duty'?'مهمة: '+v.role:[v.day||'',v.period?'الحصة '+v.period:'',v.grade?'الصف '+v.grade:'',v.section?'الشعبة '+v.section:'',v.subject||'',v.scope==='approved-timetable'?'جدول معتمد سابقًا':''].filter(Boolean).join('، ');add(box,'li',text);}}}}
    return;
   }

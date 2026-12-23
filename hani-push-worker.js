@@ -3,7 +3,7 @@
 // payloads, credentials, or attachments; never replay a request in this worker.
 const CACHE='hani-offline-public-shell-v11',PREVIOUS=['hani-offline-public-shell-v10','hani-offline-public-shell-v9','hani-offline-public-shell-v8'];
 // Content revision within the v11 public format. Preserve existing v11 cache until all new public bytes are confirmed.
-const REVISION_CACHE=CACHE+'-attendance-r1';
+const REVISION_CACHE=CACHE+'-staff-absence-replay-r2';
 const SHELL='/hani-offline.html';
 const PREVIOUS_STATIC=[SHELL,'/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js'];
 const STATIC=new Set([...PREVIOUS_STATIC,'/hani-native-records.js','/hani-native-records-frame.html']);

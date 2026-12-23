@@ -100,6 +100,41 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
  return {
  draftWaiting(session,b){return tx(session,(c,a)=>draftWaitingTx(c,a,b))},
  transferReviewedAbsencesTx,
+ replaySignedAbsence(session,b){return tx(session,async(c,a)=>{
+  if(a.role!=='manager'||b?.expectedAccount!==a.id||b.expectedSchool!==a.school||typeof b.id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(b.id)||b.intent!=='sign-and-send-on-reconnect')fail(403,'هوية أو إذن إرسال المسودة غير صحيح');
+  const policy=require('./sequential-policy.cjs');if(!policy.validInk(b.ink))fail(400,'يلزم توقيع المدير الحقيقي المرسوم لهذه المسودة');
+  const canonical=require('../v5-original/raw-central-sync-model.js').canonical,digest=v=>createHash('sha256').update(canonical(v)).digest('hex');
+  await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[a.school]);
+  const stage=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[a.school])).rows[0];
+  const items=stage?.payload?.ownerPendingAbsences2026||[],old=items.find(x=>x.id===b.id&&x.actor===a.id&&x.school===a.school);
+  if(!old||old.kind!=='absence'||old.fingerprint!==b.fingerprint)fail(409,'لم يتم تأكيد المسودة المركزية ذات المعرف المطابق');
+  const fingerprint=digest([a.id,a.school,old.id,old.fingerprint,b.ink,b.intent]);
+  if(old.status==='sent-for-teacher'){if(old.replayFingerprint!==fingerprint)fail(409,'أُرسلت هذه المسودة مسبقًا بطريقة أخرى؛ لم يستبدل التوقيع');return {item:old,existing:true,revision:stage.revision};}
+  if(old.status!=='pending-review')fail(409,'لم تعد المسودة قابلة للإرسال');
+  if(Date.parse(old.to)-Date.parse(old.from)>30*86400000)fail(409,'الفترات الأطول من ٣١ يومًا تحتاج مراجعة المدير أثناء الاتصال');
+  if((stage.payload.staff||[]).filter(x=>String(x.id)===old.source).length!==1||(stage.payload.rawRetiredStaff2026||[]).some(x=>x.id===old.source))fail(409,'المعلم نُقل أو لم يعد موجودًا؛ بقيت المسودة للمراجعة');
+  const bind=await c.query("SELECT b.account FROM hani_staff_account_bindings b JOIN hani_sign_accounts t ON t.id=b.account AND t.school=b.school AND t.role='teacher' AND t.active=true WHERE b.school=$1 AND b.source_staff_id=$2 FOR SHARE OF b,t",[a.school,old.source]);
+  if(bind.rowCount!==1||bind.rows[0].account!==old.teacher)fail(409,'تغير ارتباط حساب المعلم؛ لم يُرسل شيء');
+  // The same stable key as the explicit online manager publication prevents
+  // duplicate official absences even if a second device has the pending draft.
+  const key='ui-absence-'+createHash('sha256').update(JSON.stringify(['staff-absence-ui-v1',a.id,old.teacher,old.from,old.to])).digest('hex');
+  const event={key,teacher:old.teacher,kind:'absence',from:old.from,to:old.to,note:old.notes};
+  const saved=await addTx(c,a,event),draft=await draftTx(c,a,key,true,reviewedCalendar&&!saved.created);
+  if(!draft?.id||draft.structured!==true)fail(409,'لا يمكن تأكيد مسار المساءلة الحالي');
+  const q=await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2 FOR UPDATE',[a.school,draft.id]);let record=q.rows[0]?.state;
+  if(record?.accountability?.schema!==1||record.accountability.teacher!==old.teacher||record.accountability.from!==old.from||record.accountability.to!==old.to||record.cancelled||record.approval||record.slots?.length!==2||record.slots[0].id!=='manager'||record.slots[0].account!==a.id||record.slots[1].id!=='teacher'||record.slots[1].account!==old.teacher)fail(409,'مسار التوقيع تغير؛ بقيت المسودة للمراجعة');
+  if(record.slots[0].ink){if(record.slots[0].signedBy!==a.id||digest(record.slots[0].ink)!==digest(b.ink))fail(409,'يوجد توقيع سابق مختلف؛ لم يتم استبداله');}
+  else {if(record.slots[1].ink)fail(409,'مرحلة التوقيع تغيرت');const signed=policy.sign(a,record,record.version,'manager',b.ink,'remote',1);
+   const updated=await c.query('UPDATE hani_sign_records SET version=$1,state=$2::jsonb WHERE id=$3 AND school=$4 AND version=$5',[signed.version,JSON.stringify(signed),signed.id,a.school,record.version]);if(updated.rowCount!==1)fail(409,'تغيرت المساءلة أثناء الإرسال');
+   await c.query('INSERT INTO hani_sign_audit(record,school,actor,action,version) VALUES($1,$2,$3,$4,$5)',[signed.id,a.school,a.id,'sign',signed.version]);record=signed;}
+  const waiting=saved.created?await integrateWaiting(c,a,[event]):[];
+  const summary={days:waiting.length,assignments:waiting.reduce((n,x)=>n+(x.jobs?.length||0),0),unassigned:waiting.reduce((n,x)=>n+(x.unassigned?.length||0),0),missing:waiting.reduce((n,x)=>n+(x.missing?.length||0),0),skipped:waiting.filter(x=>x.skipped).length};
+  const item={...old,status:'sent-for-teacher',eventKey:key,recordId:draft.id,sentAt:new Date().toISOString(),replayFingerprint:fingerprint,waitingSummary:summary};
+  const payload={...stage.payload,ownerPendingAbsences2026:items.map(x=>x.id===old.id?item:x)},json=JSON.stringify(payload),manifest=require('./legacy-inventory.cjs').inventory(payload);
+  const update=await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[a.school,json,a.id,stage.revision]);if(update.rowCount!==1)fail(409,'تغيرت المسودة المركزية');
+  await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[a.school,update.rows[0].revision,json,manifest.sha256,a.id]);
+  return {item,revision:update.rows[0].revision,existing:false};
+ })},
  addLegacyAbsence(session,b){return tx(session,async(c,a)=>{
   if(a.role!=='manager')fail(403,'Manager only');
   if(b?.expectedAccount!==a.id)fail(409,'Account changed');

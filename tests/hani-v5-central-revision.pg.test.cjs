@@ -151,7 +151,7 @@ test('hosted owner-only V5 canonical absence preserves the draft and rejects oth
   for(const ctx of [nonOwner,teacherSession]){assert.equal((await ctx.request.get(entry)).status(),403);assert.equal((await ctx.request.post(route,{data})).status(),403)}
   assert.equal((await tablet.request.post(route,{data:{...data,expectedAccount:other}})).status(),409);
   const a=await tablet.newPage(),b=await phone.newPage();
-  await a.goto(entry);await b.goto(entry);for(const page of [a,b]){await page.locator('[data-pilot494] button').waitFor({state:'visible'});await page.getByText('سجلاتي — جارٍ فتح التخزين والتحقق من البيانات…',{exact:true}).waitFor({state:'hidden'});}await a.bringToFront();
+  await a.goto(entry);await b.goto(entry);for(const page of [a,b]){await page.locator('[data-pilot494] button').waitFor({state:'visible'});await page.getByText('منظومتي المدرسية — جارٍ فتح التخزين والتحقق من البيانات…',{exact:true}).waitFor({state:'hidden'});}await a.bringToFront();
   const btn='عرض الغياب المحفوظ مركزيًا',label='الغياب المحفوظ مركزيًا';
   async function openTechnical(page){await page.getByRole('button',{name:'الإعدادات',exact:true}).first().click();const tech=page.locator('.g87tech');await tech.waitFor();const collapsed=page.locator('.g87tech:not([open]) > summary');if(await collapsed.count())await collapsed.click();await page.getByRole('button',{name:btn}).click();}
   await openTechnical(a);const pa=a.getByRole('region',{name:label});await pa.locator('select option').first().waitFor({state:'attached'});

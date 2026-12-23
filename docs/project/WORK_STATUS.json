@@ -1,5 +1,5 @@
 {
-  "last_verified": "2026-12-23T06:45:50.469Z",
+  "last_verified": "2026-12-23T07:36:18.746Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "Exact 4ca9cf7 STAGE_READY on Mrfqy; approved modern staff records preserved, teacher settings live draft and colors tested PG/HTTP/WebKit; owner real school import and device acceptance pending.",
   "shared_branch": "hani-v5-6-development",
@@ -4631,7 +4631,7 @@
     }
   },
   "v5_two_meeting_categories_universal_preview_20261223": {
-    "status": "IN_PROGRESS_ISOLATED",
+    "status": "COMBINED_RELEASE_REQUIRED_BY_USER_NO_INTERIM_STAGE",
     "base": "ac641103e2dde384c5f1c8dbd6f854d284e11f87",
     "user_request": "09:49 actual two categories, visible direct preview for every record, direct home verified",
     "navigation": {
@@ -4644,19 +4644,31 @@
       "sha": "2d3107d0342a6c12a2c79e7a78ee7ea82862a1be",
       "branch": "task/dot-v5-two-meeting-categories-20261223",
       "run": 51276171239,
-      "result": "Exact two period categories on all four periods; role and committee inside combined; manual history preserved and signature pipeline actual browser PG pass."
+      "result": "Exact two period categories on all four periods; role and committee inside combined; manual history preserved and signature pipeline actual browser PG pass.",
+      "shared_sha": "33d6b40697c385a68c548cead4440f3a78d26f87",
+      "full": 51276666222,
+      "rootless": 51276666465,
+      "stage": "HELD_FOR_COMBINED_DELIVERY"
     },
     "previews": {
-      "status": "IN_PROGRESS",
-      "target": "visible same-page preview every record with actual approved/native source, no fabricated preview or accidental official issue"
+      "status": "FIRST_FIXTURE_FAILED_DIAGNOSING",
+      "target": "visible same-page preview every record with actual approved/native source, no fabricated preview or accidental official issue",
+      "branch": "dot-v5-universal-record-preview-20261223",
+      "sha": "a774aaccd315a00eacae7ce2241549152b85197f",
+      "run": 51276978948
     },
     "offline_followup": {
-      "status": "ISOLATED_CI_RUNNING",
+      "status": "TEST_FIXTURE_DIAGNOSTIC_RUNNING",
       "scope": "encrypted read-only timetable actual snapshot authorized by exact identity, ownership stamp checked before raw read, v10 with v9/v8 fallback, preserves queues. Does not claim all native records.",
-      "sha": "6eda49c19c7648aae8c5fd82196fc2e31a3a8365",
+      "sha": "4c4033f219ff931182bb79f6293cb6a143da4fc2",
       "branch": "dot-v5-offline-timetable-v10-20261223",
-      "run": 51276410764
+      "run": 51277340948,
+      "first_run": 51276410764
     },
-    "updated_at_utc": "2026-12-23T07:30:18.169Z"
+    "updated_at_utc": "2026-12-23T07:36:18.746Z",
+    "native_offline": {
+      "status": "ISOLATED_RESEARCH_IMPLEMENTATION",
+      "scope": "actual native-like read-only records, explicit static-only manifest and owner gate, encrypted projection and authorized queue/drafts only; no arbitrary raw writes or protected HTML/API cache"
+    }
   }
 }

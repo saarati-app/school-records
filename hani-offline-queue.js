@@ -310,27 +310,18 @@ async function prepareShellVersion(){
  const getRoot=()=>bounded(navigator.serviceWorker.getRegistration('/'),3000,'تعذر التحقق من عامل التشغيل');
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  async function ensureCache(reg){
-  const cache=await bounded(caches.open(version),3000,'تعذر فتح تخزين ملفات التشغيل');
   async function workerCheck(type){if(typeof MessageChannel!=='function')throw Error('تعذر التحقق من عامل التشغيل');const channel=new MessageChannel();try{return await bounded(new Promise(resolve=>{channel.port1.onmessage=e=>resolve(e.data?.ok===true&&e.data.cacheVersion===version);reg.active.postMessage({type},[channel.port2])}),type==='hani-offline-prepare-public'?12000:3500);}finally{channel.port1.close()}}
-  const all=()=>bounded(Promise.all(paths.map(path=>cache.match(new URL(path,location.origin).href))),3000);
-  let existing=await all();
-  if(!paths.every((path,i)=>staticOK(path,existing[i]))){
-   // Fetch through the newly activated worker itself, not through a stale
-   // page controller. Activation has no dependency on these network requests.
-   if(typeof MessageChannel==='function'){
-    const channel=new MessageChannel();try{await bounded(new Promise((resolve,reject)=>{channel.port1.onmessage=e=>e.data?.ok&&e.data.cacheVersion===version?resolve():reject(Error('تعذر تنزيل ملفات التشغيل من العامل'));reg.active.postMessage({type:'hani-offline-prepare-public'},[channel.port2]);}),12000,'تأخر تنزيل ملفات التشغيل');}catch{}finally{channel.port1.close()}
-   }
-   existing=await all();
-   const missing=paths.filter((path,i)=>!staticOK(path,existing[i]));
-   if(missing.length){
-    // Fallback is limited to the exact version-tagged public code assets.
-    // No authenticated HTML, API data, credentials or documents enter CacheStorage.
-    const responses=await Promise.all(missing.map(async path=>{const address=new URL(path,location.origin).href;const res=await fetch(address,{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(7000)});if(!staticOK(path,res))throw Error('تعذر حفظ ملف التشغيل العام لهذا الإصدار: '+path);return [address,res];}));
-    await bounded(Promise.all(responses.map(([address,res])=>cache.put(address,res))),5000,'تعذر تثبيت ملفات التشغيل العامة');
-   }
-  }
-  const final=await all();if(!paths.every((path,i)=>staticOK(path,final[i])))throw Error('لم يؤكد المتصفح اكتمال ملفات التشغيل لهذا الإصدار.');
-  if(!await workerCheck('hani-offline-public-status')){if(!await workerCheck('hani-offline-prepare-public')||!await workerCheck('hani-offline-public-status'))throw Error('لم يؤكد عامل التشغيل النسخة العامة المحفوظة.');}
+  // The active worker serves every cold navigation. Its own versioned cache
+  // verification is authoritative, including WebKit's separate page cache view.
+  try{if(await workerCheck('hani-offline-public-status'))return;if(await workerCheck('hani-offline-prepare-public')&&await workerCheck('hani-offline-public-status'))return;}catch{}
+  // Secondary repair only for exactly tagged PUBLIC static files. Still require
+  // the serving worker to confirm every asset before reporting readiness.
+  const cache=await bounded(caches.open(version),3000,'تعذر فتح تخزين ملفات التشغيل');
+  const existing=await bounded(Promise.all(paths.map(path=>cache.match(new URL(path,location.origin).href))),3000);
+  const missing=paths.filter((path,i)=>!staticOK(path,existing[i]));
+  if(missing.length){const responses=await Promise.all(missing.map(async path=>{const address=new URL(path,location.origin).href;const res=await fetch(address,{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(7000)});if(!staticOK(path,res))throw Error('تعذر حفظ ملف التشغيل العام لهذا الإصدار: '+path);return [address,res]}));await bounded(Promise.all(responses.map(([address,res])=>cache.put(address,res))),5000,'تعذر تثبيت ملفات التشغيل العامة');}
+  if(await workerCheck('hani-offline-public-status'))return;
+  if(!await workerCheck('hani-offline-prepare-public')||!await workerCheck('hani-offline-public-status'))throw Error('لم يؤكد عامل التشغيل النسخة العامة المحفوظة.');
  }
  const registrations=await bounded(navigator.serviceWorker.getRegistrations(),3000,'تعذر التحقق من التسجيلات السابقة');
  await bounded(Promise.all(registrations.filter(reg=>{const old=reg.active||reg.waiting||reg.installing;if(!old)return false;const u=new URL(old.scriptURL,location.origin);return u.origin===location.origin&&['/api/signing/v5-original/sw.js','/api/signing/v5/sw.js'].includes(u.pathname)}).map(reg=>reg.unregister())),5000,'تعذر إغلاق عامل التشغيل القديم');

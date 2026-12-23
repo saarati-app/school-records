@@ -42,7 +42,7 @@
  const add=(tag,label)=>{const node=document.createElement(tag);if(label)node.textContent=label;return node};
 
  const css=add('style');css.textContent=`
- #app .hani-outer-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))!important;gap:10px!important;align-items:stretch}
+ #app .hani-settings-menu{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:10px;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}#app .hani-settings-menu>.listrow{background:#eef6f2!important;border:1px solid #dce8e2!important;border-radius:15px!important;min-height:112px;display:flex;align-items:stretch;padding:4px!important;margin:0!important}#app .hani-settings-menu>.listrow:nth-child(4n+2){background:#eef1fa!important}#app .hani-settings-menu>.listrow:nth-child(4n+3){background:#fff4e8!important}#app .hani-settings-menu>.listrow:nth-child(4n+4){background:#f4edf7!important}#app .hani-settings-menu>.listrow>.open{text-align:center!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;overflow-wrap:anywhere;white-space:normal;background:transparent!important}#app .hani-outer-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))!important;gap:10px!important;align-items:stretch}
  #app .hani-outer-grid>button.tile{border:1px solid #dce8e4!important;min-height:100px;background:#eef6f2!important;color:#174c43!important;border-radius:15px}
  #app .hani-outer-grid>button.tile:nth-child(4n+2){background:#eef1fa!important;color:#354a79!important}
  #app .hani-outer-grid>button.tile:nth-child(4n+3){background:#fff4e8!important;color:#765232!important}
@@ -228,6 +228,7 @@ function renderMoved(grid,destination){if(!grid)return;for(const [key,m] of Obje
 
  function mount(){
   if(typeof route!=='string'||!Array.isArray(window.schoolCatalog4990)||root.classList.contains('hani-preview-open'))return;
+  if(route==='settings')for(const p of root.querySelectorAll('.panel')){if(p.children.length&&[...p.children].every(x=>x.classList.contains('listrow')&&x.children.length===1))p.classList.add('hani-settings-menu')}
   if(['home','records','meetings'].includes(route)||/^period[0-3]$/.test(route))root.querySelectorAll('.grid').forEach(g=>g.classList.add('hani-outer-grid'));
   else root.querySelectorAll('.hani-outer-grid').forEach(g=>g.classList.remove('hani-outer-grid'));
   const seen=new Set();

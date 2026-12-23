@@ -73,7 +73,7 @@ test('offline manager request and personal teacher signature/reply commit once, 
   const sourcePreview=await call(t,'/records/'+sourceId+'/preview-pdf?version=2');assert.equal(sourcePreview.status,200);assert.match(sourcePreview.headers.get('content-type'),/application\/pdf/);
   const actualPdf=Buffer.from(await sourcePreview.arrayBuffer());assert.equal((await require('pdf-lib').PDFDocument.load(actualPdf)).getPageCount(),2);
   assert.notDeepEqual(actualPdf,sourceBytes);assert.equal((await (await call(m,'/records/'+sourceId)).json()).version,2);
-  const plain=require('../server-development/plain-request-preview.cjs').requestHtml({id:'offline-request-'+key,body:'<b>اسم المعلم</b>\nكل النص',version:1});
+  const plain=require('../server-development/plain-request-preview.cjs').requestHtml({id:'offline-request-'+key,body:'<b>اسم المعلم</b>\nكل النص',version:1,slots:[]});
   assert.match(plain,/&lt;b&gt;اسم المعلم&lt;\/b&gt;/);assert.match(plain,/كل النص/);assert.throws(()=>require('../server-development/plain-request-preview.cjs').requestHtml({id:'offline-request-'+key,body:'نص',version:1,paperAttendance:{schema:1}}));
   const disabled=open(pool,{paperBoundRoster:true});await assert.rejects(disabled.offlineRecords({id:m}),{status:403});
   console.log('HANI_OFFLINE_SIGNING_BOUND_SCOPE_EXACT_REPLAY_ACCOUNTABILITY_PASS');

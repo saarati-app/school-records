@@ -2,7 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {assets}=require('../server-development/start.cjs'),{serve}=require('../server-development/sequential-http.cjs'),{originalV5Assets,prefix}=require('../server-development/original-v5-assets.cjs');
 test('public generic brand landing and role links, private raw path/session and release preserved',async()=>{
- const root=path.join(__dirname,'..'),raw=fs.readFileSync(path.join(root,'v5-original/index.html'),'utf8'),brand='منظومتي المدرسية',a=assets(root),protectedRaw=originalV5Assets(path.join(root,'v5-original'),{retirementHistory:true});
+ const root=path.join(__dirname,'..');assert.match(fs.readFileSync(path.join(root,'Dockerfile'),'utf8'),/manzoomati\.html robots\.txt/);const raw=fs.readFileSync(path.join(root,'v5-original/index.html'),'utf8'),brand='منظومتي المدرسية',a=assets(root),protectedRaw=originalV5Assets(path.join(root,'v5-original'),{retirementHistory:true});
  assert.match(raw,/<title>سجلاتي المدرسية Web 5\.0\.0\.0<\/title>/);const entry=protectedRaw[prefix+'index.html'];entry.body=Buffer.from(require('../server-development/raw-release-badge.cjs').apply(require('../server-development/hosted-app-surface.cjs').apply(entry.body.toString('utf8')),'a'.repeat(40),'2026-12-23T19:00:00Z','7'));Object.assign(a,protectedRaw);
  const auth={verify:async v=>{if(v!=='a'.repeat(64))throw Object.assign(Error('unauthorized'),{status:401});return {id:'synthetic-brand-owner',role:'manager'}},profile:async a=>a};
  const server=serve({},auth,a,{ownerProtectedAssets:new Set(Object.keys(protectedRaw)),ownerDashboard:{allowed:async a=>a.id==='synthetic-brand-owner',needsActivation:async()=>false}});

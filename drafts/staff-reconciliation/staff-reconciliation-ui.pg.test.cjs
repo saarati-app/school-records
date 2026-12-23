@@ -56,7 +56,7 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonic
    reviewed.push(await evidence.decide(actor,draft.id,{action:'review',revision:draft.revision,reviewedDigest:draft.fileDigest,confirmed:true,reason:'Synthetic evidence'}));
   }
   const root=path.resolve(__dirname,'../..'),assets={},auth=sessions(pool);
-  for(const f of ['staff-reconciliation.html','staff-reconciliation.js','hani-portal.html','hani-portal.js','hani-qr.js','hani-visual-status.js','hani-sequential-ui.html','hani-sequential-ui.js','hani-notification-inbox.html','hani-notification-inbox.js','hani-archive.html','hani-archive.js','ink496.js']){
+  for(const f of ['staff-reconciliation.html','staff-reconciliation.js','hani-portal.html','hani-portal.js','hani-qr.js','hani-visual-status.js','hani-sequential-ui.html','hani-sequential-ui.js','hani-notification-inbox.html','hani-notification-inbox.js','hani-archive.html','hani-archive.js','hani-pdf-preview.js','ink496.js']){
    assets['/'+f]={type:f.endsWith('.html')?'text/html; charset=utf-8':'application/javascript; charset=utf-8',body:fs.readFileSync(path.join(f.startsWith('staff-reconciliation.')?__dirname:root,f))};
   }
   const ledger=require('../../server-development/staff-ledger.cjs').open(pool);
@@ -148,8 +148,8 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonic
   assert.equal(await page.locator('#accountability-saved-decision').textContent(),decision);
   assert.equal((await inboxFor(teacherPage)).some(x=>x.id===id),false);
   await page.goto(url+'/hani-portal.html');await page.locator('a[href="/hani-archive.html"]').click();
-  const pdfLink=page.locator('#rows a[href*="'+id+'"]');await pdfLink.waitFor();
-  const [dl]=await Promise.all([page.waitForEvent('download'),pdfLink.click()]);
+  const pdfLink=page.locator('#rows button[data-record-id="'+id+'"]');await pdfLink.click();const archiveDialog=page.locator('.hani-shared-pdf-dialog[open]');await archiveDialog.waitFor();assert.equal(page.context().pages().length,1);const archiveDownload=archiveDialog.getByRole('link',{name:'تنزيل PDF الكامل'});await archiveDownload.waitFor();
+  const [dl]=await Promise.all([page.waitForEvent('download'),archiveDownload.click()]);await archiveDialog.getByRole('button',{name:'إغلاق المعاينة'}).click();
   const downloaded=fs.readFileSync(await dl.path());
   const {PDFDocument}=require('pdf-lib'),parsed=await PDFDocument.load(downloaded);
   assert.equal(parsed.getPageCount(),1,'compact Arabic form contains both signatures on the original page');

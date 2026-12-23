@@ -219,6 +219,7 @@ async function commitArchive(v,p,g,blob=null,remove=null){
  });}finally{dbConn.close();}
 }
 function archiveLegacy(v){const p=v.archiveProjection;return p&&same(p.account,v.account)&&Number.isFinite(p.capturedAt)&&Date.now()>=p.capturedAt&&Date.now()-p.capturedAt<trustDays&&Array.isArray(p.entries)?p:null;}
+async function archiveStoredBytes(v,x){const row=await record(undefined,x.storageId);if(!row)throw archiveError();const raw=new Uint8Array(await archiveDecrypt(secret,v.account,archiveBlobPart(x),row));if(raw.length!==x.bytes||dec.decode(raw.slice(0,5))!=='%PDF-'||await digestHex(raw)!==x.digest)throw archiveError();return raw;}
 function archiveVisible(p){return p.entries.filter(x=>!p.catalog.some(y=>archiveKey(y)===archiveKey(x)&&y.digest!==x.digest)&&Number.isFinite(x.verifiedAt)&&Date.now()>=x.verifiedAt&&Date.now()-x.verifiedAt<trustDays);}
 async function archiveRoom(p,size){
  const used=p.entries.reduce((n,x)=>n+x.bytes,0);if(p.entries.length>=ARCHIVE_LIMIT||used+size>ARCHIVE_BYTES)return false;
@@ -246,7 +247,13 @@ async function captureArchive(options={}){
   p={...p,capturedAt:now,availableCount,catalog,entries:p.entries.map(x=>catalog.some(y=>archiveKey(y)===archiveKey(x)&&y.digest===x.digest&&y.bytes===x.bytes)?{...x,verifiedAt:now}:x)};
   await commitArchive(v,p,g);
   // Migrate previously prepared exact documents without another private network download.
-  if(legacy){let migrated=true;for(const x of legacy.entries){if(p.excluded?.includes(archiveKey(x))){migrated=false;continue;}if(p.entries.some(y=>archiveKey(y)===archiveKey(x)&&y.digest===x.digest))continue;const meta=catalog.find(y=>archiveKey(y)===archiveKey(x)&&y.digest===x.digest&&y.bytes===x.bytes);if(!meta||!x.pdf){migrated=false;continue;}try{const raw=Uint8Array.from(atob(x.pdf),c=>c.charCodeAt(0));p=await archiveSave(v,p,meta,raw.buffer,g)}catch{migrated=false;if(!secret||g!==generation)throw archiveError()}}if(migrated){delete v.archiveProjection;await save();}}
+  if(legacy){let migrated=true,migrationIssue=false;for(const x of legacy.entries){if(p.excluded?.includes(archiveKey(x))){migrated=false;continue;}
+   const existing=p.entries.find(y=>archiveKey(y)===archiveKey(x)&&y.digest===x.digest&&y.bytes===x.bytes);
+   if(existing){try{await archiveStoredBytes(v,existing)}catch{migrated=false;migrationIssue=true;if(!secret||g!==generation)throw archiveError()}continue;}
+   const meta=catalog.find(y=>archiveKey(y)===archiveKey(x)&&y.digest===x.digest&&y.bytes===x.bytes);if(!meta||!x.pdf){migrated=false;continue;}
+   try{const raw=Uint8Array.from(atob(x.pdf),c=>c.charCodeAt(0));p=await archiveSave(v,p,meta,raw.buffer,g);const stored=p.entries.find(y=>archiveKey(y)===archiveKey(x)&&y.digest===x.digest);if(!stored)throw archiveError();await archiveStoredBytes(v,stored)}catch{migrated=false;migrationIssue=true;if(!secret||g!==generation)throw archiveError()}
+  }if(migrated){delete v.archiveProjection;await save();}if(!!p.migrationIssue!==migrationIssue){p={...p,migrationIssue};await commitArchive(v,p,g);}}
+
   const target=options?.record&&Number.isSafeInteger(options.version)?catalog.find(x=>x.record===options.record&&x.version===options.version):null;
   if(options?.record&&!target)throw Error('هذا الإصدار غير متاح في فهرس الجهاز؛ حدّث الفهرس أثناء الاتصال.');
   const selected=target?[target]:catalog.slice(0,options?.more===true?catalog.length:ARCHIVE_AUTO_LIMIT),deadline=Date.now()+6000;let added=0,skipped=0,full=false;
@@ -267,11 +274,11 @@ async function readArchive(){
  const entries=archiveVisible(p).map(({storageId,verifiedAt,...x})=>({...x,localCopy:true}));
  for(const x of old?.entries||[])if(!p.excluded?.includes(archiveKey(x))&&!p.catalog.some(y=>archiveKey(y)===archiveKey(x)&&y.digest!==x.digest)&&!entries.some(y=>archiveKey(y)===archiveKey(x)&&y.digest===x.digest)){const {pdf,...meta}=x;entries.push({...meta,localCopy:true});}
  const current=p.capturedAt&&Date.now()-p.capturedAt<trustDays;
- const legacyBytes=(old?.entries||[]).reduce((n,x)=>n+(Number.isSafeInteger(x.bytes)&&x.bytes>0?x.bytes:0),0),storedBytes=p.entries.reduce((n,x)=>n+x.bytes,0)+legacyBytes,available=current?p.catalog.filter(x=>!entries.some(y=>archiveKey(y)===archiveKey(x)&&y.digest===x.digest)):[],autoPending=current&&!p.blockedByQuota&&entries.length<ARCHIVE_LIMIT&&p.catalog.slice(0,ARCHIVE_AUTO_LIMIT).some(x=>x.bytes+storedBytes<=ARCHIVE_BYTES&&!p.excluded?.includes(archiveKey(x))&&!p.entries.some(y=>archiveKey(y)===archiveKey(x)));return {capturedAt:p.capturedAt||old?.capturedAt,entries,availableCount:current?p.availableCount:null,maxBytes:ARCHIVE_BYTES,maxEntries:ARCHIVE_LIMIT,storedBytes,legacyBytes,available,autoPending,quotaFull:!!p.blockedByQuota};});
+ const legacyBytes=(old?.entries||[]).reduce((n,x)=>n+(Number.isSafeInteger(x.bytes)&&x.bytes>0?x.bytes:0),0),storedBytes=p.entries.reduce((n,x)=>n+x.bytes,0)+legacyBytes,available=current?p.catalog.filter(x=>!entries.some(y=>archiveKey(y)===archiveKey(x)&&y.digest===x.digest)):[],autoPending=current&&!p.blockedByQuota&&entries.length<ARCHIVE_LIMIT&&p.catalog.slice(0,ARCHIVE_AUTO_LIMIT).some(x=>x.bytes+storedBytes<=ARCHIVE_BYTES&&!p.excluded?.includes(archiveKey(x))&&!p.entries.some(y=>archiveKey(y)===archiveKey(x)));return {capturedAt:p.capturedAt||old?.capturedAt,entries,availableCount:current?p.availableCount:null,maxBytes:ARCHIVE_BYTES,maxEntries:ARCHIVE_LIMIT,storedBytes,legacyBytes,available,autoPending,quotaFull:!!p.blockedByQuota,migrationIssue:!!p.migrationIssue};});
 }
 async function readArchivePdf(recordId,version){
  return opened(async(v,save,g)=>{await archiveScope(v);const p=await archiveIndexData(v);let x=archiveVisible(p).find(x=>x.record===recordId&&x.version===version),raw;
- if(x){const row=await record(undefined,x.storageId);if(!row)throw archiveError();raw=new Uint8Array(await archiveDecrypt(secret,v.account,archiveBlobPart(x),row));}
+ if(x){try{raw=await archiveStoredBytes(v,x)}catch{const old=archiveLegacy(v)?.entries.find(y=>y.record===x.record&&y.version===x.version&&y.digest===x.digest&&y.bytes===x.bytes);if(!old?.pdf||!secret||g!==generation)throw archiveError();raw=Uint8Array.from(atob(old.pdf),c=>c.charCodeAt(0));}}
  else{x=archiveLegacy(v)?.entries.find(x=>x.record===recordId&&x.version===version);if(!x?.pdf||p.excluded?.includes(archiveKey(x))||p.catalog.some(y=>archiveKey(y)===archiveKey(x)&&y.digest!==x.digest))throw archiveError();raw=Uint8Array.from(atob(x.pdf),c=>c.charCodeAt(0));}
  if(raw.length!==x.bytes||dec.decode(raw.slice(0,5))!=='%PDF-'||await digestHex(raw)!==x.digest||g!==generation||!secret)throw archiveError();
  const pdf=await new Promise((resolve,reject)=>{const f=new FileReader();f.onload=()=>resolve(String(f.result).split(',')[1]);f.onerror=reject;f.readAsDataURL(new Blob([raw],{type:'application/pdf'}))});

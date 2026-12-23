@@ -335,6 +335,13 @@ jobs:
           site="${root%/api/signing}"
           curl -fsS "${ca[@]}" "$site/hani-push-manifest.webmanifest" -o "$tmp/app-manifest"
           jq -e '.id=="/" and .scope=="/" and .start_url=="/" and .display=="standalone" and ([.icons[].sizes]|sort)==["192x192","512x512"]' "$tmp/app-manifest" >/dev/null
+          jq -e '.name=="منظومتي المدرسية" and .short_name=="منظومتي المدرسية"' "$tmp/app-manifest" >/dev/null
+          curl -fsS "${ca[@]}" -D "$tmp/brand-headers" "$site/manzoomati.html" -o "$tmp/brand-public"
+          grep -Fiq 'X-Robots-Tag: index, follow' "$tmp/brand-headers"
+          grep -Fq '<title>منظومتي المدرسية</title>' "$tmp/brand-public"
+          for label in 'دخول مدير المدرسة' 'دخول المعلمين' 'دخول أولياء الأمور'; do grep -Fq "$label" "$tmp/brand-public"; done
+          ! grep -Fq 'مدرسة الحني' "$tmp/brand-public"
+          echo HANI_MANZOOMATI_PUBLIC_BRAND_PRIVACY_HTTPS_OK
           curl -fsS "${ca[@]}" "$site/hani-push-icon.png" -o "$tmp/app-icon512"
           curl -fsS "${ca[@]}" "$site/hani-push-icon-192.png" -o "$tmp/app-icon192"
           node -e 'const a=require("node:assert/strict"),fs=require("node:fs");for(const [file,size] of [[process.argv[1],512],[process.argv[2],192]]){const b=fs.readFileSync(file);a.equal(b.readUInt32BE(16),size);a.equal(b.readUInt32BE(20),size)}' "$tmp/app-icon512" "$tmp/app-icon192"
@@ -365,7 +372,7 @@ jobs:
           fi
           if [[ -f deploy/native-v5-release.txt ]]; then
             curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/v5/index.html" -o "$tmp/native.html"
-            grep -Fq 'سجلاتي المدرسية Web 5.0.0.0' "$tmp/native.html"
+            grep -Fq '<title>منظومتي المدرسية</title>' "$tmp/native.html"
             if [[ -d v5-original ]]; then cmp "$tmp/hosted-original.html" "$tmp/native.html"; fi
             curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/project-owner/access" | jq -e '.allowed and .nativeV5'
             curl -fsS "${ca[@]}" -b "$tmp/cookies" "$root/legacy-stage" | jq -e '.revision==0'

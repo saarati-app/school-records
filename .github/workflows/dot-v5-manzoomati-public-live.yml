@@ -1,4 +1,4 @@
-name: Manzoomati public landing live anonymous check
+name: Manzoomati approved role login public live check
 on:
   push:
     branches: [task/v5-manzoomati-public-live-20261223]
@@ -9,24 +9,25 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
-      - name: Verify public label and access boundary
+      - name: Verify trusted public role links and private boundary
         shell: bash
         run: |
           set -euo pipefail
           d=$(mktemp -d)
           base=https://91.226.221.62
           args=(--silent --show-error --fail --max-time 20)
-          if curl "${args[@]}" -D "$d/headers" -o "$d/page" "$base/manzoomati.html"; then
-            echo HANI_PUBLIC_LANDING_TLS_PUBLIC_TRUST_PASS
-          else
-            echo HANI_PUBLIC_LANDING_TLS_PUBLIC_TRUST_UNCONFIRMED
-            args+=(--insecure)
-            curl "${args[@]}" -D "$d/headers" -o "$d/page" "$base/manzoomati.html"
-          fi
+          curl "${args[@]}" -D "$d/headers" -o "$d/page" "$base/manzoomati.html"
           grep -Fq '<title>منظومتي المدرسية</title>' "$d/page"
-          for label in 'دخول مدير المدرسة' 'دخول المعلمين' 'دخول أولياء الأمور'; do grep -Fq "$label" "$d/page"; done
+          for role in manager teacher parent; do
+            grep -Fq "hani-portal.html?role=$role" "$d/page"
+            curl "${args[@]}" -D "$d/$role.headers" -o "$d/$role.page" "$base/hani-portal.html?role=$role"
+            grep -Fq 'roleHeroTitle' "$d/$role.page"
+            ! grep -Fq 'مدرسة الحني' "$d/$role.page"
+          done
+          curl "${args[@]}" -o "$d/portal.js" "$base/hani-portal.js"
+          for label in 'بوابة مدير المدرسة' 'بوابة المعلمين' 'بوابة أولياء الأمور'; do grep -Fq "$label" "$d/portal.js"; done
           grep -Fiq 'X-Robots-Tag: index, follow' "$d/headers"
           ! grep -Fq 'مدرسة الحني' "$d/page"
-          code=$(curl --silent --show-error --insecure --max-time 20 -o /dev/null -w '%{http_code}' "$base/api/signing/v5-original/index.html")
+          code=$(curl --silent --show-error --max-time 20 -o /dev/null -w '%{http_code}' "$base/api/signing/v5-original/index.html")
           test "$code" = 401 -o "$code" = 403
-          echo HANI_PUBLIC_LANDING_BRAND_ROLE_LABELS_PRIVATE_BOUNDARY_PASS
+          echo HANI_PUBLIC_ROLE_LINKS_TLS_PRIVATE_BOUNDARY_PASS

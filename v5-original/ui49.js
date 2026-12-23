@@ -28,6 +28,10 @@ const v87=document.createElement('style');v87.textContent=`.viewer49[open]{displ
  const priorBack=btn.onclick;
  window.schoolLocalViewBack=()=>{if(typeof stack==='undefined'||!stack.length)return false;back();return true};
  window.schoolLocalViewOpen=view=>{const target={home:'home',favorites:'favorites4990',settings:'settings'}[view];if(!target||typeof go!=='function')return false;
+  // Native PDF previews preserve the underlying route. Close that view even when
+  // the requested route is already the active route, rather than only scrolling.
+  const preview=document.querySelector('#app .hani-preview-pane [data-hani-preview-close]');
+  if(preview)preview.click();
   for(const dialog of [...document.querySelectorAll('dialog[open]')].reverse())dialog.close();
   if(route!==target)go(target);else window.scrollTo(0,0);return true;};
  btn.textContent='‹';btn.setAttribute('aria-label','رجوع خطوة واحدة');btn.title='رجوع';btn.setAttribute('data-hani-view-controls','');btn.classList.add('hani-floating-back');

@@ -20,12 +20,12 @@ function identityIssues(local,remote){
  return out;
 }
 const ignored=new Set(['dirty','lastSync','lastAttempt','bridge27']);
-const serverOnly=new Set(['v5TimetableReference','v5ApprovedTimetableReference','v5LegacyAssignmentImport','v5TeacherSettings','rawRetiredStaff2026','ownerPendingAbsences2026']);
+const serverOnly=new Set(['v5TimetableReference','v5ApprovedTimetableReference','v5LegacyAssignmentImport','v5TeacherSettings','rawRetiredStaff2026','ownerPendingAbsences2026','rawSyncRecovery2026']);
 const emptyRef=v=>v==null||v===''||typeof v==='object'&&Object.values(v).every(emptyRef);
 function staffRef(node,id,root=true){
  if(node===null||typeof node!=='object')return ['string','number'].includes(typeof node)&&String(node)===id;
  if(Array.isArray(node))return node.some(v=>staffRef(v,id,false));
- return Object.entries(node).some(([k,v])=>!(root&&['staff','rawRemovalAudit2026','rawRetiredStaff2026','ownerPendingAbsences2026','lastSync','lastAttempt'].includes(k))&&((k===id&&!emptyRef(v))||staffRef(v,id,false)));
+ return Object.entries(node).some(([k,v])=>!(root&&['staff','rawRemovalAudit2026','rawRetiredStaff2026','ownerPendingAbsences2026','rawSyncRecovery2026','lastSync','lastAttempt'].includes(k))&&((k===id&&!emptyRef(v))||staffRef(v,id,false)));
 }
 // Retirement is not record deletion. Only current assignment maps and the
 // draft timetable lose the exact retired identity. Archived records, approved
@@ -101,15 +101,18 @@ const initialDefaults={school:'مدرستي',director:'مدير المدرسة',
 function idMap(a){if(!Array.isArray(a)||a.some(x=>!plain(x)||!['string','number'].includes(typeof x.id)||String(x.id).trim()===''))return null;const m=new Map(a.map(x=>[String(x.id),x]));return m.size===a.length?m:null}
 function merge(base,local,remote,rosterBase=null){
  const projection=projectRetired(base,local,remote,rosterBase);local=projection.local;if(projection.issues.length)return {conflicts:projection.issues.map(x=>'staff.retired['+x.ids[0]+']'),payload:null};
- const first=base===null,conflicts=[];const conflict=path=>{if(!conflicts.includes(path))conflicts.push(path);return absent};
- function node(b,l,r,path){
+ const first=base===null,conflicts=[],details=[];const conflict=(path,l=absent,r=absent,tokens=[])=>{if(!conflicts.includes(path)){conflicts.push(path);if(tokens.length)details.push({path,tokens,local:pack(l),remote:pack(r)})}return absent};
+ function node(b,l,r,path,tokens=[]){
   const initial=first&&!(rosterBase!==null&&(path==='staff'||path.startsWith('staff[')));
   if(first&&rosterBase!==null&&path==='staff')b=rosterBase;
   const key=path.split('.').at(-1);
   if(path&&!path.includes('.')&&ignored.has(key))return l===absent?r:l;
-  if(path==='rawRetiredStaff2026'||path==='ownerPendingAbsences2026')return r;
+  if(path==='rawRetiredStaff2026'||path==='ownerPendingAbsences2026'||path==='rawSyncRecovery2026')return r;
   if(path&&!path.includes('.')&&serverOnly.has(key))return r===absent?l:r;
   if(same(l,r))return l;
+  // These arrays are sets, not timetable period order. A mere ordering difference is not a conflict.
+  const setField=/^(?:staff\[[^\]]+\]|record)\.(?:roles|subjects)$/.test(path)||path.startsWith('schedule20.')&&tokens.includes('assign');
+  if(setField&&Array.isArray(l)&&Array.isArray(r)&&[...l,...r].every(x=>typeof x==='string'||typeof x==='number')&&same([...l].sort((a,b)=>canonical(a).localeCompare(canonical(b))),[...r].sort((a,b)=>canonical(a).localeCompare(canonical(b)))))return r;
   if(!initial){if(same(l,b))return r;if(same(r,b))return l;}
   if(initial){
    if(l===absent)return r;if(r===absent)return l;
@@ -122,23 +125,23 @@ function merge(base,local,remote,rosterBase=null){
    const result=Object.create(null),bs=plain(b)?b:{};
    for(const k of new Set([...Object.keys(bs),...Object.keys(l),...Object.keys(r)])){
     if(['__proto__','constructor','prototype'].includes(k)){conflict(path+'.'+k);continue}
-    const v=node(has(bs,k)?bs[k]:absent,has(l,k)?l[k]:absent,has(r,k)?r[k]:absent,path?path+'.'+k:k);if(v!==absent)result[k]=v;
+    const v=node(has(bs,k)?bs[k]:absent,has(l,k)?l[k]:absent,has(r,k)?r[k]:absent,path?path+'.'+k:k,[...tokens,k]);if(v!==absent)result[k]=v;
    }return result;
   }
   if(Array.isArray(l)&&Array.isArray(r)&&(initial||b===absent||Array.isArray(b))){
-   const lm=idMap(l),rm=idMap(r),bm=Array.isArray(b)?idMap(b):new Map();if(!lm||!rm||!bm)return conflict(path);
+   const lm=idMap(l),rm=idMap(r),bm=Array.isArray(b)?idMap(b):new Map();if(!lm||!rm||!bm)return conflict(path,l,r,tokens);
    const out=[];for(const id of new Set([...rm.keys(),...lm.keys(),...bm.keys()])){
-    const v=node(bm.get(id)??absent,lm.get(id)??absent,rm.get(id)??absent,path+'['+id+']');if(v!==absent)out.push(v);
+    const v=node(bm.get(id)??absent,lm.get(id)??absent,rm.get(id)??absent,path+'['+id+']',[...tokens,{id}]);if(v!==absent)out.push(v);
    }
    // Two IDs for the same teacher require a person to resolve, never guess a binding.
    if(path==='staff'&&identityIssues({staff:out},{staff:out}).length)return conflict('staff.identity');
    return out;
   }
-  return conflict(path||'snapshot');
+  return conflict(path||'snapshot',l,r,tokens);
  }
  const payload=node(first?absent:base,local,remote,'');
  if(!conflicts.length&&Array.isArray(payload?.staff)&&identityIssues(payload,payload).length)conflict('staff.identity');
- if(conflicts.length)return {conflicts,payload:null};
+ if(conflicts.length)return {conflicts,payload:null,details};
  let merged={...payload};for(const k of serverOnly)if(has(remote,k))merged[k]=remote[k];for(const a of remote?.rawRetiredStaff2026||[])merged=retireProjection(merged,a.id,a.account).payload;return {conflicts:[],payload:merged};
 }
 // During a root conflict, reconcile independent staff by stable ID. Never synthesize an
@@ -192,5 +195,37 @@ function describeConflicts(paths,local,remote){
  }
  return [...groups.values()];
 }
-return {merge,partialRosterMerge,identityIssues,equivalent,canonical,retireProjection,retiredRecordRefs,describeConflicts};
+
+// A conflict choice is limited to the exact same teacher's non-identity role/subject
+// fields or a precise schedule20 subpath. Never resolve identity/deletion by name.
+const pack=v=>v===absent?{present:false}:{present:true,value:v};
+const safeKey=k=>typeof k==='string'&&k.length>0&&k.length<=128&&!['__proto__','prototype','constructor'].includes(k)&&!/[\p{Cc}]/u.test(k);
+function allowedChoice(tokens){
+ if(!Array.isArray(tokens)||tokens.length<2||tokens.length>12)return false;
+ if(tokens[0]==='staff')return tokens.length===3&&plain(tokens[1])&&Object.keys(tokens[1]).length===1&&safeKey(tokens[1].id)&&['roles','subject','subjects'].includes(tokens[2]);
+ return tokens[0]==='schedule20'&&tokens.slice(1).every(safeKey);
+}
+function choiceValue(tokens,value){
+ if(!plain(value)||typeof value.present!=='boolean'||Object.keys(value).some(k=>!['present','value'].includes(k)))return false;
+ if(!value.present)return !Object.hasOwn(value,'value');
+ if(!Object.hasOwn(value,'value'))return false;
+ if(tokens[0]==='staff'){const str=v=>typeof v==='string'&&v.length<=200;return tokens[2]==='subject'?str(value.value):Array.isArray(value.value)&&value.value.length<=50&&value.value.every(str);}
+ const json=JSON.stringify(value.value);return typeof json==='string'&&json.length<=100000;
+}
+function pathValue(snapshot,tokens){
+ if(!allowedChoice(tokens))throw Error('Unsupported conflict field');
+ let value=snapshot;
+ for(const t of tokens){if(typeof t==='string'){if(!plain(value)||!has(value,t))return {present:false};value=value[t];}else {const rows=Array.isArray(value)?value.filter(x=>String(x?.id)===t.id):[];if(rows.length!==1)return {present:false};value=rows[0]}}
+ return pack(value)
+}
+function applyChoice(snapshot,items,side){
+ if(!['local','remote'].includes(side)||!Array.isArray(items)||!items.length||items.length>100)throw Error('Invalid conflict choice');
+ const copy=JSON.parse(JSON.stringify(snapshot));const seen=new Set();
+ for(const item of items){const tokens=item.tokens;if(!allowedChoice(tokens)||!choiceValue(tokens,item.local)||!choiceValue(tokens,item.remote)||same(item.local,item.remote)||seen.has(canonical(tokens)))throw Error('Invalid conflict field');seen.add(canonical(tokens));let parent=copy;
+  for(const t of tokens.slice(0,-1)){if(typeof t==='string'){if(!plain(parent)||!has(parent,t))throw Error('Conflict path changed');parent=parent[t];}else{const rows=Array.isArray(parent)?parent.filter(x=>String(x?.id)===t.id):[];if(rows.length!==1)throw Error('Conflict identity changed');parent=rows[0];}}
+  const key=tokens.at(-1),next=item[side];if(!plain(parent)||!safeKey(key))throw Error('Invalid conflict parent');if(next.present)parent[key]=JSON.parse(JSON.stringify(next.value));else delete parent[key];
+ }
+ return copy;
+}
+return {allowedChoice,choiceValue,pathValue,applyChoice,merge,partialRosterMerge,identityIssues,equivalent,canonical,retireProjection,retiredRecordRefs,describeConflicts};
 });

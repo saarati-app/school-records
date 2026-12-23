@@ -2,16 +2,17 @@
 (()=>{
  if(!/^\/api\/signing\/v5(?:-original)?\/index\.html$/.test(location.pathname)||window.HaniRawCentralSync)return;
  const storage=window.schoolStorage492,model=window.HaniRawSyncModel;if(!storage||!model)return;
- let running=false,pending=false,timer=null,owner=null;
+ let running=false,pending=false,timer=null,owner=null,resolving=false;
  const node=document.createElement('div');node.id='hani-central-sync-state';node.setAttribute('role','status');node.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 14px;color:#17654d;font:13px system-ui;background:#edf7f3';
- const label=document.createElement('span'),retry=document.createElement('button');retry.type='button';retry.textContent='مزامنة الآن';retry.hidden=true;retry.style.cssText='padding:4px 9px;font:inherit';const backup=document.createElement('button');backup.type='button';backup.textContent='حفظ نسخة الجهاز';backup.hidden=true;backup.style.cssText=retry.style.cssText;backup.onclick=()=>storage.exportCommitted();retry.onclick=()=>void tick(true);const review=document.createElement('details');review.hidden=true;review.style.cssText='flex:0 1 auto;color:#7a3423;background:#fff8ef;border:1px solid #edd2bb;border-radius:8px;padding:4px 8px;max-width:100%;overflow-wrap:anywhere';const reviewTitle=document.createElement('summary');reviewTitle.textContent='مراجعة اختلافات المزامنة';reviewTitle.style.cssText='cursor:pointer;font-weight:bold';const reviewBody=document.createElement('div');review.append(reviewTitle,reviewBody);node.append(label,backup,review);
+ const label=document.createElement('span'),retry=document.createElement('button');retry.type='button';retry.textContent='مزامنة الآن';retry.hidden=true;retry.style.cssText='padding:4px 9px;font:inherit';const backup=document.createElement('button');backup.type='button';backup.textContent='حفظ نسخة الجهاز';backup.hidden=true;backup.style.cssText=retry.style.cssText;backup.onclick=()=>storage.exportCommitted();retry.onclick=()=>void tick(true);const review=document.createElement('details');review.hidden=true;review.style.cssText='flex:0 1 auto;color:#7a3423;background:#fff8ef;border:1px solid #edd2bb;border-radius:8px;padding:4px 8px;max-width:100%;overflow-wrap:anywhere';const reviewTitle=document.createElement('summary');reviewTitle.textContent='مراجعة اختلافات المزامنة';reviewTitle.style.cssText='cursor:pointer;font-weight:bold';const reviewBody=document.createElement('div');review.append(reviewTitle,reviewBody);const recovery=document.createElement('div');recovery.hidden=true;recovery.style.cssText='font-size:12px;color:#17654d;width:100%';const recoveryLabel=document.createElement('span'),recoveryDownload=document.createElement('button');recoveryDownload.type='button';recoveryDownload.textContent='تنزيل نسخ الاختلافات المحفوظة';recoveryDownload.style.cssText=retry.style.cssText;recovery.append(recoveryLabel,recoveryDownload);node.append(label,backup,review,recovery);let savedRecoveries=[];function showRecovery(payload){savedRecoveries=Array.isArray(payload?.rawSyncRecovery2026)?payload.rawSyncRecovery2026:[];recovery.hidden=!savedRecoveries.length;recoveryLabel.textContent='نسخ مراجعة محفوظة في مرفقي: '+savedRecoveries.length+' ';}recoveryDownload.onclick=async()=>{try{await identity();const fresh=await request('legacy-stage');showRecovery(fresh.payload);const url=URL.createObjectURL(new Blob([JSON.stringify(savedRecoveries,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='Manzoomati-Recovery-Conflicts.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}catch{label.textContent='تعذر تنزيل النسخ المحفوظة؛ اتصل بالحساب نفسه.'}};
  let lastReview='';
- function showReview(issues,local,remote,paths=[]){
+ function showReview(issues,local,remote,paths=[],details=[]){
+  showRecovery(remote);const choices=details.filter(d=>model.allowedChoice(d.tokens)&&model.choiceValue(d.tokens,d.local)&&model.choiceValue(d.tokens,d.remote));
   const relevant=[...new Map((issues||[]).map(issue=>[model.canonical([issue.type,[...issue.ids].sort()]),issue])).values()],entries=relevant.map(issue=>({...issue,rows:issue.ids.map(id=>({id,local:local?.staff?.find(x=>String(x.id)===id),remote:remote?.staff?.find(x=>String(x.id)===id)}))}));
-  const rosterIds=new Set(entries.flatMap(x=>x.ids));const general=model.describeConflicts(paths.filter(p=>{if(p==='staff.identity'&&entries.some(x=>x.type==='identity'))return false;if(p==='staff'&&entries.some(x=>x.type==='invalid'))return false;const m=/^staff\[([^\]]+)\]/.exec(p);return !m||!rosterIds.has(m[1]);}),local,remote);node.dataset.issueCount=String(general.length+entries.length);const fingerprint=model.canonical({entries,general});review.hidden=!entries.length&&!general.length;if(fingerprint===lastReview)return;lastReview=fingerprint;reviewBody.replaceChildren();
+  const rosterIds=new Set(entries.flatMap(x=>x.ids));const general=model.describeConflicts(paths.filter(p=>{if(p==='staff.identity'&&entries.some(x=>x.type==='identity'))return false;if(p==='staff'&&entries.some(x=>x.type==='invalid'))return false;const m=/^staff\[([^\]]+)\]/.exec(p);return !m||!rosterIds.has(m[1]);}),local,remote);node.dataset.issueCount=String(general.length+entries.length);const fingerprint=model.canonical({entries,general,choices});review.hidden=!entries.length&&!general.length;if(fingerprint===lastReview)return;lastReview=fingerprint;reviewBody.replaceChildren();
   if(!entries.length&&!general.length){review.open=false;return;}
   reviewTitle.textContent='مراجعة اختلافات المزامنة ('+(general.length+entries.length)+')';
-  if(general.length){const explanation=document.createElement('p');explanation.textContent='بيانات هذا الجهاز والخادم لم تتطابق في السجلات التالية. تم الاحتفاظ بالنسختين؛ لا تستبدل أو تحذف أي نسخة. يعاد فحص التغييرات تلقائيًا.';reviewBody.append(explanation);for(const item of general){const line=document.createElement('p');line.style.cssText='margin:5px 0;padding:6px 8px;border:1px solid #e8d4c1;border-radius:6px;background:white';line.textContent=item.category+(item.record?' — '+item.record:'')+' • '+item.fields.join('، ');reviewBody.append(line)}}
+  if(general.length){const explanation=document.createElement('p');explanation.textContent='بيانات هذا الجهاز والخادم لم تتطابق في السجلات التالية. تم الاحتفاظ بالنسختين؛ لا تستبدل أو تحذف أي نسخة. يعاد فحص التغييرات تلقائيًا.';reviewBody.append(explanation);for(const item of general){const line=document.createElement('p');line.style.cssText='margin:5px 0;padding:6px 8px;border:1px solid #e8d4c1;border-radius:6px;background:white';line.textContent=item.category+(item.record?' — '+item.record:'')+' • '+item.fields.join('، ');reviewBody.append(line);if(item.category==='توزيع المواد'){const selected=choices.filter(x=>x.tokens[0]==='schedule20');if(selected.length)addChoice(line,selected);}}}
   const guide=document.createElement('p');guide.hidden=!entries.length;guide.textContent='السجلات ذات المعرّفات المختلفة مستقلة، حتى إذا تشابه الاسم. لم نحذف أو ندمج أيّ سجل. راجع بيانات كل نسخة وافتح السجل الموجود على هذا الجهاز للتعديل أو حذف السجل الزائد إذا لم يكن مرتبطاً بسجلات أو حسابات. لا تحذف سجلاً بناءً على الاسم وحده.';reviewBody.append(guide);
   for(const x of entries){
    const group=document.createElement('section');group.style.cssText='padding:8px 0;border-top:1px solid #edd2bb';const title=document.createElement('strong');title.textContent=x.type==='retired'?'سجل مؤرشف مركزياً لكن هذه النسخة المحلية تغيرت':x.type==='identity'?'أسماء أو هويات متشابهة — تحتاج اختياراً منك':x.type==='fields'?'بيانات مختلفة للمعلم نفسه':'معرّف سجل غير صالح أو مكرر';group.append(title);if(x.fields?.length){const fields=document.createElement('small');fields.textContent='الحقل المتأثر: '+x.fields.join('، ');group.append(fields);}
@@ -22,7 +23,7 @@
     group.append(block);
    }
    if(x.type==='retired'){const msg=document.createElement('small');msg.textContent='لم تُحذف التعديلات المحلية؛ احفظ نسخة الجهاز ثم راجع سجل المعلم قبل الحذف.';group.append(msg)}
-   if(x.type==='fields'){const msg=document.createElement('small');msg.textContent='تعديل نفس البيانات على الجهاز والخادم؛ احتفظ بالنسختين إلى أن تختار القيمة من سجل المعلم.';group.append(msg)}
+   if(x.type==='fields'){const msg=document.createElement('small');msg.textContent='اختر قيم الحقول المختلفة فقط. تبقى النسخة غير المختارة محفوظة في مرفقي.';group.append(msg);const selected=choices.filter(d=>d.tokens[0]==='staff'&&x.ids.includes(d.tokens[1]?.id));if(selected.length)addChoice(group,selected);}
    reviewBody.append(group);
   }
  }
@@ -31,6 +32,31 @@
  const localHint=()=>hasLocal()?'آخر نسخة مؤكدة محفوظة على الجهاز':'لم يتأكد الحفظ المحلي';
  function status(text,issue=false,mode='normal'){label.textContent=text;backup.hidden=!issue||!hasLocal();retry.disabled=running;node.dataset.state=mode==='offline'?'offline':issue?'attention':mode==='pending'?'pending':'ready';
   node.style.color=mode==='offline'||issue?'#972c2c':mode==='pending'?'#675727':'#17654d';node.style.background=mode==='offline'||issue?'#fff0f0':mode==='pending'?'#fff8e6':'#edf7f3';if(mode==='confirmed')showReview([],null,null)}
+ function addChoice(parent,items){const box=document.createElement('div');box.dataset.haniConflictChoice=items[0].tokens[0];box.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin-top:6px';const hint=document.createElement('small');hint.textContent='لن تُحذف النسخة الأخرى: تُحفظ في مرفقي للاسترجاع. الاختيار يخص الحقول المختلفة فقط.';box.append(hint);if(items[0].tokens[0]==='schedule20'){const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='عرض الفرق قبل الاختيار';details.append(summary);for(const item of items){const p=document.createElement('p');const preview=v=>!v.present?'غير موجود':Array.isArray(v.value)&&v.value.every(x=>typeof x==='string'||typeof x==='number')?v.value.join('، '):JSON.stringify(v.value).slice(0,500);p.textContent=item.tokens.slice(1).join(' / ')+' — الجهاز: '+preview(item.local)+' — الخادم: '+preview(item.remote);details.append(p)}box.append(details)}for(const [choice,title] of [['remote','اعتماد نسخة الخادم'],['local','اعتماد نسخة هذا الجهاز']]){const b=document.createElement('button');b.type='button';b.textContent=title;b.onclick=()=>void resolveChoice(items,choice,box);box.append(b)}parent.append(box)}
+ async function resolveChoice(expected,choice,box){
+  if(!navigator.onLine){label.textContent='اتصل بالإنترنت لتسوية الاختلافات بأمان.';return}
+  if(!safeApply()){label.textContent='أكمل تحرير السجل المفتوح أولاً.';return}
+  if(resolving)return;resolving=true;for(const b of box.querySelectorAll('button'))b.disabled=true;const deadline=Date.now()+12000;while(running&&Date.now()<deadline)await new Promise(r=>setTimeout(r,100));if(running){resolving=false;for(const b of box.querySelectorAll('button'))b.disabled=false;label.textContent='جارٍ المزامنة؛ أعد المحاولة بعد لحظات.';return}
+  running=true;clearTimeout(timer);
+  try{
+   const a=await identity();if(owner&&!sameOwner(owner,a))throw Error('تغير الحساب');
+   const before=await local(),meta=await storage.centralSyncRead(),remote=await request('legacy-stage');
+   if(!before.payload||!remote.payload||meta&&!sameOwner(meta.owner,a))throw Error('تعذر تأكيد النسخ');
+   const current=model.merge(meta?.base??null,before.payload,remote.payload,meta?.rosterBase??null).details||[];
+   const items=expected.map(old=>current.find(x=>model.canonical(x.tokens)===model.canonical(old.tokens)&&model.canonical(x.local)===model.canonical(old.local)&&model.canonical(x.remote)===model.canonical(old.remote)));
+   if(items.some(x=>!x)||!items.length)throw Error('تغيرت إحدى النسخ. راجع التفاصيل الحالية ثم أعد الاختيار.');
+   if(before.revision!==storage.state.revision||!safeApply()||!sameOwner(a,await identity()))throw Error('تغيرت البيانات أو الحساب؛ أعد الاختيار.');
+   const id=crypto.randomUUID(),ack=await request('legacy-stage/resolve-conflict',{id,revision:remote.revision,expectedAccount:a.id,expectedSchool:a.school,choice,items:items.map(x=>({tokens:x.tokens,local:x.local,remote:x.remote}))});
+   if(ack.recoveryId!==id||!Number.isSafeInteger(ack.revision))throw Error('لم يؤكد الخادم حفظ النسخة البديلة.');
+   const confirmed=await request('legacy-stage'),entry=confirmed.payload?.rawSyncRecovery2026?.find(x=>x.id===id);
+   if(!entry||confirmed.revision<ack.revision||items.some(x=>model.canonical(model.pathValue(confirmed.payload,x.tokens))!==model.canonical(x[choice])))throw Error('تغيرت النسخة بعد التسوية، والنسخة البديلة محفوظة؛ راجع التفاصيل قبل الإجراء التالي.');
+   if(before.revision!==storage.state.revision||!sameOwner(a,await identity()))throw Error('حُفظت التسوية في مرفقي ولكن تغير الجهاز؛ أعد المزامنة.');
+   const patched=model.applyChoice(before.payload,items,choice);patched.rawSyncRecovery2026=confirmed.payload.rawSyncRecovery2026;
+   if(!await storage.centralSyncApply(patched,before.revision,{owner:a,revision:confirmed.revision,base:meta?.base??null,rosterBase:meta?.rosterBase??null}))throw Error('حُفظت النسخة البديلة في مرفقي؛ راجع النسخة المحلية مجدداً.');
+   repaintConfirmed();showRecovery(confirmed.payload);label.textContent='تم اعتماد الاختيار وحفظ النسخة الأخرى في مرفقي؛ جارٍ تأكيد التزامن.';
+  }catch(e){label.textContent=e.status===409?'تغيرت النسخة على جهاز آخر أو لم يعد الحقل متاحاً. أعد الاختيار بعد المزامنة.':(e.message||'تعذر تسوية الاختلافات. بقيت النسخ محفوظة.');}
+  finally{running=false;resolving=false;for(const b of box.querySelectorAll('button'))b.disabled=false;pending=false;queue()}
+ }
  const offlineStatus=()=>status('غير متصل بالخادم — '+localHint(),false,'offline');
  const request=async(path,body)=>{let r;try{r=await fetch('/api/signing/'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)})}catch{throw Object.assign(Error('تعذر اتصال المزامنة'),{network:true})}
   if(!r.ok){const e=Error('تعذر اتصال المزامنة');e.status=r.status;throw e}try{return await r.json()}catch{throw Object.assign(Error('تعذر قراءة استجابة المزامنة'),{network:true})}};
@@ -53,7 +79,7 @@
    if(combined.conflicts.length){
     const conflictText='اختلافات محفوظة للمراجعة';
     const partial=model.partialRosterMerge(meta?.base??null,before.payload,remote.payload,meta?.rosterBase??null);
-    showReview(partial.issues,before.payload,remote.payload,combined.conflicts);
+    showReview(partial.issues,before.payload,remote.payload,combined.conflicts,combined.details||[]);
     const previousRoster=meta?.rosterBase??meta?.base?.staff??[];
     if(!partial.changed&&model.canonical(previousRoster)===model.canonical(partial.rosterBase)){status(conflictText,true);return}
     if(!sameOwner(a,await identity())||storage.state.revision!==before.revision){pending=true;return}
@@ -85,7 +111,7 @@
    const needsRefresh=!model.equivalent(before.payload,target);
    if(!await storage.centralSyncApply(target,before.revision,{owner:a,revision:remote.revision,base:target})){pending=true;return}
    if(needsRefresh)repaintConfirmed();
-   if(navigator.onLine){status('تم الحفظ — متزامن مع مرفقي',false,'confirmed');label.title='الإصدار المركزي '+remote.revision}else offlineStatus();
+   if(navigator.onLine){status('تم الحفظ — متزامن مع مرفقي',false,'confirmed');showRecovery(target);label.title='الإصدار المركزي '+remote.revision}else offlineStatus();
   }catch(e){
    if(e.retryLocal){pending=true;return}
    if(storage.failed||e.storageFault){if(!storage.failed)storage.fail(e);status('توقف الحفظ لحماية السجلات؛ تحقق من النسخة المحلية',true);return}

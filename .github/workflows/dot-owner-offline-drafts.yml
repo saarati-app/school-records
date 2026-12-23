@@ -4,6 +4,7 @@ on:
     branches:
       - dot-v5-owner-offline-drafts-v9-20261223
       - dot-v5-cold-offline-home-20261223
+      - task/v5-offline-teacher-absence-replay-r2-20261223
 jobs:
   draft-browser:
     runs-on: ubuntu-latest

@@ -81,8 +81,9 @@ async function ownerDraftZone(zone,q){
  let pack;try{pack=await q.ownerDrafts()}catch(e){note.textContent=e.message;return}
  if(!zone.isConnected||!q.isOpen())return;
  if(!pack){note.textContent='جهّز المسودات من سجلاتي الأصلية أثناء الاتصال بالحساب المرتبط.';return}
- note.textContent='مسودات غياب المعلمين والخطابات محفوظة مشفرة محليًا. للغياب: اختر المعلم، ثم تاريخ من وإلى، واكتب السبب إن وجد. تنتظر المسودة مراجعتك عند الاتصال، ولا تصدر مساءلة أو حصص انتظار أو توقيع تلقائيًا من هذه النسخة.';
- const list=t('div'),editor=t('div');zone.append(list,editor);
+ note.textContent='مسودات الغياب غير الموقعة تحفظ مشفرة ثم تتزامن للمراجعة. إذا رسمت توقيعك واخترت الإرسال التلقائي، يسجل غياب المعلم وتُرسل مساءلته عند عودة الاتصال بالحساب نفسه؛ يُحتسب الانتظار من الجدول المركزي، ولا يصدر اعتماد نهائي تلقائيًا. الخطابات تبقى مسودات للمراجعة.';
+ const list=t('div'),editor=t('div');zone.append(list,editor);editor.dataset.ownerDraftEditor='1';
+ if(!zone.dataset.replayListener){zone.dataset.replayListener='1';const refresh=()=>{if(!zone.isConnected){window.removeEventListener('hani-owner-drafts-synced',refresh);return}if(!zone.querySelector('[data-owner-draft-editor] input,[data-owner-draft-editor] textarea,[data-owner-draft-editor] select'))void ownerDraftZone(zone,q)};window.addEventListener('hani-owner-drafts-synced',refresh);}
  const edit=item=>{
   editor.replaceChildren();const title=t('h3',item?.id?'تعديل المسودة':item.kind==='letter'?'مسودة خطاب فارغ':'مسودة غياب معلم');editor.append(title);
   const values={kind:item.kind,...(item.id?{id:item.id}:{})};let fields={};
@@ -90,15 +91,37 @@ async function ownerDraftZone(zone,q){
   if(item.kind==='letter'){text('recipient','إلى',item.recipient,200);text('title','عنوان الخطاب',item.title,200);text('body','نص الخطاب',item.body,4000,'textarea')}
   else{const teacher=field(editor,'المعلم',t('select'));teacher.name='teacher';teacher.id='offlineAbsenceTeacher';const placeholder=t('option','اختر المعلم');placeholder.value='';teacher.append(placeholder);for(const p of pack.teachers){const o=t('option',p.name+' ('+p.id+')');o.value=p.id;teacher.append(o)}teacher.value=item.teacher||'';fields.teacher=teacher;for(const [name,label] of [['from','من'],['to','إلى']]){const x=field(editor,label,t('input'));x.name=name;x.type='date';x.value=item[name]||new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date());fields[name]=x}text('notes','سبب الغياب / ملاحظات (اختياري)',item.notes,1000,'textarea')}
   const save=t('button','حفظ المسودة على الجهاز'),cancel=t('button','إلغاء التعديل');save.type=cancel.type='button';
-  save.onclick=async()=>{save.disabled=true;try{for(const [name,x] of Object.entries(fields))values[name]=x.value;await q.saveOwnerDraft(values);await ownerDraftZone(zone,q);window.dispatchEvent(new Event('hani-owner-drafts-changed'))}catch(e){note.textContent=e.message;save.disabled=false}};
-  cancel.onclick=()=>editor.replaceChildren();editor.append(save,cancel);
+  let pad=null,signed=null;
+  if(item.kind==='absence'&&window.SchoolInk496){
+   const canvas=field(editor,'توقيع المدير الشخصي (اختياري للإرسال التلقائي)',t('canvas'));canvas.width=640;canvas.height=240;canvas.style.cssText='width:100%;height:180px;max-width:100%;border:1px solid #afc6bd;touch-action:none;background:white';canvas.id='offlineAbsenceInk';pad=SchoolInk496.pad(canvas);
+   const clear=t('button','مسح التوقيع');clear.type='button';clear.onclick=()=>pad.clear();editor.append(clear,t('p','التوقيع وإرسال الغياب إجراء رسمي عند عودة الاتصال. لن تُرسل مساءلة غير موقعة؛ حصص الانتظار تتولد من الجدول المركزي وقد تحتاج بعض الحصص إلى مراجعتك.'));
+   signed=t('button','توقيع وحفظ للإرسال تلقائيًا عند الاتصال');signed.type='button';signed.id='offlineQueueSignedAbsence';
+  }
+  async function saveIntent(send=false){save.disabled=true;if(signed)signed.disabled=true;try{for(const [name,x] of Object.entries(fields))values[name]=x.value;
+   if(send){const ink=pad?.vector();if(!ink?.strokes?.some(x=>x.points?.length>=2)||ink.legacy)throw Error('ارسم توقيعك الشخصي قبل الإرسال');if(!pack.teachers.find(x=>x.id===values.teacher)?.target)throw Error('المعلم غير مرتبط بحساب مؤكد في هذه النسخة؛ احفظ المسودة دون إرسال.');values.sendIntent='sign-and-send-on-reconnect';values.ink=ink;}
+   else {delete values.sendIntent;delete values.ink;}
+   await q.saveOwnerDraft(values);editor.replaceChildren();await ownerDraftZone(zone,q);window.dispatchEvent(new Event('hani-owner-drafts-changed'));
+  }catch(e){note.textContent=e.message;save.disabled=false;if(signed)signed.disabled=false;}}
+  save.onclick=()=>void saveIntent(false);if(signed)signed.onclick=()=>void saveIntent(true);
+  cancel.onclick=()=>editor.replaceChildren();editor.append(save);if(signed)editor.append(signed);editor.append(cancel);
  };
  const letter=t('button','＋ مسودة خطاب فارغ'),absence=t('button','＋ مسودة غياب معلم');letter.type=absence.type='button';letter.id='offlineNewLetterDraft';absence.id='offlineNewAbsenceDraft';letter.onclick=()=>edit({kind:'letter'});absence.disabled=!pack.teachers.length;absence.onclick=()=>edit({kind:'absence'});zone.insertBefore(letter,list);zone.insertBefore(absence,list);
  for(const item of pack.drafts){
-  const card=t('article');card.dataset.draftId=item.id;card.append(t('h3',item.kind==='letter'?item.title:'غياب '+(pack.teachers.find(x=>x.id===item.teacher)?.name||item.teacher)),t('p',item.kind==='letter'?'إلى: '+item.recipient:item.from+' — '+item.to),t('small',item.reviewedAt?'فُتح للمراجعة سابقًا؛ لا يعني أنه صدر.':'لم يصدر ولم يرسل.'));
-  const update=t('button','تعديل'),remove=t('button','حذف المسودة'),review=t('button',nativeFormPath()?'فتح للمراجعة في النموذج الأصلي':'العودة لسجلاتي لمراجعتها');update.type=remove.type=review.type='button';
-  update.onclick=()=>edit(item);remove.onclick=async()=>{if(confirm('حذف هذه المسودة المحلية فقط؟'))try{await q.removeOwnerDraft(item.id);await ownerDraftZone(zone,q);window.dispatchEvent(new Event('hani-owner-drafts-changed'))}catch(e){note.textContent=e.message}};
-  review.onclick=async()=>{if(!navigator.onLine||document.documentElement.dataset.haniNetwork==='offline'){note.textContent='المسودة محفوظة؛ افتحها للمراجعة عند عودة الاتصال.';return}if(!nativeFormPath()){try{sessionStorage.setItem('hani-resume-owner-draft-v1',item.id)}catch{}location.assign('/api/signing/v5-original/index.html');return}if(item.reviewedAt&&!confirm('فُتحت هذه المسودة للمراجعة سابقًا. تأكد من عدم إصدارها قبل إعادة فتح النموذج.'))return;review.disabled=true;try{nativeDraftForm(await q.reviewOwnerDraft(item.id))}catch(e){note.textContent=e.message;review.disabled=false}};
+  const card=t('article');card.dataset.draftId=item.id;
+  const state=item.kind==='absence'?({pending:item.sendIntent?'موقّعة — بانتظار الإرسال تلقائيًا':'محفوظة على الجهاز — بانتظار المزامنة للمراجعة',sending:'بانتظار تأكيد الخادم؛ لا تكرر التسجيل',synced:'متزامنة مع مرفقي — تحتاج مراجعة وتوقيع المدير',sent:'تم تسجيل الغياب وإرسال المساءلة للمعلم؛ ليست معتمدة نهائيًا',conflict:'تحتاج مراجعة — لم يتأكد الإرسال',blocked:'تحتاج مراجعة'}[item.syncState]||'لم يصدر ولم يرسل.'):(item.reviewedAt?'فُتح للمراجعة سابقًا؛ لا يعني أنه صدر.':'لم يصدر ولم يرسل.');
+  card.append(t('h3',item.kind==='letter'?item.title:'غياب '+(pack.teachers.find(x=>x.id===item.teacher)?.name||item.teacher)),t('p',item.kind==='letter'?'إلى: '+item.recipient:item.from+' — '+item.to),t('small',state));
+  if(item.syncError)card.append(t('p',item.syncError));if(item.waitingSummary){const w=item.waitingSummary;card.append(t('p','الانتظار: '+w.assignments+' مجموعات، '+w.unassigned+' دون بديل، '+w.missing+' طلاب بلا جدول، '+w.skipped+' أيام تحتاج مراجعة'))}
+  const update=t('button','تعديل'),remove=t('button',item.syncState==='sent'?'إخفاء الإيصال من الجهاز':'حذف المسودة'),review=t('button',item.kind==='absence'&&item.syncState==='synced'?'فتح المسودة المركزية والتوقيع':item.syncState==='sent'?'فتح المساءلة المرسلة':nativeFormPath()?'فتح للمراجعة في النموذج الأصلي':'العودة لسجلاتي لمراجعتها');update.type=remove.type=review.type='button';
+  update.disabled=item.kind==='absence'&&item.syncState&&!['pending'].includes(item.syncState);
+  update.onclick=()=>edit(item);remove.onclick=async()=>{if(confirm(item.syncState==='sent'?'إخفاء الإيصال المحلي فقط؟ يبقى سجل الغياب والمسألة على الخادم.':'إلغاء المسودة غير الصادرة؟ لا يحذف هذا أي سجل رسمي.'))try{await q.removeOwnerDraft(item.id);await ownerDraftZone(zone,q);window.dispatchEvent(new Event('hani-owner-drafts-changed'))}catch(e){note.textContent=e.message}};
+  const navigate=path=>(window.HaniViewGuard?.navigate||location.assign.bind(location))(path);
+  review.onclick=async()=>{if(!navigator.onLine||document.documentElement.dataset.haniNetwork==='offline'){note.textContent='المسودة محفوظة؛ افتحها للمراجعة عند عودة الاتصال.';return}
+   if(item.kind==='absence'&&item.syncState==='sent'){if(item.recordId)navigate('/hani-sequential-ui.html?portal=1&record='+encodeURIComponent(item.recordId));return;}
+   if(item.kind==='absence'&&item.syncState==='synced'){navigate('/hani-staff-ledger.html?portal=1&v5=1&pendingDraft='+encodeURIComponent(item.id));return;}
+   if(item.kind==='absence'&&(item.syncState==='sending'||['conflict','blocked'].includes(item.syncState)&&item.centralFingerprint)){note.textContent='أعد محاولة التحقق من الطابور قبل فتح النموذج حتى لا تكرر المساءلة.';return;}
+   if(!nativeFormPath()){try{sessionStorage.setItem('hani-resume-owner-draft-v1',item.id)}catch{}location.assign('/api/signing/v5-original/index.html');return}if(item.reviewedAt&&!confirm('فُتحت هذه المسودة للمراجعة سابقًا. تأكد من عدم إصدارها قبل إعادة فتح النموذج.'))return;review.disabled=true;try{nativeDraftForm(await q.reviewOwnerDraft(item.id))}catch(e){note.textContent=e.message;review.disabled=false}
+  };
+  if(item.kind==='absence'&&['conflict','blocked','sending'].includes(item.syncState)){const retry=t('button','إعادة محاولة التحقق');retry.type='button';retry.onclick=async()=>{try{await q.retryOwnerDraft(item.id);await ownerDraftZone(zone,q);window.dispatchEvent(new Event('hani-owner-drafts-changed'))}catch(e){note.textContent=e.message}};card.append(retry);}
   card.append(update,remove,review);list.append(card);
  }
 }
@@ -141,5 +164,5 @@ async function mount(root){
  grab.type='button';if(!navigator.onLine||document.documentElement.dataset.haniNetwork==='offline'){grab.disabled=true;grab.title='تجهيز بيانات جديدة يحتاج اتصالًا بالخادم';}grab.onclick=async()=>{grab.disabled=true;try{const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date());await q.capture(day);if(root.contains(view)){await show();status.textContent='جُهزت نسخة مشفرة من بيانات اليوم لهذا الحساب';}}catch(e){status.textContent=e.message}finally{grab.disabled=false}};
  try{await show()}catch(e){status.textContent=e.message;}
 }
-window.HaniOfflineWorkspace=Object.freeze({mount,resumeOwnerDraft:async id=>{if(!nativeFormPath()||!/^[0-9a-f-]{36}$/.test(id))throw Error('المسودة غير متاحة');const q=window.HaniOfflineQueue,pack=await q.ownerDrafts(),item=pack?.drafts?.find(x=>x.id===id);if(!item)throw Error('المسودة غير متاحة للحساب الحالي');if(item.reviewedAt&&!confirm('فُتحت هذه المسودة للمراجعة سابقًا. تأكد من عدم إصدارها قبل إعادة فتح النموذج.'))return;nativeDraftForm(await q.reviewOwnerDraft(id))},unmount:root=>{revokePreviews();root.replaceChildren();}});
+window.HaniOfflineWorkspace=Object.freeze({mount,resumeOwnerDraft:async id=>{if(!nativeFormPath()||!/^[0-9a-f-]{36}$/.test(id))throw Error('المسودة غير متاحة');const q=window.HaniOfflineQueue,pack=await q.ownerDrafts(),item=pack?.drafts?.find(x=>x.id===id);if(!item)throw Error('المسودة غير متاحة للحساب الحالي');if(item.kind==='absence'&&item.syncState==='synced'){(window.HaniViewGuard?.navigate||location.assign.bind(location))('/hani-staff-ledger.html?portal=1&v5=1&pendingDraft='+encodeURIComponent(item.id));return}if(item.kind==='absence'&&item.syncState==='sent')throw Error('المسودة أرسلت بالفعل؛ افتح المساءلة من الإيصال');if(item.reviewedAt&&!confirm('فُتحت هذه المسودة للمراجعة سابقًا. تأكد من عدم إصدارها قبل إعادة فتح النموذج.'))return;nativeDraftForm(await q.reviewOwnerDraft(id))},unmount:root=>{revokePreviews();root.replaceChildren();}});
 })();

@@ -4770,10 +4770,10 @@
     "result": "Exact shared product base 502be3ad plus bounded archive, all 3 browser and native/owner PG jobs pass 51303707018; actual approved original source archived 2+ pages, SHA256 matches after cold reopen and no raw private public cache; owner-only /offline/archive denied other account/teacher, actual pointer via native home, archive PDF blob/download, close/revoke then native home. No deployment or production data touched."
   },
   "v5_ipad_physical_feedback_20261223": {
-    "status": "shared_gates_running_not_live",
+    "status": "shared_gates_rerunning_after_ordinary_portal_fix_not_live",
     "live_sha": "41459468d9203dee693231f0beaecc3ffd1eb7cc",
     "candidate_branch": "task/v5-ipad-feedback-20261223",
-    "candidate_sha": "5963cbd0f83fb4eef4046a8630d9c9471427cc16",
+    "candidate_sha": "6012d46e5800152d8070e61e72687f77b757803d",
     "base": "49f78e37aa0571d88a749bde072167209a6a7514",
     "source_user_feedback": "2026-12-23 13:21–13:32 Asia/Riyadh",
     "requirements": [
@@ -4816,7 +4816,7 @@
     ],
     "current_release_not_deployed": true,
     "exact_candidate_runs": "pending",
-    "shared_sha": "5963cbd0f83fb4eef4046a8630d9c9471427cc16",
+    "shared_sha": "6012d46e5800152d8070e61e72687f77b757803d",
     "verified": {
       "raw_exact_binding_picker": 51312419734,
       "blank_and_filled_full_waiting_pdf": 51312342711,
@@ -4842,10 +4842,15 @@
       "physical_hardware": false
     },
     "required_gates": {
-      "full": 51313647379,
-      "rootless": 51313647262,
-      "paper": 51313647323,
-      "offline_affected_ancestor": 51313057095
-    }
+      "full": 51315216477,
+      "rootless": 51315216574,
+      "previous_affected_offline": 51313057095,
+      "previous_paper": 51313647323
+    },
+    "gate_corrections": [
+      "Normal non-native manager can enter role portal if older host has no owner access endpoint (404); owner redirect still requires verified nativeV5 grant",
+      "Portal mobile cards increased to 140px height, 16px text and centered content; updated browser assertion",
+      "Rootless rehearsal intentionally asserts old owner dashboard HTML 302 to raw V5 and legacy JS 404; retains all role denial assertions"
+    ]
   }
 }

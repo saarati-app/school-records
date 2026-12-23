@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{hostedV5BootText}=require('../v5-original/boot492.js');
-const shellPaths=['/hani-offline.html','/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js'];
+const previousPaths=['/hani-offline.html','/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js'];const shellPaths=[...previousPaths,'/hani-native-records.js','/hani-native-records-frame.html'];
 function worker(){
  const handlers={},stored=new Map(),prior=new Map(),requests=[],deleted=[];
  let online=true,invalid=false,status=200,maintenance=false;
@@ -21,7 +21,7 @@ function worker(){
 async function prepare(w){let response;await w.dispatch('message',{data:{type:'hani-offline-prepare-public'},ports:[{postMessage:r=>response=r}]});return response}
 test('worker activates independently and caches only exact-version public assets on explicit preparation',async()=>{
  const w=worker();await w.dispatch('install');await w.dispatch('activate');assert.equal(w.stored.size,0);assert.equal(w.requests.length,0);assert.deepEqual(w.deleted,[]);
- assert.equal((await prepare(w)).ok,true);assert.equal(w.stored.size,5);
+ assert.equal((await prepare(w)).ok,true);assert.equal(w.stored.size,7);
  assert.deepEqual([...w.stored.keys()].map(u=>new URL(u).pathname),shellPaths);
  assert.ok(w.requests.every(r=>r.options.credentials==='omit'&&r.options.redirect==='error'));
  const bad=worker();bad.invalid(true);await bad.dispatch('install');await bad.dispatch('activate');assert.equal((await prepare(bad)).ok,false);assert.equal(bad.stored.size,0);
@@ -30,7 +30,7 @@ test('all portal navigations are network-first; failures use static shell only; 
  const w=worker();await w.dispatch('install');assert.equal((await prepare(w)).ok,true);
  for(const path of ['/','/hani-parent-day.html','/hani-teacher-followup.html','/api/signing/v5/index.html','/api/signing/v5-original/index.html']){
   assert.match(await (await w.dispatch('fetch',{request:w.request(path)})).text(),/PRIVATE/);
-  assert.equal(w.stored.size,5);
+  assert.equal(w.stored.size,7);
  }
  w.status(403);assert.equal((await w.dispatch('fetch',{request:w.request('/api/signing/v5/index.html')})).status,403);
  w.status(503);assert.equal((await w.dispatch('fetch',{request:w.request('/api/signing/v5/index.html')})).status,503);w.maintenance(true);assert.match(await (await w.dispatch('fetch',{request:w.request('/api/signing/v5/index.html')})).text(),/^STATIC \/hani-offline.html$/);w.maintenance(false);
@@ -42,9 +42,9 @@ test('all portal navigations are network-first; failures use static shell only; 
  assert.equal(w.dispatch('fetch',{request:w.request('/','POST')}),undefined);
  assert.equal(w.dispatch('fetch',{request:w.request('/','GET','navigate',{Authorization:'Bearer secret'})}),undefined);
  assert.equal(w.dispatch('fetch',{request:w.request('https://other.example/')}),undefined);
- assert.equal(w.stored.size,5);
+ assert.equal(w.stored.size,7);
 });
-test('partial v10 never displaces a complete verified v9 public fallback',async()=>{const w=worker();for(const p of shellPaths)w.prior.set(new URL(p,'https://school.example').href,new Response('PREVIOUS '+p,{headers:{'Content-Type':p.endsWith('.html')?'text/html':'text/javascript','X-Hani-Offline-Static':'1','X-Hani-Offline-Static-Version':'9'}}));w.stored.set('https://school.example/hani-offline.html',new Response('PARTIAL',{headers:{'Content-Type':'text/html','X-Hani-Offline-Static':'1','X-Hani-Offline-Static-Version':'10'}}));w.online(false);const result=await w.dispatch('fetch',{request:w.request('/api/signing/v5-original/index.html')});assert.match(await result.text(),/^PREVIOUS \/hani-offline.html$/);assert.equal(w.prior.size,5);});
+test('partial v10 never displaces a complete verified v9 public fallback',async()=>{const w=worker();for(const p of previousPaths)w.prior.set(new URL(p,'https://school.example').href,new Response('PREVIOUS '+p,{headers:{'Content-Type':p.endsWith('.html')?'text/html':'text/javascript','X-Hani-Offline-Static':'1','X-Hani-Offline-Static-Version':'9'}}));w.stored.set('https://school.example/hani-offline.html',new Response('PARTIAL',{headers:{'Content-Type':'text/html','X-Hani-Offline-Static':'1','X-Hani-Offline-Static-Version':'10'}}));w.online(false);const result=await w.dispatch('fetch',{request:w.request('/api/signing/v5-original/index.html')});assert.match(await result.text(),/^PREVIOUS \/hani-offline.html$/);assert.equal(w.prior.size,5);});
 test('hosted V5 legacy offline worker is retired without rewriting its raw asset on disk',()=>{
  const body=fs.readFileSync('v5-original/index.html');
  const modified=hostedV5BootText(body.toString(),'/api/signing/v5-original/index.html');

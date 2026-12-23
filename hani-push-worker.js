@@ -3,10 +3,11 @@
 // payloads, credentials, or attachments; never replay a request in this worker.
 const CACHE='hani-offline-public-shell-v10',PREVIOUS=['hani-offline-public-shell-v9','hani-offline-public-shell-v8'];
 const SHELL='/hani-offline.html';
-const STATIC=new Set([SHELL,'/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js']);
+const PREVIOUS_STATIC=[SHELL,'/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js'];
+const STATIC=new Set([...PREVIOUS_STATIC,'/hani-native-records.js','/hani-native-records-frame.html']);
 const NAV=new Set(['/','/hani-portal.html','/hani-sequential-ui.html','/hani-attendance-ui.html','/hani-teacher-followup.html','/hani-parent-day.html','/hani-messages.html','/hani-student-history.html','/hani-student-statistics.html','/hani-student-communications.html','/hani-timetable.html','/hani-notification-inbox.html','/hani-staff-ledger.html','/hani-archive.html','/hani-account-admin.html','/hani-account-recovery.html','/hani-v5-timetable.html','/hani-appreciation.html','/hani-school-notices.html','/hani-teacher-portfolio.html','/api/signing/v5/index.html','/api/signing/v5-original/index.html']);
 const address=path=>new URL(path,self.location.origin).href;
-const staticOK=(path,res,current=true)=>!!res?.ok&&!res.redirected&&res.headers.get('X-Hani-Offline-Static')==='1'&&(!current||res.headers.get('X-Hani-Offline-Static-Version')==='10')&&(res.headers.get('Content-Type')||'').startsWith(path===SHELL?'text/html':'text/javascript');
+const staticOK=(path,res,current=true)=>!!res?.ok&&!res.redirected&&res.headers.get('X-Hani-Offline-Static')==='1'&&(!current||res.headers.get('X-Hani-Offline-Static-Version')==='10')&&(res.headers.get('Content-Type')||'').startsWith(path.endsWith('.html')?'text/html':'text/javascript');
 let preparation=null;
 async function prepare(){
  if(preparation)return preparation;
@@ -26,8 +27,8 @@ self.addEventListener('activate',e=>e.waitUntil(Promise.race([Promise.resolve().
 async function publicFallback(path){
  // A partial new cache is not usable; keep a verified prior public shell for
  // already prepared devices while the new release's assets are being saved.
- for(const name of [CACHE,...PREVIOUS]){try{const cache=await caches.open(name),all=await Promise.all([...STATIC].map(p=>cache.match(address(p))));
-  if([...STATIC].every((p,i)=>staticOK(p,all[i],name===CACHE)))return all[[...STATIC].indexOf(path)];}catch{}}
+ for(const name of [CACHE,...PREVIOUS]){try{const paths=name===CACHE?[...STATIC]:PREVIOUS_STATIC;if(!paths.includes(path))continue;const cache=await caches.open(name),all=await Promise.all(paths.map(p=>cache.match(address(p))));
+  if(paths.every((p,i)=>staticOK(p,all[i],name===CACHE)))return all[paths.indexOf(path)];}catch{}}
  return null;
 }
 // Observe only explicit authentication transitions, without intercepting or

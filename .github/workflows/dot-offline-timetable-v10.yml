@@ -12,6 +12,23 @@ jobs:
       - uses: actions/checkout@v4
       - run: npm install --no-save --ignore-scripts playwright@1.58.2
       - run: node --test tests/hani-cold-offline-home.browser.cjs tests/hani-offline-shell.test.cjs tests/hani-offline-queue.browser.cjs
+  native-records-pg:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: hani_test
+          POSTGRES_DB: hani_native_records
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --ignore-scripts pg playwright@1.58.2
+      - run: node --test tests/hani-native-offline-readonly.pg.browser.cjs
+        env:
+          HANI_NATIVE_RECORDS_TEST_DB: postgres://hani_test:hani_test@postgres:5432/hani_native_records
   owner-drafts-pg:
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright:v1.58.2-noble

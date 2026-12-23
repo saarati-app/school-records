@@ -46,10 +46,10 @@ const nativeFormPath=()=>/^\/api\/signing\/v5(?:-original)?\/index\.html$/.test(
 function nativeDraftForm(item){
  if(!nativeFormPath()||typeof go!=='function'||typeof uid!=='function'||typeof route==='undefined')throw Error('افتح سجلاتي الأصلية أولًا');
  if(!['home','letters','attendance','ledger','inquiries','waiting'].includes(route)&&typeof draft!=='undefined'&&draft)throw Error('أكمل النموذج المفتوح أولًا، ثم أعد فتح المسودة');
- // Official record IDs are independent; the stable local draft remains unissued.
+ // Letters retain their unique draft ID for duplicate detection; nothing is issued here.
  // No submit, signature, approval, number reservation, or data write is triggered here.
  if(item.kind==='letter'){
-  draft={id:uid(),assignment:false,date:today(),from:today(),to:today(),recipient:item.recipient,title:item.title,body:item.body};go('letterForm');
+  if(db.letters?.some(x=>String(x.id)===item.id))throw Error('يوجد خطاب بالمعرف نفسه في سجلاتي؛ لا تعد إصداره.');draft={id:item.id,assignment:false,number:db.serial,date:today(),from:today(),to:today(),recipient:item.recipient,title:item.title,body:item.body};go('letterForm');
  }else{
   if(!db.staff.some(p=>String(p.id)===item.teacher))throw Error('المعلم غير موجود بالمعرف نفسه في سجلاتي الحالية');
   draft={id:uid(),date:item.from,absent:item.teacher,status:'غياب',notes:item.notes};go('eventForm');
@@ -79,7 +79,7 @@ async function ownerDraftZone(zone,q){
  const capture=t('button','تجهيز قائمة المعلمين لمسودات الجهاز');capture.type='button';capture.hidden=!nativeFormPath()||!navigator.onLine;zone.append(capture);
  capture.onclick=async()=>{capture.disabled=true;try{await q.captureOwnerDrafts();await ownerDraftZone(zone,q)}catch(e){note.textContent=e.message;capture.disabled=false}};
  let pack;try{pack=await q.ownerDrafts()}catch(e){note.textContent=e.message;return}
- if(!zone.isConnected)return;
+ if(!zone.isConnected||!q.isOpen())return;
  if(!pack){note.textContent='جهّز المسودات من سجلاتي الأصلية أثناء الاتصال بالحساب المرتبط.';return}
  note.textContent='هذه المسودات محفوظة مشفرة محليًا. لا رقم معاملة أو توقيع أو اعتماد أو حصص انتظار قبل مراجعتها في سجلاتي أثناء الاتصال.';
  const list=t('div'),editor=t('div');zone.append(list,editor);
@@ -98,7 +98,7 @@ async function ownerDraftZone(zone,q){
   const card=t('article');card.dataset.draftId=item.id;card.append(t('h3',item.kind==='letter'?item.title:'غياب '+(pack.teachers.find(x=>x.id===item.teacher)?.name||item.teacher)),t('p',item.kind==='letter'?'إلى: '+item.recipient:item.from+' — '+item.to),t('small',item.reviewedAt?'فُتح للمراجعة سابقًا؛ لا يعني أنه صدر.':'لم يصدر ولم يرسل.'));
   const update=t('button','تعديل'),remove=t('button','حذف المسودة'),review=t('button',nativeFormPath()?'فتح للمراجعة في النموذج الأصلي':'العودة لسجلاتي لمراجعتها');update.type=remove.type=review.type='button';
   update.onclick=()=>edit(item);remove.onclick=async()=>{if(confirm('حذف هذه المسودة المحلية فقط؟'))try{await q.removeOwnerDraft(item.id);await ownerDraftZone(zone,q);window.dispatchEvent(new Event('hani-owner-drafts-changed'))}catch(e){note.textContent=e.message}};
-  review.disabled=!navigator.onLine||document.documentElement.dataset.haniNetwork==='offline';review.onclick=async()=>{if(!nativeFormPath()){location.assign('/api/signing/v5-original/index.html');return}review.disabled=true;try{nativeDraftForm(await q.reviewOwnerDraft(item.id))}catch(e){note.textContent=e.message;review.disabled=false}};
+  review.disabled=!navigator.onLine||document.documentElement.dataset.haniNetwork==='offline';review.onclick=async()=>{if(!nativeFormPath()){location.assign('/api/signing/v5-original/index.html');return}if(item.reviewedAt&&!confirm('فُتحت هذه المسودة للمراجعة سابقًا. تأكد من عدم إصدارها قبل إعادة فتح النموذج.'))return;review.disabled=true;try{nativeDraftForm(await q.reviewOwnerDraft(item.id))}catch(e){note.textContent=e.message;review.disabled=false}};
   card.append(update,remove,review);list.append(card);
  }
 }

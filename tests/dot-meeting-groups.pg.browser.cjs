@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{Pool}=require('pg'),{chromium,webkit,devices}=require('playwright');
 const {serve,sessions}=require('../server-development/sequential-http.cjs'),stageOpen=require('../server-development/legacy-stage.cjs').open,signOpen=require('../server-development/sequential-store.cjs').open,{originalV5Assets}=require('../server-development/original-v5-assets.cjs');
-test('actual raw V5 annual meetings route groups roles committees and preserves saved records', {timeout:90000},async()=>{
+test('actual raw V5 annual meetings route groups roles committees and preserves saved records', {timeout:180000},async()=>{
  const url=new URL(process.env.HANI_RAW_SYNC_TEST_DB);assert.ok(['127.0.0.1','localhost'].includes(url.hostname)||(process.env.GITHUB_ACTIONS==='true'&&url.hostname==='postgres'));assert.equal(url.pathname,'/hani_raw_sync');assert.equal(url.username,'hani_test');
  const pool=new Pool({connectionString:url.href});let server,win,ipad;
  try{
@@ -36,18 +36,18 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    await page.waitForFunction(()=>document.querySelector('[data-template-preview="identity-13"]')?.naturalWidth>=848);
    await page.evaluate(()=>back());await page.getByRole('button',{name:'اجتماعات التكليف وتوزيع المهام والوصف الوظيفي',exact:true}).click();
    assert.match(await page.locator('#app').innerText(),/معلم وكيل تجريبي/);
-   await page.getByRole('button',{name:/وكيل المدرسة — محفوظ/}).click();
+   await page.locator('.tile[data-meeting-group]').filter({hasText:/وكيل المدرسة — محفوظ/}).click();
    assert.equal(await page.getByRole('button',{name:'محضر قديم للوكيل',exact:true}).count(),1);
    assert.equal(await page.getByRole('button',{name:'تكليف قديم للوكيل',exact:true}).count(),1);
    assert.equal(await page.getByRole('button',{name:'معاينة وتصدير الملف المتكامل',exact:true}).count(),1);
    assert.equal(await page.getByRole('button',{name:'حفظ وفتح الملف المتكامل',exact:true}).count(),0);
-   await page.evaluate(()=>back());await page.getByRole('button',{name:/الموجه الطلابي — جاهز للتعبئة/}).click();
+   await page.evaluate(()=>back());await page.locator('.tile[data-meeting-group]').filter({hasText:/الموجه الطلابي — جاهز للتعبئة/}).click();
    assert.deepEqual(await page.locator('#app input[name=groupAssignee4998]:checked').evaluateAll(x=>x.map(y=>y.value)),['teacher-b']);
    assert.equal(await page.getByText('٣. المهام والاختصاصات',{exact:true}).count(),1);
-   await page.evaluate(()=>back());await page.getByRole('button',{name:/مدير المدرسة — جاهز للتعبئة/}).click();
+   await page.evaluate(()=>back());await page.locator('.tile[data-meeting-group]').filter({hasText:/مدير المدرسة — جاهز للتعبئة/}).click();
    assert.deepEqual(await page.locator('#app input[name=groupAssignee4998]:checked').evaluateAll(x=>x.map(y=>y.value)),['principal']);
    await page.evaluate(()=>back());await page.evaluate(()=>back());await page.getByRole('button',{name:'اجتماعات اللجان والفرق وتشكيلها',exact:true}).click();
-   const committee=page.locator('[data-group-template-preview="16"]');await committee.waitFor();await committee.scrollIntoViewIfNeeded();
+   const committee=page.locator('.tile[data-meeting-group][data-group-template-preview="16"]');await committee.waitFor();await committee.scrollIntoViewIfNeeded();
    await page.waitForFunction(()=>document.querySelector('[data-template-preview="identity-16"]')?.naturalWidth>=848);
    assert.match(await committee.innerText(),/ليست المستند الفعلي/);
    const meta=JSON.parse(await committee.getAttribute('data-meeting-group'));assert.deepEqual(meta,{year:'١٤٤٨',p:0,k:'comm',n:'اللجنة الإدارية'});assert.match(await committee.getAttribute('data-record-key'),/^meeting-group:/);
@@ -82,6 +82,8 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    await created.locator('dialog[open]').getByRole('button',{name:'إغلاق',exact:true}).click();
    await created.evaluate(()=>HaniMeetingGroups.open({year:db.year,p:0,k:'role',n:'الموجه الطلابي'}));
    assert.deepEqual(await created.locator('#app input[name=groupAttendee4998]:checked').evaluateAll(x=>x.map(y=>y.value)),['teacher-b']);
+   await created.getByLabel('القرارات الفعلية').fill('fixture-decision-unique');
+   await created.getByLabel('المهام',{exact:true}).fill('fixture-duty-unique');
    await created.getByLabel('راجعت البيانات الفعلية وأوافق على حفظها').check();await created.getByRole('button',{name:'حفظ وفتح الملف المتكامل',exact:true}).click();
    await created.getByRole('button',{name:'إرسال ومتابعة التوقيع التتابعي المركزي',exact:true}).waitFor();
    const teacherMeeting=await created.evaluate(()=>db.meetings.find(x=>x.readyGroup4998==='integrated'));
@@ -89,6 +91,35 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    await req.click();await created.getByRole('button',{name:'إنشاء طلب التوقيع التتابعي',exact:true}).click();
    await created.getByText('تم حفظ طلب التوقيع التتابعي — بانتظار التوقيعات',{exact:true}).waitFor();
    record=await getRecord(teacherMeeting.id);assert.deepEqual(record.slots.map(x=>[x.role,x.account]),[['teacher','raw-sync-teacher'],['manager',owner.id]]);
-   assert.match(record.body,/معلم مرشد تجريبي/);assert.match(record.body,/القرارات والتكليفات المرتبطة/);console.log('HANI_RAW_GROUP_CENTRAL_SIGNING_EXACT_IDS_PASS');
+   assert.match(record.body,/معلم مرشد تجريبي/);assert.match(record.body,/القرارات والتكليفات المرتبطة/);assert.match(record.body,/^اجتماع التعريف بالأوصاف الوظيفية/);
+   const {PDFDocument}=require('pdf-lib'),{spawnSync}=require('node:child_process'),{createHash}=require('node:crypto');
+   const exactBytes=fs.readFileSync(path.join(__dirname,'../templates4985/identity-14.pdf'));const expectedHash=createHash('sha256').update(exactBytes).digest('hex');assert.ok(record.body.includes('SHA256:'+expectedHash));
+   const teacherToken=await auth.issue('raw-sync-teacher'),managerToken=await auth.issue(owner.id),recordRoute='/api/signing/records/'+record.id;
+   const call=(token,url,b)=>fetch(origin+url,{method:b?'POST':'GET',headers:{Authorization:'Bearer '+token,...(b?{'Content-Type':'application/json'}:{})},body:b?JSON.stringify(b):undefined});
+   const pdfCheck=async(token,p,subject)=>{const res=await call(token,p);assert.equal(res.status,200,p);const bytes=Buffer.from(await res.arrayBuffer()),pdf=await PDFDocument.load(bytes);assert.match(pdf.getSubject(),subject);assert.ok(pdf.getPageCount()>=3);assert.equal(pdf.getForm().getFields().length,0);
+     const result=spawnSync('pdftotext',['-raw','-','-'],{input:bytes,encoding:'utf8'});assert.equal(result.status,0);assert.match(result.stdout,/fixture-decision-unique/);assert.match(result.stdout,/fixture-duty-unique/);return bytes};
+   const preview=await pdfCheck(teacherToken,recordRoute+'/preview-pdf?version='+record.version,/Unapproved preview identity 14/);
+   assert.equal(record.slots.every(x=>x.ink===null),true);
+   const ink={version:1,strokes:[{width:.01,points:[[.1,.2],[.3,.4]]}]};
+   const change=async(token,kind,b)=>{const res=await call(token,recordRoute+'/'+kind,b);assert.equal(res.status,200,kind);return res.json()};
+   record=await change(teacherToken,'sign',{version:record.version,slot:'teacher-1',ink,method:'remote',size:1});
+   await pdfCheck(managerToken,recordRoute+'/preview-pdf?version='+record.version,/Unapproved preview identity 14/);
+   record=await change(managerToken,'sign',{version:record.version,slot:'manager',ink,method:'remote',size:1});
+   record=await change(managerToken,'approve',{version:record.version});
+   assert.deepEqual(record.slots.map(x=>x.signedBy),['raw-sync-teacher',owner.id]);
+   const signed=await pdfCheck(managerToken,recordRoute+'/pdf',new RegExp('Approved identity 14.*'+record.approval.digest));assert.notDeepEqual(signed,preview);
+   const repeat=await call(managerToken,recordRoute+'/pdf');assert.deepEqual(Buffer.from(await repeat.arrayBuffer()),signed);
+   console.log('HANI_RAW_GROUP_CENTRAL_SIGNING_EXACT_IDS_APPROVED_TEMPLATE_FULL_PDF_ARCHIVE_PASS');
+   await created.locator('dialog[open]').getByRole('button',{name:'إغلاق',exact:true}).click();
+   await created.evaluate(()=>HaniMeetingGroups.open({year:db.year,p:0,k:'comm',n:'اللجنة الإدارية'}));
+   await created.locator('#app input[name=groupAssignee4998][value="teacher-b"]').check();await created.locator('#app input[name=groupAttendee4998][value="teacher-b"]').check();
+   await created.getByLabel('القرارات الفعلية').fill('fixture-decision-unique');await created.getByLabel('المهام',{exact:true}).fill('fixture-duty-unique');
+   await created.getByLabel('راجعت البيانات الفعلية وأوافق على حفظها').check();await created.getByRole('button',{name:'حفظ وفتح الملف المتكامل',exact:true}).click();
+   await req.waitFor();const committeeMeeting=await created.evaluate(()=>db.meetings.find(x=>x.title==='اجتماع اللجنة الإدارية'));
+   await created.evaluate(()=>HaniRawCentralSync.sync());await created.waitForFunction(async id=>{const r=await fetch('/api/signing/legacy-stage');return r.ok&&(await r.json()).payload?.meetings?.some(m=>m.id===id)},committeeMeeting.id);
+   await req.click();await created.getByRole('button',{name:'إنشاء طلب التوقيع التتابعي',exact:true}).click();await created.getByText('تم حفظ طلب التوقيع التتابعي — بانتظار التوقيعات',{exact:true}).waitFor();
+   const committeeRecord=await getRecord(committeeMeeting.id);assert.match(committeeRecord.body,/^اجتماع اللجنة الإدارية/);assert.deepEqual(committeeRecord.slots.map(x=>[x.role,x.account]),[['teacher','raw-sync-teacher'],['manager',owner.id]]);
+   await pdfCheck(teacherToken,'/api/signing/records/'+committeeRecord.id+'/preview-pdf?version='+committeeRecord.version,/Unapproved preview identity 16/);
+   console.log('HANI_RAW_COMMITTEE_EXACT_APPROVED_PDF_FULL_DUTY_PASS');
  }finally{if(win)await win.close();if(ipad)await ipad.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
 });

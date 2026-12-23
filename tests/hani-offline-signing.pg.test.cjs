@@ -59,6 +59,20 @@ test('offline manager request and personal teacher signature/reply commit once, 
   const again=await call(t,'/records/'+aid+'/sign',answer);assert.equal((await again.json()).replayed,true);
   const saved=(await (await call(m,'/records/'+aid)).json());assert.equal(saved.accountability.reply,answer.reply);assert.equal(saved.accountability.attachments.length,1);assert.equal(saved.accountability.attachments[0].data,data);assert.equal(saved.version,3);assert.equal(saved.approval,null);assert.equal(await count(),3);
   const audit=(await pool.query('SELECT action,count(*)::int AS n FROM hani_sign_audit WHERE school=$1 AND record=$2 GROUP BY action',[school,id])).rows;assert.deepEqual(Object.fromEntries(audit.map(x=>[x.action,x.n])),{create:1,sign:1});
+  // Versioned source preview is the actual full source, including previous ink.
+  const sourceDoc=await require('pdf-lib').PDFDocument.create();sourceDoc.addPage([595,842]);sourceDoc.addPage([595,842]);const sourceBytes=Buffer.from(await sourceDoc.save());
+  const sourceId='fixture-source-preview',src={pdf:sourceBytes.toString('base64'),positions:[{slot:'manager',page:1,x:.1,y:.1,w:.3,h:.12},{slot:'teacher',page:2,x:.1,y:.1,w:.3,h:.12}]};
+  const sourceCreated=await call(m,'/records',{id:sourceId,body:'المستند الفعلي من صفحتين',slots:[{id:'manager',account:m,role:'manager'},{id:'teacher',account:t,role:'teacher'}],source:src});assert.equal(sourceCreated.status,201);
+  const beforeSign=await call(m,'/records/'+sourceId+'/preview-pdf?version=1');assert.equal(beforeSign.status,200);assert.equal((await require('pdf-lib').PDFDocument.load(await beforeSign.arrayBuffer())).getPageCount(),2);
+  const sourceSigned=await call(m,'/records/'+sourceId+'/sign',{version:1,slot:'manager',ink,method:'remote',size:1});assert.equal(sourceSigned.status,200);
+  assert.equal((await call(t,'/records/'+sourceId+'/preview-pdf?version=1')).status,409);
+  assert.equal((await call(u,'/records/'+sourceId+'/preview-pdf?version=2')).status,404);
+  assert.equal((await call(foreigner,'/records/'+sourceId+'/preview-pdf?version=2')).status,404);
+  const sourcePreview=await call(t,'/records/'+sourceId+'/preview-pdf?version=2');assert.equal(sourcePreview.status,200);assert.match(sourcePreview.headers.get('content-type'),/application\/pdf/);
+  const actualPdf=Buffer.from(await sourcePreview.arrayBuffer());assert.equal((await require('pdf-lib').PDFDocument.load(actualPdf)).getPageCount(),2);
+  assert.notDeepEqual(actualPdf,sourceBytes);assert.equal((await (await call(m,'/records/'+sourceId)).json()).version,2);
+  const plain=require('../server-development/plain-request-preview.cjs').requestHtml({id:'offline-request-'+key,body:'<b>اسم المعلم</b>\nكل النص',version:1});
+  assert.match(plain,/&lt;b&gt;اسم المعلم&lt;\/b&gt;/);assert.match(plain,/كل النص/);assert.throws(()=>require('../server-development/plain-request-preview.cjs').requestHtml({id:'offline-request-'+key,body:'نص',version:1,paperAttendance:{schema:1}}));
   const disabled=open(pool,{paperBoundRoster:true});await assert.rejects(disabled.offlineRecords({id:m}),{status:403});
   console.log('HANI_OFFLINE_SIGNING_BOUND_SCOPE_EXACT_REPLAY_ACCOUNTABILITY_PASS');
  }finally{if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}await pool.end()}

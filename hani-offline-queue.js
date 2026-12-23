@@ -184,12 +184,12 @@ window.HaniOfflineQueue=Object.freeze({lock,prepareDevice,unlockDevice,isOpen:()
      for(const r of plan.records.slice(0,24)){
       if(typeof r.id!=='string'||!Number.isSafeInteger(r.version)||typeof r.body!=='string'||typeof r.slot!=='string')continue;
       let preview=null;
-      // Accountability must be reviewed as the actual versioned form. Don't
-      // offer a signature offline if that exact PDF could not be saved.
-      if(r.accountability){if(Date.now()>=previewDeadline)continue;try{const res=await fetch('/api/signing/records/'+encodeURIComponent(r.id)+'/preview-pdf?version='+r.version,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(Math.max(1,previewDeadline-Date.now()))});if(!res.ok||!res.headers.get('content-type')?.includes('application/pdf'))continue;const blob=await res.blob();if(blob.size>2500000||!blob.size||previewBytes+blob.size>7500000)continue;previewBytes+=blob.size;preview=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(blob)});if(!preview)continue;}catch{continue;}}
+      // Every personal signature requires its exact current, full PDF. Keep
+      // unsupported or unavailable requests visible, but never enable signing.
+      if(Date.now()<previewDeadline&&previewBytes<7500000){try{const res=await fetch('/api/signing/records/'+encodeURIComponent(r.id)+'/preview-pdf?version='+r.version,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(Math.max(1,previewDeadline-Date.now()))});if(res.ok&&res.headers.get('content-type')?.includes('application/pdf')){const blob=await res.blob();if(blob.size>0&&blob.size<=2500000&&previewBytes+blob.size<=7500000&&await blob.slice(0,5).text()==='%PDF-'){const value=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(blob)});if(value){preview=value;previewBytes+=blob.size}}}}catch{}}
       records.push({id:r.id,version:r.version,body:r.body,slot:r.slot,accountability:r.accountability||null,transactionNumber:r.transactionNumber||null,...(preview?{preview}:{})});
      }
-     sequential={teachers:[],records,omitted:Math.max(0,plan.records.length-records.length)};
+     sequential={teachers:[],records,omitted:Math.max(0,plan.records.length-records.length)+records.filter(r=>!r.preview).length};
     }
    }}
   }catch{}
@@ -212,7 +212,8 @@ window.HaniOfflineQueue=Object.freeze({lock,prepareDevice,unlockDevice,isOpen:()
    const r=seq.records.find(x=>x.id===payload.recordId&&x.version===payload.version&&x.slot===payload.slot);if(!r)throw Error('لم يتم تجهيز النسخة المحددة من الطلب');
    if(v.items.some(i=>i.state!=='confirmed'&&i.data.recordId===r.id))throw Error('هذا الطلب محفوظ بالفعل في الطابور');
    if(!payload.ink||payload.ink.version!==1||!Array.isArray(payload.ink.strokes)||!payload.ink.strokes.length)throw Error('ارسم توقيعك الشخصي أولاً');
-   const reply=r.accountability?String(payload.reply||'').trim():null;if(r.accountability&&(!reply||reply.length>2000||!r.preview))throw Error('راجع المستند المحفوظ واكتب إفادتك');
+   if(!r.preview)throw Error('لم تُجهز النسخة الكاملة PDF لهذا الطلب؛ افتحه أثناء الاتصال.');
+   const reply=r.accountability?String(payload.reply||'').trim():null;if(r.accountability&&(!reply||reply.length>2000))throw Error('راجع المستند المحفوظ واكتب إفادتك');
    data={action:'record-sign',recordId:r.id,version:r.version,slot:r.slot,ink:payload.ink,...(r.accountability?{reply,replyAttachments:payload.replyAttachments||[]}: {})};
   }
   v.items.push({id,data,created:new Date().toISOString(),state:'pending'});await save();return id;
@@ -289,7 +290,7 @@ async function openInlineWorkspace(){
 // promise; Chromium can serialize the jobs while an earlier install is pending.
 function requestRootRegistration(){
  if(window.HaniRootWorkerRegistration)return window.HaniRootWorkerRegistration;
- const p=Promise.resolve().then(()=>navigator.serviceWorker.register('/hani-push-worker.js?offline=10',{scope:'/',updateViaCache:'none'}));
+ const p=Promise.resolve().then(()=>navigator.serviceWorker.register('/hani-push-worker.js?offline=11',{scope:'/',updateViaCache:'none'}));
  window.HaniRootWorkerRegistration=p;
  p.finally(()=>{if(window.HaniRootWorkerRegistration===p)delete window.HaniRootWorkerRegistration}).catch(()=>{});
  return p;
@@ -302,10 +303,10 @@ function shellReady(){
 }
 async function prepareShellVersion(){
  if(!navigator.serviceWorker||!window.isSecureContext)throw Error('المتصفح لا يسمح بالعمل دون اتصال؛ تحقق من أمان اتصال الموقع.');
- const version='hani-offline-public-shell-v10',script='/hani-push-worker.js?offline=10',scriptURL=new URL(script,location.origin).href,rootScope=new URL('/',location.origin).href,paths=['/hani-offline.html','/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js','/hani-native-records.js','/hani-native-records-frame.html'];
+ const version='hani-offline-public-shell-v11',script='/hani-push-worker.js?offline=11',scriptURL=new URL(script,location.origin).href,rootScope=new URL('/',location.origin).href,paths=['/hani-offline.html','/hani-offline-shell.js','/hani-offline-queue.js','/hani-offline-workspace.js','/ink496.js','/hani-native-records.js','/hani-native-records-frame.html'];
  const bounded=(p,ms,message='انتهت مهلة تجهيز ملفات التشغيل')=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error(message)),ms);Promise.resolve(p).then(x=>{clearTimeout(timer);resolve(x)},e=>{clearTimeout(timer);reject(e)})});
  const active=reg=>reg?.scope===rootScope&&reg.active?.scriptURL===scriptURL&&reg.active.state==='activated';
- const staticOK=(path,res)=>res?.ok&&!res.redirected&&res.headers.get('X-Hani-Offline-Static')==='1'&&res.headers.get('X-Hani-Offline-Static-Version')==='10'&&(res.headers.get('Content-Type')||'').startsWith(path.endsWith('.html')?'text/html':'text/javascript');
+ const staticOK=(path,res)=>res?.ok&&!res.redirected&&res.headers.get('X-Hani-Offline-Static')==='1'&&res.headers.get('X-Hani-Offline-Static-Version')==='11'&&(res.headers.get('Content-Type')||'').startsWith(path.endsWith('.html')?'text/html':'text/javascript');
  const getRoot=()=>bounded(navigator.serviceWorker.getRegistration('/'),3000,'تعذر التحقق من عامل التشغيل');
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  async function ensureCache(reg){

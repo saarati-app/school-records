@@ -54,8 +54,13 @@ function nativeAssignment(r){return !!(r?.source&&/^v5-native-[a-f0-9]{64}$/.tes
 function nativeTableLetter(r){return !!(r?.source&&/^v5-native-[a-f0-9]{64}$/.test(r.id)&&r.body.startsWith('خطاب رسمي بجدول توقيع\n')&&r.slots?.length>0&&r.slots[0].id==='manager'&&r.slots[0].role==='manager'&&r.slots.slice(1).every(s=>/^cell-[1-9][0-9]*-[1-9][0-9]*$/.test(s.id)));}
 async function previewNativeAssignment(r){
  if((!nativeAssignment(r)&&!nativeTableLetter(r))||r.approval)fail(409,'Assignment preview unavailable');
+ return previewSourceRecord(r);
+}
+// Match the current server record, preserving the complete original source and prior ink.
+async function previewSourceRecord(r){
+ if(!r?.source||r.approval||r.cancelled)fail(409,'Source preview unavailable');
  const pdf=await validateSource(r.source);
  for(const pos of r.source.positions){const slot=r.slots.find(s=>s.id===pos.slot);if(!slot?.ink)continue;if(!policy.validInk(slot.ink))fail(409,'Invalid signature');const page=pdf.getPage(pos.page-1),box=page.getCropBox();drawInk(page,slot,box.x+pos.x*box.width,box.y+(1-pos.y-pos.h)*box.height,pos.w*box.width,pos.h*box.height);}
  return Buffer.from(await pdf.save({useObjectStreams:false}));
 }
-module.exports={exportApproved,validateSource,nativeAssignment,nativeTableLetter,previewNativeAssignment};
+module.exports={exportApproved,validateSource,nativeAssignment,nativeTableLetter,previewNativeAssignment,previewSourceRecord};

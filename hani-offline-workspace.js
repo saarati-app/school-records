@@ -24,12 +24,12 @@ function addSequential(view,snap,queued,q){
   const card=t('article');card.className='offline-sequential-card';card.dataset.record=r.id;
   const heading=t('h3',r.accountability?'مساءلة غياب — إفادة وتوقيع': 'طلب توقيع من المدير');const note=t('p');note.setAttribute('role','status');
   card.append(heading,t('p',r.body));if(r.transactionNumber)card.append(t('p','رقم المعاملة: '+r.transactionNumber));
-  if(r.accountability){
-   card.append(t('p','الفترة: '+r.accountability.from+' إلى '+r.accountability.to));
-   if(r.preview){const details=t('details'),summary=t('summary','عرض المساءلة PDF المحفوظة (قبل الاعتماد)');details.append(summary);
-    details.addEventListener('toggle',()=>{if(!details.open||details.querySelector('iframe'))return;try{const bytes=Uint8Array.from(atob(r.preview),x=>x.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));previewURLs.add(url);const frame=t('iframe');frame.title='معاينة المساءلة المحفوظة';frame.src=url;frame.style.cssText='width:100%;min-height:420px;border:1px solid #c2cdca';const a=t('a','فتح الـPDF المحفوظ');a.href=url;a.target='_blank';a.rel='noopener';details.append(frame,a);}catch{note.textContent='تعذر فتح المستند المحفوظ.'}});card.append(details);}
-  }
+  if(r.accountability)card.append(t('p','الفترة: '+r.accountability.from+' إلى '+r.accountability.to));
+  if(r.preview){const details=t('details'),summary=t('summary','معاينة المستند الكامل PDF المحفوظ');details.append(summary);
+   details.addEventListener('toggle',()=>{if(!details.open||details.querySelector('iframe'))return;try{const bytes=Uint8Array.from(atob(r.preview),x=>x.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));previewURLs.add(url);const frame=t('iframe');frame.title='معاينة المستند الكامل المحفوظ';frame.src=url;frame.style.cssText='width:100%;min-height:420px;border:1px solid #c2cdca';const a=t('a','تنزيل PDF الكامل');a.href=url;a.download='المستند-'+r.id+'.pdf';a.rel='noopener';details.append(frame,a);}catch{note.textContent='تعذر فتح المستند المحفوظ.'}});card.append(details);
+  }else{card.append(t('p','لم تُجهز النسخة الكاملة PDF لهذا الطلب. افتحه عند الاتصال لمراجعته وتوقيعه.'));}
   if(queued.some(x=>x.recordId===r.id&&x.state!=='confirmed')){card.append(t('p','هذا الطلب محفوظ بالفعل في الطابور.'));zone.append(card);continue;}
+  if(!r.preview){zone.append(card);continue;}
   let reply=null,files=null;
   if(r.accountability){reply=field(card,'إفادة المعلم',t('textarea'));reply.maxLength=2000;files=field(card,'المرفقات (اختياري، PDF أو صور، حتى ٥٥٠ كيلوبايت)',t('input'));files.type='file';files.multiple=true;files.accept='application/pdf,image/png,image/jpeg';}
   if(!window.SchoolInk496){card.append(t('p','لوحة التوقيع غير متاحة؛ افتح المستند بعد عودة الاتصال.'));zone.append(card);continue;}

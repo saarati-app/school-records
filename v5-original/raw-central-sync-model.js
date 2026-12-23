@@ -177,5 +177,20 @@ function partialRosterMerge(base,local,remote,priorRosterBase=null){
   rosterBase:[...nextBase.values()],changed:lc||rc,issues};
 }
 function equivalent(a,b){const tidy=x=>Object.fromEntries(Object.entries(x||{}).filter(([k])=>!ignored.has(k)));return same(tidy(a),tidy(b))}
-return {merge,partialRosterMerge,identityIssues,equivalent,canonical,retireProjection,retiredRecordRefs};
+// Local-only read-only conflict descriptions. Do not expose raw values, credentials,
+// or record identifiers in the banner; identity resolution uses immutable IDs elsewhere.
+function describeConflicts(paths,local,remote){
+ const categories={staff:'المعلمون',students:'الطلاب',events:'غياب المعلمين والانتظار',meetings:'الاجتماعات واللجان',duties:'التكليفات',letters:'الخطابات',records:'السجلات',schedule20:'توزيع المواد',plans:'الجداول المدرسية',adminPlanner2026:'المواعيد والمتابعات',school:'بيانات المدرسة',settings:'الإعدادات',serial:'ترقيم السجلات'};
+ const fields={name:'الاسم',date:'التاريخ',title:'العنوان',note:'الملاحظات',notes:'الملاحظات',roles:'المهام',subject:'المادة',subjects:'المواد',body:'محتوى المستند',number:'الرقم',people:'الأعضاء',agenda:'المحاور',decisions:'القرارات',status:'الحالة',identity:'هوية المعلم'};
+ const groups=new Map();
+ for(const path of paths||[]){if(typeof path!=='string')continue;const parsed=/^([a-zA-Z0-9_-]+)(?:\[([^\]]+)\])?(?:\.(.*))?$/.exec(path);let root=parsed?.[1]||'snapshot',id=parsed?.[2]||'',field=parsed?.[3]?.split('.')[0]||'',key=root+'|'+id;
+  if(!groups.has(key)){const l=id&&Array.isArray(local?.[root])?local[root].find(x=>String(x.id)===id):null,r=id&&Array.isArray(remote?.[root])?remote[root].find(x=>String(x.id)===id):null,row=l||r,allowed=v=>typeof v==='string'?v.trim().slice(0,90):'';
+   const subject=allowed(row?.title)||allowed(row?.name)||allowed(row?.subject),date=allowed(row?.date)||allowed(row?.from),num=Number.isSafeInteger(row?.number)?'رقم '+String(row.number):'';
+   groups.set(key,{category:categories[root]||'سجلات أو بيانات أخرى',record:[subject,date,num].filter(Boolean).join(' — '),fields:[],localPresent:!!l,remotePresent:!!r});
+  }
+  const item=groups.get(key),label=fields[field]||'بيانات السجل';if(!item.fields.includes(label))item.fields.push(label);
+ }
+ return [...groups.values()];
+}
+return {merge,partialRosterMerge,identityIssues,equivalent,canonical,retireProjection,retiredRecordRefs,describeConflicts};
 });

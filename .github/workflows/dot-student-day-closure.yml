@@ -31,7 +31,8 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
-      - run: |
+      - shell: bash
+        run: |
           for file in hani-attendance-ui.js hani-parent-day.js hani-notification-inbox.js server-development/{student-day-closure,student-store,student-period-workflow,sequential-http,notification-inbox,notification-state,parent-release,v5-student-register-pdf,staff-absence-withdrawal}.cjs; do node --check "$file"; done
           node --test tests/hani-student-day-closure.pg.browser.cjs
       - uses: actions/upload-artifact@v4

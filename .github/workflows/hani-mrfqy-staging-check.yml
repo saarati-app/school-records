@@ -1,7 +1,7 @@
 name: Mrfqy rootless staging rehearsal
 on:
   push:
-    branches: [task/v5-21-app-shell-notification-integrated-20261224, task/v5-notification-bell-states-20261224, task/v5-role-isolated-sessions-20261224, dot-v5-supervisor-integrated-20261223, task/dot-school-features-letter-isolated-20261222, task/dot-v5-original-mrfqy-20261222, hani-v5-device-tasks-20261220, hani-v5-daily-workflow-20261220, hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219, hani-v5-native-hosted-pilot-20261219, hani-v5-counter-stage-preview]
+    branches: [task/v5-student-absence-compact-20261224, task/v5-21-app-shell-notification-integrated-20261224, task/v5-notification-bell-states-20261224, task/v5-role-isolated-sessions-20261224, dot-v5-supervisor-integrated-20261223, task/dot-school-features-letter-isolated-20261222, task/dot-v5-original-mrfqy-20261222, hani-v5-device-tasks-20261220, hani-v5-daily-workflow-20261220, hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219, hani-v5-native-hosted-pilot-20261219, hani-v5-counter-stage-preview]
     paths:
       - 'deploy/mrfqy-staging-first.sh'
       - 'deploy/mrfqy-staging-update.sh'
@@ -14,6 +14,7 @@ on:
       - 'deploy/school-features-release.txt'
       - 'deploy/supervisor-review-release.txt'
       - 'deploy/notification-receipts-release.txt'
+      - 'deploy/student-day-closure-release.txt'
       - 'hani-messages.*'
       - 'hani-school-notices.*'
       - 'hani-teacher-portfolio.*'
@@ -195,6 +196,7 @@ jobs:
             fi
             if [[ -f deploy/supervisor-review-release.txt ]]; then expected=38; fi
             if [[ -f deploy/notification-receipts-release.txt ]]; then expected=39; fi
+            if [[ -f deploy/student-day-closure-release.txt ]]; then expected=40; fi
             test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = "$expected"
           fi
           test "$(cat "$HOME/.hani-mrfqy-staging/release.sha")" = "$GITHUB_SHA"
@@ -216,6 +218,7 @@ jobs:
             if [[ -f deploy/school-features-release.txt ]]; then expected_tables=37; fi
             if [[ -f deploy/supervisor-review-release.txt ]]; then expected_tables=38; fi
             if [[ -f deploy/notification-receipts-release.txt ]]; then expected_tables=39; fi
+            if [[ -f deploy/student-day-closure-release.txt ]]; then expected_tables=40; grep -qx HANI_STUDENT_DAY_ARCHIVE_HOSTED_READY "$RUNNER_TEMP/update.log"; fi
             if grep -qx HANI_ACCOUNT_HOSTED_MIGRATION_PRESERVED_ALL_ROWS "$RUNNER_TEMP/update.log"; then echo "Refuse repeated account migration"; exit 8; fi
             grep -qx HANI_ACCOUNT_HOSTED_READY "$RUNNER_TEMP/update.log"
           fi

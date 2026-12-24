@@ -1,7 +1,7 @@
 name: Dot PWA foreground portal refresh and preserved drafts
 on:
   push:
-    branches: [task/v5-role-pwa-resume-20261224, task/v5-teacher-home-folders-20261224, task/v5-teacher-portal-navigation-speed-20261224, hani-v5-6-development, task/v5-pwa-portal-refresh-20261224]
+    branches: [task/v5-teacher-task-lists-20261224, task/v5-role-pwa-resume-20261224, task/v5-teacher-home-folders-20261224, task/v5-teacher-portal-navigation-speed-20261224, hani-v5-6-development, task/v5-pwa-portal-refresh-20261224]
     paths: ['hani-portal.*','hani-parent-day.*','hani-teacher-followup.*','hani-sequential-ui.*','hani-messages.*','hani-student-communications.*','hani-teacher-portfolio.*','hani-school-notices.*','hani-v5-timetable.html','hani-staff-ledger.*','tests/hani-pwa-portal-refresh.pg.browser.cjs','.github/workflows/dot-v5-pwa-portal-refresh.yml']
 permissions:
   contents: read

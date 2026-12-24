@@ -120,8 +120,10 @@ async function groupSigning(m,d,anchor){
  const dlg=el('dialog');dlg.dir='rtl';dlg.style.cssText='width:min(94vw,620px);max-height:85vh;overflow:auto;padding:20px;border-radius:16px';const status=el('p','جارٍ التحقق من الحساب والنسخة المركزية…');status.setAttribute('role','status');
  // Closing the modal must release the background scroll lock immediately.
  // Restore the anchor without scrolling a subsequently opened long form.
- const closeGroup=()=>{dlg.close();window.HaniViewGuard?.sync()};
- const controls=el('div');dlg.append(el('h2','التوقيع التتابعي المركزي — '+m.title),status,controls,btn('إغلاق',closeGroup));document.body.append(dlg);dlg.addEventListener('close',()=>{dlg.remove();window.HaniViewGuard?.sync();if(anchor?.isConnected)anchor.focus({preventScroll:true})},{once:true});dlg.showModal();window.HaniViewGuard?.sync();
+ let disposed=false;dlg.dataset.meetingSignDialog='true';
+ const disposeGroup=()=>{if(disposed)return;disposed=true;dlg.remove();window.HaniViewGuard?.sync();if(anchor?.isConnected)anchor.focus({preventScroll:true})};
+ const closeGroup=()=>{if(dlg.open)dlg.close();disposeGroup()};
+ const controls=el('div');dlg.append(el('h2','التوقيع التتابعي المركزي — '+m.title),status,controls,btn('إغلاق',closeGroup));document.body.append(dlg);dlg.addEventListener('close',disposeGroup,{once:true});dlg.showModal();window.HaniViewGuard?.sync();
  let owner=null,id=null;const snapshot=canonical([m,d||null]);const snapshotOf=p=>canonical([p?.meetings?.find(x=>x.id===m.id),combined?p?.duties?.find(x=>x.id===d.id):null]);const unchanged=()=>dlg.open&&snapshotOf(db)===snapshot;
  const open=()=>{const path='/hani-sequential-ui.html?portal=1&record='+encodeURIComponent(id);closeGroup();window.HaniViewGuard?.remember();(window.HaniViewGuard?.navigate||location.assign.bind(location))(path)};
  try{

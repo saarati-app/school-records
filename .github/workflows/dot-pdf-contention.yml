@@ -6,6 +6,10 @@ permissions:
   contents: read
 jobs:
   browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [tests/hani-pdf-render-contention.pg.cjs, tests/dot-meeting-groups.pg.browser.cjs]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     container: mcr.microsoft.com/playwright:v1.58.2-noble
@@ -29,4 +33,4 @@ jobs:
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: node --test tests/hani-raw-template-previews.test.cjs tests/hani-meeting-identity.test.cjs
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
-      - run: node --test tests/dot-meeting-groups.pg.browser.cjs
+      - run: node --test ${{ matrix.suite }}

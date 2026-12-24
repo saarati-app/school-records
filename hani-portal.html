@@ -177,6 +177,15 @@ body[data-entry-role="parent"] #login{border:1px solid #d6c7ae;box-shadow:0 20px
 #home[data-portal-role="teacher"]:not([data-portal-view="home"]) #teacherNoticeStrip{display:none!important}
 @media(max-width:900px){#home[data-portal-role="teacher"] #links{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:580px){#home[data-portal-role="teacher"] #links .teacher-folder{min-height:140px;font-size:16px;padding:12px 8px}.portal-header-actions{gap:4px}#teacherBell{width:42px;height:42px}#teacherNoticeStrip a{align-items:flex-start;flex-direction:column;gap:2px}}
+#home[data-portal-role="teacher"] [data-teacher-task-lists]{display:none}
+#home[data-portal-role="teacher"][data-portal-view="task"] [data-teacher-task-lists]{display:block}
+#home[data-portal-role="teacher"][data-portal-view="task"] :is([data-teacher-lessons],[data-teacher-tasks],#links,#servicesHeading){display:none!important}
+[data-teacher-task-list]{display:none}
+#home[data-portal-task="pending"] [data-teacher-task-list="pending"],#home[data-portal-task="awaiting"] [data-teacher-task-list="awaiting"],#home[data-portal-task="completed"] [data-teacher-task-list="completed"]{display:block}
+.teacher-task-card{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:9px;min-height:140px;border:1px solid #abd1c2;border-bottom:4px solid #93bcae;border-radius:17px;background:#e0efe8;color:#174638;box-shadow:0 4px 0 #d8e6df;padding:14px;overflow-wrap:anywhere}
+.teacher-task-card:nth-child(2){background:#f8eccd;border-color:#d7bd7e}.teacher-task-card:nth-child(3){background:#e1edf6;border-color:#a8c1d6}
+.teacher-task-row{display:flex;flex-direction:column;gap:5px;padding:16px;margin:10px 0;border:1px solid #c3d6ce;border-radius:15px;background:#f6fbf8;color:#174638;text-decoration:none;overflow-wrap:anywhere}
+.teacher-task-empty{text-align:center;padding:30px 18px;color:#617b71;border:1px dashed #c3d6cb;border-radius:15px;background:#f8fbf9}
 </style>
 <link rel="manifest" href="/hani-push-manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="/hani-push-icon.png"></head>
 <body>

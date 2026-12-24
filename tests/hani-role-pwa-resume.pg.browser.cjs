@@ -1,0 +1,31 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{Pool}=require('pg'),{chromium,webkit,devices}=require('playwright');
+const {serve,sessions}=require('../server-development/sequential-http.cjs'),open=require('../server-development/sequential-store.cjs').open,studentOpen=require('../server-development/student-store.cjs').open,stageOpen=require('../server-development/legacy-stage.cjs').open;
+test('role-specific installed entry and old generic standalone recover only authenticated role cookies',{timeout:150000},async()=>{
+ const db=new URL(process.env.HANI_ROLE_PWA_DB);assert.equal(db.pathname,'/hani_role_pwa');assert.equal(db.username,'hani_test');assert.ok(['localhost','127.0.0.1'].includes(db.hostname)||process.env.GITHUB_ACTIONS==='true'&&db.hostname==='postgres');
+ const pool=new Pool({connectionString:db.href}),auth=sessions(pool),student=studentOpen(pool),stage=stageOpen(pool),root=path.join(__dirname,'..');let server,chrome,safari;
+ try{
+ for(const f of ['schema.sql','sessions.sql','legacy-stage.sql','staff-account-binding.sql','student-schema.sql','student-period-workflow.sql'])await pool.query(fs.readFileSync(path.join(root,'server-development',f),'utf8'));
+ const assets=require('../server-development/start.cjs').assets();assets['/api/signing/v5-original/index.html']={type:'text/html; charset=utf-8',body:fs.readFileSync(path.join(root,'v5-original/index.html'))};
+ server=serve(open(pool),auth,assets,{studentStore:student,legacyStage:stage,allowInsecureDevelopment:true});await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port;chrome=await chromium.launch();safari=await webkit.launch();
+ for(const [engine,opts,key] of [[chrome,{viewport:{width:1280,height:800}},'chromium'],[safari,{...devices['iPhone 13']},'webkit']]){
+ const school='pwa-resume-'+key,ids={teacher:school+'-teacher',parent:school+'-parent',manager:school+'-manager'},pass='synthetic-login-2468';
+ for(const [role,id] of Object.entries(ids)){await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[id,school,role]);await auth.provision(id,pass)}
+ const ctx=await engine.newContext(opts);await ctx.addInitScript(()=>Object.defineProperty(navigator,'standalone',{get:()=>true}));const entry=role=>origin+'/hani-portal.html?role='+role;
+ const login=async role=>{const p=await ctx.newPage();await p.goto(entry(role));await p.locator('#login:not([hidden])').waitFor();await p.locator('#account').fill(ids[role]);await p.locator('#password').fill(pass);await p.locator('#enter').click();await p.locator('#home:not([hidden])').waitFor();assert.equal(await p.evaluate(async()=> (await (await fetch('/api/signing/me')).json()).id),ids[role]);return p};
+ const verify=async(p,role)=>{await p.locator('#home:not([hidden])').waitFor();assert.equal(await p.locator('#login').isVisible(),false);assert.equal(await p.evaluate(async()=> (await (await fetch('/api/signing/me')).json()).id),ids[role]);assert.equal(await p.locator('link[rel=manifest]').getAttribute('href'),'/hani-push-manifest-'+role+'.webmanifest');};
+ const raw=await ctx.request.get(origin+'/api/signing/v5-original/index.html');assert.match(await raw.text(),/href="\/hani-push-manifest-manager.webmanifest"/);
+ const manifestIds=[];for(const role of Object.keys(ids)){const res=await ctx.request.get(origin+'/hani-push-manifest-'+role+'.webmanifest');assert.equal(res.status(),200);const manifest=await res.json();assert.equal(manifest.start_url,'/hani-portal.html?role='+role);assert.equal(manifest.display,'standalone');manifestIds.push(manifest.id)}assert.equal(new Set(manifestIds).size,3);
+ const first=await login('teacher');await first.close();
+ const reopened=await ctx.newPage();await reopened.goto(entry('teacher'));await verify(reopened,'teacher');await reopened.close();
+ const old=await ctx.newPage();await old.goto(origin+'/');await verify(old,'teacher');assert.match(old.url(),/role=teacher/);await old.close();
+ const parent=await login('parent');await parent.close();const manager=await login('manager');await manager.close();
+ for(const role of Object.keys(ids)){const p=await ctx.newPage();await p.goto(entry(role));await verify(p,role);await p.close();}
+ const generic=await ctx.newPage();await generic.goto(origin+'/');await verify(generic,'manager');await generic.evaluate(()=>localStorage.removeItem('hani-standalone-role-v1'));await generic.close();
+ const ambiguous=await ctx.newPage();await ambiguous.goto(origin+'/');await ambiguous.locator('#login:not([hidden])').waitFor();assert.equal(await ambiguous.locator('#home').isVisible(),false);assert.equal(await ambiguous.evaluate(async()=> (await fetch('/api/signing/me')).status),401);
+ const ordinary=await engine.newContext({...opts,storageState:await ctx.storageState()});const tab=await ordinary.newPage();await tab.goto(origin+'/');await tab.locator('#login:not([hidden])').waitFor();assert.equal(await tab.locator('#home').isVisible(),false);await ordinary.close();await ambiguous.close();
+ const logout=await ctx.newPage();await logout.goto(entry('teacher'));await verify(logout,'teacher');await logout.locator('#logout').click();await logout.locator('#login:not([hidden])').waitFor();await logout.close();const loggedOut=await ctx.newPage();await loggedOut.goto(entry('teacher'));await loggedOut.locator('#login:not([hidden])').waitFor();assert.equal(await loggedOut.locator('#home').isVisible(),false);await loggedOut.close();const stillParent=await ctx.newPage();await stillParent.goto(entry('parent'));await verify(stillParent,'parent');await stillParent.close();
+ const expired=await ctx.newPage();await expired.goto(entry('manager'));await verify(expired,'manager');await pool.query('DELETE FROM hani_sign_sessions WHERE account=$1',[ids.manager]);await expired.close();const expiredOpen=await ctx.newPage();await expiredOpen.goto(entry('manager'));await expiredOpen.locator('#login:not([hidden])').waitFor();assert.equal(await expiredOpen.locator('#home').isVisible(),false);await ctx.close();console.log('HANI_ROLE_PWA_FRESH_REOPEN_OLD_ICON_AMBIGUITY_LOGOUT_PASS '+key);
+ }
+ }finally{await chrome?.close();await safari?.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
+});

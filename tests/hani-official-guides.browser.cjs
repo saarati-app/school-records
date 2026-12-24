@@ -33,17 +33,17 @@ test('manager other files guides, real original PDF page navigation, QR, downloa
  await page.locator('#hani-other-files').click();await page.locator('#hani-guide-folder').click();await page.locator('.hani-guide-card').first().waitFor();
  assert.equal(await page.locator('.hani-guide-card').count(),15);assert.equal(page.url(),entry);assert.equal(context.pages().length,1);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));const conduct=page.locator('[data-guide-id="code-of-conduct-educational"]');
- await conduct.locator('canvas').waitFor();await conduct.locator('canvas').evaluate(c=>new Promise(resolve=>{const check=()=>c.width>=250?resolve():requestAnimationFrame(check);check()}));
+ await conduct.locator('canvas').waitFor();await conduct.locator('canvas').evaluate(c=>new Promise(resolve=>{const check=()=>c.width>=250&&c.width===c.height?resolve():requestAnimationFrame(check);check()}));
  const pix=await conduct.locator('canvas').evaluate(c=>({w:c.width,h:c.height,data:Array.from(c.getContext('2d').getImageData(0,0,c.width,c.height).data)}));
  assert.equal(jsQR(new Uint8ClampedArray(pix.data),pix.w,pix.h).data,origin+prefix+'code-of-conduct-educational.pdf');
- if(process.env.HANI_GUIDE_EVIDENCE){fs.mkdirSync(process.env.HANI_GUIDE_EVIDENCE,{recursive:true});await page.screenshot({path:path.join(process.env.HANI_GUIDE_EVIDENCE,label+'-guides.png')})}
- await conduct.locator('.hani-guide-qr').click();await page.locator('#hani-guide-view canvas[data-guide-page="1"]').waitFor({timeout:40000});assert.equal(page.url(),entry);
- await page.getByRole('button',{name:'التالي',exact:true}).click();await page.locator('#hani-guide-view canvas[data-guide-page="2"]').waitFor({timeout:20000});
- const canvasStats=await page.locator('#hani-guide-view canvas').evaluate(c=>{const pixel=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let ink=0;for(let i=0;i<pixel.length;i+=4)if(Math.min(pixel[i],pixel[i+1],pixel[i+2])<200)ink++;return {w:c.width,h:c.height,ink}});
- assert.ok(canvasStats.w>500&&canvasStats.h>500&&canvasStats.ink>100);
+ if(process.env.HANI_GUIDE_EVIDENCE){fs.mkdirSync(process.env.HANI_GUIDE_EVIDENCE,{recursive:true});await page.waitForTimeout(3500);await page.screenshot({path:path.join(process.env.HANI_GUIDE_EVIDENCE,label+'-guides.png')})}
+ await conduct.locator('.hani-guide-qr').click();await page.locator('#hani-guide-view img[data-guide-page="1"]').waitFor({timeout:40000});assert.equal(page.url(),entry);
+ await page.getByRole('button',{name:'التالي',exact:true}).click();await page.locator('#hani-guide-view img[data-guide-page="2"]').waitFor({timeout:20000});
+ const canvasStats=await page.locator('#hani-guide-view img').evaluate(async im=>{await im.decode();const c=document.createElement('canvas');c.width=200;c.height=280;const ctx=c.getContext('2d');ctx.drawImage(im,0,0,200,280);const pixel=ctx.getImageData(0,0,200,280).data;let ink=0,leftBlue=0,rightBlue=0;for(let y=50;y<200;y++)for(let x=0;x<200;x++){let i=(y*200+x)*4;if(Math.min(pixel[i],pixel[i+1],pixel[i+2])<200)ink++;if(pixel[i]<60&&pixel[i+1]>70&&pixel[i+1]<170&&pixel[i+2]>100&&pixel[i+2]<210){if(x<75)leftBlue++;if(x>125)rightBlue++}}return {w:im.naturalWidth,h:im.naturalHeight,ink,leftBlue,rightBlue}});
+ assert.ok(canvasStats.w>500&&canvasStats.h>500&&canvasStats.ink>100&&canvasStats.leftBlue>5*canvasStats.rightBlue&&canvasStats.leftBlue>500,JSON.stringify(canvasStats));
  const href=await page.getByRole('link',{name:'تنزيل الملف الأصلي'}).getAttribute('href');assert.equal(href,prefix+'code-of-conduct-educational.pdf');const downloaded=Buffer.from(await (await fetch(origin+href)).arrayBuffer());assert.equal(digest(downloaded),manifest.documents.find(x=>x.id==='code-of-conduct-educational').sha256);
- if(process.env.HANI_GUIDE_EVIDENCE)await page.screenshot({path:path.join(process.env.HANI_GUIDE_EVIDENCE,label+'-viewer.png')});
- await page.locator('#back').click();await page.locator('#hani-guide-page').waitFor();await page.getByRole('link',{name:'الاطلاع على الدليل'}).nth(3).click();await page.locator('#hani-guide-view canvas[data-guide-page="1"]').waitFor({timeout:40000});
+ if(process.env.HANI_GUIDE_EVIDENCE){await page.getByRole('button',{name:'السابق',exact:true}).click();await page.locator('#hani-guide-view img[data-guide-page="1"]').waitFor({timeout:20000});await page.screenshot({path:path.join(process.env.HANI_GUIDE_EVIDENCE,label+'-viewer.png')});}
+ await page.locator('#back').click();await page.locator('#hani-guide-page').waitFor();await page.getByRole('link',{name:'الاطلاع على الدليل'}).nth(3).click();await page.locator('#hani-guide-view img[data-guide-page="1"]').waitFor({timeout:40000});
  // Direct navigation Home from the open guide, without leaving the manager page.
  await page.locator('[data-hani-destination="home"]').click();await page.locator('.hani-home-main-grid').waitFor();assert.equal(page.url(),entry);assert.equal(context.pages().length,1);assert.equal(await page.locator('#hani-guide-view').count(),0);
  }finally{await browser.close()}

@@ -21,6 +21,7 @@ jobs:
       HANI_IDENTITY_PREVIEW_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_identity_preview
       HANI_PDF_PYTHON: /usr/bin/python3
       HANI_PDF_TIMEOUT_MS: '30000'
+      HANI_IDENTITY_ARTIFACTS: identity-preview-evidence
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,3 +32,10 @@ jobs:
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
       - run: node --test tests/hani-raw-template-previews.test.cjs tests/hani-modern-record-preview.pg.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: modern-ministry-pdf-preview-synthetic
+          path: identity-preview-evidence/*.pdf
+          if-no-files-found: error
+          retention-days: 7

@@ -2,7 +2,7 @@ name: Dot academic term mounted UI assurance
 on:
   push:
     branches: [task/v5-academic-browser-20261224, task/v5-academic-full-integration-20261224, task/v5-academic-settings-recovery-20261225, hani-v5-6-development]
-    paths: ['hani-*.js','v5-original/**','server-development/**','tests/hani-academic-scope*','tests/hani-raw-boot-preload.test.cjs','tests/hani-manager-staff-archive.pg.browser.cjs','tests/hani-staff-compact-absence.pg.browser.cjs','tests/hani-app-module-navigation.pg.browser.cjs','.github/workflows/dot-academic-term-mounted.yml']
+    paths: ['hani-*.js','v5-original/**','server-development/**','tests/hani-academic-scope*','tests/hani-raw-boot-preload.test.cjs','tests/hani-home-preview-navigation.browser.cjs','tests/hani-manzoomati-brand.test.cjs','tests/hani-manager-staff-archive.pg.browser.cjs','tests/hani-staff-compact-absence.pg.browser.cjs','tests/hani-app-module-navigation.pg.browser.cjs','.github/workflows/dot-academic-term-mounted.yml']
 permissions:
   contents: read
 jobs:

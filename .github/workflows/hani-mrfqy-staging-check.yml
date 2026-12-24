@@ -53,6 +53,8 @@ on:
       - 'tests/hani-native-v5-hosted-browser.cjs'
       - 'tests/hani-rootless-raw-release-check.cjs'
       - 'tests/hani-raw-boot-preload.test.cjs'
+      - 'tests/hani-home-preview-navigation.browser.cjs'
+      - 'tests/hani-manzoomati-brand.test.cjs'
       - '.github/workflows/hani-mrfqy-staging-check.yml'
       - 'docs/project/RELEASE_CHECKPOINT.json'
       - 'Dockerfile'

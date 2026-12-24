@@ -5,17 +5,19 @@
  function msg(t,err=false){$('status').textContent=t;$('status').dataset.error=err?'yes':'no';}
  async function req(url,data){const r=await fetch(url,{cache:'no-store',credentials:'same-origin',...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});const x=await r.json().catch(()=>null);if(!r.ok)throw Object.assign(Error(x?.error||'تعذر تحميل الإعلان'),{status:r.status});return x;}
  async function check(){const now=await req('/api/signing/me');if(!actor||actor.id!==now.id||actor.role!==now.role||actor.school!==now.school){clear();throw Object.assign(Error('تغيّر الحساب؛ أعد فتح الصفحة.'),{status:401});}}
- function clear(){draftDirty=false;epoch++;actor=null;edited=null;today=null;cursor=null;olderLoaded=false;firstIds=new Set();lastList='';$('editor').reset();$('editor').hidden=$('more').hidden=true;$('items').replaceChildren();}
+ function clear(){draftDirty=false;epoch++;actor=null;edited=null;today=null;cursor=null;olderLoaded=false;firstIds=new Set();lastList='';$('editor').reset();$('new-notice').hidden=$('editor').hidden=$('more').hidden=true;$('items').replaceChildren();}
+ function closeEditor(){if(draftDirty&&!confirm('لديك تعديلات غير محفوظة. هل تريد تركها؟'))return false;draftDirty=false;edited=null;$('editor').reset();$('editor').hidden=true;return true}
  function edit(x=null){
-  draftDirty=false;edited=x;$('editor').reset();$('mode').textContent=x?'تعديل الإعلان':'إعلان جديد';$('title').value=x?.title||'';$('body').value=x?.body||'';$('from').value=x?.from||today;$('through').value=x?.through||today;$('teacher').checked=!!x?.audienceTeacher;$('parent').checked=!!x?.audienceParent;$('published').checked=!!x?.published;$('remove-label').hidden=!(x?.attachments?.length);
+  if(draftDirty&&!confirm('لديك تعديلات غير محفوظة. هل تريد تركها؟'))return false;
+  draftDirty=false;edited=x;$('editor').reset();$('mode').textContent=x?'تعديل الإعلان':'إعلان جديد';$('title').value=x?.title||'';$('body').value=x?.body||'';$('from').value=x?.from||today;$('through').value=x?.through||today;$('teacher').checked=!!x?.audienceTeacher;$('parent').checked=!!x?.audienceParent;$('published').checked=!!x?.published;$('remove-label').hidden=!(x?.attachments?.length);$('editor').hidden=false;return true;
  }
  function card(x){
-  const a=el('article');a.dataset.noticeId=x.id;a.dataset.through=x.through;a.append(el('h3',x.title),el('p',x.body),el('p','مدة العرض: '+x.from+' إلى '+x.through));
+  const a=el('article');a.dataset.noticeId=x.id;a.dataset.through=x.through;const date=el('p','مدة العرض: '),stamp=value=>{const b=el('bdi',window.HaniHijriDate?.format(value)||value);b.dir='ltr';return b};date.append(stamp(x.from),el('span',window.HaniHijriDate?' هـ إلى ':' إلى '),stamp(x.through));if(window.HaniHijriDate){date.append(el('span',' هـ'));const g=el('small');g.style.display='block';g.textContent='ميلادي: ';for(const [i,value] of [x.from,x.through].entries()){if(i)g.append(el('span',' إلى '));const b=el('bdi',window.HaniHijriDate.format(value,'gregory'));b.dir='ltr';g.append(b)}date.append(g)}date.className='notice-date';a.append(el('h3',x.title),el('p',x.body),date);
   for(const f of x.attachments||[]){const link=el('a','تنزيل المرفق: '+f.name);link.href=api+'/files/'+encodeURIComponent(x.id)+'/'+encodeURIComponent(f.id);if(f.mime==='application/pdf'){link.setAttribute('data-hani-pdf-preview','');link.textContent='معاينة PDF: '+f.name}a.append(link,el('br'));}
   if(actor.role==='manager'){
    const label=!x.published?'غير منشور':x.from>today?'مجدول':x.through<today?'منتهي ومحفوظ':'ظاهر في البوابات المحددة';
    a.append(el('p',label+' | '+[x.audienceTeacher?'المعلمون':'',x.audienceParent?'أولياء الأمور':''].filter(Boolean).join('، ')));
-   const b=el('button','تعديل الإعلان أو إيقافه');b.onclick=()=>{if(!busy){edit(x);$('title').focus();}};a.append(b);
+   const b=el('button','تعديل الإعلان أو إيقافه');b.onclick=()=>{if(!busy&&edit(x))$('title').focus();};a.append(b);
   }return a;
  }
  async function load(older=false,quiet=false){
@@ -35,10 +37,10 @@
   const files=await readFiles(),b={title:$('title').value,body:$('body').value,from:$('from').value,through:$('through').value,audienceTeacher:$('teacher').checked,audienceParent:$('parent').checked,published:$('published').checked};
   if(edited)Object.assign(b,{id:edited.id,revision:edited.revision});
   if(files.length||$('remove').checked)b.attachments=files;
-  await check();await req(api,b);await load();edit();msg('تم الحفظ. العرض في البوابات فقط ضمن الفترة المحددة.');
+  await check();await req(api,b);await load();draftDirty=false;closeEditor();msg('تم الحفظ. العرض في البوابات فقط ضمن الفترة المحددة.');
  });};
- $('cancel').onclick=()=>edit();$('more').onclick=()=>run(()=>load(true));
- async function start(){clear();actor=await req('/api/signing/me');if(!['manager','teacher','parent'].includes(actor.role))throw Error('لا يتاح عرض الإعلانات لهذا الحساب.');await load();if(actor.role==='manager'){$('editor').hidden=false;$('list-title').textContent='أرشيف إعلانات المدرسة';edit();}}
+ $('new-notice').onclick=()=>{if(!busy&&edit())$('title').focus()};$('cancel').onclick=()=>closeEditor();$('more').onclick=()=>run(()=>load(true));
+ async function start(){clear();actor=await req('/api/signing/me');if(!['manager','teacher','parent'].includes(actor.role))throw Error('لا يتاح عرض الإعلانات لهذا الحساب.');await load();if(actor.role==='manager'){$('new-notice').hidden=false;$('list-title').textContent='أرشيف إعلانات المدرسة';}}
  window.addEventListener('pagehide',clear);window.addEventListener('pageshow',e=>{if(e.persisted)run(start);});
  function refreshRecipient(manual=false){
   if(!actor||document.hidden||!navigator.onLine||polling||busy){if(manual)msg('التحديث يحتاج اتصالًا أو أن ينتهي الطلب الحالي.');return;}

@@ -1,0 +1,45 @@
+name: Dot cross-surface compact audit
+on:
+  push:
+    branches: [task/v5-cross-surface-compact-20261224]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: isolated_test
+          POSTGRES_DB: hani_cross_surface
+        options: >-
+          --health-cmd "pg_isready -U hani_test -d hani_cross_surface"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      HANI_CROSS_SURFACE_DB: postgresql://hani_test:isolated_test@postgres:5432/hani_cross_surface
+      HANI_CROSS_SURFACE_ARTIFACTS: cross-surface-evidence
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git cat-file -e 114fa24e8bf19b92c9e8a4c54e8098a911390447:hani-teacher-portfolio.js
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: node --test tests/hani-cross-surface-compact.pg.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cross-surface-compact
+          path: cross-surface-evidence/*.png
+          if-no-files-found: warn

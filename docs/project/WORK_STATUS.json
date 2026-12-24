@@ -1,16 +1,16 @@
 {
-  "last_verified": "2026-12-24T11:06:21Z",
+  "last_verified": "2026-12-24T12:19:46Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "V5.13 published externally verified; approved role-specific login designs and public HTTPS role links.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "b19cd28f2de6fbc1fce5b541e290e4603637e317",
-  "staging_deployed_sha": "b19cd28f2de6fbc1fce5b541e290e4603637e317",
-  "infra_ref": "0740752befaeef3862710076b66f2f945d81c385",
-  "deployment_run": 51571338583,
-  "external_acceptance_run": 51571817588,
+  "verified_code_base": "114fa24e8bf19b92c9e8a4c54e8098a911390447",
+  "staging_deployed_sha": "114fa24e8bf19b92c9e8a4c54e8098a911390447",
+  "infra_ref": "8a1ea441fe37246ca35e8c64a98cb8af1cbbef8e",
+  "deployment_run": 51583188148,
+  "external_acceptance_run": 51583573437,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "V5.24 externally verified. Next: actual notification details, compact signing and manager meeting authoring, manager archive navigation and safe content revision.",
-  "next": "Integrate verified independent branches without changing live until mandatory gates; retain sequential approval and archive history.",
+  "active_scope": "V5.25 unified user-requested release published and externally verified. Physical acceptance pending. No new deployments queued.",
+  "next": "Await user physical record-by-record feedback, especially exact test absence cancellation in manager portal. Do not claim live trial data deletion; factual source correction not implemented. Public indexing watch continues.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,7 +55,7 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "f0b6e0280e98b359855d6a6d30d41110f9ad544d",
+  "previous_staging_deployed_sha": "b19cd28f2de6fbc1fce5b541e290e4603637e317",
   "verified_release": {
     "sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
     "scope": "V5 exact universal PDF preview, native raster/WebKit white fix, in-app PDF attachments/timetable, shared menu visual system/settings, public root PWA install identity",
@@ -5776,6 +5776,43 @@
     "deployed_at_utc": "2026-12-24T11:05:06Z",
     "verified_at_utc": "2026-12-24T11:06:21Z",
     "scope": "Authenticated teacher personal all-history endpoint (no range picker/manual refresh), exact roster name, separate absence and timed events, true PDF and original accountability link, 10s update, cross-account denial. Compact simple manager absence only, no publish confirm; existing reviewed draft route retained. Actual synthetic 2-teacher absence issued two accountability tasks and typed waiting with manager fallback without pupil schedule. Genuine unresolved data warnings remain distinct from pupil preparation. Physical acceptance pending.",
+    "physical_acceptance": false
+  },
+  "v5_unified_records_workflows_20261224": {
+    "status": "published externally verified",
+    "version": "V5.25",
+    "live_sha": "114fa24e8bf19b92c9e8a4c54e8098a911390447",
+    "full": 51581806857,
+    "rootless": 51581806994,
+    "stage": 51583188148,
+    "external": 51583573437,
+    "deployed_at_utc": "2026-12-24T12:18:54Z",
+    "verified_at_utc": "2026-12-24T12:19:46Z",
+    "unified_integrated_candidate": "77c67486d76fc93afe103977e2f03fe3cfab4743",
+    "integrated_focused_runs": {
+      "hijri": 51577983509,
+      "withdrawal": 51577983591,
+      "inperson": 51577983774,
+      "reissue": 51577983569,
+      "modern_student_group": 51577983621,
+      "renderer_meeting": 51577983502,
+      "archive": 51577983491,
+      "waiting": 51577983659,
+      "supervisor": 51577983555
+    },
+    "exact_final_shared": {
+      "ipad": 51581806912,
+      "calendar": 51581806831,
+      "personal": 51581806886,
+      "manager_daily": 51581806869,
+      "staff_batch_duplicate": 51581806938
+    },
+    "narrow_final_fix": {
+      "staff_current_fixture_proof": 51580986215,
+      "pdf_decode_quality_and_exact_download": 51581490014
+    },
+    "scope": "One unified release following physical user feedback: real typed notifications; compact teacher PDF+personal ink/optional response, actual manager meeting creation & exact PDF, numeric Hijri primary/Gregorian secondary; central bounded official PDF renderer priority and decoded preview quality; schoolwide/per-teacher archive absent and waiting with same-day real PDFs; reviewed waiting plan with editable available covers/manager and exact stale rejection, atomic absence+waiting issue; manager exact unapproved withdrawal and no unrelated mutation, original ink/audit retained, formal cancellation required for signed unapproved; content-only reissue with old exact archive and supervisor review retained; in-person teacher dual authentication and scoped personal ink/actual next slot; supervisor grant-scoped read-only direct PDF and optional derived review; no legacy built-in template creation/preview fallback (three old-only meeting types retired, approved source assets and historical official archives preserved); actual student daily first page periods, blank modern table and distinct performance route; confirmed note reset after full save. All isolated tests synthetic PG Chromium/WebKit; physical user device and school data acceptance not claimed.",
+    "limits": "Factual absence teacher/date/assignment correction, source-backed record edit and approved cancellation are intentionally denied until a safe dedicated source correction exists. Cloud browser could not open live user manager session due certificate common-name error; actual trial absence not cancelled. Legacy native hosted browser tests expect /api/signing/v5/index.html, current canonical /v5-original/index.html; those older fixture failures previously observed. Independent actual school data restoration and physical iOS acceptance separate.",
     "physical_acceptance": false
   }
 }

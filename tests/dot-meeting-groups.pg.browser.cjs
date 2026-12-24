@@ -114,7 +114,7 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    const teacherToken=await auth.login(teacherId,teacher.password),managerToken=await auth.issue(owner.id),recordRoute='/api/signing/records/'+record.id;
    const call=(token,url,b)=>fetch(origin+url,{method:b?'POST':'GET',headers:{Authorization:'Bearer '+token,...(b?{'Content-Type':'application/json'}:{})},body:b?JSON.stringify(b):undefined});
    const pdfCheck=async(token,p,subject)=>{const res=await call(token,p);assert.equal(res.status,200,p);const bytes=Buffer.from(await res.arrayBuffer()),pdf=await PDFDocument.load(bytes);assert.match(pdf.getSubject(),subject);assert.ok(pdf.getPageCount()>=3);assert.equal(pdf.getForm().getFields().length,0);
-     const result=spawnSync('pdftotext',['-raw','-','-'],{input:bytes,encoding:'utf8'});assert.equal(result.status,0);assert.match(result.stdout,/fixture-decision-unique/);assert.match(result.stdout,/fixture-duty-unique/);return bytes};
+     const result=spawnSync('pdftotext',['-raw','-','-'],{input:bytes,encoding:'utf8'});assert.equal(result.status,0);if(subject.source.includes('\\d+'))assert.match(result.stdout,/fixture-general-decision/);else{assert.match(result.stdout,/fixture-decision-unique/);assert.match(result.stdout,/fixture-duty-unique/)}return bytes};
    const preview=await pdfCheck(teacherToken,recordRoute+'/preview-pdf?version='+record.version,/Unapproved preview identity 14/);
    assert.equal(record.slots.every(x=>x.ink===null),true);
    const ink={version:1,strokes:[{width:.01,points:[[.1,.2],[.3,.4]]}]};

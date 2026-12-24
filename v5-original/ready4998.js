@@ -149,7 +149,7 @@ async function groupSigning(m,d,anchor){
   const resolvePerson=p=>{if(String(p.id)==='principal')return {account:owner,role:'manager'};const matches=bindings.bindings.filter(x=>x.source===String(p.id)&&x.active===true&&bindings.accounts.some(a=>a.id===x.target));if(matches.length!==1)throw Error('لم يرتبط بحساب بوابة بعد: '+p.name+'؛ أكمل الربط قبل طلب التوقيع.');return {account:matches[0].target,role:'teacher'}};
   const slots=[...attendees.map((p,i)=>({id:'attendance-'+(i+1),...resolvePerson(p)})),...members.map((p,i)=>({id:'duty-'+(i+1),...resolvePerson(p)})),{id:'manager',account:owner,role:'manager'}];
   const lines=x=>String(x||'').split('|').filter(Boolean).join('\n');
-  status.textContent='المحضر والتكليف محفوظان مركزيًا. قالب الهوية: '+identity.name+'؛ توقيع الحضور: '+(attendees.map(x=>x.name).join('، ')||'لا يوجد حضور مختار')+'؛ إقرار المهام: '+members.map(x=>x.name).join('، ')+'؛ ثم توقيع واعتماد المدير. لكل غرض توقيع مستقل.';
+  status.textContent=(combined?'المحضر والتكليف محفوظان مركزيًا. ':'المحضر محفوظ مركزيًا. ')+'قالب الهوية: '+identity.name+'؛ توقيع الحضور: '+(attendees.map(x=>x.name).join('، ')||'لا يوجد حضور مختار')+(combined?'؛ إقرار المهام: '+members.map(x=>x.name).join('، '):'')+'؛ ثم توقيع واعتماد المدير. لكل غرض توقيع مستقل.';
   const send=btn('إنشاء طلب التوقيع التتابعي',async()=>{send.disabled=true;try{
    if(!unchanged())throw Error('تغير المحضر؛ أعد فتح الطلب');
    const who=await centralJson('me');if(!who.ok||(await who.json()).id!==owner)throw Error('تغير حساب المدير');

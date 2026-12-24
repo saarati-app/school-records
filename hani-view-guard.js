@@ -101,7 +101,7 @@ function moduleTarget(url,role){
  try{const u=new URL(url,location.href),name=u.pathname.match(/^\/([a-z0-9-]+)\.html$/)?.[1];if(u.origin!==location.origin||!modulePages[role]?.has(name)||u.searchParams.has('paper')||u.searchParams.has('sourceStaff')||u.searchParams.has('sessionRole')||u.searchParams.has('role')&&u.searchParams.get('role')!==role)return null;u.searchParams.set('role',role);u.searchParams.set('portal','1');return u.pathname+u.search+u.hash}catch{return null;}
 }
 const moduleActive=()=>!!appPanel;
-function moduleStatus(panel,t){if(appPanel!==panel)return;panel.status.textContent=t;if(panel.ready){panel.status.hidden=false;panel.status.classList.add('hani-module-feedback');setTimeout(()=>{if(appPanel===panel&&panel.ready)panel.status.hidden=true;},3000);}}
+function moduleStatus(panel,t){if(appPanel!==panel)return;clearTimeout(panel.statusTimer);panel.status.textContent=t;if(panel.ready){panel.status.hidden=false;panel.status.classList.add('hani-module-feedback');panel.statusTimer=setTimeout(()=>{if(appPanel===panel&&panel.ready)panel.status.hidden=true;},12000);}}
 function discardModule(panel){if(appPanel!==panel)return;clearTimeout(panel.timeout);panel.frame?.remove();panel.frame=null;appPanel=null;if(panel.dialog.open)panel.dialog.close();panel.dialog.remove();schedule();window.dispatchEvent(new Event('hani-module-closed'));}
 function moduleSessionLost(panel){if(appPanel!==panel)return;panel.frame?.remove();panel.frame=null;moduleStatus(panel,'تغير الحساب؛ جارٍ فتح الدخول الآمن.');location.replace('/hani-portal.html?role='+panel.role);}
 async function verifyModuleActor(role,expected){let who;if(raw.test(location.pathname)){

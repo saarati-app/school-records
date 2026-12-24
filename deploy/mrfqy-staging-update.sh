@@ -301,6 +301,33 @@ if [[ -f deploy/supervisor-review-release.txt ]]; then
   done
 fi
 
+# Explicit isolated notification receipts migration; preserves existing data.
+notification_receipts_migrate=false
+notification_receipts_prepared=false
+notification_receipts_marker="$state/notification-receipts-stage.sha"
+if [[ -f deploy/notification-receipts-release.txt ]]; then
+  [[ -f deploy/supervisor-review-release.txt ]] || exit 8
+  notification_receipts_sql=server-development/notification-receipts.sql
+  notification_receipts_hash=$(sha256sum "$notification_receipts_sql" | cut -d' ' -f1)
+  [[ "$(cat deploy/notification-receipts-release.txt)" == "SYNTHETIC_NOTIFICATION_RECEIPTS_V1" ]] || exit 8
+  grep -Fxq "$notification_receipts_hash  ./notification-receipts.sql" "$work/new.schema" || exit 8
+  if grep -Fq '  ./notification-receipts.sql' "$work/old.schema"; then grep -Fxq "$notification_receipts_hash  ./notification-receipts.sql" "$work/old.schema" || exit 8; fi
+  notification_receipts_ready(){
+    [[ "$(account_query "$1" "SELECT to_regclass('public.hani_notification_receipts') IS NOT NULL AND has_table_privilege('hani','public.hani_notification_receipts','SELECT') AND has_table_privilege('hani','public.hani_notification_receipts','INSERT') AND NOT has_table_privilege('hani','public.hani_notification_receipts','UPDATE') AND has_column_privilege('hani','public.hani_notification_receipts','opened_at','UPDATE') AND NOT has_column_privilege('hani','public.hani_notification_receipts','item','UPDATE') AND NOT has_table_privilege('hani','public.hani_notification_receipts','DELETE') AND NOT has_table_privilege('hani','public.hani_notification_receipts','TRUNCATE')")" == t ]]
+  }
+  if [[ -e "$notification_receipts_marker" ]]; then
+    [[ -f "$notification_receipts_marker" && ! -L "$notification_receipts_marker" && "$(cat "$notification_receipts_marker")" == "$notification_receipts_hash" ]] || exit 8
+    notification_receipts_ready hani_acceptance || exit 8
+    notification_receipts_prepared=true
+  else
+    [[ "$(account_query hani_acceptance "SELECT to_regclass('public.hani_notification_receipts') IS NULL")" == t ]] || exit 8
+    notification_receipts_migrate=true
+  fi
+  for file in "$work/old.schema" "$work/new.schema"; do
+    grep -Fv '  ./notification-receipts.sql' "$file" > "$file.core"; mv "$file.core" "$file"
+  done
+fi
+
 # Owner preparation is separate; preserve the exact core digest and private guard.
 owner_prepared=false
 if [[ -f deploy/owner-dashboard-release.txt ]]; then
@@ -351,7 +378,7 @@ if [[ -f deploy/reconciliation-preview-release.txt ]]; then
   if [[ "$table_count" == 18 ]]; then
     [[ "$old" == 60949786a8c7a8827c86985c142b4f39e11478d6 ]] || { echo 'Unsupported original staging release'; exit 8; }
     HANI_RECONCILIATION_MIGRATE_CONFIRM=MIGRATE_SYNTHETIC_RECONCILIATION_ONLY bash deploy/mrfqy-reconciliation-migration.sh "$1"
-  elif [[ ! -f "$state/reconciliation-migration.sha" ]] || { [[ "$table_count" != 23 ]] && ! { [[ "$table_count" == 24 && "$owner_prepared" == true ]] || [[ "$table_count" == 26 && "$owner_prepared" == true && "$native_prepared" == true ]] || [[ "$table_count" == 28 && "$account_prepared" == true ]] || [[ "$table_count" == 29 && "$binding_prepared" == true && "$account_prepared" == true ]] || [[ "$table_count" == 32 && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 34 && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 35 && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 37 && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 38 && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]]; }; }; then
+  elif [[ ! -f "$state/reconciliation-migration.sha" ]] || { [[ "$table_count" != 23 ]] && ! { [[ "$table_count" == 24 && "$owner_prepared" == true ]] || [[ "$table_count" == 26 && "$owner_prepared" == true && "$native_prepared" == true ]] || [[ "$table_count" == 28 && "$account_prepared" == true ]] || [[ "$table_count" == 29 && "$binding_prepared" == true && "$account_prepared" == true ]] || [[ "$table_count" == 32 && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 34 && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 35 && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 37 && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 38 && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 39 && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]]; }; }; then
     echo 'Unexpected reconciliation migration state; refusal'; exit 8
   fi
   reconciliation_env=(-e HANI_STAFF_RECONCILIATION_SYNTHETIC=ENABLE_SYNTHETIC_RECONCILIATION_PREVIEW)
@@ -623,6 +650,31 @@ if [[ "$supervisor_review_migrate" == true ]]; then
   supervisor_review_prepared=true
   echo HANI_SUPERVISOR_REVIEW_MIGRATION_PRESERVED_ALL_37_TABLES
 fi
+if [[ "$notification_receipts_migrate" == true ]]; then
+  [[ "$supervisor_review_prepared" == true && "$owner_prepared" == true ]] || exit 8
+  test "${#tables[@]}" = 38
+  [[ "$(account_query hani_acceptance "SELECT count(*)>0 AND bool_and(school='hani-acceptance-synthetic') FROM hani_sign_accounts")" == t ]] || exit 8
+  notification_receipts_apply(){
+    { cat "$notification_receipts_sql"; printf '%s\n' 'GRANT SELECT, INSERT, UPDATE(opened_at) ON public.hani_notification_receipts TO hani;'; } | podman exec -i "$db" psql -X -1 -v ON_ERROR_STOP=1 -U postgres -d "$1" -f - >/dev/null
+    notification_receipts_ready "$1"
+  }
+  notification_receipts_apply "$verify"
+  notification_receipts_apply "$verify" # Rehearse idempotence against the restored database.
+  test "$(account_query "$verify" "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 39
+  test "$(account_query "$verify" "SELECT count(*) FROM public.hani_notification_receipts")" = 0
+  digest_tables "$verify" notification-receipts-restored "${tables[@]}"
+  for table in "${tables[@]}"; do cmp "$work/hani_acceptance.$table" "$work/notification-receipts-restored.$table"; done
+  notification_receipts_apply hani_acceptance
+  digest_tables hani_acceptance notification-receipts-live "${tables[@]}"
+  for table in "${tables[@]}"; do cmp "$work/hani_acceptance.$table" "$work/notification-receipts-live.$table"; done
+  account_query hani_acceptance "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename" > "$work/hani_acceptance.tables"
+  mapfile -t tables < "$work/hani_acceptance.tables"; test "${#tables[@]}" = 39
+  test "$(account_query hani_acceptance "SELECT count(*) FROM public.hani_notification_receipts")" = 0
+  account_query hani_acceptance "SELECT row_to_json(t)::text FROM public.hani_notification_receipts t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/hani_acceptance.hani_notification_receipts"
+  printf '%s\n' "$notification_receipts_hash" > "$notification_receipts_marker.new"; mv -T "$notification_receipts_marker.new" "$notification_receipts_marker"
+  notification_receipts_prepared=true
+  echo HANI_NOTIFICATION_RECEIPTS_MIGRATION_PRESERVED_ALL_38_TABLES
+fi
 podman exec "$db" dropdb -U postgres "$verify"
 verify_created=false
 echo HANI_STAGE_BACKUP_RESTORE_VERIFIED
@@ -711,6 +763,11 @@ if [[ "$supervisor_review_prepared" == true ]]; then
   probe hani-sequential-ui.html
   test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/api/signing/records/synthetic-probe/supervisor-reviews")" = 401
   echo HANI_SUPERVISOR_REVIEW_HOSTED_READY
+fi
+if [[ "$notification_receipts_prepared" == true ]]; then
+  notification_receipts_ready hani_acceptance || exit 8
+  test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/api/signing/notification-timeline")" = 401
+  echo HANI_NOTIFICATION_RECEIPTS_HOSTED_READY
 fi
 printf '%s\n' "$1" > "$state/release.sha.new"
 mv -T "$state/release.sha.new" "$state/release.sha"

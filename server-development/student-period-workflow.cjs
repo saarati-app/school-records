@@ -2,6 +2,7 @@
 const {randomUUID,createHash}=require('node:crypto'),{validInk}=require('./sequential-policy.cjs'),rules=require('./student-attendance.cjs'),files=require('./message-attachments.cjs');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 const text=(v,n=2000)=>{if(v===undefined)return '';if(typeof v!=='string'||v.length>n)fail(400,'Invalid text');return v.trim()};
+const closure=require('./student-day-closure.cjs');
 const op=x=>Number.isInteger(x)&&x>=1&&x<=7;
 const minute=t=>t.getUTCHours()*60+t.getUTCMinutes();
 const nowRiyadh=()=>new Date(Date.now()+10800000);
@@ -27,7 +28,7 @@ function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=nu
   return slots.filter(p=>op(p.period)&&!p.scheduleVacancy&&staff.includes(p.teacher)&&approved.some(t=>t.period===p.period&&t.start===p.start&&t.end===p.end&&(t.teacher===p.teacher||p.waiting?.original===t.teacher&&p.waiting.cover===p.teacher&&p.waiting.reference)));
  }
  async function attendance(c,a,b){
-  if(!activeStaff(a))fail(403,'Forbidden');const r=await read(c,a,b.student,b.date,true);
+  if(!activeStaff(a))fail(403,'Forbidden');const closureEnabled=await closure.ensureOpen(c,a,b.date);const r=await read(c,a,b.student,b.date,true);
   const response=(state,version)=>{if(a.role!=='teacher')return {state,version};const {scopedLeave,lastScopedAttendanceOperation,...other}=state;return {state:{...other,leave:null,slots:state.slots.filter(p=>p.teacher===a.id)},version}};
   if(b.operationId!==undefined&&(a.role!=='manager'||b.expectedActor!==a.id||typeof b.operationId!=='string'||! /^[0-9a-f-]{36}$/i.test(b.operationId)))fail(403,'Invalid queued request');
   const fingerprint=b.operationId?createHash('sha256').update(JSON.stringify([b.action,b.version,b.period??null,b.status??null,b.minute??null,b.recipient??null,b.reason??null])).digest('hex'):null;
@@ -62,13 +63,13 @@ function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=nu
     }
    }
   }catch(e){if(e.status)throw e;fail(409,e.message)}
-  n={...n,slots:n.slots.map(p=>owned.some(x=>x.period===p.period)&&p!==r.state.slots.find(x=>x.period===p.period)?{...p,parentReleased:false,parentDecision:null}:p)};
+  n={...n,...(closureEnabled?{dailyApprovalRequired:true,dailyParentRelease:null}:{}),slots:n.slots.map(p=>owned.some(x=>x.period===p.period)&&p!==r.state.slots.find(x=>x.period===p.period)?{...p,parentReleased:false,parentDecision:null}:p)};
   if(b.operationId)n.lastScopedAttendanceOperation={id:b.operationId,actor:a.id,fingerprint};else delete n.lastScopedAttendanceOperation;
   const version=r.version+1;
   await c.query('UPDATE hani_student_days SET state=$1,version=$2 WHERE school=$3 AND student=$4 AND day=$5',[JSON.stringify(n),version,a.school,b.student,b.date]);
   // Period follow-up is never delivered to guardians automatically. A real
   // whole-day absence remains eligible for the established absence inquiry.
-  for(const e of rules.notifications(r.state,n).filter(x=>x.type==='day-inquiry'))await c.query('INSERT INTO hani_student_events(school,student,day,event_key,kind,payload) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING',[a.school,b.student,b.date,e.key,e.type,JSON.stringify(e)]);
+  for(const e of (closureEnabled?[]:rules.notifications(r.state,n).filter(x=>x.type==='day-inquiry')))await c.query('INSERT INTO hani_student_events(school,student,day,event_key,kind,payload) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING',[a.school,b.student,b.date,e.key,e.type,JSON.stringify(e)]);
   await audit(c,a,n,b.action,version);
   return response(n,version);
  }
@@ -120,6 +121,32 @@ function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=nu
   const result=await run();
   return {...result,operationKey:key};
  }
+ async function buildDailyReport(c,a,date,grade,section){
+  if(grade!==null||section!==null)gradeSection(grade,section);
+  const q=await c.query(`SELECT d.student,d.state FROM hani_student_days d JOIN hani_sign_accounts s ON s.id=d.student AND s.active AND s.role='student' AND s.school=d.school WHERE d.school=$1 AND d.day=$2 AND ($3::int IS NULL OR (d.state->'profile'->>'grade')::int=$3 AND d.state->'profile'->>'section'=$4) ORDER BY (d.state->'profile'->>'grade')::int,d.state->'profile'->>'section',d.state->'profile'->>'name',d.student`,[a.school,date,grade,section]);
+  const pending=q.rows.map(r=>r.student),approved=(await c.query(`SELECT r.student,r.parent,r.body FROM hani_absence_replies r JOIN hani_sign_parent_links l ON l.school=r.school AND l.student=r.student AND l.parent=r.parent JOIN hani_sign_accounts p ON p.id=r.parent AND p.school=r.school AND p.active AND p.role='parent' WHERE r.school=$1 AND r.day=$2 AND r.status='approved' AND r.student=ANY($3::text[]) ORDER BY r.decided_at DESC NULLS LAST,r.parent`,[a.school,date,pending])).rows;
+  const direct=(await c.query("SELECT id,student,period,fields,attachments FROM hani_student_period_work WHERE school=$1 AND day=$2 AND kind='absence-evidence' AND student=ANY($3::text[]) ORDER BY changed_at DESC",[a.school,date,pending])).rows;
+  const educational=(await c.query("SELECT student,period,teacher,fields,status,parent_reply FROM hani_student_period_work WHERE school=$1 AND day=$2 AND kind='educational' AND student=ANY($3::text[]) ORDER BY changed_at DESC",[a.school,date,pending])).rows;
+  const ev=[];let bytes=0;
+  function add(studentId,x){const data=x.data||x.content.toString('base64');bytes+=data.length;if(bytes>24000000)fail(413,'Export evidence exceeds safe size');ev.push({studentId,date,id:x.id,name:x.name,type:x.mime,data,sha:x.sha256,status:'approved'})}
+  const students=[];
+  for(const {student,state:s} of q.rows){
+   const absent=new Set(s.slots.filter(p=>p.status==='absent').map(p=>p.period)),official=s.dayDecision==='absent'||absent.size>0,replies=official?approved.filter(x=>x.student===student):[],manuals=official?direct.filter(x=>x.student===student&&(s.dayDecision==='absent'||absent.has(x.period))):[];
+   const periodReplies=educational.filter(x=>x.student===student&&absent.has(x.period)&&x.status==='forwarded'&&x.parent_reply);
+   for(const reply of replies){const f=await c.query('SELECT id,name,mime,content,sha256 FROM hani_absence_reply_files WHERE school=$1 AND day=$2 AND student=$3 AND parent=$4 ORDER BY id',[a.school,date,student,reply.parent]);for(const x of f.rows)add(student,x)}
+   for(const manual of manuals)for(const x of manual.attachments)add(student,x);
+   for(const e of periodReplies)for(const x of e.parent_reply.attachments)add(student,x);
+   const bodies=[...replies.map(x=>({body:x.body,source:'ولي الأمر'})),...manuals.map(x=>({body:x.fields.note,source:'إفادة رفعها المدير — الحصة '+x.period})),...periodReplies.map(x=>({body:x.parent_reply.body,signature:x.parent_reply.signature,source:'ولي الأمر — الحصة '+x.period}))];
+   const parentEvidence=bodies.length?{status:'approved',body:bodies.map(x=>x.source+'： '+(x.body||'مرفق دون نص')).join('\n'),source:'الإفادات المعتمدة',...(bodies.length===1&&bodies[0].signature?{signature:bodies[0].signature}:{})}:null;
+   students.push({id:student,name:s.profile?.name||student,grade:s.profile?.grade,section:s.profile?.section,days:[{date,dayDecision:s.dayDecision,leave:s.leave,slots:s.slots.filter(x=>op(x.period)).map(p=>({...p,lateMinutes:educational.find(x=>x.student===student&&x.period===p.period&&x.teacher===p.teacher)?.fields.lateMinutes??null})),parentEvidence}]});
+  }
+  if(await closure.ready(c)){const existing=new Set(students.map(s=>s.id));const profiles=(await c.query("SELECT p.student,p.name,p.grade,p.section FROM hani_student_profiles p JOIN hani_sign_accounts s ON s.id=p.student AND s.active AND s.school=p.school AND s.role='student' WHERE p.school=$1 AND ($2::int IS NULL OR p.grade=$2 AND p.section=$3) ORDER BY p.grade,p.section,p.name,p.student",[a.school,grade,section])).rows;for(const p of profiles)if(!existing.has(p.student))students.push({id:p.student,name:p.name,grade:p.grade,section:p.section,days:[{date,dayDecision:null,leave:null,slots:[],parentEvidence:null,unprepared:true}]});}
+  students.sort((x,y)=>Number(x.grade||0)-Number(y.grade||0)||String(x.section||'').localeCompare(String(y.section||''),'ar')||x.name.localeCompare(y.name,'ar')||x.id.localeCompare(y.id));
+  const stageAvailable=(await c.query("SELECT to_regclass('public.hani_legacy_stage') IS NOT NULL AS ready")).rows[0].ready,localName=stageAvailable?(await c.query("SELECT payload->>'school' AS name FROM hani_legacy_stage WHERE school=$1",[a.school])).rows[0]?.name:null;
+  return {school:localName|| (a.school==='hani-acceptance-synthetic'?'مدرسة الحني الابتدائية':'المدرسة'),grade,section,from:date,to:date,students,evidence:ev};
+ }
+ async function latestArchive(c,a,date,revision=null){return (await c.query("SELECT revision,snapshot,pdf,byte_digest,closed_at,reopened_at FROM hani_student_day_archive WHERE school=$1 AND day=$2 AND ($3::int IS NULL OR revision=$3) ORDER BY revision DESC LIMIT 1",[a.school,date,revision])).rows[0]||null;}
+ async function dayVersions(c,a,date){const q=await c.query("SELECT s.id AS student,COALESCE(d.version,0) AS version FROM hani_sign_accounts s LEFT JOIN hani_student_days d ON d.school=s.school AND d.student=s.id AND d.day=$2 LEFT JOIN hani_student_profiles p ON p.school=s.school AND p.student=s.id WHERE s.school=$1 AND s.active AND s.role='student' AND (d.student IS NOT NULL OR p.student IS NOT NULL) ORDER BY s.id",[a.school,date]);return q.rows.map(r=>[r.student,r.version]);}
  return {
  history(session,student,from,to){return tx(async c=>{
   const a=await actor(c,session);if(a.role!=='manager')fail(403,'Manager only');validDate(from);validDate(to);await ready(c);
@@ -150,28 +177,30 @@ function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=nu
   });
   return {student:studentRow.id,name:studentRow.name,from,to,days,counts:counters};
  })},
- dailyReport(session,date,grade,section){return tx(async c=>{
-  const a=await actor(c,session);if(a.role!=='manager')fail(403,'Manager only');validDate(date);await ready(c);
-  if(grade!==null||section!==null)gradeSection(grade,section);
-  const q=await c.query(`SELECT d.student,d.state FROM hani_student_days d JOIN hani_sign_accounts s ON s.id=d.student AND s.active AND s.role='student' AND s.school=d.school WHERE d.school=$1 AND d.day=$2 AND ($3::int IS NULL OR (d.state->'profile'->>'grade')::int=$3 AND d.state->'profile'->>'section'=$4) ORDER BY d.student`,[a.school,date,grade,section]);
-  const pending=q.rows.map(r=>r.student),approved=(await c.query(`SELECT r.student,r.parent,r.body FROM hani_absence_replies r JOIN hani_sign_parent_links l ON l.school=r.school AND l.student=r.student AND l.parent=r.parent JOIN hani_sign_accounts p ON p.id=r.parent AND p.school=r.school AND p.active AND p.role='parent' WHERE r.school=$1 AND r.day=$2 AND r.status='approved' AND r.student=ANY($3::text[]) ORDER BY r.decided_at DESC NULLS LAST,r.parent`,[a.school,date,pending])).rows;
-  const direct=(await c.query("SELECT id,student,period,fields,attachments FROM hani_student_period_work WHERE school=$1 AND day=$2 AND kind='absence-evidence' AND student=ANY($3::text[]) ORDER BY changed_at DESC",[a.school,date,pending])).rows;
-  const educational=(await c.query("SELECT student,period,teacher,fields,status,parent_reply FROM hani_student_period_work WHERE school=$1 AND day=$2 AND kind='educational' AND student=ANY($3::text[]) ORDER BY changed_at DESC",[a.school,date,pending])).rows;
-  const ev=[];let bytes=0;
-  function add(studentId,x){const data=x.data||x.content.toString('base64');bytes+=data.length;if(bytes>24000000)fail(413,'Export evidence exceeds safe size');ev.push({studentId,date,id:x.id,name:x.name,type:x.mime,data,sha:x.sha256,status:'approved'})}
-  const students=[];
-  for(const {student,state:s} of q.rows){
-   const absent=new Set(s.slots.filter(p=>p.status==='absent').map(p=>p.period)),official=s.dayDecision==='absent'||absent.size>0,replies=official?approved.filter(x=>x.student===student):[],manuals=official?direct.filter(x=>x.student===student&&(s.dayDecision==='absent'||absent.has(x.period))):[];
-   const periodReplies=educational.filter(x=>x.student===student&&absent.has(x.period)&&x.status==='forwarded'&&x.parent_reply);
-   for(const reply of replies){const f=await c.query('SELECT id,name,mime,content,sha256 FROM hani_absence_reply_files WHERE school=$1 AND day=$2 AND student=$3 AND parent=$4 ORDER BY id',[a.school,date,student,reply.parent]);for(const x of f.rows)add(student,x)}
-   for(const manual of manuals)for(const x of manual.attachments)add(student,x);
-   for(const e of periodReplies)for(const x of e.parent_reply.attachments)add(student,x);
-   const bodies=[...replies.map(x=>({body:x.body,source:'ولي الأمر'})),...manuals.map(x=>({body:x.fields.note,source:'إفادة رفعها المدير — الحصة '+x.period})),...periodReplies.map(x=>({body:x.parent_reply.body,signature:x.parent_reply.signature,source:'ولي الأمر — الحصة '+x.period}))];
-   const parentEvidence=bodies.length?{status:'approved',body:bodies.map(x=>x.source+'： '+(x.body||'مرفق دون نص')).join('\n'),source:'الإفادات المعتمدة',...(bodies.length===1&&bodies[0].signature?{signature:bodies[0].signature}:{})}:null;
-   students.push({id:student,name:s.profile?.name||student,grade:s.profile?.grade,section:s.profile?.section,days:[{date,dayDecision:s.dayDecision,leave:s.leave,slots:s.slots.filter(x=>op(x.period)).map(p=>({...p,lateMinutes:educational.find(x=>x.student===student&&x.period===p.period&&x.teacher===p.teacher)?.fields.lateMinutes??null})),parentEvidence}]});
+ dailyReport(session,date,grade,section){return tx(async c=>{const a=await actor(c,session);if(a.role!=='manager')fail(403,'Manager only');validDate(date);await ready(c);return buildDailyReport(c,a,date,grade,section);})},
+ dayArchiveStatus(session,date){return tx(async c=>{const a=await actor(c,session);if(a.role!=='manager')fail(403,'Manager only');validDate(date);if(!await closure.ready(c))return {enabled:false};const current=await closure.current(c,a,date);const history=(await c.query("SELECT day::text AS date,revision,closed_at AS \"closedAt\",reopened_at AS \"reopenedAt\" FROM hani_student_day_archive WHERE school=$1 ORDER BY day DESC,revision DESC LIMIT 500",[a.school])).rows;return {enabled:true,...closure.meta(current),history};})},
+ dayArchiveAction(session,b){return tx(async c=>{const a=await actor(c,session);if(a.role!=='manager'||b.expectedAccount!==a.id)fail(403,'Manager only');validDate(b.date);if(!await closure.ready(c))fail(503,'Daily archive unavailable');await closure.lock(c,a,b.date);const old=await closure.current(c,a,b.date);
+  if(b.action==='close'){
+   if(old&&!old.reopened_at)return {enabled:true,...closure.meta(old),alreadyClosed:true};
+   if((old?.revision||0)!==b.expectedRevision)fail(409,'تغير إصدار الكشف؛ حدّثه أولًا');
+   if(!Array.isArray(b.versions)||b.versions.length>1000)fail(400,'Expected complete roster');const expected=b.versions.slice().sort((x,y)=>String(x[0]).localeCompare(String(y[0]))),current=(await dayVersions(c,a,b.date)).sort((x,y)=>String(x[0]).localeCompare(String(y[0])));if(JSON.stringify(expected)!==JSON.stringify(current))fail(409,'تغير رصد الطلاب؛ راجع الكشف قبل إغلاقه');
+   const report=await buildDailyReport(c,a,b.date,null,null);if(!report.students.length)fail(400,'لا يوجد طلاب لهذا اليوم');
+   const revision=(old?.revision||0)+1;const bytes=await require('./v5-student-register-pdf.cjs').renderStudentRegister({...report,closedRevision:revision});
+   const snapshot={date:b.date,school:report.school,students:report.students.map(closure.snapshotStudent)};
+   const q=await c.query("INSERT INTO hani_student_day_archive(school,day,revision,snapshot,pdf,byte_digest,closed_by) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING revision,closed_at,reopened_at",[a.school,b.date,revision,JSON.stringify(snapshot),bytes,closure.digest(bytes),a.id]);return {enabled:true,...closure.meta(q.rows[0])};
   }
-  return {school:a.school==='hani-acceptance-synthetic'?'مدرسة الحني الابتدائية':'المدرسة',grade,section,from:date,to:date,students,evidence:ev};
+  if(!old||old.reopened_at||old.revision!==b.expectedRevision)fail(409,'الكشف ليس مغلقًا بهذا الإصدار');
+  if(b.action==='reopen'){const q=await c.query("UPDATE hani_student_day_archive SET reopened_at=now(),reopened_by=$4 WHERE school=$1 AND day=$2 AND revision=$3 AND reopened_at IS NULL RETURNING revision,closed_at,reopened_at",[a.school,b.date,old.revision,a.id]);return {enabled:true,...closure.meta(q.rows[0])};}
+  if(b.action==='send'){
+   const row=await read(c,a,b.student,b.date,true);const s=row.state;if(!s.slots.some(p=>p.status==='absent'))fail(409,'لا يوجد غياب مسجل لهذا الطالب');
+   const archived=await latestArchive(c,a,b.date,old.revision),prior=archived.snapshot.students.find(x=>x.id===b.student);if(!prior)fail(409,'الطالب ليس في الإصدار المغلق');const now=closure.snapshotStudent({id:b.student,name:s.profile?.name||b.student,grade:s.profile?.grade,section:s.profile?.section,days:[{date:b.date,dayDecision:s.dayDecision,leave:s.leave,slots:s.slots.filter(p=>op(p.period))}]});if(closure.attendanceShape(now)!==closure.attendanceShape(prior))fail(409,'تغيرت بيانات الحضور؛ أعد إغلاق الكشف أولًا');
+   const parent=await link(c,a,{student:b.student},b.parent);if(s.dailyParentRelease?.parent===parent&&s.dailyParentRelease.revision===old.revision)return {sent:true,alreadySent:true,revision:old.revision};
+   const changed={...s,dailyApprovalRequired:true,dailyParentRelease:{parent,revision:old.revision},slots:s.slots.map(p=>({...p,parentDecision:p.parentDecision==='approved'?'approved':'internal'}))};const next=row.version+1;await c.query('UPDATE hani_student_days SET state=$1,version=$2 WHERE school=$3 AND student=$4 AND day=$5',[JSON.stringify(changed),next,a.school,b.student,b.date]);await c.query("INSERT INTO hani_student_events(school,student,day,event_key,kind,payload) VALUES($1,$2,$3,$4,'daily-absence',$5) ON CONFLICT(school,event_key) DO UPDATE SET payload=EXCLUDED.payload",[a.school,b.student,b.date,b.student+':'+b.date+':daily-absence',JSON.stringify({revision:old.revision})]);await audit(c,a,changed,'daily-absence-release',next);return {sent:true,revision:old.revision};
+  }
+  fail(400,'Invalid daily archive action');
  })},
+ dayArchivePdf(session,date,revision=null){return tx(async c=>{const a=await actor(c,session);if(a.role!=='manager')fail(403,'Manager only');validDate(date);if(!await closure.ready(c))return null;const r=await latestArchive(c,a,date,revision);if(!r||revision===null&&r.reopened_at)return null;if(closure.digest(r.pdf)!==r.byte_digest)fail(409,'تعذر التحقق من نسخة السجل المحفوظة');return r.pdf;})},
+ parentDayPdf(session,date,student){return tx(async c=>{const a=await actor(c,session);if(a.role!=='parent')fail(403,'Parent only');validDate(date);if(!await closure.ready(c))fail(404,'Report not found');await link(c,a,{student},a.id);const r=await read(c,a,student,date);if(r.state.dailyParentRelease?.parent!==a.id)fail(404,'Report not found');const archive=await latestArchive(c,a,date,r.state.dailyParentRelease.revision),pupil=archive?.snapshot.students.find(x=>x.id===student);if(!pupil)fail(404,'Report not found');return require('./v5-student-register-pdf.cjs').renderStudentRegister({school:archive.snapshot.school,from:date,to:date,students:[pupil],evidence:[]});})},
  tick(){return tx(async c=>{
   await ready(c);const date=nowRiyadh().toISOString().slice(0,10);
   const q=await c.query('SELECT DISTINCT school FROM hani_student_days WHERE day=$1 ORDER BY school',[date]);
@@ -183,17 +212,17 @@ function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=nu
    if(activeStaff(a))await scan(c,a,date);
    const q=await c.query(`SELECT w.*,w.xmin::text AS workflow_revision,w.day::text AS date FROM hani_student_period_work w JOIN hani_sign_accounts s ON s.id=w.student AND s.school=w.school AND s.active AND s.role='student' WHERE w.school=$1 AND w.day=$2 AND ($3='manager' OR $3='teacher' AND w.kind='educational' AND w.teacher=$4 OR $3='parent' AND w.parent=$4 AND w.status IN ('parent-notified','replied','forwarded') AND EXISTS(SELECT 1 FROM hani_sign_parent_links l WHERE l.school=w.school AND l.student=w.student AND l.parent=$4)) ORDER BY w.grade,w.section,w.period,w.student`,[a.school,date,a.role,a.id]);
    const alerts=activeStaff(a)?(await c.query(`SELECT day::text AS date,grade,section,period,teacher,'missing-submission' AS kind,'open' AS status,reminded_at AS "remindedAt" FROM hani_student_period_alerts WHERE school=$1 AND day=$2 AND submitted_at IS NULL AND (noticed_at IS NOT NULL OR reminded_at IS NOT NULL) AND ($3='manager' OR teacher=$4) ORDER BY grade,section,period`,[a.school,date,a.role,a.id])).rows:[];
-   return {items:q.rows.map(r=>DTO(r,a)),alerts,offlineReplay:await replayReady(c)};
+   if(a.role==='manager'&&alerts.length){const directory=canonicalDirectory?await canonicalDirectory(c,a,{lockStage:false}):null;for(const alert of alerts){const name=alert.teacher===a.id?'مدير المدرسة':directory?.displayName?.(alert.teacher);if(name)alert.teacherName=name;}}return {items:q.rows.map(r=>DTO(r,a)),alerts,offlineReplay:await replayReady(c)};
  })},
  action(session,b){return tx(async c=>{const a=await actor(c,session);if(!b||typeof b!=='object')fail(400,'Invalid input');await ready(c);const action=b.action;
    const run=async()=>{
    if(['absence-evidence','education-evidence'].includes(action)){
     if(a.role!=='manager')fail(403,'Manager only');
-    validDate(b.date);const r=await read(c,a,b.student,b.date,true);
+    validDate(b.date);await closure.ensureOpen(c,a,b.date);const r=await read(c,a,b.student,b.date,true);
     if(action==='absence-evidence'&&r.state.dayDecision!=='absent'&&!r.state.slots.some(x=>x.status==='absent'))fail(409,'Actual absence required');
     const profile=r.state.profile||{},slots=action==='absence-evidence'?r.state.slots.filter(x=>op(x.period)):await permitted(c,a,r,r.state.slots),p=slots.find(x=>action==='absence-evidence'?(x.status==='absent'||r.state.dayDecision==='absent')&&(b.period===undefined||b.period===x.period):x.period===b.period);
     if(!profile.grade||!profile.section||!p)fail(409,'Prepared daily record required');
-    const note=text(b.body,4000),attachments=packed(b.attachments);
+    const note=text(b.body,4000),attachments=packed(b.attachments);if(b.append===true&&action==='absence-evidence'){const previous=(await c.query("SELECT fields,attachments FROM hani_student_period_work WHERE school=$1 AND student=$2 AND day=$3 AND period=$4 AND teacher=$5 AND kind='absence-evidence' FOR UPDATE",[a.school,b.student,b.date,p.period,a.id])).rows[0];if(previous){const old=previous.fields?.note||'',notes=old.split('\n\n');const combined=note&&!notes.includes(note)?[old,note].filter(Boolean).join('\n\n'):old;if(combined.length>4000)fail(400,'الإفادة أطول من الحد');const seen=new Set((previous.attachments||[]).map(x=>x.sha256)),merged=[...(previous.attachments||[]),...attachments.filter(x=>!seen.has(x.sha256))];if(merged.length>10||merged.reduce((n,x)=>n+x.data.length,0)>7000000)fail(413,'المرفقات أكثر من الحد');attachments.splice(0,attachments.length,...merged);if(combined!==note){const result=await c.query("UPDATE hani_student_period_work SET fields=$1,attachments=$2,changed_at=now() WHERE school=$3 AND student=$4 AND day=$5 AND period=$6 AND teacher=$7 AND kind='absence-evidence' RETURNING *,day::text AS date",[JSON.stringify({note:combined}),JSON.stringify(attachments),a.school,b.student,b.date,p.period,a.id]);await audit(c,a,r.state,'manager-absence-evidence',r.version);return DTO(result.rows[0],a);}}}
     if(!note&&!attachments.length)fail(400,'Evidence required');
     const q=await c.query(`INSERT INTO hani_student_period_work(id,school,student,day,grade,section,period,teacher,kind,status,fields,attachments) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'internal',$10,$11) ON CONFLICT(school,student,day,period,teacher,kind) DO UPDATE SET fields=EXCLUDED.fields,attachments=EXCLUDED.attachments,changed_at=now() RETURNING *,day::text AS date`,[randomUUID(),a.school,b.student,b.date,profile.grade,profile.section,p.period,a.id,action,JSON.stringify({note}),JSON.stringify(attachments)]);
     await audit(c,a,r.state,'manager-absence-evidence',r.version);
@@ -203,7 +232,7 @@ function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=nu
    if(action==='submit'||action==='remind'){
     if(!activeStaff(a)||action==='remind'&&a.role!=='manager')fail(403,'Forbidden');
     validDate(b.date);gradeSection(b.grade,b.section);if(!op(b.period))fail(400,'Invalid period');
-    const teacher=action==='remind'?b.teacher:a.id;
+    if(action==='submit'&&b.attendanceStatus!==undefined)await closure.ensureOpen(c,a,b.date);const teacher=action==='remind'?b.teacher:a.id;
     const roster=(await assignments(c,a,b.date,b.grade,b.section,b.period)).filter(({p})=>p.teacher===teacher);
     if(!roster.length)fail(403,'Assigned period only');
     if(action==='remind'){await alert(c,a,{...b,teacher},'remind');return {status:'reminded'}}

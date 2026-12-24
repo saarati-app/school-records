@@ -1,0 +1,43 @@
+name: Dot daily student closure and guardian approval
+on:
+  push:
+    branches: [task/v5-guides-meetings-integrated-20261224, task/v5-student-absence-compact-20261224]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_absence_entry
+        options: --health-cmd "pg_isready -U hani_test -d hani_absence_entry" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_ABSENCE_ENTRY_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_absence_entry
+      HANI_ABSENCE_ENTRY_ARTIFACTS: /tmp/hani-absence-entry-audit
+      HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_PDF_TIMEOUT_MS: '30000'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
+      - shell: bash
+        run: |
+          for file in hani-attendance-ui.js hani-parent-day.js hani-notification-inbox.js server-development/{student-day-closure,student-store,student-period-workflow,sequential-http,notification-inbox,notification-state,parent-release,v5-student-register-pdf,staff-absence-withdrawal}.cjs; do node --check "$file"; done
+          node --test tests/hani-student-day-closure.pg.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-daily-closure-pdfs-and-portals
+          path: /tmp/hani-absence-entry-audit
+          if-no-files-found: ignore

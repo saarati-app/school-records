@@ -18,8 +18,9 @@ jobs:
           folder=pathlib.Path('official-guides')
           for item in json.loads((folder/'manifest.json').read_text())['documents']:
               url=item['source']
-              assert url.startswith('https://www.moe.gov.sa/media/uploads/')
+              assert url.startswith('https://www.moe.gov.sa/media/uploads/') or url=='https://drive.usercontent.google.com/download?id=0B4OFca4LvOUGX20wSkxvVHI2SWM&export=download&confirm=t'
               target=folder/(item['id']+'.pdf')
+              if target.exists() and hashlib.sha256(target.read_bytes()).hexdigest()==item['sha256']: continue
               subprocess.run(['curl','-fSL','--retry','3','--connect-timeout','15','--max-time','60',url,'-o',str(target)],check=True)
               raw=target.read_bytes()
               assert raw.startswith(b'%PDF-') and len(raw)==item['bytes'] and hashlib.sha256(raw).hexdigest()==item['sha256'], item['id']

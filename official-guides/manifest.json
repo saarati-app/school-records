@@ -32,6 +32,17 @@
       "sha256": "7a3c2ec6bae9335b3f64a508916522bbb9bbe971472f917dadfcb6e5a5194e37"
     },
     {
+      "id": "procedural-guide",
+      "title": "الدليل الإجرائي لمدارس التعليم العام",
+      "edition": "الإصدار الثالث 1436–1437 هـ (مرجع تاريخي؛ تحقق من التحديثات)",
+      "category": "الإدارة والحوكمة",
+      "source": "https://drive.usercontent.google.com/download?id=0B4OFca4LvOUGX20wSkxvVHI2SWM&export=download&confirm=t",
+      "sourceReference": "https://tawasul.moe.gov.sa/FAQ?search=%D8%B3%D8%B9",
+      "pages": 172,
+      "bytes": 3033125,
+      "sha256": "153e7721dcfc91fdb2b290421d4327fc44e4d6b0afd3feddb64217c12200cd62"
+    },
+    {
       "id": "e-learning-guide",
       "title": "دليل مدير المدرسة في التعليم الإلكتروني",
       "edition": "الإصدار الثاني 1447 هـ",
@@ -143,11 +154,6 @@
     }
   ],
   "unavailable": [
-    {
-      "id": "procedural-guide",
-      "title": "الدليل الإجرائي لمدارس التعليم العام",
-      "note": "تعذر التحقق من تحميل نسخة رسمية حديثة؛ رابط الوزارة السابق غير متاح. تُضاف عند الحصول على نسخة رسمية."
-    },
     {
       "id": "principal-authorities",
       "title": "صلاحيات مدير المدرسة",

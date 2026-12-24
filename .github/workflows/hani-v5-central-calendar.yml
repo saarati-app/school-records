@@ -27,6 +27,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 12
     env:
       HANI_CALENDAR_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_calendar
+      HANI_PDF_PYTHON: /usr/bin/python3
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,6 +37,7 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.51.1
       - run: npx playwright install --with-deps webkit
+      - run: sudo apt-get update && sudo apt-get install -y weasyprint fonts-noto-core
       - run: |
           for schema in schema sessions student-schema; do
             psql "$HANI_CALENDAR_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"

@@ -12,7 +12,7 @@
   const owner=(await session.json()).id;
   if(d.centralLetterOwner&&d.centralLetterOwner!==owner)throw Error('هذه المسودة مرتبطة بحساب آخر.');
   d.centralLetterOwner=owner;await writeSchool49(db);
-  const letter=Object.fromEntries(['id','assignment','title','recipient','body','teacher','reason','details','from','to','tableV1'].filter(k=>d[k]!==undefined).map(k=>[k,d[k]]));
+  const letter=Object.fromEntries(['id','assignment','letterIdentityVersion','title','recipient','body','teacher','reason','details','from','to','tableV1'].filter(k=>d[k]!==undefined).map(k=>[k,d[k]]));
   const r=await req('legacy-stage/letter',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expectedAccount:owner,letter})});
   if(!r.ok)throw Error('الخطاب محفوظ كمسودة؛ لم يؤكد المركز الرقم بعد.');
   const n=await r.json(),after=await req('me');
@@ -206,9 +206,16 @@
   const banner=document.createElement('p');banner.style.cssText='background:#fbe8e8;color:#8d3030;padding:12px;border-radius:8px';banner.textContent='مستند ملغى — '+String(cancelled.cancelled2026.reason||'')+' (الرقم والتاريخ محفوظان)';
   if(!app.querySelector('[data-native-cancel-banner]')){banner.dataset.nativeCancelBanner='1';app.prepend(banner);}
  }
+ function reconcileLetterTools(f){
+  const tools=f.querySelector('.letter-sign-tools');if(!tools)return;
+  for(const use of [...f.querySelectorAll('.use35')]){if(tools.contains(use))continue;const bar=use.closest('.toolbar');if(!bar||!f.contains(bar))continue;const parent=bar.parentElement,candidate=parent!==f&&parent.querySelector('.marks35')?parent:bar;if(tools.contains(candidate)||candidate===f)continue;
+   if(tools.querySelector('.use35'))candidate.remove();else tools.append(candidate);
+  }
+  if(draft?.assignment)tools.querySelector('.use35')?.setAttribute('hidden','');
+ }
  function mountCompactLetterForm(){
   if(typeof route==='undefined'||route!=='letterForm'||!draft?.letterIdentityVersion)return;
-  const f=document.getElementById('editor');if(!f||f.dataset.letterCompact)return;f.dataset.letterCompact='1';f.classList.add('letter-compact-form');
+  const f=document.getElementById('editor');if(!f)return;if(f.dataset.letterCompact){reconcileLetterTools(f);return;}f.dataset.letterCompact='1';f.classList.add('letter-compact-form');
   if(!document.getElementById('letter-compact-style')){const css=make('style');css.id='letter-compact-style';css.textContent='.letter-compact-form{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px!important;align-items:start;padding:12px!important;min-width:0}.letter-compact-form>label{margin:0!important;min-width:0;display:block}.letter-compact-form>label>input:not(.hani-hijri-native),.letter-compact-form>label>select,.letter-compact-form>label>textarea{margin:4px 0 0!important;width:100%;box-sizing:border-box;min-width:0}.letter-compact-form>label>input:not(.hani-hijri-native),.letter-compact-form>label>select{min-height:42px}.letter-compact-form .letter-compact-wide,.letter-compact-form>details,.letter-compact-form>.formgrid,.letter-compact-form>.row{grid-column:1/-1;min-width:0}.letter-compact-form>.formgrid{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.letter-compact-form .letter-date-label>div{display:none!important}.letter-compact-form .letter-date-label .hani-hijri-field{margin:2px 0 0;gap:2px}.letter-compact-form .letter-optional{border:1px solid #bed4cc;border-radius:10px;padding:9px 12px;background:#f4f8f6;margin:0!important;box-sizing:border-box;max-width:100%}.letter-compact-form .letter-optional summary{font-weight:700;color:#174c43;cursor:pointer;min-height:22px}.letter-compact-form .letter-optional[open] summary{margin-bottom:10px}.letter-compact-form .letter-optional p{margin:4px 0}.letter-compact-form .letter-quick-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;max-height:230px;overflow:auto;overscroll-behavior:contain;margin-bottom:8px}.letter-compact-form .letter-quick-choices label{display:flex;align-items:center;gap:7px;border:1px solid #c5d8d1;padding:8px;border-radius:8px;background:white;min-width:0}.letter-compact-form .letter-quick-choices input{width:auto!important;margin:0!important;flex:0 0 auto}.letter-compact-form .letter-compact-meta{grid-column:1/-1;background:#eff6f3;padding:8px 10px;border-radius:9px;display:flex;align-items:center;flex-wrap:wrap;column-gap:18px;row-gap:2px;font-size:13px;color:#254d40}.letter-compact-form .letter-compact-meta p{margin:0!important}.letter-compact-form textarea[name=body]{height:118px;min-height:100px;resize:vertical}.letter-compact-form .letter-sign-note{grid-column:1/-1;font-size:13px;color:#426355;margin:0;padding:4px 0}.letter-compact-form>.row{display:flex;gap:7px;flex-wrap:wrap;margin:0!important}.letter-compact-form .letter-sign-tools>div{margin:0!important}.letter-compact-form .letter-sign-tools canvas{max-width:100%}.letter-compact-form .letter-sign-tools [hidden]{display:none!important}.letter-compact-form #letter-table-grid{max-height:420px;overflow:auto}.letter-compact-form .letter-optional[open]{grid-column:1/-1}@media(max-width:540px){.letter-compact-form{grid-template-columns:minmax(0,1fr);padding:10px!important;gap:7px!important}.letter-compact-form>.formgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.letter-compact-form textarea[name=body]{height:105px}.letter-compact-form .letter-compact-meta{font-size:12px}}';document.head.append(css)}
   const byName=name=>f.elements.namedItem(name)?.closest?.('label');const body=byName('body');if(body)body.classList.add('letter-compact-wide');
   const metadata=f.querySelector('div.formgrid:first-child');if(metadata&&!metadata.querySelector('input')){metadata.className='letter-compact-meta';const sender=[...f.children].find(e=>e.tagName==='P'&&e.textContent.startsWith('من:'));if(sender)metadata.prepend(sender);}
@@ -221,8 +228,9 @@
    if(draft.assignment)tools.querySelector('.use35')?.setAttribute('hidden','');
    f.insertBefore(tools,f.lastElementChild);
   }
-  const submit=f.querySelector('button[type=submit]');if(submit)submit.textContent='حفظ ومعاينة';
+  const submit=f.querySelector('button[type=submit]');if(submit)submit.textContent='حفظ ومعاينة';queueMicrotask(()=>{if(f.isConnected)reconcileLetterTools(f)});
  }
+ let compactScheduled=false;new MutationObserver(()=>{if(compactScheduled)return;compactScheduled=true;queueMicrotask(()=>{compactScheduled=false;if(typeof route!=='undefined'&&route==='letterForm'){const f=document.querySelector('#editor[data-letter-compact]');if(f)reconcileLetterTools(f)}})}).observe(document.body,{childList:true,subtree:true});
  function installAssignmentMount(){if(typeof draw!=='function')return false;const previousDraw=draw;draw=function(){previousDraw();mountAssignmentSigning();mountTableEditor();mountTableSigning();showNativeCancellation();mountCompactLetterForm()};mountAssignmentSigning();mountTableEditor();mountTableSigning();showNativeCancellation();mountCompactLetterForm();return true;}
  if(!installAssignmentMount()){let checks=0;const timer=setInterval(()=>{if(installAssignmentMount()||++checks>300)clearInterval(timer)},100);}
 })();

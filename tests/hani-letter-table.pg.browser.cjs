@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{Pool}=require('pg'),{chromium,webkit}=require('playwright'),{PDFDocument}=require('pdf-lib');
 const root=path.join(__dirname,'..'),{serve,sessions}=require('../server-development/sequential-http.cjs'),storeOpen=require('../server-development/sequential-store.cjs').open,stageOpen=require('../server-development/legacy-stage.cjs').open,accountOpen=require('../server-development/account-admin.cjs').open,{originalV5Assets}=require('../server-development/original-v5-assets.cjs');
-test('actual blank letter table editor, numbered reload, exact personal cell signatures, multipage PDF and immutable archive', {timeout:180000},async()=>{
+test('actual blank letter table editor, numbered reload, exact personal cell signatures, multipage PDF and immutable archive', {timeout:360000},async()=>{
  const url=new URL(process.env.HANI_TABLE_LETTER_DB);assert.ok(['localhost','127.0.0.1'].includes(url.hostname)||(process.env.GITHUB_ACTIONS==='true'&&url.hostname==='postgres'));assert.equal(url.pathname,'/hani_table_letter');assert.equal(url.username,'hani_test');
  const pool=new Pool({connectionString:url.href});let server,browsers=[];
  try{
@@ -76,7 +76,7 @@ test('actual blank letter table editor, numbered reload, exact personal cell sig
  assert.equal(await ipad.locator('[data-letter-table-editor]').getAttribute('open'),null);assert.equal(await ipad.locator('.letter-sign-tools').getAttribute('open'),null);
  assert.equal(await ipad.locator('#letter-table-grid').isVisible(),false);assert.equal(await ipad.locator('#sig').isVisible(),false);
  assert.equal(await ipad.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false);
- await ipad.screenshot({path:path.join(output,'ipad-blank-compact.png')});
+ await ipad.locator('#editor > div .use35').filter({visible:true}).waitFor({state:'hidden',timeout:5000});await ipad.waitForTimeout(3500);await ipad.screenshot({path:path.join(output,'ipad-blank-compact.png')});
  await ipad.locator('[data-letterQuickSign] summary,[data-letter-quick-sign] summary').click();
  await ipad.locator('[data-letter-quick-teacher][value="table-teacher"]').check();
  await ipad.locator('#letter-quick-add').click();assert.equal(await ipad.locator('[data-letter-quick-sign]').getAttribute('open'),null);
@@ -96,10 +96,10 @@ test('actual blank letter table editor, numbered reload, exact personal cell sig
  let quickRec=await store.read(m,quickId);
  assert.deepEqual(quickRec.slots.map(s=>[s.id,s.account]),[['manager',m.id],['cell-2-2',t.id]]);
  await signUI(quickModule,'in-person',ipad);await quickModule.locator('.hani-floating-back').click();await ipad.locator('#hani-app-module-panel').waitFor({state:'detached'});
- await teacher.goto(origin+'/hani-portal.html?role=teacher');await teacher.locator('#home:not([hidden])').waitFor();
- await teacher.locator('[data-teacher-folder=communications]').click();await teacher.getByRole('link',{name:'السجلات والتواقيع',exact:true}).click();await teacher.locator('#hani-app-module-panel.hani-module-ready iframe').waitFor();
- const quickTeacher=teacher.frameLocator('#hani-app-module-panel iframe');await quickTeacher.locator('#inbox-list [data-record="'+quickId+'"]').click();await quickTeacher.locator('#sign-area').waitFor({state:'visible'});
- await teacher.screenshot({path:path.join(output,'iphone-letter-task.png')});await signUI(quickTeacher,'remote',teacher);
+ const quickTeacherCtx=await apple.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await quickTeacherCtx.addCookies([{name:'hani_session_teacher',value:await auth.issue(t.id),url:origin,httpOnly:true,sameSite:'Strict'}]);const quickTeacherPage=await quickTeacherCtx.newPage();await quickTeacherPage.goto(origin+'/hani-portal.html?role=teacher');await quickTeacherPage.locator('#home:not([hidden])').waitFor();
+ await quickTeacherPage.locator('[data-teacher-folder=communications]').click();await quickTeacherPage.getByRole('link',{name:'السجلات والتواقيع',exact:true}).click();await quickTeacherPage.locator('#hani-app-module-panel.hani-module-ready iframe').waitFor();
+ const quickTeacher=quickTeacherPage.frameLocator('#hani-app-module-panel iframe');await quickTeacher.locator('#inbox-list [data-record="'+quickId+'"]').click();await quickTeacher.locator('#sign-area').waitFor({state:'visible'});
+ await quickTeacherPage.screenshot({path:path.join(output,'iphone-letter-task.png')});await signUI(quickTeacher,'remote',quickTeacherPage);
  quickRec=await store.read(m,quickId);quickRec=await store.change(m,quickId,quickRec.version,'approve',{});const quickPdf=await store.pdf(m,quickId);assert.deepEqual(await store.pdf(t,quickId),quickPdf);assert.equal(quickRec.slots[1].signedBy,t.id);
  fs.writeFileSync(path.join(output,'blank-letter-approved-synthetic.pdf'),quickPdf);
  await ipad.evaluate(()=>go('letters'));await ipad.locator('[data-go=newAssignment]').click();await ipad.locator('#editor[data-letter-compact]').waitFor();
@@ -110,7 +110,7 @@ test('actual blank letter table editor, numbered reload, exact personal cell sig
  assert.equal(await ipad.locator('#editor input[type=date]').count(),2);assert.equal(await ipad.locator('#editor .hani-hijri-trigger').count(),2);
  assert.equal(await ipad.locator('.letter-sign-tools').getAttribute('open'),null);
  assert.equal(await ipad.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false);
- await ipad.screenshot({path:path.join(output,'ipad-assignment-compact.png')});
+ await ipad.waitForTimeout(1000);await ipad.screenshot({path:path.join(output,'ipad-assignment-compact.png')});
  await ipad.locator('#editor button[type=submit]').click();await ipad.getByRole('button',{name:'فتح التوقيع التتابعي والاعتماد'}).waitFor({timeout:45000}).catch(e=>{throw Error('Assignment save: '+messages.join(' | ')+' / '+e.message)});
  const assigned=(await stage.read(m)).payload.letters.find(x=>x.assignment&&x.teacher==='teacher-source');assert.ok(assigned?.transactionNumber);
  assert.equal(assigned.letterIdentityVersion,1);
@@ -124,8 +124,8 @@ test('actual blank letter table editor, numbered reload, exact personal cell sig
  const wrong={...assignmentRec,slots:[{id:'manager',account:m.id,role:'manager'},{id:'teacher',account:badTeacher,role:'teacher'}]};
  const check=await pool.connect();try{await check.query('BEGIN');await assert.rejects(()=>require('../server-development/native-letter-table.cjs').verifyRecord(check,{...m,school,role:'manager'},wrong),e=>e.status===409);await check.query('ROLLBACK');}finally{check.release()}
  await signUI(assignmentModule,'in-person',ipad);await assignmentModule.locator('.hani-floating-back').click();await ipad.locator('#hani-app-module-panel').waitFor({state:'detached'});
- await teacher.goto(origin+'/hani-portal.html?role=teacher');await teacher.locator('#home:not([hidden])').waitFor();await teacher.locator('[data-teacher-folder=communications]').click();await teacher.getByRole('link',{name:'السجلات والتواقيع',exact:true}).click();await teacher.locator('#hani-app-module-panel.hani-module-ready iframe').waitFor();
- const assignedTeacher=teacher.frameLocator('#hani-app-module-panel iframe');await assignedTeacher.locator('#inbox-list [data-record="'+assignmentId+'"]').click();await assignedTeacher.locator('#sign-area').waitFor({state:'visible'});await signUI(assignedTeacher,'remote',teacher);
+ const assignedTeacherCtx=await apple.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await assignedTeacherCtx.addCookies([{name:'hani_session_teacher',value:await auth.issue(t.id),url:origin,httpOnly:true,sameSite:'Strict'}]);const assignedTeacherPage=await assignedTeacherCtx.newPage();await assignedTeacherPage.goto(origin+'/hani-portal.html?role=teacher');await assignedTeacherPage.locator('#home:not([hidden])').waitFor();await assignedTeacherPage.locator('[data-teacher-folder=communications]').click();await assignedTeacherPage.getByRole('link',{name:'السجلات والتواقيع',exact:true}).click();await assignedTeacherPage.locator('#hani-app-module-panel.hani-module-ready iframe').waitFor();
+ const assignedTeacher=assignedTeacherPage.frameLocator('#hani-app-module-panel iframe');await assignedTeacher.locator('#inbox-list [data-record="'+assignmentId+'"]').click();await assignedTeacher.locator('#sign-area').waitFor({state:'visible'});await signUI(assignedTeacher,'remote',assignedTeacherPage);
  assignmentRec=await store.read(m,assignmentId);assert.equal(assignmentRec.slots[1].signedBy,t.id);assert.ok(assignmentRec.slots[1].signedAt);
  assignmentRec=await store.change(m,assignmentId,assignmentRec.version,'approve',{});const assignmentPdf=await store.pdf(m,assignmentId);assert.deepEqual(await store.pdf(t,assignmentId),assignmentPdf);
  fs.writeFileSync(path.join(output,'assignment-approved-synthetic.pdf'),assignmentPdf);

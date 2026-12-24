@@ -41,7 +41,7 @@ test('new approved modern meeting groups, scheduled exam reminders and real sign
   };
 
   for(const ctx of [wc,ic]){
-    const page=await ctx.newPage();await page.goto(entry);await page.waitForFunction(()=>document.getElementById('hani-central-sync-state')?.textContent.includes('متزامن مع مرفقي'));
+    const page=await ctx.newPage();await page.goto(entry);await page.waitForFunction(()=>document.getElementById('hani-central-sync-state')?.textContent.includes('متزامن مع مرفقي')).catch(async e=>{throw Error(e.message+' | '+JSON.stringify(await page.evaluate(()=>({sync:document.getElementById('hani-central-sync-state')?.textContent,body:document.body.innerText.slice(0,300),route:typeof route==='undefined'?null:route,semester:typeof db==='undefined'?null:db.sem12,activeIds:typeof db==='undefined'?null:db.meetings?.map(x=>x.id),inactive:typeof db==='undefined'?null:Object.keys(db.semStore12||{})}))));});
     await page.locator('[data-go=records]').first().click();await page.locator('[data-go=cat3]').first().click();await page.locator('[data-go=meetings]').click();
     await page.getByRole('button',{name:'الفترة الأولى',exact:true}).first().click();await page.getByRole('button',{name:'الاجتماعات العامة',exact:true}).click();
     assert.match(await page.locator('#app').innerText(),/اجتماع مدونة السلوك الوظيفي/);assert.match(await page.locator('#app').innerText(),/اجتماع الدليل التنظيمي والإجرائي وصلاحيات مدير المدرسة/);assert.match(await page.locator('#app').innerText(),/اجتماع الاختبارات التحريرية الشهرية - الفترة الأولى/);assert.doesNotMatch(await page.locator('#app').innerText(),/اجتماع الاختبارات التحريرية الشهرية - الفترة الثانية/);assert.match(await page.locator('#app').innerText(),/اجتماع الاختبارات النهائية/);
@@ -55,7 +55,7 @@ test('new approved modern meeting groups, scheduled exam reminders and real sign
     await page.evaluate(()=>HaniMeetingGroups.open({year:String(db.year||''),p:0,k:'meet',n:'اجتماع الاختبارات النهائية'}));await page.locator('.meeting4998-form').waitFor();assert.equal(await page.locator('[name=examStart4998]').count(),0);
     await page.close();
   }
-  const page=await wc.newPage();await page.goto(entry);await page.waitForFunction(()=>document.getElementById('hani-central-sync-state')?.textContent.includes('متزامن مع مرفقي'));
+  const page=await wc.newPage();await page.goto(entry);await page.waitForFunction(()=>document.getElementById('hani-central-sync-state')?.textContent.includes('متزامن مع مرفقي')).catch(async e=>{throw Error(e.message+' | '+JSON.stringify(await page.evaluate(()=>({sync:document.getElementById('hani-central-sync-state')?.textContent,body:document.body.innerText.slice(0,300),route:typeof route==='undefined'?null:route,semester:typeof db==='undefined'?null:db.sem12,activeIds:typeof db==='undefined'?null:db.meetings?.map(x=>x.id),inactive:typeof db==='undefined'?null:Object.keys(db.semStore12||{})}))));});
   await page.evaluate(()=>HaniMeetingGroups.open({year:String(db.year||''),p:0,k:'meet',n:'اجتماع الاختبارات التحريرية الشهرية - الفترة الأولى'}));await page.locator('.meeting4998-form').waitFor();
   const currentDate=await page.locator('[name=date]').inputValue(),examDate=new Date(Date.parse(currentDate+'T12:00:00Z')+7*86400000).toISOString().slice(0,10);
   const setExam=async d=>page.locator('[name=examStart4998]').evaluate((el,d)=>{el.value=d;el.dispatchEvent(new Event('change',{bubbles:true}))},d);

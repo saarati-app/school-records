@@ -30,7 +30,7 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
   }
   for(const ctx of [wc,ic]){
    const page=await ctx.newPage();await page.goto(entry);
-   await page.waitForFunction(()=>document.getElementById('hani-central-sync-state')?.textContent.includes('متزامن مع مرفقي'));
+   await page.waitForFunction(()=>document.getElementById('hani-central-sync-state')?.textContent.includes('متزامن مع مرفقي')).catch(async e=>{throw Error(e.message+' | '+JSON.stringify(await page.evaluate(()=>({sync:document.getElementById('hani-central-sync-state')?.textContent,body:document.body.innerText.slice(0,300),route:typeof route==='undefined'?null:route,semester:typeof db==='undefined'?null:db.sem12,activeIds:typeof db==='undefined'?null:db.meetings?.map(x=>x.id),inactive:typeof db==='undefined'?null:Object.keys(db.semStore12||{})}))));});
    await page.locator('[data-go=records]').first().click();await page.locator('[data-go=cat3]').first().click();await page.locator('[data-go=meetings]').waitFor();
    assert.equal(await page.locator('#app button.tile').count(),1);
    await page.locator('[data-go=meetings]').click();

@@ -33,7 +33,7 @@ test('actual raw daily menu previews exact modern blank and signed/current centr
   await blank.card.locator('.hani-card-tools button').first().click();
   const blankBytes=Buffer.from(await (await blankResponse).body());const blankText=await modern(blankBytes);assert.doesNotMatch(blankText,/2000-01-01|SYNTHETIC_TEACHER/);
   await blank.page.locator('.hani-preview-pane [data-pdf-rendered]').first().waitFor({timeout:30000});assert.equal(await blank.page.locator('.hani-preview-pane select[aria-label="السجل الموجود للمعاينة"]').count(),0);
-  const blob=async page=>Buffer.from(await page.locator('.hani-preview-pane a[download]').evaluate(async a=>Array.from(new Uint8Array(await (await fetch(a.href)).arrayBuffer()))));
+  const blob=async page=>{const downloaded=page.waitForEvent('download');await page.locator('.hani-preview-pane a[download]').click();const file=await (await downloaded).path();return fs.readFileSync(file)};
   assert.deepEqual(await blob(blank.page),blankBytes);
   assert.equal(blank.page.url(),entry);assert.equal(blank.ctx.pages().length,1);
   assert.equal((await (await req(owner,'records')).json()).length,0,'blank reads do not create records');

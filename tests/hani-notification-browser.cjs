@@ -40,12 +40,13 @@ test('notification page at mobile viewport reconnects without leaking numeric id
   }finally{await context?.close();await browser?.close();await new Promise(r=>server.close(r))}
 });
 test('portal tile displays available notification count without receiving notice contents',async()=>{
-  const root=path.join(__dirname,'..'),files=new Map(['/hani-portal.html','/hani-portal.js'].map(p=>[p,fs.readFileSync(root+p)]));
+  const root=path.join(__dirname,'..'),files=new Map(['/hani-portal.html','/hani-portal.js','/hani-role-session.js'].map(p=>[p,fs.readFileSync(root+p)]));
   let count=4,requests=0;
   const server=http.createServer((req,res)=>{
-    if(files.has(req.url)){res.setHeader('Content-Type',req.url.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8');return res.end(files.get(req.url))}
+    const p=new URL(req.url,'http://127.0.0.1').pathname;if(files.has(p)){res.setHeader('Content-Type',p.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8');return res.end(p.endsWith('.html')?files.get(p).toString('utf8').replace(/<head(?:\s[^>]*)?>/i,x=>x+'<script src="/hani-role-session.js"></script>'):files.get(p))}
     if(['/hani-visual-status.js','/hani-qr.js'].includes(req.url)){res.setHeader('Content-Type','text/javascript');return res.end('')}
     if(req.url==='/api/signing/me'||req.url==='/api/signing/notification-summary'){
+      if(req.headers['x-hani-role']!=='parent'){res.statusCode=401;return res.end(JSON.stringify({error:'Wrong role'}))}
       res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');
       if(req.url.endsWith('/me'))return res.end(JSON.stringify({id:'synthetic-parent',school:'synthetic-school',role:'parent'}));
       requests++;return res.end(JSON.stringify({count,channel:'internal',externalDelivery:false}));
@@ -57,13 +58,13 @@ test('portal tile displays available notification count without receiving notice
     await new Promise(r=>server.listen(0,'127.0.0.1',r));
     browser=process.env.HANI_BROWSER==='webkit'?await webkit.launch():await chromium.launch({executablePath:process.env.HANI_CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
     const {defaultBrowserType,...viewport}=devices['iPhone 13'];context=await browser.newContext(viewport);
-    const page=await context.newPage();await page.goto('http://127.0.0.1:'+server.address().port+'/hani-portal.html');
-    const tile=page.locator('a[href="/hani-notification-inbox.html"]');
-    await page.waitForFunction(()=>document.querySelector('a[href="/hani-notification-inbox.html"]')?.textContent.includes('4 إشعارًا'));
+    const page=await context.newPage();await page.goto('http://127.0.0.1:'+server.address().port+'/hani-portal.html?role=parent');
+    const tile=page.locator('a[href^="/hani-notification-inbox.html"]');
+    await page.waitForFunction(()=>document.querySelector('a[href^="/hani-notification-inbox.html"]')?.textContent.includes('4 إشعارًا'));
     assert.ok(requests>=1);assert.equal(await tile.getAttribute('aria-label'),await tile.textContent());
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    count=2;await context.setOffline(true);await page.waitForFunction(()=>document.querySelector('a[href="/hani-notification-inbox.html"]')?.textContent==='مركز الإشعارات');
-    await context.setOffline(false);await page.waitForFunction(()=>document.querySelector('a[href="/hani-notification-inbox.html"]')?.textContent.includes('2 إشعارًا'));
-    assert.deepEqual((await page.locator('#links a').evaluateAll(xs=>xs.map(x=>x.getAttribute('href')))).sort(),['/hani-parent-day.html','/hani-student-communications.html','/hani-messages.html','/hani-sequential-ui.html','/hani-notification-inbox.html'].sort());
+    count=2;await context.setOffline(true);await page.waitForFunction(()=>document.querySelector('a[href^="/hani-notification-inbox.html"]')?.textContent==='مركز الإشعارات');
+    await context.setOffline(false);await page.waitForFunction(()=>document.querySelector('a[href^="/hani-notification-inbox.html"]')?.textContent.includes('2 إشعارًا'));
+    const links=await page.locator('#links a').evaluateAll(xs=>xs.map(x=>({path:new URL(x.href).pathname,role:new URL(x.href).searchParams.get('role'),portal:new URL(x.href).searchParams.get('portal')})));assert.deepEqual(links.map(x=>x.path).sort(),['/hani-parent-day.html','/hani-student-communications.html','/hani-messages.html','/hani-sequential-ui.html','/hani-notification-inbox.html'].sort());assert.ok(links.every(x=>x.role==='parent'));assert.ok(links.filter(x=>x.path!=='/hani-notification-inbox.html').every(x=>x.portal==='1'));
   }finally{await context?.close();await browser?.close();await new Promise(r=>server.close(r))}
 });

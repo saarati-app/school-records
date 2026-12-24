@@ -1,7 +1,7 @@
 name: Dot teacher portal home and independent settings
 on:
   push:
-    branches: [hani-v5-6-development, task/v5-teacher-portal-settings-20261224, task/v5-teacher-module-navigation-fixture-20261224]
+    branches: [task/v5-teacher-card-readable-hotfix-20261224, hani-v5-6-development, task/v5-teacher-portal-settings-20261224, task/v5-teacher-module-navigation-fixture-20261224]
     paths: ['hani-portal.html','hani-portal.js','hani-view-guard.js','hani-push-client.js','server-development/legacy-stage.cjs','server-development/sequential-http.cjs','server-development/push-notifications.cjs','tests/hani-teacher-portal-home-settings.pg.browser.cjs','tests/hani-module-navigation.test.cjs','tests/hani-raw-boot-preload.test.cjs','.github/workflows/dot-teacher-portal-home-settings.yml']
 permissions:
   contents: read

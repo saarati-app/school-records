@@ -50,7 +50,21 @@ test('actual blank letter table editor, numbered reload, exact personal cell sig
  await signUI(teacherModule,'remote',teacher);await teacherModule.locator('[data-hani-destination=home]').click();await teacher.locator('#hani-app-module-panel').waitFor({state:'detached'});await teacher.locator('#home[data-portal-view=home]').waitFor();const supervisor=await supervisorContext.newPage();await supervisor.goto(origin+'/hani-sequential-ui.html?portal=1&v5=1&role=supervisor&record='+id);await signUI(supervisor,'in-person');
  rec=await store.read(m,id);assert.deepEqual(rec.slots.map(s=>s.signedBy),[m.id,t.id,v.id]);assert.deepEqual(rec.slots.map(s=>s.method),['in-person','remote','in-person']);
  rec=await store.change(m,id,rec.version,'approve',{});assert.ok(rec.approval);const final=await store.pdf(m,id);assert.deepEqual(await store.pdf(t,id),final);assert.deepEqual(await store.pdf(v,id),final);assert.ok((await PDFDocument.load(final)).getPageCount()>=doc.getPageCount()+3);
- current=await stage.read(m);const tamper={...current.payload,letters:[{...current.payload.letters[0],tableV1:{version:1,rows:[[{text:'تعديل بعد الإصدار'}]]}}]};await stage.write(m,{revision:current.revision,expectedAccount:m.id,payload:tamper});letter=(await stage.read(m)).payload.letters[0];assert.deepEqual(letter.tableV1,storedDraft);
+ // The completed raw manager page has its real 10-second autosync writer.
+ // Close that finished device before this direct synthetic server-side tamper
+ // probe, retaining the mounted flow above. An already-in-flight autosync may
+ // still win the CAS: retry only that expected revision conflict against fresh
+ // state; never accept a stale write or skip the immutable-table assertion.
+ await context.close();
+ const snapshotRace=e=>e.status===409&&e.message==='Snapshot revision conflict';
+ async function fixtureWrite(transform){let last;for(let i=0;i<5;i++){const now=await stage.read(m);const issued=now.payload.letters.find(x=>x.id===letter.id);assert.deepEqual(issued.tableV1,storedDraft);try{await stage.write(m,{revision:now.revision,expectedAccount:m.id,payload:transform(now.payload)});return now.revision;}catch(e){if(!snapshotRace(e))throw e;last=e;}}throw last;}
+ const staleRevision=await fixtureWrite(payload=>payload);
+ current=await stage.read(m);assert.ok(current.revision>staleRevision);
+ const tamper=payload=>({...payload,letters:payload.letters.map(x=>x.id===letter.id?{...x,tableV1:{version:1,rows:[[{text:'تعديل بعد الإصدار'}]]}}:x)});
+ await assert.rejects(()=>stage.write(m,{revision:staleRevision,expectedAccount:m.id,payload:tamper(current.payload)}),snapshotRace);
+ await fixtureWrite(tamper);
+ letter=(await stage.read(m)).payload.letters.find(x=>x.id===letter.id);assert.deepEqual(letter.tableV1,storedDraft);
+ console.log('HANI_NATIVE_LETTER_STALE_SNAPSHOT_DENIED_AND_CANONICAL_TABLE_PRESERVED_PASS');
  // Combined release: this same issued table cannot be silently deleted or
  // cancelled while approved. Reopen a new revision, then cancel it while
  // retaining the exact previous approved PDF and canonical table/number.

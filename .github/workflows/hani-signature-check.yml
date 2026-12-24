@@ -50,6 +50,7 @@ jobs:
           node --test tests/hani-server-policy.test.cjs tests/hani-student-attendance.test.cjs tests/hani-date-format.test.cjs
       - name: Install test tools outside application
         run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils weasyprint fonts-noto-core
           mkdir -p "$RUNNER_TEMP/hani-tests"
           cd "$RUNNER_TEMP/hani-tests"
           npm init -y

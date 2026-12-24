@@ -1,7 +1,7 @@
 name: Dot combined iPad actual full source PDF
 on:
   push:
-    branches: [task/v5-ipad-feedback-20261223, hani-v5-6-development, task/v5-universal-app-preview-20261223]
+    branches: [task/v5-pdf-decoded-ready-20261224]
     paths: ['hani-pdf-preview.js','v5-original/template-preview.js','server-development/original-v5-assets.cjs','server-development/render-approved-template-pages.cjs','tests/hani-safari-full-preview.browser.cjs','.github/workflows/dot-ipad-full-preview.yml','package.json','Dockerfile']
 permissions:
   contents: read

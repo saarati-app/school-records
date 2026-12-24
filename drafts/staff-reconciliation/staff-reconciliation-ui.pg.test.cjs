@@ -75,7 +75,7 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonic
    await p.locator('#home').waitFor();return p;
   };
   const page=await enter(manager,{width:820,height:1180});
-  const reconciliation=page.locator('a[href="/staff-reconciliation.html"]');await reconciliation.waitFor();await page.goto(url+await reconciliation.getAttribute('href')+'?role=manager');await page.locator('#panel').waitFor();
+  const reconciliation=page.locator('a[href^="/staff-reconciliation.html"]');await reconciliation.waitFor();const reconciliationURL=new URL(await reconciliation.getAttribute('href'),url);assert.equal(reconciliationURL.pathname,'/staff-reconciliation.html');reconciliationURL.searchParams.set('role','manager');await page.goto(reconciliationURL.href);await page.locator('#panel').waitFor();
   await page.waitForFunction(()=>document.getElementById('status').textContent==='تم عرض التقرير');
   await page.locator('#reportCalendar').selectOption('gregorian');await page.locator('#reportFrom').fill(day1);await page.locator('#reportTo').fill(day2);
   const preview=async()=>{await page.locator('#transferPreview').click();await page.locator('#transferBox').waitFor()};
@@ -100,8 +100,7 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonic
   async function inboxFor(p){const res=await p.request.get(url+'/api/signing/notification-inbox',{headers:{'X-Hani-Role':'teacher'}});assert.equal(res.status(),200,await res.text());return (await res.json()).items;}
   for(const p of [teacherPage,otherPage])assert.equal((await inboxFor(p)).some(x=>x.id===id),false);
   await page.bringToFront();
-  const openDraft=page.locator('#transferDocuments a');assert.equal(await openDraft.getAttribute('href'),recordHref);
-  await page.goto(url+await openDraft.getAttribute('href')+'&role=manager');
+  const openDraft=page.locator('#transferDocuments a'),draftURL=new URL(await openDraft.getAttribute('href'),url);assert.equal(draftURL.pathname,'/hani-sequential-ui.html');assert.equal(draftURL.searchParams.get('portal'),'1');assert.equal(draftURL.searchParams.get('record'),id);assert.equal(draftURL.searchParams.get('role'),'manager');await page.goto(draftURL.href);
   const waitText=(p,selector,value)=>p.waitForFunction(({selector,value})=>document.querySelector(selector).textContent===value,{selector,value});
   await waitText(page,'#state','بانتظار المدير');
   for(const selector of ['#accountability-origin-from','#accountability-origin-to']){const displayed=await page.locator(selector).textContent();assert.match(displayed,/١٤٤٨\/٠٧\/٠٥/);assert.match(displayed,/٢٠٢٦\/١٢\/١٤/);}const originalRecord=await signing.read(actor,id);assert.equal(originalRecord.accountability.from,day2);assert.equal(originalRecord.accountability.to,day2);
@@ -148,7 +147,7 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonic
   assert.equal(await page.locator('#accountability-saved-decision').textContent(),decision);
   assert.equal((await inboxFor(teacherPage)).some(x=>x.id===id),false);
   await page.locator('body.manager-accountability-approved').waitFor();await page.locator('#source-view[open] #source-pages img').first().waitFor({timeout:60000});
-  await page.goto(url+'/hani-portal.html?role=manager');const archiveLink=page.locator('a[href="/hani-archive.html"]');await archiveLink.waitFor();await page.goto(url+await archiveLink.getAttribute('href')+'?role=manager');
+  await page.goto(url+'/hani-portal.html?role=manager');const archiveLink=page.locator('a[href^="/hani-archive.html"]');await archiveLink.waitFor();const archiveURL=new URL(await archiveLink.getAttribute('href'),url);assert.equal(archiveURL.pathname,'/hani-archive.html');archiveURL.searchParams.set('role','manager');await page.goto(archiveURL.href);
   const pdfLink=page.locator('#rows article[data-category=accountability] button[data-record-id="'+id+'"]');await pdfLink.waitFor();await pdfLink.click();const pdfDialog=page.locator('dialog.hani-shared-pdf-dialog[open]');await pdfDialog.locator('img').first().waitFor({timeout:60000});
   const [dl]=await Promise.all([page.waitForEvent('download'),pdfDialog.getByRole('link',{name:'تنزيل PDF الكامل'}).click()]);
   const downloaded=fs.readFileSync(await dl.path());

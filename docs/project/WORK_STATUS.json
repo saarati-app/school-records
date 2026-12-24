@@ -1,16 +1,16 @@
 {
-  "last_verified": "2026-12-24T10:48:35Z",
+  "last_verified": "2026-12-24T11:06:21Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "V5.13 published externally verified; approved role-specific login designs and public HTTPS role links.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "f0b6e0280e98b359855d6a6d30d41110f9ad544d",
-  "staging_deployed_sha": "f0b6e0280e98b359855d6a6d30d41110f9ad544d",
-  "infra_ref": "aa3e8eff569162d11a32d9fabb0618b42fa67e7a",
-  "deployment_run": 51568508405,
-  "external_acceptance_run": 51568922236,
+  "verified_code_base": "b19cd28f2de6fbc1fce5b541e290e4603637e317",
+  "staging_deployed_sha": "b19cd28f2de6fbc1fce5b541e290e4603637e317",
+  "infra_ref": "0740752befaeef3862710076b66f2f945d81c385",
+  "deployment_run": 51571338583,
+  "external_acceptance_run": 51571817588,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "V5.23 externally verified; teacher personal cumulative ledger isolated candidate in test.",
-  "next": "Finish teacher cumulative ledger exact scope and release, then physical user acceptance. Passkeys not implemented.",
+  "active_scope": "V5.24 externally verified. Next: actual notification details, compact signing and manager meeting authoring, manager archive navigation and safe content revision.",
+  "next": "Integrate verified independent branches without changing live until mandatory gates; retain sequential approval and archive history.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,7 +55,7 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "eef01e0ecb421325818b23861ea206d52d90ab31",
+  "previous_staging_deployed_sha": "f0b6e0280e98b359855d6a6d30d41110f9ad544d",
   "verified_release": {
     "sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
     "scope": "V5 exact universal PDF preview, native raster/WebKit white fix, in-app PDF attachments/timetable, shared menu visual system/settings, public root PWA install identity",
@@ -5760,6 +5760,22 @@
     "deployed_at_utc": "2026-12-24T10:47:25Z",
     "verified_at_utc": "2026-12-24T10:48:35Z",
     "scope": "Teacher/parent active session remains through network-loss and temporary 503, background retry, no login flash/top reload; mounted teacher message draft preserved when page remains open, no automatic retransmission; genuine central 401/403 requires login. Tests use synthetic PG Chromium/WebKit iPhone context, not physical device.",
+    "physical_acceptance": false
+  },
+  "v5_cumulative_teacher_and_simple_absence_20261224": {
+    "status": "published externally verified",
+    "version": "V5.24",
+    "live_sha": "b19cd28f2de6fbc1fce5b541e290e4603637e317",
+    "focused_candidate": "335d378621099ee877321f15274ae4fea7f1b482",
+    "focused_pg": 51569736818,
+    "shared_focused": 51570123346,
+    "full": 51570123343,
+    "rootless": 51570123908,
+    "stage": 51571338583,
+    "external": 51571817588,
+    "deployed_at_utc": "2026-12-24T11:05:06Z",
+    "verified_at_utc": "2026-12-24T11:06:21Z",
+    "scope": "Authenticated teacher personal all-history endpoint (no range picker/manual refresh), exact roster name, separate absence and timed events, true PDF and original accountability link, 10s update, cross-account denial. Compact simple manager absence only, no publish confirm; existing reviewed draft route retained. Actual synthetic 2-teacher absence issued two accountability tasks and typed waiting with manager fallback without pupil schedule. Genuine unresolved data warnings remain distinct from pupil preparation. Physical acceptance pending.",
     "physical_acceptance": false
   }
 }

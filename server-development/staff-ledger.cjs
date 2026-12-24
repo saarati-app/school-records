@@ -173,7 +173,15 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
   if(a.role!=='manager')fail(403,'Manager only');
   const events=(await c.query("SELECT a.id AS teacher,a.active,min(l.from_day)::text AS first,max(l.to_day)::text AS last FROM hani_sign_accounts a LEFT JOIN hani_staff_ledger l ON l.school=a.school AND l.teacher=a.id WHERE a.school=$1 AND a.role='teacher' GROUP BY a.id,a.active HAVING a.active OR count(l.event_key)>0 ORDER BY a.id",[a.school])).rows;
   const names=Object.create(null),roster=[];
-  for(const {teacher,active,first,last} of events){const profile=await accountabilityNames(c,a,teacher);const data=first?await listTx(c,a,teacher,first,last,false,true):{events:[]};const history=data.events.filter(e=>e.kind==='absence');names[teacher]=profile.teacherName||teacher;roster.push({id:teacher,name:names[teacher],active:active===true,events:history,allEvents:data.events,from:first,to:last});}
+  let canonical=null;
+  if(boundRoster){
+   const stage=(await c.query("SELECT payload FROM hani_legacy_stage WHERE school=$1 FOR SHARE",[a.school])).rows[0]?.payload;
+   const counts=new Map();for(const s of (stage?.staff||[])){const key=String(s.id??'');if(key)counts.set(key,(counts.get(key)||0)+1);}
+   const bindings=(await c.query("SELECT source_staff_id,account FROM hani_staff_account_bindings WHERE school=$1",[a.school])).rows;
+   const byAccount=new Map();for(const b of bindings){if(!byAccount.has(b.account))byAccount.set(b.account,[]);byAccount.get(b.account).push(b.source_staff_id);}
+   canonical=new Set([...byAccount].filter(([,ids])=>ids.length===1&&counts.get(ids[0])===1).map(([account])=>account));
+  }
+  for(const {teacher,active,first,last} of events){const current=active===true&&(!canonical||canonical.has(teacher));if(!first&&!current)continue;const profile=await accountabilityNames(c,a,teacher);const data=first?await listTx(c,a,teacher,first,last,false,true):{events:[]};const history=data.events.filter(e=>e.kind==='absence');names[teacher]=profile.teacherName||teacher;roster.push({id:teacher,name:names[teacher],active:current,events:history,allEvents:data.events,from:first,to:last});}
   const teachers=roster.filter(t=>t.events.length);
   const q=await c.query("SELECT d.day::text AS date,d.state->'profile' AS profile,p.slot FROM hani_student_days d CROSS JOIN LATERAL jsonb_array_elements(d.state->'slots') p(slot) WHERE d.school=$1 AND p.slot->'waiting' IS NOT NULL AND p.slot->'waiting' <> 'null'::jsonb ORDER BY d.day",[a.school]);
   const bounds=(await c.query("SELECT min(state->'waitingDuty'->>'date') AS first,max(state->'waitingDuty'->>'date') AS last FROM hani_sign_records WHERE school=$1 AND state ? 'waitingDuty'",[a.school])).rows[0];

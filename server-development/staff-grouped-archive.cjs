@@ -21,14 +21,15 @@ async function grouped(staff,store,actor,q){
  if(teacher&&!person)fail(404,'Teacher unavailable');
  // The index contains no evidence bytes. Actual scoped record reads and exact
  // approved-version checks are made for each document before copying pages.
- const selected=kind==='accountability'?person.events.map(e=>({...e,name:person.name})):kind==='day'?data.teachers.flatMap(t=>t.events.filter(e=>e.from<=day&&e.to>=day).map(e=>({...e,name:t.name}))):[];
+ const approvedAbsences=events=>events.filter(e=>e.kind==='absence'&&e.draft?.approved),ledgerEvents=events=>events.filter(e=>e.kind!=='absence'||e.draft?.approved);
+ const selected=kind==='accountability'?approvedAbsences(person.events).map(e=>({...e,name:person.name})):kind==='day'?data.teachers.flatMap(t=>t.events.filter(e=>e.from<=day&&e.to>=day).map(e=>({...e,name:t.name}))):[];
  const dutyRows=kind==='waiting'||kind==='day'?data.waiting.filter(w=>!day||w.date===day):[];
  const recordRefs=[...new Map([...selected,...dutyRows].filter(x=>x.draft).map(x=>[x.draft.id,x.draft])).values()];
  const documentState=({draft,...row})=>({...row,draft:draft?{id:draft.id,version:draft.version,approved:draft.approved,signed:draft.signed,total:draft.total}:null});
- const fingerprint=x=>JSON.stringify({teachers:(x.roster||x.teachers).filter(t=>!teacher||t.id===teacher).map(t=>({id:t.id,name:t.name,events:(kind==='cumulative'?t.allEvents:kind==='accountability'?t.events:kind==='day'?t.events.filter(e=>e.from<=day&&e.to>=day):[]).map(documentState)})),waiting:['day','waiting'].includes(kind)?x.waiting.filter(w=>!day||w.date===day).map(documentState):[]});
+ const fingerprint=x=>JSON.stringify({teachers:(x.roster||x.teachers).filter(t=>!teacher||t.id===teacher).map(t=>({id:t.id,name:t.name,events:(kind==='cumulative'?ledgerEvents(t.allEvents):kind==='accountability'?approvedAbsences(t.events):kind==='day'?t.events.filter(e=>e.from<=day&&e.to>=day):[]).map(documentState)})),waiting:['day','waiting'].includes(kind)?x.waiting.filter(w=>!day||w.date===day).map(documentState):[]});
  if(kind==='cumulative'){
-  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date()),from=person.from||today,to=person.to||today;
-  const bytes=await require('./v5-staff-rolling-pdf.cjs').renderLedger({teacher,from,to,events:person.allEvents,names:data.names,twoSheets:true});
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date()),events=ledgerEvents(person.allEvents),from=events.map(e=>e.from).sort()[0]||today,to=events.map(e=>e.to).sort().at(-1)||today;
+  const bytes=await require('./v5-staff-rolling-pdf.cjs').renderLedger({teacher,from,to,events,names:data.names,twoSheets:true,approvedOnly:true});
   if(fingerprint(await staff.archive(actor))!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
   return bytes;
  }
@@ -68,7 +69,7 @@ async function grouped(staff,store,actor,q){
  const title=kind==='accountability'?'مساءلات الغياب التراكمية — '+person.name:kind==='day'?'مساءلات المعلمين وحصص الانتظار — '+day:'سجل حصص الانتظار';
  if(kind==='day')await copy(await pdf.renderHtml(noteHtml('غياب المعلمين حسب اليوم',[fmt(day),...selected.map(e=>esc(e.name)+' — '+esc(e.draft?.approved?'معتمدة':e.draft?'بانتظار اكتمال التوقيعات والاعتماد':'لم تصدر المساءلة بعد')),(!selected.length?'لا توجد وقائع غياب مسجلة.':null),(!dutyRows.length?'لا توجد حصص انتظار مسجلة لهذا اليوم.':null)].filter(Boolean))));
  for(const e of selected){if(e.draft)await record(e.draft,'absence');else await copy(await pdf.renderHtml(noteHtml('واقعة غياب — لم تصدر المساءلة',[esc(e.name),fmt(e.from)+' إلى '+fmt(e.to),'المساءلة لم تصدر بعد، ولا يوجد توقيع محفوظ لهذه الواقعة.'])));}
- if(kind==='accountability'&&!selected.length)await copy(await pdf.renderHtml(noteHtml('مساءلات الغياب التراكمية',[esc(person.name),'لا توجد مساءلات غياب مسجلة لهذا المعلم.'])));
+ if(kind==='accountability'&&!selected.length)await copy(await pdf.renderHtml(noteHtml('مساءلات الغياب التراكمية',[esc(person.name),'لا توجد مساءلات غياب معتمدة لهذا المعلم؛ المساءلات قيد الإجراء تظهر في قائمتها المنفصلة.'])));
  if(kind==='waiting'||kind==='day'&&dutyRows.length){
   const dates=[...new Set(dutyRows.map(w=>w.date))].sort();
   if(!dates.length)await copy(await require('./staff-preview-templates.cjs').renderTemplate('waiting'));

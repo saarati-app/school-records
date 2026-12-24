@@ -2,7 +2,9 @@
 /* Explicit outcome states: only callers that receive a server acknowledgement pass success. */
 (()=>{
   const labels={info:'تنبيه',pending:'قيد الانتظار',success:'تم بنجاح',error:'تعذر الإجراء'};
-  const hosts=new WeakMap();
+  const hosts=new WeakMap(),noticeMs=12000;
+  function stopTimer(entry){if(entry.timer!==null){clearTimeout(entry.timer);entry.timer=null}}
+  function timedHide(entry){stopTimer(entry);entry.timer=setTimeout(()=>{entry.timer=null;entry.host.hidden=true;entry.reopen.hidden=true;},noticeMs)}
   const css=`
   .hani-visual-status[hidden],.hani-visual-reopen[hidden]{display:none!important}
   .hani-visual-reopen{display:block!important;position:sticky;top:8px;z-index:19;background:#ffe7e7!important;color:#86242b!important;border:1px solid #b33b42!important;border-radius:10px;min-height:44px;padding:8px 14px;margin:8px 0;font:inherit;cursor:pointer}
@@ -30,10 +32,10 @@
     const title=document.createElement('strong');title.setAttribute('aria-hidden','true');
     const close=document.createElement('button');close.type='button';close.className='hani-visual-dismiss';close.textContent='×';close.setAttribute('aria-label','إخفاء التنبيه');
     const reopen=document.createElement('button');reopen.type='button';reopen.className='hani-visual-reopen';reopen.textContent='إعادة عرض الخطأ';reopen.hidden=true;
-    close.addEventListener('click',()=>{host.hidden=true;reopen.hidden=host.dataset.kind!=='error';if(!reopen.hidden)reopen.focus();});
-    reopen.addEventListener('click',()=>{reopen.hidden=true;host.hidden=false;close.focus();});
+    close.addEventListener('click',()=>{stopTimer(entry);host.hidden=true;reopen.hidden=host.dataset.kind!=='error';if(!reopen.hidden){reopen.focus();timedHide(entry);}});
+    reopen.addEventListener('click',()=>{reopen.hidden=true;host.hidden=false;close.focus();timedHide(entry);});
     copy.append(title,output);host.append(copy,close);main.prepend(host,reopen);
-    const entry={host,title,reopen};hosts.set(output,entry);return entry;
+    const entry={host,title,reopen,timer:null};hosts.set(output,entry);return entry;
   }
   function show(output,message,kind='info'){
     if(!output)return;
@@ -46,7 +48,9 @@
     output.setAttribute('aria-atomic','true');
     output.textContent=text;
     if(!entry)return;
-    entry.reopen.hidden=true;entry.host.dataset.kind=kind;entry.title.textContent=labels[kind];entry.host.hidden=!text;
+    stopTimer(entry);entry.reopen.hidden=true;entry.host.dataset.kind=kind;entry.title.textContent=labels[kind];entry.host.hidden=!text;
+    // Hide transient feedback only; never change task, save, notification or request state.
+    if(text)timedHide(entry);
   }
   function clearPending(output){const entry=output&&hosts.get(output);if(entry?.host.dataset.kind==='pending')show(output,'','info');}
   window.HaniVisualStatus=Object.freeze({show,clearPending});

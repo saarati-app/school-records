@@ -6,7 +6,7 @@ const HaniReminderRules494=(()=>{
  const dateAdd=(d,n)=>new Date(Date.parse(d+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
  function day(now=new Date()){const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;}
  const idForCatalog=id=>[1,2,8,9,10,11].includes(id)?'waiting':id===3?'attendance':id===4?'staff':id===5?'writing':id===7?'accountability':id===6||id===38?'catalog:38':'catalog:'+id;
- const lifecycle={waiting:'حصص الانتظار',attendance:'سجل غياب الطلاب',staff:'السجل التراكمي لغياب وتأخر المعلمين',writing:'متابعة الأعمال التحريرية',accountability:'مساءلات غياب المعلمين','catalog:38':'محضر اجتماع عام'};
+ const lifecycle={waiting:'حصص الانتظار',attendance:'سجل غياب الطلاب',staff:'تسجيل غياب معلم',writing:'متابعة الأعمال التحريرية',accountability:'مساءلات غياب المعلمين','catalog:38':'محضر اجتماع عام'};
  function schedules(payload,catalog=[]){
   const s=payload?.recordPilot494||{},p=payload?.adminPlanner2026||{},base=[
    {id:'attendance',name:lifecycle.attendance,frequency:'daily',days:[0,1,2,3,4],owner:'director',holiday:'skip',enabled:true},
@@ -17,7 +17,7 @@ const HaniReminderRules494=(()=>{
   for(const c of catalog){if(!Number.isInteger(c.id)||typeof c.name!=='string')continue;const id=idForCatalog(c.id);if(!out.has(id))out.set(id,{id,name:lifecycle[id]||c.name,frequency:'manual',days:[0,1,2,3,4],owner:'director',holiday:'skip',enabled:false,catalogId:c.id});}
   for(const t of payload?.templates496||[]){if(typeof t.id!=='string'||!t.id||typeof t.name!=='string'||t.archived497)continue;const id='word:'+t.id;if(!out.has(id))out.set(id,{id,name:t.name,frequency:'manual',days:[0,1,2,3,4],owner:'director',holiday:'skip',enabled:false});}
   for(const r of Array.isArray(s.schedules)?s.schedules:[]){if(!r||typeof r.id!=='string'||!r.id||typeof r.name!=='string')continue;out.set(r.id,{...out.get(r.id),...r});}
-  return [...out.values()];
+  return [...out.values()].map(r=>r.id==='staff'?{...r,name:lifecycle.staff}:r);
  }
  function due(r,d,s={},closed=()=>false){
   if(!r?.enabled||r.frequency==='manual'||!valid(d))return false;
@@ -92,8 +92,8 @@ function tasksToday(){
  const list=[...due.filter(r=>![...actual,...planned].some(m=>m.title===r.name)),...actual,...planned];
  return [...new Map(list.map(r=>[r.id,r])).values()];
 }
-function openReminder(r){const hosted=location.pathname.startsWith('/api/signing/v5'),date=reminderToday();if(r.id==='attendance')return daily();if(r.id==='writing')return weekly();if(r.id.startsWith('meeting-plan:')){const m=(db.adminPlanner2026?.meetings||[]).find(m=>m.id===r.id.slice(13));if(!m)return scheduleSettings();if(dlg?.open)dlg.close();if(window.HaniMeetingGroups?.open({year:String(db.year||''),p:m.period,k:'meet',n:m.title}))return;show('موعد سابق محفوظ',`<div class="pbox"><strong>${E(m.title)}</strong><p>تاريخ الاجتماع: ${E(fmtUI4932(m.date))}</p><p>تاريخ الاختبار المحفوظ: ${E(fmtUI4932(m.examStart4998))}</p><p>هذا موعد محفوظ قبل توضيح نوع الاختبارات، ولم يُحوّل تلقائيًا إلى موعد شهري.</p></div>`);return;}if(r.id.startsWith('meeting:')){const m=db.meetings.find(m=>m.id===r.id.slice(8));if(!m)return scheduleSettings();dlg.close();showDoc('meetings',m);return;}
- if(hosted&&['staff','waiting','accountability'].includes(r.id)){window.HaniViewGuard?.remember();(window.HaniViewGuard?.navigate||location.assign.bind(location))('/hani-staff-ledger.html?portal=1&v5=1&daily=1'+(r.id==='waiting'?'&view=waiting':'')+'&date='+encodeURIComponent(date));return;}
+function openReminder(r){const hosted=location.pathname.startsWith('/api/signing/v5'),date=reminderToday();if(r.id==='attendance')return daily();if(r.id==='writing')return weekly();if(r.id.startsWith('meeting-plan:')){const m=(db.adminPlanner2026?.meetings||[]).find(m=>m.id===r.id.slice(13));if(!m)return scheduleSettings();if(Number.isInteger(m.period)&&window.HaniMeetingGroups?.activePeriod&&!window.HaniMeetingGroups.activePeriod(m.period)){toast('هذا الموعد في الفصل الدراسي الآخر؛ اختر الفصل من الرئيسية.');return;}if(dlg?.open)dlg.close();if(window.HaniMeetingGroups?.open({year:String(db.year||''),p:m.period,k:'meet',n:m.title}))return;show('موعد سابق محفوظ',`<div class="pbox"><strong>${E(m.title)}</strong><p>تاريخ الاجتماع: ${E(fmtUI4932(m.date))}</p><p>تاريخ الاختبار المحفوظ: ${E(fmtUI4932(m.examStart4998))}</p><p>هذا موعد محفوظ قبل توضيح نوع الاختبارات، ولم يُحوّل تلقائيًا إلى موعد شهري.</p></div>`);return;}if(r.id.startsWith('meeting:')){const m=db.meetings.find(m=>m.id===r.id.slice(8));if(!m)return scheduleSettings();dlg.close();showDoc('meetings',m);return;}
+ if(hosted&&['staff','waiting','accountability'].includes(r.id)){if(dlg?.open)dlg.close();window.HaniViewGuard?.remember();(window.HaniViewGuard?.navigate||location.assign.bind(location))('/hani-staff-ledger.html?portal=1&v5=1&daily=1'+(r.id==='waiting'?'&view=waiting':r.id==='staff'?'&view=absence&form=1':'&view=absence')+'&date='+encodeURIComponent(date));return;}
  if(r.id.startsWith('meeting-group:')){if(dlg?.open)dlg.close();return window.HaniRecordCards?.launch(r.id);}
  if(r.id.startsWith('catalog:')){if(dlg?.open)dlg.close();const n=Number(r.id.slice(8));go(n>=12&&n<=27||n===38||n>=39&&n<=42?'meetings':n>=28&&n<=37?'duties':'records');return;}
  if(r.id.startsWith('word:')){dlg.close();go('records');return;}scheduleForm(r);

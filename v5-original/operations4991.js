@@ -24,7 +24,7 @@ window.schoolDate4991={dateDisplay,isoFromHijri};
 // Hosted V5 owner-directed staff records entry only. Central data/signatures
 // remain authoritative; the original standalone V5 continues unchanged.
 (()=>{'use strict';if(!location.pathname.startsWith('/api/signing/v5'))return;const previous=go;go=function(r){
- const view={attendance:'absence',waiting:'waiting',ledger:'ledger',inquiries:'ledger'}[r];
+ const view={attendance:'absence',waiting:'waiting',ledger:'ledger',inquiries:'absence'}[r];
  if(view){(window.HaniViewGuard?.remember(),(window.HaniViewGuard?.navigate||location.assign.bind(location))('/hani-staff-ledger.html?portal=1&v5=1&view='+view));return}
  return previous(r);
 };})();

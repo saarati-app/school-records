@@ -65,7 +65,7 @@ test('manager daily page publishes two signed absence requests to actual teacher
   const r1=log1.events[0].draft.id,r2=log2.events[0].draft.id;
   for(const [teacher,id,other] of [[t1,r1,r2],[t2,r2,r1]]){
     const state=await record.read({id:m},id);assert.equal(state.slots[0].signedBy,m);
-    assert.deepEqual(state.accountability,{schema:1,teacher,teacherName:teacher===t1?roster[0].name:roster[1].name,from:fixtureDay,to:fixtureDay});
+    assert.deepEqual(state.accountability,{schema:1,approvalContract:'classified-signature-v1',teacher,teacherName:teacher===t1?roster[0].name:roster[1].name,from:fixtureDay,to:fixtureDay});
     const inbox=await (await req(teacher,'notification-inbox')).json();
     assert.ok(inbox.items.some(x=>x.id===id&&x.kind==='signature-request'));
     assert.ok(!inbox.items.some(x=>x.id===other));
@@ -99,9 +99,9 @@ test('manager daily page publishes two signed absence requests to actual teacher
   const managerInbox=await (await req(m,'notification-inbox')).json();
   assert.ok(managerInbox.items.some(x=>x.id===r1&&x.kind==='signature-approval'));
   const noDecision=await req(m,'records/'+r1+'/approve',{version:signed.version});assert.equal(noDecision.status,400);
-  const approved=await req(m,'records/'+r1+'/approve',{version:signed.version,decision:'Synthetic manager decision'});
+  const approved=await req(m,'records/'+r1+'/approve',{version:signed.version,decision:{accepted:true,classification:'إجازة مرضية',ink:{version:1,strokes:[{width:.025,points:[[.1,.7],[.8,.2]]}]}}});
   assert.equal(approved.status,200);const final=await approved.json();assert.ok(final.approval);
-  assert.equal(final.accountability.decision,'Synthetic manager decision');
+  assert.equal(final.accountability.decision,'قبول العذر — إجازة مرضية');
   const pdf=await req(m,'records/'+r1+'/pdf?version='+final.version);assert.equal(pdf.status,200);assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0,5).toString(),'%PDF-');
   assert.equal((await req(foreign,'records/'+r1+'/pdf?version='+final.version)).status,404);
   const ledger=await staff.list({id:m},t1,fixtureDay,fixtureDay);

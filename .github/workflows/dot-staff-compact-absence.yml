@@ -1,0 +1,41 @@
+name: Dot compact staff absence actual entry assurance
+on:
+  push:
+    branches: [task/v5-compact-staff-absence-20261224, hani-v5-6-development, task/v5-absence-complete-20261224]
+    paths: ['hani-staff-ledger.*', 'hani-view-guard.js', 'v5-original/records494.js', 'v5-original/operations4991.js', 'server-development/staff-ledger.cjs', 'server-development/sequential-http.cjs', 'tests/hani-staff-compact-absence.pg.browser.cjs', '.github/workflows/dot-staff-compact-absence.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: isolated_test
+          POSTGRES_DB: hani_absence_entry
+        options: --health-cmd "pg_isready -U hani_test -d hani_absence_entry" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      HANI_ABSENCE_ENTRY_DB: postgresql://hani_test:isolated_test@postgres:5432/hani_absence_entry
+      HANI_ABSENCE_ENTRY_ARTIFACTS: /tmp/absence-compact-artifacts
+      HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_PDF_TIMEOUT_MS: '30000'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
+      - run: node --test tests/hani-staff-compact-absence.pg.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: staff-compact-absence-screens
+          path: /tmp/absence-compact-artifacts/
+          if-no-files-found: ignore

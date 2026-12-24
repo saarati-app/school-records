@@ -1,7 +1,7 @@
 name: V5 staff manager portal integrated journey
 on:
   push:
-    branches: [task/v5-staff-integrated-20261222]
+    branches: [task/v5-staff-integrated-20261222, task/v5-absence-complete-20261224]
 permissions:
   contents: read
 jobs:

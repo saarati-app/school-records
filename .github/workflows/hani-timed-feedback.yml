@@ -1,0 +1,20 @@
+name: Hani transient feedback 12s
+on:
+  push:
+    branches: ['task/v5-transient-status-20261224', task/v5-absence-complete-20261224]
+permissions:
+  contents: read
+jobs:
+  timed-feedback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright
+      - run: npx playwright install --with-deps chromium webkit
+      - run: node --check hani-visual-status.js && node --check hani-view-guard.js && node --check v5-original/ui49.js && node tests/hani-timed-feedback.browser.cjs

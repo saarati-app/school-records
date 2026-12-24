@@ -30,17 +30,31 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
   }
   for(const ctx of [wc,ic]){
    const page=await ctx.newPage();await page.goto(entry);
-   await page.waitForFunction(()=>document.getElementById('hani-central-sync-state')?.textContent.includes('متزامن مع مرفقي'));
+   await page.waitForFunction(()=>document.getElementById('hani-central-sync-state')?.textContent.includes('متزامن مع مرفقي')).catch(async e=>{throw Error(e.message+' | '+JSON.stringify(await page.evaluate(()=>({sync:document.getElementById('hani-central-sync-state')?.textContent,body:document.body.innerText.slice(0,300),route:typeof route==='undefined'?null:route,semester:typeof db==='undefined'?null:db.sem12,activeIds:typeof db==='undefined'?null:db.meetings?.map(x=>x.id),inactive:typeof db==='undefined'?null:Object.keys(db.semStore12||{})}))));});
    await page.locator('[data-go=records]').first().click();await page.locator('[data-go=cat3]').first().click();await page.locator('[data-go=meetings]').waitFor();
    assert.equal(await page.locator('#app button.tile').count(),1);
    await page.locator('[data-go=meetings]').click();
    const combined='التكليف وتوزيع المهام والوصف الوظيفي واللجان والفرق';
-   for(let semester=0;semester<2;semester++){for(let period of ['الفترة الأولى','الفترة الثانية']){
-    await page.getByRole('button',{name:period,exact:true}).nth(semester).click();
-    assert.deepEqual(await page.locator('#app button.tile').allTextContents(),['الاجتماعات العامة',combined]);
-    await page.evaluate(()=>back());
-   }}
-   await page.getByRole('button',{name:'الفترة الأولى',exact:true}).first().click();
+   const home=async semester=>{await page.locator('[data-hani-destination="home"]').click();await page.locator('[data-x12="semester"][data-n="'+semester+'"]').click();await page.waitForFunction(n=>Number(db.sem12)===n&&route==='home',semester);await page.evaluate(()=>HaniRawCentralSync.sync());await page.waitForFunction(async n=>{const r=await fetch('/api/signing/legacy-stage');if(!r.ok)return false;const p=(await r.json()).payload,first=n===1?p:p?.semStore12?.[1],second=n===2?p:p?.semStore12?.[2];return Number(p?.sem12)===n&&first?.meetings?.some(x=>x.id==='old-duty-meeting')},semester);await page.locator('[data-go=records]').first().click();await page.locator('[data-go=cat3]').first().click();await page.locator('[data-go=meetings]').click()};
+   for(let semester=1;semester<=2;semester++){
+    if(semester!==1){await home(semester);if(ctx===wc){const additions=[{id:'term-two-manual',period:2,title:'محضر الفصل الثاني التجريبي',date:'2027-03-01',people:[],agenda:'محضر للفصل الثاني'},{id:'misfiled-first-term',period:0,title:'محضر الفصل الأول المحفوظ سابقًا بمسار آخر',date:'2026-12-10',people:[],agenda:'محضر تاريخي لا يُنقل'}];await page.evaluate(async rows=>{db.meetings.push(...rows);await writeSchool49(db);await HaniRawCentralSync.sync();draw()},additions);await page.waitForFunction(async()=>{const r=await fetch('/api/signing/legacy-stage');if(!r.ok)return false;const p=(await r.json()).payload;return Number(p?.sem12)===2&&p.meetings?.some(x=>x.id==='term-two-manual')&&p.meetings?.some(x=>x.id==='misfiled-first-term')});}}
+    assert.deepEqual(await page.locator('#app [data-meeting-period]').evaluateAll(xs=>xs.map(x=>Number(x.dataset.meetingPeriod))),[(semester-1)*2,(semester-1)*2+1]);assert.equal((await page.locator('#app').innerText()).includes('محضر الفصل الأول المحفوظ سابقًا بمسار آخر'),semester===1&&ctx!==wc);assert.equal(await page.getByRole('button',{name:'الفترة الأولى',exact:true}).count(),1);assert.equal(await page.getByRole('button',{name:'الفترة الثانية',exact:true}).count(),1);
+    assert.equal(await page.evaluate(p=>HaniMeetingGroups.open({year:db.year,p,k:'meet',n:'اجتماع الاختبارات النهائية'}),semester===1?2:0),false);
+    for(let period of ['الفترة الأولى','الفترة الثانية']){
+     await page.getByRole('button',{name:period,exact:true}).click();
+     assert.deepEqual(await page.locator('#app button.tile').allTextContents(),['الاجتماعات العامة',combined]);
+     await page.evaluate(()=>back());
+    }
+    await page.getByRole('button',{name:'الفترة الأولى',exact:true}).click();
+    await page.getByRole('button',{name:'الاجتماعات العامة',exact:true}).click();
+    const text=await page.locator('#app').innerText();assert.equal(text.includes('محضر يدوي محفوظ'),semester===1);assert.equal(text.includes('محضر الفصل الثاني التجريبي'),semester===2);
+    assert.ok(await page.locator('[data-meeting-group]').evaluateAll(xs=>xs.every(x=>Math.floor(JSON.parse(x.dataset.meetingGroup).p/2)+1===Number(db.sem12))));
+    await page.evaluate(()=>back());await page.evaluate(()=>back());
+   }
+   await home(1);
+   assert.match(await page.locator('#app').innerText(),/محضر الفصل الأول المحفوظ سابقًا بمسار آخر/);
+   assert.equal(await page.evaluate(()=>db.semStore12?.[2]?.meetings?.find(x=>x.id==='misfiled-first-term')?.agenda),'محضر تاريخي لا يُنقل');
+   await page.getByRole('button',{name:'الفترة الأولى',exact:true}).click();
    assert.equal(await page.locator('#app button.tile').count(),2);
    await page.getByRole('button',{name:'الاجتماعات العامة',exact:true}).click();
    assert.match(await page.locator('#app').innerText(),/اجتماع الاختبارات النهائية/);
@@ -84,7 +98,21 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    assert.deepEqual(await page.evaluate(()=>[db.meetings.length,db.duties.length]),[2,2]);
    console.log('HANI_MEETING_INTEGRATED_ROUTE_AND_ROLE_IDS_PASS',ctx===wc?'Chromium':'WebKit');
   }
-  const created=wc.pages()[0];await created.evaluate(()=>HaniMeetingGroups.open({year:db.year,p:0,k:'role',n:'مدير المدرسة'}));
+  const created=wc.pages()[0],other=ic.pages()[0];
+  // A real offline Home switch on Windows and an independent committed
+  // period-0 meeting on iPad must not mix scopes when Windows reconnects.
+  await created.locator('[data-hani-destination="home"]').click();await other.locator('[data-hani-destination="home"]').click();
+  await created.evaluate(()=>HaniRawCentralSync.sync());await other.evaluate(()=>HaniRawCentralSync.sync());
+  await wc.setOffline(true);
+  await created.locator('[data-x12="semester"][data-n="2"]').click();await created.waitForFunction(()=>Number(db.sem12)===2&&route==='home');
+  await other.evaluate(()=>HaniMeetingGroups.open({year:db.year,p:0,k:'meet',n:'اجتماع متابعة الأداء والأعمال التحريرية'}));
+  await other.locator('[name=meetingPeople][value=teacher-b]').check();await other.locator('[name=review4991]').check();await other.getByRole('button',{name:'حفظ المحضر',exact:true}).click();await other.getByRole('button',{name:'إرسال ومتابعة التوقيع التتابعي المركزي'}).waitFor();
+  const concurrent=await other.evaluate(()=>db.meetings.find(x=>x.title==='اجتماع متابعة الأداء والأعمال التحريرية'));assert.equal(concurrent.period,0);
+  await other.evaluate(()=>HaniRawCentralSync.sync());await other.waitForFunction(async id=>{const r=await fetch('/api/signing/legacy-stage');return r.ok&&(await r.json()).payload.meetings.some(x=>x.id===id)},concurrent.id);await other.locator('[data-hani-destination="home"]').click();
+  await wc.setOffline(false);await created.evaluate(()=>HaniRawCentralSync.sync());await created.waitForFunction(async id=>{const r=await fetch('/api/signing/legacy-stage');if(!r.ok)return false;const p=(await r.json()).payload;return Number(p.sem12)===2&&p.meetings?.some(x=>x.id==='term-two-manual')&&!p.meetings?.some(x=>x.id===id)&&p.semStore12?.[1]?.meetings?.some(x=>x.id===id)},concurrent.id);
+  await created.locator('[data-x12="semester"][data-n="1"]').click();await created.waitForFunction(n=>Number(db.sem12)===n&&route==='home',1);await created.evaluate(()=>HaniRawCentralSync.sync());await created.waitForFunction(async id=>{const r=await fetch('/api/signing/legacy-stage');if(!r.ok)return false;const p=(await r.json()).payload;return Number(p.sem12)===1&&p.meetings?.some(x=>x.id===id)&&p.meetings?.some(x=>x.id==='old-duty-meeting')&&p.semStore12?.[2]?.meetings?.some(x=>x.id==='term-two-manual')},concurrent.id);
+  console.log('HANI_REAL_WINDOWS_OFFLINE_TERM_SWITCH_IPAD_INDEPENDENT_MEETING_PASS');
+  await created.evaluate(()=>HaniMeetingGroups.open({year:db.year,p:0,k:'role',n:'مدير المدرسة'}));
    assert.deepEqual(await created.locator('#app input[name=groupAssignee4998]:checked').evaluateAll(x=>x.map(y=>y.value)),['principal']);
    assert.equal(await created.locator('#app input[name=groupAttendee4998]:checked').count(),0);
    await created.getByLabel('راجعت البيانات الفعلية وأوافق على حفظها').check();
@@ -95,7 +123,7 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    assert.equal(fresh.m.review4991,true);assert.deepEqual(fresh.m.people,[]);assert.equal(fresh.d.people[0].id,'principal');
    await created.evaluate(()=>HaniRawCentralSync.sync());
    await created.waitForFunction(async ({id,duty})=>{const r=await fetch('/api/signing/legacy-stage');if(!r.ok)return false;const p=(await r.json()).payload;return p?.meetings?.some(m=>m.id===id)&&p?.duties?.some(d=>d.id===duty&&d.meetingId===id)}, {id:fresh.m.id,duty:fresh.d.id});
-   const stored=await stage.read(owner);for(let m of seed.meetings)assert.deepEqual(stored.payload.meetings.find(x=>x.id===m.id),m);for(let d of seed.duties)assert.deepEqual(stored.payload.duties.find(x=>x.id===d.id),d);
+   const stored=await stage.read(owner);console.log('HANI_SEMESTER_SNAPSHOT',JSON.stringify({active:stored.payload.sem12,activeIds:stored.payload.meetings.map(x=>[x.id,x.period]),inactiveIds:Object.fromEntries(Object.entries(stored.payload.semStore12||{}).map(([k,v])=>[k,v.meetings?.map(x=>[x.id,x.period])]))}));for(let m of seed.meetings)assert.deepEqual(stored.payload.meetings.find(x=>x.id===m.id),m);for(let d of seed.duties)assert.deepEqual(stored.payload.duties.find(x=>x.id===d.id),d);
    assert.equal(stored.payload.duties.some(d=>d.meetingId===fresh.m.id),true);
    const req=created.getByRole('button',{name:'إرسال ومتابعة التوقيع التتابعي المركزي',exact:true});
    await req.click();await created.getByRole('button',{name:'إنشاء طلب التوقيع التتابعي',exact:true}).click().catch(async e=>{throw Error(e.message+' | central signing status: '+await created.locator('dialog[open] [role=status]').allTextContents())});

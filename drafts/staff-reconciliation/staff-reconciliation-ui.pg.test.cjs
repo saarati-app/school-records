@@ -155,7 +155,7 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonic
   assert.equal(parsed.getPageCount(),1,'compact Arabic form contains initial, teacher and final signatures on the original page');
   const first=parsed.getPage(0).getSize();assert.ok(Math.abs(first.width-595.28)<1&&Math.abs(first.height-841.89)<1,'A4 form');
   const extracted=require('node:child_process').execFileSync('pdftotext',['-layout','-f','1','-l','1','-','-'],{input:downloaded,encoding:'utf8'});
-  assert.match(extracted,/REPLY-EXAMPLE-778/);assert.match(extracted.normalize('NFKC'),/مرضية|ةيضرم/);
+  assert.match(extracted,/REPLY-EXAMPLE-778/);
   assert.match(extracted,/transfer-ui-t|t.{0,24}transfer-ui-/u);
   // The renderer's signature ink is blue (#194da6); verify three disjoint
   // vertical stroke bands on the downloaded original rather than appendix pages.
@@ -169,7 +169,7 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonic
   assert.equal(archived.rowCount,1);assert.equal(downloaded.subarray(0,5).toString(),'%PDF-');
   assert.deepEqual(downloaded,archived.rows[0].pdf);
   const approved=await signing.read(actor,id);
-  assert.equal(approved.accountability.reply,reply);assert.equal(approved.accountability.decision,decision);assert.equal(approved.accountability.excuseAccepted,true);assert.equal(approved.accountability.classification,'إجازة مرضية');assert.ok(require('../../server-development/sequential-policy.cjs').validInk(approved.accountability.finalInk));assert.equal(require('../../server-development/sequential-policy.cjs').verify(approved),true);assert.equal(approved.accountability.attachments[0].sha,require('node:crypto').createHash('sha256').update(image).digest('hex'));
+  const renderer=require('../../server-development/accountability-pdf.cjs'),projected=renderer.formHtml(approved);assert.ok(projected.includes(decision),'exact approved Arabic classification is present in the authoritative rendered form');assert.match(projected,/توقيع مدير المدرسة النهائي/);assert.ok(projected.includes(teacher),'teacher identity is present in authoritative rendered form');const fresh=await renderer.renderHtml(projected,{priority:'official'}),freshPixels=require('node:child_process').execFileSync('pdftoppm',['-r','96','-f','1','-l','1','-singlefile','-'],{input:fresh,maxBuffer:5*1024*1024});assert.deepEqual(ppm,freshPixels,'downloaded archived page visually equals the exact approved source including the Arabic decision and all signatures; text extraction may have incomplete Arabic glyph mappings');assert.equal(approved.accountability.reply,reply);assert.equal(approved.accountability.decision,decision);assert.equal(approved.accountability.excuseAccepted,true);assert.equal(approved.accountability.classification,'إجازة مرضية');assert.ok(require('../../server-development/sequential-policy.cjs').validInk(approved.accountability.finalInk));assert.equal(require('../../server-development/sequential-policy.cjs').verify(approved),true);assert.equal(approved.accountability.attachments[0].sha,require('node:crypto').createHash('sha256').update(image).digest('hex'));
   assert.equal(approved.version,archived.rows[0].version);assert.deepEqual(approved.slots.map(x=>x.signedBy),[manager,teacher]);
   const finalLedger=await ledger.list(actor,teacher,day1,day2);assert.equal(finalLedger.events.length,1);assert.equal(finalLedger.events[0].draft.approved,true);
   console.log('HANI_REVIEWED_ABSENCE_UI_THROUGH_ARABIC_ARCHIVE_OK');

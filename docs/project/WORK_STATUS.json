@@ -1,16 +1,16 @@
 {
-  "last_verified": "2026-12-24T07:40:47Z",
+  "last_verified": "2026-12-24T08:02:27Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "V5.13 published externally verified; approved role-specific login designs and public HTTPS role links.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "c4e5384b4431c973ec068cf46f218b681e9f1de7",
-  "staging_deployed_sha": "c4e5384b4431c973ec068cf46f218b681e9f1de7",
-  "infra_ref": "3be19ba181fc8ab56d5f0cf86918759a7e2730a4",
-  "deployment_run": 51537562397,
-  "external_acceptance_run": 51538008498,
+  "verified_code_base": "f57a544d1d850da712d1b6c7cec22c6b54aa99bb",
+  "staging_deployed_sha": "f57a544d1d850da712d1b6c7cec22c6b54aa99bb",
+  "infra_ref": "c06c64589cc7c2908f326f4a5b75721492922c93",
+  "deployment_run": 51540923037,
+  "external_acceptance_run": 51541383989,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "V5.20 live; V5.21 persistent role shell + notification states integrated isolated, testing.",
-  "next": "Publish V5.21 after exact focused app/bell migration + full/rootless.",
+  "active_scope": "V5.21 live; user-led actual device acceptance pending. No pending deployment.",
+  "next": "Await physical device feedback; public indexing watch remains. Carry isolated fixture-only updates into next relevant integration.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,7 +55,7 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "36a38d2d54bf926573255e4468cc878024a16ba5",
+  "previous_staging_deployed_sha": "c4e5384b4431c973ec068cf46f218b681e9f1de7",
   "verified_release": {
     "sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
     "scope": "V5 exact universal PDF preview, native raster/WebKit white fix, in-app PDF attachments/timetable, shared menu visual system/settings, public root PWA install identity",
@@ -5688,6 +5688,38 @@
     "deployed_at_utc": "2026-12-24T07:39:08Z",
     "verified_at_utc": "2026-12-24T07:40:47Z",
     "scope": "Teacher home four folders, exact merged-class distinct cards and direct today's lesson, header bell, timed notices active only, folder navigation same document. Historical date auto load, exact existing saved entries, pending correction with revision and attachment retention, reviewed entries locked; unprepared historic date approved as-of timetable read-only, no fabricated pupils. In-app shell and persistent notification colors pending V5.21. Physical device acceptance not verified.",
+    "physical_acceptance": false
+  },
+  "v5_persistent_portal_shell_notification_states_20261224": {
+    "status": "published externally verified",
+    "version": "V5.21",
+    "live_sha": "f57a544d1d850da712d1b6c7cec22c6b54aa99bb",
+    "app_shell_candidate": "d7eb44b9f381407dded2068ebe4304084c148578",
+    "notification_candidate": "62f5c744a1016619ee5eed9939b2b4751cc66f7f",
+    "focused_app_mounted_bell": 51538950543,
+    "focused_notification": 51538950574,
+    "focused_speed": 51538950534,
+    "focused_teacher": 51537822789,
+    "product_rootless": 51538376435,
+    "shared_app": 51539435337,
+    "shared_notification": 51539435304,
+    "shared_student": 51539435121,
+    "shared_pwa": 51539435330,
+    "shared_message": 51539435154,
+    "shared_offline": 51539435434,
+    "full": 51539435497,
+    "rootless": 51539435265,
+    "stage": 51540923037,
+    "external": 51541383989,
+    "fixture_only_corrected": {
+      "sha": "62da5482c8bc42fa4521bc7718d76075a49bc1f4",
+      "letter": 51540410184,
+      "raw_chooser": 51540878272,
+      "note": "Product identical f57, correct fixture waits mounted module instead of top navigation; actual official letter 3 slots, numbering, archive and mounted Windows/iPad roster picker verified. Consolidated test-only branch not merged to shared yet."
+    },
+    "deployed_at_utc": "2026-12-24T08:01:39Z",
+    "verified_at_utc": "2026-12-24T08:02:27Z",
+    "scope": "Persistent role host, lazy allowlisted same-origin modules, Home/back no top HTML fetch on tested paths, exact role/actor checks, draft/pending write guard, read-only polling does not block return, pause hidden host polling. Manager teacher guardian in-app notification bell with real central seen/completed receipt states: green unread, red opened pending, blue authoritative completion/informational acknowledged, count pending remains until completion; new 39th table with all original 38 tables preserved and backup/restore verified on Mرفقي. Separate daily red strip remains, supervisor review stays explicitly scoped not broad notification access. Physical external push receipt and iOS foreground user experience pending.",
     "physical_acceptance": false
   }
 }

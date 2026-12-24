@@ -46,11 +46,30 @@ function formHtml(r,{preview=false}={}){
  '<footer class="footnote"><p>ملاحظة: يجب على الموظف أن يوضح أسباب تغيبه فور تسليمه المساءلة ويعيدها لرئيسه المباشر. ويعطى الموظف بعدها مهلة أسبوع واحد فقط لتقديم ما يؤيد عذره، فإذا انقضت المدة الزمنية تستكمل المساءلة وينفذ الحسم.</p><div>المرجع: <bdi dir="ltr">'+escape(r.id)+'</bdi> · الإصدار '+escape(r.version)+'</div>'+(preview?'':'<div>بصمة الاعتماد: <bdi class="digest" dir="ltr">'+escape(r.approval.digest)+'</bdi></div>')+'</footer></body></html>';
 }
 
+// WeasyPrint is process-heavy. Keep the existing two-child cap, but do not
+// reject a valid approval just because two preview requests are rendering.
+// Queue space/time remain bounded; the official queue has reserved capacity
+// and priority over speculative previews. No retries inside signed/archive
+// transactions; actual renderer failure still rejects atomically.
 let active=0;
-function renderHtml(html){
- if(active>=2)throw Object.assign(Error('PDF rendering busy; retry shortly'),{status:503});
- active++;
- return new Promise((resolve,reject)=>{
+const waiting=[],maxActive=2,maxNormal=8,maxTotal=12;
+const busyError=()=>Object.assign(Error('PDF rendering busy; retry shortly'),{status:503});
+function drain(){
+ while(active<maxActive&&waiting.length){
+  const official=waiting.findIndex(x=>x.official),job=waiting.splice(official<0?0:official,1)[0];
+  clearTimeout(job.timer);active++;
+  runHtml(job.html).then(job.resolve,job.reject).finally(()=>{active--;drain()});
+ }
+}
+function renderHtml(html,{priority='normal'}={}){
+ const official=priority==='official';return new Promise((resolve,reject)=>{
+  if(waiting.length>=maxTotal||!official&&waiting.filter(x=>!x.official).length>=maxNormal){reject(busyError());return}
+  const job={html,official,resolve,reject,timer:null};
+  job.timer=setTimeout(()=>{const i=waiting.indexOf(job);if(i>=0){waiting.splice(i,1);reject(busyError())}},official?20000:12000);
+  waiting.push(job);drain();
+ });
+}
+function runHtml(html){return new Promise((resolve,reject)=>{
   const c=spawn(process.env.HANI_PDF_PYTHON||'python3',[path.join(__dirname,'render-accountability-pdf.py')],{stdio:['pipe','pipe','pipe'],shell:false});const chunks=[];let total=0,closed=false;
   c.stderr.resume();c.stdin.on('error',()=>{});
   const done=(err,b)=>{if(closed)return;closed=true;clearTimeout(timer);err?reject(err):resolve(b)};
@@ -60,6 +79,6 @@ function renderHtml(html){
   c.stdout.on('data',chunk=>{total+=chunk.length;if(total>5*1024*1024){c.kill('SIGKILL');done(fail());return}if(!closed)chunks.push(chunk)});
   c.once('close',code=>{const pdf=Buffer.concat(chunks);if(code!==0||pdf.subarray(0,5).toString()!=='%PDF-')return done(fail());done(null,pdf)});
   c.stdin.end(html);
- }).finally(()=>{active--});
+ });
 }
 module.exports={formHtml,renderHtml,vectors,logo,renderForm:r=>renderHtml(formHtml(r))};

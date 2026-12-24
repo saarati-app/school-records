@@ -75,7 +75,7 @@ module.exports={normalize,teacherView,teacherColors,assignableSubject};
 // Publish an explicitly confirmed week as a new canonical revision, without
 // overwriting historical attendance, any previously approved revision, or
 // assignments for a different school.
-async function publishWeek(c,actor,reference,sections,effective){
+async function publishWeek(c,actor,reference,sections,effective,{allowCoreVacancies=false}={}){
  const {dayRecord}=require('./student-attendance.cjs'),{findConflict}=require('./timetable-conflicts.cjs');
  if(typeof effective!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(effective)||!Number.isFinite(Date.parse(effective+'T00:00:00Z'))||new Date(effective+'T00:00:00Z').toISOString().slice(0,10)!==effective)fail(400,'حدد تاريخ سريان صحيحًا');
  const groups=reference.grades.map(g=>{
@@ -83,7 +83,7 @@ async function publishWeek(c,actor,reference,sections,effective){
   return {grade:g.grade,section:section.trim(),days:g.lessons.map(row=>{
    const slots=[];let ended=false;
    for(let i=0;i<reference.periods.length;i++){const p=reference.periods[i],key=row[i];if(p.kind!=='lesson')continue;if(key===null){ended=true;continue;}if(ended)fail(400,'يوجد فراغ بين الحصص');
-    const assignment=reference.assignments.find(a=>a.grade===g.grade&&a.key===key);if(!assignment&&assignableSubject(reference.subjects[key].name))fail(400,'اربط الرياضيات ولغتي والعلوم بالمعلمين قبل الاعتماد');
+    const assignment=reference.assignments.find(a=>a.grade===g.grade&&a.key===key);if(!assignment&&assignableSubject(reference.subjects[key].name)&&!allowCoreVacancies)fail(400,'اربط الرياضيات ولغتي والعلوم بالمعلمين قبل الاعتماد');
     // Non-assigned non-core periods remain in the school timetable; no fictitious teacher or waiting duty.
     slots.push({period:p.period,teacher:assignment?.account||null,subject:reference.subjects[key].name,start:min(p.start),end:min(p.end)});
    }

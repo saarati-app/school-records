@@ -142,7 +142,22 @@ async function refreshPlan({retain=false}={}){
  if(job.cover){const select=document.createElement('select');select.setAttribute('aria-label','بديل الحصة '+job.period+' للمعلم '+nameOf(job.original));select.dataset.planKey=job.planKey;for(const id of job.options||[]){const o=document.createElement('option');o.value=id;o.textContent=id===owner.id?(owner.displayName&&owner.displayName!==owner.id?owner.displayName:'مدير المدرسة'):nameOf(id);select.append(o)}select.value=job.cover;select.onchange=()=>{planChoices[job.planKey]=select.value;refreshPlan({retain:true})};row.append(select);}else{const p=document.createElement('span');p.textContent='لا يتوفر بديل دون تعارض';p.style.color='#922c36';row.append(p);}group.append(row);}
  if(!day.skipped&&!day.jobs?.length&&!day.unassigned?.length){const p=document.createElement('p');p.textContent='لا توجد حصص جديدة مرتبطة بالغياب في هذا اليوم.';group.append(p);}
  if(day.vacancies?.length){const p=document.createElement('small');p.textContent='حصص تحتاج مراجعة الإسناد: '+day.vacancies.length;group.append(p);}$('waitingPlanRows').append(group);}
- $('waitingPlanStatus').textContent=total?'المعلم الغائب ← البديل المتاح':'لا توجد حصص انتظار جديدة في الفترة المحددة.';$('waitingPlanRefresh').hidden=false;planReady={key:input.key,events:result.events||events,fingerprint:result.fingerprint,choices:chosen};
+ $('waitingPlanStatus').textContent=total?'المعلم الغائب ← البديل المتاح':'لا توجد حصص انتظار جديدة في الفترة المحددة.';$('waitingPlanRefresh').hidden=false;
+ // Saved teacher assignments and approved timetable are two different editions.
+ // Show a one-time, exact-date activation when the selected teacher has a saved
+ // assignment on a still-vacant canonical slot. Never apply an unapproved edit.
+ if(days.some(d=>d.vacancies?.length||d.skipped==='no-timetable')){
+  let ref;try{ref=await req('v5-timetable-reference');await check();}catch(e){if(generation!==planGeneration||before!==owner)return;if(total){planReady={key:input.key,events:result.events||events,fingerprint:result.fingerprint,choices:chosen};return;}planReady=null;$('waitingPlanStatus').textContent='تعذر التحقق من إسناد المعلمين؛ أعد حساب البدائل.';return;}
+  if(generation!==planGeneration||before!==owner||planInput().key!==input.key)return;
+  const relevant=ref?.draftPending&&ref.reference?.assignments?.some(a=>input.teachers.includes(a.account)&&days.some(d=>d.skipped==='no-timetable'||d.vacancies?.some(v=>Number(v.grade)===a.grade&&v.subject===ref.reference.subjects?.[a.key]?.name)));
+  if(relevant){
+   const notice=document.createElement('div');notice.id='savedAssignmentActivation';notice.style.cssText='background:#fff8e4;border:1px solid #dfc371;border-radius:10px;padding:8px;margin:6px 0';const line=document.createElement('p');line.textContent='إسناد المعلمين محفوظ ولكنه لم يُفعّل في جدول الحضور والانتظار.';notice.append(line);
+   if(ref.activationSections&&ref.actor===before.id){const detail=document.createElement('small');detail.textContent='تفعيل التوزيع المحفوظ من '+hijri(input.from)+'؛ لا تُغيّر السجلات السابقة وتبقى المواد غير المسندة للمراجعة.';const button=document.createElement('button');button.type='button';button.id='activateSavedAssignments';button.textContent='تفعيل الإسناد المحفوظ';button.onclick=async()=>{if(button.disabled||publicationStarted||generation!==planGeneration||planInput().key!==input.key)return;button.disabled=true;try{await check();await req('v5-timetable-reference/publish',{expectedAccount:before.id,revision:ref.revision,sections:ref.activationSections,effective:input.from,activation:'saved-profile-assignments'});await check();if(before===owner&&planInput().key===input.key){planChoices={};await refreshPlan()}}catch(e){if(before===owner&&generation===planGeneration){line.textContent=e.message;button.disabled=false;}}};notice.append(detail,button);}
+   else{const detail=document.createElement('small');detail.textContent='لم يمكن التحقق من الشعب الفعلية للجدول. راجع بيانات الفصول في الإعدادات أولًا.';notice.append(detail);}
+   $('waitingPlanRows').prepend(notice);$('waitingPlanStatus').textContent='فعّل الإسناد المحفوظ ليظهر الانتظار الصحيح.';planReady=null;return;
+  }
+ }
+ planReady={key:input.key,events:result.events||events,fingerprint:result.fingerprint,choices:chosen};
  }catch(e){if(generation===planGeneration&&before===owner){$('waitingPlanStatus').textContent=e.message;$('waitingPlanRefresh').hidden=false;planReady=null;}}finally{if(generation===planGeneration)planLoading=null}})();planLoading=work;return work;
 }
 $('waitingPlanRefresh').onclick=()=>{planChoices={};refreshPlan()};document.addEventListener('change',e=>{if(e.target.matches('#batchTeachers input,#from,#to,#note')){if(!publicationStarted){batch=null;refreshPlan()}}});

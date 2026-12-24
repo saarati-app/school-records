@@ -147,7 +147,7 @@ function open(pool,{numbering=false}={}){
    }
    let legacy={pending:false,items:[],unresolved:0};
    if(reference&&row?.payload?.schedule20){const bindingTable=(await c.query("SELECT to_regclass('public.hani_staff_account_bindings') IS NOT NULL AS present")).rows[0].present;const bindings=bindingTable?(await c.query('SELECT source_staff_id,account FROM hani_staff_account_bindings WHERE school=$1',[w.school])).rows:[];legacy=require('./v5-timetable-reference.cjs').legacyAssignmentSuggestions(row.payload,reference,accounts,bindings);}
-   return {revision:row?.revision||0,actor:w.id,reference,approvedEffective:row?.payload?.v5ApprovedTimetableReference?.effective||null,approvedSections:row?.payload?.v5ApprovedTimetableReference?.sections||{},accounts,legacyAssignmentSuggestions:legacy.items,legacyAssignmentPending:legacy.pending,legacyAssignmentUnresolved:legacy.unresolved};
+   const approved=row?.payload?.v5ApprovedTimetableReference;const saved=reference&&Object.fromEntries(Object.entries(reference).filter(([k])=>k!=='originalPdf'));const canonical=require('../v5-original/raw-central-sync-model.js').canonical;const draftPending=!!saved&&(!approved?.reference||canonical(saved)!==canonical(approved.reference));const activationSections=reference&&draftPending?await exactActivationSections(c,w.school,reference,approved?.sections):null;return {revision:row?.revision||0,actor:w.id,reference,approvedEffective:approved?.effective||null,approvedSections:approved?.sections||{},draftPending,activationSections,accounts,legacyAssignmentSuggestions:legacy.items,legacyAssignmentPending:legacy.pending,legacyAssignmentUnresolved:legacy.unresolved};
   };
   if(owner)return transaction(a,(c,w)=>q(c,w,false));
   return (async()=>{const c=await pool.connect();try{await c.query('BEGIN');const r=await c.query("SELECT id,school FROM hani_sign_accounts WHERE id=$1 AND active=true AND role='teacher' FOR SHARE",[a.id]);if(r.rowCount!==1)fail(403,'Teacher only');const out=await q(c,r.rows[0],true);await c.query('COMMIT');return out}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}})();
@@ -176,11 +176,20 @@ function open(pool,{numbering=false}={}){
   await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,result.rows[0].revision,json,manifest.sha256,w.id]);
   return {revision:result.rows[0].revision,reference};
  })},
- publishTimetableReference(a,b){return transaction(a,async(c,w)=>{
+ publishTimetableReference(a,b,scope=null){return transaction(a,async(c,w)=>{
   if(b?.expectedAccount!==w.id||!Number.isSafeInteger(b.revision)||b.revision<1)fail(409,'تغيرت جلسة الدخول أو نسخة الجدول');
+  const activating=b.activation==='saved-profile-assignments';if(b.activation!==undefined&&!activating)fail(400,'طلب تفعيل غير صالح');
+  if(activating){if(typeof b.effective!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(b.effective)||!Number.isFinite(Date.parse(b.effective+'T00:00:00Z'))||new Date(b.effective+'T00:00:00Z').toISOString().slice(0,10)!==b.effective)fail(400,'حدد تاريخ سريان صحيحًا');if(scope)await require('./academic-terms.cjs').lockCurrent(c,w,scope,b.effective,b.effective);await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[w.school]);}
   const old=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[w.school])).rows[0];if(!old||old.revision!==b.revision||!old.payload.v5TimetableReference)fail(409,'تغيرت مسودة الجدول؛ أعد تحميلها');
   const svc=require('./v5-timetable-reference.cjs'),reference=svc.normalize(old.payload.v5TimetableReference,await referenceAccounts(c,w.school));
-  const {originalPdf,...schedule}=reference,approved=await svc.publishWeek(c,w,schedule,b.sections,b.effective);
+  if(activating){
+   const exact=await exactActivationSections(c,w.school,reference,old.payload.v5ApprovedTimetableReference?.sections);
+   if(!exact||require('../v5-original/raw-central-sync-model.js').canonical(exact)!==require('../v5-original/raw-central-sync-model.js').canonical(b.sections))fail(409,'حدد الشعب الفعلية في إعدادات الجدول قبل التفعيل.');
+   if(!reference.assignments.length)fail(409,'احفظ إسناد المعلمين أولًا.');
+   const already=(await c.query("SELECT 1 FROM hani_staff_ledger WHERE school=$1 AND kind='absence' AND to_day >= $2::date LIMIT 1",[w.school,b.effective])).rowCount;
+   if(already)fail(409,'توجد مساءلات غياب محفوظة من تاريخ السريان؛ اختر تاريخًا لاحقًا لحماية السجلات السابقة.');
+  }
+  const {originalPdf,...schedule}=reference,approved=await svc.publishWeek(c,w,schedule,b.sections,b.effective,{allowCoreVacancies:activating});
   const payload={...old.payload,v5ApprovedTimetableReference:{reference:schedule,...approved}},manifest=inventory(payload),json=JSON.stringify(payload);
   const q=await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,b.revision]);if(q.rowCount!==1)fail(409,'تغير الجدول');
   await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,q.rows[0].revision,json,manifest.sha256,w.id]);
@@ -333,5 +342,12 @@ function open(pool,{numbering=false}={}){
  numbered=await require('./document-numbers.cjs').snapshot(c,w,payload,scope(prior,current))
 }const manifest=inventory(payload);const json=JSON.stringify(payload);if(Buffer.byteLength(json)>2000000)fail(413,'Snapshot too large');let q;if(b.revision===0)q=await c.query('INSERT INTO hani_legacy_stage(school,revision,payload,updated_by) VALUES($1,1,$2::jsonb,$3) ON CONFLICT DO NOTHING RETURNING revision',[w.school,json,w.id]);else q=await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,b.revision]);if(q.rowCount!==1)fail(409,'Snapshot revision conflict');await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,q.rows[0].revision,json,manifest.sha256,w.id]);return {...q.rows[0],...(numbering?{numbered}: {})}})}
  }
+}
+// Resolve real class sections from approved editions and student profiles; never invent a section.
+async function exactActivationSections(c,school,reference,approved={}){
+ const present=(await c.query("SELECT to_regclass('public.hani_class_timetable') IS NOT NULL AND to_regclass('public.hani_student_profiles') IS NOT NULL AS yes")).rows[0]?.yes;
+ if(!present)return null;
+ const rows=(await c.query("SELECT grade,section FROM hani_student_profiles WHERE school=$1 UNION SELECT grade,section FROM hani_class_timetable WHERE school=$1",[school])).rows;
+ const result={};for(const g of reference.grades){const matches=[...new Set(rows.filter(x=>Number(x.grade)===g.grade).map(x=>x.section))];if(matches.length>1||matches.length===1&&approved?.[g.grade]&&matches[0]!==approved[g.grade])return null;const exact=matches[0]||approved?.[g.grade];if(typeof exact!=='string'||!exact.trim())return null;result[g.grade]=exact;}return result;
 }
 module.exports={open};

@@ -21,7 +21,7 @@ const misplacedSlot=(kind,key)=>misplaced(kind).find(d=>d.readySlot4998===key);
 const archivedStep=(kind,d)=>{
  const view=app.firstElementChild,still=()=>view?.isConnected&&app.firstElementChild===view;
  const showLocal=async()=>{try{const viewer=await meetingPdf(),blob=await pdf(doc(kind,d)),bytes=new Uint8Array(await blob.arrayBuffer());if(still())await viewer.openBytes(bytes,{title:(d.title||'السجل المحفوظ')+' — نسخة تاريخية محفوظة',filename:d.title||'السجل المحفوظ'})}catch(e){if(still())toast(e.message||'تعذر فتح نسخة السجل المحفوظ')}};
- if(hostedMeeting()){let m=kind==='meetings'?d:[...(db.meetings||[]),...misplaced('meetings')].find(x=>String(x.id)===String(d.meetingId));if(m){void openExistingMeeting(m,showLocal);return;}}
+ if(hostedMeeting()){let m=kind==='meetings'?d:[...(db.meetings||[]),...misplaced('meetings')].find(x=>String(x.id)===String(d.meetingId));if(m){void openExistingMeeting(m,showLocal,{readOnly:true});return;}}
  void showLocal();
 };
 const planned=(p,n)=>((db.adminPlanner2026||{}).meetings||[]).find(m=>m.period===p&&m.title===n&&![...db.meetings,...misplaced('meetings',p)].some(x=>x.id===m.id));
@@ -213,7 +213,7 @@ async function readMeetingCentral(m){
  const ref='v5-meeting-'+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(actor.id+'\n'+m.id))),x=>x.toString(16).padStart(2,'0')).join('');
  const rec=await centralJson('records/'+ref);if(rec.status===404)return null;if(!rec.ok)throw Error('تعذر التحقق من المستند المركزي');const record=await rec.json();if(record.id!==ref)throw Error('مرجع المستند غير مطابق');return {ref,record,actor};
 }
-async function openExistingMeeting(m,fallback){
+async function openExistingMeeting(m,fallback,{readOnly=false}={}){
  const view=app.firstElementChild,still=()=>view?.isConnected&&app.firstElementChild===view;
  try{
  const current=await readMeetingCentral(m);if(!still())return;if(!current){fallback();return}
@@ -222,8 +222,9 @@ async function openExistingMeeting(m,fallback){
  const again=await centralJson('me');if(!again.ok||(await again.json()).id!==actor.id||!still())return;
  const next=record.slots?.find(x=>!x.ink),state=record.approval?'معتمد':next?.role==='manager'?'بانتظار توقيع المدير':next?'بانتظار توقيعات الحضور أو المكلفين':'بانتظار اعتماد المدير';
  const dialog=await viewer.openBytes(bytes,{title:m.title+' — '+state,filename:m.title});
- if(dialog.open&&!record.approval){const action=el('button','متابعة التوقيعات والاعتماد');action.type='button';action.onclick=()=>{dialog.close();window.HaniViewGuard?.remember();(window.HaniViewGuard?.navigate||location.assign.bind(location))('/hani-sequential-ui.html?portal=1&record='+encodeURIComponent(ref))};dialog.querySelector('div')?.append(action)}
+ if(!readOnly&&dialog.open&&!record.approval){const action=el('button','متابعة التوقيعات والاعتماد');action.type='button';action.onclick=()=>{dialog.close();window.HaniViewGuard?.remember();(window.HaniViewGuard?.navigate||location.assign.bind(location))('/hani-sequential-ui.html?portal=1&record='+encodeURIComponent(ref))};dialog.querySelector('div')?.append(action)}
  // Only the exact authenticated manager record may expose correction, and only for the displayed version.
+ if(readOnly)return;
  try{const editable=await centralJson('records/'+encodeURIComponent(ref)+'/reissue');if(editable.ok&&dialog.open&&still()){const projected=await editable.json();const who=await centralJson('me');if(dialog.open&&still()&&projected.id===ref&&projected.version===record.version&&who.ok){const manager=await who.json();if(manager.id===actor.id&&manager.role==='manager'&&dialog.open&&still()){const action=el('button','تعديل المستند وإعادة التوقيعات');action.type='button';action.onclick=()=>{dialog.close();window.HaniViewGuard?.remember();(window.HaniViewGuard?.navigate||location.assign.bind(location))('/hani-record-revision.html?portal=1&record='+encodeURIComponent(ref))};dialog.querySelector('div')?.append(action)}}}}catch{}
  }catch(e){if(still())toast(e.message||'تعذر فتح المستند المركزي')}
 }

@@ -145,7 +145,7 @@
   if(!group||typeof group.year!=='string'||group.year!==String(db.year||'')||![0,1,2,3].includes(group.p)||Math.floor(group.p/2)+1!==(Number(db.sem12)===2?2:1)||!['meet','role','comm'].includes(group.k)||typeof group.n!=='string'||!group.n||group.n.length>200){scope.invalid=true;return scope}
   const slot=(k,n)=>JSON.stringify([group.year,group.p,k,n]),keys=new Set(group.k==='meet'?[slot('meet',group.n)]:group.k==='role'?[slot('job-meeting',group.n),slot('duty-meeting',group.n)]:[slot('comm-meeting',group.n)]);
   if(group.k==='comm'){const identity=window.schoolCatalog4990.find(x=>x.id===Number(b?.dataset?.groupTemplatePreview||String(p.asset).slice(-2)));if(identity?.id>=12&&identity.id<=27)keys.add(slot('meet',identity.name));}
-  const old=db.semStore12?.[Number(db.sem12)===2?1:2]?.meetings||[];scope.local=[...new Map([...(db.meetings||[]),...old.filter(x=>x?.period===group.p)].filter(x=>x&&typeof x.id==='string'&&x.id&&keys.has(x.readySlot4998)).reverse().map(x=>[x.id,x])).values()];
+  const saved=db.semStore12?.[Number(db.sem12)===2?1:2]?.meetings,old=Array.isArray(saved)?saved:[];scope.local=[...new Map([...(db.meetings||[]),...old.filter(x=>x?.period===group.p)].filter(x=>x&&typeof x.id==='string'&&x.id&&keys.has(x.readySlot4998)).reverse().map(x=>[x.id,x])).values()];
   for(const row of scope.local){const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(me.id+'\n'+row.id))),x=>x.toString(16).padStart(2,'0')).join('');scope.records.set('v5-meeting-'+hash,row);}
   return scope;
  }

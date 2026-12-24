@@ -97,7 +97,7 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonic
   await assert.rejects(evidence.transfer(actor,{from:day1,to:day2,confirmed:true,items:[candidate]}),x=>x.status===409);
   const id=result.events[0].draft.id,recordHref='/hani-sequential-ui.html?portal=1&record='+encodeURIComponent(id);
   const teacherPage=await enter(teacher,{width:390,height:844}),otherPage=await enter(cover,{width:390,height:844});
-  async function inboxFor(p){const res=await p.request.get(url+'/api/signing/notification-inbox');assert.equal(res.status(),200,await res.text());return (await res.json()).items;}
+  async function inboxFor(p){const res=await p.request.get(url+'/api/signing/notification-inbox',{headers:{'X-Hani-Role':'teacher'}});assert.equal(res.status(),200,await res.text());return (await res.json()).items;}
   for(const p of [teacherPage,otherPage])assert.equal((await inboxFor(p)).some(x=>x.id===id),false);
   await page.bringToFront();
   const openDraft=page.locator('#transferDocuments a');assert.equal(await openDraft.getAttribute('href'),recordHref);

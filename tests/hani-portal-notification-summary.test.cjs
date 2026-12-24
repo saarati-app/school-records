@@ -14,10 +14,10 @@ function fixture(role='parent',pathname='/hani-portal.html',firstInterceptor=nul
  return {ok:true,json:async()=>url.endsWith('/me')?{...actor}:url.endsWith('/notification-summary')?{count}:url.endsWith('/supervisor-access')?[]:{mode:'central'}}};
  vm.runInNewContext(source,{URL,URLSearchParams,location,history:{replaceState(){}},fetch,document,window});
  const nav=()=>node('links').children.find(x=>new URL(x.href||'/',location.href).pathname==='/hani-notification-inbox.html');
- return {nav,node,redirect:()=>redirect,requests,events,docEvents,document,poll:()=>poll(),setCount:n=>count=n,setActor:a=>actor=a,intercept:f=>interceptor=f};
+ return {nav,node,tabRole:()=>tabRole,redirect:()=>redirect,requests,events,docEvents,document,poll:()=>poll(),setCount:n=>count=n,setActor:a=>actor=a,intercept:f=>interceptor=f};
 }
 test('authorized portal shows count of available notices, polls and hides it offline',async()=>{
- const f=fixture();await tick();assert.match(f.nav().textContent,/3 إشعارًا/);
+ const f=fixture();await tick();assert.equal(f.tabRole(),'parent');assert.match(f.nav().textContent,/3 إشعارًا/);
  f.setCount(0);await f.poll();assert.equal(f.nav().textContent,'مركز الإشعارات');
  f.setCount(5);await f.poll();assert.match(f.nav().textContent,/5 إشعارًا/);f.events.offline();assert.equal(f.nav().textContent,'مركز الإشعارات');
 });

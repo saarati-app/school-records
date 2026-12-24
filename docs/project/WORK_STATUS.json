@@ -1,16 +1,16 @@
 {
-  "last_verified": "2026-12-24T10:32:32Z",
+  "last_verified": "2026-12-24T10:48:35Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "V5.13 published externally verified; approved role-specific login designs and public HTTPS role links.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "eef01e0ecb421325818b23861ea206d52d90ab31",
-  "staging_deployed_sha": "eef01e0ecb421325818b23861ea206d52d90ab31",
-  "infra_ref": "fac3270f93c78347acf24dee6b62560878c1e658",
-  "deployment_run": 51565858863,
-  "external_acceptance_run": 51566272974,
+  "verified_code_base": "f0b6e0280e98b359855d6a6d30d41110f9ad544d",
+  "staging_deployed_sha": "f0b6e0280e98b359855d6a6d30d41110f9ad544d",
+  "infra_ref": "aa3e8eff569162d11a32d9fabb0618b42fa67e7a",
+  "deployment_run": 51568508405,
+  "external_acceptance_run": 51568922236,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "V5.22 published and externally verified; independent narrow mounted message draft reconnection fix passed focused gate.",
-  "next": "Integrate and publish reconnection draft retention; await physical installed PWA acceptance. No biometric implementation; domain-based passkeys need separate decision.",
+  "active_scope": "V5.23 externally verified; teacher personal cumulative ledger isolated candidate in test.",
+  "next": "Finish teacher cumulative ledger exact scope and release, then physical user acceptance. Passkeys not implemented.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,7 +55,7 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "f57a544d1d850da712d1b6c7cec22c6b54aa99bb",
+  "previous_staging_deployed_sha": "eef01e0ecb421325818b23861ea206d52d90ab31",
   "verified_release": {
     "sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
     "scope": "V5 exact universal PDF preview, native raster/WebKit white fix, in-app PDF attachments/timetable, shared menu visual system/settings, public root PWA install identity",
@@ -5743,6 +5743,23 @@
     "deployed_at_utc": "2026-12-24T10:31:29Z",
     "verified_at_utc": "2026-12-24T10:32:32Z",
     "scope": "Role-specific PWA manifest IDs and start URLs, strict same-role server cookie verification after fresh page, legacy single verified installed-role fallback, no password storage. Teacher central filtered tasks across historical dates, zero state and same-page lists, authoritative waiting/completed; existing required approval/signature not bypassed. Actual 24h cookie lifetime and logout/revocation respected; push database role scoping tested, provider transport mocked. Physical iOS push receipt and installed icon relaunch not claimed. Network-reconnect assurance found mounted message draft reset, follow-up isolated candidate 7eb2ed29d36eed6b4416ec7f6f99dc2b56f1a702 passed real PG Chromium/WebKit 51566199309.",
+    "physical_acceptance": false
+  },
+  "v5_active_portal_reconnection_20261224": {
+    "status": "published externally verified",
+    "version": "V5.23",
+    "live_sha": "f0b6e0280e98b359855d6a6d30d41110f9ad544d",
+    "focused_candidate": "7eb2ed29d36eed6b4416ec7f6f99dc2b56f1a702",
+    "focused_pg": 51566199309,
+    "shared_reconnect": 51566772710,
+    "shared_messages": 51566772693,
+    "full": 51566772663,
+    "rootless": 51566772953,
+    "stage": 51568508405,
+    "external": 51568922236,
+    "deployed_at_utc": "2026-12-24T10:47:25Z",
+    "verified_at_utc": "2026-12-24T10:48:35Z",
+    "scope": "Teacher/parent active session remains through network-loss and temporary 503, background retry, no login flash/top reload; mounted teacher message draft preserved when page remains open, no automatic retransmission; genuine central 401/403 requires login. Tests use synthetic PG Chromium/WebKit iPhone context, not physical device.",
     "physical_acceptance": false
   }
 }

@@ -1,5 +1,7 @@
 /* Explicit, account-scoped snapshot sync; never silently replaces divergent work. */
 (()=>{'use strict';
+// Hosted V5 owns authenticated continuous sync and recovery; the old manual SQL snapshot bridge is never mounted there.
+if(/^\/api\/signing\/v5(?:-original)?\/index\.html$/.test(location.pathname))return;
 const rpc=(name,p={})=>bridgeRequest27('/rest/v1/rpc/'+name,'POST',p);
 const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
 const stable=()=>JSON.stringify(window.schoolStorage492.readInitial());

@@ -191,8 +191,29 @@
  for(const event of ['pointerdown','pointerup','keydown','input','change'])document.addEventListener(event,()=>{lastInteraction=Date.now()},true);
  const releaseNotice=document.createElement('span');releaseNotice.id='hani-release-pending';releaseNotice.setAttribute('role','status');releaseNotice.style.cssText='display:none;color:#925b14;font-size:11px;margin-inline-start:6px';loadedRelease?.after(releaseNotice);
  function releaseMessage(message){releaseNotice.style.display=message?'inline':'none';releaseNotice.textContent=message;}
- function releaseIdle(){const work=window.HaniNavigationDraft?.();return navigator.onLine&&!document.hidden&&route==='home'&&!running&&!pending&&!logoutCheck&&!resolving&&!pendingMeetingSemester&&!navigationPresses.size&&!storage.busy&&!storage.failed&&safeApply()&&draft===renderedDraft&&Date.now()-lastInteraction>1000&&node.dataset.state==='ready'&&!work?.dirty&&!work?.pending&&!document.querySelector('#hani-app-module-panel,#hani-timetable-panel,dialog[open],#app.hani-preview-open,input:focus,textarea:focus,select:focus,[contenteditable=true]:focus');}
+ function releaseIdle(){const work=window.HaniNavigationDraft?.();return navigator.onLine&&!document.hidden&&route==='home'&&!running&&!pending&&!logoutCheck&&!resolving&&!pendingMeetingSemester&&!navigationPresses.size&&!storage.busy&&!storage.failed&&safeApply()&&draft===renderedDraft&&Date.now()-lastInteraction>1000&&['ready','attention'].includes(node.dataset.state)&&!work?.dirty&&!work?.pending&&!document.querySelector('#hani-app-module-panel,#hani-timetable-panel,dialog[open],#app.hani-preview-open,input:focus,textarea:focus,select:focus,[contenteditable=true]:focus');}
  async function queueReloadSafe(a){if(!window.HaniOfflineQueue){await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/hani-offline-queue.js';script.onload=resolve;script.onerror=reject;document.head.append(script)});}return typeof window.HaniOfflineQueue?.safeReload==='function'&&await window.HaniOfflineQueue.safeReload({...a,role:'manager'});}
+ // A real unresolved merge conflict is not itself unsaved work. Before a
+ // release can reopen the page, preserve its exact local difference in the
+ // existing owner-scoped central recovery archive, without selecting a side.
+ async function holdReleaseConflict(a,before,meta,remote){
+  if(node.dataset.state!=='attention'||!meta?.base||!remote?.payload||!sameOwner(a,meta.owner)||!Number.isSafeInteger(remote.revision)||remote.revision<meta.revision)return false;
+  const merge=model.merge(meta.base,before.payload,remote.payload,meta.rosterBase??null);
+  if(!merge.conflicts?.length)return false;
+  const fields=model.holdDiff(before.payload,remote.payload);
+  if(!model.validHoldFields(fields))return false;
+  const find=payload=>payload?.rawSyncRecovery2026?.find(x=>x.choice==='hold'&&x.actor===a.id&&x.localRevision===before.revision&&model.canonical(x.fields)===model.canonical(fields));
+  let existing=find(remote.payload);
+  if(!existing){
+   if(!releaseIdle()||storage.state.revision!==before.revision||!sameOwner(a,await identity()))return false;
+   const ack=await request('legacy-stage/hold-conflict',{id:crypto.randomUUID(),expectedAccount:a.id,expectedSchool:a.school,revision:remote.revision,localRevision:before.revision,fields});
+   const confirmed=await request('legacy-stage');existing=find(confirmed.payload);
+   if(!existing||existing.id!==ack.recoveryId||!confirmed.payload||model.canonical(model.holdDiff(before.payload,confirmed.payload))!==model.canonical(fields))return false;
+  }else{
+   const confirmed=await request('legacy-stage');if(!find(confirmed.payload)||model.canonical(model.holdDiff(before.payload,confirmed.payload))!==model.canonical(fields))return false;
+  }
+  return true;
+ }
  async function checkRelease(manual=false){
   if(manual)manualRelease=true;if(releaseBusy||reloadStarted||!navigator.onLine||document.hidden||(!loadedRelease&&!manualRelease))return;releaseBusy=true;
   try{
@@ -207,7 +228,16 @@
    releaseMessage('تحديث متاح — يتم بعد اكتمال الحفظ');
    if(!releaseIdle()){if(manualRelease)setTimeout(()=>void checkRelease(),2000);return;}
    const activity=lastInteraction,revision=storage.state.revision,a=await identity(),before=await local(),meta=await storage.centralSyncRead(),remote=await request('legacy-stage');
-   if(!sameOwner(a,meta?.owner)||meta.revision!==remote.revision||!model.equivalent(before.payload,remote.payload)||!model.equivalent(db,before.payload)||!await queueReloadSafe(a))return;
+   if(!sameOwner(a,meta?.owner)||!before.payload||!remote.payload||!model.equivalent(db,before.payload)){releaseMessage('تحديث متاح — تعذر تأكيد حفظ الجهاز');return;}
+   if(!await queueReloadSafe(a)){releaseMessage('تحديث متاح — توجد عمليات أو مسودات تحتاج مراجعة');return;}
+   if(!releaseIdle()||activity!==lastInteraction||revision!==storage.state.revision||before.revision!==revision||!sameOwner(a,await identity()))return;
+   const confirmedOrdinary=node.dataset.state==='ready'&&meta.revision===remote.revision&&model.equivalent(before.payload,remote.payload);
+   if(!confirmedOrdinary){
+    let held=false;try{held=await holdReleaseConflict(a,before,meta,remote)}catch{}
+    if(!held){releaseMessage('تحديث متاح — تعذر تأكيد حفظ الاختلافات، راجع الإعدادات');return;}
+    releaseMessage('تم حفظ نسختي الاختلاف للمراجعة — جارٍ التحديث');
+    if(!await queueReloadSafe(a)){releaseMessage('تحديث متاح — توجد عمليات أو مسودات تحتاج مراجعة');return;}
+   }
    if(!releaseIdle()||activity!==lastInteraction||revision!==storage.state.revision||before.revision!==revision||!sameOwner(a,await identity()))return;
    if(!releaseIdle()||activity!==lastInteraction||revision!==storage.state.revision)return;
    sessionStorage.setItem(key,'1');reloadStarted=true;manualRelease=false;location.reload();

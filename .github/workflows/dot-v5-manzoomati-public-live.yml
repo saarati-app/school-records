@@ -30,4 +30,12 @@ jobs:
           ! grep -Fq 'مدرسة الحني' "$d/page"
           code=$(curl --silent --show-error --max-time 20 -o /dev/null -w '%{http_code}' "$base/api/signing/v5-original/index.html")
           test "$code" = 401 -o "$code" = 403
+          curl "${args[@]}" -o "$d/role.js" "$base/hani-role-session.js"
+          grep -Fq 'X-Hani-Role' "$d/role.js"
+          for role in manager teacher parent; do
+            grep -Fq 'src="/hani-role-session.js"' "$d/$role.page"
+            code=$(curl --silent --show-error --max-time 20 -o /dev/null -w '%{http_code}' -H "X-Hani-Role: $role" "$base/api/signing/me")
+            test "$code" = 401 -o "$code" = 403
+          done
+          echo HANI_V514_PUBLIC_ROLE_BOOTSTRAP_AND_ANONYMOUS_DENIAL_PASS
           echo HANI_PUBLIC_ROLE_LINKS_TLS_PRIVATE_BOUNDARY_PASS

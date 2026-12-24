@@ -265,7 +265,7 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    const letter={id:'historical-letter-fixture',assignment:false,title:'Synthetic semester archive letter',recipient:'Synthetic recipient',body:'Synthetic body',tableV1:{version:1,rows:[[{text:'Teacher signature',signer:{role:'teacher',account:teacherId,sourceStaff:'teacher-b'}}]]}};
    const append=()=>call(managerToken,'/api/signing/legacy-stage/letter',{expectedAccount:owner.id,letter});
    const issuedResp=await append();assert.equal(issuedResp.status,200,await issuedResp.clone().text());const issued=await issuedResp.json();
-   await created.evaluate(()=>HaniRawCentralSync.sync());await created.waitForFunction(id=>db.letters.some(x=>x.id===id),letter.id);
+   await created.evaluate(()=>HaniRawCentralSync.sync());await created.waitForFunction(id=>db.letters.some(x=>x.id===id),letter.id).catch(async e=>{throw Error(e.message+' | '+JSON.stringify(await created.evaluate(()=>({route,draft:!!draft,renderedDraft:!!renderedDraft,forms:document.querySelectorAll('#app form,#app #editor,#app .meeting4998-form').length,dialogs:document.querySelectorAll('dialog[open]').length,focus:document.activeElement?.tagName,sync:document.getElementById('hani-central-sync-state')?.textContent,sem:db.sem12,letterIds:db.letters.map(x=>x.id)}))))});
    await created.locator('[data-x12="semester"][data-n="2"]').click();
    await created.waitForFunction(()=>route==='home'&&Number(db.sem12)===2);
    await created.evaluate(()=>HaniRawCentralSync.sync());

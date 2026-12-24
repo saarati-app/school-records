@@ -57,7 +57,7 @@ async function boundedNetwork(request,publicPath=null){
 }
 self.addEventListener('fetch',e=>{
  const request=e.request,u=new URL(request.url);
- if(request.method==='POST'&&u.origin===self.location.origin&&['/api/signing/role-login','/api/signing/role-logout'].includes(u.pathname)){e.respondWith((async()=>{const response=await fetch(request);if(response.ok)await suspendTrustedDevice(request.headers.get('X-Hani-Role')).catch(()=>{});return response})());return;}if(request.method==='POST'&&u.origin===self.location.origin&&['/api/signing/login','/api/signing/logout'].includes(u.pathname)){e.waitUntil(suspendTrustedDevice(request.headers.get('X-Hani-Role')).catch(()=>{}));return;}
+ if(request.method==='POST'&&u.origin===self.location.origin&&u.pathname==='/api/signing/multi-login'){e.respondWith((async()=>{const response=await fetch(request);if(response.ok){try{const role=(await response.clone().json()).role;if(role)await suspendTrustedDevice(role)}catch{}}return response})());return;}if(request.method==='POST'&&u.origin===self.location.origin&&['/api/signing/role-login','/api/signing/role-logout'].includes(u.pathname)){e.respondWith((async()=>{const response=await fetch(request);if(response.ok)await suspendTrustedDevice(request.headers.get('X-Hani-Role')).catch(()=>{});return response})());return;}if(request.method==='POST'&&u.origin===self.location.origin&&['/api/signing/login','/api/signing/logout'].includes(u.pathname)){e.waitUntil(suspendTrustedDevice(request.headers.get('X-Hani-Role')).catch(()=>{}));return;}
  if(request.method!=='GET'||u.origin!==self.location.origin||request.headers.has('Authorization'))return;
  const navigate=request.mode==='navigate';
  const staticPath=STATIC.has(u.pathname)&&!u.search;

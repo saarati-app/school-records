@@ -1,7 +1,7 @@
 name: Dot manager staff archive assurance
 on:
   push:
-    branches: [task/v5-manager-staff-archive-20261224, task/v5-manager-archive-waiting-integrated-20261224]
+    branches: [task/v5-manager-staff-archive-20261224, task/v5-manager-archive-waiting-integrated-20261224, task/v5-manager-archive-plan-withdrawal-integrated-20261224]
 permissions:
   contents: read
 jobs:

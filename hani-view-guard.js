@@ -86,9 +86,9 @@ function returnTimetable(view,source){
 }
 
 async function ownerDestination(view){
- const who=await actorRequest('me');if(!who||!who.id||!who.school||!who.role)throw Error('session');
+ const knownManager=window.HaniRoleSession?.role==='manager';const accessRequest=knownManager?actorRequest('project-owner/access').catch(()=>null):null;const who=await actorRequest('me');if(!who||!who.id||!who.school||!who.role)throw Error('session');
  if(who.role==='manager'){
-  const access=await actorRequest('project-owner/access').catch(()=>null);if(!access)throw Error('session');const again=await actorRequest('me');
+  const access=await (accessRequest||actorRequest('project-owner/access').catch(()=>null));if(!access)throw Error('session');const again=await actorRequest('me');
   if(again.id!==who.id||again.school!==who.school||again.role!==who.role)throw Error('session changed');
   if(access.allowed===true&&access.nativeV5===true)return '/api/signing/v5-original/index.html'+(view==='home'?'':'?nav='+view);
  }

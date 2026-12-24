@@ -34,7 +34,7 @@ function dailyTasks(payload,closures,now=new Date()){
  for(const m of (payload?.meetings||[]))if(m.next===day&&!cal.closedOn(closures,day,'staff')&&!(payload.meetings||[]).some(n=>n.id!==m.id&&n.title===m.title&&n.date===m.next))tasks.push('task:'+day+':meeting:'+sha(String(m.id)));
  return [...new Set(tasks)];
 }
-function inboxKeys(items){return items.map(x=>'inbox:'+sha(JSON.stringify([x.kind,x.id,x.student,x.date,x.period,x.slot,x.version,x.status])));}
+function inboxKeys(items){return items.map(x=>'inbox:'+sha(JSON.stringify([x.kind,x.id,x.student,x.date,x.period,x.slot,x.version,x.status,...(x.remindedAt?[x.remindedAt]:[])])));}
 function pending(keys,sent){return [...new Set(keys)].filter(k=>!sent[k])}
 function open(pool,{inbox,transport=require('web-push'),clock=()=>new Date()}={}){
  let keysPromise;

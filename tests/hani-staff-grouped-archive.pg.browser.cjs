@@ -6,8 +6,8 @@ const text=b=>execFileSync('pdftotext',['-layout','-','-'],{input:b,encoding:'ut
 test('manager grouped accountability, dated waiting, and two-sheet cumulative read exact PDFs, evidence, and central scope',{timeout:240000},async()=>{
  const db=new URL(process.env.HANI_GROUP_ARCHIVE_DB);assert.equal(db.pathname,'/hani_group_archive');assert.equal(db.username,'hani_test');assert.ok(db.hostname==='127.0.0.1'||process.env.GITHUB_ACTIONS==='true'&&db.hostname==='postgres');
  const pool=new Pool({connectionString:db.href}),auth=sessions(pool),stage=stageOpen(pool),staff=staffOpen(pool,{boundRoster:true}),students=studentOpen(pool,{boundRoster:true}),records=recordOpen(pool),root=path.join(__dirname,'..');let server,chrome,safari;
- try{for(const f of ['schema.sql','sessions.sql','legacy-stage.sql','staff-account-binding.sql','student-schema.sql','student-period-workflow.sql'])await pool.query(fs.readFileSync(path.join(root,'server-development',f),'utf8'));
- server=serve(records,auth,require('../server-development/start.cjs').assets(),{staffLedger:staff,studentStore:students,legacyStage:stage,allowInsecureDevelopment:true});await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port;chrome=await chromium.launch();safari=await webkit.launch();
+ try{for(const f of ['schema.sql','sessions.sql','legacy-stage.sql','staff-account-binding.sql','student-schema.sql','student-period-workflow.sql','notification-receipts.sql'])await pool.query(fs.readFileSync(path.join(root,'server-development',f),'utf8'));
+ server=serve(records,auth,require('../server-development/start.cjs').assets(),{staffLedger:staff,studentStore:students,legacyStage:stage,notificationInbox:require('../server-development/notification-inbox.cjs').open(pool),allowInsecureDevelopment:true});await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port;chrome=await chromium.launch();safari=await webkit.launch();
  const school='group-archive',m={id:'group-manager'},ta={id:'group-teacher-a'},tb={id:'group-teacher-b'},cover={id:'group-teacher-free'},pupil={id:'group-pupil'},day='2026-12-24',day2='2026-12-23',effective='2026-12-17',outsider={id:'other-manager'};
  for(const [id,role] of [[m.id,'manager'],[ta.id,'teacher'],[tb.id,'teacher'],[cover.id,'teacher'],[pupil.id,'student']])await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[id,school,role]);
  await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[outsider.id,'other-school','manager']);
@@ -24,6 +24,27 @@ test('manager grouped accountability, dated waiting, and two-sheet cumulative re
  let a=await records.read(m,aId);a=await records.change(ta,aId,a.version,'sign',{slot:'teacher',ink,method:'remote',reply:'REPLY_A_ONLY',replyAttachments:[{name:'proof.pdf',type:'application/pdf',data:evidenceData.toString('base64')}]});a=await records.change(m,aId,a.version,'approve',{decision:'DECISION_A_ONLY'});
  const archiveHash=hash(await records.pdf(m,aId,a.version));
  let index=await staff.archive(m);assert.equal(index.roster.length,3);assert.equal(index.teachers.length,2);assert.deepEqual(index.dates,[day,day2]);assert.equal(index.roster.find(t=>t.id===ta.id).events.length,2);
+ const aEvent=index.roster.find(t=>t.id===ta.id).events.find(e=>e.draft.id===aId),bEvent=index.roster.find(t=>t.id===tb.id).events[0];
+ assert.equal(aEvent.draft.signers.find(s=>s.slot==='teacher').state,'signed');assert.equal(bEvent.draft.signers.find(s=>s.slot==='teacher').state,'new');
+ assert.equal(bEvent.draft.signers.find(s=>s.slot==='teacher').canRemind,true);assert.ok(index.waiting.filter(w=>w.original===tb.id).every(w=>w.eventKey===bEvent.event_key));
+ const session=async(who,role)=>({'cookie':'hani_session_'+role+'='+await auth.issue(who.id),'x-hani-role':role});
+ const teacherHeaders=await session(tb,'teacher'),managerHeaders=await session(m,'manager'),otherHeaders=await session(outsider,'manager');
+ const call=(api,headers,body)=>fetch(origin+'/api/signing/'+api,body?{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify(body)}:{headers});
+ const initialInbox=await (await call('notification-timeline',teacherHeaders)).json(),first=initialInbox.items.find(x=>x.id===bId&&x.kind==='signature-request');assert.ok(first);assert.equal(first.state,'new');
+ const ack=await call('records/'+bId+'/ack',teacherHeaders,{version:bEvent.draft.version});assert.equal(ack.status,200);
+ index=await staff.archive(m);const opened=index.roster.find(t=>t.id===tb.id).events[0].draft.signers.find(s=>s.slot==='teacher');assert.equal(opened.state,'opened');assert.ok(opened.openedAt);
+ const reminder={expectedAccount:m.id,record:bId,version:bEvent.draft.version,slot:'teacher'};
+ assert.equal((await call('staff-ledger/remind',teacherHeaders,{...reminder,expectedAccount:tb.id})).status,403);
+ assert.equal((await call('staff-ledger/remind',otherHeaders,{...reminder,expectedAccount:outsider.id})).status,404);
+ assert.equal((await call('staff-ledger/remind',managerHeaders,{...reminder,version:bEvent.draft.version+1})).status,409);
+ assert.equal((await call('staff-ledger/remind',managerHeaders,{...reminder,record:aId,version:a.version})).status,409);
+ const sent=await call('staff-ledger/remind',managerHeaders,reminder);assert.equal(sent.status,200);const queued=await sent.json();assert.equal(queued.queued,true);assert.equal(queued.duplicate,false);
+ const again=await (await call('staff-ledger/remind',managerHeaders,reminder)).json();assert.equal(again.duplicate,true);assert.equal(queued.remindedAt,again.remindedAt);
+ const nextInbox=await (await call('notification-timeline',teacherHeaders)).json(),fresh=nextInbox.items.find(x=>x.id===bId&&x.kind==='signature-request');assert.equal(fresh.remindedAt,queued.remindedAt);assert.match(fresh.documentTitle,/تذكير/);
+ const keys=require('../server-development/push-notifications.cjs').inboxKeys;assert.notEqual(keys([first])[0],keys([fresh])[0]);assert.equal((await records.read(m,bId)).version,bEvent.draft.version);
+ assert.equal((await pool.query("SELECT count(*)::int AS n FROM hani_sign_audit WHERE record=$1 AND action='remind:teacher'",[bId])).rows[0].n,1);
+ index=await staff.archive(m);assert.equal(index.roster.find(t=>t.id===tb.id).events[0].draft.signers.find(s=>s.slot==='teacher').state,'opened');
+ console.log('HANI_EXACT_SIGNER_RECEIPT_AND_REMINDER_PASS');
  const wd=index.waiting.find(w=>w.date===day&&w.draft&&w.cover===cover.id)||index.waiting.find(w=>w.date===day&&w.draft);
  assert.ok(wd,'actual waiting generated');let duty=await records.read(m,wd.draft.id);const signer={id:duty.slots[0].account};duty=await records.change(signer,duty.id,duty.version,'sign',{slot:'cover',ink,method:'remote'});duty=await records.change(m,duty.id,duty.version,'sign',{slot:'manager',ink,method:'remote'});duty=await records.change(m,duty.id,duty.version,'approve',{});const dutyHash=hash(await records.pdf(m,duty.id,duty.version));
  await staff.add(m,{key:'late-test',teacher:ta.id,kind:'late',from:day2,to:day2,note:'late'});

@@ -183,10 +183,38 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
   if(bounds.first)for(const duty of await dutyModule.read(c,a.school,bounds.first,bounds.last))add(dutyModule.fields(duty));
   const waiting=[...unique.values()];await attachWaitingDocs(c,a,waiting);
   for(const id of new Set(waiting.flatMap(w=>[w.original,w.cover]))){if(names[id])continue;const detail=await accountabilityNames(c,a,id);names[id]=id===a.id?'مدير المدرسة':detail.teacherName||id;}
-  const drafts=[...teachers.flatMap(t=>t.events.map(e=>e.draft)),...waiting.map(w=>w.draft)].filter(Boolean);if(drafts.length){const versions=(await c.query("SELECT id,version FROM hani_sign_records WHERE school=$1 AND id=ANY($2::text[])",[a.school,[...new Set(drafts.map(d=>d.id))]])).rows;const revisions=new Map(versions.map(x=>[x.id,x.version]));for(const draft of drafts)draft.version=revisions.get(draft.id);}
+  for(const w of waiting){const matches=(teachers.find(t=>t.id===w.original)?.events||[]).filter(e=>e.from<=w.date&&e.to>=w.date);if(matches.length===1)w.eventKey=matches[0].event_key;else if(matches.length>1)w.linkConflict=true;}
+  const drafts=[...teachers.flatMap(t=>t.events.map(e=>e.draft)),...waiting.map(w=>w.draft)].filter(Boolean);
+  if(drafts.length){
+   const ids=[...new Set(drafts.map(d=>d.id))],records=(await c.query("SELECT id,version,state FROM hani_sign_records WHERE school=$1 AND id=ANY($2::text[])",[a.school,ids])).rows,byId=new Map(records.map(x=>[x.id,x]));
+   const viewed=(await c.query("SELECT p.record,p.actor,p.version,p.viewed_at FROM hani_sign_receipts p JOIN hani_sign_records r ON r.id=p.record AND r.version=p.version WHERE r.school=$1 AND r.id=ANY($2::text[])",[a.school,ids])).rows,opened=new Map(viewed.map(x=>[JSON.stringify([x.record,x.actor,x.version]),x.viewed_at]));
+   const reminders=(await c.query("SELECT p.record,p.version,p.action,max(p.at) AS reminded_at FROM hani_sign_audit p JOIN hani_sign_records r ON r.id=p.record AND r.version=p.version WHERE r.school=$1 AND r.id=ANY($2::text[]) AND p.action LIKE 'remind:%' GROUP BY p.record,p.version,p.action",[a.school,ids])).rows,reminded=new Map(reminders.map(x=>[JSON.stringify([x.record,x.version,x.action]),x.reminded_at]));
+   const active=new Set(roster.filter(t=>t.active).map(t=>t.id));
+   for(const draft of drafts){const row=byId.get(draft.id);if(!row)fail(409,'تغير السجل؛ أعد فتح القائمة.');const r=row.state;if(r.cancelled||r.approval&&!require('./sequential-policy.cjs').verify(r))fail(409,'تعارض سلامة المساءلة أو الانتظار');draft.version=row.version;const next=r.slots.find(s=>!s.ink);draft.signers=r.slots.map(s=>{const viewedAt=opened.get(JSON.stringify([r.id,s.account,row.version])),remindedAt=reminded.get(JSON.stringify([r.id,row.version,'remind:'+s.id]));return {slot:s.id,account:s.account,role:s.role,state:s.ink?'signed':viewedAt?'opened':'new',next:!r.approval&&next?.id===s.id,canRemind:!r.approval&&next?.id===s.id&&s.role==='teacher'&&active.has(s.account),...(s.ink&&s.signedAt?{signedAt:s.signedAt}:{}),...(viewedAt?{openedAt:viewedAt}:{}),...(remindedAt?{remindedAt}:{} )};});}
+  }
   const dates=[...new Set(waiting.map(w=>w.date))].sort();if(reviewedCalendar&&dates.length){const closed=await calendar.closures(c,a.school,dates[0],dates.at(-1));for(const w of waiting)w.calendarConflict=closed.some(x=>calendar.matches(x,'waiting')&&calendar.overlaps(x,w.date,w.date));}
   const allDates=new Set(dates);for(const teacher of teachers)for(const e of teacher.events){for(let t=Date.parse(e.from+'T12:00:00Z');t<=Date.parse(e.to+'T12:00:00Z');t+=86400000){const d=new Date(t);if(d.getUTCDay()<5||e.calendarConflict)allDates.add(d.toISOString().slice(0,10));}}
   return {teachers,roster,waiting,names,dates:[...allDates].sort().reverse(),waitingFrom:dates[0]||null,waitingTo:dates.at(-1)||null};
+ })},
+ remind(session,b){return tx(session,async(c,a)=>{
+  if(a.role!=='manager')fail(403,'Manager only');
+  if(!b||b.expectedAccount!==a.id||typeof b.record!=='string'||!/^(absence|waiting)-[a-f0-9]{64}$/.test(b.record)||!Number.isSafeInteger(b.version)||b.version<1||!['teacher','cover'].includes(b.slot))fail(400,'Invalid reminder');
+  const row=(await c.query("SELECT version,state FROM hani_sign_records WHERE school=$1 AND id=$2 FOR UPDATE",[a.school,b.record])).rows[0];
+  if(!row)fail(404,'Record unavailable');const r=row.state,next=r.slots.find(s=>!s.ink);
+  if(r.cancelled||r.approval||row.version!==b.version||next?.id!==b.slot||next.role!=='teacher')fail(409,'تغيرت مرحلة المستند أو اكتمل التوقيع؛ حدّث القائمة.');
+  if(b.record.startsWith('absence-')){
+   const matches=(await c.query("SELECT event_key,teacher,from_day::text AS \"from\",to_day::text AS \"to\" FROM hani_staff_ledger WHERE school=$1 AND kind='absence' AND teacher=$2",[a.school,next.account])).rows.filter(e=>accountabilityId(a.school,e.event_key)===r.id);
+   if(matches.length!==1||r.accountability?.schema!==1||r.accountability.teacher!==next.account||r.accountability.from!==matches[0].from||r.accountability.to!==matches[0].to)fail(409,'تعذر ربط المساءلة بواقعة الغياب المركزية');
+  }else{const w=require('./staff-waiting-duty.cjs').row(a.school,r);if(w.cover!==next.account)fail(409,'تعارض المكلف بالانتظار');}
+  if(!(await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role='teacher' AND active=true FOR SHARE",[next.account,a.school])).rowCount)fail(409,'حساب المعلم غير متاح');
+  const action='remind:'+next.id,last=(await c.query("SELECT at FROM hani_sign_audit WHERE record=$1 AND school=$2 AND version=$3 AND action=$4 ORDER BY at DESC LIMIT 1",[r.id,a.school,r.version,action])).rows[0];
+  if(last&&Date.now()-new Date(last.at).getTime()<60000)return {remindedAt:last.at,queued:true,duplicate:true};
+  const audit=(await c.query("INSERT INTO hani_sign_audit(record,school,actor,action,version) VALUES($1,$2,$3,$4,$5) RETURNING at",[r.id,a.school,a.id,action,r.version])).rows[0];
+  // A push is delivered only through the teacher's opted-in device. The inbox
+  // always carries the newly persisted reminder; no message is claimed sent.
+  const pushReady=(await c.query("SELECT to_regclass('public.hani_push_devices') IS NOT NULL AS ready")).rows[0]?.ready;
+  if(pushReady)await c.query("UPDATE hani_push_devices SET next_at=LEAST(next_at,now()) WHERE account=$1 AND school=$2",[next.account,a.school]);
+  return {remindedAt:audit.at,queued:true,duplicate:false};
  })},
  list(session,teacher,from,to,view){return tx(session,(c,a)=>listTx(c,a,teacher,from,to,view!=='cumulative'))},
  async waitingPdf(session,from,to,expectedAccount,daily){

@@ -24,7 +24,8 @@ async function grouped(staff,store,actor,q){
  const selected=kind==='accountability'?person.events.map(e=>({...e,name:person.name})):kind==='day'?data.teachers.flatMap(t=>t.events.filter(e=>e.from<=day&&e.to>=day).map(e=>({...e,name:t.name}))):[];
  const dutyRows=kind==='waiting'||kind==='day'?data.waiting.filter(w=>!day||w.date===day):[];
  const recordRefs=[...new Map([...selected,...dutyRows].filter(x=>x.draft).map(x=>[x.draft.id,x.draft])).values()];
- const fingerprint=x=>JSON.stringify({teachers:(x.roster||x.teachers).filter(t=>!teacher||t.id===teacher).map(t=>({id:t.id,name:t.name,events:kind==='cumulative'?t.allEvents:kind==='accountability'?t.events:kind==='day'?t.events.filter(e=>e.from<=day&&e.to>=day):[]})),waiting:['day','waiting'].includes(kind)?x.waiting.filter(w=>!day||w.date===day):[]});
+ const documentState=({draft,...row})=>({...row,draft:draft?{id:draft.id,version:draft.version,approved:draft.approved,signed:draft.signed,total:draft.total}:null});
+ const fingerprint=x=>JSON.stringify({teachers:(x.roster||x.teachers).filter(t=>!teacher||t.id===teacher).map(t=>({id:t.id,name:t.name,events:(kind==='cumulative'?t.allEvents:kind==='accountability'?t.events:kind==='day'?t.events.filter(e=>e.from<=day&&e.to>=day):[]).map(documentState)})),waiting:['day','waiting'].includes(kind)?x.waiting.filter(w=>!day||w.date===day).map(documentState):[]});
  if(kind==='cumulative'){
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date()),from=person.from||today,to=person.to||today;
   const bytes=await require('./v5-staff-rolling-pdf.cjs').renderLedger({teacher,from,to,events:person.allEvents,names:data.names,twoSheets:true});

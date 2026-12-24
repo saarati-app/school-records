@@ -1,8 +1,8 @@
 name: Dot teacher portal home and independent settings
 on:
   push:
-    branches: [hani-v5-6-development, task/v5-teacher-portal-settings-20261224]
-    paths: ['hani-portal.html','hani-portal.js','hani-view-guard.js','hani-push-client.js','server-development/legacy-stage.cjs','server-development/sequential-http.cjs','server-development/push-notifications.cjs','tests/hani-teacher-portal-home-settings.pg.browser.cjs','.github/workflows/dot-teacher-portal-home-settings.yml']
+    branches: [hani-v5-6-development, task/v5-teacher-portal-settings-20261224, task/v5-teacher-module-navigation-fixture-20261224]
+    paths: ['hani-portal.html','hani-portal.js','hani-view-guard.js','hani-push-client.js','server-development/legacy-stage.cjs','server-development/sequential-http.cjs','server-development/push-notifications.cjs','tests/hani-teacher-portal-home-settings.pg.browser.cjs','tests/hani-module-navigation.test.cjs','.github/workflows/dot-teacher-portal-home-settings.yml']
 permissions:
   contents: read
 jobs:
@@ -29,7 +29,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
-      - run: node --test tests/hani-teacher-portal-home-settings.pg.browser.cjs
+      - run: node --test tests/hani-module-navigation.test.cjs tests/hani-portal-notification-summary.test.cjs tests/hani-teacher-portal-home-settings.pg.browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

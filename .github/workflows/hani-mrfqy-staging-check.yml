@@ -25,6 +25,8 @@ on:
       - 'tests/hani-account-recovery-browser.cjs'
       - 'tests/hani-device-tasks.pg.test.cjs'
       - 'tests/hani-portal-notification-summary.test.cjs'
+      - 'tests/hani-module-navigation.test.cjs'
+      - 'tests/hani-teacher-portal-home-settings.pg.browser.cjs'
       - 'hani-view-guard.js'
       - 'v5-original/**'
       - 'hani-offline*'

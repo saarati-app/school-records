@@ -5911,5 +5911,29 @@
     "scope": "Same V5 approved home layout and absence workflows. Dynamic manager/school welcome, current semester/year, existing numeric dual date and weekday retained; resilient manager academic settings card; authenticated release metadata and exact version-bound startup; automatic refresh only when idle and safe with no pending forms or queue. Actual backup restore and restart persistence verified. No school identity or term boundary data changed. User must refresh previous open page once to acquire watcher; physical device acceptance and first-term settings save pending. Second term remains inactive until requested.",
     "configuration_applied": false,
     "physical_acceptance": false
+  },
+  "v5_profile_timetable_waiting_activation_20261225": {
+    "status": "published externally verified; actual owner acceptance pending",
+    "version": "V5.30",
+    "live_sha": "e0624673d023a651ca192cdc4c380be9d9793d61",
+    "full": 51686122348,
+    "rootless": 51686122899,
+    "stage": 51687441887,
+    "external": 51687755038,
+    "deployed_at_utc": "2026-12-24T23:38:26Z",
+    "verified_at_utc": "2026-12-24T23:39:30Z",
+    "focused": {
+      "waiting_profile_actual_browser": 51686122375,
+      "isolated_actual_browser": 51685652948,
+      "compact_absence": 51686122434,
+      "teacher_settings": 51686122863,
+      "academic_central": 51686122683,
+      "academic_mounted": 51686122828,
+      "native": 51686122788,
+      "raw_sync": 51686122642
+    },
+    "scope": "Saved profile assignments now have a same-absence-screen explicit one-time effective-date activation when selected teacher has a matching vacant canonical slot or missing timetable. Only actual bound active account identifiers and unambiguous sections; partial core vacancies remain marked, no fictitious teacher. Preserve previous canonical editions, student attendance and staff absence records; no actual live school data altered by deployment. Actual Chromium and WebKit synthetic browser flow: manager profile assignment save, old unassigned schedule, activation, canonical timetable, teacher own schedule and daily student follow-up, signed absence, available replacement and cover teacher's daily waiting lesson. Existing compact interface retained. Real owner test and first term acceptance pending; no second term/meetings changes.",
+    "supplemental_unresolved": "Teacher home supplemental case date-dependent Friday fixture invalid weekday, deferred meeting aliases/meeting navigation; required checks and relevant timetable/waiting/daily/absence gates passed. Raw sync passed exact rerun following transient context loss.",
+    "physical_acceptance": false
   }
 }

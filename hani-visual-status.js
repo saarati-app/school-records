@@ -17,6 +17,8 @@
   .hani-visual-status strong{display:block;font-size:18px;font-weight:800;line-height:1.5;margin:0 0 3px}
   .hani-visual-status output{display:block!important;font-size:17px;font-weight:600;line-height:1.6;color:inherit;min-height:0!important}
   .hani-visual-status .hani-visual-dismiss{background:transparent!important;color:inherit!important;border:1px solid currentColor!important;min-height:44px;min-width:44px;font-size:20px;border-radius:10px;cursor:pointer;margin:0}
+  /* The fixed one-step Back control occupies the physical left lane on compact screens. Keep notice text and its dismiss/reopen buttons independently tappable. */
+  @media screen and (max-width:920px){body.hani-view-active:not(.hani-hosted-raw):has(.hani-floating-back:not([hidden]):not([disabled])) main>.hani-visual-status,body.hani-view-active:not(.hani-hosted-raw):has(.hani-floating-back:not([hidden]):not([disabled])) main>.hani-visual-reopen{margin-left:52px!important;max-width:calc(100% - 52px);box-sizing:border-box}}
   @media print{.hani-visual-status,.hani-visual-reopen{display:none!important}}
   `;
   function mount(output){

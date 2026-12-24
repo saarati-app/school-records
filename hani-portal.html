@@ -186,6 +186,18 @@ body[data-entry-role="parent"] #login{border:1px solid #d6c7ae;box-shadow:0 20px
 .teacher-task-card:nth-child(2){background:#f8eccd;border-color:#d7bd7e}.teacher-task-card:nth-child(3){background:#e1edf6;border-color:#a8c1d6}
 .teacher-task-row{display:flex;flex-direction:column;gap:5px;padding:16px;margin:10px 0;border:1px solid #c3d6ce;border-radius:15px;background:#f6fbf8;color:#174638;text-decoration:none;overflow-wrap:anywhere}
 .teacher-task-empty{text-align:center;padding:30px 18px;color:#617b71;border:1px dashed #c3d6cb;border-radius:15px;background:#f8fbf9}
+
+/* Parent portal shares the same focused settings/favorites surface. */
+#home[data-portal-role=parent]:not([data-portal-view=settings]) .portal-account-only{display:none!important}
+#home[data-portal-role=parent]:not([data-portal-view=favorites]) #favoriteSettings{display:none!important}
+#home[data-portal-role=parent]:is([data-portal-view=settings],[data-portal-view=favorites]) [data-parent-day]{display:none!important}
+#home[data-portal-role=parent][data-portal-view=settings] .portal-home-only{display:none!important}
+#home[data-portal-role=parent][data-portal-view=favorites] #links a:not([data-favorite=yes]){display:none!important}
+#home[data-portal-role=parent] #homeRecovery:empty,#home[data-portal-role=parent] #portalPush:empty{display:none!important}
+#home[data-portal-role=parent] .portal-account-only:not(#teacherSettingsTitle){margin:0 0 15px;border:1px solid #cde0d6;border-radius:15px;background:linear-gradient(145deg,#fff,#edf5f0);padding:15px 17px;box-shadow:0 3px 0 #c1d5ca55}
+#home[data-portal-role=parent] #passwordControls summary{font-size:18px;text-align:center;padding:5px}
+#home[data-portal-role=parent] #passwordChangeForm{max-width:620px;margin:15px auto 0}
+#home[data-portal-role=parent] #offlineControl{text-align:center}
 </style>
 <link rel="manifest" href="/hani-push-manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="/hani-push-icon.png"></head>
 <body>

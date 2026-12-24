@@ -1,5 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{Pool}=require('pg'),{chromium,webkit,devices}=require('playwright');
+const {reviewedRawTerms}=require('./hani-raw-academic-fixture.cjs');
 const {serve,sessions}=require('../server-development/sequential-http.cjs'),stageOpen=require('../server-development/legacy-stage.cjs').open,signOpen=require('../server-development/sequential-store.cjs').open,{originalV5Assets}=require('../server-development/original-v5-assets.cjs');
 test('raw V5 automatically propagates four teachers despite unrelated conflict without overwriting duplicates', {timeout:150000},async()=>{
  const url=new URL(process.env.HANI_RAW_SYNC_TEST_DB);assert.ok(['127.0.0.1','localhost'].includes(url.hostname)||(process.env.GITHUB_ACTIONS==='true'&&url.hostname==='postgres'));assert.equal(url.pathname,'/hani_raw_sync');assert.equal(url.username,'hani_test');
@@ -11,13 +12,13 @@ test('raw V5 automatically propagates four teachers despite unrelated conflict w
   if(!check.accounts&&!check.sessions&&!check.stage){for(const file of ['schema.sql','sessions.sql','legacy-stage.sql'])await pool.query(fs.readFileSync(path.join(__dirname,'../server-development',file),'utf8'));}
   else assert.ok(check.accounts&&check.sessions&&check.stage,'synthetic schema must be fully initialized');
   await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES('roster-conflict-owner','roster-conflict-fixture','manager'),('roster-conflict-foreign','roster-other-fixture','manager')");
-  const owner={id:'roster-conflict-owner'},auth=sessions(pool),stage=stageOpen(pool);
+  const owner={id:'roster-conflict-owner'},auth=sessions(pool),stage=stageOpen(pool);const academicTerms=await reviewedRawTerms(pool,owner);
   const seed={schema:1,school:'مدرستي',director:'مدير المدرسة',year:'١٤٤٨',staff:[],events:[],late:[],letters:[],meetings:[],duties:[],plans:{},serial:1,archives:[],lastSync:null,dirty:true};
   await stage.write(owner,{revision:0,expectedAccount:owner.id,payload:{...seed,school:'نسخة الخادم الاصطناعية',staff:[{id:'teacher-a',name:'معلم اختبار أول'},{id:'teacher-b',name:'معلم اختبار ثان'}],v5TimetableReference:{fixture:'central reference'}}});
   const assets=originalV5Assets();for(const [key,value] of Object.entries(assets))if(key.startsWith('/api/signing/v5-original/'))assets[key.replace('/v5-original/','/v5/')]=value;
-  for(const name of ['hani-view-guard.js','hani-push-client.js','hani-visual-status.js','hani-push-worker.js','hani-offline-queue.js','manzoomati.html','hani-v5-timetable.html'])assets['/'+name]={type:name.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(__dirname,'..',name))};
+  for(const name of ['hani-role-session.js','hani-view-guard.js','hani-push-client.js','hani-visual-status.js','hani-push-worker.js','hani-offline-queue.js','manzoomati.html','hani-v5-timetable.html'])assets['/'+name]={type:name.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(__dirname,'..',name))};
   assets['/hani-school-notices-runtime.json']={type:'application/json',body:Buffer.from(JSON.stringify({enabled:true}))};
-  server=serve(signOpen(pool),auth,assets,{teacherPortfolio:{},legacyStage:stage,ownerDashboard:{allowed:async a=>a.id===owner.id},ownerProtectedAssets:new Set(Object.keys(assets).filter(x=>/^\/api\/signing\/v5(?:-original)?\//.test(x))),legacyOwnerOnly:true,allowInsecureDevelopment:true});
+  server=serve(signOpen(pool),auth,assets,{academicTerms,teacherPortfolio:{},legacyStage:stage,ownerDashboard:{allowed:async a=>a.id===owner.id},ownerProtectedAssets:new Set(Object.keys(assets).filter(x=>/^\/api\/signing\/v5(?:-original)?\//.test(x))),legacyOwnerOnly:true,allowInsecureDevelopment:true});
   await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port,entry=origin+'/api/signing/v5/index.html';
   win=await chromium.launch();ipad=await webkit.launch();const wc=await win.newContext({viewport:{width:1280,height:800}}),ic=await ipad.newContext({...devices['iPad Mini']});
   for(const c of [wc,ic])await c.addCookies([{name:'hani_session',value:await auth.issue(owner.id),url:origin,httpOnly:true,sameSite:'Strict'}]);

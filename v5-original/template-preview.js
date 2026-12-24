@@ -298,7 +298,12 @@ function layoutMenus(){
   p.classList.toggle('hani-record-list',valid);
  }
 }
+ let meetingMountTimer=null;
  function mount(){
+  // Decorating a card can reparent its button. Do not detach a pressed
+  // meeting/navigation control before the native release and click finish.
+  if(window.HaniRawCentralSync?.meetingPressActive?.()){if(meetingMountTimer===null)meetingMountTimer=setTimeout(()=>{meetingMountTimer=null;mount()},350);return;}
+  if(meetingMountTimer!==null){clearTimeout(meetingMountTimer);meetingMountTimer=null;}
   if(typeof route!=='string'||!Array.isArray(window.schoolCatalog4990)||root.classList.contains('hani-preview-open'))return;
   if(route==='settings')for(const p of root.querySelectorAll('.panel')){if(p.children.length&&[...p.children].every(x=>x.classList.contains('listrow')&&x.children.length===1))p.classList.add('hani-settings-menu')}
   if(['home','records','meetings'].includes(route)||/^period[0-3]$/.test(route))root.querySelectorAll('.grid').forEach(g=>g.classList.add('hani-outer-grid'));

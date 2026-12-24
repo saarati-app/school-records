@@ -68,24 +68,34 @@
 
  async function identity(){const [a,g]=await Promise.all([request('me'),request('project-owner/access')]);if(a.role!=='manager'||!a.id||!a.school||g.allowed!==true||g.nativeV5!==true)throw Object.assign(Error('لا توجد جلسة مدير مخولة بمزامنة السجلات'),{authorization:true});try{localStorage.setItem('hani-role-account:manager',a.id);window.HaniRoleSession?.setActor?.(a)}catch{}return {id:a.id,school:a.school}}
  const sameOwner=(a,b)=>a?.id===b?.id&&a?.school===b?.school;
- const safeApply=()=>typeof db!=='undefined'&&typeof draw==='function'&&typeof draft!=='undefined'&&!draft&&typeof renderedDraft!=='undefined'&&!renderedDraft&&!storage.busy&&!document.querySelector('dialog[open],#app.hani-preview-open,#editor :focus,input:focus,textarea:focus,select:focus');
- // Preserve a real in-flight press along the meetings navigation journey.
- // A release may navigate with the freshly synced db; its own draw is enough.
- // If it does not navigate, refresh the current view only after the click.
- const meetingJourney=()=>typeof route==='string'&&(['home','records','cat3','meetings'].includes(route)||/^period[0-3]$/.test(route));
- const navigationPresses=new Map();let deferredMeetingDraw=null;
+ let deferredMeetingDraw=null,pendingMeetingSemester=false;
+ const meetingJourney=()=>typeof route==='string'&&(['home','records','cat3'].includes(route)||window.HaniMeetingGroups?.inMeetingView?.());
+ const meetingReadOnly=()=>window.HaniMeetingGroups?.syncReadOnlyList?.()===true||pendingMeetingSemester&&route==='home'&&!document.querySelector('#app form');
+ const safeApply=()=>typeof db!=='undefined'&&typeof draw==='function'&&typeof draft!=='undefined'&&typeof renderedDraft!=='undefined'&&(!draft&&!renderedDraft||meetingReadOnly())&&!storage.busy&&!document.querySelector('dialog[open],#app.hani-preview-open,#editor :focus,input:focus,textarea:focus,select:focus');
+ // Protect actual controls through the native click, not merely pointerup.
+ // A background poll must not detach a target between release and click.
+ // Pointercancel/blur and a bounded fallback release even if click is lost.
+ const navigationPresses=new Map();
  function redrawPreservingScroll(){const x=window.scrollX,y=window.scrollY,active=document.activeElement;draw();window.scrollTo(x,y);requestAnimationFrame(()=>{if(document.activeElement===document.body||document.activeElement===active)window.scrollTo(x,y);});}
- function flushMeetingDraw(){if(deferredMeetingDraw===null||navigationPresses.size)return;if(typeof route==='undefined'||route!==deferredMeetingDraw){deferredMeetingDraw=null;return;}if(!safeApply())return;deferredMeetingDraw=null;redrawPreservingScroll();}
- function clearMeetingPress(id){if(!navigationPresses.has(id))return false;clearTimeout(navigationPresses.get(id));navigationPresses.delete(id);return true;}
- document.addEventListener('pointerdown',e=>{if(meetingJourney()&&e.target instanceof Element&&e.target.closest('#app button:not([disabled])')){clearMeetingPress(e.pointerId);navigationPresses.set(e.pointerId,setTimeout(()=>{clearMeetingPress(e.pointerId);flushMeetingDraw();},15000));}},true);
- function releaseMeetingPress(e){if(!clearMeetingPress(e.pointerId)||navigationPresses.size)return;setTimeout(flushMeetingDraw,e.pointerType==='touch'?350:0);}
- addEventListener('pointerup',releaseMeetingPress,true);addEventListener('pointercancel',releaseMeetingPress,true);
+ function flushMeetingDraw(){if(navigationPresses.size)return;
+  if(pendingMeetingSemester){if(!safeApply())return;pendingMeetingSemester=false;db=storage.readInitial();deferredMeetingDraw=null;redrawPreservingScroll();return;}
+  if(deferredMeetingDraw===null)return;if(typeof route==='undefined'||route!==deferredMeetingDraw){deferredMeetingDraw=null;return;}if(!safeApply())return;deferredMeetingDraw=null;redrawPreservingScroll();}
+ function clearMeetingPress(id){const press=navigationPresses.get(id);if(!press)return false;clearTimeout(press.timer);navigationPresses.delete(id);return true;}
+ const meetingControl='#app :is(button:not([disabled]),input,textarea,select,a,summary,label),dialog[open] :is(button:not([disabled]),input,textarea,select,a,summary,label),button[data-hani-destination],button.hani-floating-back,button.hani-modal-back';
+ document.addEventListener('pointerdown',e=>{if(meetingJourney()&&e.target instanceof Element&&e.target.closest(meetingControl)){clearMeetingPress(e.pointerId);navigationPresses.set(e.pointerId,{released:false,timer:setTimeout(()=>{clearMeetingPress(e.pointerId);flushMeetingDraw();},15000)});}},true);
+ function releaseMeetingPress(e){const press=navigationPresses.get(e.pointerId);if(!press)return;clearTimeout(press.timer);press.released=true;press.timer=setTimeout(()=>{clearMeetingPress(e.pointerId);flushMeetingDraw();},350);}
+ function cancelMeetingPress(e){if(!clearMeetingPress(e.pointerId)||navigationPresses.size)return;setTimeout(flushMeetingDraw,0);}
+ addEventListener('pointerup',releaseMeetingPress,true);addEventListener('pointercancel',cancelMeetingPress,true);
+ document.addEventListener('click',()=>{for(const [id,press] of navigationPresses)if(press.released)clearMeetingPress(id);if(!navigationPresses.size)setTimeout(flushMeetingDraw,0);},false);
  addEventListener('blur',()=>{for(const id of navigationPresses.keys())clearMeetingPress(id);setTimeout(flushMeetingDraw,0)});
- function repaintConfirmed(){const meetingView=window.HaniMeetingGroups?.syncViewKey?.()??null;db=storage.readInitial();
-  // Relevant semester/records changes still rerender. An unrelated poll must
-  // not replace the live navigation buttons midway through a finger press.
+ function repaintConfirmed(){const meetingView=window.HaniMeetingGroups?.syncViewKey?.()??null,target=storage.readInitial();
+  // The write above may have finished just as the manager opened a form.
+  // Keep its original semester/bucket and the committed snapshot separate
+  // until the manager leaves that form; never write stale data over it.
+  if(meetingJourney()&&!safeApply()&&(Number(db.sem12)===2)!==(Number(target.sem12)===2)){pendingMeetingSemester=true;deferredMeetingDraw=route;return;}
+  db=target;pendingMeetingSemester=false;
   if(meetingView!==null&&meetingView===window.HaniMeetingGroups?.syncViewKey?.())return;
-  if(meetingJourney()&&navigationPresses.size){deferredMeetingDraw=route;return;}
+  if(meetingJourney()&&(navigationPresses.size||!safeApply())){deferredMeetingDraw=route;return;}
   deferredMeetingDraw=null;redrawPreservingScroll();}
  async function local(){await storage.idle();const revision=storage.state.revision;try{if(revision)await storage.verify();return {payload:storage.readInitial(),revision:storage.state.revision}}catch(e){if(storage.busy||storage.state.revision!==revision)throw Object.assign(Error('جارٍ حفظ البيانات'),{retryLocal:true});throw Object.assign(Error(e.message||'تعذر التحقق من التخزين المحلي'),{storageFault:true})}}
  async function tick(manual=false){
@@ -118,6 +128,7 @@
     const preservedBase=meta?.base?{...meta.base,staff:partial.rosterBase,...(students?{students}:{})}:null;
     if(!await storage.centralSyncApply(partial.local,before.revision,{owner:a,revision:remote.revision,base:preservedBase,rosterBase:partial.rosterBase})){pending=true;return}
     if(refresh)repaintConfirmed();
+    if(pendingMeetingSemester){status('تغير الفصل على جهاز آخر؛ بقي النموذج ونسخة الخادم محفوظين.',true);return;}
     status(conflictText,true);return
    }
    if(!sameOwner(a,await identity())||storage.state.revision!==before.revision){pending=true;return}
@@ -133,6 +144,7 @@
    const needsRefresh=!model.equivalent(before.payload,target);
    if(!await storage.centralSyncApply(target,before.revision,{owner:a,revision:remote.revision,base:target})){pending=true;return}
    if(needsRefresh)repaintConfirmed();
+   if(pendingMeetingSemester){status('تم حفظ النسخة على الخادم؛ يكتمل تحديث الفصل بعد إغلاق النموذج.',false,'pending');return;}
    if(navigator.onLine){status('تم الحفظ — متزامن مع مرفقي',false,'confirmed');showRecovery(target);label.title='الإصدار المركزي '+remote.revision}else offlineStatus();
   }catch(e){
    if(e.retryLocal){pending=true;return}
@@ -154,7 +166,7 @@
   finally{running=false;retry.disabled=false;if(pending){pending=false;queue()}}
  }
  function queue(){clearTimeout(timer);timer=setTimeout(()=>void tick(),350)}
- const previous=storage.write;storage.write=async function(d){const ok=await previous.call(storage,d);if(ok){if(navigator.onLine)status('تم الحفظ على الجهاز — جارٍ المزامنة',false,'pending');else offlineStatus();queue();}return ok};
+ const previous=storage.write;storage.write=async function(d){if(pendingMeetingSemester){status('تغير الفصل على جهاز آخر؛ بقيت المسودة ونسخة الخادم محفوظتين. أغلق النموذج قبل الحفظ.',true);return false;}const ok=await previous.call(storage,d);if(ok){if(navigator.onLine)status('تم الحفظ على الجهاز — جارٍ المزامنة',false,'pending');else offlineStatus();queue();}return ok};
  addEventListener('offline',offlineStatus);addEventListener('online',queue);addEventListener('focus',queue);addEventListener('pageshow',queue);document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue()});setInterval(()=>{if(!document.hidden)queue()},10000);
  async function confirmLogout(){
   if(!navigator.onLine)throw Error('اتصل بالإنترنت أولاً حتى يؤكد مرفقي تسجيل الخروج. بيانات الجهاز محفوظة.');
@@ -167,5 +179,5 @@
   if(!sameOwner(a,await identity())||before.revision!==storage.state.revision||!safeApply())throw Error('تغيرت الجلسة أو البيانات أثناء التحقق. أعد المحاولة.');
   return {...a,role:'manager'};
  }
- window.HaniRawCentralSync=Object.freeze({start:()=>tick(true),sync:()=>tick(true),confirmLogout});
+ window.HaniRawCentralSync=Object.freeze({start:()=>tick(true),sync:()=>tick(true),confirmLogout,meetingPressActive:()=>navigationPresses.size>0,pendingSemesterSwitch:()=>pendingMeetingSemester});
 })();

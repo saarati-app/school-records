@@ -1,0 +1,31 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{Pool}=require('pg'),{chromium,webkit,devices}=require('playwright');
+const {serve,sessions}=require('../server-development/sequential-http.cjs'),recordsOpen=require('../server-development/sequential-store.cjs').open,studentOpen=require('../server-development/student-store.cjs').open,inboxOpen=require('../server-development/notification-inbox.cjs').open;
+test('durable role-scoped notification receipts and authoritative signatures across two real browser sessions',{timeout:180000},async()=>{
+const url=new URL(process.env.HANI_RAW_SYNC_TEST_DB);assert.ok(url.hostname==='localhost'||url.hostname==='127.0.0.1'||process.env.GITHUB_ACTIONS==='true'&&url.hostname==='postgres');assert.equal(url.pathname,'/hani_raw_sync');assert.equal(url.username,'hani_test');
+const pool=new Pool({connectionString:url.href}),auth=sessions(pool),root=path.resolve(__dirname,'..'),records=recordsOpen(pool),students=studentOpen(pool),inbox=inboxOpen(pool);let server,browsers=[];
+try{
+for(const f of ['schema.sql','sessions.sql','student-schema.sql','student-period-workflow.sql','notification-receipts.sql'])await pool.query(fs.readFileSync(path.join(root,'server-development',f),'utf8'));
+server=serve(records,auth,require('../server-development/start.cjs').assets(),{studentStore:students,notificationInbox:inbox,allowInsecureDevelopment:true});await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port;
+for(const [driver,viewport,label] of [[chromium,{width:1280,height:800},'chrome'],[webkit,devices['iPhone 13'].viewport,'safari']]){
+const engine=await driver.launch();browsers.push(engine);const school='notification-'+label,manager=school+'-manager',teacher=school+'-teacher',other=school+'-other',parent=school+'-parent',child=school+'-child',recordId=school+'-record';
+for(const [id,role] of [[manager,'manager'],[teacher,'teacher'],[other,'teacher'],[parent,'parent'],[child,'student']])await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[id,school,role]);
+await pool.query('INSERT INTO hani_sign_parent_links(parent,student,school,approved_by) VALUES($1,$2,$3,$4)',[parent,child,school,manager]);
+await records.create({id:manager},recordId,'Synthetic notification record',[{id:'first',role:'teacher',account:teacher},{id:'second',role:'manager',account:manager}]);
+async function context(id,role){const ctx=await engine.newContext({viewport,hasTouch:label==='safari'});await ctx.addCookies([{name:'hani_session',value:await auth.issue(id),url:origin,httpOnly:true,sameSite:'Strict'}]);const p=await ctx.newPage();await p.goto(origin+'/hani-notification-inbox.html?portal=1&role='+role);return {ctx,p,role,id}}
+const t=await context(teacher,'teacher'),t2=await context(teacher,'teacher'),o=await context(other,'teacher'),m=await context(manager,'manager'),family=await context(parent,'parent');
+const get=async(who,route,data)=>{const res=await who.ctx.request[data?'post':'get'](origin+'/api/signing'+route,{headers:{'X-Hani-Role':who.role},...(data?{data}:{})});assert.equal(res.status(),200);return res.json()};
+const timeline=who=>get(who,'/notification-timeline'),count=async who=>(await get(who,'/notification-summary')).unfinishedCount;
+await t.p.locator('[data-notification-state=new]').waitFor();assert.equal(await count(t),1);assert.equal(await count(o),0);assert.equal(await count(family),0);const item=(await timeline(t)).items[0];assert.equal(item.state,'new');
+const deny=await o.ctx.request.post(origin+'/api/signing/notification-opened',{headers:{'X-Hani-Role':o.role},data:{account:other,notificationId:item.notificationId}});assert.equal(deny.status(),404);
+await t.p.locator('#items a').click();await t.p.waitForURL('**/hani-sequential-ui.html?**');await t2.p.locator('#refresh').click();await t2.p.locator('[data-notification-state=pending]').waitFor();assert.equal(await count(t2),1);assert.equal((await timeline(t2)).items[0].state,'pending');
+const pad=t.p.locator('#pad');await pad.waitFor({state:'visible'});await pad.scrollIntoViewIfNeeded();const box=await pad.boundingBox();await t.p.mouse.move(box.x+box.width*.2,box.y+box.height*.2);await t.p.mouse.down();await t.p.mouse.move(box.x+box.width*.7,box.y+box.height*.6,{steps:8});await t.p.mouse.up();const response=t.p.waitForResponse(r=>r.url().includes('/records/'+recordId+'/sign')&&r.request().method()==='POST');await t.p.locator('#sign').click();assert.equal((await response).status(),200);
+await t2.p.locator('#refresh').click();await t2.p.locator('[data-notification-state=completed]').waitFor();assert.equal(await count(t),0);assert.equal(await count(m),1);assert.equal((await timeline(o)).items.length,0);assert.equal((await timeline(family)).items.length,0);
+const originDay='2026-12-23';await students.create({id:manager},child,originDay,[{period:1,start:450,end:495}]);await students.change({id:manager},child,originDay,1,'day',{status:'absent'});
+const inquiry=(await timeline(family)).items.find(x=>x.kind==='day-inquiry');assert.ok(inquiry);await get(family,'/notification-opened',{account:parent,notificationId:inquiry.notificationId});assert.equal((await timeline(family)).items.find(x=>x.kind==='day-inquiry').state,'pending');
+await family.p.goto(origin+'/hani-parent-day.html?portal=1&role=parent&date='+originDay);await family.p.getByRole('button',{name:'فتح طلب الإفادة'}).click();await family.p.locator('[data-absence-draft]').fill('Synthetic parent reply');await family.p.getByRole('button',{name:'إرسال الإفادة للمدير'}).click();await family.p.getByText('الإفادة بانتظار اعتماد المدير').waitFor();assert.equal((await timeline(family)).items.find(x=>x.kind==='day-inquiry').state,'completed');
+await pool.query('DELETE FROM hani_sign_parent_links WHERE parent=$1 AND student=$2',[parent,child]);assert.ok(!(await timeline(family)).items.some(x=>x.kind==='day-inquiry'));
+await engine.close();browsers.pop();
+}
+}finally{for(const x of browsers)await x.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
+});

@@ -15,7 +15,7 @@
   }
   async function req(path,signal,body){
     const r=await fetch('/api/signing/'+path,{cache:'no-store',credentials:'same-origin',signal,...(body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{})});
-    if(!r.ok)throw Error('تعذر التحقق من الجلسة');
+    if(!r.ok)throw Object.assign(Error('تعذر التحقق من الجلسة'),{status:r.status});
     return r.json();
   }
   function safeIdentity(item){
@@ -80,7 +80,7 @@
     try{
       const me=await req('me',controller.signal);
       if(!allowed.has(me.role))throw Error('غير مصرح بعرض الإشعارات');
-      const data=await req('notification-timeline',controller.signal);
+      const data=await req('notification-timeline',controller.signal).catch(e=>{if(e.status===404)return req('notification-inbox',controller.signal);throw e});
       let records=null,workflow=null;if(me.role==='manager'&&$('manager-center')){const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date());[records,workflow]=await Promise.all([req('records',controller.signal).catch(()=>null),req('attendance/period-workflow?date='+encodeURIComponent(day),controller.signal).catch(()=>null)]);}
       const again=await req('me',controller.signal);
       if(g!==epoch||!active||document.hidden)return;

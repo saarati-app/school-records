@@ -1,7 +1,8 @@
 name: Dot active portal reconnection assurance
 on:
   push:
-    branches: [task/v5-reconnect-active-session-20261224]
+    branches: [task/v5-reconnect-active-session-20261224, hani-v5-6-development]
+    paths: ['hani-messages.*', 'hani-portal.*', 'hani-module-host.*', 'server-development/**', 'tests/hani-active-role-reconnect.pg.browser.cjs', '.github/workflows/dot-active-role-reconnect.yml']
 permissions:
   contents: read
 jobs:

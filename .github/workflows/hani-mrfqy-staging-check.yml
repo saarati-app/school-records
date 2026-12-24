@@ -14,6 +14,7 @@ on:
       - 'deploy/school-features-release.txt'
       - 'deploy/supervisor-review-release.txt'
       - 'deploy/notification-receipts-release.txt'
+      - 'hani-messages.*'
       - 'hani-school-notices.*'
       - 'hani-teacher-portfolio.*'
       - 'v5-central-letter.js'

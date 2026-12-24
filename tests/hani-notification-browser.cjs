@@ -59,12 +59,12 @@ test('portal tile displays available notification count without receiving notice
     browser=process.env.HANI_BROWSER==='webkit'?await webkit.launch():await chromium.launch({executablePath:process.env.HANI_CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
     const {defaultBrowserType,...viewport}=devices['iPhone 13'];context=await browser.newContext(viewport);
     const page=await context.newPage();await page.goto('http://127.0.0.1:'+server.address().port+'/hani-portal.html?role=parent');
-    const tile=page.locator('a[href^="/hani-notification-inbox.html"]');
-    await page.waitForFunction(()=>document.querySelector('a[href^="/hani-notification-inbox.html"]')?.textContent.includes('4 إشعارًا'));
-    assert.ok(requests>=1);assert.equal(await tile.getAttribute('aria-label'),await tile.textContent());
+    const tile=page.locator('#teacherBell');
+    await page.waitForFunction(()=>document.querySelector('#teacherBell [data-teacher-bell-count]')?.textContent==='4');
+    assert.ok(requests>=1);assert.match(await tile.getAttribute('aria-label'),/4 إشعارًا/);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    count=2;await context.setOffline(true);await page.waitForFunction(()=>document.querySelector('a[href^="/hani-notification-inbox.html"]')?.textContent==='مركز الإشعارات');
-    await context.setOffline(false);await page.waitForFunction(()=>document.querySelector('a[href^="/hani-notification-inbox.html"]')?.textContent.includes('2 إشعارًا'));
-    const links=await page.locator('#links a').evaluateAll(xs=>xs.map(x=>({path:new URL(x.href).pathname,role:new URL(x.href).searchParams.get('role'),portal:new URL(x.href).searchParams.get('portal')})));assert.deepEqual(links.map(x=>x.path).sort(),['/hani-parent-day.html','/hani-student-communications.html','/hani-messages.html','/hani-sequential-ui.html','/hani-notification-inbox.html'].sort());assert.ok(links.every(x=>x.role==='parent'));assert.ok(links.filter(x=>x.path!=='/hani-notification-inbox.html').every(x=>x.portal==='1'));
+    count=2;await context.setOffline(true);await page.waitForFunction(()=>document.querySelector('#teacherBell [data-teacher-bell-count]')?.hidden===true);
+    await context.setOffline(false);await page.waitForFunction(()=>document.querySelector('#teacherBell [data-teacher-bell-count]')?.textContent==='2');
+    const links=await page.locator('#links a').evaluateAll(xs=>xs.map(x=>({path:new URL(x.href).pathname,role:new URL(x.href).searchParams.get('role'),portal:new URL(x.href).searchParams.get('portal')})));assert.deepEqual(links.map(x=>x.path).sort(),['/hani-parent-day.html','/hani-student-communications.html','/hani-messages.html','/hani-sequential-ui.html'].sort());assert.ok(links.every(x=>x.role==='parent'));assert.ok(links.filter(x=>x.path!=='/hani-notification-inbox.html').every(x=>x.portal==='1'));
   }finally{await context?.close();await browser?.close();await new Promise(r=>server.close(r))}
 });

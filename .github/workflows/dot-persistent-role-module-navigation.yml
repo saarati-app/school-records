@@ -1,0 +1,38 @@
+name: Dot persistent role module navigation
+on:
+  push:
+    branches: [hani-v5-6-development, task/v5-persistent-role-module-navigation-v520-20261224, task/v5-21-app-shell-notification-integrated-20261224]
+    paths: ['hani-view-guard.js','hani-attendance-ui.js','hani-staff-ledger.js','hani-school-notices.js','hani-account-admin.js','hani-portal.js','hani-notification-inbox.js','v5-original/workflow44.js','server-development/sequential-http.cjs','tests/hani-app-module-navigation.pg.browser.cjs','.github/workflows/dot-persistent-role-module-navigation.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: isolated_test
+          POSTGRES_DB: hani_app_module
+        options: >-
+          --health-cmd "pg_isready -U hani_test -d hani_app_module"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      HANI_APP_MODULE_TEST_DB: postgresql://hani_test:isolated_test@postgres:5432/hani_app_module
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 10
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: node --test tests/hani-app-module-navigation.pg.browser.cjs tests/hani-view-guard.browser.cjs tests/hani-portal-notification-summary.test.cjs
+      - run: HANI_BROWSER=webkit node --test tests/hani-notification-browser.cjs

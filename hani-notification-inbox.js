@@ -13,9 +13,9 @@
     $('items').replaceChildren();if($('manager-center')){$('manager-center').hidden=true;$('manager-tiles').replaceChildren();$('outgoing-items').replaceChildren()}
     $('items').setAttribute('aria-busy','false');
   }
-  async function req(path,signal){
-    const r=await fetch('/api/signing/'+path,{cache:'no-store',credentials:'same-origin',signal});
-    if(!r.ok)throw Error('تعذر التحقق من الجلسة');
+  async function req(path,signal,body){
+    const r=await fetch('/api/signing/'+path,{cache:'no-store',credentials:'same-origin',signal,...(body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:path==='notification-inbox'?{headers:{'X-Hani-Notification-State':'1'}}:{})});
+    if(!r.ok)throw Object.assign(Error('تعذر التحقق من الجلسة'),{status:r.status});
     return r.json();
   }
   function safeIdentity(item){
@@ -23,7 +23,7 @@
     const digits=value.trim().replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)-(c>='۰'?0x06f0:0x0660))).replace(/[\s-]/g,'');
     return /^[0-9]{10}$/.test(digits)?'الطالب':String(item.studentLabel??item.student??'الطالب');
   }
-  function render(items,role){
+  function render(items,role,account){
     const cards=[];
     for(const item of items){
       const article=document.createElement('article'),link=document.createElement('a');
@@ -43,6 +43,9 @@
         link.href=path+query;
         link.textContent='فتح';
       }
+      if(item.state){const badge=document.createElement('strong');badge.textContent=item.state==='new'?'جديد':item.state==='pending'?'بانتظار الإنجاز':item.actionRequired?'مكتمل':'تم الاطلاع';badge.style.cssText='display:inline-block;margin:4px;padding:5px 10px;border-radius:9px;color:white;background:'+({new:'#157f3b',pending:'#b91c1c',completed:'#1d4ed8'}[item.state]);article.dataset.notificationState=item.state;article.append(badge);
+        if(item.state==='new'&&item.notificationId)link.addEventListener('click',async e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();try{await req('notification-opened',undefined,{account,notificationId:item.notificationId});}catch{}if(window.HaniViewGuard?.navigate)window.HaniViewGuard.navigate(link.href);else location.assign(link.href)});
+      }
       article.append(link);
       cards.push(article);
     }
@@ -56,7 +59,7 @@
     const el=(name,text)=>{const e=document.createElement(name);e.textContent=text;return e};
     const tiles=$('manager-tiles');tiles.replaceChildren();
     const add=(title,value,href)=>{const a=el('a','');a.href=href;a.append(el('strong',value),el('span',title));tiles.append(a)};
-    add('الواردة والتنبيهات',items.length,'#items');add('مستندات تنتظر توقيعي أو اعتمادي',records?records.filter(x=>x.next||x.canApprove).length:'—','/hani-sequential-ui.html?portal=1');
+    add('الواردة والتنبيهات',items.filter(x=>x.state!=='completed').length,'#items');add('مستندات تنتظر توقيعي أو اعتمادي',records?records.filter(x=>x.next||x.canApprove).length:'—','/hani-sequential-ui.html?portal=1');
     add('المعاملات المكتملة',records?records.filter(x=>x.approved).length:'—','/hani-sequential-ui.html?portal=1&filter=approved');
     add('طلبات وإفادات الطلاب اليوم',workflow?.items?.filter(x=>['submitted','replied'].includes(x.status)).length??'—','/hani-student-communications.html?portal=1');
     add('غياب المعلمين والانتظار','فتح','/hani-staff-ledger.html?portal=1&view=absence');add('الرسائل والمراسلات','فتح','/hani-messages.html?portal=1');
@@ -82,8 +85,8 @@
       const again=await req('me',controller.signal);
       if(g!==epoch||!active||document.hidden)return;
       if(!sameSession(me,again)||!Array.isArray(data.items))throw Error('تغيرت الجلسة أو تعذر التحقق');
-      const count=render(data.items,me.role);managerCenter(me,Array.isArray(records)?records:null,workflow,data.items);
-      status(count?'عدد الإشعارات: '+count:'لا توجد إشعارات','info');
+      const count=render(data.items,me.role,me.id);managerCenter(me,Array.isArray(records)?records:null,workflow,data.items);
+      status(count?'الإشعارات غير المنجزة: '+(data.unfinishedCount??count)+' / إجمالي العرض: '+count:'لا توجد إشعارات','info');
     }catch(e){
       if(g===epoch&&!controller.signal.aborted){$('items').replaceChildren();status('تعذر التحقق من الإشعارات. أعد المحاولة بعد التحقق من الجلسة.','error')}
     }finally{

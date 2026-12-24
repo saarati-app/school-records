@@ -27,9 +27,7 @@ test('manager daily page publishes two signed absence requests to actual teacher
   const roster=[{id:'source-t1',name:'معلم أول',roles:['معلم']},{id:'source-t2',name:'معلم ثان',roles:['معلم']},{id:'source-cover',name:'معلم انتظار',roles:['معلم']}];
   await stage.write({id:m},{revision:0,expectedAccount:m,payload:{schema:1,school:'مدرسة اصطناعية',director:'مدير المدرسة',year:'١٤٤٨',staff:roster,events:[],late:[],letters:[],meetings:[],duties:[],plans:{},serial:1,archives:[],lastSync:null,dirty:true}});
   for(const [i,account] of [t1,t2,cover].entries())await pool.query('INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,$2,$3,$4)',[school,roster[i].id,account,m]);
-  const assets={};for(const f of ['hani-sequential-ui.html','hani-sequential-ui.js','ink496.js','hani-visual-status.js','hani-staff-ledger.html','hani-staff-ledger.js','hani-ledger-calendar.js']){
-   assets['/'+f]={type:f.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(project,f))};
-  }
+  const assets=require('../server-development/start.cjs').assets();
   server=serve(record,auth,assets,{legacyStage:stage,staffLedger:staff,studentStore:student,notificationInbox:require('../server-development/notification-inbox.cjs').open(runtime),allowInsecureDevelopment:true});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const url='http://127.0.0.1:'+server.address().port;
@@ -90,13 +88,13 @@ test('manager daily page publishes two signed absence requests to actual teacher
   await teacher.goto(url+'/hani-sequential-ui.html');
   await teacher.locator('#token').fill(tokens.get(t1));
   await teacher.locator('#record').fill(r1);await teacher.locator('#open').click();
-  await teacher.locator('#accountability-reply').waitFor({state:'visible'});
+  await teacher.locator('#accountability-reply').waitFor({state:'visible'});await teacher.locator('#source-preview[data-pdf-thumbnail=actual] img').waitFor({timeout:30000});
   assert.equal(await teacher.locator('[data-record="'+r2+'"]').count(),0);
   await teacher.locator('#accountability-reply').fill('Synthetic teacher explanation');
   const pad=teacher.locator('#pad');await pad.scrollIntoViewIfNeeded();const b=await pad.boundingBox();assert.ok(b);
   await teacher.mouse.move(b.x+b.width*.2,b.y+b.height*.3);await teacher.mouse.down();
   await teacher.mouse.move(b.x+b.width*.6,b.y+b.height*.6,{steps:8});await teacher.mouse.up();
-  const signing=teacher.waitForResponse(r=>r.url().endsWith('/records/'+r1+'/sign')&&r.request().method()==='POST');await teacher.locator('#sign').click();let signedResponse;try{signedResponse=await signing}catch(e){throw Error(e.message+' teacher status '+await teacher.locator('#status').textContent())}assert.equal(signedResponse.status(),200,await signedResponse.text());
+  const signing=teacher.waitForResponse(r=>r.url().endsWith('/records/'+r1+'/sign')&&r.request().method()==='POST');await teacher.locator('#sign').click();let signedResponse;try{signedResponse=await signing}catch(e){throw Error(e.message+' teacher status '+await teacher.locator('#status').textContent()+' canvas '+JSON.stringify(await pad.evaluate(c=>({rect:c.getBoundingClientRect().toJSON(),size:[c.width,c.height],ink:c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0)}))))}assert.equal(signedResponse.status(),200,await signedResponse.text());
   const signed=await record.read({id:m},r1);assert.equal(signed.accountability.reply,'Synthetic teacher explanation');assert.equal(signed.slots[1].signedBy,t1);
   const managerInbox=await (await req(m,'notification-inbox')).json();
   assert.ok(managerInbox.items.some(x=>x.id===r1&&x.kind==='signature-approval'));

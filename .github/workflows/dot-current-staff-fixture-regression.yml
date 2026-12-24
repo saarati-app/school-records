@@ -21,6 +21,14 @@ jobs:
           - suite: batch
             db: hani_test
             pw: '1.51.1'
+          - suite: integrated-chromium
+            db: hani_test
+            pw: '1.58.2'
+            browser: chromium
+          - suite: integrated-webkit
+            db: hani_test
+            pw: '1.58.2'
+            browser: webkit
     services:
       postgres:
         image: postgres:16
@@ -56,3 +64,9 @@ jobs:
         run: |
           for schema in schema sessions student-schema legacy-stage staff-account-binding account-login-name; do psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"; done
           node --test tests/hani-staff-ledger.test.cjs tests/hani-dot-staff-batch-core.pg.test.cjs
+      - if: startsWith(matrix.suite, 'integrated-')
+        env:
+          HANI_TEST_BROWSER: ${{ matrix.browser }}
+        run: |
+          for schema in schema sessions student-schema legacy-stage staff-account-binding; do psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"; done
+          node --test tests/hani-staff-manager-integrated.pg.test.cjs

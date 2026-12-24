@@ -1,0 +1,29 @@
+name: Dot V5 official guide library and app navigation
+on:
+  push:
+    branches: [dot/v5-26-official-guides, hani-v5-6-development]
+    paths: ['v5-original/layout4987.js','server-development/official-guide-assets.cjs','tests/hani-official-guides.browser.cjs','.github/workflows/dot-official-guides.yml','official-guides/**']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    env:
+      HANI_GUIDE_EVIDENCE: guide-evidence
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2 jsqr@1.4.0
+      - run: node --test tests/hani-official-guides.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: official-guide-library
+          path: guide-evidence/*.png
+          if-no-files-found: warn

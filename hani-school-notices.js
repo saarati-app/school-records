@@ -1,13 +1,13 @@
 'use strict';
 (()=>{
  const $=id=>document.getElementById(id),api='/api/signing/school-notices',el=(tag,t)=>{const n=document.createElement(tag);if(t!=null)n.textContent=t;return n};
- let actor,edited,cursor,today,busy=false,epoch=0,polling=false,olderLoaded=false,firstIds=new Set(),lastList='';
+ let actor,edited,cursor,today,busy=false,epoch=0,polling=false,olderLoaded=false,firstIds=new Set(),lastList='',draftDirty=false;window.HaniNavigationDraft=()=>({pending:busy,dirty:draftDirty});$('editor').addEventListener('input',()=>draftDirty=true);$('editor').addEventListener('change',()=>draftDirty=true);
  function msg(t,err=false){$('status').textContent=t;$('status').dataset.error=err?'yes':'no';}
  async function req(url,data){const r=await fetch(url,{cache:'no-store',credentials:'same-origin',...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});const x=await r.json().catch(()=>null);if(!r.ok)throw Object.assign(Error(x?.error||'تعذر تحميل الإعلان'),{status:r.status});return x;}
  async function check(){const now=await req('/api/signing/me');if(!actor||actor.id!==now.id||actor.role!==now.role||actor.school!==now.school){clear();throw Object.assign(Error('تغيّر الحساب؛ أعد فتح الصفحة.'),{status:401});}}
- function clear(){epoch++;actor=null;edited=null;today=null;cursor=null;olderLoaded=false;firstIds=new Set();lastList='';$('editor').reset();$('editor').hidden=$('more').hidden=true;$('items').replaceChildren();}
+ function clear(){draftDirty=false;epoch++;actor=null;edited=null;today=null;cursor=null;olderLoaded=false;firstIds=new Set();lastList='';$('editor').reset();$('editor').hidden=$('more').hidden=true;$('items').replaceChildren();}
  function edit(x=null){
-  edited=x;$('editor').reset();$('mode').textContent=x?'تعديل الإعلان':'إعلان جديد';$('title').value=x?.title||'';$('body').value=x?.body||'';$('from').value=x?.from||today;$('through').value=x?.through||today;$('teacher').checked=!!x?.audienceTeacher;$('parent').checked=!!x?.audienceParent;$('published').checked=!!x?.published;$('remove-label').hidden=!(x?.attachments?.length);
+  draftDirty=false;edited=x;$('editor').reset();$('mode').textContent=x?'تعديل الإعلان':'إعلان جديد';$('title').value=x?.title||'';$('body').value=x?.body||'';$('from').value=x?.from||today;$('through').value=x?.through||today;$('teacher').checked=!!x?.audienceTeacher;$('parent').checked=!!x?.audienceParent;$('published').checked=!!x?.published;$('remove-label').hidden=!(x?.attachments?.length);
  }
  function card(x){
   const a=el('article');a.dataset.noticeId=x.id;a.dataset.through=x.through;a.append(el('h3',x.title),el('p',x.body),el('p','مدة العرض: '+x.from+' إلى '+x.through));

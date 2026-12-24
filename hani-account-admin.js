@@ -2,7 +2,7 @@
 const $=x=>document.getElementById(x);
 const notice=(t,k='info')=>window.HaniVisualStatus?.show?window.HaniVisualStatus.show($('status'),t,k):($('status').textContent=t);
 const statusText={create:'تم إنشاء الحساب',password:'تم تغيير كلمة المرور',enable:'تم تفعيل الحساب',disable:'تم إيقاف الحساب'};
-let busy=false,recheck=false,owner=null,epoch=0,active=true;
+let busy=false,recheck=false,owner=null,epoch=0,active=true;window.HaniNavigationDraft=()=>({pending:busy,dirty:!!$('id')?.value||!!$('password')?.value||!$('generated')?.hidden||!$('sharedBox')?.hidden});
 const valid=(a)=>a?.role==='manager'&&Boolean(a.id);
 const same=(a,b)=>valid(a)&&valid(b)&&a.id===b.id;
 const current=(g)=>active&&!document.hidden&&navigator.onLine!==false&&g===epoch;

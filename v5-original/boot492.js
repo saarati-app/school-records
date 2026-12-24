@@ -1,3 +1,5 @@
+// Raw manager path also works when an older prepared shell lacks the new head script.
+if(typeof window!=='undefined'&&/^\/api\/signing\/v5(?:-original)?\/index\.html$/.test(location.pathname)&&!window.HaniRoleSession){try{sessionStorage.setItem('hani-tab-role-v1','manager')}catch{}window.HaniRoleSession={role:'manager'};const nativeRoleFetch=window.fetch.bind(window);window.fetch=(input,init={})=>{try{const url=new URL(typeof input==='string'||input instanceof URL?input:input.url,location.href);if(url.origin===location.origin&&url.pathname.startsWith('/api/signing/')){const headers=new Headers(init.headers||(input instanceof Request?input.headers:undefined));headers.set('X-Hani-Role','manager');return nativeRoleFetch(input,{...init,headers})}}catch{}return nativeRoleFetch(input,init)}}
 // Raw HTML is served byte-for-byte. Only its legacy offline bootstrap is replaced in hosted execution.
 function hostedV5BootText(text,pathname){
  if(!pathname.startsWith('/api/signing/v5-original/')&&!pathname.startsWith('/api/signing/v5/'))return text;

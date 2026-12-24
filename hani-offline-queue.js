@@ -1,4 +1,6 @@
 'use strict';
+// Cold offline shell has no dynamic HTML injection; preserve the tab role for replay.
+if(!window.HaniRoleSession){try{const role=sessionStorage.getItem('hani-tab-role-v1');if(['manager','teacher','parent'].includes(role)){window.HaniRoleSession={role};const original=window.fetch.bind(window);window.fetch=(input,init={})=>{try{const u=new URL(typeof input==='string'||input instanceof URL?input:input.url,location.href);if(u.origin===location.origin&&u.pathname.startsWith('/api/signing/')){const headers=new Headers(init.headers||(input instanceof Request?input.headers:undefined));headers.set('X-Hani-Role',role);return original(input,{...init,headers})}}catch{}return original(input,init)}}}catch{}}
 (()=>{
 if(window.HaniOfflineQueue)return;
 const preparedMarker='hani-offline-device-prepared-v1';const markPrepared=()=>{try{localStorage.setItem(preparedMarker,'1')}catch{}};
@@ -24,8 +26,8 @@ const deviceMode=row=>row?.mode==='device';
 const trustValid=t=>!!t?.enabled&&Number.isFinite(t.until)&&Date.now()<t.until;
 const marker=()=>record(undefined,trustKey);
 const disableTrust=async()=>{await record({enabled:false,until:0,epoch:crypto.randomUUID()},trustKey);lock();window.dispatchEvent(new Event('hani-offline-device-locked'));};
-async function renewTrust(expected){
- const d=await db();try{return await new Promise((resolve,reject)=>{const tx=d.transaction('vault','readwrite'),s=tx.objectStore('vault'),r=s.get(trustKey);let changed=false;const timer=setTimeout(()=>{try{tx.abort()}catch{}reject(Error('تأخر اعتماد الجهاز؛ حاول مرة أخرى.'))},5000);r.onsuccess=()=>{const current=r.result;if((current?.epoch||'')!==(expected?.epoch||'')){changed=true;tx.abort();return;}s.put({enabled:true,until:Date.now()+trustDays,epoch:current?.epoch||crypto.randomUUID()},trustKey)};tx.oncomplete=()=>{clearTimeout(timer);resolve()};tx.onerror=tx.onabort=()=>{clearTimeout(timer);reject(changed?Error('تغيرت جلسة الجهاز أثناء التجهيز؛ حاول مرة أخرى.'):tx.error||Error('تعذر اعتماد تجهيز الجهاز'))};})}finally{d.close()}
+async function renewTrust(expected,role){
+ const d=await db();try{return await new Promise((resolve,reject)=>{const tx=d.transaction('vault','readwrite'),s=tx.objectStore('vault'),r=s.get(trustKey);let changed=false;const timer=setTimeout(()=>{try{tx.abort()}catch{}reject(Error('تأخر اعتماد الجهاز؛ حاول مرة أخرى.'))},5000);r.onsuccess=()=>{const current=r.result;if((current?.epoch||'')!==(expected?.epoch||'')){changed=true;tx.abort();return;}s.put({enabled:true,until:Date.now()+trustDays,epoch:current?.epoch||crypto.randomUUID(),role},trustKey)};tx.oncomplete=()=>{clearTimeout(timer);resolve()};tx.onerror=tx.onabort=()=>{clearTimeout(timer);reject(changed?Error('تغيرت جلسة الجهاز أثناء التجهيز؛ حاول مرة أخرى.'):tx.error||Error('تعذر اعتماد تجهيز الجهاز'))};})}finally{d.close()}
 }
 async function opened(fn){return locked(async()=>{const k=secret,g=generation;if(!k)throw Error('افتح العمل دون إنترنت أولًا');const row=await record(),device=deviceMode(row);if(device&&!trustValid(await marker())){lock();throw Error('انتهت صلاحية تجهيز الجهاز؛ افتح حسابك أثناء الاتصال ثم جهّز الجهاز مجددًا.')}const v=await decrypt(row,k);if(g!==generation)throw Error('أُغلق الطابور');return fn(v,()=>save(v,row.salt,k,g,device),g)})}
 async function verify(){let r;try{r=await fetch('/api/signing/me',{cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(6000)})}catch(e){throw Object.assign(Error('تعذر الاتصال بالخادم'),{network:true})}if(r.status===503&&r.headers.get('X-Hani-Maintenance')==='1')throw Object.assign(Error('الخادم في الصيانة'),{network:true});if(!r.ok)throw Object.assign(Error(r.status===401?'انتهت جلسة تسجيل الدخول فعليًا؛ افتح الموقع بالحساب نفسه ثم أعد التجهيز.':r.status===403?'هذا الحساب غير مخول للعمل دون اتصال.':'تعذر التحقق من جلسة الحساب (الخادم '+r.status+')؛ لا تُعد إدخال كلمة المرور دون الحاجة.'),{status:r.status});const p=await r.json();if(!p.id||!p.school||!['manager','teacher','parent'].includes(p.role))throw Object.assign(Error('هوية الحساب غير متاحة للطابور'),{status:403});return {id:p.id,school:p.school,role:p.role};}
@@ -36,19 +38,19 @@ async function prepareDevice(pass){
  lock();return locked(async()=>{
   const g=generation,expectedTrust=await marker();let account;try{account=await verify()}catch(e){if(e.status===401||e.status===403)await disableTrust();throw e;}let row=await record(),v,k;
   if(row){if(deviceMode(row)){v=await readDevice(row);k=row.key;}else{if(!pass)throw Error('لهذا الجهاز نسخة قديمة محمية. أدخل عبارتها السابقة مرة واحدة لترحيلها.');v=await decrypt(row,await keyFor(pass,row.salt));}
-   if(!same(v.account,account)){await disableTrust();throw Error('هذه النسخة مرتبطة بحساب آخر؛ سجّل الدخول بالحساب نفسه.')}
+   if(!same(v.account,account)){if(v.account?.role===account.role)await disableTrust();throw Error('هذه النسخة مرتبطة بحساب آخر؛ سجّل الدخول بالحساب نفسه.')}
   }else v={account,items:[]};
   const requestedPath=location.pathname==='/api/signing/v5-original/index.html'||location.pathname==='/api/signing/v5/index.html'?'/api/signing/v5-original/index.html':location.pathname==='/hani-portal.html'?'/hani-portal.html':null;
   const changedPath=!!requestedPath&&v.returnPath!==requestedPath;if(changedPath)v.returnPath=requestedPath;
   if(!k){k=await newDeviceKey();try{await save(v,null,k,g,true);const reread=await record();await readDevice(reread);k=reread.key;}catch(err){if(row)await record(row);throw err;}}else if(changedPath)await save(v,null,k,g,true);
-  if(g!==generation)throw Error('أُغلق الطابور');await renewTrust(expectedTrust);secret=k;markPrepared();return true;
+  if(g!==generation)throw Error('أُغلق الطابور');await renewTrust(expectedTrust,account.role);secret=k;markPrepared();return true;
  });
 }
 async function unlockDevice({reauthorize=false}={}){
  lock();return locked(async()=>{
-  const g=generation,row=await record(),v=await readDevice(row),expectedTrust=await marker();let trusted=trustValid(expectedTrust);
+  const g=generation,row=await record(),v=await readDevice(row),expectedTrust=await marker();let trusted=trustValid(expectedTrust);let tabRole;try{tabRole=window.HaniRoleSession?.role||sessionStorage.getItem('hani-tab-role-v1')}catch{}if(tabRole&&tabRole!==v.account.role)throw Error('النسخة المحفوظة تخص بوابة أخرى؛ استخدم هذه البوابة أثناء الاتصال.');
   if(!trusted&&!reauthorize)throw Error('الجهاز غير مجهز الآن. سجّل الدخول بالحساب نفسه وأعد التجهيز أثناء الاتصال.');
-  if(navigator.onLine){try{const actor=await verify();if(!same(v.account,actor)){await disableTrust();throw Error('هذه نسخة جهاز تخص حسابًا مختلفًا.')}await renewTrust(expectedTrust);trusted=true;}catch(err){if(!err.network){await disableTrust();throw err;}}}
+  if(navigator.onLine){try{const actor=await verify();if(!same(v.account,actor)){if(v.account.role===actor.role)await disableTrust();throw Object.assign(Error('هذه نسخة جهاز تخص حسابًا مختلفًا.'),{otherRole:v.account.role!==actor.role})}await renewTrust(expectedTrust,actor.role);trusted=true;}catch(err){if(!err.network){if(!err.otherRole)await disableTrust();throw err;}}}
   if(!trusted||g!==generation)throw Error('الجهاز غير مجهز الآن. سجّل الدخول بالحساب نفسه وأعد التجهيز أثناء الاتصال.');
   secret=row.key;markPrepared();
  });
@@ -295,7 +297,7 @@ async function removeArchivePdf(recordId,version){
 function form(payload,role){if(!payload||!Object.hasOwn(forms,payload.action))throw Error('هذا الإجراء غير مدعوم دون اتصال');const {action}=payload;if((action==='parent-reply')!==(role==='parent')||action==='submit'&&role!=='teacher')throw Error('هذا الإجراء غير متاح لهذه البوابة');const data={action};for(const k of forms[action])if(Object.hasOwn(payload,k))data[k]=payload[k];if(!/^\d{4}-\d{2}-\d{2}$/.test(data.date||''))throw Error('التاريخ مطلوب');if(action==='parent-reply'?typeof data.noticeId!=='string':!Number.isSafeInteger(data.version)||!data.student)throw Error('مرجع النسخة المعروضة مطلوب ليُرسل الحفظ بأمان');if(action==='submit'&&!(typeof data.expectedWorkflowRevision==='string'||data.expectedWorkflowRevision===null))throw Error('مرجع المتابعة مطلوب');return data;}
 function lock(){secret=null;generation++;}
 window.addEventListener('pagehide',lock);
-if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='hani-offline-device-locked'){lock();window.dispatchEvent(new Event('hani-offline-device-locked'));}});
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='hani-offline-device-locked'){if(e.data.role&&window.HaniRoleSession?.role&&e.data.role!==window.HaniRoleSession.role)return;lock();window.dispatchEvent(new Event('hani-offline-device-locked'));}});
 window.HaniOfflineQueue=Object.freeze({lock,prepareDevice,unlockDevice,isOpen:()=>!!secret,
 
  captureTimetable, timetable:readTimetable,captureArchive,archiveIndex:readArchive,archivePdf:readArchivePdf,removeArchivePdf,

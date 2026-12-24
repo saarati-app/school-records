@@ -41,10 +41,10 @@ async function publicFallback(path){
 }
 // Observe only explicit authentication transitions, without intercepting or
 // replaying the network request or accessing its body. Preserve queued data.
-async function suspendTrustedDevice(){
+async function suspendTrustedDevice(role){let changed=false;
  const d=await new Promise((resolve,reject)=>{const r=indexedDB.open('hani-private-offline-v1',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('vault'))r.result.createObjectStore('vault')};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
- try{await new Promise((resolve,reject)=>{const tx=d.transaction('vault','readwrite');tx.objectStore('vault').put({enabled:false,until:0,epoch:crypto.randomUUID()},'device-trust');tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);})}finally{d.close()}
- for(const client of await self.clients.matchAll({type:'window',includeUncontrolled:true}))client.postMessage({type:'hani-offline-device-locked'});
+ try{await new Promise((resolve,reject)=>{const tx=d.transaction('vault','readwrite');const s=tx.objectStore('vault'),get=s.get('device-trust');get.onsuccess=()=>{const trust=get.result;if(role&&role!=='manager'&&(!trust?.role||trust.role!==role))return;if(role==='manager'&&trust?.role&&trust.role!=='manager')return;s.put({enabled:false,until:0,epoch:crypto.randomUUID(),role:trust?.role},'device-trust');changed=true;};tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);})}finally{d.close()}
+ if(changed)for(const client of await self.clients.matchAll({type:'window',includeUncontrolled:true}))client.postMessage({type:'hani-offline-device-locked',role});
 }
 // The browser may leave a service-worker network request unresolved when it
 // switches offline during a reload. A bounded GET can fall back only to the
@@ -57,7 +57,7 @@ async function boundedNetwork(request,publicPath=null){
 }
 self.addEventListener('fetch',e=>{
  const request=e.request,u=new URL(request.url);
- if(request.method==='POST'&&u.origin===self.location.origin&&['/api/signing/login','/api/signing/logout'].includes(u.pathname)){e.waitUntil(suspendTrustedDevice().catch(()=>{}));return;}
+ if(request.method==='POST'&&u.origin===self.location.origin&&['/api/signing/login','/api/signing/logout'].includes(u.pathname)){e.waitUntil(suspendTrustedDevice(request.headers.get('X-Hani-Role')).catch(()=>{}));return;}
  if(request.method!=='GET'||u.origin!==self.location.origin||request.headers.has('Authorization'))return;
  const navigate=request.mode==='navigate';
  const staticPath=STATIC.has(u.pathname)&&!u.search;

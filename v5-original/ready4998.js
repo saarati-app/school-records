@@ -206,7 +206,7 @@ async function openExistingMeeting(m,fallback){
 // remains the wire value, never infer a second date or silently change archives.
 function meetingDateField(title,date,{optional=false}={}){
  if(!hostedMeeting())return label(title,date);
- const wrap=el('div');wrap.className='meeting4998-date-field';const heading=el('span',title);heading.className='meeting4998-date-title';date.hidden=true;date.setAttribute('aria-hidden','true');date.tabIndex=-1;
+ const wrap=el('div');wrap.className='meeting4998-date-field';const heading=el('span',title);heading.className='meeting4998-date-title';date.type='hidden';date.hidden=true;date.setAttribute('aria-hidden','true');date.tabIndex=-1;
  const choose=el('button');choose.type='button';choose.className='meeting4998-date-picker';choose.setAttribute('aria-haspopup','dialog');choose.setAttribute('aria-label',title+' — اختيار التاريخ الهجري');const primary=el('bdi');primary.dir='ltr';const secondary=el('bdi');secondary.dir='ltr';const hint=el('small');hint.append(secondary,el('span',' م'));const suffix=el('span',' هـ ▾');choose.append(primary,suffix);
  const update=()=>{const has=!!date.value;primary.textContent=has?schoolDate4991.dateDisplay(date.value,'islamic-umalqura'):'اختيار التاريخ الهجري';suffix.hidden=!has;secondary.textContent=has?schoolDate4991.dateDisplay(date.value,'gregory'):'';hint.hidden=!has};
  const commit=v=>{date.value=v;date.dispatchEvent(new Event('input',{bubbles:true}));date.dispatchEvent(new Event('change',{bubbles:true}));update()};choose.onclick=()=>window.schoolCalendar5000?.pick(date.value,commit);date.addEventListener('change',update);wrap.append(heading,date,choose,hint);

@@ -178,6 +178,8 @@ const beforeCommitteeDoc=doc;doc=function(kind,record){const out=beforeCommittee
 // actual exact central PDF when it exists. Never label a local rendering as
 // the centrally signed document. Preview modal leaves the form unchanged.
 const hostedMeeting=()=>/^\/api\/signing\/v5-original\//.test(location.pathname);
+let meetingPdfLoading;
+function meetingPdf(){if(window.HaniPdfPreview)return Promise.resolve(window.HaniPdfPreview);if(!meetingPdfLoading)meetingPdfLoading=new Promise((resolve,reject)=>{const script=el('script');script.src='/hani-pdf-preview.js';script.onload=()=>window.HaniPdfPreview?resolve(window.HaniPdfPreview):reject(Error('عارض PDF غير متاح'));script.onerror=()=>reject(Error('تعذر تحميل عارض PDF'));document.head.append(script)}).catch(e=>{meetingPdfLoading=null;throw e});return meetingPdfLoading}
 async function readMeetingCentral(m){
  const who=await centralJson('me');if(!who.ok)throw Error('تعذر التحقق من حساب المدير');const actor=await who.json();if(actor.role!=='manager')throw Error('المدير فقط');
  const ref='v5-meeting-'+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(actor.id+'\n'+m.id))),x=>x.toString(16).padStart(2,'0')).join('');
@@ -188,10 +190,10 @@ async function openExistingMeeting(m,fallback){
  try{
  const current=await readMeetingCentral(m);if(!still())return;if(!current){fallback();return}
  const {ref,record,actor}=current;if(record.cancelled)throw Error('المستند ملغى ولا توجد معاينة معتمدة حالية');
- const bytes=await window.HaniPdfPreview.fetchBytes('/api/signing/records/'+encodeURIComponent(ref)+'/preview-pdf?version='+record.version);
+ const viewer=await meetingPdf();const bytes=await viewer.fetchBytes('/api/signing/records/'+encodeURIComponent(ref)+'/preview-pdf?version='+record.version);
  const again=await centralJson('me');if(!again.ok||(await again.json()).id!==actor.id||!still())return;
  const next=record.slots?.find(x=>!x.ink),state=record.approval?'معتمد':next?.role==='manager'?'بانتظار توقيع المدير':next?'بانتظار توقيعات الحضور أو المكلفين':'بانتظار اعتماد المدير';
- const dialog=await window.HaniPdfPreview.openBytes(bytes,{title:m.title+' — '+state,filename:m.title});
+ const dialog=await viewer.openBytes(bytes,{title:m.title+' — '+state,filename:m.title});
  if(dialog.open&&!record.approval){const action=el('button','متابعة التوقيعات والاعتماد');action.type='button';action.onclick=()=>{dialog.close();window.HaniViewGuard?.remember();(window.HaniViewGuard?.navigate||location.assign.bind(location))('/hani-sequential-ui.html?portal=1&record='+encodeURIComponent(ref))};dialog.querySelector('div')?.append(action)}
  }catch(e){if(still())toast(e.message||'تعذر فتح المستند المركزي')}
 }
@@ -203,7 +205,7 @@ function meetingTemplate(id,title,m=null,d=null){
  action.onclick=async()=>{action.disabled=true;try{
  let url=new URL('templates4985/identity-'+String(id).padStart(2,'0')+'.pdf',location.href),heading=identity.name+' — القالب الفارغ قبل الاعتماد';
  if(m){const who=await centralJson('me');if(!who.ok)throw Error('تعذر التحقق من حساب المدير');const actor=await who.json();if(actor.role!=='manager')throw Error('المدير فقط');const ref='v5-meeting-'+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(actor.id+'\n'+m.id))),x=>x.toString(16).padStart(2,'0')).join('');const rec=await centralJson('records/'+ref);if(rec.ok){const record=await rec.json();url='/api/signing/records/'+encodeURIComponent(ref)+'/preview-pdf?version='+record.version;heading=m.title+' — '+(record.approval?'المستند المعتمد':'معاينة المستند المركزي قبل الاعتماد')}else if(rec.status!==404)throw Error('تعذر التحقق من المستند المركزي')}
- const bytes=await window.HaniPdfPreview.fetchBytes(url);if(!action.isConnected)return;await window.HaniPdfPreview.openBytes(bytes,{title:heading,filename:title});
+ const viewer=await meetingPdf();const bytes=await viewer.fetchBytes(url);if(!action.isConnected)return;await viewer.openBytes(bytes,{title:heading,filename:title});
  }catch(e){if(action.isConnected)status.textContent=e.message||'تعذر فتح PDF'}finally{action.disabled=false}};
  return section;
 }

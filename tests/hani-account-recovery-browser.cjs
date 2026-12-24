@@ -58,9 +58,9 @@ test('real HTTP and WebKit: enroll the signed-in teaching account, recover once,
   await f.getByRole('link',{name:'العودة إلى بوابة منظومتي المدرسية'}).click();
   await f.locator('#account').fill('ui-teacher');
   await f.locator('#password').fill('73182654');
-  const login=f.waitForResponse(r=>r.url().endsWith('/api/signing/login'));
+  const login=f.waitForResponse(r=>/\/api\/signing\/(?:multi-login|role-login)$/.test(r.url()));
   await f.locator('#enter').click();
-  assert.equal((await login).status(),200);
+  assert.equal((await login).status(),200);await f.locator('#home:not([hidden])').waitFor();assert.equal(await f.evaluate(async()=> (await (await fetch('/api/signing/me')).json()).role),'teacher');
   await f.goto(base+'/hani-account-recovery.html');
   await f.locator('#current').fill('73182654');
   await f.locator('#enroll').getByRole('button',{name:'إصدار رموز استرداد جديدة',exact:true}).click();

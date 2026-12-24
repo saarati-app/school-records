@@ -1,6 +1,6 @@
 'use strict';
 // Explicit development-only staging area. Never imports or overwrites V6 records.
-const {inventory}=require('./legacy-inventory.cjs');
+const {inventory,SNAPSHOT_MAX_BYTES}=require('./legacy-inventory.cjs');
 const {plan}=require('./legacy-mapping.cjs'),{provision}=require('./generated-account.cjs');
 const retirement=require('../v5-original/raw-central-sync-model.js');
 const sha=v=>require('node:crypto').createHash('sha256').update(JSON.stringify(v)).digest('hex');
@@ -230,7 +230,7 @@ function open(pool,{numbering=false}={}){
    const archive={id:b.source,account:b.target,profile,deviceProfile,actor:w.id,at,day,vacancies,formerAssignments:projection.formerAssignments};
    if(hasCredentialField(archive.formerAssignments))fail(409,'تعذر أرشفة بيانات تكليفات تتضمن حقول دخول.');
    const payload={...projection.payload,rawRetiredStaff2026:[...archivedStaff(stage.payload),archive]},manifest=inventory(payload),json=JSON.stringify(payload);
-   if(Buffer.byteLength(json)>2000000)fail(413,'Snapshot too large');
+   if(Buffer.byteLength(json)>SNAPSHOT_MAX_BYTES)fail(413,'Snapshot too large');
    if(b.target!==null){await c.query('UPDATE hani_sign_accounts SET active=false WHERE id=$1',[b.target]);await c.query('DELETE FROM hani_sign_sessions WHERE account=$1',[b.target]);}
    const saved=await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,b.revision]);
    if(saved.rowCount!==1)fail(409,'تغيرت النسخة المركزية؛ حدّث الصفحة.');
@@ -249,7 +249,7 @@ function open(pool,{numbering=false}={}){
    if(!name||name.length>150||/[\p{Cc}\p{Cf}]/u.test(name))fail(409,'Save the teacher profile before linking an account');
    const prior=stage?.payload||{schema:1,staff:[],events:[]},payload={...prior,staff:[...(prior.staff||[]),{id:b.source,name}]};
    const manifest=inventory(payload),json=JSON.stringify(payload);
-   if(Buffer.byteLength(json)>2000000)fail(413,'Snapshot too large');
+   if(Buffer.byteLength(json)>SNAPSHOT_MAX_BYTES)fail(413,'Snapshot too large');
    const saved=stage?await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,b.revision]):await c.query('INSERT INTO hani_legacy_stage(school,revision,payload,updated_by) VALUES($1,1,$2::jsonb,$3) ON CONFLICT DO NOTHING RETURNING revision',[w.school,json,w.id]);
    if(saved.rowCount!==1)fail(409,'Snapshot changed');
    await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,saved.rows[0].revision,json,manifest.sha256,w.id]);
@@ -300,7 +300,7 @@ function open(pool,{numbering=false}={}){
  const row=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[w.school])).rows[0];if(!row||row.revision!==b.revision)fail(409,'Snapshot revision conflict');
  const prior=Array.isArray(row.payload.rawSyncRecovery2026)?row.payload.rawSyncRecovery2026:[];const existing=prior.find(x=>x.choice==='hold'&&x.actor===w.id&&x.localRevision===b.localRevision&&retirement.canonical(x.fields)===retirement.canonical(b.fields));if(existing)return {revision:row.revision,recoveryId:existing.id};
  if(prior.length>=500)fail(413,'Recovery history full; no data changed');
- const entry={id:b.id,actor:w.id,school:w.school,revision:row.revision,localRevision:b.localRevision,choice:'hold',at:new Date().toISOString(),fields:b.fields},next={...row.payload,rawSyncRecovery2026:[...prior,entry]},json=JSON.stringify(next);if(Buffer.byteLength(json)>2000000)fail(413,'Recovery would exceed snapshot limit; no data changed');const manifest=inventory(next);
+ const entry={id:b.id,actor:w.id,school:w.school,revision:row.revision,localRevision:b.localRevision,choice:'hold',at:new Date().toISOString(),fields:b.fields},next={...row.payload,rawSyncRecovery2026:[...prior,entry]},json=JSON.stringify(next);if(Buffer.byteLength(json)>SNAPSHOT_MAX_BYTES)fail(413,'Recovery would exceed snapshot limit; no data changed');const manifest=inventory(next);
  const u=await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,row.revision]);if(u.rowCount!==1)fail(409,'Snapshot revision conflict');await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,u.rows[0].revision,json,manifest.sha256,w.id]);return {revision:u.rows[0].revision,recoveryId:b.id};
  })},
  async resolveConflict(a,b){return transaction(a,async(c,w)=>{
@@ -316,7 +316,7 @@ function open(pool,{numbering=false}={}){
   if(retirement.identityIssues(next,next).length>retirement.identityIssues(row.payload,row.payload).length)fail(409,'Staff identity conflict');
   const entry={id:b.id,actor:w.id,school:w.school,revision:row.revision,choice:b.choice,at:new Date().toISOString(),fields:items.map(x=>({tokens:x.tokens,losing:x[b.choice==='local'?'remote':'local'],selected:x[b.choice]}))};
   next.rawSyncRecovery2026=[...saved,entry];preserveRetired(row.payload,next);await guardStaffRemovals(c,w.school,row.payload,next);
-  const json=JSON.stringify(next);if(Buffer.byteLength(json)>2000000)fail(413,'Recovery would exceed staged snapshot size; no conflict decision applied');const manifest=inventory(next);
+  const json=JSON.stringify(next);if(Buffer.byteLength(json)>SNAPSHOT_MAX_BYTES)fail(413,'Recovery would exceed staged snapshot size; no conflict decision applied');const manifest=inventory(next);
   const updated=await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,row.revision]);if(updated.rowCount!==1)fail(409,'Snapshot revision conflict');
   await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,updated.rows[0].revision,json,manifest.sha256,w.id]);
   return {revision:updated.rows[0].revision,recoveryId:b.id};
@@ -342,7 +342,7 @@ function open(pool,{numbering=false}={}){
   if(canonical.length){const saved=new Map(canonical.map(x=>[String(x.id),x]));const incoming=Array.isArray(incomingScope.letters)?incomingScope.letters:[];incomingScope.letters=incoming.filter(x=>!saved.has(String(x.id))).concat(canonical);}
  }
  numbered=await require('./document-numbers.cjs').snapshot(c,w,payload,scope(prior,current))
-}const manifest=inventory(payload);const json=JSON.stringify(payload);if(Buffer.byteLength(json)>2000000)fail(413,'Snapshot too large');let q;if(b.revision===0)q=await c.query('INSERT INTO hani_legacy_stage(school,revision,payload,updated_by) VALUES($1,1,$2::jsonb,$3) ON CONFLICT DO NOTHING RETURNING revision',[w.school,json,w.id]);else q=await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,b.revision]);if(q.rowCount!==1)fail(409,'Snapshot revision conflict');await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,q.rows[0].revision,json,manifest.sha256,w.id]);return {...q.rows[0],...(numbering?{numbered}: {})}})}
+}const manifest=inventory(payload);const json=JSON.stringify(payload);if(Buffer.byteLength(json)>SNAPSHOT_MAX_BYTES)fail(413,'Snapshot too large');let q;if(b.revision===0)q=await c.query('INSERT INTO hani_legacy_stage(school,revision,payload,updated_by) VALUES($1,1,$2::jsonb,$3) ON CONFLICT DO NOTHING RETURNING revision',[w.school,json,w.id]);else q=await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,b.revision]);if(q.rowCount!==1)fail(409,'Snapshot revision conflict');await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,q.rows[0].revision,json,manifest.sha256,w.id]);return {...q.rows[0],...(numbering?{numbered}: {})}})}
  }
 }
 // Resolve real class sections from approved editions and student profiles; never invent a section.

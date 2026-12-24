@@ -101,6 +101,12 @@ test('foreground native manager updates only on safe committed Home with actual 
  await fresh.route('**/hani-role-session.js?*',async route=>{if(!changed){changed=true;f.publish('d'.repeat(40),'31','2026-12-24T21:00:00Z');}await route.continue()});
  await fresh.goto(f.origin+entryPath);await fresh.locator('#hani-release-bootstrap-error').waitFor({timeout:15000});assert.equal(await fresh.evaluate(()=>!!window.schoolDataContext),false);assert.equal(await fresh.locator('#haniVisibleVersion').textContent(),'V5.30');
  await fresh.locator('#hani-release-bootstrap-error button').click();await fresh.waitForFunction(()=>window.HaniRawCentralSync&&document.querySelector('#hani-central-sync-state')?.dataset.state==='ready');assert.equal(await fresh.locator('#haniVisibleVersion').textContent(),'V5.31');await coherent(fresh,'d'.repeat(40));assert.ok(await fresh.evaluate(id=>schoolStorage492.readInitial().staff.some(x=>x.id===id),f.source));console.log('HANI_RELEASE_BOUND_BOOT_ASSETS_AND_SAFE_MID_DEPLOY_REOPEN_PASS',name);
+ // Near-cap recovery can push real owner data over the old 2 MB aggregate.
+ // Browser sync must retain it byte-exact with a finite larger ceiling.
+ const large='z'.repeat(2200000);await fresh.evaluate(async v=>{db.capacityFixture=v;await writeSchool49(db);await HaniRawCentralSync.sync()},large);await fresh.waitForFunction(()=>document.querySelector('#hani-central-sync-state')?.dataset.state==='ready',{},{timeout:30000});
+ const big=await f.stage.read(f.m);assert.equal(big.payload.capacityFixture,large);assert.equal(await fresh.evaluate(()=>schoolStorage492.readInitial().capacityFixture.length),large.length);assert.ok(big.payload.rawSyncRecovery2026.some(x=>x.choice==='hold'));
+ const tooLarge={...big.payload,capacityFixture:'x'.repeat(require('../server-development/legacy-inventory.cjs').SNAPSHOT_MAX_BYTES+1)};const rejected=await fresh.request.post(f.origin+'/api/signing/legacy-stage?sessionRole=manager',{data:{expectedAccount:f.m.id,revision:big.revision,payload:tooLarge}});assert.equal(rejected.status(),413);assert.equal((await f.stage.read(f.m)).revision,big.revision);console.log('HANI_LARGE_SNAPSHOT_SYNC_BOUNDED_NO_HISTORY_LOSS_PASS',name);
+
  }finally{await interrupted.close();}
  }finally{await d?.context.close();await browser.close();await new Promise(r=>f.server.close(r));}}}finally{await pool.end();}
 });

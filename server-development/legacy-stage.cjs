@@ -179,7 +179,7 @@ function open(pool,{numbering=false}={}){
  publishTimetableReference(a,b,scope=null){return transaction(a,async(c,w)=>{
   if(b?.expectedAccount!==w.id||!Number.isSafeInteger(b.revision)||b.revision<1)fail(409,'تغيرت جلسة الدخول أو نسخة الجدول');
   const activating=b.activation==='saved-profile-assignments';if(b.activation!==undefined&&!activating)fail(400,'طلب تفعيل غير صالح');
-  if(activating){if(typeof b.effective!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(b.effective)||!Number.isFinite(Date.parse(b.effective+'T00:00:00Z'))||new Date(b.effective+'T00:00:00Z').toISOString().slice(0,10)!==b.effective)fail(400,'حدد تاريخ سريان صحيحًا');if(scope)await require('./academic-terms.cjs').lockCurrent(c,w,scope,b.effective,b.effective);await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[w.school]);}
+  if(activating){if(typeof b.effective!=='string'||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(b.effective)||!Number.isFinite(Date.parse(b.effective+'T00:00:00Z'))||new Date(b.effective+'T00:00:00Z').toISOString().slice(0,10)!==b.effective)fail(400,'حدد تاريخ سريان صحيحًا');if(scope)await require('./academic-terms.cjs').lockCurrent(c,w,scope,b.effective,b.effective);await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[w.school]);}
   const old=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[w.school])).rows[0];if(!old||old.revision!==b.revision||!old.payload.v5TimetableReference)fail(409,'تغيرت مسودة الجدول؛ أعد تحميلها');
   const svc=require('./v5-timetable-reference.cjs'),reference=svc.normalize(old.payload.v5TimetableReference,await referenceAccounts(c,w.school));
   if(activating){

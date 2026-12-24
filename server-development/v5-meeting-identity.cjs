@@ -1,7 +1,8 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),{createHash}=require('node:crypto'),{PDFDocument}=require('pdf-lib'),policy=require('./sequential-policy.cjs');
 const {renderHtml,vectors}=require('./accountability-pdf.cjs'),{meetingHtml}=require('./v5-meeting-pdf.cjs');
-const catalog=require('../hani-v6-catalog.json').filter(c=>/^t(1[2-9]|2[0-7])$/.test(c.id));
+const extensions=require('./v5-meeting-extensions.cjs');
+const catalog=[...require('../hani-v6-catalog.json').filter(c=>/^t(1[2-9]|2[0-7])$/.test(c.id)),...extensions.catalog];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const purposes=require('./v5-meeting-purpose.cjs');
 const meetingDates=require('./v5-meeting-date.cjs');
@@ -26,11 +27,13 @@ function overlayHtml(d,rects,r,{preview=false}={}){
  for(let p=0;p<2;p++){const suffix=p+1;field('header_number_'+suffix,d.number,p);dateField('header_date_'+suffix,d.date,p);field('school_name_'+suffix,d.school,p)}
  dateField('date',d.date,0);field('number',d.number,0);field('place',d.place+' · '+d.period+(d.time==='—'?'':' · '+d.time),0);field('person',d.director,0);
  field('agenda_heading','محاور الاجتماع',0,{heading:true});field('recommendations_heading','توصيات مقترحة للمناقشة والاعتماد',0,{heading:true});
- field('agenda',d.agenda,0,{long:true});field('meeting_recommendations',d.recommendations,0,{long:true});field('actual_decisions',d.decisions,0,{long:true});
+ const agenda=d.agenda.replace(/^بداية الاختبارات: (\d{4}-\d{2}-\d{2})$/m,(_,v)=>{const date=meetingDates.dates(v);return date?'بداية الاختبارات: '+date.hijri+' هـ / '+date.gregorian+' م':v});
+ field('agenda',agenda,0,{long:true});field('meeting_recommendations',d.recommendations,0,{long:true});field('actual_decisions',d.decisions,0,{long:true});
  dst[0].push('<div class="field status" style="left:150pt;top:156pt;width:295pt;height:18pt">'+(r.transactionNumber?'رقم المعاملة: '+esc(r.transactionNumber)+' · ':'')+''+(preview?'معاينة قبل الاعتماد · ليست مستندًا معتمدًا':'محضر معتمد بالتوقيع التتابعي · النسخة التجريبية')+'</div>');
  const separate=d.purpose?purposes.layout(r):null;const teachers=separate?separate.attendanceSlots:r.slots.filter(x=>x.role==='teacher'),manager=separate?separate.approval:r.slots.find(x=>x.role==='manager');if(!manager||teachers.length!==d.people.length)throw Error('Attendance and signer mismatch');
- if(separate||d.people.length>6||teachers.length>6||d.next!=='—'||d.managerAttendance)annex=true;
- for(let i=0;i<6;i++){
+ const maxPeople=d.id>=39?12:6;
+ if(separate||d.people.length>maxPeople||teachers.length>maxPeople||d.next!=='—'||d.managerAttendance)annex=true;
+ for(let i=0;i<maxPeople;i++){
    field('person_'+(i+1),d.people[i]||'',1);
    if(teachers[i]?.ink)field('signature_slot_'+(i+1),vectors(teachers[i]),1,{svg:true});
    else field('signature_slot_'+(i+1),d.people[i]?'حضور دون توقيع إلكتروني':'',1);
@@ -48,7 +51,8 @@ async function identityPdf(r,{preview=false}={}){
  const group=d.decisions.match(/(?:^|\n)(?:الملف المتكامل للقرار والتكليف والمهام|محضر الاجتماع العام) — قالب الهوية (\d+) SHA256:([a-f0-9]{64})(?:\n|$)/);
  if(group&&(Number(group[1])!==d.id||createHash('sha256').update(sourceBytes).digest('hex')!==group[2]))throw Error('Integrated meeting identity bytes changed');
  const source=await PDFDocument.load(sourceBytes,{updateMetadata:false});
- if(source.getPageCount()!==2||source.getPages().some(p=>Math.abs(p.getWidth()-595)>1||Math.abs(p.getHeight()-842)>1))throw Error('Unexpected identity dimensions');
+ const templatePages=[39,40].includes(d.id)?3:2;
+ if(source.getPageCount()!==templatePages||source.getPages().some(p=>Math.abs(p.getWidth()-595)>1||Math.abs(p.getHeight()-842)>1))throw Error('Unexpected identity dimensions');
  const form=source.getForm(),rects=new Map();
  for(const f of form.getFields()){const widgets=f.acroField.getWidgets();if(widgets.length!==1)throw Error('Unexpected identity field widgets');rects.set(f.getName(),widgets[0].getRectangle());}
  const rendered=overlayHtml(d,rects,r,{preview});

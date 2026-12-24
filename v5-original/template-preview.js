@@ -17,7 +17,7 @@
   if(currentRoute==='letters'&&['newLetter','newAssignment'].includes(dataGo))return {asset:null,record:dataGo,native:'letter',source:dataGo};
   if(button.id==='v5-paper-attendance-entry'||name.includes('تعطل حضوري'))return {asset:null,record:'paper-attendance',native:'paper'};
   if(button.dataset.recordTool)return {asset:null,native:'data-view'};
-  if(currentRoute==='packs4998'&&button.dataset.groupTemplatePreview){const id=Number(button.dataset.groupTemplatePreview);const item=catalog.find(x=>x.id===id&&id>=1&&id<=38);if(item)return {asset:'identity-'+String(id).padStart(2,'0'),reference:button.dataset.groupTemplateReference==='1'};}
+  if(currentRoute==='packs4998'&&button.dataset.groupTemplatePreview){const id=Number(button.dataset.groupTemplatePreview);const item=catalog.find(x=>x.id===id&&id>=1&&id<=42);if(item)return {asset:'identity-'+String(id).padStart(2,'0'),reference:button.dataset.groupTemplateReference==='1'};}
   if(['cat0','cat1','attendance','ledger','inquiries','waiting'].includes(currentRoute)){
    if(Object.hasOwn(direct,dataGo))return {asset:direct[dataGo]};
    if(Object.hasOwn(byLabel,name))return {asset:byLabel[name]};
@@ -25,7 +25,7 @@
   // ready4998 is the actual raw V5 annual record chooser. Never substitute
   // a template preview for saved-document cards on the period history itself.
   if(currentRoute==='packs4998'&&currentDraft?.k==='meet'||button.closest('#meetingCatalog4991')){
-   const item=catalog.find(x=>x.id>=12&&x.id<=27&&x.name===name);
+   const item=catalog.find(x=>((x.id>=12&&x.id<=27)||(x.id>=39&&x.id<=42))&&x.name===name);
    return item?{asset:'identity-'+String(item.id).padStart(2,'0')}:null;
   }
   if(currentRoute==='packs4998'&&currentDraft?.k!=='meet')return {asset:null,native:'unavailable'};
@@ -325,7 +325,7 @@ function layoutMenus(){
     const label=add('span',p.reference?'معاينة القالب المرجعي المعتمد · ليست المستند الفعلي':'معاينة النموذج · الصفحة الأولى (ليست مستندًا معتمدًا)');label.className='hani-template-caption';
     img.addEventListener('error',()=>{img.replaceWith(placeholder('تعذر تحميل معاينة النموذج. افتح السجل للاطلاع عليه.'));label.remove()},{once:true});
     const item=window.schoolCatalog4990.find(x=>'identity-'+String(x.id).padStart(2,'0')===p.asset);
-    img.src=item?.thumbNew&&!['identity-03','identity-04',...Array.from({length:25},(_,i)=>'identity-'+(12+i))].includes(p.asset)?item.thumbNew:new URL('template-previews/'+p.asset+'.jpg',location.href).href;b.prepend(img,label);
+    img.src=item?.thumbNew&&!['identity-03','identity-04',...Array.from({length:25},(_,i)=>'identity-'+(12+i)),...Array.from({length:4},(_,i)=>'identity-'+(39+i))].includes(p.asset)?item.thumbNew:new URL('template-previews/'+p.asset+'.jpg',location.href).href;b.prepend(img,label);
    }
    const toolbar=add('div');toolbar.className='hani-card-tools';const pdf=action(pdfPath(p)?'معاينة PDF':'معاينة',()=>preview(p,plain(title),b));toolbar.append(pdf);
    if(key){b.dataset.recordFavorite=key;

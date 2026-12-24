@@ -25,7 +25,7 @@ async function meetingSource(c,a,r,lock=false){
  const raw=matches[0],d=require('./v5-meeting-identity.cjs').parse(r.body);
  if(!d?.purpose)fail(409,'قالب الاجتماع غير قابل للتعديل');
  await purpose.verifySource(c,a,r);
- const combined=!d.purpose.general,prefix=combined?'ملف متكامل: '+raw.title+'\n':'';
+ const combined=!d.purpose.general,prefix=combined?'ملف متكامل: '+raw.title+'\n':require('./v5-meeting-extensions.cjs').agendaPrefix(raw);
  const fields={agenda:lines(raw.agenda),recommendations:lines(raw.recommendations4991),decisions:lines(raw.decisions)};
  const at=d.decisions.search(marker);
  if(at<0||d.agenda!==prefix+fields.agenda||d.recommendations!==fields.recommendations||d.decisions.slice(0,at)!==fields.decisions)fail(409,'محتوى المحضر الأصلي لا يطابق الطلب، يلزم مراجعته');
@@ -44,7 +44,7 @@ async function apply(c,a,r,expected,input){
  const reason=safe(input.reason,'اكتب سبب التعديل',500,true),keys=type==='meeting'?['agenda','decisions','recommendations']:type==='absence'?['correctionNote']:['body'];
  if(!input.fields||Object.keys(input.fields).sort().join(',')!==keys.join(','))fail(400,'حقول التعديل غير صحيحة');
  const fields=Object.fromEntries(keys.map(k=>[k,safe(input.fields[k],'النص غير صالح',k==='body'?4000:2000,k==='agenda'||k==='body')]));
- if(type==='meeting'&&Object.values(fields).some(v=>v.includes('|')||/^(?:جدول الأعمال:|التوصيات المقترحة:|القرارات المعتمدة:|موعد الاجتماع القادم:|مسار التوقيعات:|الحاضرون:|المقرون بالمهام والمسؤوليات:|الملف المتكامل للقرار والتكليف والمهام|محضر الاجتماع العام)(?:$|[ :])/m.test(v)||marker.test(v)))fail(400,'لا تغيّر علامات القالب والموقعين');
+ if(type==='meeting'&&Object.values(fields).some(v=>v.includes('|')||/^(?:بداية الاختبارات:|جدول الأعمال:|التوصيات المقترحة:|القرارات المعتمدة:|موعد الاجتماع القادم:|مسار التوقيعات:|الحاضرون:|المقرون بالمهام والمسؤوليات:|الملف المتكامل للقرار والتكليف والمهام|محضر الاجتماع العام)(?:$|[ :])/m.test(v)||marker.test(v)))fail(400,'لا تغيّر علامات القالب والموقعين');
  if(type==='meeting')for(const k of keys)fields[k]=fields[k].split('\n').filter(Boolean).join('\n');
  const hash=sha(JSON.stringify([expected,type,reason,fields]));
  const prior=(r.history||[]).find(h=>h.reissue?.requestId===input.requestId);

@@ -264,6 +264,42 @@
       "width": 1200,
       "height": 849,
       "meaning": "first page of actual renderer with generic unsigned placeholders only"
+    },
+    {
+      "file": "identity-39.jpg",
+      "sha256": "f067aba1b43beafb239c4e2e16ba0e2edbe6a16173b1ee04330bf1337a80ae00",
+      "width": 848,
+      "height": 1200,
+      "source": "templates4985/identity-39.pdf",
+      "sourceSha256": "f9a93caf9ae512258ad2a4ed0791129d87c93056336aee77321614e7c00ccc3c",
+      "meaning": "Unsigned new identity template first page for اجتماع مدونة السلوك الوظيفي"
+    },
+    {
+      "file": "identity-40.jpg",
+      "sha256": "573a48aa40c0c579c21ff256f44a37098da54b05c32ddbf683a66750a6cadee6",
+      "width": 848,
+      "height": 1200,
+      "source": "templates4985/identity-40.pdf",
+      "sourceSha256": "eadb2bc267fbeef5d1ddb8d26432e6eee2a41341f84a29f9618508bd18d66250",
+      "meaning": "Unsigned new identity template first page for اجتماع الدليل التنظيمي والإجرائي وصلاحيات مدير المدرسة"
+    },
+    {
+      "file": "identity-41.jpg",
+      "sha256": "48e654f602eae54aecab17ee213cf2ffd913d6aaa9dbdec6639edbbefca57f05",
+      "width": 848,
+      "height": 1200,
+      "source": "templates4985/identity-41.pdf",
+      "sourceSha256": "d53f9a03fe4e9a71a5205366e0702e039382a424d2e1e14a960d88ec4ee1926c",
+      "meaning": "Unsigned new identity template first page for اجتماع الاختبارات التحريرية - الفترة الأولى"
+    },
+    {
+      "file": "identity-42.jpg",
+      "sha256": "164663a8703478d7f28ffa256ef8a3acb11e19ded6599957bbd27afd9310a462",
+      "width": 848,
+      "height": 1200,
+      "source": "templates4985/identity-42.pdf",
+      "sourceSha256": "f29c9a4a6790c3a8f4c5965c06f08a3111d5cdd02765ff1ce97ee4d1ff9e6d5a",
+      "meaning": "Unsigned new identity template first page for اجتماع الاختبارات التحريرية - الفترة الثانية"
     }
   ]
 }

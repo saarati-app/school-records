@@ -33,7 +33,7 @@ function originalV5Assets(root=path.join(__dirname,'..','v5-original'),{retireme
   // Narrow, owner-protected allowlist of unsigned static template previews in
   // the sibling repository directory. No archive bytes or request-derived paths.
   const previewRoot=path.join(path.dirname(root),'template-previews');
-  const previewNames=[3,4,...Array.from({length:25},(_,i)=>12+i)].map(n=>'identity-'+String(n).padStart(2,'0')+'.jpg').concat(['accountability.jpg','waiting.jpg']);
+  const previewNames=[3,4,...Array.from({length:25},(_,i)=>12+i),39,40,41,42].map(n=>'identity-'+String(n).padStart(2,'0')+'.jpg').concat(['accountability.jpg','waiting.jpg']);
   for(const name of previewNames){
     const file=path.join(previewRoot,name),real=fs.realpathSync(file);
     if(real!==path.join(fs.realpathSync(previewRoot),name))throw Error('Unexpected original preview asset');

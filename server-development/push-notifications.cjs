@@ -30,7 +30,7 @@ function dailyTasks(payload,closures,now=new Date()){
   for(const [k,a] of [['students','students'],['staff','staff']])if(!cal.closedOn(closures,day,a)&&!checked[day+':'+k])tasks.push('task:'+day+':'+k);
   if(p.weekly===new Date(day+'T12:00:00Z').getUTCDay()&&!cal.closedOn(closures,day,'staff')&&!checked[day+':editorial'])tasks.push('task:'+day+':editorial');
  }
- for(const m of (p.meetings||[]))if(m.date===day&&!cal.closedOn(closures,day,'staff')&&!(payload.meetings||[]).some(x=>x.id===m.id))tasks.push('task:'+day+':meeting:'+sha(String(m.id)));
+ for(const m of (p.meetings||[]))if(m.date===day&&(require('./v5-meeting-extensions.cjs').examTitle(m.title)||!cal.closedOn(closures,day,'staff'))&&!(payload.meetings||[]).some(x=>x.id===m.id))tasks.push('task:'+day+':meeting:'+sha(String(m.id)));
  for(const m of (payload?.meetings||[]))if(m.next===day&&!cal.closedOn(closures,day,'staff')&&!(payload.meetings||[]).some(n=>n.id!==m.id&&n.title===m.title&&n.date===m.next))tasks.push('task:'+day+':meeting:'+sha(String(m.id)));
  return [...new Set(tasks)];
 }

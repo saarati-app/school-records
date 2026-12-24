@@ -31,7 +31,10 @@ async function timeline(c,a,items,{opened=null,periodReady=false,summary=false}=
   const scope=[a.school,a.id,a.role],current=new Map(items.map(x=>[identity(x),x]));
   const entries=[...current].map(([notification_id,x])=>({notification_id,item:reference(x)}));
   if(entries.length)await c.query(`INSERT INTO hani_notification_receipts(school,account,role,notification_id,item) SELECT $1,$2,$3,j.notification_id,j.item FROM jsonb_to_recordset($4::jsonb) AS j(notification_id text,item jsonb) ON CONFLICT DO NOTHING`,[...scope,JSON.stringify(entries)]);
-  const history=(await c.query("SELECT notification_id,item,opened_at FROM hani_notification_receipts WHERE school=$1 AND account=$2 AND role=$3 ORDER BY observed_at DESC",[...scope])).rows;
+  const columns='notification_id,item,opened_at,completed_at,observed_at', scoped='school=$1 AND account=$2 AND role=$3', pending='(completed_at IS NULL OR notification_id=ANY($4::text[]))';
+  const recent=summary&&!opened?'':` UNION ALL (SELECT ${columns} FROM hani_notification_receipts WHERE ${scoped} AND NOT ${pending} ORDER BY completed_at DESC LIMIT 100)`;
+  const history=(await c.query(`SELECT * FROM (SELECT ${columns} FROM hani_notification_receipts WHERE ${scoped} AND ${pending}${recent}) z ORDER BY observed_at DESC`,[...scope,[...current.keys()]])).rows;
+  const completeIds=[],reopenIds=[];
   const rows=[];
   for(const h of history){
     const currentItem=current.get(h.notification_id),x=currentItem||h.item;
@@ -42,9 +45,12 @@ async function timeline(c,a,items,{opened=null,periodReady=false,summary=false}=
       await c.query('UPDATE hani_notification_receipts SET opened_at=COALESCE(opened_at,now()) WHERE school=$1 AND account=$2 AND role=$3 AND notification_id=$4',[...scope,opened]);
       h.opened_at=true;
     }
-    const done=completed||info&&!!h.opened_at,display={...x,notificationId:h.notification_id,state:done?'completed':h.opened_at?'pending':'new',actionRequired:!info};
+    const done=completed||info&&!!h.opened_at,display={...x,notificationId:h.notification_id,current:!!currentItem,state:done?'completed':h.opened_at?'pending':'new',actionRequired:!info};
+    if(done&&!h.completed_at)completeIds.push(h.notification_id);if(!done&&h.completed_at)reopenIds.push(h.notification_id);
     delete display.parent;rows.push(display);
   }
+  if(completeIds.length)await c.query('UPDATE hani_notification_receipts SET completed_at=now() WHERE school=$1 AND account=$2 AND role=$3 AND notification_id=ANY($4::text[]) AND completed_at IS NULL',[...scope,completeIds]);
+  if(reopenIds.length)await c.query('UPDATE hani_notification_receipts SET completed_at=NULL WHERE school=$1 AND account=$2 AND role=$3 AND notification_id=ANY($4::text[])',[...scope,reopenIds]);
   if(opened&&!rows.some(x=>x.notificationId===opened))throw Object.assign(Error('Notification not found'),{status:404});
   rows.sort((x,y)=>Number(x.state==='completed')-Number(y.state==='completed'));
   return {stateAvailable:true,items:rows,unfinishedCount:rows.filter(x=>x.state!=='completed').length,newCount:rows.filter(x=>x.state==='new').length};

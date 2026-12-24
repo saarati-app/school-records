@@ -313,7 +313,7 @@ if [[ -f deploy/notification-receipts-release.txt ]]; then
   grep -Fxq "$notification_receipts_hash  ./notification-receipts.sql" "$work/new.schema" || exit 8
   if grep -Fq '  ./notification-receipts.sql' "$work/old.schema"; then grep -Fxq "$notification_receipts_hash  ./notification-receipts.sql" "$work/old.schema" || exit 8; fi
   notification_receipts_ready(){
-    [[ "$(account_query "$1" "SELECT to_regclass('public.hani_notification_receipts') IS NOT NULL AND has_table_privilege('hani','public.hani_notification_receipts','SELECT') AND has_table_privilege('hani','public.hani_notification_receipts','INSERT') AND NOT has_table_privilege('hani','public.hani_notification_receipts','UPDATE') AND has_column_privilege('hani','public.hani_notification_receipts','opened_at','UPDATE') AND NOT has_column_privilege('hani','public.hani_notification_receipts','item','UPDATE') AND NOT has_table_privilege('hani','public.hani_notification_receipts','DELETE') AND NOT has_table_privilege('hani','public.hani_notification_receipts','TRUNCATE')")" == t ]]
+    [[ "$(account_query "$1" "SELECT to_regclass('public.hani_notification_receipts') IS NOT NULL AND has_table_privilege('hani','public.hani_notification_receipts','SELECT') AND has_table_privilege('hani','public.hani_notification_receipts','INSERT') AND NOT has_table_privilege('hani','public.hani_notification_receipts','UPDATE') AND has_column_privilege('hani','public.hani_notification_receipts','opened_at','UPDATE') AND has_column_privilege('hani','public.hani_notification_receipts','completed_at','UPDATE') AND NOT has_column_privilege('hani','public.hani_notification_receipts','item','UPDATE') AND NOT has_table_privilege('hani','public.hani_notification_receipts','DELETE') AND NOT has_table_privilege('hani','public.hani_notification_receipts','TRUNCATE')")" == t ]]
   }
   if [[ -e "$notification_receipts_marker" ]]; then
     [[ -f "$notification_receipts_marker" && ! -L "$notification_receipts_marker" && "$(cat "$notification_receipts_marker")" == "$notification_receipts_hash" ]] || exit 8
@@ -655,7 +655,7 @@ if [[ "$notification_receipts_migrate" == true ]]; then
   test "${#tables[@]}" = 38
   [[ "$(account_query hani_acceptance "SELECT count(*)>0 AND bool_and(school='hani-acceptance-synthetic') FROM hani_sign_accounts")" == t ]] || exit 8
   notification_receipts_apply(){
-    { cat "$notification_receipts_sql"; printf '%s\n' 'GRANT SELECT, INSERT, UPDATE(opened_at) ON public.hani_notification_receipts TO hani;'; } | podman exec -i "$db" psql -X -1 -v ON_ERROR_STOP=1 -U postgres -d "$1" -f - >/dev/null
+    { cat "$notification_receipts_sql"; printf '%s\n' 'GRANT SELECT, INSERT, UPDATE(opened_at, completed_at) ON public.hani_notification_receipts TO hani;'; } | podman exec -i "$db" psql -X -1 -v ON_ERROR_STOP=1 -U postgres -d "$1" -f - >/dev/null
     notification_receipts_ready "$1"
   }
   notification_receipts_apply "$verify"

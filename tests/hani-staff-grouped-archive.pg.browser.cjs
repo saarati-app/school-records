@@ -1,0 +1,44 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{Pool}=require('pg'),{chromium,webkit,devices}=require('playwright'),{createHash}=require('node:crypto'),{PDFDocument,StandardFonts}=require('pdf-lib'),{execFileSync}=require('node:child_process');
+const {serve,sessions}=require('../server-development/sequential-http.cjs'),recordOpen=require('../server-development/sequential-store.cjs').open,staffOpen=require('../server-development/staff-ledger.cjs').open,studentOpen=require('../server-development/student-store.cjs').open,stageOpen=require('../server-development/legacy-stage.cjs').open;
+const hash=b=>createHash('sha256').update(b).digest('hex');
+const text=b=>execFileSync('pdftotext',['-layout','-','-'],{input:b,encoding:'utf8'});
+test('manager grouped accountability, dated waiting, and two-sheet cumulative read exact PDFs, evidence, and central scope',{timeout:240000},async()=>{
+ const db=new URL(process.env.HANI_GROUP_ARCHIVE_DB);assert.equal(db.pathname,'/hani_group_archive');assert.equal(db.username,'hani_test');assert.ok(db.hostname==='127.0.0.1'||process.env.GITHUB_ACTIONS==='true'&&db.hostname==='postgres');
+ const pool=new Pool({connectionString:db.href}),auth=sessions(pool),stage=stageOpen(pool),staff=staffOpen(pool,{boundRoster:true}),students=studentOpen(pool,{boundRoster:true}),records=recordOpen(pool),root=path.join(__dirname,'..');let server,chrome,safari;
+ try{for(const f of ['schema.sql','sessions.sql','legacy-stage.sql','staff-account-binding.sql','student-schema.sql','student-period-workflow.sql'])await pool.query(fs.readFileSync(path.join(root,'server-development',f),'utf8'));
+ server=serve(records,auth,require('../server-development/start.cjs').assets(),{staffLedger:staff,studentStore:students,legacyStage:stage,allowInsecureDevelopment:true});await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port;chrome=await chromium.launch();safari=await webkit.launch();
+ const school='group-archive',m={id:'group-manager'},ta={id:'group-teacher-a'},tb={id:'group-teacher-b'},cover={id:'group-teacher-free'},pupil={id:'group-pupil'},day='2026-12-24',day2='2026-12-23',effective='2026-12-17',outsider={id:'other-manager'};
+ for(const [id,role] of [[m.id,'manager'],[ta.id,'teacher'],[tb.id,'teacher'],[cover.id,'teacher'],[pupil.id,'student']])await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[id,school,role]);
+ await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[outsider.id,'other-school','manager']);
+ await stage.write(m,{revision:0,expectedAccount:m.id,payload:{schema:1,school:'مدرسة اختبار',director:'مدير الاختبار',staff:[{id:'raw-a',name:'Teacher A ONLY'},{id:'raw-b',name:'Teacher B ONLY'},{id:'raw-c',name:'Teacher Cover ONLY'}],events:[],students:[],letters:[],meetings:[],duties:[]}});
+ for(const [source,account] of [['raw-a',ta.id],['raw-b',tb.id],['raw-c',cover.id]])await pool.query('INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,$2,$3,$4)',[school,source,account,m.id]);
+ await students.profile(m,pupil.id,'طالب تجريبي',1,'A');
+ const p1={period:1,start:420,end:455,subject:'علوم',teacher:ta.id},p2={period:2,start:455,end:490,subject:'رياضيات',teacher:tb.id};
+ await students.timetable(m,1,'A',4,effective,[p1,p2]);await students.timetable(m,1,'A',3,effective,[p1]);
+ const ink={version:1,strokes:[{points:[[.1,.1],[.5,.6]],width:.02}]},event=(teacher,from)=>({key:'ui-absence-'+hash(JSON.stringify(['staff-absence-ui-v1',m.id,teacher.id,from,from])),teacher:teacher.id,kind:'absence',from,to:from,note:''});
+ async function publish(events){const p=await staff.waitingPlan(m,{expectedAccount:m.id,events,createDrafts:true,choices:{}});return staff.batchAbsence(m,{expectedAccount:m.id,events:p.events,createDrafts:true,waitingPlan:{fingerprint:p.fingerprint,choices:{}},ink});}
+ const batch=await publish([event(ta,day),event(tb,day)]),earlier=await publish([event(ta,day2)]);
+ const aId=batch.results.find(x=>x.teacher===ta.id).draft.id,bId=batch.results.find(x=>x.teacher===tb.id).draft.id,earlyId=earlier.results[0].draft.id;
+ const evidence=await PDFDocument.create(),f=await evidence.embedFont(StandardFonts.Helvetica);evidence.addPage().drawText('EVIDENCE_A_ONLY',{x:30,y:700,font:f});const evidenceData=Buffer.from(await evidence.save());
+ let a=await records.read(m,aId);a=await records.change(ta,aId,a.version,'sign',{slot:'teacher',ink,method:'remote',reply:'REPLY_A_ONLY',replyAttachments:[{name:'proof.pdf',type:'application/pdf',data:evidenceData.toString('base64')}]});a=await records.change(m,aId,a.version,'approve',{decision:'DECISION_A_ONLY'});
+ const archiveHash=hash(await records.pdf(m,aId,a.version));
+ let index=await staff.archive(m);assert.equal(index.roster.length,3);assert.equal(index.teachers.length,2);assert.deepEqual(index.dates,[day,day2]);assert.equal(index.roster.find(t=>t.id===ta.id).events.length,2);
+ const wd=index.waiting.find(w=>w.date===day&&w.draft&&w.cover===cover.id)||index.waiting.find(w=>w.date===day&&w.draft);
+ assert.ok(wd,'actual waiting generated');let duty=await records.read(m,wd.draft.id);const signer={id:duty.slots[0].account};duty=await records.change(signer,duty.id,duty.version,'sign',{slot:'cover',ink,method:'remote'});duty=await records.change(m,duty.id,duty.version,'sign',{slot:'manager',ink,method:'remote'});duty=await records.change(m,duty.id,duty.version,'approve',{});const dutyHash=hash(await records.pdf(m,duty.id,duty.version));
+ await staff.add(m,{key:'late-test',teacher:ta.id,kind:'late',from:day2,to:day2,note:'late'});
+ for(const [engine,opts] of [[chrome,{viewport:{width:1280,height:800}}],[safari,{...devices['iPad Mini']}]]){const ctx=await engine.newContext(opts);await ctx.addCookies([{name:'hani_session_manager',value:await auth.issue(m.id),url:origin,httpOnly:true,sameSite:'Strict'}]);const page=await ctx.newPage();await page.goto(origin+'/hani-staff-ledger.html?portal=1&role=manager&v5=1&daily=1&date='+day);
+ const get=async(q,expected=200)=>{const result=await page.request.get(origin+'/api/signing/staff-ledger/archive.pdf?'+new URLSearchParams({...q,expectedAccount:m.id,sessionRole:'manager'}));assert.equal(result.status(),expected,await result.text().catch(()=>''));if(expected!==200)return;assert.match(result.headers()['content-type'],/application\/pdf/);return result.body();};
+ const aBytes=await get({kind:'accountability',teacher:ta.id}),aText=text(aBytes);assert.ok(aText.includes('EVIDENCE_A_ONLY'));assert.ok(aText.includes('REPLY_A_ONLY'));assert.ok(aText.includes('DECISION_A_ONLY'));assert.ok(aText.includes(aId));assert.ok(aText.includes(earlyId));assert.ok(!aText.includes(bId));assert.ok((await PDFDocument.load(aBytes)).getPageCount()>=3);
+ const bBytes=await get({kind:'accountability',teacher:tb.id});assert.ok(!text(bBytes).includes('EVIDENCE_A_ONLY'));assert.ok(text(bBytes).includes(bId));
+ const dayBytes=await get({kind:'day',date:day}),dayText=text(dayBytes);assert.ok(dayText.includes('EVIDENCE_A_ONLY'));assert.ok(dayText.includes(bId));assert.ok(dayText.includes(aId));assert.ok(dayText.includes(duty.id));assert.ok(!dayText.includes(earlyId));
+ const waits=await get({kind:'waiting',date:day});assert.ok(text(waits).includes(duty.id));assert.ok(!text(waits).includes(aId));assert.ok((await PDFDocument.load(waits)).getPageCount()>=3);
+ const all=await get({kind:'waiting'});assert.ok((await PDFDocument.load(all)).getPageCount()>(await PDFDocument.load(waits)).getPageCount());
+ const cumulative=await get({kind:'cumulative',teacher:ta.id}),cp=await PDFDocument.load(cumulative);assert.equal(cp.getPageCount(),2);assert.ok(text(cumulative).includes('DECISION_A_ONLY'));assert.ok(!text(cumulative).includes('Teacher B ONLY'));
+ const blank=await get({kind:'cumulative',teacher:cover.id});assert.equal((await PDFDocument.load(blank)).getPageCount(),2);
+ await get({kind:'day',date:'2026-02-31'},400);await get({kind:'accountability',teacher:outsider.id},404);
+ await ctx.close();console.log('HANI_GROUPED_ARCHIVE_ACTUAL_'+engine.browserType().name().toUpperCase()+'_PASS');}
+ const deny=async(who,role)=>{const token=await auth.issue(who.id);return fetch(origin+'/api/signing/staff-ledger/archive.pdf?kind=accountability&teacher='+ta.id+'&expectedAccount='+who.id+'&sessionRole='+role,{headers:{cookie:'hani_session_'+role+'='+token}})};
+ assert.equal((await deny(ta,'teacher')).status,403);assert.equal((await deny(outsider,'manager')).status,404);assert.equal(hash(await records.pdf(m,aId,a.version)),archiveHash);assert.equal(hash(await records.pdf(m,duty.id,duty.version)),dutyHash);
+ }finally{await chrome?.close();await safari?.close();if(server)await new Promise(r=>server.close(r));await pool.end();}
+});

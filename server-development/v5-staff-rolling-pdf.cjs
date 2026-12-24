@@ -10,7 +10,7 @@ const date=d=>'<bdi dir="ltr">'+esc(d)+'</bdi> م / '+esc(hijri.format(new Date(
 const dayName=d=>esc(new Intl.DateTimeFormat('ar-SA',{weekday:'long',timeZone:'Asia/Riyadh'}).format(new Date(d+'T12:00:00Z')));
 const weekdayRange=e=>dayName(e.from)+(e.to!==e.from?' – '+dayName(e.to):'');
 const status=e=>e.calendarConflict?'محفوظ للمراجعة — تعارض تقويمي':e.draft?(e.draft.approved?'معتمدة':('التوقيعات '+e.draft.signed+'/'+e.draft.total)):'مسجلة';
-function ledgerHtml({teacher,from,to,events,names}){
+function ledgerHtml({teacher,from,to,events,names,twoSheets=false}){
  const name=esc(names?.[teacher]||"اسم المعلم غير مرتبط");
  const absences=events.filter(e=>e.kind==='absence'),timed=events.filter(e=>Object.hasOwn(formats,e.kind));
  const days=new Set();
@@ -18,21 +18,23 @@ function ledgerHtml({teacher,from,to,events,names}){
  const tr=cells=>'<tr>'+cells.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
  const noRows=count=>'<tr><td colspan="'+count+'" class="empty">لا توجد وقائع مسجلة في الفترة المحددة.</td></tr>';
  const ref=e=>e.draft?esc(e.draft.id):'لا توجد مساءلة مرتبطة';
- const absenceRows=absences.map(e=>tr([weekdayRange(e),date(e.from),date(e.to),esc(status(e)),ref(e)])).join('')||noRows(5);
+ const absenceRows=twoSheets?absences.flatMap(e=>{const rows=[];for(let t=Date.parse(e.from+'T12:00:00Z');t<=Date.parse(e.to+'T12:00:00Z');t+=86400000){const d=new Date(t),day=d.toISOString().slice(0,10);if(d.getUTCDay()>=5&&!e.calendarConflict)continue;rows.push(tr([dayName(day),date(day),esc(status(e)),esc(e.decision||'لم يحدد الإجراء بعد'),ref(e)]));}return rows;}).join('')||noRows(5):absences.map(e=>tr([weekdayRange(e),date(e.from),date(e.to),esc(status(e)),ref(e)])).join('')||noRows(5);
  // The deployed legacy ledger has no clock-time or duration columns. Explicit
  // placeholders avoid inferring them from notes or inventing midday permission.
  const timedRows=timed.map(e=>tr([weekdayRange(e),date(e.from),esc(formats[e.kind]),'غير مسجل','غير مسجل','غير مسجلة',esc(status(e)),ref(e)])).join('')||noRows(8);
  const header=title=>'<header class="report-head"><h1>'+title+'</h1><p>المعلم: '+name+'</p><p>الفترة المعروضة: '+date(from)+' إلى '+date(to)+'</p></header>';
+ const absenceBody=header('سجل الغياب التراكمي للمعلم')+
+ '<p><b>أيام الغياب المحتسبة: '+days.size+'</b> • عدد الوقائع: '+absences.length+' • المعتمدة: '+absences.filter(e=>e.draft?.approved).length+'</p><p class="note">دون الجمعة والسبت والوقائع ذات التعارض التقويمي. تفاصيل المساءلة وإفادة المعلم متاحة من السجل المركزي عبر المرجع.</p>'+
+ '<table><colgroup><col style="width:13%"><col style="width:22%"><col style="width:22%"><col style="width:17%"><col style="width:26%"></colgroup><thead><tr><th>اليوم</th>'+(twoSheets?'<th>التاريخ الهجري والميلادي</th><th>الحالة</th><th>الإجراء المعتمد</th>':'<th>من تاريخ</th><th>إلى تاريخ</th><th>الحالة / الاعتماد</th>')+'<th>مرجع المساءلة وإفادة المعلم</th></tr></thead><tbody>'+absenceRows+'</tbody></table>';
+ const timedBody=header('سجل التأخر والاستئذان والانصراف التراكمي للمعلم')+
+ '<p><b>التأخر: '+timed.filter(e=>e.kind==='late').length+'</b> • الخروج المبكر / الانصراف: '+timed.filter(e=>e.kind==='early-leave').length+' • الاستئذان وسط الدوام: غير مفصول في السجل الحالي</p><p class="note">لم تُخزن أوقات بداية ونهاية الواقعة ومدتها كحقول مستقلة في السجل الحالي؛ تظهر غير مسجلة حتى تسجيلها. لا يجري استنتاجها من الملاحظات، ولا تُنسب مساءلة دون مرجع فعلي.</p>'+
+ '<table><colgroup><col style="width:10%"><col style="width:17%"><col style="width:15%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:12%"><col style="width:16%"></colgroup><thead><tr><th>اليوم</th><th>التاريخ</th><th>نوع الواقعة</th><th>من الساعة</th><th>إلى الساعة</th><th>المدة</th><th>الحالة</th><th>مرجع المساءلة</th></tr></thead><tbody>'+timedRows+'</tbody></table>';
  return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>'+
  '@page{size:A4 landscape;margin:31mm 13mm 15mm;@bottom-center{content:"سجل تراكمي — صفحة " counter(page);font:10pt "Noto Naskh Arabic";color:#42665b}}'+
  'html{direction:rtl;color:#173d34;font:12pt/1.45 "Noto Naskh Arabic","DejaVu Sans",sans-serif}body{margin:0}.ministry{position:fixed;top:-25mm;right:0;left:0;width:100%;display:table;border-bottom:1pt solid #8ab5a7;padding-bottom:2mm}.ministry>div{display:table-cell;width:33.333%;vertical-align:middle;font-size:10pt;line-height:1.4}.ministry .logo{text-align:center}.ministry img{width:33mm;height:auto}.ministry .meta{text-align:left}header.report-head{border-bottom:2pt solid #246e5e;margin-bottom:4mm;padding-bottom:2mm}header.report-head p{margin:0;font-size:11pt}h1{font-size:23pt;margin:2mm 0}h2{font-size:15pt;margin:4mm 0 2mm;break-after:avoid}p{margin:1mm 0}table{border-collapse:collapse;table-layout:fixed;width:100%}thead{display:table-header-group}th,td{border:.6pt solid #9dbeb3;padding:2.5mm 1.5mm;text-align:center;overflow-wrap:anywhere;white-space:pre-wrap;vertical-align:middle}th{background:#e5f2ee;color:#173d34}td{min-width:0}.note{font-size:10pt}.empty{color:#42665b}tr{break-inside:avoid}bdi{unicode-bidi:isolate}.separate{break-before:page;page-break-before:always}</style></head><body>'+
  '<div class="ministry"><div>المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء</div><div class="logo"><img src="'+logo+'" alt="شعار وزارة التعليم"></div><div class="meta">سجل المعلمين التراكمي<br>كشف السجل المركزي</div></div>'+
- header('سجل الغياب التراكمي للمعلم')+
- '<p><b>أيام الغياب المحتسبة: '+days.size+'</b> • عدد الوقائع: '+absences.length+' • المعتمدة: '+absences.filter(e=>e.draft?.approved).length+'</p><p class="note">دون الجمعة والسبت والوقائع ذات التعارض التقويمي. تفاصيل المساءلة وإفادة المعلم متاحة من السجل المركزي عبر المرجع.</p>'+
- '<table><colgroup><col style="width:13%"><col style="width:22%"><col style="width:22%"><col style="width:17%"><col style="width:26%"></colgroup><thead><tr><th>اليوم</th><th>من تاريخ</th><th>إلى تاريخ</th><th>الحالة / الاعتماد</th><th>مرجع المساءلة وإفادة المعلم</th></tr></thead><tbody>'+absenceRows+'</tbody></table>'+
- '<section class="separate">'+header('سجل التأخر والاستئذان والانصراف التراكمي للمعلم')+
- '<p><b>التأخر: '+timed.filter(e=>e.kind==='late').length+'</b> • الخروج المبكر / الانصراف: '+timed.filter(e=>e.kind==='early-leave').length+' • الاستئذان وسط الدوام: غير مفصول في السجل الحالي</p><p class="note">لم تُخزن أوقات بداية ونهاية الواقعة ومدتها كحقول مستقلة في السجل الحالي؛ تظهر غير مسجلة حتى تسجيلها. لا يجري استنتاجها من الملاحظات، ولا تُنسب مساءلة دون مرجع فعلي.</p>'+
- '<table><colgroup><col style="width:10%"><col style="width:17%"><col style="width:15%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:12%"><col style="width:16%"></colgroup><thead><tr><th>اليوم</th><th>التاريخ</th><th>نوع الواقعة</th><th>من الساعة</th><th>إلى الساعة</th><th>المدة</th><th>الحالة</th><th>مرجع المساءلة</th></tr></thead><tbody>'+timedRows+'</tbody></table></section></body></html>';
+ (twoSheets?timedBody+'<section class="separate">'+absenceBody:absenceBody+'<section class="separate">'+timedBody)+'</section></body></html>';
+
 }
 async function renderLedger(data){
  const html=ledgerHtml(data);if(Buffer.byteLength(html)>950000)throw Object.assign(Error('الفترة كبيرة للتصدير. اختر نطاقًا أصغر دون حذف الوقائع.'),{status:413});
@@ -40,7 +42,7 @@ async function renderLedger(data){
  if(original.getPageCount()!==6)throw Error('Unexpected approved staff identity pages');
  const body=await PDFDocument.load(await renderHtml(html),{updateMetadata:false});
  const pdf=await PDFDocument.create({updateMetadata:false});
- const [cover]=await pdf.copyPages(original,[0]);pdf.addPage(cover);
+ if(!data.twoSheets){const [cover]=await pdf.copyPages(original,[0]);pdf.addPage(cover);}
  for(const p of await pdf.copyPages(body,body.getPageIndices()))pdf.addPage(p);
  pdf.setTitle('سجل غياب وتأخر واستئذان المعلمين');pdf.setSubject('السجل التراكمي المركزي — '+data.from+' / '+data.to);
  return Buffer.from(await pdf.save({useObjectStreams:false,updateFieldAppearances:false}));

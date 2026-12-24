@@ -35,7 +35,7 @@ test('authenticated Chromium/WebKit portal screens refresh across devices and pr
   assert.equal((await st.periodWorkflowList(t,date)).items[0].parentReply.body,'إفادة عبر الآيفون التجريبي');
   console.log('HANI_MANAGER_PARENT_AUTO_APPROVAL_REPLY_CROSS_DEVICE_ROLE_SCOPE_PASS');
   const pf=url+'/hani-teacher-portfolio.html';await Promise.all([manager.goto(pf),teacher.goto(pf),teacher2.goto(pf),foreign.goto(pf)]);
-  for(const x of [manager,teacher,teacher2,foreign])await wait(x,'#summary','0 / 55');
+  for(const x of [manager,teacher,teacher2,foreign]){await wait(x,'#summary','0 / 55');await x.locator('#body [data-category="1"] .portfolio-toggle').click();}
   const pdf=Buffer.from('%PDF-1.4\n synthetic fixture\n%%EOF');
   const upload=async(page,title,name,submit=true)=>{const form=page.locator('#body form').first();await form.locator('input:not([type=file])').fill(title);await form.locator('input[type=file]').setInputFiles({name,mimeType:'application/pdf',buffer:pdf});if(submit){page.once('dialog',d=>d.accept());await form.getByRole('button',{name:'رفع الشاهد'}).click();await wait(page,'#status','تم حفظ الشاهد')}};
   await upload(teacher2,'مسودة الآيفون','draft.pdf',false);
@@ -48,7 +48,7 @@ test('authenticated Chromium/WebKit portal screens refresh across devices and pr
   await Promise.all([wait(manager,'#body','مسودة الآيفون'),wait(teacher,'#body','مسودة الآيفون')]);
   console.log('HANI_TEACHER_PORTFOLIO_AUTO_CROSS_DEVICE_AND_DRAFT_UPLOAD_PASS');
   const notice=url+'/hani-school-notices.html';await Promise.all([manager.goto(notice),manager2.goto(notice),teacher.goto(notice),parent.goto(notice),foreign.goto(notice)]);
-  await manager.locator('#editor').waitFor({state:'visible'});await manager2.locator('#editor').waitFor({state:'visible'});
+  await Promise.all([manager.locator('#new-notice').click(),manager2.locator('#new-notice').click()]);await manager.locator('#editor').waitFor({state:'visible'});await manager2.locator('#editor').waitFor({state:'visible'});
   await manager2.locator('#title').fill('مسودة إعلان الآيباد');
   await manager.locator('#title').fill('إعلان مركزي تجريبي');await manager.locator('#body').fill('إعلان اختبار');await manager.locator('#teacher').check();await manager.locator('#parent').check();await manager.locator('#published').check();
   await manager.locator('#save').click();await wait(manager,'#status','تم الحفظ');

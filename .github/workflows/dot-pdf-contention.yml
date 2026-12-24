@@ -1,0 +1,37 @@
+name: V5 real PDF contention during official approval
+on:
+  push:
+    branches: [task/v5-pdf-render-contention-20261224, task/v5-revision-supervisor-renderer-identity-integrated-20261224, hani-v5-6-development]
+    paths: ['server-development/accountability-pdf.cjs', 'server-development/sequential-pdf.cjs', 'server-development/v5-meeting-identity.cjs', 'server-development/sequential-http.cjs', 'v5-original/ready4998.js', 'tests/dot-meeting-groups.pg.browser.cjs', 'tests/hani-pdf-render-contention.pg.cjs', '.github/workflows/dot-pdf-contention.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [tests/hani-pdf-render-contention.pg.cjs, tests/dot-meeting-groups.pg.browser.cjs]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_raw_sync
+        options: --health-cmd "pg_isready -U hani_test -d hani_raw_sync" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_RAW_SYNC_TEST_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_raw_sync
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: node --test tests/hani-raw-template-previews.test.cjs tests/hani-meeting-identity.test.cjs
+      - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
+      - run: node --test ${{ matrix.suite }}

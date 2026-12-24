@@ -51,10 +51,10 @@ async function identityPdf(r,{preview=false}={}){
  for(const f of form.getFields()){const widgets=f.acroField.getWidgets();if(widgets.length!==1)throw Error('Unexpected identity field widgets');rects.set(f.getName(),widgets[0].getRectangle());}
  const rendered=overlayHtml(d,rects,r,{preview});
  for(const f of [...form.getFields()])form.removeField(f);
- const overlay=await PDFDocument.load(await renderHtml(rendered.html));if(overlay.getPageCount()!==2)throw Error('Identity overlay pagination error');
+ const overlay=await PDFDocument.load(await renderHtml(rendered.html,{priority:preview?'normal':'official'}));if(overlay.getPageCount()!==2)throw Error('Identity overlay pagination error');
  for(let i=0;i<2;i++){const p=source.getPage(i),cover=await source.embedPage(overlay.getPage(i));p.drawPage(cover,{x:0,y:0,width:p.getWidth(),height:p.getHeight()});}
  // Preserve every approved field in a complete appendix when any cannot fit the original form.
- if(rendered.annex||group){const extra=await PDFDocument.load(await renderHtml(meetingHtml(r,{preview})));for(const page of await source.copyPages(extra,extra.getPageIndices()))source.addPage(page);}
+ if(rendered.annex||group){const extra=await PDFDocument.load(await renderHtml(meetingHtml(r,{preview}),{priority:preview?'normal':'official'}));for(const page of await source.copyPages(extra,extra.getPageIndices()))source.addPage(page);}
  source.setTitle(d.title);source.setSubject(preview?'Unapproved preview identity '+d.id+' · version '+r.version:'Approved identity '+d.id+' · '+r.approval.digest);if(!preview){source.setCreationDate(new Date(r.approval.at));source.setModificationDate(new Date(r.approval.at));}
  return Buffer.from(await source.save());
 }

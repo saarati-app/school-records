@@ -33,7 +33,8 @@ function compactReferences(values,max=30){
  }
  return result;
 }
-function waitingHtml({day,from,to,rows,names={},daily=true}){
+function waitingHtml({day,from,to,rows,names={},daily=true,blankTemplate=false}){
+ if(blankTemplate&&rows.length)throw Error('Blank template cannot include waiting assignments');
  const refs=compactReferences(rows.map(c=>c.draft?.shortRef||c.draft?.id||c.previousDocument));
  const accountRefs=compactReferences(rows.flatMap(r=>[r.original,r.cover]),25);
  const rawName=id=>names[id]||'حساب غير مرتبط: '+(accountRefs.get(id)||id);
@@ -45,7 +46,7 @@ function waitingHtml({day,from,to,rows,names={},daily=true}){
  const references=r=>r.classes.map(c=>(r.classes.length>1?cls(c)+': ':'')+esc(rawRef(c))).join('<br>');
  const summary='<p class="summary">عدد الحصص المسجلة: '+sorted.length+' • المستندات المعتمدة: '+rows.filter(x=>x.draft?.approved&&!x.calendarConflict&&!x.documentConflict).length+' • هذه قائمة متابعة؛ المرجع يشير إلى المستند الفردي الأصلي الموقّع دون تغييره. الرمز (…) اختصار فريد للمرجع داخل هذا الكشف؛ الأصل متاح من رابط الموقع.</p>';
  const pageHeader='<div class="ministry"><div>المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء</div><div class="logo"><img src="'+logo+'" alt="شعار وزارة التعليم"></div><div class="meta">النموذج الوزاري للانتظار<br>متابعة توزيع الحصص</div></div>';
- const head='<h1>'+title(daily)+'</h1><p class="period">'+(daily?date(day):date(from)+' إلى '+date(to))+'</p>'+summary;
+ const head='<h1>'+title(daily)+'</h1><p class="period">'+(blankTemplate?'النموذج الفارغ — دون إنشاء سجل':daily?date(day):date(from)+' إلى '+date(to))+'</p>'+(blankTemplate?'':summary);
  let body='';
  if(daily){
   const grouped=new Map();for(const r of sorted){if(r.date!==day)throw Error('Unexpected waiting day');const key=r.original;if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(r);}
@@ -58,7 +59,7 @@ function waitingHtml({day,from,to,rows,names={},daily=true}){
   if(!cards.length)body=head+'<p>لا توجد حصص انتظار مسجلة لهذا اليوم.</p>';
  }else{
   const lines=sorted.map(r=>tr([date(r.date),esc(r.period),name(r.original),classLabels(r),esc(r.subject),name(r.cover),statuses(r),references(r)]));
-  body=head+'<table class="general"><colgroup><col style="width:15%"><col style="width:6%"><col style="width:14%"><col style="width:9%"><col style="width:12%"><col style="width:15%"><col style="width:13%"><col style="width:16%"></colgroup><thead><tr><th>التاريخ / اليوم</th><th>الحصة</th><th>المعلم الغائب</th><th>الفصل</th><th>المادة</th><th>المعلم المنتظر</th><th>حالة التوقيع</th><th>مرجع المستند</th></tr></thead><tbody>'+(lines.join('')||'<tr><td colspan="8">لا توجد حصص انتظار في الفترة.</td></tr>')+'</tbody></table>';
+  body=head+'<table class="general"><colgroup><col style="width:15%"><col style="width:6%"><col style="width:14%"><col style="width:9%"><col style="width:12%"><col style="width:15%"><col style="width:13%"><col style="width:16%"></colgroup><thead><tr><th>التاريخ / اليوم</th><th>الحصة</th><th>المعلم الغائب</th><th>الفصل</th><th>المادة</th><th>المعلم المنتظر</th><th>حالة التوقيع</th><th>مرجع المستند</th></tr></thead><tbody>'+(lines.join('')||(blankTemplate?'<tr>'+Array.from({length:8},()=>'<td>—</td>').join('')+'</tr>':'<tr><td colspan="8">لا توجد حصص انتظار في الفترة.</td></tr>'))+'</tbody></table>';
  }
  return '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><style>@page{size:A4 landscape;margin:31mm 10mm 12mm;@bottom-center{content:"سجل الانتظار — صفحة " counter(page);font:9pt "Noto Naskh Arabic";color:#42665b}}html{direction:rtl;color:#173d34;font:11pt/1.25 "Noto Naskh Arabic","DejaVu Sans",sans-serif}body{margin:0}.ministry{position:fixed;top:-25mm;right:0;left:0;width:100%;display:table;border-bottom:1pt solid #8ab5a7;padding-bottom:2mm}.ministry>div{display:table-cell;width:33.333%;vertical-align:middle;font-size:10pt;line-height:1.4}.ministry .logo{text-align:center}.ministry img{width:33mm;height:auto}.ministry .meta{text-align:left}h1{font-size:22pt;text-align:center;margin:1mm 0;color:#185c4d}.period{text-align:center;margin:0 0 1mm}.summary{margin:1mm 0 3mm;text-align:center;font-size:9.5pt}table{border-collapse:collapse;table-layout:fixed;width:100%}thead{display:table-header-group}th,td{border:.55pt solid #a7c7bb;padding:1.5mm 1mm;text-align:center;vertical-align:middle;overflow-wrap:anywhere}th{background:#e5f2ee;font-weight:bold}tbody tr:nth-child(even){background:#f1f6f4}tr{break-inside:avoid}.card{border:.7pt solid #87ac9f;break-inside:avoid;margin:0 0 2mm}.card-head{padding:1mm 2mm;font-size:11pt;font-weight:bold;color:#1b6352;background:#dbece5}.class-label{display:inline-block;white-space:nowrap}.card table{font-size:9pt;line-height:1.1}.card table th,.card table td{padding:.95mm .5mm}.layout,.layout>tbody>tr>td{border:0;padding:0 1mm;vertical-align:top;background:white}.layout>tbody>tr>td{width:50%}.layout>tbody>tr{break-inside:avoid}.general{font-size:9.5pt;line-height:1.15}.general th,.general td{padding:.85mm .7mm}.next{break-before:page;page-break-before:always}</style><body>'+pageHeader+body+'</body></html>';
 }

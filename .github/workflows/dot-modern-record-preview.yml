@@ -1,0 +1,34 @@
+name: Modern official record preview and legacy route removal
+on:
+  push:
+    branches: [task/v5-modern-record-preview-20261224, task/v5-revision-supervisor-renderer-identity-integrated-20261224, hani-v5-6-development]
+    paths: ['v5-original/template-preview.js', 'v5-original/records494.js', 'v5-original/registry497.js', 'v5-original/pdf4984.js', 'v5-original/ready4998.js', 'server-development/original-v5-assets.cjs', 'server-development/accountability-pdf.cjs', 'server-development/v5-staff-waiting-report.cjs', 'server-development/staff-preview-templates.cjs', 'server-development/sequential-http.cjs', 'tests/hani-modern-record-preview.pg.browser.cjs', '.github/workflows/dot-modern-record-preview.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_identity_preview
+        options: --health-cmd "pg_isready -U hani_test -d hani_identity_preview" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_IDENTITY_PREVIEW_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_identity_preview
+      HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_PDF_TIMEOUT_MS: '30000'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
+      - run: node --test tests/hani-raw-template-previews.test.cjs tests/hani-modern-record-preview.pg.browser.cjs

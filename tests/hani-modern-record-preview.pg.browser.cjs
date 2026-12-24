@@ -37,6 +37,7 @@ test('actual raw daily menu previews exact modern blank and signed/current centr
   assert.deepEqual(await blob(blank.page),blankBytes);
   assert.equal(blank.page.url(),entry);assert.equal(blank.ctx.pages().length,1);
   assert.equal((await (await req(owner,'records')).json()).length,0,'blank reads do not create records');
+  await blank.page.getByRole('button',{name:'إغلاق المعاينة',exact:true}).click();await blank.page.evaluate(()=>window.schoolPdf4984.open());const library=blank.page.locator('dialog.pdf84[open]');await library.waitFor();assert.equal(await library.locator('[data-catalog*="template-"]').count(),0);assert.equal(await library.locator('[data-catalog*="identity-06"],[data-catalog*="identity-07"]').count(),0);assert.ok(await library.locator('[data-catalog*="identity-12"]').count()>0);await library.locator('#p84absencego').waitFor();await library.locator('#p84waitgo').waitFor();
   await blank.ctx.close();
   await students.profile(actor,student,'Synthetic Student',1,'أ');await students.timetable(actor,1,'أ',0,'2027-02-01',[{period:1,start:420,end:465,subject:'Synthetic',teacher:a}]);
   const created=await req(owner,'staff-ledger/batch-absence',{createDrafts:true,events:[{key:'fixture-a',kind:'absence',teacher:a,from:day,to:day,note:'Synthetic'}]});assert.equal(created.status,200,await created.clone().text());
@@ -49,7 +50,7 @@ test('actual raw daily menu previews exact modern blank and signed/current centr
   const archive=Buffer.from(await (await req(owner,'records/'+first+'/pdf?version='+final.version)).arrayBuffer()),archiveText=await modern(archive);for(const mark of ['SYNTHETIC_TEACHER_A','SYNTHETIC_REPLY','SYNTHETIC_PROOF.pdf','SYNTHETIC_DECISION',final.approval.digest])assert.ok(archiveText.includes(mark),mark);
   const pending=await req(owner,'staff-ledger/batch-absence',{createDrafts:true,events:[{key:'fixture-b',kind:'absence',teacher:b,from:'2027-02-08',to:'2027-02-08',note:'Synthetic pending'}]});assert.equal(pending.status,200);const pendingId=(await pending.json()).results[0].draft.id;
   for(const browser of browsers){
-   const {ctx,page,card}=await open(browser);assert.match(await page.locator('#app').innerText(),/السجل التراكمي لغياب وتأخر المعلمين/);assert.equal(await page.getByText('سجل غياب الطلاب',{exact:true}).count(),1);assert.equal(await page.getByText('سجل متابعة أداء الطلاب',{exact:true}).count(),1);
+   const {ctx,page,card}=await open(browser);assert.match(await page.locator('#app').innerText(),/السجل التراكمي لغياب وتأخر المعلمين/);assert.equal(await page.getByText('سجل غياب الطلاب',{exact:true}).filter({visible:true}).count(),1);assert.equal(await page.getByText('سجل متابعة أداء الطلاب',{exact:true}).filter({visible:true}).count(),1);
    const response=page.waitForResponse(r=>r.url().includes('/records/'+pendingId+'/preview-pdf?version=')&&r.status()===200);
    await card.locator('.hani-card-tools button').first().click();const pendingBytes=Buffer.from(await (await response).body());assert.ok((await modern(pendingBytes)).includes('SYNTHETIC_TEACHER_B'));
    await page.locator('.hani-preview-pane [data-pdf-rendered]').first().waitFor({timeout:30000});assert.equal(await page.getByRole('button',{name:'معاينة النموذج الفارغ',exact:true}).count(),0);

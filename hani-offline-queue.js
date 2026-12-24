@@ -25,7 +25,7 @@ async function save(v,salt,key,check,device=false){const bound=enc.encode(JSON.s
 const deviceMode=row=>row?.mode==='device';
 const trustValid=t=>!!t?.enabled&&Number.isFinite(t.until)&&Date.now()<t.until;
 const marker=()=>record(undefined,trustKey);
-const disableTrust=async()=>{await record({enabled:false,until:0,epoch:crypto.randomUUID()},trustKey);lock();window.dispatchEvent(new Event('hani-offline-device-locked'));};
+const disableTrust=async()=>{let role;try{role=window.HaniRoleSession?.role||sessionStorage.getItem('hani-tab-role-v1')}catch{}if(role){const trust=await marker();let bound=trust?.role;if(!bound){const row=await record();if(deviceMode(row))try{bound=(await readDevice(row)).account?.role}catch{}}if(bound&&bound!==role){lock();return;}}await record({enabled:false,until:0,epoch:crypto.randomUUID(),role},trustKey);lock();window.dispatchEvent(new Event('hani-offline-device-locked'));};
 async function renewTrust(expected,role){
  const d=await db();try{return await new Promise((resolve,reject)=>{const tx=d.transaction('vault','readwrite'),s=tx.objectStore('vault'),r=s.get(trustKey);let changed=false;const timer=setTimeout(()=>{try{tx.abort()}catch{}reject(Error('تأخر اعتماد الجهاز؛ حاول مرة أخرى.'))},5000);r.onsuccess=()=>{const current=r.result;if((current?.epoch||'')!==(expected?.epoch||'')){changed=true;tx.abort();return;}s.put({enabled:true,until:Date.now()+trustDays,epoch:current?.epoch||crypto.randomUUID(),role},trustKey)};tx.oncomplete=()=>{clearTimeout(timer);resolve()};tx.onerror=tx.onabort=()=>{clearTimeout(timer);reject(changed?Error('تغيرت جلسة الجهاز أثناء التجهيز؛ حاول مرة أخرى.'):tx.error||Error('تعذر اعتماد تجهيز الجهاز'))};})}finally{d.close()}
 }

@@ -65,13 +65,22 @@ test('two actual WebKit browser contexts automatically save and restore canonica
  }finally{await a?.context.close();await b?.context.close();await browser?.close();if(f)await new Promise(r=>f.server.close(r));await pool.end()}
 });
 
-test('foreground native manager updates only on safe committed Home with actual release badge',{timeout:150000,skip:!dbUrl},async()=>{
+test('foreground native manager updates only on safe committed Home with actual release badge',{timeout:240000,skip:!dbUrl},async()=>{
  const pool=isolatedPool();try{await schema(pool);for(const [engine,name] of [[chromium,'chromium'],[webkit,'webkit']]){const f=await fixture(pool,'release-'+name),browser=await engine.launch();let d;try{
  d=await device(browser,f,{width:1024,height:768});const {page}=d;await page.locator('#haniVisibleVersion').waitFor();assert.equal(await page.locator('#haniVisibleVersion').textContent(),'V5.28');let reloads=0;page.on('framenavigated',frame=>{if(frame===page.mainFrame())reloads++});
  await page.evaluate(()=>HaniRawCentralSync.checkRelease());assert.equal(reloads,0);
  await page.evaluate(()=>{draft={id:'unsaved-release-test'};});f.publish('b'.repeat(40),'29','2026-12-24T20:00:00Z');
  await page.locator('#hani-release-pending').waitFor({state:'visible',timeout:20000});assert.equal(await page.locator('#haniVisibleVersion').textContent(),'V5.28');assert.equal(reloads,0);assert.equal(await page.evaluate(()=>draft.id),'unsaved-release-test');
- await page.evaluate(()=>{draft=null;go('home');});await page.waitForFunction(()=>document.querySelector('#haniVisibleVersion')?.textContent==='V5.29',undefined,{timeout:35000});
+ // Clear the artificial unrendered draft, but keep an actual native modal open.
+ await page.evaluate(()=>{draft=null;go('home');});const badge=page.locator('[data-pilot494] button').filter({hasText:'أعمال اليوم'});await badge.click();const modal=page.locator('dialog.pilot494[open]');await modal.waitFor();
+ await page.waitForTimeout(11000);assert.equal(await page.locator('#haniVisibleVersion').textContent(),'V5.28');assert.equal(reloads,0);assert.equal(await modal.isVisible(),true);
+ // Use the actual encrypted owner vault: a saved local letter draft is never
+ // auto-sent. Locking the queue must not bypass the read-only safety check.
+ const saved=await page.evaluate(async()=>{if(!window.HaniOfflineQueue)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/hani-offline-queue.js';script.onload=resolve;script.onerror=reject;document.head.append(script)});const q=HaniOfflineQueue;await q.prepareDevice();await q.captureOwnerDrafts();const id=await q.saveOwnerDraft({kind:'letter',recipient:'Synthetic recipient',title:'Synthetic release draft',body:'No external send'});const before=await q.ownerDrafts(),list=await q.list();q.lock();const safe=await q.safeReload(list.account);return {id,draft:before.drafts.find(x=>x.id===id),items:list.items,safe,locked:!q.isOpen()};});assert.equal(saved.safe,false);assert.equal(saved.locked,true);assert.ok(saved.draft);
+ await modal.locator('[data-pclose]').click();await modal.waitFor({state:'hidden'});await page.waitForTimeout(11000);assert.equal(reloads,0);assert.equal(await page.locator('#haniVisibleVersion').textContent(),'V5.28');
+ const unchanged=await page.evaluate(async id=>{const q=HaniOfflineQueue;await q.unlockDevice();const before=await q.ownerDrafts(),list=await q.list(),safe=await q.safeReload(list.account),after=await q.ownerDrafts();return {draft:after.drafts.find(x=>x.id===id),items:list.items,safe,before:before.drafts,after:after.drafts};},saved.id);assert.equal(unchanged.safe,false);assert.deepEqual(unchanged.draft,saved.draft);assert.deepEqual(unchanged.items,saved.items);assert.deepEqual(unchanged.before,unchanged.after);assert.equal(reloads,0);
+ await page.evaluate(async id=>{const q=HaniOfflineQueue;const list=await q.list();await q.removeOwnerDraft(id);if(!await q.safeReload(list.account))throw Error('Confirmed removal still blocks safe reload');q.lock();},saved.id);
+ await page.waitForFunction(()=>document.querySelector('#haniVisibleVersion')?.textContent==='V5.29',undefined,{timeout:35000});
  await page.waitForFunction(()=>window.HaniRawCentralSync&&document.querySelector('#hani-central-sync-state')?.dataset.state==='ready');assert.equal(reloads,1);assert.ok(await page.evaluate(id=>schoolStorage492.readInitial().staff.some(x=>x.id===id),f.source));
  await page.evaluate(()=>HaniRawCentralSync.checkRelease());assert.equal(reloads,1);assert.equal(page.url(),f.origin+entryPath);console.log('HANI_ACTUAL_RELEASE_SAFE_HOME_NO_IRREVERSIBLE_RELOAD_PASS',name);
  }finally{await d?.context.close();await browser.close();await new Promise(r=>f.server.close(r));}}}finally{await pool.end();}

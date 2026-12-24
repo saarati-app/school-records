@@ -15,15 +15,16 @@ function fields(input={}){
  if(input.lateMinutes!==undefined){if(!Number.isInteger(input.lateMinutes)||input.lateMinutes<0||input.lateMinutes>180)fail(400,'Invalid late minutes');out.lateMinutes=input.lateMinutes}
  return out;
 }
-function build({actor,tx,read,audit,validDate,gradeSection}){
+function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=null}){
  const activeStaff=a=>a.role==='teacher'||a.role==='manager';
  async function permitted(c,a,row,slots){
   const {grade,section}=row.state.profile||{};if(!grade||!section||!slots.length)return [];
   const day=row.state.date;
   const q=await c.query(`SELECT periods FROM hani_class_timetable WHERE school=$1 AND grade=$2 AND section=$3 AND weekday=extract(dow from $4::date) AND effective<=$4 ORDER BY effective DESC LIMIT 1`,[a.school,grade,section,day]);
-  const approved=q.rows[0]?.periods||[];
+  const directory=canonicalDirectory?await canonicalDirectory(c,a):null;
+  const approved=(q.rows[0]?.periods||[]).map(t=>directory?{...t,teacher:directory.resolve(t.teacher)}:t);
   const staff=(await c.query(`SELECT id FROM hani_sign_accounts WHERE school=$1 AND active=true AND role IN ('manager','teacher') AND NOT EXISTS(SELECT 1 FROM hani_staff_ledger l WHERE l.school=$1 AND l.teacher=id AND l.kind='absence' AND $2::date BETWEEN l.from_day AND l.to_day)`,[a.school,day])).rows.map(x=>x.id);
-  return slots.filter(p=>op(p.period)&&staff.includes(p.teacher)&&approved.some(t=>t.period===p.period&&t.start===p.start&&t.end===p.end&&(t.teacher===p.teacher||p.waiting?.original===t.teacher&&p.waiting.cover===p.teacher&&p.waiting.reference)));
+  return slots.filter(p=>op(p.period)&&!p.scheduleVacancy&&staff.includes(p.teacher)&&approved.some(t=>t.period===p.period&&t.start===p.start&&t.end===p.end&&(t.teacher===p.teacher||p.waiting?.original===t.teacher&&p.waiting.cover===p.teacher&&p.waiting.reference)));
  }
  async function attendance(c,a,b){
   if(!activeStaff(a))fail(403,'Forbidden');const r=await read(c,a,b.student,b.date,true);

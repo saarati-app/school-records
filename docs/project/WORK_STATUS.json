@@ -5890,5 +5890,26 @@
     "verified_at_utc": "2026-12-24T17:55:30Z",
     "scope": "Monthly written exam schedule meetings IDs 41 and 42 explicitly named الشهرية first/second period within each semester; actual blank/filled PDF/thumbnail/title/agenda/reminder uses monthly planned date, validates 7-day lead, manager Home due reminder opens correct existing plan. Old final exam meeting ID13 remains separate. Exact approved historical documents and prior plans unchanged; old source PDF digest preserved renderer-only. All 3 real isolated PG Chromium/WebKit matrix jobs green, 33 shared jobs green, two known preexisting obsolete native route fixtures unchanged. Mandatory full/rootless and actual server backup restore/database persistence, external strict certificate/port/portal exact stage verified.",
     "physical_acceptance": false
+  },
+  "v5_release_watcher_and_term_settings_20261225": {
+    "status": "published and externally verified; actual first-term setup and physical acceptance pending",
+    "version": "V5.29",
+    "live_sha": "a7b9bae807a0191399ee808bd737c26d51090cbe",
+    "full": 51678295582,
+    "rootless": 51678295598,
+    "stage": 51679403511,
+    "external": 51679779562,
+    "deployed_at_utc": "2026-12-24T22:37:48Z",
+    "verified_at_utc": "2026-12-24T22:39:05Z",
+    "focused": {
+      "native_release_coherence": 51678295622,
+      "academic_mounted_browser": 51678295652,
+      "brand_privacy": 51678295592,
+      "home_preview_navigation": 51678295621,
+      "earlier_product_identical_academic_central": 51677662434
+    },
+    "scope": "Same V5 approved home layout and absence workflows. Dynamic manager/school welcome, current semester/year, existing numeric dual date and weekday retained; resilient manager academic settings card; authenticated release metadata and exact version-bound startup; automatic refresh only when idle and safe with no pending forms or queue. Actual backup restore and restart persistence verified. No school identity or term boundary data changed. User must refresh previous open page once to acquire watcher; physical device acceptance and first-term settings save pending. Second term remains inactive until requested.",
+    "configuration_applied": false,
+    "physical_acceptance": false
   }
 }

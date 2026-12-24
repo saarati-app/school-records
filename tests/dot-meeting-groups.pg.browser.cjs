@@ -10,7 +10,7 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
   for(const file of ['schema.sql','sessions.sql','legacy-stage.sql','staff-account-binding.sql','daily-device.sql'])await pool.query(fs.readFileSync(path.join(__dirname,'../server-development',file),'utf8'));
   await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES('raw-sync-owner','raw-sync-fixture','manager'),('raw-sync-foreign','other-fixture','manager')");
   const owner={id:'raw-sync-owner'},auth=sessions(pool),stage=stageOpen(pool,{numbering:true});
-  const seed={schema:1,school:'مدرستي',director:'مدير المدرسة',year:'١٤٤٨',staff:[{id:'teacher-a',name:'معلم وكيل تجريبي',roles:['وكيل المدرسة','الوكيل للشؤون التعليمية','الوكيل لشؤون الطلاب','الوكيل للشؤون المدرسية']},{id:'teacher-b',name:'معلم مرشد تجريبي',roles:['الموجه الطلابي']},{id:'teacher-c',name:'معلم صحي تجريبي',roles:['المرشد الصحي']}],events:[],late:[],letters:[],meetings:[{id:'old-duty-meeting',period:0,title:'محضر قديم للوكيل',date:'2026-12-10',readySlot4998:JSON.stringify(['١٤٤٨',0,'duty-meeting','وكيل المدرسة']),people:[{id:'teacher-a',name:'معلم وكيل تجريبي'}],agenda:'محضر سابق'},{id:'old-manual-meeting',period:0,title:'محضر يدوي محفوظ',date:'2026-12-10',people:[],agenda:'محضر يدوي سابق'}],duties:[{id:'old-duty',period:0,title:'تكليف قديم للوكيل',date:'2026-12-10',readySlot4998:JSON.stringify(['١٤٤٨',0,'duty','وكيل المدرسة']),people:[{id:'teacher-a',name:'معلم وكيل تجريبي'}],tasks:'مهام سابقة'},{id:'old-manual-duty',period:0,title:'تكليف يدوي محفوظ',date:'2026-12-10',people:[],tasks:'تكليف يدوي سابق'}],plans:{},serial:1,archives:[],lastSync:null,dirty:true};
+  const seed={schema:1,school:'مدرستي',director:'مدير المدرسة',year:'١٤٤٨',staff:[{id:'teacher-a',name:'معلم وكيل تجريبي',roles:['وكيل المدرسة','الوكيل للشؤون التعليمية','الوكيل لشؤون الطلاب','الوكيل للشؤون المدرسية']},{id:'teacher-b',name:'معلم مرشد تجريبي',roles:['الموجه الطلابي']},{id:'teacher-c',name:'معلم صحي تجريبي',roles:['المرشد الصحي']}],events:[],late:[],letters:[],meetings:[{id:'old-duty-meeting',period:0,title:'محضر قديم للوكيل',date:'2026-12-10',readySlot4998:JSON.stringify(['١٤٤٨',0,'duty-meeting','وكيل المدرسة']),people:[{id:'teacher-a',name:'معلم وكيل تجريبي'}],agenda:'محضر سابق'},{id:'old-manual-meeting',period:0,title:'محضر يدوي محفوظ',date:'2026-12-10',people:[],agenda:'محضر يدوي سابق'}],duties:[{id:'old-duty',period:0,title:'تكليف قديم للوكيل',date:'2026-12-10',readySlot4998:JSON.stringify(['١٤٤٨',0,'duty','وكيل المدرسة']),people:[{id:'teacher-a',name:'معلم وكيل تجريبي'}],tasks:'مهام سابقة'},{id:'old-manual-duty',period:0,title:'تكليف يدوي محفوظ',date:'2026-12-10',people:[],tasks:'تكليف يدوي سابق'}],plans:{},serial:1,archives:[],lastSync:null,dirty:true,sem12:1,semStore12:{2:{meetings:[{id:'term-two-manual',period:2,title:'محضر الفصل الثاني التجريبي',date:'2027-03-01',people:[],agenda:'محضر للفصل الثاني'}],duties:[],events:[],late:[],letters:[],plans:{},serial:1}}};
   await stage.write(owner,{revision:0,expectedAccount:owner.id,payload:seed});
   const generated=async source=>stage.bindTeacher(owner,{expectedAccount:owner.id,revision:(await stage.read(owner)).revision,source,generate:true});const teacher=await generated('teacher-b'),invited=await generated('teacher-c');const teacherId=teacher.target,invitedId=invited.target;let deputyId;assert.match(teacherId,/^teacher-[a-f0-9]{16}$/);assert.notEqual(teacherId,'teacher-b');assert.equal((await auth.verify(await auth.login(teacherId,teacher.password))).id,teacherId);
   const assets=originalV5Assets();Object.assign(assets,require('../server-development/pdf-preview-vendor-assets.cjs').pdfPreviewVendorAssets(path.resolve(__dirname,'..')));
@@ -35,12 +35,24 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    assert.equal(await page.locator('#app button.tile').count(),1);
    await page.locator('[data-go=meetings]').click();
    const combined='التكليف وتوزيع المهام والوصف الوظيفي واللجان والفرق';
-   for(let semester=0;semester<2;semester++){for(let period of ['الفترة الأولى','الفترة الثانية']){
-    await page.getByRole('button',{name:period,exact:true}).nth(semester).click();
-    assert.deepEqual(await page.locator('#app button.tile').allTextContents(),['الاجتماعات العامة',combined]);
-    await page.evaluate(()=>back());
-   }}
-   await page.getByRole('button',{name:'الفترة الأولى',exact:true}).first().click();
+   const home=async semester=>{await page.locator('[data-hani-destination="home"]').click();await page.locator('[data-x12="semester"][data-n="'+semester+'"]').click();await page.waitForFunction(n=>Number(db.sem12)===n&&route==='home',semester);await page.locator('[data-go=records]').first().click();await page.locator('[data-go=cat3]').first().click();await page.locator('[data-go=meetings]').click()};
+   for(let semester=1;semester<=2;semester++){
+    if(semester!==1)await home(semester);
+    assert.deepEqual(await page.locator('#app [data-meeting-period]').evaluateAll(xs=>xs.map(x=>Number(x.dataset.meetingPeriod))),[(semester-1)*2,(semester-1)*2+1]);assert.equal(await page.getByRole('button',{name:'الفترة الأولى',exact:true}).count(),1);assert.equal(await page.getByRole('button',{name:'الفترة الثانية',exact:true}).count(),1);
+    assert.equal(await page.evaluate(p=>HaniMeetingGroups.open({year:db.year,p,k:'meet',n:'اجتماع الاختبارات النهائية'}),semester===1?2:0),false);
+    for(let period of ['الفترة الأولى','الفترة الثانية']){
+     await page.getByRole('button',{name:period,exact:true}).click();
+     assert.deepEqual(await page.locator('#app button.tile').allTextContents(),['الاجتماعات العامة',combined]);
+     await page.evaluate(()=>back());
+    }
+    await page.getByRole('button',{name:'الفترة الأولى',exact:true}).click();
+    await page.getByRole('button',{name:'الاجتماعات العامة',exact:true}).click();
+    const text=await page.locator('#app').innerText();assert.equal(text.includes('محضر يدوي محفوظ'),semester===1);assert.equal(text.includes('محضر الفصل الثاني التجريبي'),semester===2);
+    assert.ok(await page.locator('[data-meeting-group]').evaluateAll(xs=>xs.every(x=>Math.floor(JSON.parse(x.dataset.meetingGroup).p/2)+1===Number(db.sem12))));
+    await page.evaluate(()=>back());await page.evaluate(()=>back());
+   }
+   await home(1);
+   await page.getByRole('button',{name:'الفترة الأولى',exact:true}).click();
    assert.equal(await page.locator('#app button.tile').count(),2);
    await page.getByRole('button',{name:'الاجتماعات العامة',exact:true}).click();
    assert.match(await page.locator('#app').innerText(),/اجتماع الاختبارات النهائية/);

@@ -19,6 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: apt-get update -qq && apt-get install -y --no-install-recommends poppler-utils
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2 jsqr@1.4.0
       - run: node --test tests/hani-official-guides.browser.cjs
       - uses: actions/upload-artifact@v4

@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),{createHash}=require('node:crypto'),{chromium,webkit,devices}=require('playwright'),jsQR=require('jsqr');
-const root=path.join(__dirname,'..'),raw=path.join(root,'v5-original'),pfx='/api/signing/v5-original/',{officialGuideAssets,prefix}=require('../server-development/official-guide-assets.cjs');
+const root=path.join(__dirname,'..'),raw=path.join(root,'v5-original'),pfx='/api/signing/v5-original/',{officialGuideAssets,prefix,handleOfficialGuidePage}=require('../server-development/official-guide-assets.cjs');
 const digest=b=>createHash('sha256').update(b).digest('hex');
 test('public official guide endpoint only serves pinned byte-exact originals',async()=>{
  const docs=officialGuideAssets(root),m=JSON.parse(docs[prefix+'manifest.json'].body);
@@ -9,15 +9,17 @@ test('public official guide endpoint only serves pinned byte-exact originals',as
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));try{
  const origin='http://127.0.0.1:'+server.address().port;
  for(const x of m.documents){const res=await fetch(origin+prefix+x.id+'.pdf');assert.equal(res.status,200);assert.equal(res.headers.get('content-type'),'application/pdf');const data=Buffer.from(await res.arrayBuffer());assert.equal(data.length,x.bytes);assert.equal(digest(data),x.sha256)}
- for(const probe of ['principal-authorities.pdf','../api/signing/records','..%2fapi%2fsigning%2frecords','private.pdf','manifest.json/extra'])assert.notEqual((await fetch(origin+prefix+probe)).status,200);
+ const conduct=m.documents.find(x=>x.id==='code-of-conduct-educational'),reference=require('node:child_process').execFileSync('pdftoppm',['-f','2','-l','2','-scale-to','1400','-png','-singlefile','-'],{input:docs[prefix+conduct.id+'.pdf'].body,maxBuffer:4*1024*1024});const rendered=await fetch(origin+prefix+conduct.id+'/page/2.png');assert.equal(rendered.status,200);assert.equal(rendered.headers.get('content-type'),'image/png');assert.equal(digest(Buffer.from(await rendered.arrayBuffer())),digest(reference));
+ for(const probe of ['principal-authorities.pdf','../api/signing/records','..%2fapi%2fsigning%2frecords','private.pdf','manifest.json/extra','unknown/page/1.png','code-of-conduct-educational/page/22.png','code-of-conduct-educational/page/0.png','code-of-conduct-educational/page/10000.png'])assert.notEqual((await fetch(origin+prefix+probe)).status,200);
  }finally{await new Promise(r=>server.close(r))}
 });
 test('manager other files guides, real original PDF page navigation, QR, download and Home on Chromium and WebKit',{timeout:120000},async()=>{
  const html=require('../server-development/hosted-app-surface.cjs').apply(require('../server-development/native-letter-surface.cjs').apply(fs.readFileSync(path.join(raw,'index.html'),'utf8'))),
  types={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.pdf':'application/pdf','.webmanifest':'application/manifest+json'};
  const vendor=require('../server-development/pdf-preview-vendor-assets.cjs').pdfPreviewVendorAssets(root),assets=require('../server-development/original-v5-assets.cjs').originalV5Assets(raw),guides=officialGuideAssets(root),manifest=JSON.parse(guides[prefix+'manifest.json'].body);
- let writes=0;const server=http.createServer((req,res)=>{let p=new URL(req.url,'http://fixture').pathname;
+ let writes=0;const server=http.createServer(async(req,res)=>{let p=new URL(req.url,'http://fixture').pathname;
  if(req.method!=='GET'&&req.method!=='HEAD'){writes++;res.statusCode=403;return res.end()}
+ if(await handleOfficialGuidePage(req,res,guides,p))return;
  if(p==='/api/signing/me'){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({id:'synthetic-owner',role:'manager',school:'synthetic-school'}))}
  if(p==='/api/signing/records'){res.setHeader('Content-Type','application/json');return res.end('[]')}
  if(p===pfx+'index.html'){res.setHeader('Content-Type',types['.html']);return res.end(html)}

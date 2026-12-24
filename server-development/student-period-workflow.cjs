@@ -209,15 +209,17 @@ function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=nu
     if(b.student!==undefined){
      const assignment=roster.find(x=>x.r.state.student===b.student);
      if(!assignment)fail(403,'Assigned student only');
-     if(b.replay!==undefined){
+     if(b.replay!==undefined||Object.hasOwn(b,'expectedWorkflowRevision')){
       const current=await read(c,a,b.student,b.date,true);
       if(current.version!==b.version)fail(409,'Revision conflict');
       const currentSlot=(await permitted(c,a,current,current.state.slots)).find(p=>p.period===b.period&&p.teacher===a.id);
       if(!currentSlot||current.state.profile?.grade!==b.grade||current.state.profile?.section!==b.section)fail(409,'Assignment changed');
       assignment.r=current;assignment.p=currentSlot;
-      if(b.replay.expectedWorkflowRevision!==null){
-       const previous=await c.query("SELECT xmin::text AS revision FROM hani_student_period_work WHERE school=$1 AND student=$2 AND day=$3 AND period=$4 AND teacher=$5 AND kind='educational' AND status='submitted' FOR UPDATE",[a.school,b.student,b.date,b.period,teacher]);
-       if(previous.rows[0]?.revision!==b.replay.expectedWorkflowRevision)fail(409,'Workflow revision conflict');
+      const expectedRevision=b.replay!==undefined?b.replay.expectedWorkflowRevision:b.expectedWorkflowRevision;
+      if(expectedRevision!==null&&(typeof expectedRevision!=='string'||!/^\d{1,10}$/.test(expectedRevision)))fail(400,'Invalid workflow revision');
+      if(expectedRevision!==null||Object.hasOwn(b,'expectedWorkflowRevision')){
+       const previous=await c.query("SELECT xmin::text AS revision FROM hani_student_period_work WHERE school=$1 AND student=$2 AND day=$3 AND period=$4 AND teacher=$5 AND kind='educational' FOR UPDATE",[a.school,b.student,b.date,b.period,teacher]);
+       if((previous.rows[0]?.revision??null)!==expectedRevision)fail(409,'Workflow revision conflict');
       }
      }
      const waitingNote=text(b.waitingNote);
@@ -226,7 +228,7 @@ function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=nu
      let recorded=null;if(b.attendanceStatus!==undefined)recorded=await attendance(c,a,{...b,action:'mark',status:b.attendanceStatus});f.attendanceStatus=recorded?.state.slots.find(x=>x.period===b.period)?.status||assignment.p.status;
      const state=recorded?.state.slots.find(p=>p.period===b.period)?.status||assignment.p.status;
      if(!['present','partial'].includes(state)&&['participation','homework','recitation'].some(k=>f[k]&&!['unrecorded','not-applicable'].includes(f[k])))fail(409,'Academic marks require recorded presence');
-     const q=await c.query(`INSERT INTO hani_student_period_work(id,school,student,day,grade,section,period,teacher,status,fields,waiting_note,waiting_ref,attachments) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'submitted',$9,$10,$11,$12) ON CONFLICT(school,student,day,period,teacher,kind) DO UPDATE SET fields=EXCLUDED.fields,waiting_note=EXCLUDED.waiting_note,waiting_ref=EXCLUDED.waiting_ref,attachments=EXCLUDED.attachments,changed_at=now() WHERE hani_student_period_work.status='submitted' AND (NOT $13::boolean OR hani_student_period_work.xmin::text=$14) RETURNING *,xmin::text AS workflow_revision,day::text AS date`,[randomUUID(),a.school,b.student,b.date,b.grade,b.section,b.period,teacher,JSON.stringify(f),waitingNote||null,assignment.p.waiting?.reference||null,JSON.stringify(att),b.replay!==undefined,b.replay?.expectedWorkflowRevision??null]);
+     const q=await c.query(`INSERT INTO hani_student_period_work(id,school,student,day,grade,section,period,teacher,status,fields,waiting_note,waiting_ref,attachments) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'submitted',$9,$10,$11,$12) ON CONFLICT(school,student,day,period,teacher,kind) DO UPDATE SET fields=EXCLUDED.fields,waiting_note=EXCLUDED.waiting_note,waiting_ref=EXCLUDED.waiting_ref,attachments=CASE WHEN $15::boolean THEN EXCLUDED.attachments ELSE hani_student_period_work.attachments END,changed_at=now() WHERE hani_student_period_work.status='submitted' AND (NOT $13::boolean OR hani_student_period_work.xmin::text=$14) RETURNING *,xmin::text AS workflow_revision,day::text AS date`,[randomUUID(),a.school,b.student,b.date,b.grade,b.section,b.period,teacher,JSON.stringify(f),waitingNote||null,assignment.p.waiting?.reference||null,JSON.stringify(att),b.replay!==undefined||Object.hasOwn(b,'expectedWorkflowRevision'),b.replay?.expectedWorkflowRevision??b.expectedWorkflowRevision??null,b.attachments!==undefined]);
      if(!q.rowCount)fail(409,'Already reviewed');
      return {...DTO(q.rows[0],a),...(recorded||{})};
     }

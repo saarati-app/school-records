@@ -1,0 +1,39 @@
+name: Dot V5 teacher compact actual task acceptance
+on:
+  push:
+    branches: [task/v5-teacher-compact-acceptance-20261224, task/v5-guides-meetings-integrated-20261224]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: isolated_test
+          POSTGRES_DB: hani_teacher_compact
+        options: --health-cmd "pg_isready -U hani_test -d hani_teacher_compact" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      HANI_TEACHER_COMPACT_TEST_DB: postgresql://hani_test:isolated_test@postgres:5432/hani_teacher_compact
+      HANI_TEACHER_ARTIFACTS: artifacts/teacher-compact
+      HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_PDF_TIMEOUT_MS: '30000'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
+      - run: node --test tests/hani-teacher-compact-task-acceptance.pg.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: teacher-compact-actual
+          path: artifacts/teacher-compact

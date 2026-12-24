@@ -1,7 +1,7 @@
 name: Dot optional supervisor review signatures
 on:
   push:
-    branches: [hani-v5-6-development, dot-v5-supervisor-review-signature-20261223, dot-v5-supervisor-integrated-20261223]
+    branches: [task/v5-pdf-ci-dependencies-20261224, hani-v5-6-development, dot-v5-supervisor-review-signature-20261223, dot-v5-supervisor-integrated-20261223]
     paths: ['server-development/supervisor-reviews.*','server-development/sequential-http.cjs','server-development/start.cjs','hani-sequential-ui.*','tests/hani-supervisor-review-signature.pg.browser.cjs','.github/workflows/dot-supervisor-review-signature.yml']
 permissions:
   contents: read
@@ -30,7 +30,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
-      - run: apt-get update -qq && apt-get install -y --no-install-recommends weasyprint fonts-noto-core
+      - run: apt-get update -qq && apt-get install -y --no-install-recommends weasyprint fonts-noto-core poppler-utils
       - run: bash -n deploy/mrfqy-staging-update.sh && node --test tests/hani-supervisor-review-deploy.test.cjs tests/hani-deploy-hardening.test.cjs tests/hani-deploy-maintenance.test.cjs
       - run: node --test tests/hani-supervisor-review-signature.pg.browser.cjs
       - uses: actions/upload-artifact@v4
@@ -71,5 +71,5 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
-      - run: apt-get update -qq && apt-get install -y --no-install-recommends weasyprint fonts-noto-core
+      - run: apt-get update -qq && apt-get install -y --no-install-recommends weasyprint fonts-noto-core poppler-utils
       - run: node --test ${{ matrix.test }}

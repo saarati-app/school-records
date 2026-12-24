@@ -8,7 +8,7 @@ test('generated account identities: manager sends scoped parent signature, messa
  const pdf=await PDFDocument.create();pdf.addPage();const attachment=Buffer.from(await pdf.save()),file={name:'fixture.pdf',type:'application/pdf',data:attachment.toString('base64')};
  try{
   for(const f of ['schema.sql','sessions.sql','legacy-stage.sql','staff-account-binding.sql','student-schema.sql','student-period-workflow.sql','student-period-replay.sql','school-notices.sql'])await pool.query(fs.readFileSync(path.join(root,'server-development',f),'utf8'));
-  const assets=require('../server-development/start.cjs').assets();server=serve(records,auth,assets,{studentStore:students,legacyStage:stage,accountAdmin:admin,notificationInbox:inbox,schoolNotices:noticesOpen(pool),allowInsecureDevelopment:true});await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port;
+  const assets=require('../server-development/start.cjs').assets();for(const name of ['hani-school-notices.html','hani-school-notices.js'])assets['/'+name]={type:name.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(root,name))};assets['/hani-school-notices-runtime.json']={type:'application/json',body:Buffer.from('{"enabled":true}')};server=serve(records,auth,assets,{studentStore:students,legacyStage:stage,accountAdmin:admin,notificationInbox:inbox,schoolNotices:noticesOpen(pool),allowInsecureDevelopment:true});await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port;
   chrome=await chromium.launch();safari=await webkit.launch();
   for(const [engine,opts,kind] of [[chrome,{viewport:{width:1280,height:800}},'chromium'],[safari,{...devices['iPad Mini']},'webkit']]){
    const school='sending-'+kind,manager=school+'-manager',m={id:manager},password='FixtureManager123';
@@ -51,13 +51,14 @@ test('generated account identities: manager sends scoped parent signature, messa
    const incoming=pp.locator('[data-message="'+one.id+'"]');await incoming.getByRole('button',{name:'فتح الرسالة'}).click();await incoming.getByRole('button',{name:'فتح المرفق: fixture.pdf'}).waitFor();
    const meta=(await json(parentView,'/attendance/messages')).find(x=>x.id===one.id).attachments[0];const got=await req(parentView,'/attendance/message-file/'+one.id+'/'+meta.id);assert.equal(got.status(),200);assert.deepEqual(Buffer.from(await got.body()),attachment);assert.equal((await req(wrongView,'/attendance/message-file/'+one.id+'/'+meta.id)).status(),404);assert.ok(!(await json(wrongView,'/attendance/messages')).some(x=>[one.id,msgId].includes(x.id)));
    assert.equal((await pool.query("SELECT count(*)::int AS n FROM hani_student_messages WHERE school=$1 AND body='رد ولي أمر مصطنع'",[school])).rows[0].n,1);
+   console.log('HANI_GENERATED_IDENTITIES_PARENT_SIGNATURE_NOTIFICATION_MESSAGE_RETRY_AND_PDF_PASS',kind);
    // Manager-to-portal general announcements use their own centrally authorized audience route.
    await mp.goto(origin+'/hani-school-notices.html?portal=1&role=manager');await mp.locator('#editor:not([hidden])').waitFor();
    await mp.locator('#title').fill('إعلان مركزي تجريبي للمعلمين');await mp.locator('#body').fill('إعلان المعلمين فقط');await mp.locator('#from').fill(today);await mp.locator('#through').fill(today);await mp.locator('#teacher').check();await mp.locator('#published').check();await mp.locator('#save').click();await mp.getByText('إعلان مركزي تجريبي للمعلمين',{exact:true}).waitFor();
    const tn=await json(teacherView,'/school-notices'),pn=await json(parentView,'/school-notices');assert.ok(tn.items.some(x=>x.title==='إعلان مركزي تجريبي للمعلمين'));assert.ok(!pn.items.some(x=>x.title==='إعلان مركزي تجريبي للمعلمين'));
    await mp.locator('#title').fill('إعلان مركزي تجريبي للأولياء');await mp.locator('#body').fill('إعلان أولياء الأمور فقط');await mp.locator('#from').fill(today);await mp.locator('#through').fill(today);await mp.locator('#parent').check();await mp.locator('#published').check();await mp.locator('#save').click();await mp.getByText('إعلان مركزي تجريبي للأولياء',{exact:true}).waitFor();
    await pp.goto(origin+'/hani-school-notices.html?portal=1&role=parent');await pp.getByText('إعلان مركزي تجريبي للأولياء',{exact:true}).waitFor();assert.equal(await pp.getByText('إعلان مركزي تجريبي للمعلمين',{exact:true}).count(),0);
-   console.log('HANI_GENERATED_IDENTITIES_PARENT_SIGNATURE_NOTIFICATION_MESSAGE_RETRY_AND_PDF_PASS',kind);
+   console.log('HANI_GENERATED_IDENTITIES_ROLE_NOTICE_AUDIENCE_PASS',kind);
    await Promise.all([managerView,teacherView,parentView,wrongView].map(x=>x.ctx.close()));
   }
  }finally{await chrome?.close();await safari?.close();if(server)await new Promise(r=>server.close(r));await pool.end()}

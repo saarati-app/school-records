@@ -1,6 +1,6 @@
 'use strict';
 // Cold offline shell has no dynamic HTML injection; preserve the tab role for replay.
-if(!window.HaniRoleSession){try{const role=sessionStorage.getItem('hani-tab-role-v1');if(['manager','teacher','parent'].includes(role)){window.HaniRoleSession={role};const original=window.fetch.bind(window);window.fetch=(input,init={})=>{try{const u=new URL(typeof input==='string'||input instanceof URL?input:input.url,location.href);if(u.origin===location.origin&&u.pathname.startsWith('/api/signing/')){const headers=new Headers(init.headers||(input instanceof Request?input.headers:undefined));headers.set('X-Hani-Role',role);return original(input,{...init,headers})}}catch{}return original(input,init)}}}catch{}}
+if(!window.HaniRoleSession){try{const explicit=new URLSearchParams(location.search).get('role'),allowed=['manager','teacher','parent'];const role=/^\/api\/signing\/v5(?:-original)?\/index\.html$/.test(location.pathname)?'manager':allowed.includes(explicit)?explicit:sessionStorage.getItem('hani-tab-role-v1');if(allowed.includes(explicit))localStorage.setItem('hani-role-isolation-v1','1');if(allowed.includes(role)){sessionStorage.setItem('hani-tab-role-v1',role);window.HaniRoleSession={role};const original=window.fetch.bind(window);window.fetch=(input,init={})=>{try{const u=new URL(typeof input==='string'||input instanceof URL?input:input.url,location.href);if(u.origin===location.origin&&u.pathname.startsWith('/api/signing/')){const headers=new Headers(init.headers||(input instanceof Request?input.headers:undefined));headers.set('X-Hani-Role',role);return original(input,{...init,headers})}}catch{}return original(input,init)}}}catch{}}
 (()=>{
 if(window.HaniOfflineQueue)return;
 const preparedMarker='hani-offline-device-prepared-v1';const markPrepared=()=>{try{localStorage.setItem(preparedMarker,'1')}catch{}};
@@ -47,7 +47,7 @@ async function prepareDevice(pass){
  });
 }
 async function unlockDevice({reauthorize=false}={}){
- lock();return locked(async()=>{
+ let scopedRole,isolated=false;try{scopedRole=window.HaniRoleSession?.role||sessionStorage.getItem('hani-tab-role-v1');isolated=localStorage.getItem('hani-role-isolation-v1')==='1'}catch{}if(isolated&&!scopedRole)throw Error('اختر بوابتك أثناء الاتصال أولاً. لا يمكن فتح نسخة حساب غير محدد.');lock();return locked(async()=>{
   const g=generation,row=await record(),v=await readDevice(row),expectedTrust=await marker();let trusted=trustValid(expectedTrust);let tabRole;try{tabRole=window.HaniRoleSession?.role||sessionStorage.getItem('hani-tab-role-v1')}catch{}if(tabRole&&tabRole!==v.account.role)throw Error('النسخة المحفوظة تخص بوابة أخرى؛ استخدم هذه البوابة أثناء الاتصال.');
   if(!trusted&&!reauthorize)throw Error('الجهاز غير مجهز الآن. سجّل الدخول بالحساب نفسه وأعد التجهيز أثناء الاتصال.');
   if(navigator.onLine){try{const actor=await verify();if(!same(v.account,actor)){if(v.account.role===actor.role)await disableTrust();throw Object.assign(Error('هذه نسخة جهاز تخص حسابًا مختلفًا.'),{otherRole:v.account.role!==actor.role})}await renewTrust(expectedTrust,actor.role);trusted=true;}catch(err){if(!err.network){if(!err.otherRole)await disableTrust();throw err;}}}

@@ -50,6 +50,7 @@ for(const [engineName,engine] of [['Chromium',chromium],['WebKit',webkit]])test(
    assert.deepEqual(cached,[...files].map(f=>'/'+f).sort());
    if(role!=='parent'){for(let i=0;i<80&&timetableCalls===0;i++)await page.waitForTimeout(100);assert.ok(timetableCalls>0,'already-prepared timetable was not fetched');await page.waitForTimeout(750);}else assert.equal(timetableCalls,0);
    await goOffline();
+   if(role==='manager'&&!empty){for(const other of ['teacher','parent']){const tab=await context.newPage();await tab.goto(origin+'/hani-portal.html?role='+other,{waitUntil:'domcontentloaded'});await tab.waitForFunction(()=>document.getElementById('homeStatus')?.textContent.includes('بوابة أخرى'));assert.equal(await tab.locator('#queue').isVisible(),false);assert.equal(await tab.locator('#nativeRecordsHost iframe').count(),0);assert.equal(await tab.evaluate(()=>HaniOfflineQueue.isOpen()),false);await tab.close();}const generic=await context.newPage();await generic.goto(origin+'/hani-portal.html',{waitUntil:'domcontentloaded'});await generic.waitForFunction(()=>document.getElementById('homeStatus')?.textContent.includes('اختر بوابتك'));assert.equal(await generic.locator('#queue').isVisible(),false);await generic.close();}
    await page.locator('#hani-network-notice').waitFor({state:'visible'});
    assert.equal(page.url(),origin+entry);assert.equal(await page.locator('#retained').inputValue(),'unsaved');
    await page.reload({waitUntil:'domcontentloaded'});assert.equal(page.url(),origin+entry);

@@ -1,7 +1,7 @@
 name: V5 staff manager portal integrated journey
 on:
   push:
-    branches: [task/v5-staff-integrated-20261222]
+    branches: [task/v5-staff-integrated-20261222, task/v5-absence-complete-20261224]
 permissions:
   contents: read
 jobs:
@@ -31,9 +31,9 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.51.1
       - run: npx playwright install --with-deps webkit
-      - run: sudo apt-get update && sudo apt-get install -y weasyprint fonts-noto-core
+      - run: sudo apt-get update && sudo apt-get install -y weasyprint fonts-noto-core poppler-utils
       - run: |
-          for schema in schema sessions student-schema; do
+          for schema in schema sessions legacy-stage staff-account-binding student-schema student-period-workflow daily-device notification-receipts; do
             psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"
           done
           node --check hani-staff-ledger.js

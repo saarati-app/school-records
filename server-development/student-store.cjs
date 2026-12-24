@@ -16,8 +16,8 @@ function open(pool,{reviewedCalendar=false,boundRoster=false}={}){
  // Canonical account IDs always win. Only a unique, permanent raw staff
  // binding to an active teacher can repair an old source ID in a new day;
  // never infer identity from a display name or from an unapproved draft.
- async function waitingDirectory(c,a){
-  const stage=boundRoster?(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1 FOR SHARE',[a.school])).rows[0]?.payload:null;
+ async function waitingDirectory(c,a,{lockStage=true}={}){
+  const stage=boundRoster?(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1'+(lockStage?' FOR SHARE':''),[a.school])).rows[0]?.payload:null;
   const staff=(await c.query("SELECT id,role FROM hani_sign_accounts WHERE school=$1 AND active=true AND role IN ('teacher','manager') ORDER BY id FOR SHARE",[a.school])).rows,actual=new Map(staff.map(x=>[x.id,x])),sourceMap=new Map(),boundAccounts=new Set();
   if(boundRoster&&Array.isArray(stage?.staff)){
    const links=(await c.query('SELECT source_staff_id AS source,account FROM hani_staff_account_bindings WHERE school=$1',[a.school])).rows;

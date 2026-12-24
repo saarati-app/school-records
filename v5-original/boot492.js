@@ -14,16 +14,19 @@ status19();if('serviceWorker'in navigator&&window.isSecureContext&&navigator.onL
 }
 if(typeof module==='object'&&module.exports){module.exports={hostedV5BootText}}else (async()=>{
 const hosted=/^\/api\/signing\/v5(?:-original)?\/index\.html$/.test(location.pathname);
+if(hosted&&window.__haniReleaseBootFailure)return;
 const cover=document.createElement('div');cover.id='hani-boot-cover';cover.setAttribute('role','status');cover.setAttribute('aria-live','polite');cover.style.cssText='position:fixed;inset:0;z-index:2147483646;background:#f3f7f6;color:#115b55;display:flex;flex-direction:column;gap:14px;justify-content:center;align-items:center;padding:24px;text-align:center;direction:rtl';document.body.append(cover);
 function bootNotice(text,state='loading'){cover.dataset.haniBootState=state;cover.replaceChildren(document.createTextNode(text))}
 bootNotice('منظومتي المدرسية — جارٍ فتح التخزين والتحقق من البيانات…');
 let bootError=null,storageVerified=false;const watch=e=>{bootError=e.error||Error(e.message||'خطأ في بدء البرنامج')};window.addEventListener('error',watch);
+const exactRelease=document.getElementById('haniPublishedRelease')?.dataset.release,releaseBound=hosted&&/^[a-f0-9]{40}$/.test(exactRelease||'')&&document.querySelector('meta[name="hani-release-bound"]')?.content===exactRelease;
 const loaded=new Set(),pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));let retrySerial=0;const retryEpoch=globalThis.crypto?.randomUUID?.()||String(Date.now());
 function assetURL(path){
  const u=new URL(path,location.href);
  if(hosted){const root=new URL('./',location.href);
   if(u.origin!==root.origin||!u.pathname.startsWith(root.pathname)||!/^[a-zA-Z0-9_.-]+\.js$/.test(u.pathname.slice(root.pathname.length))||u.hash)throw Error('مسار ملف تشغيل غير صالح');
  }
+ if(releaseBound)u.searchParams.set('_hani_release',exactRelease);
  return u.href;
 }
 function removePreload(url){for(const link of document.querySelectorAll('link[rel=preload][as=script]'))if(link.href===url)link.remove()}
@@ -63,11 +66,13 @@ async function checkBootAuthorization(){
  if(access.status===401||access.status===403)throw Object.assign(Error('تعذر إذن فتح منظومتي المدرسية لهذا الحساب.'),{bootAuth:true});
  if(access.ok){let grant;try{grant=await access.json()}catch{return}if(grant.allowed!==true||grant.nativeV5!==true)throw Object.assign(Error('الحساب الحالي غير مخول بفتح منظومتي المدرسية.'),{bootAuth:true})}
 }
+async function releaseChanged(){if(!releaseBound||!navigator.onLine)return false;try{const r=await fetch(new URL('release.json',location.href),{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(3500)});if(!r.ok)return false;const x=await r.json();return /^[a-f0-9]{40}$/.test(x.sha||'')&&x.sha!==exactRelease}catch{return false}}
 async function loadBootAsset(path,required=true){
  const url=assetURL(path);let rounds=0;
  for(;;){for(let n=0;n<(hosted?3:1);n++){
    try{await loadOnce(url,n>0||rounds>0);return}catch(e){
     if(!e.bootAsset||bootError||!hosted)throw bootError||e;
+    if(await releaseChanged())throw Object.assign(Error('تم نشر إصدار جديد؛ أعد فتح منظومتي المدرسية. لم تُحذف بيانات الجهاز.'),{releaseMismatch:true});
     if(n<2)await pause(n===0?350:900);
     else if(!required)throw e;
    }
@@ -86,7 +91,7 @@ function startCentral(){
   try{while(index<files.length){await loadBootAsset(files[index],false);index++}
    if(!window.HaniRawCentralSync?.start)throw Error('لم تبدأ وحدة المزامنة');
    done=true;pending.remove();window.removeEventListener('online',boot);window.removeEventListener('focus',boot);document.removeEventListener('visibilitychange',visible);void window.HaniRawCentralSync.start();
-  }catch(e){label();if(!pending.isConnected)document.body.prepend(pending);if(navigator.onLine&&index<files.length)timer=setTimeout(boot,8000)}finally{running=false}}
+  }catch(e){label();if(e.releaseMismatch)pending.textContent='تم نشر إصدار جديد — بيانات الجهاز محفوظة. أكمل حفظ عملك ثم أعد فتح منظومتي المدرسية.';if(!pending.isConnected)document.body.prepend(pending);if(navigator.onLine&&index<files.length)timer=setTimeout(boot,8000)}finally{running=false}}
  const visible=()=>{if(!document.hidden)void boot()};window.addEventListener('online',boot);window.addEventListener('focus',boot);document.addEventListener('visibilitychange',visible);void boot();
 }
 function startPreviews(){let running=false,done=false,timer=null;const visible=()=>{if(!document.hidden)void retry()};async function retry(){if(running||done||window.schoolStorage492?.failed)return;clearTimeout(timer);running=true;try{await loadBootAsset('template-preview.js',false);done=true;window.removeEventListener('online',retry);window.removeEventListener('focus',retry);document.removeEventListener('visibilitychange',visible)}catch{if(navigator.onLine)timer=setTimeout(retry,8000)}finally{running=false}}window.addEventListener('online',retry);window.addEventListener('focus',retry);document.addEventListener('visibilitychange',visible);void retry()}
@@ -116,7 +121,7 @@ try{
  else{
   // Executed-code failures are not storage corruption. Fail closed behind the
   // boot cover; preserve the last verified snapshot and allow a safe reload.
-  bootNotice((e.bootAuth?e.message+' ': 'تعذر تشغيل واجهة منظومتي المدرسية. ')+(window.schoolStorage492?.state.revision?'آخر نسخة مؤكدة محفوظة على الجهاز. ':'')+'لم يتم حذف البيانات.','error');
+  bootNotice((e.bootAuth||e.releaseMismatch?e.message+' ': 'تعذر تشغيل واجهة منظومتي المدرسية. ')+(window.schoolStorage492?.state.revision?'آخر نسخة مؤكدة محفوظة على الجهاز. ':'')+'لم يتم حذف البيانات.','error');
   const reload=document.createElement('button');reload.type='button';reload.textContent='إعادة فتح منظومتي المدرسية';reload.onclick=()=>location.reload();cover.append(reload);
   if(window.schoolStorage492?.state.revision){const backup=document.createElement('button');backup.type='button';backup.textContent='تنزيل آخر نسخة مؤكدة';backup.onclick=()=>window.schoolStorage492.exportCommitted();cover.append(backup)}
  }

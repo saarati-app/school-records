@@ -56,7 +56,17 @@
     }
   },
   "previous_staging_deployed_sha": "381424a5bb23f14b16a789800e1ca389bc8b112c",
-  "verified_release": "V5.28",
+  "verified_release": {
+    "sha": "555299eb075aab403f9824a98f95669bdbafc4cf",
+    "version": "V5.28",
+    "scope": "First-semester compact absence acceptance and reviewed academic scope, with manager date activation pending",
+    "full": 51662953623,
+    "rehearsal": 51662953410,
+    "deployment": 51664406786,
+    "external": 51664995757,
+    "verified_at_utc": "2026-12-24T20:52:27Z",
+    "physical_device_acceptance": false
+  },
   "private_workbook_version": 14,
   "owner_dashboard_checkpoint": {
     "owner": "ChatGPT",
@@ -250,23 +260,16 @@
     "release_sha": "bb918e98469025c4cc0eeedaffd9dd9f1fcfc55d"
   },
   "previous_verified_release": {
-    "sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
-    "scope": "V5 exact universal PDF preview, native raster/WebKit white fix, in-app PDF attachments/timetable, shared menu visual system/settings, public root PWA install identity",
-    "full": 51350464662,
-    "rehearsal": 51350464839,
-    "preview": 51350063738,
-    "waiting_preview": 51350464655,
-    "paper_archive": 51350464693,
-    "letters": 51350464843,
-    "approved_archive": 51347753214,
-    "notification_test_only": 51351083589,
-    "absence_archive_test_only": {
-      "run": 51351279477,
-      "result": "relevant reviewed-transfer/archive subtest 31 passed; unrelated calendar and legacy appreciation link assertions remain"
-    },
-    "deployment": 51351624457,
-    "external": 51352134331,
-    "verified_at_utc": "2026-12-23T14:09:52Z",
+    "sha": "ac641103e2dde384c5f1c8dbd6f854d284e11f87",
+    "scope": "Red cold offline role home with prepared student/signature/parent operations and encrypted local editable owner drafts; preserves deployed UI groups/navigation",
+    "full": 51267161781,
+    "rehearsal": 51267161792,
+    "offline": 51267161861,
+    "owner_drafts": 51266444275,
+    "cold_role_browser": 51266444344,
+    "deployment": 51268213828,
+    "external": 51268690298,
+    "verified_at_utc": "2026-12-23T06:44:14Z",
     "physical_device_acceptance": false
   },
   "chatgpt_v5_continuity": {
@@ -5872,6 +5875,20 @@
     "scope": "Compact manager staff absence registration, actual waiting and accountability, cumulative approved-only PDF, authentic signed evidence and reminder/receipt, academic first-only activation with exact reviewed scope, retained prior records, shared templates. User wants absence physical acceptance before meetings and daily. School-specific approved boundaries not committed to public repo.",
     "supplemental_unresolved": "Five meeting workflow aliases share legacy direct request with missing role header (401), and optional supervisor handwritten review fixture waiting group button not visible. No claim that all supplemental tests passed. Actual absence workflows and mandatory release gates green. These unrelated supplemental issues will be reviewed only when user proceeds to meetings/related acceptance.",
     "configuration_applied": false,
+    "physical_acceptance": false
+  },
+  "previous_release_checkpoint": {
+    "status": "published externally verified",
+    "version": "V5.27",
+    "live_sha": "381424a5bb23f14b16a789800e1ca389bc8b112c",
+    "focused_integrated": 51636435258,
+    "full": 51636856659,
+    "rootless": 51636856796,
+    "stage": 51638189279,
+    "external": 51638696125,
+    "deployed_at_utc": "2026-12-24T17:53:41Z",
+    "verified_at_utc": "2026-12-24T17:55:30Z",
+    "scope": "Monthly written exam schedule meetings IDs 41 and 42 explicitly named الشهرية first/second period within each semester; actual blank/filled PDF/thumbnail/title/agenda/reminder uses monthly planned date, validates 7-day lead, manager Home due reminder opens correct existing plan. Old final exam meeting ID13 remains separate. Exact approved historical documents and prior plans unchanged; old source PDF digest preserved renderer-only. All 3 real isolated PG Chromium/WebKit matrix jobs green, 33 shared jobs green, two known preexisting obsolete native route fixtures unchanged. Mandatory full/rootless and actual server backup restore/database persistence, external strict certificate/port/portal exact stage verified.",
     "physical_acceptance": false
   }
 }

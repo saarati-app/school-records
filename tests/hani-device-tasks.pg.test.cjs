@@ -21,10 +21,10 @@ test('database-backed cross-record number sequence, native snapshot idempotence,
  const ecdh=crypto.createECDH('prime256v1');ecdh.generateKeys();const keys={p256dh:ecdh.getPublicKey().toString('base64url'),auth:crypto.randomBytes(16).toString('base64url')};const subscription={endpoint:'https://web.push.apple.com/QsyntheticFixture',keys};
  await assert.rejects(service.subscribe(m,{subscription:{...subscription,endpoint:'https://127.0.0.1/test'}}),e=>e.status===400);
  assert.equal((await service.subscribe(m,{subscription})).testAccepted,true);assert.equal(sent[0][1].kind,'test');assert.equal((await service.subscribe(m,{subscription})).testAccepted,false);assert.equal(sent.length,1);await assert.rejects(service.subscribe(t,{subscription}),e=>e.status===409);
- await service.tick();assert.deepEqual(sent.map(x=>x[1].kind),['test','inbox','tasks']);assert.ok(sent.every(x=>Object.keys(x[1]).length===1));
+ await service.tick();assert.deepEqual(sent.map(x=>x[1].kind),['test','inbox','tasks']);assert.ok(sent.every(x=>x[0]===subscription.endpoint&&x[1].role==='manager'&&Object.keys(x[1]).sort().join(',')==='kind,role'));
  await pool.query('UPDATE hani_push_devices SET next_at=now()');await service.tick();assert.equal(sent.length,3);
  inboxItems=[{kind:'signature-request',id:'abc',version:2,slot:'departure'}];await pool.query('UPDATE hani_push_devices SET next_at=now()');await service.tick();assert.equal(sent.length,4);assert.equal(sent[3][1].kind,'inbox');
- await service.unsubscribe(m,{subscription});assert.equal((await pool.query('SELECT count(*)::int n FROM hani_push_devices')).rows[0].n,0);
+ assert.equal((await service.unsubscribe(t,{subscription})).removed,false);assert.equal((await pool.query('SELECT count(*)::int n FROM hani_push_devices')).rows[0].n,1);assert.equal((await service.unsubscribe(m,{subscription})).removed,true);assert.equal((await pool.query('SELECT count(*)::int n FROM hani_push_devices')).rows[0].n,0);
  assert.deepEqual(push.dailyTasks(payload,[],new Date('2026-12-18T04:00:00Z')),[]);assert.deepEqual(push.dailyTasks(payload,[],new Date('2026-12-20T03:00:00Z')),[]);
  }finally{await pool.end()}
 });

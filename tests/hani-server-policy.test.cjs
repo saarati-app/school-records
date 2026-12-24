@@ -16,14 +16,16 @@ test('proxy requires explicit current signer delegation and records actual actor
 test('source PDF and placement share the approval digest and reject tampering',()=>{const source={pdf:'JVBERi0=',positions:[{slot:'a',page:1,x:.1,y:.2,w:.4,h:.15}]};let r=p.create(manager,'source','test',[{id:'a',account:'m',role:'manager'}],source);r=p.sign(manager,r,1,'a',ink);r=p.approve(manager,r,2);assert.equal(p.verify(r),true);const changed=JSON.parse(JSON.stringify(r));changed.source.positions[0].x=.2;assert.equal(p.verify(changed),false);const changedPdf=JSON.parse(JSON.stringify(r));changedPdf.source.pdf+='A';assert.equal(p.verify(changedPdf),false);assert.equal(p.verify(p.reopen(manager,r,3,'correction').history[0].snapshot),true);});
 
 const reviewed=()=>p.create(manager,'reviewed','reviewed draft',[{id:'manager',account:'m',role:'manager'},{id:'teacher',account:'t',role:'teacher'}],null,null,{schema:1,teacher:'t',from:'2026-12-13',to:'2026-12-13'});
-test('reviewed absence requires the assigned teacher reply atomically with their signature',()=>{
+test('reviewed absence requires the assigned teacher signature; written response is optional and atomic',()=>{
  let r=reviewed();
  assert.deepEqual(r.accountability,{schema:1,teacher:'t',from:'2026-12-13',to:'2026-12-13'});
  r=p.sign(manager,r,1,'manager',ink,'remote',1,'must be ignored');
  assert.equal(r.accountability.reply,undefined);
  assert.throws(()=>p.delegate(teacher,r,2,'teacher','m','reason'),{status:403});
  assert.throws(()=>p.sign(other,r,2,'teacher',ink,'remote',1,'wrong teacher'),{status:403});
- for(const bad of [undefined,'  ','a'.repeat(2001),{}])assert.throws(()=>p.sign(teacher,r,2,'teacher',ink,'remote',1,bad),{status:400});
+ for(const bad of ['a'.repeat(2001),{},null])assert.throws(()=>p.sign(teacher,r,2,'teacher',ink,'remote',1,bad),{status:400});
+ for(const optional of [undefined,'  ']){const blank=p.sign(teacher,r,2,'teacher',ink,'remote',1,optional);assert.equal(blank.accountability.reply,'');assert.equal(blank.slots[1].signedBy,'t');assert.equal(p.verify(p.approve(manager,blank,3,'قرار تجريبي')),true);}
+ assert.throws(()=>p.sign(teacher,r,2,'teacher',null,'remote',1,undefined),{status:400});
  assert.equal(r.slots[1].ink,null);assert.equal(r.version,2);
  const signed=p.sign(teacher,r,2,'teacher',ink,'remote',1,'   إفادة\r\nتجريبية   ');
  assert.equal(signed.accountability.reply,'إفادة\nتجريبية');assert.equal(signed.slots[1].signedBy,'t');

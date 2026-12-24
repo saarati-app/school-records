@@ -5805,7 +5805,8 @@
       "calendar": 51581806831,
       "personal": 51581806886,
       "manager_daily": 51581806869,
-      "staff_batch_duplicate": 51581806938
+      "staff_batch_duplicate": 51581806938,
+      "staff_batch_duplicate_conclusion": "cancelled while dependency setup; verified dedicated five-job staff acceptance 51580986215 and exact final shared manager/student/ledger/mandatory paths green"
     },
     "narrow_final_fix": {
       "staff_current_fixture_proof": 51580986215,

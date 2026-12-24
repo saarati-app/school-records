@@ -1,7 +1,7 @@
 name: Dot compact staff absence actual entry assurance
 on:
   push:
-    branches: [task/v5-compact-staff-absence-20261224, hani-v5-6-development, task/v5-absence-complete-20261224]
+    branches: [task/v5-compact-staff-absence-20261224, hani-v5-6-development, task/v5-absence-complete-20261224, task/v5-academic-full-integration-20261224]
     paths: ['hani-staff-ledger.*', 'hani-view-guard.js', 'v5-original/records494.js', 'v5-original/operations4991.js', 'server-development/staff-ledger.cjs', 'server-development/sequential-http.cjs', 'tests/hani-staff-compact-absence.pg.browser.cjs', '.github/workflows/dot-staff-compact-absence.yml']
 permissions:
   contents: read

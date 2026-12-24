@@ -73,7 +73,7 @@
  const meetingJourney=()=>typeof route==='string'&&(['home','records','cat3'].includes(route)||window.HaniMeetingGroups?.inMeetingView?.());
  // Navigation intentionally keeps the previous rendered draft on the stack.
  // A stale draft reference on a real menu is not an open editing transaction.
- const meetingReadOnly=()=>window.HaniMeetingGroups?.syncReadOnlyList?.()===true||['home','records','cat3','settings'].includes(route)&&!document.querySelector('#app form,#app #editor,#app .meeting4998-form');
+ const meetingReadOnly=()=>window.HaniMeetingGroups?.syncReadOnlyList?.()===true||draft===renderedDraft&&['home','records','cat3','settings'].includes(route)&&!document.querySelector('#app form,#app #editor,#app .meeting4998-form');
  const safeApply=()=>typeof db!=='undefined'&&typeof draw==='function'&&typeof draft!=='undefined'&&typeof renderedDraft!=='undefined'&&(!draft&&!renderedDraft||meetingReadOnly())&&!storage.busy&&!document.querySelector('dialog[open],#app.hani-preview-open,#editor :focus,input:focus,textarea:focus,select:focus');
  // Protect actual controls through the native click, not merely pointerup.
  // A background poll must not detach a target between release and click.

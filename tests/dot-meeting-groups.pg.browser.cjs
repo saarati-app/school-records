@@ -40,13 +40,19 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
     if(semester!==1){await home(semester);if(ctx===wc){const additions=[{id:'term-two-manual',period:2,title:'محضر الفصل الثاني التجريبي',date:'2027-03-01',people:[],agenda:'محضر للفصل الثاني'},{id:'misfiled-first-term',period:0,title:'محضر الفصل الأول المحفوظ سابقًا بمسار آخر',date:'2026-12-10',people:[],agenda:'محضر تاريخي لا يُنقل'}];await page.evaluate(async rows=>{db.meetings.push(...rows);await writeSchool49(db);await HaniRawCentralSync.sync();draw()},additions);await page.waitForFunction(async()=>{const r=await fetch('/api/signing/legacy-stage');if(!r.ok)return false;const p=(await r.json()).payload;return Number(p?.sem12)===2&&p.meetings?.some(x=>x.id==='term-two-manual')&&p.meetings?.some(x=>x.id==='misfiled-first-term')});}}
     assert.deepEqual(await page.locator('#app [data-meeting-period]').evaluateAll(xs=>xs.map(x=>Number(x.dataset.meetingPeriod))),[(semester-1)*2,(semester-1)*2+1]);assert.equal((await page.locator('#app').innerText()).includes('محضر الفصل الأول المحفوظ سابقًا بمسار آخر'),semester===1&&ctx!==wc);assert.equal(await page.getByRole('button',{name:'الفترة الأولى',exact:true}).count(),1);assert.equal(await page.getByRole('button',{name:'الفترة الثانية',exact:true}).count(),1);
     assert.equal(await page.evaluate(p=>HaniMeetingGroups.open({year:db.year,p,k:'meet',n:'اجتماع الاختبارات النهائية'}),semester===1?2:0),false);
-    for(let period of ['الفترة الأولى','الفترة الثانية']){
+    const enterPeriod=async period=>{
+     await page.evaluate(()=>{window.__meetingRouteTrace=[];if(!window.__meetingRouteTraceBinding){window.__meetingRouteTraceBinding=true;for(const kind of ['pointerdown','pointerup','pointercancel','click'])document.addEventListener(kind,e=>{if(window.__meetingRouteTrace.length<30)window.__meetingRouteTrace.push([kind,route,db.sem12,HaniRawCentralSync.meetingPressActive(),e.target?.closest?.('button')?.textContent?.trim().slice(0,100)||e.target?.tagName]);},true);}});
      await page.getByRole('button',{name:period,exact:true}).click();
+     const target='period'+((semester-1)*2+(period==='الفترة الثانية'?1:0));await page.waitForFunction(r=>route===r&&!!document.querySelector('#app [data-meeting-section=meet]'),target,{timeout:5000}).catch(async e=>{throw Error(e.message+' | '+JSON.stringify(await page.evaluate(()=>({route,semester:db.sem12,trace:window.__meetingRouteTrace,body:document.querySelector('#app')?.innerText.slice(0,450),sync:document.getElementById('hani-central-sync-state')?.textContent}))))});
+    };
+    for(let period of ['الفترة الأولى','الفترة الثانية']){
+     await enterPeriod(period);
      assert.deepEqual(await page.locator('#app button.tile').allTextContents(),['الاجتماعات العامة',combined]);
      await page.evaluate(()=>back());
     }
-    await page.getByRole('button',{name:'الفترة الأولى',exact:true}).click();
+    await enterPeriod('الفترة الأولى');
     await page.getByRole('button',{name:'الاجتماعات العامة',exact:true}).click();
+    await page.waitForFunction(()=>route==='packs4998'&&draft?.k==='meet');
     const text=await page.locator('#app').innerText();assert.equal(text.includes('محضر يدوي محفوظ'),semester===1);assert.equal(text.includes('محضر الفصل الثاني التجريبي'),semester===2);
     assert.ok(await page.locator('[data-meeting-group]').evaluateAll(xs=>xs.every(x=>Math.floor(JSON.parse(x.dataset.meetingGroup).p/2)+1===Number(db.sem12))));
     await page.evaluate(()=>back());await page.evaluate(()=>back());
@@ -253,6 +259,43 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    
    await created.locator('dialog[open]').getByRole('button',{name:'إغلاق',exact:true}).click();await created.locator('[data-meeting-sign-dialog]').waitFor({state:'detached'});const centralResponse=created.waitForResponse(r=>r.url().includes(generalRecord.id+'/preview-pdf?version=')&&r.ok());await created.locator('.meeting4998-preview-action').click();const exactPdf=await centralResponse;assert.deepEqual(await exactPdf.body(),archived);await created.locator('.hani-shared-pdf-dialog[open] [data-pdf-rendered]').first().waitFor({timeout:30000});await closeShared(created);assert.equal(created.url(),previewUrl);const direct=created.waitForResponse(r=>r.url().includes(generalRecord.id+'/preview-pdf?version=')&&r.ok());await created.evaluate(()=>HaniMeetingGroups.open({year:db.year,p:0,k:'meet',n:'اجتماع الاختبارات النهائية'}));assert.deepEqual(await (await direct).body(),archived);await created.locator('.hani-shared-pdf-dialog[open] [data-pdf-rendered]').first().waitFor({timeout:30000});assert.match(await created.locator('.hani-shared-pdf-dialog h2').textContent(),/معتمد/);assert.equal(await created.locator('.hani-shared-pdf-dialog').getByRole('button',{name:'متابعة التوقيعات والاعتماد'}).count(),0);await created.locator('.hani-shared-pdf-dialog').getByRole('button',{name:'تعديل المستند وإعادة التوقيعات'}).waitFor({state:'visible'});await closeShared(created);console.log('HANI_MANAGER_COMPACT_GENERAL_REAL_ARCHIVED_PDF_PREVIEW_CORRECTION_ACTION_PASS');
    await heldPreview({leave:true});
+   // Issue an exact central native letter in term one, then switch through
+   // the actual manager Home control. Old exact IDs still work, but only
+   // their original semantic bucket may be amended.
+   const letter={id:'historical-letter-fixture',assignment:false,title:'Synthetic semester archive letter',recipient:'Synthetic recipient',body:'Synthetic body',tableV1:{version:1,rows:[[{text:'Teacher signature',signer:{role:'teacher',account:teacherId,sourceStaff:'teacher-b'}}]]}};
+   const append=()=>call(managerToken,'/api/signing/legacy-stage/letter',{expectedAccount:owner.id,letter});
+   const issuedResp=await append();assert.equal(issuedResp.status,200,await issuedResp.clone().text());const issued=await issuedResp.json();
+   await created.evaluate(()=>HaniRawCentralSync.sync());await created.waitForFunction(id=>db.letters.some(x=>x.id===id),letter.id).catch(async e=>{throw Error(e.message+' | '+JSON.stringify(await created.evaluate(()=>({route,draft:!!draft,renderedDraft:!!renderedDraft,forms:document.querySelectorAll('#app form,#app #editor,#app .meeting4998-form').length,dialogs:document.querySelectorAll('dialog[open]').length,focus:document.activeElement?.tagName,sync:document.getElementById('hani-central-sync-state')?.textContent,sem:db.sem12,letterIds:db.letters.map(x=>x.id)}))))});
+   await created.locator('[data-x12="semester"][data-n="2"]').click();
+   await created.waitForFunction(()=>route==='home'&&Number(db.sem12)===2);
+   await created.evaluate(()=>HaniRawCentralSync.sync());
+   await created.waitForFunction(async({mid,lid})=>{const r=await fetch('/api/signing/legacy-stage');if(!r.ok)return false;const p=(await r.json()).payload;return Number(p.sem12)===2&&p.semStore12?.[1]?.meetings?.some(x=>x.id===mid)&&p.semStore12?.[1]?.letters?.some(x=>x.id===lid)&&!p.meetings.some(x=>x.id===mid)&&!p.letters.some(x=>x.id===lid)},{mid:general.id,lid:letter.id});
+   const oldTerm=(await stage.read(owner)).payload,activeBefore=JSON.stringify({meetings:oldTerm.meetings,letters:oldTerm.letters,duties:oldTerm.duties}),oldVersion=generalRecord.version;
+   assert.deepEqual(Buffer.from(await (await call(teacherToken,generalRoute+'/pdf?version='+oldVersion)).arrayBuffer()),archived);
+   const foreign=await call(await auth.issue('raw-sync-foreign'),generalRoute+'/pdf?version='+oldVersion);assert.equal(foreign.status,404);
+   const correctionResponse=await call(managerToken,generalRoute+'/reissue');assert.equal(correctionResponse.status,200,await correctionResponse.clone().text());const correction=await correctionResponse.json();
+   const reissued=await call(managerToken,generalRoute+'/reissue',{version:correction.version,expectedAccount:owner.id,requestId:require('node:crypto').randomUUID(),reason:'Synthetic historical correction',fields:{...correction.fields,decisions:correction.fields.decisions+'\nHistorical correction'}});
+   assert.equal(reissued.status,200,await reissued.clone().text());let revised=await reissued.json();
+   assert.equal(revised.id,generalRecord.id);assert.equal(revised.transactionNumber,generalRecord.transactionNumber);assert.deepEqual(revised.history.at(-1).snapshot.slots,generalRecord.slots);assert.ok(revised.slots.every(x=>!x.ink));
+   assert.deepEqual(Buffer.from(await (await call(managerToken,generalRoute+'/pdf?version='+oldVersion)).arrayBuffer()),archived);
+   const newSign=await call(teacherToken,generalRoute+'/sign',{version:revised.version,slot:'attendance-1',ink,method:'remote',size:1});assert.equal(newSign.status,200,await newSign.clone().text());revised=await newSign.json();assert.equal(revised.slots[0].signedBy,teacherId);
+   const lateManagerSign=await call(managerToken,generalRoute+'/sign',{version:revised.version,slot:'manager',ink,method:'remote',size:1});assert.equal(lateManagerSign.status,200);revised=await lateManagerSign.json();const revisedApproval=await call(managerToken,generalRoute+'/approve',{version:revised.version});assert.equal(revisedApproval.status,200,await revisedApproval.clone().text());revised=await revisedApproval.json();
+   assert.deepEqual(Buffer.from(await (await call(managerToken,generalRoute+'/pdf?version='+oldVersion)).arrayBuffer()),archived);
+   const cancellable=await getRecord(fresh.m.id);assert.ok(!cancellable.approval);const cancel=await call(managerToken,'/api/signing/records/'+cancellable.id+'/cancel',{version:cancellable.version,reason:'Synthetic historical pending cancellation'});assert.equal(cancel.status,200,await cancel.clone().text());const cancelled=await cancel.json();assert.equal(cancelled.id,cancellable.id);
+   const retryLetter=await append();assert.equal(retryLetter.status,200,await retryLetter.clone().text());assert.deepEqual(await retryLetter.json(),issued);
+   const differingLetter=await call(managerToken,'/api/signing/legacy-stage/letter',{expectedAccount:owner.id,letter:{...letter,body:'Changed historical content'}});assert.equal(differingLetter.status,409);
+   const letterRef=require('../server-development/document-numbers.cjs').nativeRef(owner,'letters',letter.id),letterRoute='/api/signing/records/'+letterRef;
+   const sourceDoc=await PDFDocument.create();sourceDoc.addPage([595,842]);const letterSource={pdf:Buffer.from(await sourceDoc.save()).toString('base64'),positions:[{slot:'manager',page:1,x:.1,y:.1,w:.25,h:.1},{slot:'cell-1-1',page:1,x:.1,y:.3,w:.25,h:.1}],letterSigningVersion:2};
+   const slots=[{id:'manager',role:'manager',account:owner.id},{id:'cell-1-1',role:'teacher',account:teacherId}];
+   const forgedLetter=await call(managerToken,'/api/signing/records',{id:letterRef,body:letter.body,source:letterSource,slots:[slots[0],{...slots[1],account:invitedId}]});assert.equal(forgedLetter.status,409);
+   const nativeLetter=await call(managerToken,'/api/signing/records',{id:letterRef,body:letter.body,source:letterSource,slots});assert.ok([200,201].includes(nativeLetter.status),await nativeLetter.clone().text());let letterRecord=await nativeLetter.json();assert.equal(letterRecord.transactionNumber,issued.number);assert.deepEqual(letterRecord.source.letterSigners.map(s=>[s.slot,s.name]),[['manager','مدير المدرسة'],['cell-1-1','معلم مرشد تجريبي']]);
+   for(const [slot,token] of [['manager',managerToken],['cell-1-1',teacherToken]]){const signed=await call(token,letterRoute+'/sign',{version:letterRecord.version,slot,ink,method:'remote',size:1});assert.equal(signed.status,200,await signed.clone().text());letterRecord=await signed.json();}
+   const letterApproved=await call(managerToken,letterRoute+'/approve',{version:letterRecord.version});assert.equal(letterApproved.status,200,await letterApproved.clone().text());letterRecord=await letterApproved.json();const letterPDF=Buffer.from(await (await call(managerToken,letterRoute+'/pdf')).arrayBuffer());assert.equal(letterPDF.subarray(0,5).toString(),'%PDF-');assert.deepEqual(Buffer.from(await (await call(teacherToken,letterRoute+'/pdf')).arrayBuffer()),letterPDF);
+   const finalTerm=(await stage.read(owner)).payload;assert.equal(Number(finalTerm.sem12),2);assert.equal(JSON.stringify({meetings:finalTerm.meetings,letters:finalTerm.letters,duties:finalTerm.duties}),activeBefore);
+   assert.equal(finalTerm.semStore12[1].meetings.find(x=>x.id===general.id).reissued2026.record,generalRecord.id);
+   assert.equal(finalTerm.semStore12[1].meetings.find(x=>x.id===fresh.m.id).cancelled2026.record,cancellable.id);
+   assert.equal(finalTerm.semStore12[1].letters.filter(x=>x.id===letter.id).length,1);assert.equal(finalTerm.semStore12[1].letters.find(x=>x.id===letter.id).transactionNumber,issued.number);
+   console.log('HANI_HISTORICAL_EXACT_NATIVE_MEETING_REISSUE_CANCEL_LETTER_RETRY_AND_ARCHIVE_PASS');
    console.log('HANI_GENERAL_RAW_MEETING_FORM_GENERATED_TEACHER_PDF_APPROVAL_RETRY_PASS');
  }finally{if(win)await win.close();if(ipad)await ipad.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
 });

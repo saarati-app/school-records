@@ -7,7 +7,7 @@ const raw=/^\/api\/signing\/v5(?:-original)?\/index\.html$/;
 const excluded=new Set(['/hani-account-recovery.html','/hani-offline.html','/hani-supervisor-login.html']);
 const portalPath=p=>p==='/'||p==='/hani-portal.html';
 const known=p=>!excluded.has(p)&&(central.test(p)||raw.test(p)||portalPath(p));
-const safe=url=>{try{const u=new URL(url,location.href);if(u.origin!==location.origin||!known(u.pathname))return null;const q=new URLSearchParams();for(const k of ['portal','v5','daily','form'])if(u.searchParams.get(k)==='1')q.set(k,'1');const date=u.searchParams.get('date');if(/^\d{4}-\d{2}-\d{2}$/.test(date||''))q.set('date',date);const view=u.searchParams.get('view');if(['absence','waiting','ledger','day'].includes(view))q.set('view',view);const hash=portalPath(u.pathname)&&/^#(?:folder-(?:work|lessons|communications|portfolio)|task-(?:pending|awaiting|completed))$/.test(u.hash)?u.hash:'';return u.pathname+(String(q)?'?'+q:'')+hash}catch{return null}};
+const safe=url=>{try{const u=new URL(url,location.href);if(u.origin!==location.origin||!known(u.pathname))return null;const q=new URLSearchParams();for(const k of ['portal','v5','daily','form'])if(u.searchParams.get(k)==='1')q.set(k,'1');const date=u.searchParams.get('date');if(/^\d{4}-\d{2}-\d{2}$/.test(date||''))q.set('date',date);const view=u.searchParams.get('view');if(['absence','waiting','ledger','day'].includes(view))q.set('view',view);const ay=u.searchParams.get('academicYear'),sem=u.searchParams.get('semester');if(/^\d{4}$/.test(ay||'')&&['1','2'].includes(sem)){q.set('academicYear',ay);q.set('semester',sem);}const hash=portalPath(u.pathname)&&/^#(?:folder-(?:work|lessons|communications|portfolio)|task-(?:pending|awaiting|completed))$/.test(u.hash)?u.hash:'';return u.pathname+(String(q)?'?'+q:'')+hash}catch{return null}};
 function trail(){try{const parsed=JSON.parse(sessionStorage.getItem(trailKey)||'[]');return Array.isArray(parsed)?parsed.filter(x=>typeof x==='string'&&safe(x)===x).slice(-24):[]}catch{return []}}
 function write(t){try{sessionStorage.setItem(trailKey,JSON.stringify(t.slice(-24)))}catch{}}
 let active=[],saved=null,outside=new Map(),strip=null,backButton=null,modalBack=null,scheduled=false,touch=null,authenticated=false,checking=false,portalRequested=false,navigating=false;
@@ -97,8 +97,8 @@ const modulePages=Object.freeze({
  teacher:new Set(['hani-v5-timetable','hani-teacher-followup','hani-messages','hani-sequential-ui','hani-staff-ledger','hani-notification-inbox','hani-teacher-portfolio','hani-school-notices']),
  parent:new Set(['hani-parent-day','hani-student-communications','hani-messages','hani-sequential-ui','hani-notification-inbox','hani-school-notices'])
 });
-function moduleTarget(url,role){
- try{const u=new URL(url,location.href),name=u.pathname.match(/^\/([a-z0-9-]+)\.html$/)?.[1];if(u.origin!==location.origin||!modulePages[role]?.has(name)||u.searchParams.has('paper')||u.searchParams.has('sourceStaff')||u.searchParams.has('sessionRole')||u.searchParams.has('role')&&u.searchParams.get('role')!==role)return null;u.searchParams.set('role',role);u.searchParams.set('portal','1');return u.pathname+u.search+u.hash}catch{return null;}
+function moduleTarget(url,role,term=window.HaniAcademicTerm?.current?.()){
+ try{const u=new URL(url,location.href),name=u.pathname.match(/^\/([a-z0-9-]+)\.html$/)?.[1];if(u.origin!==location.origin||!modulePages[role]?.has(name)||u.searchParams.has('paper')||u.searchParams.has('sourceStaff')||u.searchParams.has('sessionRole')||u.searchParams.has('role')&&u.searchParams.get('role')!==role)return null;u.searchParams.set('role',role);u.searchParams.set('portal','1');if(role==='manager'&&term&&window.HaniAcademicTerm?.applyURL)window.HaniAcademicTerm.applyURL(u,term);return u.pathname+u.search+u.hash}catch{return null;}
 }
 const moduleActive=()=>!!appPanel;
 function moduleStatus(panel,t){if(appPanel!==panel)return;clearTimeout(panel.statusTimer);panel.status.textContent=t;if(panel.ready){panel.status.hidden=false;panel.status.classList.add('hani-module-feedback');panel.statusTimer=setTimeout(()=>{if(appPanel===panel&&panel.ready)panel.status.hidden=true;},12000);}}
@@ -120,17 +120,17 @@ function loadModuleFrame(panel,target){
 }
 function openModule(url){
  const expected=raw.test(location.pathname)?null:portalPath(location.pathname)?window.HaniPortalView?.verifiedActor?.():null;
- const role=raw.test(location.pathname)?'manager':expected?.role;if(!role||window.parent!==window)return false;const target=moduleTarget(url,role);if(!target)return false;
+ const role=raw.test(location.pathname)?'manager':expected?.role;if(!role||window.parent!==window)return false;const term=role==='manager'?(window.HaniAcademicTerm?.current?.()||window.HaniAcademicTerm?.parseURL?.(url)):null,target=moduleTarget(url,role,term);if(!target)return false;
  if(appPanel||timetablePanel||timetableOpening)return true;
  const dialog=doc.createElement('dialog'),status=doc.createElement('p');dialog.id='hani-app-module-panel';dialog.setAttribute('aria-label','السجل داخل منظومتي المدرسية');status.setAttribute('role','status');status.textContent='جارٍ فتح السجل…';
- dialog.append(status);const panel={dialog,status,role,expected,actor:null,frame:null,ready:false,returning:false,stack:[]};appPanel=panel;doc.body.append(dialog);
+ dialog.append(status);const panel={dialog,status,role,term,expected,actor:null,frame:null,ready:false,returning:false,stack:[]};appPanel=panel;doc.body.append(dialog);
  dialog.addEventListener('cancel',e=>{e.preventDefault();returnModule('back',panel.frame?.contentWindow||null)});dialog.showModal();sync();loadModuleFrame(panel,target);
  void (async()=>{try{panel.actor=await verifyModuleActor(role,expected);if(appPanel!==panel)return;if(panel.frameActor)markModuleReady(panel.frame.contentWindow,panel.frameActor);}catch(e){if(appPanel!==panel)return;if(sessionRejected(e)){moduleSessionLost(panel);return;}moduleStatus(panel,'تعذر تأكيد الحساب. بقيت في واجهتك الحالية؛ حاول مرة أخرى.');}})();return true;
 }
 function markModuleReady(source,actor){
  const panel=appPanel;if(!panel||panel.frame?.contentWindow!==source)return false;
  panel.frameActor=actor;if(!panel.actor)return true;if(!sameActor(panel.actor,actor)){moduleSessionLost(panel);return false;}
- try{if(source.location.pathname!==panel.path)throw Error('wrong module');}catch{moduleSessionLost(panel);return false;}
+ try{if(source.location.pathname!==panel.path)throw Error('wrong module');}catch{moduleSessionLost(panel);return false;}try{const requested=new URL(panel.target,location.href),actual=new URL(source.location.href);for(const key of ['academicYear','semester'])if(requested.searchParams.get(key)!==actual.searchParams.get(key)){moduleStatus(panel,'تغير سياق الفصل الدراسي؛ ارجع وافتح السجل من جديد.');return false;}}catch{return false;}
  clearTimeout(panel.timeout);panel.ready=true;panel.status.hidden=true;panel.frame.hidden=false;panel.dialog.classList.add('hani-module-ready');return true;
 }
 function moduleChildDraft(panel){
@@ -147,8 +147,8 @@ function returnModule(view,source){
  }catch(e){if(sessionRejected(e)){moduleSessionLost(panel);return;}moduleStatus(panel,'تعذر تأكيد الجلسة؛ بقيت في السجل الحالي. حاول مجددًا عند الاتصال.');if(panel.ready){try{panel.frame.contentWindow.dispatchEvent(new Event('hani-navigation-unavailable'));}catch{}}}finally{panel.returning=false;}})();return true;
 }
 function openModuleFromChild(url,source){
- const panel=appPanel;if(!panel||panel.frame?.contentWindow!==source)return false;const target=moduleTarget(url,panel.role);if(!target||target===panel.target)return false;if(panel.returning||!moduleChildDraft(panel))return true;panel.returning=true;
- void(async()=>{try{await verifyModuleActor(panel.role,panel.actor);if(appPanel!==panel)return;let previous=panel.target;try{const here=new URL(panel.frame.contentWindow.location.href);if(panel.path==='/hani-staff-ledger.html'&&here.pathname===panel.path)previous=moduleTarget(here.href,panel.role)||previous;}catch{}panel.stack.push(previous);loadModuleFrame(panel,target);}catch(e){if(sessionRejected(e))moduleSessionLost(panel);else moduleStatus(panel,'تعذر فتح السجل الآخر؛ بقيت في السجل الحالي.');}finally{panel.returning=false;}})();return true;
+ const panel=appPanel;if(!panel||panel.frame?.contentWindow!==source)return false;const target=moduleTarget(url,panel.role,panel.term);if(!target||target===panel.target)return false;if(panel.returning||!moduleChildDraft(panel))return true;panel.returning=true;
+ void(async()=>{try{await verifyModuleActor(panel.role,panel.actor);if(appPanel!==panel)return;let previous=panel.target;try{const here=new URL(panel.frame.contentWindow.location.href);if(panel.path==='/hani-staff-ledger.html'&&here.pathname===panel.path)previous=moduleTarget(here.href,panel.role,panel.term)||previous;}catch{}panel.stack.push(previous);loadModuleFrame(panel,target);}catch(e){if(sessionRejected(e))moduleSessionLost(panel);else moduleStatus(panel,'تعذر فتح السجل الآخر؛ بقيت في السجل الحالي.');}finally{panel.returning=false;}})();return true;
 }
 
 async function ownerDestination(view){

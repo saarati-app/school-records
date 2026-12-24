@@ -55,7 +55,7 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonic
    const draft=await evidence.create(actor,{type:'manual',teacher,from:day,to:day,kind:'absence'},image);
    reviewed.push(await evidence.decide(actor,draft.id,{action:'review',revision:draft.revision,reviewedDigest:draft.fileDigest,confirmed:true,reason:'Synthetic evidence'}));
   }
-  const root=path.resolve(__dirname,'../..'),assets={},auth=sessions(pool);
+  const root=path.resolve(__dirname,'../..'),assets=require('../../server-development/start.cjs').assets(),auth=sessions(pool);
   for(const f of ['staff-reconciliation.html','staff-reconciliation.js','hani-portal.html','hani-portal.js','hani-qr.js','hani-visual-status.js','hani-sequential-ui.html','hani-sequential-ui.js','hani-notification-inbox.html','hani-notification-inbox.js','hani-archive.html','hani-archive.js','ink496.js']){
    assets['/'+f]={type:f.endsWith('.html')?'text/html; charset=utf-8':'application/javascript; charset=utf-8',body:fs.readFileSync(path.join(f.startsWith('staff-reconciliation.')?__dirname:root,f))};
   }
@@ -70,12 +70,12 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonic
    const password=require('node:crypto').randomBytes(18).toString('hex');
    await auth.provision(id,password);
    const ctx=await browser.newContext({viewport,hasTouch:true,acceptDownloads:true});
-   const p=await ctx.newPage();await p.goto(url+'/hani-portal.html');
+   const p=await ctx.newPage();await p.goto(url+'/hani-portal.html?role='+(id===manager?'manager':'teacher'));
    await p.locator('#account').fill(id);await p.locator('#password').fill(password);await p.locator('#enter').click();
    await p.locator('#home').waitFor();return p;
   };
   const page=await enter(manager,{width:820,height:1180});
-  await page.locator('a[href="/staff-reconciliation.html"]').click();await page.locator('#panel').waitFor();
+  const reconciliation=page.locator('a[href^="/staff-reconciliation.html"]');await reconciliation.waitFor();const reconciliationURL=new URL(await reconciliation.getAttribute('href'),url);assert.equal(reconciliationURL.pathname,'/staff-reconciliation.html');reconciliationURL.searchParams.set('role','manager');await page.goto(reconciliationURL.href);await page.locator('#panel').waitFor();
   await page.waitForFunction(()=>document.getElementById('status').textContent==='تم عرض التقرير');
   await page.locator('#reportCalendar').selectOption('gregorian');await page.locator('#reportFrom').fill(day1);await page.locator('#reportTo').fill(day2);
   const preview=async()=>{await page.locator('#transferPreview').click();await page.locator('#transferBox').waitFor()};
@@ -97,18 +97,16 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonic
   await assert.rejects(evidence.transfer(actor,{from:day1,to:day2,confirmed:true,items:[candidate]}),x=>x.status===409);
   const id=result.events[0].draft.id,recordHref='/hani-sequential-ui.html?portal=1&record='+encodeURIComponent(id);
   const teacherPage=await enter(teacher,{width:390,height:844}),otherPage=await enter(cover,{width:390,height:844});
-  async function inboxFor(p){const res=await p.request.get(url+'/api/signing/notification-inbox');assert.equal(res.status(),200,await res.text());return (await res.json()).items;}
+  async function inboxFor(p){const res=await p.request.get(url+'/api/signing/notification-inbox',{headers:{'X-Hani-Role':'teacher'}});assert.equal(res.status(),200,await res.text());return (await res.json()).items;}
   for(const p of [teacherPage,otherPage])assert.equal((await inboxFor(p)).some(x=>x.id===id),false);
   await page.bringToFront();
-  const openDraft=page.locator('#transferDocuments a');assert.equal(await openDraft.getAttribute('href'),recordHref);
-  await openDraft.click();
+  const openDraft=page.locator('#transferDocuments a'),draftURL=new URL(await openDraft.getAttribute('href'),url);assert.equal(draftURL.pathname,'/hani-sequential-ui.html');assert.equal(draftURL.searchParams.get('portal'),'1');assert.equal(draftURL.searchParams.get('record'),id);assert.equal(draftURL.searchParams.get('role'),'manager');await page.goto(draftURL.href);
   const waitText=(p,selector,value)=>p.waitForFunction(({selector,value})=>document.querySelector(selector).textContent===value,{selector,value});
   await waitText(page,'#state','بانتظار المدير');
-  assert.match(await page.locator('#accountability-origin-from').textContent(),new RegExp(day2));
-  assert.match(await page.locator('#accountability-origin-to').textContent(),new RegExp(day2));
+  for(const selector of ['#accountability-origin-from','#accountability-origin-to']){const displayed=await page.locator(selector).textContent();assert.match(displayed,/١٤٤٨\/٠٧\/٠٥/);assert.match(displayed,/٢٠٢٦\/١٢\/١٤/);}const originalRecord=await signing.read(actor,id);assert.equal(originalRecord.accountability.from,day2);assert.equal(originalRecord.accountability.to,day2);
   assert.equal(await page.locator('#sign.accountability-required').isVisible(),true);
   assert.equal(await page.locator('#approve').isVisible(),false);
-  assert.match(await page.locator('#body').innerText(),new RegExp(day2));
+  assert.match(originalRecord.body,new RegExp(day2),'central source retains exact Gregorian date in addition to formatted UI dates');
   const sign=async p=>{
    const pad=p.locator('#pad');await pad.waitFor();await pad.scrollIntoViewIfNeeded();const b=await pad.boundingBox();assert.ok(b);
    await p.mouse.move(b.x+b.width*.2,b.y+b.height*.3);await p.mouse.down();await p.mouse.move(b.x+b.width*.6,b.y+b.height*.6,{steps:9});await p.mouse.up();
@@ -119,27 +117,28 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonic
   assert.equal((await inboxFor(teacherPage)).some(x=>x.id===id&&x.kind==='signature-request'),true);
   assert.equal((await inboxFor(otherPage)).some(x=>x.id===id),false);
   await teacherPage.bringToFront();
-  await teacherPage.goto(url+recordHref);await waitText(teacherPage,'#state','بانتظار المعلم');
+  await teacherPage.goto(url+recordHref+'&role=teacher');await waitText(teacherPage,'#state','بانتظار المعلم');
   assert.equal(await teacherPage.locator('#sign.accountability-required').isVisible(),true);
   assert.equal(await teacherPage.locator('#approve').isVisible(),false);
-  await teacherPage.locator('#sign').click();await waitText(teacherPage,'#status','اكتب إفادة المعلم قبل التوقيع');
+  assert.match(await teacherPage.locator('#accountability-reply-area').innerText(),/اختيارية/);await teacherPage.locator('#sign').click();await waitText(teacherPage,'#status','ارسم توقيعاً صالحاً أولاً');
   const reply='قدمت إفادة للتجربة فقط.\nREPLY-EXAMPLE-778';
-  const decision='تمت مراجعة الإفادة التجريبية.\nDECISION-EXAMPLE-931';
+  const decision='قبول العذر — إجازة مرضية';
   await teacherPage.bringToFront();
-  await teacherPage.getByLabel('إفادة المعلم المكتوبة').fill(reply);
+  await teacherPage.locator('#accountability-reply').fill(reply);
   await teacherPage.waitForResponse(r=>r.ok()&&new URL(r.url()).pathname==='/api/signing/records/'+id,{timeout:12000});
-  assert.equal(await teacherPage.getByLabel('إفادة المعلم المكتوبة').inputValue(),reply);
+  assert.equal(await teacherPage.locator('#accountability-reply').inputValue(),reply);
   await teacherPage.locator('#accountability-attachments').setInputFiles({name:'synthetic-reply.png',mimeType:'image/png',buffer:image});
   await sign(teacherPage);
   assert.equal(await teacherPage.locator('#accountability-saved-reply').textContent(),reply);
   await page.bringToFront();
-  await page.locator('#refresh').click();await waitText(page,'#state','بانتظار الاعتماد النهائي');
+  await waitText(page,'#state','بانتظار الاعتماد النهائي');
   assert.equal(await page.locator('#approve.accountability-required').isVisible(),true);
   assert.equal(await page.locator('#sign-area').isVisible(),false);
-  assert.equal(await page.getByRole('button',{name:'تنزيل المرفق: synthetic-reply.png'}).isVisible(),true);
+  const evidenceButton=page.getByRole('button',{name:'معاينة المرفق: synthetic-reply.png'});await evidenceButton.waitFor();await evidenceButton.click();await page.locator('#accountability-evidence-dialog[open] img').waitFor();const [attachmentDownload]=await Promise.all([page.waitForEvent('download'),page.locator('#accountability-evidence-download').click()]);assert.deepEqual(fs.readFileSync(await attachmentDownload.path()),image);await page.locator('#accountability-evidence-close').click();
   assert.equal(await page.locator('#accountability-saved-reply').textContent(),reply);
-  await page.locator('#approve').click();await waitText(page,'#status','اكتب رأي المدير قبل الاعتماد');
-  await page.getByLabel('رأي المدير النهائي').fill(decision);
+  await page.locator('#approve').click();await waitText(page,'#status','حدد رأي المدير ونوع الغياب');
+  await page.locator('#accountability-decision').selectOption('accept');await page.locator('#accountability-classification').selectOption('إجازة مرضية');await page.locator('#approve').click();await waitText(page,'#status','ارسم توقيع المدير النهائي');assert.equal((await signing.read(actor,id)).approval,null);
+  const finalPad=page.locator('#accountability-final-pad');await finalPad.scrollIntoViewIfNeeded();const finalBox=await finalPad.boundingBox();assert.ok(finalBox);await page.mouse.move(finalBox.x+finalBox.width*.2,finalBox.y+finalBox.height*.3);await page.mouse.down();await page.mouse.move(finalBox.x+finalBox.width*.7,finalBox.y+finalBox.height*.65,{steps:9});await page.mouse.up();
   await page.locator('#approve').click();await waitText(page,'#state','معتمد ومقفل');
   await waitText(page,'#status','تم الاعتماد النهائي');
   assert.equal(await page.locator('.accountability-required').count(),0);
@@ -147,29 +146,30 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonic
   assert.match(await page.locator('#export-pdf').innerText(),/المستند المعتمد/);
   assert.equal(await page.locator('#accountability-saved-decision').textContent(),decision);
   assert.equal((await inboxFor(teacherPage)).some(x=>x.id===id),false);
-  await page.goto(url+'/hani-portal.html');await page.locator('a[href="/hani-archive.html"]').click();
-  const pdfLink=page.locator('#rows a[href*="'+id+'"]');await pdfLink.waitFor();
-  const [dl]=await Promise.all([page.waitForEvent('download'),pdfLink.click()]);
+  await page.locator('body.manager-accountability-approved').waitFor();await page.locator('#source-view[open] #source-pages img').first().waitFor({timeout:60000});
+  await page.goto(url+'/hani-portal.html?role=manager');const archiveLink=page.locator('a[href^="/hani-archive.html"]');await archiveLink.waitFor();const archiveURL=new URL(await archiveLink.getAttribute('href'),url);assert.equal(archiveURL.pathname,'/hani-archive.html');archiveURL.searchParams.set('role','manager');await page.goto(archiveURL.href);
+  const pdfLink=page.locator('#rows article[data-category=accountability] button[data-record-id="'+id+'"]');await pdfLink.waitFor();await pdfLink.click();const pdfDialog=page.locator('dialog.hani-shared-pdf-dialog[open]');await pdfDialog.locator('img').first().waitFor({timeout:60000});
+  const [dl]=await Promise.all([page.waitForEvent('download'),pdfDialog.getByRole('link',{name:'تنزيل PDF الكامل'}).click()]);
   const downloaded=fs.readFileSync(await dl.path());
   const {PDFDocument}=require('pdf-lib'),parsed=await PDFDocument.load(downloaded);
-  assert.equal(parsed.getPageCount(),1,'compact Arabic form contains both signatures on the original page');
+  assert.equal(parsed.getPageCount(),1,'compact Arabic form contains initial, teacher and final signatures on the original page');
   const first=parsed.getPage(0).getSize();assert.ok(Math.abs(first.width-595.28)<1&&Math.abs(first.height-841.89)<1,'A4 form');
   const extracted=require('node:child_process').execFileSync('pdftotext',['-layout','-f','1','-l','1','-','-'],{input:downloaded,encoding:'utf8'});
-  assert.match(extracted,/REPLY-EXAMPLE-778/);assert.match(extracted,/DECISION-EXAMPLE-931/);
+  assert.match(extracted,/REPLY-EXAMPLE-778/);
   assert.match(extracted,/transfer-ui-t|t.{0,24}transfer-ui-/u);
-  // The renderer's signature ink is blue (#194da6); verify two disjoint
+  // The renderer's signature ink is blue (#194da6); verify three disjoint
   // vertical stroke bands on the downloaded original rather than appendix pages.
   const ppm=require('node:child_process').execFileSync('pdftoppm',['-r','96','-f','1','-l','1','-singlefile','-'],{input:downloaded,maxBuffer:5*1024*1024});
   const header=/^P6\s+(\d+)\s+(\d+)\s+255\n/.exec(ppm.subarray(0,100).toString('ascii'));assert.ok(header,'PDF rasterized to RGB');
   const width=Number(header[1]),height=Number(header[2]),rgb=ppm.subarray(header[0].length);assert.equal(rgb.length,width*height*3);
   const blueRows=[];
   for(let y=0;y<height;y++){let hits=0;for(let x=0;x<width;x++){const i=(y*width+x)*3;if(Math.abs(rgb[i]-25)<=9&&Math.abs(rgb[i+1]-77)<=9&&Math.abs(rgb[i+2]-166)<=9)hits++;}if(hits>=2)blueRows.push(y);}
-  assert.ok(blueRows.length>=8&&blueRows.some((y,i)=>i>0&&y-blueRows[i-1]>=8),'two distinct blue ink bands embedded on the A4 form');
+  const bandCount=blueRows.length?1+blueRows.filter((y,i)=>i>0&&y-blueRows[i-1]>=8).length:0;assert.ok(blueRows.length>=12&&bandCount>=3,'three distinct blue ink bands embedded on the A4 form');
   const archived=await pool.query('SELECT version,pdf FROM hani_sign_pdf_archive WHERE record=$1',[id]);
   assert.equal(archived.rowCount,1);assert.equal(downloaded.subarray(0,5).toString(),'%PDF-');
   assert.deepEqual(downloaded,archived.rows[0].pdf);
   const approved=await signing.read(actor,id);
-  assert.equal(approved.accountability.reply,reply);assert.equal(approved.accountability.decision,decision);
+  const renderer=require('../../server-development/accountability-pdf.cjs'),projected=renderer.formHtml(approved);assert.ok(projected.includes(decision),'exact approved Arabic classification is present in the authoritative rendered form');assert.match(projected,/توقيع مدير المدرسة النهائي/);assert.ok(projected.includes(teacher),'teacher identity is present in authoritative rendered form');const fresh=await renderer.renderHtml(projected,{priority:'official'}),freshPixels=require('node:child_process').execFileSync('pdftoppm',['-r','96','-f','1','-l','1','-singlefile','-'],{input:fresh,maxBuffer:5*1024*1024});assert.deepEqual(ppm,freshPixels,'downloaded archived page visually equals the exact approved source including the Arabic decision and all signatures; text extraction may have incomplete Arabic glyph mappings');assert.equal(approved.accountability.reply,reply);assert.equal(approved.accountability.decision,decision);assert.equal(approved.accountability.excuseAccepted,true);assert.equal(approved.accountability.classification,'إجازة مرضية');assert.ok(require('../../server-development/sequential-policy.cjs').validInk(approved.accountability.finalInk));assert.equal(require('../../server-development/sequential-policy.cjs').verify(approved),true);assert.equal(approved.accountability.attachments[0].sha,require('node:crypto').createHash('sha256').update(image).digest('hex'));
   assert.equal(approved.version,archived.rows[0].version);assert.deepEqual(approved.slots.map(x=>x.signedBy),[manager,teacher]);
   const finalLedger=await ledger.list(actor,teacher,day1,day2);assert.equal(finalLedger.events.length,1);assert.equal(finalLedger.events[0].draft.approved,true);
   console.log('HANI_REVIEWED_ABSENCE_UI_THROUGH_ARABIC_ARCHIVE_OK');

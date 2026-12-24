@@ -1,5 +1,5 @@
 'use strict';
-const {nativeRef}=require('./document-numbers.cjs');
+const {rawScopeMatches}=require('./raw-semantic-scope.cjs');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 const MAX_ROWS=20,MAX_COLS=6,MAX_CELL=180,MAX_TEXT=6000,MAX_SIGN=12;
 const displayName=(x,fallback)=>typeof x==='string'&&x.trim()&&x.length<=180?x.trim():fallback;
@@ -42,7 +42,10 @@ async function validateSigners(c,a,table){
 async function verifyRecord(c,a,record){
  if(!/^v5-native-[a-f0-9]{64}$/.test(record.id))return;
  const raw=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1 FOR SHARE',[a.school])).rows[0]?.payload;
- const letter=(raw?.letters||[]).find(x=>nativeRef(a,'letters',String(x.id))===record.id);
+ const number=(await c.query('SELECT creator,number::text FROM hani_document_numbers WHERE school=$1 AND reference=$2',[a.school,record.id])).rows[0];
+ if(number&&(number.creator!==a.id||record.transactionNumber&&String(number.number)!==String(record.transactionNumber))||record.transactionNumber&&!number)fail(409,'Native letter transaction identity conflict');
+ const letter=rawScopeMatches(raw,a.id,record.id,['letters'],number?.number??record.transactionNumber)?.row;
+ if(letter?.transactionNumber&&!number)fail(409,'Native letter transaction identity conflict');
  if(letter?.assignment&&letter.letterIdentityVersion===1){
   if(!letter.transactionNumber||letter.cancelled2026)fail(409,'Assignment not issued or cancelled');
   const staff=(raw?.staff||[]).filter(s=>String(s.id)===String(letter.teacher));if(staff.length!==1)fail(409,'Assigned teacher source unavailable');

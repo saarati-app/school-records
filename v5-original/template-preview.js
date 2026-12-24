@@ -299,10 +299,10 @@ function layoutMenus(){
  }
 }
  let meetingMountTimer=null;
- function mount(){
+ function mount(fromDraw=false){
   // Decorating a card can reparent its button. Do not detach a pressed
   // meeting/navigation control before the native release and click finish.
-  if(window.HaniRawCentralSync?.meetingPressActive?.()){if(meetingMountTimer===null)meetingMountTimer=setTimeout(()=>{meetingMountTimer=null;mount()},350);return;}
+  if(!fromDraw&&window.HaniRawCentralSync?.meetingPressActive?.()){if(meetingMountTimer===null)meetingMountTimer=setTimeout(()=>{meetingMountTimer=null;mount()},350);return;}
   if(meetingMountTimer!==null){clearTimeout(meetingMountTimer);meetingMountTimer=null;}
   if(typeof route!=='string'||!Array.isArray(window.schoolCatalog4990)||root.classList.contains('hani-preview-open'))return;
   if(route==='settings')for(const p of root.querySelectorAll('.panel')){if(p.children.length&&[...p.children].every(x=>x.classList.contains('listrow')&&x.children.length===1))p.classList.add('hani-settings-menu')}
@@ -341,5 +341,8 @@ attachMenu(wrap,b,toolbar,{id,key,title:plain(title),origin:route,draft:route===
   let target=route==='home'?root.querySelector('.hani-home-main-grid'):root.querySelector('.grid');if(route==='favorites4990')target=root.querySelector('.g99favgrid');if(route==='attendance'&&!target&&Object.values(db.registry497?.cardPlacement||{}).some(x=>x.destination===route)){target=add('div');target.className='grid hani-preview-grid';root.append(target)}renderMoved(target,route,route==='home'?'folder':null);if(route==='other-files'){const relocated=root.querySelector('#hani-home-moved-records');if(relocated){renderMoved(relocated,'home','record');relocated.parentElement.hidden=!relocated.childElementCount}}
   layoutMenus();
  }
+ // Complete structural card decoration in the same navigation/render transaction.
+ // Otherwise a newly visible button may move before the initial pointerdown.
+ const priorDraw=draw;draw=function(){const out=priorDraw.apply(this,arguments);mount(true);return out;};
  let queued=false;new MutationObserver(()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;mount()})}).observe(root,{childList:true,subtree:true});mount();
 })();

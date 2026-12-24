@@ -179,7 +179,7 @@ function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=nu
  })},
  dailyReport(session,date,grade,section){return tx(async c=>{const a=await actor(c,session);if(a.role!=='manager')fail(403,'Manager only');validDate(date);await ready(c);return buildDailyReport(c,a,date,grade,section);})},
  dayArchiveStatus(session,date){return tx(async c=>{const a=await actor(c,session);if(a.role!=='manager')fail(403,'Manager only');validDate(date);if(!await closure.ready(c))return {enabled:false};const current=await closure.current(c,a,date);const history=(await c.query("SELECT day::text AS date,revision,closed_at AS \"closedAt\",reopened_at AS \"reopenedAt\" FROM hani_student_day_archive WHERE school=$1 ORDER BY day DESC,revision DESC LIMIT 500",[a.school])).rows;return {enabled:true,...closure.meta(current),history};})},
- dayArchiveAction(session,b){return tx(async c=>{const a=await actor(c,session);if(a.role!=='manager'||b.expectedAccount!==a.id)fail(403,'Manager only');validDate(b.date);if(!await closure.ready(c))fail(503,'Daily archive unavailable');await closure.lock(c,a,b.date);const old=await closure.current(c,a,b.date);
+ dayArchiveAction(session,b,scope=null){return tx(async c=>{const a=await actor(c,session);if(a.role!=='manager'||b.expectedAccount!==a.id)fail(403,'Manager only');if(scope)await require('./academic-terms.cjs').lockCurrent(c,a,scope,b.date);validDate(b.date);if(!await closure.ready(c))fail(503,'Daily archive unavailable');await closure.lock(c,a,b.date);const old=await closure.current(c,a,b.date);
   if(b.action==='close'){
    if(old&&!old.reopened_at)return {enabled:true,...closure.meta(old),alreadyClosed:true};
    if((old?.revision||0)!==b.expectedRevision)fail(409,'تغير إصدار الكشف؛ حدّثه أولًا');
@@ -214,7 +214,7 @@ function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=nu
    const alerts=activeStaff(a)?(await c.query(`SELECT day::text AS date,grade,section,period,teacher,'missing-submission' AS kind,'open' AS status,reminded_at AS "remindedAt" FROM hani_student_period_alerts WHERE school=$1 AND day=$2 AND submitted_at IS NULL AND (noticed_at IS NOT NULL OR reminded_at IS NOT NULL) AND ($3='manager' OR teacher=$4) ORDER BY grade,section,period`,[a.school,date,a.role,a.id])).rows:[];
    if(a.role==='manager'&&alerts.length){const directory=canonicalDirectory?await canonicalDirectory(c,a,{lockStage:false}):null;for(const alert of alerts){const name=alert.teacher===a.id?'مدير المدرسة':directory?.displayName?.(alert.teacher);if(name)alert.teacherName=name;}}return {items:q.rows.map(r=>DTO(r,a)),alerts,offlineReplay:await replayReady(c)};
  })},
- action(session,b){return tx(async c=>{const a=await actor(c,session);if(!b||typeof b!=='object')fail(400,'Invalid input');await ready(c);const action=b.action;
+ action(session,b,scope=null){return tx(async c=>{const a=await actor(c,session);if(!b||typeof b!=='object')fail(400,'Invalid input');if(scope&&b.date!==undefined)await require('./academic-terms.cjs').lockCurrent(c,a,scope,b.date);await ready(c);const action=b.action;
    const run=async()=>{
    if(['absence-evidence','education-evidence'].includes(action)){
     if(a.role!=='manager')fail(403,'Manager only');

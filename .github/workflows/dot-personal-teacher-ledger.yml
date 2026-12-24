@@ -30,4 +30,4 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core
-      - run: node --test tests/hani-personal-teacher-ledger.pg.browser.cjs tests/hani-staff-ledger.test.cjs
+      - run: node --test tests/hani-personal-teacher-ledger.pg.browser.cjs

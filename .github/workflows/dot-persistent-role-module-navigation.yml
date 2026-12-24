@@ -1,7 +1,7 @@
 name: Dot persistent role module navigation
 on:
   push:
-    branches: [hani-v5-6-development, task/v5-persistent-role-module-navigation-v520-20261224, task/v5-21-app-shell-notification-integrated-20261224]
+    branches: [hani-v5-6-development, task/v5-persistent-role-module-navigation-v520-20261224, task/v5-21-app-shell-notification-integrated-20261224, task/v5-role-pwa-acceptance-fixture-20261224]
     paths: ['hani-view-guard.js','hani-attendance-ui.js','hani-staff-ledger.js','hani-school-notices.js','hani-account-admin.js','hani-portal.js','hani-sequential-ui.js','hani-notification-inbox.js','v5-original/workflow44.js','server-development/sequential-http.cjs','tests/hani-app-module-navigation.pg.browser.cjs','.github/workflows/dot-persistent-role-module-navigation.yml']
 permissions:
   contents: read
@@ -28,8 +28,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 10
-      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          fetch-depth: 0
+      - run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git cat-file -e cb5c91dea7bd0cab95999652ddd1f2dd9ca452f8:hani-view-guard.js
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

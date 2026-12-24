@@ -93,7 +93,7 @@ function returnTimetable(view,source){
  * CacheStorage/sessionStorage. Non-migrated or sensitive routes retain old navigation.
  */
 const modulePages=Object.freeze({
- manager:new Set(['hani-attendance-ui','hani-staff-ledger','hani-student-history','hani-student-statistics','hani-student-communications','hani-messages','hani-sequential-ui','hani-notification-inbox','hani-archive','hani-teacher-portfolio','hani-school-notices','hani-account-admin']),
+ manager:new Set(['hani-attendance-ui','hani-staff-ledger','hani-student-history','hani-student-statistics','hani-student-communications','hani-messages','hani-sequential-ui','hani-record-revision','hani-notification-inbox','hani-archive','hani-teacher-portfolio','hani-school-notices','hani-account-admin']),
  teacher:new Set(['hani-v5-timetable','hani-teacher-followup','hani-messages','hani-sequential-ui','hani-staff-ledger','hani-notification-inbox','hani-teacher-portfolio','hani-school-notices']),
  parent:new Set(['hani-parent-day','hani-student-communications','hani-messages','hani-sequential-ui','hani-notification-inbox','hani-school-notices'])
 });

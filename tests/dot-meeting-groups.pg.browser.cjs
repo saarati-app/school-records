@@ -163,7 +163,7 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    await created.locator('#editor [name=meetingPeople][value=teacher-a]').uncheck();
    await created.locator('#editor [name=meetingPeople][value=teacher-c]').uncheck();
    await created.locator('#editor [name=meetingPeople][value=teacher-b]').check();
-   await created.locator('#editor [name=decisions4991]').fill('fixture-general-decision');
+   await created.locator('#editor details summary').filter({hasText:'محاور الاجتماع والتوصيات والقرارات'}).click();await created.locator('#editor [name=decisions4991]').fill('fixture-general-decision');
    await created.locator('#editor [name=review4991]').check();
    await created.locator('#editor button[type=submit]').click();
    await req.waitFor();

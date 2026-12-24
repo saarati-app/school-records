@@ -1,7 +1,7 @@
 'use strict';
-// Native text/table export; preserve exact Ministry cover and original evidence bytes.
+// Native daily text/table export; approved Ministry header and exact original evidence bytes.
 // Caller authorizes and returns only the requested students and approved evidence.
-const fs=require('node:fs'),path=require('node:path'),{createHash}=require('node:crypto');
+const {createHash}=require('node:crypto');
 const {PDFDocument,PDFName,StandardFonts,rgb}=require('pdf-lib');
 const {renderHtml,logo,vectors}=require('./accountability-pdf.cjs');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
@@ -40,6 +40,7 @@ function attachmentBytes(e){
 }
 function prepare(data){
  if(!data||!iso(data.from)||!iso(data.to)||data.to!==data.from||!Array.isArray(data.students)||data.students.length>1000||!Array.isArray(data.evidence||[]))fail(400,'حدد تاريخ يوم واحد صالح لسجل الطلاب');
+ if(data.blankTemplate&&(data.students.length||(data.evidence||[]).length))fail(400,'القالب الفارغ لا يحتوي بيانات الطلاب');
  const students=new Map(),days=new Map(),approved=new Map(),attachments=new Map();let total=0;
  for(const s of data.students){
   if(!s||typeof s.id!=='string'||!s.id||students.has(s.id)||typeof s.name!=='string'||!s.name.trim()||!Array.isArray(s.days))fail(400,'صف طالب غير صالح');
@@ -67,15 +68,15 @@ function registerHtml(data,model=prepare(data)){
  const gradeName=s=>esc(s.gradeLabel||s.grade||data.gradeLabel||data.grade||'—')+(s.section?' / '+esc(s.section):'');
  const section=data.gradeLabel||data.grade?esc(data.gradeLabel||data.grade)+(data.section?' / '+esc(data.section):''):'جميع الصفوف';
  const pageHeader='<header class="ministry"><div>المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء</div><div class="logo"><img src="'+logo+'" alt="شعار وزارة التعليم"></div><div class="meta">'+esc(data.school||'المدرسة')+'<br>سجل الطلاب المركزي'+(data.synthetic?'<br>معاينة ببيانات اصطناعية':'')+'</div></header>';
- const dayPages=model.dates.map((d,index)=>{
+ const dayPages=(data.blankTemplate?[data.from]:model.dates).map((d,index)=>{
   let totals={present:0,absent:0,'excused-leave':0,partial:0,unrecorded:0,vacancies:0,late:0};
-  const rows=model.students.map(s=>{const state=model.days.get(key(s.id,d)),slots=new Map((state?.slots||[]).map(p=>[p.period,p]));
+  const rows=data.blankTemplate?tr(Array.from({length:10},()=> '—')):model.students.map(s=>{const state=model.days.get(key(s.id,d)),slots=new Map((state?.slots||[]).map(p=>[p.period,p]));
    for(const slot of slots.values()){if(slot.scheduleVacancy===true)totals.vacancies++;else totals[slot.status]++;if(Number.isInteger(slot.lateMinutes)&&slot.lateMinutes>0||slot.late===true)totals.late++;}
    const ref=model.refs.get(key(s.id,d)),proof=state?.parentEvidence,leave=state?.leave;
    const status=proof?.status&&evidenceStatus[proof.status]?esc(evidenceStatus[proof.status]):'';
    const details=[state?.dayDecision==='absent'?'غياب اليوم كامل':state?.dayDecision==='present'?'حضور اليوم':null,leave?('استئذان'+(clock(leave.minute)?' '+clock(leave.minute):'')):null,status||null,ref?esc(ref):null].filter(Boolean).join('<br>')||'—';
    return tr([esc(s.name),gradeName(s),...Array.from({length:7},(_,i)=>cell(slots.get(i+1),!!state)),details]);}).join('');
-  return '<section class="day'+(index?' page-break':'')+'"><h1>سجل حضور وغياب الطلاب حسب الحصص</h1><div class="meta-line"><span>'+date(d)+'</span><span>'+section+'</span><span>سجل يومي مستقل</span></div><table><colgroup><col style="width:15%"><col style="width:7%">'+Array.from({length:7},()=>'<col style="width:9%">' ).join('')+'<col style="width:15%"></colgroup><thead><tr><th>اسم الطالب</th><th>الصف</th>'+ord.map(x=>'<th>الحصة '+x+'</th>').join('')+'<th>الإفادة / المرجع</th></tr></thead><tbody>'+rows+'</tbody></table><div class="legend">'+badge('حاضر','ok')+badge('غائب','abs')+badge('مستأذن','leave')+badge('جزئي','leave')+badge('لم يرصد','unset')+badge('حصة شاغرة','unset')+' <span class="late">التأخر يظهر مع حالة الحضور ولا يستبدلها</span></div><p class="counts">حاضر: '+totals.present+' • غائب: '+totals.absent+' • مستأذن: '+totals['excused-leave']+' • جزئي: '+totals.partial+' • غير مرصود: '+totals.unrecorded+' • حصص شاغرة: '+totals.vacancies+' • تأخر مسجل: '+totals.late+'</p><p class="note">الغياب بعذر يبقى غيابًا؛ المرفقات الأصلية المرتبطة بالإفادات المعتمدة في الملحق. (—) حصة غير مجدولة؛ غير مهيأ = لا يوجد تحضير للطالب في هذا اليوم.</p></section>';
+  return '<section class="day'+(index?' page-break':'')+'"><h1>سجل حضور وغياب الطلاب حسب الحصص</h1><div class="meta-line"><span>'+(data.blankTemplate?'—':date(d))+'</span><span>'+section+'</span><span>'+(data.blankTemplate?'النموذج الفارغ دون إنشاء سجل':'سجل يومي مستقل')+'</span></div><table><colgroup><col style="width:15%"><col style="width:7%">'+Array.from({length:7},()=>'<col style="width:9%">' ).join('')+'<col style="width:15%"></colgroup><thead><tr><th>اسم الطالب</th><th>الصف</th>'+ord.map(x=>'<th>الحصة '+x+'</th>').join('')+'<th>الإفادة / المرجع</th></tr></thead><tbody>'+rows+'</tbody></table><div class="legend">'+badge('حاضر','ok')+badge('غائب','abs')+badge('مستأذن','leave')+badge('جزئي','leave')+badge('لم يرصد','unset')+badge('حصة شاغرة','unset')+' <span class="late">التأخر يظهر مع حالة الحضور ولا يستبدلها</span></div><p class="counts">حاضر: '+totals.present+' • غائب: '+totals.absent+' • مستأذن: '+totals['excused-leave']+' • جزئي: '+totals.partial+' • غير مرصود: '+totals.unrecorded+' • حصص شاغرة: '+totals.vacancies+' • تأخر مسجل: '+totals.late+'</p><p class="note">الغياب بعذر يبقى غيابًا؛ المرفقات الأصلية المرتبطة بالإفادات المعتمدة في الملحق. (—) حصة غير مجدولة؛ غير مهيأ = لا يوجد تحضير للطالب في هذا اليوم.</p></section>';
  }).join('')||'<h1>سجل حضور وغياب الطلاب حسب الحصص</h1><p>لا توجد أيام تحضير مسجلة في الفترة المحددة.</p>';
  const evidencePages=model.proofs.map((p,i)=>{
   const proof=p.proof,signature=safeInk(proof.signature),files=p.files.map(f=>'<li><bdi dir="ltr">'+esc(f.ref)+'</bdi> • '+esc(f.name)+' <small>('+esc(f.type)+') — الأصل مضمّن'+(f.type.startsWith('audio/')?' صوتيًا؛ لا صفحة مرئية':f.firstPage?('، صفحة '+f.firstPage+(f.lastPage!==f.firstPage?'–'+f.lastPage:'')): ' وصفحات عرض بعد الملحق')+'</small></li>').join('');
@@ -91,20 +92,18 @@ async function renderStudentRegister(data){
  }
  const bodyRender=async()=>{const html=registerHtml(data,model);if(Buffer.byteLength(html)>950000)fail(413,'السجل كبير؛ اختر صفًا أصغر لتصدير جميع الوقائع دون حذف');return PDFDocument.load(await renderHtml(html),{updateMetadata:false});};
  let body=await bodyRender(),stable=false;
- // First physical page is the approved cover. Compute physical page ranges
- // for the actual appended originals, render index again, and verify that
+ // First physical page is now the actual daily table with approved Ministry
+ // header. Compute physical page ranges for appended originals, render index
+ // again, and verify that
  // the ranges still match the resulting document; never print guessed pages.
  for(let attempt=0;attempt<3;attempt++){
-  const before=body.getPageCount();let page=before+2;
+  const before=body.getPageCount();let page=before+1;
   for(const item of model.attachments.values())if(item.pages){item.firstPage=page;item.lastPage=page+item.pages-1;page+=item.pages;}
   if(!model.attachments.size){stable=true;break;}
   body=await bodyRender();if(body.getPageCount()===before){stable=true;break;}
  }
  if(!stable)fail(409,'تعذر تثبيت أرقام صفحات المرفقات؛ أعد محاولة التصدير');
- const original=await PDFDocument.load(fs.readFileSync(path.join(__dirname,'..','templates4985','identity-03.pdf')),{updateMetadata:false});
- if(original.getPageCount()!==2)throw Error('Unexpected approved student identity pages');
  const pdf=await PDFDocument.create({updateMetadata:false});
- const [cover]=await pdf.copyPages(original,[0]);pdf.addPage(cover);
  for(const page of await pdf.copyPages(body,body.getPageIndices()))pdf.addPage(page);
  for(const item of model.attachments.values()){
   // Embed exact bytes as the authoritative original, in addition to the
@@ -131,7 +130,7 @@ async function renderStudentRegister(data){
   }
   if(pdf.getPageCount()>200)fail(413,'عدد صفحات السجل كبير؛ اختر نطاقًا أصغر');
  }
- pdf.setTitle('سجل حضور وغياب الطلاب حسب الحصص');pdf.setSubject(data.from+(data.synthetic?' — معاينة اصطناعية':''));
+ pdf.setTitle('سجل حضور وغياب الطلاب حسب الحصص');pdf.setSubject(data.blankTemplate?'نموذج فارغ دون إنشاء سجل':data.from+(data.synthetic?' — معاينة اصطناعية':''));
  const bytes=Buffer.from(await pdf.save({useObjectStreams:false,updateFieldAppearances:false}));
  if(bytes.length>30*1024*1024)fail(413,'الملف أكبر من حد التصدير؛ اختر فترة أو صفًا أصغر لتصدير جميع المستندات');
  return bytes;

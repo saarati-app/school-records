@@ -1,5 +1,5 @@
 'use strict';
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{createHash}=require('node:crypto');
+const {test}=require('node:test'),assert=require('node:assert/strict'),{createHash}=require('node:crypto');
 const {PDFDocument,PDFName,PDFDict,PDFArray,PDFRawStream,decodePDFRawStream,StandardFonts}=require('pdf-lib');
 const {prepare,registerHtml,renderStudentRegister}=require('../server-development/v5-student-register-pdf.cjs');
 const day='2027-02-07';
@@ -15,7 +15,7 @@ test('daily student record shows late separately and rejects range, unapproved e
  assert.throws(()=>prepare({...f,evidence:[{...a,sha:'0'.repeat(64)}]}),{status:409});
  assert.throws(()=>prepare({...f,evidence:[{...a,studentId:'demo-2'}]}),{status:403});
 });
-test('actual PDF preserves cover bytes and embedded originals, appends visual pages with no active annotation, and uses vector fonts', {timeout:30000},async()=>{
+test('actual PDF opens directly on daily table with vector fonts, preserves embedded originals and appends safe visual pages', {timeout:30000},async()=>{
  const proof=await PDFDocument.create();const page=proof.addPage([595.28,841.89]);const font=await proof.embedFont(StandardFonts.Helvetica);page.drawText('SYNTHETIC EVIDENCE ONLY',{x:40,y:700,font,size:18});
  // Non-executable marker in the source page action dictionary; visual copy strips it while original attached bytes remain exact.
  page.node.set(PDFName.of('AA'),proof.context.obj({SyntheticMarker:'test'}));
@@ -24,15 +24,14 @@ test('actual PDF preserves cover bytes and embedded originals, appends visual pa
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==','base64');
  const data=fixture();data.evidence=[attach('e1','إثبات تجريبي.pdf','application/pdf',bytes),attach('e2','صورة تجريبية.png','image/png',png)];
  const output=await renderStudentRegister(data),doc=await PDFDocument.load(output,{throwOnInvalidObject:true});
- assert.equal(doc.getPageCount(),5,'cover, one daily table, one approved evidence page, original PDF page, original image page');
- const original=await PDFDocument.load(fs.readFileSync(path.join(__dirname,'../templates4985/identity-03.pdf')));
- const xobjects=p=>p.node.Resources().lookup(PDFName.of('XObject'));
- const a=xobjects(original.getPage(0)),b=xobjects(doc.getPage(0));assert.deepEqual(a.keys().map(String),b.keys().map(String));
- for(const k of a.keys())assert.deepEqual(Buffer.from(a.lookup(k).getContents()),Buffer.from(b.lookup(k).getContents()),'approved cover stream unchanged');
- assert.ok(doc.getPage(1).node.Resources().lookup(PDFName.of('Font')).keys().length>0,'register uses embedded vector fonts');
- assert.equal(doc.getPage(3).node.get(PDFName.of('AA')),undefined);
+ assert.equal(doc.getPageCount(),4,'one daily table, one approved evidence page, original PDF page, original image page: no separate cover');
+ const resources=doc.getPage(0).node.Resources();assert.ok(resources.lookup(PDFName.of('Font')).keys().length>0,'first daily table uses embedded vector fonts');
+ const x=resources.lookup(PDFName.of('XObject'));assert.ok(x.keys().some(k=>{const image=x.lookup(k);return image.dict.get(PDFName.of('Subtype'))===PDFName.of('Image')&&Number(image.dict.get(PDFName.of('Width')).toString())===588&&Number(image.dict.get(PDFName.of('Height')).toString())===331;}),'first table retains actual Ministry logo');
+ assert.equal(doc.getPage(2).node.get(PDFName.of('AA')),undefined);
  const names=doc.catalog.lookup(PDFName.of('Names'),PDFDict).lookup(PDFName.of('EmbeddedFiles'),PDFDict).lookup(PDFName.of('Names'),PDFArray);
  assert.equal(names.size(),4);const embedded=new Map();
  for(let i=0;i<names.size();i+=2){const name=names.get(i).decodeText(),file=names.lookup(i+1,PDFDict),stream=file.lookup(PDFName.of('EF'),PDFDict).lookup(PDFName.of('F'),PDFRawStream);embedded.set(name,Buffer.from(decodePDFRawStream(stream).decode()));}
  assert.deepEqual(embedded.get('E-001-01.pdf'),bytes);assert.deepEqual(embedded.get('E-001-02.png'),png);
 });
+
+test('blank student daily template is a single table, no fake pupil or date',async()=>{const data={from:'2000-01-01',to:'2000-01-01',students:[],evidence:[],blankTemplate:true},html=registerHtml(data);assert.match(html,/النموذج الفارغ دون إنشاء سجل/);assert.match(html,/الحصة السابعة/);assert.doesNotMatch(html,/2000-01-01/);assert.throws(()=>prepare({...fixture(),blankTemplate:true}),{status:400});const doc=await PDFDocument.load(await renderStudentRegister(data));assert.equal(doc.getPageCount(),1);assert.ok(doc.getPage(0).node.Resources().lookup(PDFName.of('Font')).keys().length>0);});

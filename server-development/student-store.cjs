@@ -18,12 +18,12 @@ function open(pool,{reviewedCalendar=false,boundRoster=false}={}){
  // never infer identity from a display name or from an unapproved draft.
  async function waitingDirectory(c,a,{lockStage=true}={}){
   const stage=boundRoster?(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1'+(lockStage?' FOR SHARE':''),[a.school])).rows[0]?.payload:null;
-  const staff=(await c.query("SELECT id,role FROM hani_sign_accounts WHERE school=$1 AND active=true AND role IN ('teacher','manager') ORDER BY id FOR SHARE",[a.school])).rows,actual=new Map(staff.map(x=>[x.id,x])),sourceMap=new Map(),boundAccounts=new Set();
+  const staff=(await c.query("SELECT id,role FROM hani_sign_accounts WHERE school=$1 AND active=true AND role IN ('teacher','manager') ORDER BY id FOR SHARE",[a.school])).rows,actual=new Map(staff.map(x=>[x.id,x])),sourceMap=new Map(),boundAccounts=new Set(),displayNames=new Map();
   if(boundRoster&&Array.isArray(stage?.staff)){
    const links=(await c.query('SELECT source_staff_id AS source,account FROM hani_staff_account_bindings WHERE school=$1',[a.school])).rows;
-   for(const row of links){if(actual.get(row.account)?.role!=='teacher'||stage.staff.filter(x=>String(x.id??'')===row.source).length!==1||links.filter(x=>x.source===row.source).length!==1||links.filter(x=>x.account===row.account).length!==1||(stage.rawRetiredStaff2026||[]).some(x=>String(x.id)===row.source))continue;sourceMap.set(row.source,row.account);boundAccounts.add(row.account);}
+   for(const row of links){if(actual.get(row.account)?.role!=='teacher'||stage.staff.filter(x=>String(x.id??'')===row.source).length!==1||links.filter(x=>x.source===row.source).length!==1||links.filter(x=>x.account===row.account).length!==1||(stage.rawRetiredStaff2026||[]).some(x=>String(x.id)===row.source))continue;sourceMap.set(row.source,row.account);boundAccounts.add(row.account);const exact=stage.staff.find(x=>String(x.id??'')===row.source),n=typeof exact?.name==='string'?exact.name.trim():'';if(n&&n.length<=150&&!/[\p{Cc}\p{Cf}]/u.test(n))displayNames.set(row.account,n);}
   }
-  return {staff:boundRoster?staff.filter(x=>x.role==='manager'||boundAccounts.has(x.id)):staff,actual,resolve(id){if(id==null)return null;if(actual.has(id))return id;return typeof id==='string'?sourceMap.get(id)||null:null}};
+  return {staff:boundRoster?staff.filter(x=>x.role==='manager'||boundAccounts.has(x.id)):staff,actual,displayName(id){return actual.get(id)?.role==='manager'?'مدير المدرسة':displayNames.get(id)||null;},resolve(id){if(id==null)return null;if(actual.has(id))return id;return typeof id==='string'?sourceMap.get(id)||null:null}};
  }
  const choices=['unrecorded','completed','not-completed','not-applicable'];
  function followup(input){const out={};for(const key of ['participation','homework','recitation','behavior','skills']){if(!choices.includes(input[key]))fail(400,'Invalid '+key);out[key]=input[key]}for(const key of ['notes','work']){if(typeof input[key]!=='string'||input[key].length>2000)fail(400,'Invalid '+key);out[key]=input[key].trim()}return out}

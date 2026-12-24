@@ -55,7 +55,7 @@ function clear(){archiveEpoch++;archiveObserver?.disconnect();archiveObserver=nu
  }catch(e){if(params.get('pendingDraft')){notice(e.message,'error');$('batchSave').disabled=true;}else panel.hidden=true;}
 }
 let archiveData=null,archiveView=null,archiveEpoch=0,archiveObserver=null,archiveShowingForm=false;
-const archiveMode=()=>owner?.role==='manager'&&(simple&&params.get('v5')==='1'&&params.get('form')!=='1'||waitingOnly&&!params.has('date'));
+const archiveMode=()=>owner?.role==='manager'&&(simple&&params.get('v5')==='1'&&params.get('form')!=='1'||waitingOnly&&(params.get('daily')==='1'||!params.has('date')));
 function archiveNode(tag,text){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el}
 function archiveState(d){return d?.approved?'معتمد':d?'بانتظار الإجراء — '+d.signed+'/'+d.total:'لا يوجد مستند توقيع مرتبط'}
 function archivePdfPath(d){return '/api/signing/records/'+encodeURIComponent(d.id)+'/preview-pdf?version='+d.version}

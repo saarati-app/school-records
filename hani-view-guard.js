@@ -148,7 +148,7 @@ function returnModule(view,source){
 }
 function openModuleFromChild(url,source){
  const panel=appPanel;if(!panel||panel.frame?.contentWindow!==source)return false;const target=moduleTarget(url,panel.role);if(!target||target===panel.target)return false;if(panel.returning||!moduleChildDraft(panel))return true;panel.returning=true;
- void(async()=>{try{await verifyModuleActor(panel.role,panel.actor);if(appPanel!==panel)return;panel.stack.push(panel.target);loadModuleFrame(panel,target);}catch(e){if(sessionRejected(e))moduleSessionLost(panel);else moduleStatus(panel,'تعذر فتح السجل الآخر؛ بقيت في السجل الحالي.');}finally{panel.returning=false;}})();return true;
+ void(async()=>{try{await verifyModuleActor(panel.role,panel.actor);if(appPanel!==panel)return;let previous=panel.target;try{const here=new URL(panel.frame.contentWindow.location.href);if(panel.path==='/hani-staff-ledger.html'&&here.pathname===panel.path)previous=moduleTarget(here.href,panel.role)||previous;}catch{}panel.stack.push(previous);loadModuleFrame(panel,target);}catch(e){if(sessionRejected(e))moduleSessionLost(panel);else moduleStatus(panel,'تعذر فتح السجل الآخر؛ بقيت في السجل الحالي.');}finally{panel.returning=false;}})();return true;
 }
 
 async function ownerDestination(view){

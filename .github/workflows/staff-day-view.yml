@@ -1,7 +1,7 @@
 name: V5 staff daily canonical ledger verification
 on:
   push:
-    branches: [task/v5-unified-inner-cards-signatures-20261223, task/v5-signature-height-20261223, task/v5-retirement-restricted-role-20261223, task/v5-staff-day-view-20261222, task/v5-staff-day-canonical-fixture-20261223, hani-v5-6-development]
+    branches: [task/v5-pdf-ci-dependencies-20261224, task/v5-unified-inner-cards-signatures-20261223, task/v5-signature-height-20261223, task/v5-retirement-restricted-role-20261223, task/v5-staff-day-view-20261222, task/v5-staff-day-canonical-fixture-20261223, hani-v5-6-development]
     paths: [hani-staff-ledger.js, tests/hani-staff-manager-integrated.pg.test.cjs, .github/workflows/staff-day-view.yml]
 permissions:
   contents: read
@@ -37,7 +37,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
-      - run: apt-get update && apt-get install -y weasyprint fonts-noto-core postgresql-client
+      - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils postgresql-client
       - run: |
           for schema in schema sessions student-schema legacy-stage staff-account-binding; do
             psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"

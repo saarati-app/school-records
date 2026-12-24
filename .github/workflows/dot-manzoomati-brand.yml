@@ -1,7 +1,7 @@
 name: Dot Manzoomati product brand and private/public route boundary
 on:
   push:
-    branches: [task/v5-role-login-design-20261224, task/v5-manzoomati-brand-20261223, hani-v5-6-development]
+    branches: [task/v5-pdf-ci-dependencies-20261224, task/v5-role-login-design-20261224, task/v5-manzoomati-brand-20261223, hani-v5-6-development]
     paths: ['manzoomati.html','robots.txt','hani-push-manifest.webmanifest','hani-portal.html','hani-native-records-frame.html','server-development/hosted-app-surface.cjs','server-development/raw-release-badge.cjs','server-development/sequential-http.cjs','server-development/start.cjs','tests/hani-manzoomati-brand.test.cjs','.github/workflows/dot-manzoomati-brand.yml']
 permissions:
   contents: read
@@ -18,4 +18,5 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: apt-get update -qq && apt-get install -y --no-install-recommends poppler-utils
       - run: node --test --test-concurrency=1 tests/hani-manzoomati-brand.test.cjs tests/hani-app-install-contract.test.cjs tests/hani-raw-release-badge.test.cjs tests/hani-home-preview-navigation.browser.cjs tests/hani-universal-record-preview.browser.cjs tests/hani-cold-offline-home.browser.cjs

@@ -86,6 +86,13 @@ function open(pool,{numbering=false}={}){
   return {...item,canReview:item.status==='pending-review'&&active?.teacher===item.teacher};
  }
  return {
+ async teacherDisplayName(a){
+  // Authenticated teacher's own exact staff binding only; no roster/other names leave server.
+  const tables=(await pool.query("SELECT to_regclass('public.hani_staff_account_bindings') IS NOT NULL AS bound")).rows[0];if(!tables?.bound)return null;
+  const names=await pool.query("SELECT p->>'name' AS name FROM hani_sign_accounts a JOIN hani_staff_account_bindings b ON b.account=a.id AND b.school=a.school JOIN hani_legacy_stage s ON s.school=a.school CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(s.payload->'staff')='array' THEN s.payload->'staff' ELSE '[]'::jsonb END) p WHERE a.id=$1 AND a.active=true AND a.role='teacher' AND p->>'id'=b.source_staff_id",[a.id]);
+  const value=names.rowCount===1&&typeof names.rows[0].name==='string'?names.rows[0].name.trim():null;
+  return value&&value.length<=150&&!/[\p{Cc}\p{Cf}]/u.test(value)?value:null;
+ },
  absenceDrafts(a,id=null){return transaction(a,async(c,w)=>{
   if(id!==null&&!uuid(id))fail(400,'معرف مسودة غير صالح');
   const stage=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR SHARE',[w.school])).rows[0];

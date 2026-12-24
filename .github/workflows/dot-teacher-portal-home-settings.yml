@@ -1,0 +1,38 @@
+name: Dot teacher portal home and independent settings
+on:
+  push:
+    branches: [hani-v5-6-development, task/v5-teacher-portal-settings-20261224]
+    paths: ['hani-portal.html','hani-portal.js','hani-view-guard.js','hani-push-client.js','server-development/legacy-stage.cjs','server-development/sequential-http.cjs','server-development/push-notifications.cjs','tests/hani-teacher-portal-home-settings.pg.browser.cjs','.github/workflows/dot-teacher-portal-home-settings.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_teacher_portal
+        options: --health-cmd "pg_isready -U hani_test -d hani_teacher_portal" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_TEACHER_PORTAL_TEST_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_teacher_portal
+      HANI_TEACHER_PORTAL_EVIDENCE: teacher-portal-evidence
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: node --test tests/hani-teacher-portal-home-settings.pg.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: teacher-portal-home-settings
+          path: teacher-portal-evidence/*.png
+          if-no-files-found: ignore

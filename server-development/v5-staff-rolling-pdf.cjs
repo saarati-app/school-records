@@ -18,7 +18,7 @@ function ledgerHtml({teacher,from,to,events,names,twoSheets=false}){
  const tr=cells=>'<tr>'+cells.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
  const noRows=count=>'<tr><td colspan="'+count+'" class="empty">لا توجد وقائع مسجلة في الفترة المحددة.</td></tr>';
  const ref=e=>e.draft?esc(e.draft.id):'لا توجد مساءلة مرتبطة';
- const absenceRows=twoSheets?absences.flatMap(e=>{const rows=[];for(let t=Date.parse(e.from+'T12:00:00Z');t<=Date.parse(e.to+'T12:00:00Z');t+=86400000){const d=new Date(t),day=d.toISOString().slice(0,10);if(d.getUTCDay()>=5&&!e.calendarConflict)continue;rows.push(tr([dayName(day),date(day),esc(status(e)),esc(e.decision||'لم يحدد الإجراء بعد'),ref(e)]));}return rows;}).join('')||noRows(5):absences.map(e=>tr([weekdayRange(e),date(e.from),date(e.to),esc(status(e)),ref(e)])).join('')||noRows(5);
+ const absenceRows=twoSheets?absences.flatMap(e=>{const rows=[];for(let t=Date.parse(e.from+'T12:00:00Z');t<=Date.parse(e.to+'T12:00:00Z');t+=86400000){const d=new Date(t),day=d.toISOString().slice(0,10);if(d.getUTCDay()>=5&&!e.calendarConflict)continue;rows.push(tr([dayName(day),date(day),esc(status(e)),esc(e.classification?((e.excuseAccepted?'قبول العذر':'عدم قبول العذر')+' — '+e.classification):(e.decision||'لم يحدد الإجراء بعد')),ref(e)]));}return rows;}).join('')||noRows(5):absences.map(e=>tr([weekdayRange(e),date(e.from),date(e.to),esc(status(e)),ref(e)])).join('')||noRows(5);
  // The deployed legacy ledger has no clock-time or duration columns. Explicit
  // placeholders avoid inferring them from notes or inventing midday permission.
  const timedRows=timed.map(e=>tr([weekdayRange(e),date(e.from),esc(formats[e.kind]),'غير مسجل','غير مسجل','غير مسجلة',esc(status(e)),ref(e)])).join('')||noRows(8);

@@ -69,10 +69,16 @@ async function grouped(staff,store,actor,q){
  for(const e of selected){if(e.draft)await record(e.draft,'absence');else await copy(await pdf.renderHtml(noteHtml('واقعة غياب — لم تصدر المساءلة',[esc(e.name),fmt(e.from)+' إلى '+fmt(e.to),'المساءلة لم تصدر بعد، ولا يوجد توقيع محفوظ لهذه الواقعة.'])));}
  if(kind==='accountability'&&!selected.length)await copy(await pdf.renderHtml(noteHtml('مساءلات الغياب التراكمية',[esc(person.name),'لا توجد مساءلات غياب مسجلة لهذا المعلم.'])));
  if(kind==='waiting'||kind==='day'&&dutyRows.length){
-  const dates=[...new Set(dutyRows.map(w=>w.date))].sort(),seen=new Set();
+  const dates=[...new Set(dutyRows.map(w=>w.date))].sort();
   if(!dates.length)await copy(await require('./staff-preview-templates.cjs').renderTemplate('waiting'));
-  for(const date of dates){const rows=dutyRows.filter(w=>w.date===date);await copy(await waiting.renderWaiting({day:date,from:date,to:date,rows,names:data.names,daily:true}));
-   for(const w of rows)if(w.draft&&!seen.has(w.draft.id)){seen.add(w.draft.id);await record(w.draft,'waiting');}
+  for(const date of dates){const rows=dutyRows.filter(w=>w.date===date),proofsById=new Map();
+   for(const w of rows)if(w.draft&&!proofsById.has(w.draft.id)){
+    const r=await store.read(actor,w.draft.id);
+    if(!r.id.startsWith('waiting-')||r.cancelled||r.version!==w.draft.version||r.slots.length!==2||r.slots[0].account!==w.cover||r.slots.some(s=>s.ink&&!require('./sequential-policy.cjs').validInk(s.ink)))fail(409,'تغير مستند الانتظار؛ أعد فتح المعاينة.');
+    if(r.approval)await store.pdf(actor,r.id,r.version); // exact archived original verified, not rewritten
+    proofsById.set(r.id,{slots:r.slots});
+   }
+   await copy(await waiting.renderWaiting({day:date,from:date,to:date,rows,names:data.names,daily:true,proofsById}));
   }
  }
  // Detect added/removed/revised rows after slow PDF rendering and avoid mixing

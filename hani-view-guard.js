@@ -89,9 +89,9 @@ async function ownerDestination(view){
   if(again.id!==who.id||again.school!==who.school||again.role!==who.role)throw Error('session changed');
   if(access.allowed===true&&access.nativeV5===true)return '/api/signing/v5-original/index.html'+(view==='home'?'':'?nav='+view);
  }
- return '/hani-portal.html'+(view==='home'?'':'#'+view);
+ const scoped=window.HaniRoleSession?.role===who.role&&['manager','teacher','parent'].includes(who.role)?'?role='+who.role:'';return '/hani-portal.html'+scoped+(view==='home'?'':'#'+view);
 }
-function portalSection(view){const box=doc.querySelector('#home:not([hidden])');if(!box)return false;if(view==='home'){box.scrollIntoView({block:'start'});return true;}const target=view==='favorites'?doc.querySelector('#favoriteControls')?.closest('details'):doc.querySelector('#passwordControls:not([hidden])')||doc.querySelector('#supervisorControls:not([hidden])')||box.querySelector('.home-header');if(!target)return false;if(target.tagName==='DETAILS')target.open=true;target.scrollIntoView({block:'start'});return true;}
+function portalSection(view){const box=doc.querySelector('#home:not([hidden])');if(!box)return false;if(window.HaniPortalView?.show?.(view))return true;if(view==='home'){box.scrollIntoView({block:'start'});return true;}const target=view==='favorites'?doc.querySelector('#favoriteControls')?.closest('details'):doc.querySelector('#passwordControls:not([hidden])')||doc.querySelector('#supervisorControls:not([hidden])')||box.querySelector('.home-header');if(!target)return false;if(target.tagName==='DETAILS')target.open=true;target.scrollIntoView({block:'start'});return true;}
 async function destination(view){
  if(navigating)return;
  try{if(window.parent!==window&&window.parent.location.origin===location.origin&&new URLSearchParams(location.search).get('embed')==='1'&&new URLSearchParams(location.search).get('paper')==='1'){const parent=window.parent,dlg=parent.document.getElementById('hani-paper-attendance-dialog');if(dlg?.open){parent.HaniViewGuard?.closeModal();if(!dlg.open&&view!=='home')parent.schoolLocalViewOpen?.(view);return;}}}catch{}

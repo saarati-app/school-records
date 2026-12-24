@@ -101,6 +101,47 @@ body[data-entry-role="parent"] #login{border:1px solid #d6c7ae;box-shadow:0 20px
 .role-emblem{display:none;width:72px;height:72px;border:1px solid;border-radius:21px;place-items:center;margin-bottom:20px}.role-emblem svg{width:41px;height:41px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.role-emblem [data-role-icon]{display:none}body[data-entry-role] .role-emblem{display:grid}body[data-entry-role="manager"] [data-role-icon="manager"],body[data-entry-role="teacher"] [data-role-icon="teacher"],body[data-entry-role="parent"] [data-role-icon="parent"]{display:block}
 #roleMismatch{padding:14px;border:1px solid #dcc9a4;border-radius:13px;background:#fff8e9;color:#63481e;line-height:1.7;margin:10px 0}#roleMismatch p{color:inherit;margin:0 0 7px}#roleMismatch a{color:#174b3d;font-weight:700;text-decoration:underline}
 @media(max-width:580px){.role-emblem{width:56px;height:56px;border-radius:16px;margin-bottom:12px}.role-emblem svg{width:32px;height:32px}body[data-entry-role] .login-hero h1{font-size:clamp(27px,7vw,35px)}}
+/* Account/settings are independent from the school task dashboard. */
+#home[data-portal-role="teacher"]{--tile-mint:#dfefe7;--tile-sky:#e1edf6;--tile-gold:#f8eccd;--tile-lilac:#ece6f8;padding:clamp(14px,3vw,33px)}
+#home[data-portal-role="teacher"] .home-header{background:linear-gradient(120deg,#224c60,#315f72);border:1px solid #91bdb1;box-shadow:0 6px 0 #1d4350,0 13px 24px #254c6022}
+#home[data-portal-role="teacher"] .home-header>div{flex:1;min-width:0;text-align:center}
+#home[data-portal-role="teacher"] .home-header h2{overflow-wrap:anywhere;font-size:clamp(21px,3vw,32px)}
+#home[data-portal-role="teacher"] .home-header p{color:#e0f0ee}
+#home[data-portal-role="teacher"] .teacher-day-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:14px 0 27px}
+#home[data-portal-role="teacher"] :is(.teacher-day-grid a,#links a){align-items:center;justify-content:center;text-align:center;min-width:0;min-height:116px;border:1px solid #c3d6ce;border-bottom:4px solid #a0c2b1;border-radius:17px;box-shadow:0 4px 0 #d1e1d880,0 8px 16px #234b3820;background:linear-gradient(145deg,#fff,var(--tile-mint));color:#174638;font-size:clamp(15px,1.7vw,18px);gap:6px;padding:14px 12px;overflow-wrap:anywhere}
+#home[data-portal-role="teacher"] :is(.teacher-day-grid a,#links a):nth-child(4n+2){background:linear-gradient(145deg,#fff,var(--tile-sky));border-color:#c5d5e3;border-bottom-color:#a8c1d6}
+#home[data-portal-role="teacher"] :is(.teacher-day-grid a,#links a):nth-child(4n+3){background:linear-gradient(145deg,#fff,var(--tile-gold));border-color:#e5d6ab;border-bottom-color:#d7bd7e}
+#home[data-portal-role="teacher"] :is(.teacher-day-grid a,#links a):nth-child(4n){background:linear-gradient(145deg,#fff,var(--tile-lilac));border-color:#d8cce9;border-bottom-color:#c0abd9}
+#home[data-portal-role="teacher"] .teacher-day-grid strong{font-size:clamp(17px,1.8vw,21px);font-weight:800}
+#home[data-portal-role="teacher"] .teacher-day-grid span,#home[data-portal-role="teacher"] .teacher-day-grid small{font-size:14px;line-height:1.55}
+#home[data-portal-role="teacher"] .teacher-day-grid>p{grid-column:1/-1;text-align:center;color:#617b71;border:1px dashed #c3d6cb;border-radius:14px;padding:12px;margin:0}
+#home[data-portal-role="teacher"] #links{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(138px,1fr)}
+#home[data-portal-role="teacher"]:not([data-portal-view="settings"]) .portal-account-only{display:none!important}
+#home[data-portal-role="teacher"]:not([data-portal-view="favorites"]) #favoriteSettings{display:none!important}
+#home[data-portal-role="teacher"]:is([data-portal-view="settings"],[data-portal-view="favorites"]) [data-teacher-day]{display:none!important}
+#home[data-portal-role="teacher"][data-portal-view="settings"] .portal-home-only{display:none!important}
+#teacherSettingsTitle{margin:0 0 18px;text-align:center}
+#teacherSettingsTitle h3{margin:0;font-size:24px}
+#teacherSettingsTitle p{color:#60776d;margin:5px 0;font-size:15px}
+#home[data-portal-role="teacher"] .portal-account-only:not(#teacherSettingsTitle){margin:0 0 15px;border:1px solid #cde0d6;border-radius:15px;background:linear-gradient(145deg,#fff,#edf5f0);padding:15px 17px;box-shadow:0 3px 0 #c1d5ca55}
+#home[data-portal-role="teacher"] #homeRecovery:empty,#home[data-portal-role="teacher"] #portalPush:empty{display:none!important}
+#home[data-portal-role="teacher"] #homeRecovery p{margin:0}
+#home[data-portal-role="teacher"] #passwordControls summary{font-size:18px;text-align:center;padding:5px}
+#home[data-portal-role="teacher"] #passwordChangeForm{max-width:620px;margin:15px auto 0}
+#home[data-portal-role="teacher"] #offlineControl{text-align:center}
+#home[data-portal-role="teacher"] #favoriteSettings{margin:0 0 23px}
+#home[data-portal-role="teacher"] #links [data-favorite="yes"]{outline:2px solid #d4b56a;outline-offset:-2px}
+#home[data-portal-role="teacher"][data-portal-view="favorites"] #links a:not([data-favorite="yes"]){display:none!important}
+#favoriteEmpty{text-align:center;color:#60776d;padding:12px}
+.hani-push-status{display:inline-flex;align-items:center;justify-content:center;min-height:38px;border-radius:10px;font-weight:800;padding:8px 13px;margin:0 0 10px;border:1px solid #ccd7d0;background:#f1f5f2;color:#5c6d62}
+.hani-push-status[data-state="enabled"]{color:#165a37;background:#e1f5e5;border-color:#91c8a1}
+.hani-push-status[data-state="disabled"],.hani-push-status[data-state="unavailable"]{color:#a02e38;background:#fbe5e7;border-color:#e2a4a9}
+#portalPush [data-push-control]{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center;text-align:center}
+#portalPush [data-push-control] .hani-push-status,#portalPush [data-push-control] p,#portalPush [data-push-control] h3{grid-column:1/-1;margin:0}
+#portalPush [data-push-control] p{font-size:14px;color:#58746a}
+#portalPush [data-push-control] button[data-push-action="off"]{background:#a23b48}
+@media(max-width:920px){#home[data-portal-role="teacher"] .teacher-day-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:580px){#home[data-portal-role="teacher"] #links{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(124px,1fr)}#home[data-portal-role="teacher"] .teacher-day-grid{gap:11px;margin:11px 0 23px}#home[data-portal-role="teacher"] :is(.teacher-day-grid a,#links a){min-height:110px;padding:12px 8px}#home[data-portal-role="teacher"] .home-header{align-items:center;flex-direction:row}#home[data-portal-role="teacher"] .home-header h2{font-size:21px}#portalPush [data-push-control]{grid-template-columns:1fr}#home[data-portal-role="teacher"] .portal-account-only:not(#teacherSettingsTitle){padding:13px}}
 </style>
 <link rel="manifest" href="/hani-push-manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="/hani-push-icon.png"></head>
 <body>
@@ -135,11 +176,11 @@ body[data-entry-role="parent"] #login{border:1px solid #d6c7ae;box-shadow:0 20px
   </div>
 </section>
 <section id="home" hidden>
-  <div class="home-header"><div><h2 id="welcome"></h2><p>بوابات منظومتي المدرسية</p></div><button id="logout">تسجيل الخروج</button></div>
-  <!-- HANI_ACCOUNT_RECOVERY_LINK --><div id="ownerQuickLink" hidden></div><div id="ownerCounters" hidden aria-live="polite" style="padding:12px 16px;margin-bottom:16px;background:#f1f8f4;border:1px solid #b5d7c6;border-radius:12px;line-height:1.75"></div><details id="passwordControls" hidden><summary>تغيير كلمة المرور</summary><form id="passwordChangeForm"><label>كلمة المرور الحالية<input id="currentPassword" type="password" autocomplete="current-password" required></label><label>كلمة المرور الجديدة (٨ أحرف أو أرقام فأكثر)<input id="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><small>يمكن استخدام حروف فقط أو أرقام فقط، دون اشتراط رموز. اختر كلمة غير شائعة.</small><label>تأكيد كلمة المرور<input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><button type="submit">حفظ كلمة المرور</button></form></details>
-  <details><summary>تخصيص المفضلة على هذا الجهاز</summary><div id="favoriteControls"></div></details>
-  <p><button id="haniOfflinePrepareButton" type="button">تجهيز العمل دون إنترنت</button></p><h3 class="module-heading">السجلات والخدمات</h3>
-  <div id="links"></div>
+  <div class="home-header"><div><h2 id="welcome"></h2><p id="welcomeSubtitle">بوابات منظومتي المدرسية</p></div><button id="logout">تسجيل الخروج</button></div>
+  <div id="teacherSettingsTitle" class="portal-account-only" hidden><h3>إعدادات حساب المعلم</h3><p>إدارة حسابك وتنبيهات هذا الجهاز</p></div><div id="homeRecovery" class="portal-account-only"><!-- HANI_ACCOUNT_RECOVERY_LINK --></div><div id="ownerQuickLink" hidden></div><div id="ownerCounters" hidden aria-live="polite" style="padding:12px 16px;margin-bottom:16px;background:#f1f8f4;border:1px solid #b5d7c6;border-radius:12px;line-height:1.75"></div><details id="passwordControls" class="portal-account-only" hidden><summary>تغيير كلمة المرور</summary><form id="passwordChangeForm"><label>كلمة المرور الحالية<input id="currentPassword" type="password" autocomplete="current-password" required></label><label>كلمة المرور الجديدة (٨ أحرف أو أرقام فأكثر)<input id="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><small>يمكن استخدام حروف فقط أو أرقام فقط، دون اشتراط رموز. اختر كلمة غير شائعة.</small><label>تأكيد كلمة المرور<input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><button type="submit">حفظ كلمة المرور</button></form></details>
+  <details id="favoriteSettings"><summary>تخصيص المفضلة على هذا الجهاز</summary><div id="favoriteControls"></div></details>
+  <div id="portalPush" class="portal-account-only"></div><p id="offlineControl" class="portal-account-only"><button id="haniOfflinePrepareButton" type="button">تجهيز العمل دون إنترنت</button></p><h3 id="servicesHeading" class="module-heading portal-home-only">السجلات والخدمات</h3>
+  <p id="favoriteEmpty" hidden>لم تضف سجلات إلى المفضلة بعد.</p><div id="links" class="portal-home-only"></div>
   <section id="supervisorControls" hidden>
     <h3>وصول المشرف</h3>
     <label>حساب المشرف<select id="supervisorAccount"></select></label>

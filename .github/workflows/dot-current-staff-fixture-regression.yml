@@ -1,0 +1,58 @@
+name: Dot current V5 staff archive entry fixture regression
+on:
+  push:
+    branches: [task/v5-calendar-personal-batch-fixtures-20261224]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: calendar
+            db: hani_calendar
+            pw: '1.51.1'
+          - suite: personal
+            db: hani_personal_ledger
+            pw: '1.58.2'
+          - suite: batch
+            db: hani_test
+            pw: '1.51.1'
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: ${{ matrix.db }}
+        ports: [5432:5432]
+        options: --health-cmd "pg_isready -U hani_test" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_CALENDAR_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_calendar
+      HANI_PERSONAL_LEDGER_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_personal_ledger
+      HANI_TEST_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_test
+      HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_STAFF_ARTIFACTS: /tmp/hani-staff-artifacts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@${{ matrix.pw }}
+      - run: npx playwright install --with-deps webkit chromium
+      - run: sudo apt-get update && sudo apt-get install -y weasyprint fonts-noto-core
+      - if: matrix.suite == 'calendar'
+        run: |
+          for schema in schema sessions student-schema; do psql "$HANI_CALENDAR_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"; done
+          node --test tests/hani-central-v5-calendar.pg.test.cjs
+      - if: matrix.suite == 'personal'
+        run: node --test tests/hani-personal-teacher-ledger.pg.browser.cjs
+      - if: matrix.suite == 'batch'
+        run: |
+          for schema in schema sessions student-schema legacy-stage staff-account-binding account-login-name; do psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"; done
+          node --test tests/hani-staff-ledger.test.cjs tests/hani-dot-staff-batch-core.pg.test.cjs

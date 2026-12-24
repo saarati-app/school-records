@@ -99,7 +99,32 @@ function projectRetired(base,local,remote,rosterBase){
 
 const initialDefaults={school:'مدرستي',director:'مدير المدرسة',year:'١٤٤٨',serial:1};
 function idMap(a){if(!Array.isArray(a)||a.some(x=>!plain(x)||!['string','number'].includes(typeof x.id)||String(x.id).trim()===''))return null;const m=new Map(a.map(x=>[String(x.id),x]));return m.size===a.length?m:null}
+// Raw V5 represents the selected semester in root fields, and the other
+// semester under semStore12. A switch does not delete records. Align the three
+// snapshots to one selected representation before the normal ID-based merge.
+// Never infer a semester from a record date/title/period or silently combine
+// an ambiguous duplicate current-semester bucket.
+const semesterFields=['events','late','letters','meetings','duties','plans','serial','evidence12','surveys12','tests12','improve12'];
+const semesterOf=x=>Number(x?.sem12)===2?2:1;
+function alignSemester(x,target){
+ if(!plain(x)||semesterOf(x)===target)return x;
+ const from=semesterOf(x),store=x.semStore12??{};
+ if(!plain(store)||has(store,from)||has(store,target)&&!plain(store[target]))return null;
+ const previous=store[target]||{},active={};
+ for(const key of semesterFields)if(has(x,key))active[key]=x[key];
+ const nextStore={...store,[from]:active};delete nextStore[target];
+ const result={...x,sem12:target,semStore12:nextStore};
+ for(const key of semesterFields)result[key]=has(previous,key)?previous[key]:key==='serial'?1:['plans','evidence12'].includes(key)?{}:[];
+ return result;
+}
 function merge(base,local,remote,rosterBase=null){
+ const beforeLocal=semesterOf(local),beforeRemote=semesterOf(remote),beforeBase=semesterOf(base);
+ const aligned=beforeLocal!==beforeRemote||base!==null&&beforeBase!==beforeLocal;
+ if(aligned){const target=base!==null&&beforeLocal!==beforeBase&&beforeRemote===beforeBase?beforeLocal:beforeRemote;
+  const b=base===null?null:alignSemester(base,target),l=alignSemester(local,target),r=alignSemester(remote,target);
+  if(base!==null&&!b||!l||!r)return {conflicts:['semStore12'],payload:null,details:[]};
+  base=b;local=l;remote=r;
+ }
  const projection=projectRetired(base,local,remote,rosterBase);local=projection.local;if(projection.issues.length)return {conflicts:projection.issues.map(x=>'staff.retired['+x.ids[0]+']'),payload:null};
  const first=base===null,conflicts=[],details=[];const conflict=(path,l=absent,r=absent,tokens=[])=>{if(!conflicts.includes(path)){conflicts.push(path);if(tokens.length)details.push({path,tokens,local:pack(l),remote:pack(r)})}return absent};
  function node(b,l,r,path,tokens=[]){
@@ -141,7 +166,7 @@ function merge(base,local,remote,rosterBase=null){
  }
  const payload=node(first?absent:base,local,remote,'');
  if(!conflicts.length&&Array.isArray(payload?.staff)&&identityIssues(payload,payload).length)conflict('staff.identity');
- if(conflicts.length)return {conflicts,payload:null,details};
+ if(conflicts.length)return {conflicts,payload:null,details:aligned?details.filter(x=>x.tokens?.[0]==='staff'||x.tokens?.[0]==='schedule20'):details};
  let merged={...payload};for(const k of serverOnly)if(has(remote,k))merged[k]=remote[k];for(const a of remote?.rawRetiredStaff2026||[])merged=retireProjection(merged,a.id,a.account).payload;return {conflicts:[],payload:merged};
 }
 // During a root conflict, reconcile independent staff by stable ID. Never synthesize an

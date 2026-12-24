@@ -8,6 +8,7 @@ test('mounted teacher exact compact tasks and real attachments, meeting purpose 
  let server,win,apple;
  try{
   for(const f of ['schema.sql','sessions.sql','legacy-stage.sql','staff-account-binding.sql','student-schema.sql','student-period-workflow.sql','student-period-replay.sql','daily-device.sql','notification-receipts.sql'])await pool.query(fs.readFileSync(path.join(root,'server-development',f),'utf8'));
+  await pool.query(fs.readFileSync(path.join(root,'drafts/staff-reconciliation/staff-evidence-schema.sql'),'utf8'));
   if(artifact)fs.mkdirSync(artifact,{recursive:true});
   const assets=require('../server-development/start.cjs').assets(),raw=require('../server-development/original-v5-assets.cjs').originalV5Assets(),prefix='/api/signing/v5-original/';Object.assign(assets,raw);const rawEntry=assets[prefix+'index.html'];rawEntry.body=Buffer.from(require('../server-development/hosted-app-surface.cjs').apply(rawEntry.body.toString('utf8')));
   const staff=require('../server-development/staff-ledger.cjs').open(pool,{boundRoster:true});

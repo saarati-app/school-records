@@ -3,7 +3,7 @@
   const $=id=>document.getElementById(id);
   const status=(text,kind='info')=>window.HaniVisualStatus?.show?window.HaniVisualStatus.show($('status'),text,kind):($('status').textContent=text);
   const allowed=new Set(['manager','teacher','parent']);
-  const labels={'message-review':'مراسلة تنتظر الاعتماد','message':'مراسلة معتمدة','absence-review':'إفادة تنتظر الاعتماد','attendance-review':'رصد حصة ينتظر مراجعة المدير','day-inquiry':'غياب يوم كامل — طلب إفادة','period-absence':'غياب عن الحصة','leave':'استئذان الطالب','period-missing-submission':'حصة انتهت دون رصد متابعة','period-followup-review':'متابعة حصة تنتظر اعتماد المدير','period-followup-notice':'إشعار متابعة معتمد من المدير','period-followup-reply-review':'رد ولي أمر ينتظر الاعتماد','period-followup-reply':'رد ولي أمر معتمد'};
+  const labels={'message-review':'مراسلة تنتظر الاعتماد','message':'مراسلة معتمدة','absence-review':'إفادة تنتظر الاعتماد','attendance-review':'رصد حصة ينتظر مراجعة المدير','day-inquiry':'غياب يوم كامل — طلب إفادة','daily-absence':'غياب الطالب — طلب إفادة يومية','period-absence':'غياب عن الحصة','leave':'استئذان الطالب','period-missing-submission':'حصة انتهت دون رصد متابعة','period-followup-review':'متابعة حصة تنتظر اعتماد المدير','period-followup-notice':'إشعار متابعة معتمد من المدير','period-followup-reply-review':'رد ولي أمر ينتظر الاعتماد','period-followup-reply':'رد ولي أمر معتمد'};
   const sameSession=(a,b)=>a.id===b.id&&a.role===b.role&&a.school===b.school&&allowed.has(a.role);
   let epoch=0,pending=null,active=true;
   function invalidate(){
@@ -45,7 +45,7 @@
       }else{
         if(!Object.hasOwn(labels,item.kind))continue;
         article.textContent=labels[item.kind]+' — '+(item.date??'')+' — '+(item.kind==='period-missing-submission'?'الصف '+item.grade+' / '+item.section:safeIdentity(item))+(item.period?' — الحصة '+item.period:'')+' ';
-        const path=item.kind==='period-missing-submission'?(role==='teacher'?'/hani-teacher-followup.html':'/hani-attendance-ui.html'):item.kind==='period-followup-reply'?'/hani-teacher-followup.html':item.kind.startsWith('period-followup-')?'/hani-student-communications.html':['day-inquiry','period-absence','leave'].includes(item.kind)?'/hani-parent-day.html':['absence-review','attendance-review'].includes(item.kind)?'/hani-attendance-ui.html':'/hani-messages.html';
+        const path=item.kind==='period-missing-submission'?(role==='teacher'?'/hani-teacher-followup.html':'/hani-attendance-ui.html'):item.kind==='period-followup-reply'?'/hani-teacher-followup.html':item.kind.startsWith('period-followup-')?'/hani-student-communications.html':['day-inquiry','daily-absence','period-absence','leave'].includes(item.kind)?'/hani-parent-day.html':['absence-review','attendance-review'].includes(item.kind)?'/hani-attendance-ui.html':'/hani-messages.html';
         let query='?portal=1';
         if(path!=='/hani-messages.html'&&/^\d{4}-\d{2}-\d{2}$/.test(item.date||'')&&Number.isFinite(Date.parse(item.date))&&new Date(item.date+'T00:00:00Z').toISOString().slice(0,10)===item.date){
           query+='&date='+item.date;

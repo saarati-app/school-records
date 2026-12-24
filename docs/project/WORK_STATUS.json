@@ -1,16 +1,16 @@
 {
-  "last_verified": "2026-12-24T07:06:51Z",
+  "last_verified": "2026-12-24T07:22:21Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "V5.13 published externally verified; approved role-specific login designs and public HTTPS role links.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "34f55b862de2ee9949de5d9400af2501c35b5c50",
-  "staging_deployed_sha": "34f55b862de2ee9949de5d9400af2501c35b5c50",
-  "infra_ref": "c3bafec01d126e6963f8d7789f35adce4669faac",
-  "deployment_run": 51532258491,
-  "external_acceptance_run": 51532656192,
+  "verified_code_base": "36a38d2d54bf926573255e4468cc878024a16ba5",
+  "staging_deployed_sha": "36a38d2d54bf926573255e4468cc878024a16ba5",
+  "infra_ref": "eb8138b11bc04f45f16e42bdb9b1e8ce384aca3a",
+  "deployment_run": 51534715121,
+  "external_acceptance_run": 51535085099,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "V5.18 live; teacher navigation latency investigation V5.19 in isolated work. User physical acceptance pending.",
-  "next": "Verify V5.19 measured improvements and coordinate next deployment.",
+  "active_scope": "V5.19 live; V5.20 teacher folders/historical followup, persistent all-portal navigation, notification task states in isolated work.",
+  "next": "Review and integrate folder/historical and app shell without overlap, then notification state changes.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,7 +55,7 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "42211f621ec9eb6068b2ec9d7d18b1a4360d26cc",
+  "previous_staging_deployed_sha": "34f55b862de2ee9949de5d9400af2501c35b5c50",
   "verified_release": {
     "sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
     "scope": "V5 exact universal PDF preview, native raster/WebKit white fix, in-app PDF attachments/timetable, shared menu visual system/settings, public root PWA install identity",
@@ -5647,6 +5647,26 @@
     "verified_at_utc": "2026-12-24T07:06:51Z",
     "scope": "Reproduced Invalid teacher from stale canonical timetable with exact source/active binding resolver, neutral intentionally unassigned noncore slots, explicit core/invalid vacancies, historical records immutable; waiting derived from published canonical classes without pupils, typed persistent duty and later pupil projection, exact bound candidates and manager fallback. General raw V5 meetings use central sequential engine, generated identities and scoped parent signature notification, message idempotency and approval/PDF. Role notices actual audience scope tested; notice-specific lost acknowledgement and external push receipt not verified. Production stale slot counts or actual user submission status not read; physical device acceptance separately pending.",
     "known_legacy_fixtures": "Native V5 old URL expectations, old calendar button label and historical Arabic date assertions; exact full and rootless passed.",
+    "physical_acceptance": false
+  },
+  "v5_navigation_speed_20261224": {
+    "status": "published externally verified",
+    "version": "V5.19",
+    "live_sha": "36a38d2d54bf926573255e4468cc878024a16ba5",
+    "focused_speed": 51533239925,
+    "focused_pwa": 51533239882,
+    "focused_teacher_settings": 51533239965,
+    "shared_pwa": 51533601868,
+    "shared_teacher": 51533601746,
+    "shared_raw_sync": 51533601826,
+    "shared_offline": 51533601842,
+    "full": 51533601816,
+    "rootless": 51533601832,
+    "stage": 51534715121,
+    "external": 51535085099,
+    "deployed_at_utc": "2026-12-24T07:21:10Z",
+    "verified_at_utc": "2026-12-24T07:22:21Z",
+    "scope": "Removed redundant manager access/session preflight when teacher/parent returns Home, preserved scoped destination validation and active draft guards; same page settings/favorites, no login flash; periodic sync preserved. Controlled PG browser test 140ms API delay: Chromium Home 819→240ms; WebKit Home 852→276ms, settings 190→23ms Chromium and 246→100ms WebKit. WebKit messages opening 2440→870ms, Chromium unchanged. Modules still same-origin pages; persistent shell separate pending. Physical device acceptance not yet verified.",
     "physical_acceptance": false
   }
 }

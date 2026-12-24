@@ -1,4 +1,4 @@
-name: V5 exact previous renderer contention reproduction
+name: V5 minimal exact pre-fix PDF busy HTTP reproduction
 on:
   push:
     branches: [task/v5-pdf-contention-repro-20261224]
@@ -29,4 +29,4 @@ jobs:
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: node --test tests/hani-raw-template-previews.test.cjs tests/hani-meeting-identity.test.cjs
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
-      - run: node --test tests/dot-meeting-groups.pg.browser.cjs
+      - run: node --test tests/hani-pdf-render-contention-repro.pg.cjs

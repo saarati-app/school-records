@@ -5,7 +5,7 @@ function fixture(){
  const c={release(){},async query(q,args){
   if(q.startsWith('SELECT id,school'))return {rowCount:1,rows:[{id:'manager',school:'sandbox'}]};
   if(q.startsWith('INSERT INTO hani_sign_accounts')){writes.push(args);return {rowCount:1,rows:[{id:args[0]}]}}
-  if(q.startsWith('SELECT id,role FROM hani_sign_accounts')){return {rowCount:1,rows:[{id:args[0],role:'teacher'}]}}
+  if(q.startsWith('SELECT a.id,a.role,COALESCE(to_jsonb(a)')){assert.equal(args[1],'sandbox');return {rowCount:1,rows:[{id:args[0],role:'teacher',login:args[0]}]}}
   return {rowCount:1,rows:[]};
  }};
  return {store:open({connect:async()=>c}),writes};

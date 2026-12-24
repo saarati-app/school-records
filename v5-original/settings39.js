@@ -89,6 +89,8 @@ draw=function(){oldDraw();decorate();app.querySelectorAll("[data-bridge27=toggle
  }
  window.HaniRetirementVacancies=Object.freeze({list:vacancies2026,candidates:vacancyCandidates,render(){const openVacancies=vacancies2026();   if(openVacancies.length){const notice=document.createElement('section');notice.id='teacherRetirementVacancies';notice.className='panel';notice.style.cssText='border:2px solid #e9a6a6;background:#fff5f5;color:#9b2424';add(notice,'h3','شواغر تحتاج إعادة الإسناد ('+openVacancies.length+')');const entries=add(notice,'ul'),rows=[];for(const v of openVacancies){const label=v.kind==='duty'?'مهمة: '+v.role:[v.day||'',v.period?'الحصة '+v.period:'',v.grade?'الصف '+v.grade:'',v.section?'الشعبة '+v.section:'',v.subject||''].filter(Boolean).join('، ');const li=add(entries,'li',label+(v.effective&&v.effective>today()?' — يبدأ '+v.effective:'')+' — بعد نقل '+v.names.join('، '));const host=add(li,'div','جارٍ التحقق من المعلمين المناسبين…');host.dataset.haniVacancySuggestions='1';rows.push({v,host});}const refresh=add(notice,'button','تحديث اقتراحات الإسناد');refresh.type='button';refresh.onclick=()=>void fillVacancySuggestions(notice,rows);queueMicrotask(()=>void fillVacancySuggestions(notice,rows));const open=add(notice,'button','إعادة الإسناد من منسوبي المدرسة');open.type='button';open.onclick=()=>go('staff');return notice;}
 return null;}});
+ const assignmentCss=document.createElement('style');assignmentCss.textContent='#centralTeacherAssignments{border:1px solid #bfd9c9!important;background:#f1f9f3!important;border-radius:16px;padding:15px!important;box-shadow:0 3px 0 #d3e5d9}#centralTeacherAssignments h3{font-size:20px;color:#17573c;margin:0 0 8px}#centralTeacherAssignments .central-assignment-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:9px;margin:10px 0}#centralTeacherAssignments .central-assignment-card{display:grid;gap:7px;padding:11px;background:white;border:1px solid #c6dfce;border-radius:13px;box-shadow:0 2px 0 #d5e9dc}#centralTeacherAssignments .central-assignment-card b{font-size:18px;color:#15523c}#centralTeacherAssignments .central-assignment-grades{display:flex;flex-wrap:wrap;gap:6px}#centralTeacherAssignments .central-assignment-grades span{border-radius:9px;background:#dff1e5;padding:5px 9px;font-weight:700;color:#174d36}#centralTeacherAssignments[data-state=unavailable]{background:#fff7f4!important}';document.head.append(assignmentCss);
+ let activeAssignmentRefresh=null;window.addEventListener('hani-teacher-assignment-saved',e=>{const source=e.detail?.source;if(typeof source==='string')void activeAssignmentRefresh?.(source,e.detail?.revision)});window.addEventListener('focus',()=>void activeAssignmentRefresh?.());window.addEventListener('online',()=>void activeAssignmentRefresh?.());setInterval(()=>{if(!document.hidden)void activeAssignmentRefresh?.()},10000);
  function panel(){
   if(route==='staff'){
    if(app.querySelector('#retiredStaff2026'))return;
@@ -105,6 +107,33 @@ return null;}});
   const editor=app.querySelector('#editor');if(editor)editor.after(section);else app.append(section);
   let busy=false;
   const current=()=>section.isConnected&&route==='staffForm'&&String(draft?.id)===source;
+  const summary=document.createElement('section');summary.id='centralTeacherAssignments';summary.className='panel';summary.dataset.source=source;const summaryTitle=add(summary,'h3','المواد والصفوف المسندة لهذا المعلم');const summaryStatus=add(summary,'p','جارٍ التحقق من الجدول المركزي…');summaryStatus.setAttribute('role','status');const summaryGrid=add(summary,'div');summaryGrid.className='central-assignment-grid';section.before(summary);
+  let summaryBusy=false,summaryPending=false,minRevision=0;
+  const refreshSummary=async(expectedSource,revision)=>{
+   if(!current()||expectedSource&&expectedSource!==source)return;if(Number.isSafeInteger(revision)&&revision>minRevision)minRevision=revision;if(summaryBusy){summaryPending=true;return}summaryBusy=true;
+   try{
+    if(!navigator.onLine)throw Error('لا يوجد اتصال للتحقق من الإسناد الحالي.');
+    for(let attempt=0;attempt<3;attempt++){
+     const [me,links,ref]=await Promise.all([request('me'),request('legacy-stage/bindings'),request('v5-timetable-reference')]);const again=await request('me');if(!current())return;
+     if(!sameActor(me,again)||ref.actor!==me.id||!Number.isSafeInteger(ref.revision)||!Number.isSafeInteger(links.revision))throw Error('تعذر التحقق من الجلسة أو النسخة المركزية.');
+     if(ref.revision!==links.revision||ref.revision<minRevision)continue;
+     const found=links.bindings.filter(x=>String(x.source)===source);if(found.length>1)throw Error('تعذر تحديد ارتباط المعلم الفريد.');
+     const binding=found[0],account=binding&&(links.accountDetails||[]).find(x=>x.id===binding.target);
+     summaryGrid.replaceChildren();summary.dataset.revision=String(ref.revision);summary.dataset.state='ready';delete summary.dataset.boundAccount;
+     if(!binding||!account?.active||binding.active!==true||!links.staff.some(x=>String(x.id)===source)){summaryStatus.textContent='اربط حساب معلم نشطًا بهذا الملف لعرض المواد والصفوف المسندة.';return;}
+     summary.dataset.boundAccount=binding.target;
+     const reference=ref.reference,own=(reference?.assignments||[]).filter(x=>x.account===binding.target);
+     if(!own.length){summaryStatus.textContent=reference?'لا توجد مواد وصفوف مسندة لهذا المعلم في الجدول المركزي.':'لم يُحفظ جدول مركزي بعد.';return;}
+     const groups=new Map();
+     for(const assignment of own){const subject=reference.subjects?.[assignment.key],grade=reference.grades?.find(g=>Number(g.grade)===Number(assignment.grade));if(!subject?.name||!grade?.label)throw Error('تعذر التحقق من مسمى مادة أو صف في الجدول المركزي.');if(!groups.has(assignment.key))groups.set(assignment.key,{name:subject.name,grades:[]});groups.get(assignment.key).grades.push({number:Number(grade.grade),label:grade.label});}
+     for(const [key,group] of groups){const card=add(summaryGrid,'div');card.className='central-assignment-card';card.dataset.subject=key;add(card,'b',group.name);const grades=add(card,'div');grades.className='central-assignment-grades';for(const grade of group.grades.sort((a,b)=>a.number-b.number)){const tag=add(grades,'span',grade.label);tag.dataset.grade=String(grade.number)}}
+     summaryStatus.textContent='توزيع محفوظ في الجدول المركزي؛ اعتماد جدول الحضور والانتظار إجراء مستقل.';return;
+    }
+    throw Error('البيانات تتحدث حاليًا؛ ستتم إعادة التحقق تلقائيًا.');
+   }catch(e){if(current()){summaryGrid.replaceChildren();summary.dataset.state='unavailable';delete summary.dataset.revision;delete summary.dataset.boundAccount;summaryStatus.textContent=e.message||'تعذر التحقق من الإسناد المركزي.'}}
+   finally{summaryBusy=false;if(summaryPending){summaryPending=false;queueMicrotask(()=>void refreshSummary())}}
+  };
+  activeAssignmentRefresh=refreshSummary;void refreshSummary();
   const status=t=>{if(current())info.textContent=t};
   const button=(label,fn)=>{const b=add(controls,'button',label);b.type='button';b.className='primary';b.style.margin='5px';b.onclick=fn;return b};
   const open=()=>{if(current())(window.HaniViewGuard?.navigate||location.assign.bind(location))('/hani-v5-timetable.html?sourceStaff='+encodeURIComponent(source)+'&assignMatrix=1');};
@@ -150,7 +179,7 @@ return null;}});
      section.dataset.boundAccount=binding.target;
      const remove=section.querySelector('[data-raw-delete-staff2026]');
      if(remove)remove.textContent='حذف المعلم وحساب البوابة';
-     button('تحديث الحالة',()=>load());
+     button('تحديث الحالة',()=>{void load();void refreshSummary()});
      return;
     }
     status('لا يوجد حساب بوابة مرتبط بهذا المعلم. اختر اسم المستخدم وكلمة المرور لإنشاء حسابه أو اربط حسابًا موجودًا.');
@@ -164,7 +193,7 @@ return null;}});
       const payload={expectedAccount:me.id,revision:links.revision,source,...(generate?{generate:true,loginName,password}:{target}),...(!links.staff.some(x=>x.id===source)?{profileName:String(profile.name)}:{})};
       const v=await request('legacy-stage/bindings',payload);
       if(generate&&(!v.generated||v.loginName!==loginName))throw Error('تعذر تأكيد اسم المستخدم الجديد؛ حدّث سجل المعلم.');
-      if(!current()||!sameActor(me,await request('me')))return;controls.replaceChildren();status('تم الربط الدائم لهذا الملف.');
+      if(!current()||!sameActor(me,await request('me')))return;controls.replaceChildren();status('تم الربط الدائم لهذا الملف.');void refreshSummary();
       if(v.generated&&v.loginName){if(v.loginName!==loginName)throw Error('تعذر تأكيد اسم المستخدم؛ حدّث الحساب.');busy=false;await load('تم إنشاء حساب البوابة وربطه بمعرف المعلم؛ كلمة المرور التي اخترتها لا تُعرض');return}
       button('تعديل المواد والصفوف وجدول هذا المعلم',open);button('عرض إجراءات الحساب',()=>load());
      }catch(e){status(e.message);button('تحديث حالة الربط',()=>load());}finally{busy=false;if(current())disable(false)}

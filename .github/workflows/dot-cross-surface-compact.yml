@@ -1,7 +1,7 @@
 name: Dot cross-surface compact audit
 on:
   push:
-    branches: [task/v5-cross-surface-compact-20261224, task/v5-guides-meetings-integrated-20261224]
+    branches: [task/v5-cross-surface-compact-20261224, task/v5-guides-meetings-integrated-20261224, task/v5-cross-nav-guard-20261224]
 permissions:
   contents: read
 jobs:
@@ -37,6 +37,7 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
+      - run: node --test tests/hani-module-navigation.test.cjs
       - run: node --test tests/hani-cross-surface-compact.pg.browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()

@@ -11,7 +11,7 @@ function parse(body){
  const m=text.match(/^([^\n]+)\nالمدرسة: ([^\n]*)\nرئيس الاجتماع: ([^\n]*)\nالتاريخ: (\d{4}-\d{2}-\d{2})\nرقم الاجتماع: ([^\n]*)\nالفصل والفترة: ([^\n]*)\nالمكان: ([^\n]*)\nالوقت: ([^\n]*)\nجدول الأعمال:\n([\s\S]*?)\nالتوصيات المقترحة:\n([\s\S]*?)\nالقرارات المعتمدة:\n([\s\S]*?)\nموعد الاجتماع القادم: ([^\n]*)(?:\nحضور مدير المدرسة: ([^\n]*))?\nالحاضرون:\n([\s\S]*)$/);
  if(!m)return null;
  const [,title,school,director,date,number,period,place,time,agenda,recommendations,decisions,next,managerAttendance,people]=m;
- const item=catalog.find(c=>c.title===title);if(!item)return null;
+ const item=catalog.find(c=>c.title===title)||extensions.legacyExam(title);if(!item)return null;
  return {title,school,director,date,number,period,place,time,agenda,recommendations,decisions,next,managerAttendance,people:people.split('\n').filter(Boolean),...(purpose?{purpose}:{}),id:Number(item.id.slice(1))};
 }
 function overlayHtml(d,rects,r,{preview=false}={}){
@@ -27,7 +27,7 @@ function overlayHtml(d,rects,r,{preview=false}={}){
  for(let p=0;p<2;p++){const suffix=p+1;field('header_number_'+suffix,d.number,p);dateField('header_date_'+suffix,d.date,p);field('school_name_'+suffix,d.school,p)}
  dateField('date',d.date,0);field('number',d.number,0);field('place',d.place+' · '+d.period+(d.time==='—'?'':' · '+d.time),0);field('person',d.director,0);
  field('agenda_heading','محاور الاجتماع',0,{heading:true});field('recommendations_heading','توصيات مقترحة للمناقشة والاعتماد',0,{heading:true});
- const agenda=d.agenda.replace(/^بداية الاختبارات: (\d{4}-\d{2}-\d{2})$/m,(_,v)=>{const date=meetingDates.dates(v);return date?'بداية الاختبارات: '+date.hijri+' هـ / '+date.gregorian+' م':v});
+ const agenda=d.agenda.replace(/^(بداية الاختبارات(?: الشهرية)?): (\d{4}-\d{2}-\d{2})$/m,(_,label,v)=>{const date=meetingDates.dates(v);return date?label+': '+date.hijri+' هـ / '+date.gregorian+' م':v});
  field('agenda',agenda,0,{long:true});field('meeting_recommendations',d.recommendations,0,{long:true});field('actual_decisions',d.decisions,0,{long:true});
  dst[0].push('<div class="field status" style="left:150pt;top:156pt;width:295pt;height:18pt">'+(r.transactionNumber?'رقم المعاملة: '+esc(r.transactionNumber)+' · ':'')+''+(preview?'معاينة قبل الاعتماد · ليست مستندًا معتمدًا':'محضر معتمد بالتوقيع التتابعي · النسخة التجريبية')+'</div>');
  const separate=d.purpose?purposes.layout(r):null;const teachers=separate?separate.attendanceSlots:r.slots.filter(x=>x.role==='teacher'),manager=separate?separate.approval:r.slots.find(x=>x.role==='manager');if(!manager||teachers.length!==d.people.length)throw Error('Attendance and signer mismatch');
@@ -45,7 +45,8 @@ function overlayHtml(d,rects,r,{preview=false}={}){
 async function identityPdf(r,{preview=false}={}){
  if(!preview&&(!policy.verify(r)||r.slots.some(x=>!x.ink)))throw Error('Approved meeting required');
  const d=parse(r.body);if(d&&r.transactionNumber)d.number=r.transactionNumber;if(!d)return null;if(d.purpose)purposes.layout(r);else if(r.slots.filter(x=>x.role==='teacher').length!==d.people.length)return null;
- const sourceBytes=fs.readFileSync(path.join(__dirname,'..','templates4985','identity-'+d.id+'.pdf'));
+ // Existing V5.26 records remain bound to their original PDF and title.
+ const sourceBytes=extensions.legacyExam(d.title)?fs.readFileSync(path.join(__dirname,'meeting-identity-history','identity-'+d.id+'-v5.26.pdf')):fs.readFileSync(path.join(__dirname,'..','templates4985','identity-'+d.id+'.pdf'));
  // New integrated groups bind the approved template bytes to the central,
  // immutable body. Never change the source silently after a request is created.
  const group=d.decisions.match(/(?:^|\n)(?:الملف المتكامل للقرار والتكليف والمهام|محضر الاجتماع العام) — قالب الهوية (\d+) SHA256:([a-f0-9]{64})(?:\n|$)/);

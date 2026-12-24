@@ -1,7 +1,7 @@
 name: V5 integrated official guides and meeting workflows
 on:
   push:
-    branches: [task/v5-guides-meetings-integrated-20261224]
+    branches: [task/v5-guides-meetings-integrated-20261224, task/v5-monthly-meetings-20261224]
 permissions:
   contents: read
 jobs:

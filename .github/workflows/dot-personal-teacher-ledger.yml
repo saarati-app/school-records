@@ -1,7 +1,8 @@
 name: Dot personal teacher full history ledger
 on:
   push:
-    branches: [task/v5-personal-teacher-ledger-20261224]
+    branches: [task/v5-personal-teacher-ledger-20261224, hani-v5-6-development]
+    paths: ['hani-staff-ledger.*', 'server-development/staff-ledger.cjs', 'server-development/sequential-http.cjs', 'tests/hani-personal-teacher-ledger.pg.browser.cjs', '.github/workflows/dot-personal-teacher-ledger.yml']
 permissions:
   contents: read
 jobs:

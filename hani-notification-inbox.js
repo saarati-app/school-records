@@ -23,12 +23,23 @@
     const digits=value.trim().replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)-(c>='۰'?0x06f0:0x0660))).replace(/[\s-]/g,'');
     return /^[0-9]{10}$/.test(digits)?'الطالب':String(item.studentLabel??item.student??'الطالب');
   }
+  function hijriDay(value){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(value||'')||!Number.isFinite(Date.parse(value+'T12:00:00Z')))return '';
+    try{const p=Object.fromEntries(new Intl.DateTimeFormat('ar-SA',{calendar:'islamic-umalqura',numberingSystem:'arab',timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(value+'T12:00:00Z')).map(x=>[x.type,x.value]));return [p.year,p.month,p.day].join('/')}catch{return ''}
+  }
+  function addDocumentDate(article,item){
+    const day=hijriDay(item.documentDate),end=hijriDay(item.documentEndDate);if(!day)return;
+    function numeral(value){const n=document.createElement('bdi');n.setAttribute('dir','ltr');n.textContent=value;return n}
+    const label=document.createElement('span');label.setAttribute('class','notification-document-date');label.textContent=end?' من ':' بتاريخ ';label.append(numeral(day));if(end){const to=document.createElement('span');to.textContent=' إلى ';label.append(to,numeral(end))}article.append(label);
+  }
   function render(items,role,account){
     const cards=[];
     for(const item of items){
       const article=document.createElement('article'),link=document.createElement('a');
       if(['signature-request','signature-approval'].includes(item.kind)){
-        article.textContent=item.kind==='signature-request'?'مستند ينتظر توقيعك — ':'مستند ينتظر اعتمادك — ';
+        article.textContent=item.documentTitle||'';
+        addDocumentDate(article,item);
+        const action=document.createElement('span');action.textContent=(item.documentTitle?' — ':'')+(item.kind==='signature-request'?'مستند ينتظر توقيعك — ':'مستند ينتظر اعتمادك — ');article.append(action);
         link.href='/hani-sequential-ui.html?portal=1&record='+encodeURIComponent(item.id);
         link.textContent='فتح المستند';
       }else{

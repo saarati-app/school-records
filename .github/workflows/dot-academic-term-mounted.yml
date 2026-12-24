@@ -2,7 +2,7 @@ name: Dot academic term mounted UI assurance
 on:
   push:
     branches: [task/v5-academic-browser-20261224, task/v5-academic-full-integration-20261224, task/v5-academic-settings-recovery-20261225, hani-v5-6-development]
-    paths: ['hani-*.js','v5-original/**','server-development/**','tests/hani-academic-scope*','tests/hani-manager-staff-archive.pg.browser.cjs','tests/hani-staff-compact-absence.pg.browser.cjs','tests/hani-app-module-navigation.pg.browser.cjs','.github/workflows/dot-academic-term-mounted.yml']
+    paths: ['hani-*.js','v5-original/**','server-development/**','tests/hani-academic-scope*','tests/hani-raw-boot-preload.test.cjs','tests/hani-manager-staff-archive.pg.browser.cjs','tests/hani-staff-compact-absence.pg.browser.cjs','tests/hani-app-module-navigation.pg.browser.cjs','.github/workflows/dot-academic-term-mounted.yml']
 permissions:
   contents: read
 jobs:
@@ -31,4 +31,4 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
-      - run: node --test tests/hani-academic-scope-client.test.cjs tests/hani-academic-scope.pg.browser.cjs
+      - run: node --test tests/hani-academic-scope-client.test.cjs tests/hani-academic-scope.pg.browser.cjs tests/hani-raw-boot-preload.test.cjs

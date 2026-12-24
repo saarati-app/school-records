@@ -96,8 +96,7 @@ test('manager daily page publishes two signed absence requests to actual teacher
   const pad=teacher.locator('#pad');await pad.scrollIntoViewIfNeeded();const b=await pad.boundingBox();assert.ok(b);
   await teacher.mouse.move(b.x+b.width*.2,b.y+b.height*.3);await teacher.mouse.down();
   await teacher.mouse.move(b.x+b.width*.6,b.y+b.height*.6,{steps:8});await teacher.mouse.up();
-  await teacher.locator('#sign').click();
-  await teacher.waitForFunction(()=>document.querySelector('#status')?.textContent==='تم حفظ التوقيع في الخادم');
+  const signing=teacher.waitForResponse(r=>r.url().endsWith('/records/'+r1+'/sign')&&r.request().method()==='POST');await teacher.locator('#sign').click();let signedResponse;try{signedResponse=await signing}catch(e){throw Error(e.message+' teacher status '+await teacher.locator('#status').textContent())}assert.equal(signedResponse.status(),200,await signedResponse.text());
   const signed=await record.read({id:m},r1);assert.equal(signed.accountability.reply,'Synthetic teacher explanation');assert.equal(signed.slots[1].signedBy,t1);
   const managerInbox=await (await req(m,'notification-inbox')).json();
   assert.ok(managerInbox.items.some(x=>x.id===r1&&x.kind==='signature-approval'));

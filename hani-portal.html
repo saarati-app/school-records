@@ -115,7 +115,8 @@ body[data-entry-role="parent"] #login{border:1px solid #d6c7ae;box-shadow:0 20px
 #home[data-portal-role="teacher"] .teacher-day-grid strong{font-size:clamp(17px,1.8vw,21px);font-weight:800}
 #home[data-portal-role="teacher"] .teacher-day-grid span,#home[data-portal-role="teacher"] .teacher-day-grid small{font-size:14px;line-height:1.55}
 #home[data-portal-role="teacher"] .teacher-day-grid>p{grid-column:1/-1;text-align:center;color:#617b71;border:1px dashed #c3d6cb;border-radius:14px;padding:12px;margin:0}
-#home[data-portal-role="teacher"] #links{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(138px,1fr)}
+#home[data-portal-role="teacher"] #links{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(140px,1fr)}
+#home[data-portal-role="teacher"] #links a{min-height:140px;font-size:clamp(16px,1.7vw,18px)}
 #home[data-portal-role="teacher"]:not([data-portal-view="settings"]) .portal-account-only{display:none!important}
 #home[data-portal-role="teacher"]:not([data-portal-view="favorites"]) #favoriteSettings{display:none!important}
 #home[data-portal-role="teacher"]:is([data-portal-view="settings"],[data-portal-view="favorites"]) [data-teacher-day]{display:none!important}
@@ -141,7 +142,7 @@ body[data-entry-role="parent"] #login{border:1px solid #d6c7ae;box-shadow:0 20px
 #portalPush [data-push-control] p{font-size:14px;color:#58746a}
 #portalPush [data-push-control] button[data-push-action="off"]{background:#a23b48}
 @media(max-width:920px){#home[data-portal-role="teacher"] .teacher-day-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:580px){#home[data-portal-role="teacher"] #links{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(124px,1fr)}#home[data-portal-role="teacher"] .teacher-day-grid{gap:11px;margin:11px 0 23px}#home[data-portal-role="teacher"] :is(.teacher-day-grid a,#links a){min-height:110px;padding:12px 8px}#home[data-portal-role="teacher"] .home-header{align-items:center;flex-direction:row}#home[data-portal-role="teacher"] .home-header h2{font-size:21px}#portalPush [data-push-control]{grid-template-columns:1fr}#home[data-portal-role="teacher"] .portal-account-only:not(#teacherSettingsTitle){padding:13px}}
+@media(max-width:580px){#home[data-portal-role="teacher"] #links{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(140px,1fr)}#home[data-portal-role="teacher"] .teacher-day-grid{gap:11px;margin:11px 0 23px}#home[data-portal-role="teacher"] :is(.teacher-day-grid a,#links a){padding:12px 8px}#home[data-portal-role="teacher"] .teacher-day-grid a{min-height:110px}#home[data-portal-role="teacher"] .home-header{align-items:center;flex-direction:row}#home[data-portal-role="teacher"] .home-header h2{font-size:21px}#portalPush [data-push-control]{grid-template-columns:1fr}#home[data-portal-role="teacher"] .portal-account-only:not(#teacherSettingsTitle){padding:13px}}
  .portal-header-actions{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;flex:0 0 auto}
  #portalManualRefresh{background:#ffffff19;border:1px solid #ffffff82;color:#fff;font-size:14px;min-height:44px;padding:8px 13px;border-radius:11px;font-weight:750}
  #portalManualRefresh span:first-child{font-size:22px;line-height:1;vertical-align:middle}

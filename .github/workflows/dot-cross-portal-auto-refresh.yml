@@ -1,7 +1,7 @@
 name: Dot cross-portal automatic refresh
 on:
   push:
-    branches: [hani-v5-6-development, dot-v5-cross-portal-auto-refresh-20261222, task/v5-portal-offline-cancellation-20261223]
+    branches: [task/v5-pwa-portal-refresh-20261224, hani-v5-6-development, dot-v5-cross-portal-auto-refresh-20261222, task/v5-portal-offline-cancellation-20261223]
     paths: ['hani-student-communications.*','hani-teacher-portfolio.*','hani-school-notices.*','tests/hani-cross-portal-auto-refresh.pg.browser.cjs','.github/workflows/dot-cross-portal-auto-refresh.yml']
 permissions:
   contents: read

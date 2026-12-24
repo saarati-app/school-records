@@ -102,7 +102,7 @@ function apply(source){
  swap("if(kind==='letters')p.header4955=['الرقم: '+ar(d.number),'التاريخ: '+hij(d.date)","if(kind==='letters')p.header4955=['الرقم: '+ar(d.transactionNumber||d.number),'التاريخ: '+hij(d.date)");
 
 // Only new drafts use the approved identity. Historical letters and archived PDFs retain their previous output.
-swap("assignment:a.go==='newAssignment',number:db.serial,date:today(),from:today(),to:today(),recipient:'من يهمه الأمر'","assignment:a.go==='newAssignment',letterIdentityVersion:1,number:null,date:window.HaniCentralLetterToday?.()||today(),from:today(),to:today(),recipient:''");
+swap("assignment:a.go==='newAssignment',number:db.serial,date:today(),from:today(),to:today(),recipient:'من يهمه الأمر'","assignment:a.go==='newAssignment',letterIdentityVersion:1,number:null,date:window.HaniCentralLetterToday?.()||today(),from:window.HaniCentralLetterToday?.()||today(),to:window.HaniCentralLetterToday?.()||today(),recipient:''");
 swap("field('عنوان الخطاب','title',d.title||(d.assignment?'تكليف معلم بمهام المدير':''))+field('إلى','recipient',d.recipient)","(d.assignment?'<input type=\"hidden\" name=\"title\" value=\"تكليف معلم بمهام المدير\">':field('الموضوع','title',d.title||'').replace('<input','<input maxlength=\"180\"'))+'<p>من: مدير مدرسة الحني الابتدائية</p>'+field('إلى','recipient',d.recipient).replace('<input','<input required maxlength=\"180\"')");
 swap("field('من','from',d.from,'date')","field('من تاريخ','from',d.from,'date')");
 swap("field('إلى','to',d.to,'date')","field('إلى تاريخ','to',d.to,'date')");

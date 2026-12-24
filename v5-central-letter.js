@@ -62,7 +62,7 @@
    if(record.cancelled)throw Error('هذا الطلب ملغى؛ لا يمكن إرساله مجددًا.');
    if(record.id!==recordId||String(record.transactionNumber)!==String(d.transactionNumber)||record.slots?.length!==2||record.slots[0]?.id!=='manager'||record.slots[0]?.account!==actor.id||record.slots[1]?.id!=='teacher'||record.slots[1]?.role!=='teacher'||(expectedTeacher&&record.slots[1]?.account!==expectedTeacher)||!record.source||!record.body?.startsWith('تكليف معلم بالقيام بأعمال مدير المدرسة\n'))throw Error('لم يطابق المستند المركزي التكليف؛ لم يُرسل شيء.');
    const finalActor=await getJson('me');if(finalActor.id!==actor.id)throw Error('تغيرت الجلسة؛ افتح التكليف مجدداً.');
-   window.HaniViewGuard?.remember();location.assign('/hani-sequential-ui.html?portal=1&v5=1&record='+encodeURIComponent(recordId));
+   const destination='/hani-sequential-ui.html?portal=1&v5=1&record='+encodeURIComponent(recordId);window.HaniViewGuard?.remember();if(typeof window.HaniViewGuard?.navigate==='function')window.HaniViewGuard.navigate(destination);else location.assign(destination);
   }finally{assignmentBusy=false;}
  };
  function mountAssignmentSigning(){
@@ -95,8 +95,8 @@
  function mountTableEditor(){
   if(typeof route==='undefined'||route!=='letterForm'||draft?.assignment)return;
   const f=document.getElementById('editor');if(!f||f.querySelector('[data-letter-table-editor]'))return;
-  const box=make('section');box.dataset.letterTableEditor='1';box.className='panel';box.style.cssText='min-width:0;max-width:100%;box-sizing:border-box';
-  box.append(make('h3','جدول داخل الخطاب (اختياري)'),make('p','اكتب النص في أي خلية. يمكن لصق جدول من Excel داخل الخلية الأولى. اختر التوقيع في الخانات المطلوبة فقط؛ كل شخص يوقع بحسابه. الحضور الشخصي يكون بتوقيع صاحب الحساب نفسه.'));
+  const box=make('details');box.dataset.letterTableEditor='1';box.className='letter-optional';box.style.cssText='min-width:0;max-width:100%;box-sizing:border-box';
+  box.append(make('summary','جدول داخل الخطاب (اختياري)'),make('p','اكتب في الخلايا أو الصق جدولًا من Excel. اختر التوقيع عند الحاجة.'));
   const controls=make('div');controls.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:end';
   function number(label,value,max,id){const wrap=make('label',label),n=make('input');n.type='number';n.min='1';n.max=String(max);n.value=String(value);n.id=id;n.style.cssText='width:90px;max-width:100%';wrap.append(n);controls.append(wrap);return n;}
   const rows=number('عدد الصفوف',draft.tableV1?.rows?.length||3,tableLimits.rows,'letter-table-rows'),cols=number('عدد الأعمدة',draft.tableV1?.rows?.[0]?.length||3,tableLimits.cols,'letter-table-cols');
@@ -104,12 +104,31 @@
   const set=button('إنشاء / تحديث الجدول','letter-table-create'),remove=button('إزالة الجدول','letter-table-remove'),refresh=button('تحديث حسابات التوقيع','letter-table-accounts');
   const info=make('p');info.setAttribute('role','status');info.id='letter-table-status';
   const scroll=make('div');scroll.style.cssText='overflow:auto;max-width:100%;width:100%;overscroll-behavior:contain';scroll.id='letter-table-grid';box.append(controls,info,scroll);
-  f.insertBefore(box,f.lastElementChild);
-  let options=[],valid=false;const item=draft;
+  const quick=make('details');quick.className='letter-optional';quick.dataset.letterQuickSign='1';const quickSummary=make('summary','تواقيع المعلمين بالعلم (اختياري)');const quickChoices=make('div');quickChoices.className='letter-quick-choices';const quickStatus=make('small');quickStatus.setAttribute('role','status');const quickAdd=make('button','إضافة المحددين');quickAdd.type='button';quickAdd.className='primary';quickAdd.id='letter-quick-add';quickAdd.disabled=true;quick.append(quickSummary,quickChoices,quickAdd,quickStatus);
+  f.insertBefore(quick,f.lastElementChild);f.insertBefore(box,f.lastElementChild);
+  let options=[],valid=false,loading=false;const item=draft;
+  const quickExisting=()=>new Set((item.tableV1?.rows||[]).flat().filter(c=>c.signer?.role==='teacher').map(c=>c.signer.account));
+  function paintQuick(){
+   if(!current())return;const previous=new Set([...quickChoices.querySelectorAll('input:checked:not(:disabled)')].map(i=>i.value)),selected=quickExisting();quickChoices.replaceChildren();
+   quickSummary.textContent='تواقيع المعلمين بالعلم (اختياري)'+(selected.size?' · '+selected.size+' محدد':'');
+   const teachers=options.filter(o=>o.signer.role==='teacher');if(!teachers.length){quickChoices.append(make('p',valid?'لا يوجد معلم مرتبط بحساب نشط.':'جارٍ تحميل المعلمين…'));quickAdd.disabled=true;return;}
+   for(const o of teachers){const l=make('label'),ch=make('input');ch.type='checkbox';ch.value=o.signer.account;ch.dataset.letterQuickTeacher='1';ch.checked=selected.has(ch.value)||previous.has(ch.value);ch.disabled=selected.has(ch.value);ch.onchange=()=>{quickAdd.disabled=!quickChoices.querySelector('input:checked:not(:disabled)')};l.append(ch,document.createTextNode(o.label.replace(/ — معلم$/,'')));quickChoices.append(l);}
+   quickAdd.disabled=!quickChoices.querySelector('input:checked:not(:disabled)');
+  }
+  quickAdd.onclick=()=>{
+   const selected=[...quickChoices.querySelectorAll('input:checked:not(:disabled)')].map(i=>options.find(o=>o.signer.account===i.value&&o.signer.role==='teacher')).filter(Boolean);
+   if(!selected.length||!valid)return;
+   const before=item.tableV1?.rows||[[{text:'اسم المعلم'},{text:'التوقيع بالعلم'}]],cols=before[0]?.length||2;
+   const signCount=before.flat().filter(c=>c.signer).length;
+   if(before.length+selected.length>tableLimits.rows||signCount+selected.length>tableLimits.signs){quickStatus.textContent='تجاوز الحد المسموح؛ اختصر الجدول أو قسّم الخطاب.';return;}
+   const next=before.concat(selected.map(o=>Array.from({length:cols},(_,j)=>j===0?{text:o.label.replace(/ — معلم$/,''),...(cols===1?{signer:{...o.signer}}:{})}:j===1?{text:'بالعلم',signer:{...o.signer}}:{text:''})));
+   item.tableV1={version:1,rows:next};rows.value=String(next.length);controls.querySelector('#letter-table-cols').value=String(cols);paint();quickStatus.textContent='تمت إضافة '+selected.length+' خانة توقيع.';quick.open=false;
+  };
+  quick.addEventListener('toggle',()=>{if(quick.open&&!valid&&!loading)void loadAccounts();else if(quick.open)paintQuick();});box.addEventListener('toggle',()=>{if(box.open&&!valid&&!loading)void loadAccounts();});
   const current=()=>box.isConnected&&route==='letterForm'&&draft===item;
   const cellOptions=(select,saved)=>{select.replaceChildren(new Option('بدون توقيع',''));for(const o of options)select.add(new Option(o.label,signerKey(o.signer)));const key=signerKey(saved);if(key&&!options.some(o=>signerKey(o.signer)===key))select.add(new Option('حساب محدد سابقًا — '+saved.account,key));select.value=key;};
   function paint(){
-   if(!current())return;scroll.replaceChildren();remove.disabled=!item.tableV1;
+   if(!current())return;scroll.replaceChildren();remove.disabled=!item.tableV1;paintQuick();
    if(!item.tableV1)return;
    const grid=make('table');grid.dir='rtl';grid.style.cssText='border-collapse:separate;border-spacing:6px;width:max-content;min-width:100%;text-align:start';
    item.tableV1.rows.forEach((row,ri)=>{const tr=grid.insertRow();row.forEach((cell,ci)=>{
@@ -117,23 +136,24 @@
     const label=make('label','صف '+(ri+1)+'، عمود '+(ci+1));const input=make('textarea');input.maxLength=tableLimits.cell;input.rows=3;input.value=cell.text;input.dataset.letterCell=(ri+1)+'-'+(ci+1);input.style.cssText='width:100%;min-width:140px;box-sizing:border-box;resize:vertical';
     input.oninput=()=>{cell.text=input.value;};label.append(input);td.append(label);
     input.addEventListener('paste',event=>{const pasted=event.clipboardData?.getData('text/plain');if(!pasted?.includes('\t'))return;const matrix=pasted.replace(/\r/g,'').trimEnd().split('\n').map(x=>x.split('\t'));if(ri+matrix.length>item.tableV1.rows.length||matrix.some(r=>ci+r.length>row.length||r.some(v=>v.length>tableLimits.cell))){event.preventDefault();info.textContent='البيانات المنسوخة أكبر من الجدول؛ وسّع الجدول أو اختصر النص أولاً.';return;}event.preventDefault();matrix.forEach((r,i)=>r.forEach((v,j)=>item.tableV1.rows[ri+i][ci+j].text=v));paint();});
-    const signLabel=make('label','التوقيع');const select=make('select');select.dataset.letterSigner=(ri+1)+'-'+(ci+1);select.style.cssText='width:100%;box-sizing:border-box';cellOptions(select,cell.signer);select.onchange=()=>{if(!select.value)delete cell.signer;else{const found=options.find(o=>signerKey(o.signer)===select.value);if(found)cell.signer={...found.signer};}};
+    const signLabel=make('label','التوقيع');const select=make('select');select.dataset.letterSigner=(ri+1)+'-'+(ci+1);select.style.cssText='width:100%;box-sizing:border-box';cellOptions(select,cell.signer);select.onchange=()=>{if(!select.value)delete cell.signer;else{const found=options.find(o=>signerKey(o.signer)===select.value);if(found)cell.signer={...found.signer};}paintQuick();};
     signLabel.append(select);td.append(signLabel);
    })});scroll.append(grid);
   }
   async function loadAccounts(){
-   try{info.textContent='جارٍ تحميل الحسابات الموثقة…';const actor=await getJson('me'),links=await getJson('legacy-stage/bindings'),directory=await getJson('account-admin');
+   if(loading)return;loading=true;try{info.textContent='جارٍ تحميل الحسابات الموثقة…';quickStatus.textContent='جارٍ تحميل المعلمين…';const actor=await getJson('me'),links=await getJson('legacy-stage/bindings'),directory=await getJson('account-admin');
     if(actor.role!=='manager'||!actor.id||directory.manager!==actor.id)throw Error('للمدير فقط');
     const result=[{label:'المدير — حسابك',signer:{role:'manager',account:actor.id}}];
     for(const binding of links.bindings||[]){const staff=(links.staff||[]).find(x=>x.id===binding.source);if(binding.active&&staff&&(directory.accounts||[]).some(x=>x.id===binding.target&&x.role==='teacher'&&x.active&&x.has_password))result.push({label:staff.name+' — معلم',signer:{role:'teacher',account:binding.target,sourceStaff:binding.source}});}
     for(const a of directory.accounts||[])if(a.role==='supervisor'&&a.active&&a.has_password&&!a.id.startsWith('supervisor-shared-'))result.push({label:a.id+' — مشرف بحساب شخصي',signer:{role:'supervisor',account:a.id}});
-    if(!current())return;options=result;valid=true;info.textContent='اختر حسابًا موثقًا، أو اترك الخانة نصية. لا يُرسل شيء قبل تأكيد المستند.';paint();
-   }catch(e){if(current())info.textContent='تعذر تحميل الحسابات. يمكنك تعبئة النص الآن، والتوقيعات بعد الاتصال.';}
+    if(!current())return;options=result;valid=true;info.textContent='اختر حسابًا موثقًا، أو اترك الخانة نصية.';quickStatus.textContent='';paint();
+   }catch(e){if(current()){info.textContent='تعذر تحميل الحسابات. يمكنك تعبئة النص الآن، والتوقيعات بعد الاتصال.';quickStatus.textContent='تعذر تحميل المعلمين؛ أعد فتح القائمة عند الاتصال.';}}finally{loading=false;}
   }
   set.onclick=()=>{const r=Number(rows.value),c=Number(cols.value);if(!Number.isInteger(r)||r<1||r>tableLimits.rows||!Number.isInteger(c)||c<1||c>tableLimits.cols){info.textContent='الحد ٢٠ صفًا و٦ أعمدة.';return;}const before=item.tableV1?.rows||[];if(before.some((row,i)=>row.some((cell,j)=>(i>=r||j>=c)&&(cell.text||cell.signer)))&&!confirm('سيُزال محتوى الخانات خارج الأبعاد الجديدة. متابعة؟'))return;item.tableV1={version:1,rows:Array.from({length:r},(_,i)=>Array.from({length:c},(_,j)=>before[i]?.[j]||{text:''}))};paint();if(!valid)void loadAccounts();};
   remove.onclick=()=>{if(!item.tableV1||!confirm('إزالة جدول هذه المسودة؟'))return;delete item.tableV1;paint();};
   refresh.onclick=()=>void loadAccounts();
-  f.addEventListener('submit',event=>{try{validateDraftTable(item.tableV1);}catch(e){event.preventDefault();event.stopImmediatePropagation();info.textContent=e.message;}},true);
+  f.addEventListener('submit',event=>{try{if(quickChoices.querySelector('input:checked:not(:disabled)')){quickAdd.click();if(quickChoices.querySelector('input:checked:not(:disabled)'))throw Error('راجع خانات التوقيع المحددة.');}validateDraftTable(item.tableV1);}catch(e){event.preventDefault();event.stopImmediatePropagation();info.textContent=e.message;}},true);
+  f.addEventListener('click',event=>{if(event.target.closest('button')?.textContent.trim()!=='معاينة قبل الحفظ')return;try{if(quickChoices.querySelector('input:checked:not(:disabled)')){quickAdd.click();if(quickChoices.querySelector('input:checked:not(:disabled)'))throw Error('راجع خانات التوقيع المحددة.');}validateDraftTable(item.tableV1)}catch(e){event.preventDefault();event.stopImmediatePropagation();quick.open=true;quickStatus.textContent=e.message}},true);
   paint();if(item.tableV1)void loadAccounts();
  }
  let tableBusy=false;
@@ -186,6 +206,23 @@
   const banner=document.createElement('p');banner.style.cssText='background:#fbe8e8;color:#8d3030;padding:12px;border-radius:8px';banner.textContent='مستند ملغى — '+String(cancelled.cancelled2026.reason||'')+' (الرقم والتاريخ محفوظان)';
   if(!app.querySelector('[data-native-cancel-banner]')){banner.dataset.nativeCancelBanner='1';app.prepend(banner);}
  }
- function installAssignmentMount(){if(typeof draw!=='function')return false;const previousDraw=draw;draw=function(){previousDraw();mountAssignmentSigning();mountTableEditor();mountTableSigning();showNativeCancellation()};mountAssignmentSigning();mountTableEditor();mountTableSigning();showNativeCancellation();return true;}
+ function mountCompactLetterForm(){
+  if(typeof route==='undefined'||route!=='letterForm'||!draft?.letterIdentityVersion)return;
+  const f=document.getElementById('editor');if(!f||f.dataset.letterCompact)return;f.dataset.letterCompact='1';f.classList.add('letter-compact-form');
+  if(!document.getElementById('letter-compact-style')){const css=make('style');css.id='letter-compact-style';css.textContent='.letter-compact-form{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px!important;align-items:start;padding:12px!important;min-width:0}.letter-compact-form>label{margin:0!important;min-width:0;display:block}.letter-compact-form>label>input:not(.hani-hijri-native),.letter-compact-form>label>select,.letter-compact-form>label>textarea{margin:4px 0 0!important;width:100%;box-sizing:border-box;min-width:0}.letter-compact-form>label>input:not(.hani-hijri-native),.letter-compact-form>label>select{min-height:42px}.letter-compact-form .letter-compact-wide,.letter-compact-form>details,.letter-compact-form>.formgrid,.letter-compact-form>.row{grid-column:1/-1;min-width:0}.letter-compact-form>.formgrid{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.letter-compact-form .letter-date-label>div{display:none!important}.letter-compact-form .letter-date-label .hani-hijri-field{margin:2px 0 0;gap:2px}.letter-compact-form .letter-optional{border:1px solid #bed4cc;border-radius:10px;padding:9px 12px;background:#f4f8f6;margin:0!important;box-sizing:border-box;max-width:100%}.letter-compact-form .letter-optional summary{font-weight:700;color:#174c43;cursor:pointer;min-height:22px}.letter-compact-form .letter-optional[open] summary{margin-bottom:10px}.letter-compact-form .letter-optional p{margin:4px 0}.letter-compact-form .letter-quick-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;max-height:230px;overflow:auto;overscroll-behavior:contain;margin-bottom:8px}.letter-compact-form .letter-quick-choices label{display:flex;align-items:center;gap:7px;border:1px solid #c5d8d1;padding:8px;border-radius:8px;background:white;min-width:0}.letter-compact-form .letter-quick-choices input{width:auto!important;margin:0!important;flex:0 0 auto}.letter-compact-form .letter-compact-meta{grid-column:1/-1;background:#eff6f3;padding:8px 10px;border-radius:9px;display:flex;align-items:center;flex-wrap:wrap;column-gap:18px;row-gap:2px;font-size:13px;color:#254d40}.letter-compact-form .letter-compact-meta p{margin:0!important}.letter-compact-form textarea[name=body]{height:118px;min-height:100px;resize:vertical}.letter-compact-form .letter-sign-note{grid-column:1/-1;font-size:13px;color:#426355;margin:0;padding:4px 0}.letter-compact-form>.row{display:flex;gap:7px;flex-wrap:wrap;margin:0!important}.letter-compact-form .letter-sign-tools>div{margin:0!important}.letter-compact-form .letter-sign-tools canvas{max-width:100%}.letter-compact-form .letter-sign-tools [hidden]{display:none!important}.letter-compact-form #letter-table-grid{max-height:420px;overflow:auto}.letter-compact-form .letter-optional[open]{grid-column:1/-1}@media(max-width:540px){.letter-compact-form{grid-template-columns:minmax(0,1fr);padding:10px!important;gap:7px!important}.letter-compact-form>.formgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.letter-compact-form textarea[name=body]{height:105px}.letter-compact-form .letter-compact-meta{font-size:12px}}';document.head.append(css)}
+  const byName=name=>f.elements.namedItem(name)?.closest?.('label');const body=byName('body');if(body)body.classList.add('letter-compact-wide');
+  const metadata=f.querySelector('div.formgrid:first-child');if(metadata&&!metadata.querySelector('input')){metadata.className='letter-compact-meta';const sender=[...f.children].find(e=>e.tagName==='P'&&e.textContent.startsWith('من:'));if(sender)metadata.prepend(sender);}
+  for(const label of f.querySelectorAll('label'))if(label.querySelector('input[type=date]'))label.classList.add('letter-date-label');
+  const teacher=f.elements.namedItem('teacher');if(teacher){teacher.required=true;const placeholder=new Option('اختر المعلم','');placeholder.disabled=true;teacher.prepend(placeholder);if(!draft.teacher)teacher.value='';}
+  const signature=f.querySelector('#sig')?.closest('label'),clear=f.querySelector('[data-act=clearSig]'),marks=f.querySelector('.marks35')?.parentElement;
+  if(signature||clear||marks){const tools=make('details');tools.className='letter-optional letter-sign-tools';tools.append(make('summary',draft.assignment?'الختم المحفوظ (اختياري)':'توقيع المدير والختم (اختياري)'));
+   if(draft.assignment){const note=make('p','يتم توقيع التكليف وإحالته للمعلم في مسار الاعتماد بعد الحفظ.');note.className='letter-sign-note';f.insertBefore(note,f.lastElementChild);}
+   for(const e of [signature,clear,marks])if(e&&f.contains(e)){if(draft.assignment&&(e===signature||e===clear))e.hidden=true;tools.append(e);}
+   if(draft.assignment)tools.querySelector('.use35')?.setAttribute('hidden','');
+   f.insertBefore(tools,f.lastElementChild);
+  }
+  const submit=f.querySelector('button[type=submit]');if(submit)submit.textContent='حفظ ومعاينة';
+ }
+ function installAssignmentMount(){if(typeof draw!=='function')return false;const previousDraw=draw;draw=function(){previousDraw();mountAssignmentSigning();mountTableEditor();mountTableSigning();showNativeCancellation();mountCompactLetterForm()};mountAssignmentSigning();mountTableEditor();mountTableSigning();showNativeCancellation();mountCompactLetterForm();return true;}
  if(!installAssignmentMount()){let checks=0;const timer=setInterval(()=>{if(installAssignmentMount()||++checks>300)clearInterval(timer)},100);}
 })();

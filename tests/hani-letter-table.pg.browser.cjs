@@ -12,7 +12,7 @@ test('actual blank letter table editor, numbered reload, exact personal cell sig
  await auth.provision(t.id,'Synthetic-teacher-2026');await auth.provision(v.id,'Synthetic-supervisor-2026');await auth.provision('supervisor-shared-fixture','Synthetic-shared-2026');
  const staff=[{id:'teacher-source',name:'معلم اصطناعي',roles:['معلم']}];const seed={schema:1,school:'مدرسة اختبار',director:'مدير تجريبي',year:'١٤٤٨',staff,events:[],late:[],letters:[],meetings:[],duties:[],plans:{},serial:1,archives:[],lastSync:null,dirty:true};
  await stage.write(m,{revision:0,expectedAccount:m.id,payload:seed});await pool.query('INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,$2,$3,$4)',[school,'teacher-source',t.id,m.id]);
- const raw=originalV5Assets(),entry=raw['/api/signing/v5-original/index.html'];entry.body=Buffer.from(require('../server-development/native-letter-surface.cjs').apply(entry.body.toString('utf8')).replace('</body>','<script src="v5-central-letter.js"></script></body>'));raw['/api/signing/v5-original/v5-central-letter.js']={type:'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(root,'v5-central-letter.js'))};
+ const raw=originalV5Assets(),entry=raw['/api/signing/v5-original/index.html'];entry.body=Buffer.from(require('../server-development/hosted-app-surface.cjs').apply(require('../server-development/native-letter-surface.cjs').apply(entry.body.toString('utf8')).replace('</body>','<script src="v5-central-letter.js"></script></body>')));raw['/api/signing/v5-original/v5-central-letter.js']={type:'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(root,'v5-central-letter.js'))};
  // Use the actual central HTML asset injection (role session and view guard), just as hosting does.
  const assets={...require('../server-development/start.cjs').assets(),...raw};
  server=serve(store,auth,assets,{legacyStage:stage,accountAdmin:accounts,ownerDashboard:{allowed:async a=>a.id===m.id},ownerProtectedAssets:new Set(Object.keys(raw)),legacyOwnerOnly:true,allowInsecureDevelopment:true});
@@ -24,7 +24,7 @@ test('actual blank letter table editor, numbered reload, exact personal cell sig
  await page.goto(origin+'/api/signing/v5-original/index.html');await page.waitForFunction(()=>typeof db!=='undefined'&&typeof HaniOpenCentralTableLetter==='function'&&db.staff.length===1);
  await page.evaluate(()=>go('letters'));await page.locator('[data-go=newLetter]').click();
  await page.locator('#editor [name=title]').fill('خطاب جدول تجريبي');await page.locator('#editor [name=recipient]').fill('الجهة التجريبية');await page.locator('#editor [name=body]').fill('هذا نص الخطاب؛ يليه جدول المتابعة.');
- await page.locator('#letter-table-rows').fill('12');await page.locator('#letter-table-cols').fill('3');await page.locator('#letter-table-create').click();
+ await page.locator('[data-letter-table-editor] summary').click();await page.locator('#letter-table-rows').fill('12');await page.locator('#letter-table-cols').fill('3');await page.locator('#letter-table-create').click();
  const cells=page.locator('[data-letter-cell]');assert.equal(await cells.count(),36);
  for(let i=1;i<=12;i++)await page.locator('[data-letter-cell="'+i+'-1"]').fill(('بيانات صف تجريبي رقم '+i+' — وصف عمل مفصل مع مجموعة بنود للتحقق. ').repeat(3));
  await page.locator('[data-letter-cell="1-2"]').fill('اسم المعلم الاصطناعي');await page.locator('[data-letter-cell="12-3"]').fill('اسم المشرف الاصطناعي');
@@ -63,6 +63,73 @@ test('actual blank letter table editor, numbered reload, exact personal cell sig
  await assert.rejects(()=>store.change(m,id,cancelled.version,'sign',{slot:'manager',ink,method:'remote'}),e=>e.status===409);
  console.log('HANI_COMBINED_TABLE_CANCELLATION_PRESERVES_APPROVED_ARCHIVE_PASS');
 
+
+ // Compact blank letter and acting-principal assignment through the actual manager
+ // raw entry and teacher portal; all identities and records are synthetic.
+ const ipadCtx=await apple.newContext({viewport:{width:1024,height:768},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+ await ipadCtx.addCookies([{name:'hani_session_manager',value:await auth.issue(m.id),url:origin,httpOnly:true,sameSite:'Strict'}]);
+ const ipad=await ipadCtx.newPage();const messages=[];ipad.on('dialog',async d=>{if(d.type()==='alert'){messages.push(d.message());await d.dismiss()}else await d.accept()});
+ const output=process.env.HANI_LETTER_SCREEN_DIR||path.join(root,'artifacts','letter-compact');fs.mkdirSync(output,{recursive:true});
+ await ipad.goto(origin+'/api/signing/v5-original/index.html');await ipad.waitForFunction(()=>typeof HaniOpenCentralTableLetter==='function'&&typeof db!=='undefined'&&db.staff.length===1);
+ await ipad.evaluate(()=>go('letters'));await ipad.locator('[data-go=newLetter]').click();
+ await ipad.locator('#editor[data-letter-compact]').waitFor();await ipad.locator('#editor [name=title]').fill('خطاب اطلاع تجريبي');await ipad.locator('#editor [name=recipient]').fill('معلمو المدرسة');await ipad.locator('#editor [name=body]').fill('يرجى الاطلاع على الخطاب والتوقيع بالعلم.');
+ assert.equal(await ipad.locator('[data-letter-table-editor]').getAttribute('open'),null);assert.equal(await ipad.locator('.letter-sign-tools').getAttribute('open'),null);
+ assert.equal(await ipad.locator('#letter-table-grid').isVisible(),false);assert.equal(await ipad.locator('#sig').isVisible(),false);
+ assert.equal(await ipad.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false);
+ await ipad.screenshot({path:path.join(output,'ipad-blank-compact.png')});
+ await ipad.locator('[data-letterQuickSign] summary,[data-letter-quick-sign] summary').click();
+ await ipad.locator('[data-letter-quick-teacher][value="table-teacher"]').check();
+ await ipad.locator('#letter-quick-add').click();assert.equal(await ipad.locator('[data-letter-quick-sign]').getAttribute('open'),null);
+ assert.deepEqual(await ipad.evaluate(()=>draft.tableV1.rows.flat().filter(c=>c.signer).map(c=>c.signer)),[{role:'teacher',account:t.id,sourceStaff:'teacher-source'}]);
+ assert.match(await ipad.locator('[data-letter-quick-sign] summary').textContent(),/1 محدد/);
+ await ipad.screenshot({path:path.join(output,'ipad-blank-selected.png')});
+ await ipad.locator('#editor button[type=submit]').click();
+ await ipad.getByRole('button',{name:'فتح التوقيع التتابعي للخطاب'}).waitFor({timeout:45000}).catch(e=>{throw Error('Quick letter save: '+messages.join(' | ')+' / '+e.message)});
+ let quickLetter=(await stage.read(m)).payload.letters.find(x=>x.title==='خطاب اطلاع تجريبي');
+ assert.ok(quickLetter?.centralLetterHash);assert.equal(quickLetter.tableV1.rows.length,2);
+ await ipad.evaluate(()=>window.fixtureLetterHost=crypto.randomUUID());const quickHost=await ipad.evaluate(()=>fixtureLetterHost);
+ await ipad.getByRole('button',{name:'فتح التوقيع التتابعي للخطاب'}).click();
+ await ipad.locator('#hani-app-module-panel.hani-module-ready iframe').waitFor({timeout:60000}).catch(e=>{throw Error('Quick letter signing: '+messages.join(' | ')+' / '+e.message)});
+ const quickModule=ipad.frameLocator('#hani-app-module-panel iframe');
+ assert.equal(await ipad.evaluate(()=>fixtureLetterHost),quickHost);
+ const quickId=require('../server-development/document-numbers.cjs').nativeRef(m,'letters',quickLetter.id);
+ let quickRec=await store.read(m,quickId);
+ assert.deepEqual(quickRec.slots.map(s=>[s.id,s.account]),[['manager',m.id],['cell-2-2',t.id]]);
+ await signUI(quickModule,'in-person',ipad);await quickModule.locator('.hani-floating-back').click();await ipad.locator('#hani-app-module-panel').waitFor({state:'detached'});
+ await teacher.goto(origin+'/hani-portal.html?role=teacher');await teacher.locator('#home:not([hidden])').waitFor();
+ await teacher.locator('[data-teacher-folder=communications]').click();await teacher.getByRole('link',{name:'السجلات والتواقيع',exact:true}).click();await teacher.locator('#hani-app-module-panel.hani-module-ready iframe').waitFor();
+ const quickTeacher=teacher.frameLocator('#hani-app-module-panel iframe');await quickTeacher.locator('#inbox-list [data-record="'+quickId+'"]').click();await quickTeacher.locator('#sign-area').waitFor({state:'visible'});
+ await teacher.screenshot({path:path.join(output,'iphone-letter-task.png')});await signUI(quickTeacher,'remote',teacher);
+ quickRec=await store.read(m,quickId);quickRec=await store.change(m,quickId,quickRec.version,'approve',{});const quickPdf=await store.pdf(m,quickId);assert.deepEqual(await store.pdf(t,quickId),quickPdf);assert.equal(quickRec.slots[1].signedBy,t.id);
+ fs.writeFileSync(path.join(output,'blank-letter-approved-synthetic.pdf'),quickPdf);
+ await ipad.evaluate(()=>go('letters'));await ipad.locator('[data-go=newAssignment]').click();await ipad.locator('#editor[data-letter-compact]').waitFor();
+ assert.equal(await ipad.locator('#editor [name=teacher]').inputValue(),'');assert.equal(await ipad.locator('#editor [name=teacher]').evaluate(el=>el.required),true);
+ await ipad.locator('#editor [name=recipient]').fill('المعلم المكلف');await ipad.locator('#editor [name=teacher]').selectOption('teacher-source');await ipad.locator('#editor [name=reason]').selectOption('دورة تدريبية');
+ await ipad.locator('#editor [name=details]').fill('تكليف تجريبي لأغراض التحقق');
+ await ipad.locator('.hani-hijri-trigger').first().waitFor({state:'visible'});
+ assert.equal(await ipad.locator('#editor input[type=date]').count(),2);assert.equal(await ipad.locator('#editor .hani-hijri-trigger').count(),2);
+ assert.equal(await ipad.locator('.letter-sign-tools').getAttribute('open'),null);
+ assert.equal(await ipad.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false);
+ await ipad.screenshot({path:path.join(output,'ipad-assignment-compact.png')});
+ await ipad.locator('#editor button[type=submit]').click();await ipad.getByRole('button',{name:'فتح التوقيع التتابعي والاعتماد'}).waitFor({timeout:45000}).catch(e=>{throw Error('Assignment save: '+messages.join(' | ')+' / '+e.message)});
+ const assigned=(await stage.read(m)).payload.letters.find(x=>x.assignment&&x.teacher==='teacher-source');assert.ok(assigned?.transactionNumber);
+ assert.equal(assigned.letterIdentityVersion,1);
+ const assignmentId=require('../server-development/document-numbers.cjs').nativeRef(m,'letters',assigned.id);
+ await ipad.getByRole('button',{name:'فتح التوقيع التتابعي والاعتماد'}).click();await ipad.locator('#hani-app-module-panel.hani-module-ready iframe').waitFor({timeout:60000}).catch(e=>{throw Error('Assignment signing: '+messages.join(' | ')+' / '+e.message)});
+ const assignmentModule=ipad.frameLocator('#hani-app-module-panel iframe');let assignmentRec=await store.read(m,assignmentId);
+ assert.equal(await ipad.evaluate(()=>fixtureLetterHost),quickHost);assert.equal(assignmentRec.slots[1].account,t.id);
+ // A mismatched account is denied by canonical source verification,
+ // even if an authenticated owner attempted to construct custom slots.
+ const badTeacher='table-wrong-teacher';await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,\'teacher\')',[badTeacher,school]);await auth.provision(badTeacher,'Synthetic-Wrong-Teacher-2026');
+ const wrong={...assignmentRec,slots:[{id:'manager',account:m.id,role:'manager'},{id:'teacher',account:badTeacher,role:'teacher'}]};
+ const check=await pool.connect();try{await check.query('BEGIN');await assert.rejects(()=>require('../server-development/native-letter-table.cjs').verifyRecord(check,{...m,school,role:'manager'},wrong),e=>e.status===409);await check.query('ROLLBACK');}finally{check.release()}
+ await signUI(assignmentModule,'in-person',ipad);await assignmentModule.locator('.hani-floating-back').click();await ipad.locator('#hani-app-module-panel').waitFor({state:'detached'});
+ await teacher.goto(origin+'/hani-portal.html?role=teacher');await teacher.locator('#home:not([hidden])').waitFor();await teacher.locator('[data-teacher-folder=communications]').click();await teacher.getByRole('link',{name:'السجلات والتواقيع',exact:true}).click();await teacher.locator('#hani-app-module-panel.hani-module-ready iframe').waitFor();
+ const assignedTeacher=teacher.frameLocator('#hani-app-module-panel iframe');await assignedTeacher.locator('#inbox-list [data-record="'+assignmentId+'"]').click();await assignedTeacher.locator('#sign-area').waitFor({state:'visible'});await signUI(assignedTeacher,'remote',teacher);
+ assignmentRec=await store.read(m,assignmentId);assert.equal(assignmentRec.slots[1].signedBy,t.id);assert.ok(assignmentRec.slots[1].signedAt);
+ assignmentRec=await store.change(m,assignmentId,assignmentRec.version,'approve',{});const assignmentPdf=await store.pdf(m,assignmentId);assert.deepEqual(await store.pdf(t,assignmentId),assignmentPdf);
+ fs.writeFileSync(path.join(output,'assignment-approved-synthetic.pdf'),assignmentPdf);
+ console.log('HANI_COMPACT_BLANK_SIGNER_PICKER_AND_ASSIGNMENT_MOUNTED_IPAD_TEACHER_IPHONE_PASS');
  console.log('HANI_LETTER_TABLE_MOUNTED_MANAGER_TEACHER_RETURN_AND_OFFICIAL_ARCHIVE_PASS');console.log('HANI_LETTER_TABLE_RTL_MULTIPAGE_CANONICAL_PERSONAL_CELL_SIGNATURES_PASS');
  }finally{for(const browser of browsers)await browser.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
 });

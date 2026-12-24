@@ -7,13 +7,13 @@ function fixture(role='parent',pathname='/hani-portal.html',firstInterceptor=nul
  const newNode=()=>({hidden:true,value:'',textContent:'',children:[],append(...x){this.children.push(...x)},prepend(x){this.children.unshift(x)},replaceChildren(...x){this.children=x},setAttribute(){},querySelector(){return null},getAttribute(){return this.href}});
  const node=id=>{if(!nodes.has(id))nodes.set(id,newNode());return nodes.get(id)};
  let actor={id:'synthetic-account',role,school:'school'},count=3,interceptor=firstInterceptor,poll,redirect;
- const document={hidden:false,getElementById:node,createElement:newNode,createTextNode:String,addEventListener:(k,f)=>docEvents[k]=f};
- const window={addEventListener:(k,f)=>events[k]=f,setInterval:f=>{poll=f}};
+ const document={body:{dataset:{}},hidden:false,getElementById:node,createElement:newNode,createTextNode:String,addEventListener:(k,f)=>docEvents[k]=f};
+ let tabRole=null;const window={HaniRoleSession:{get role(){return tabRole},setActor:a=>{tabRole=a.role}},addEventListener:(k,f)=>events[k]=f,setInterval:f=>{poll=f}};
  const location={href:'https://acceptance.example.test/hani-portal.html',search:'',hash:'',pathname,replace:x=>redirect=x};
  const fetch=async url=>{requests.push(url);if(interceptor){const x=await interceptor(url);if(x)return x}
  return {ok:true,json:async()=>url.endsWith('/me')?{...actor}:url.endsWith('/notification-summary')?{count}:url.endsWith('/supervisor-access')?[]:{mode:'central'}}};
  vm.runInNewContext(source,{URL,URLSearchParams,location,history:{replaceState(){}},fetch,document,window});
- const nav=()=>node('links').children.find(x=>x.href==='/hani-notification-inbox.html');
+ const nav=()=>node('links').children.find(x=>new URL(x.href||'/',location.href).pathname==='/hani-notification-inbox.html');
  return {nav,node,redirect:()=>redirect,requests,events,docEvents,document,poll:()=>poll(),setCount:n=>count=n,setActor:a=>actor=a,intercept:f=>interceptor=f};
 }
 test('authorized portal shows count of available notices, polls and hides it offline',async()=>{

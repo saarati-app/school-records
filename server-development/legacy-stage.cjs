@@ -274,7 +274,7 @@ function open(pool,{numbering=false}={}){
   if(prior&&(!input.tableV1||!prior.tableV1||(prior.centralLetterOwner?prior.centralLetterOwner!==w.id:previous.updated_by!==w.id)||prior.assignment||prior.centralLetterNumberRequired!==true))fail(409,'Letter already exists');
   const numbers=require('./document-numbers.cjs'),date=numbers.riyadhDay();
   const number=await numbers.assign(c,{...w,role:'manager'},numbers.nativeRef(w,'letters',input.id));
-  const canonical={...input,date,number:null,centralLetterNumberRequired:true,centralLetterHash:hash,transactionNumber:number,...(input.tableV1?{centralLetterOwner:w.id}: {})};
+  const canonical={...input,...(raw.letterIdentityVersion===1?{letterIdentityVersion:1}:{}),date,number:null,centralLetterNumberRequired:true,centralLetterHash:hash,transactionNumber:number,...(input.tableV1?{centralLetterOwner:w.id}: {})};
   if(prior)payload.letters[payload.letters.indexOf(prior)]=canonical;else payload.letters.push(canonical);
   const manifest=inventory(payload),json=JSON.stringify(payload);
   const q=previous?await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,previous.revision]):await c.query('INSERT INTO hani_legacy_stage(school,revision,payload,updated_by) VALUES($1,1,$2::jsonb,$3) ON CONFLICT DO NOTHING RETURNING revision',[w.school,json,w.id]);

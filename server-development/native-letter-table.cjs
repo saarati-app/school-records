@@ -42,6 +42,15 @@ async function verifyRecord(c,a,record){
  if(!/^v5-native-[a-f0-9]{64}$/.test(record.id))return;
  const raw=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1 FOR SHARE',[a.school])).rows[0]?.payload;
  const letter=(raw?.letters||[]).find(x=>nativeRef(a,'letters',String(x.id))===record.id);
+ if(letter?.assignment&&letter.letterIdentityVersion===1){
+  if(!letter.transactionNumber||letter.cancelled2026)fail(409,'Assignment not issued or cancelled');
+  const staff=(raw?.staff||[]).filter(s=>String(s.id)===String(letter.teacher));if(staff.length!==1)fail(409,'Assigned teacher source unavailable');
+  const bound=await c.query("SELECT b.account FROM hani_staff_account_bindings b JOIN hani_sign_accounts a ON a.id=b.account AND a.school=b.school JOIN hani_sign_credentials k ON k.account=a.id WHERE b.school=$1 AND b.source_staff_id=$2 AND a.role='teacher' AND a.active=true FOR SHARE OF a,k",[a.school,String(letter.teacher)]);
+  if(bound.rowCount!==1)fail(409,'Assigned teacher account binding changed');
+  if(!record.source||record.slots.length!==2||record.slots[0].id!=='manager'||record.slots[0].role!=='manager'||record.slots[0].account!==a.id||record.slots[1].id!=='teacher'||record.slots[1].role!=='teacher'||record.slots[1].account!==bound.rows[0].account)fail(409,'Assigned teacher slots no longer match issued letter');
+  if(record.source.positions.length!==2||!['manager','teacher'].every(id=>record.source.positions.some(p=>p.slot===id)))fail(409,'Assignment signature positions missing');
+  return;
+ }
  if(!letter?.tableV1)return;
  if(letter.assignment||!letter.centralLetterHash||!letter.transactionNumber||letter.cancelled2026)fail(409,'Letter not issued or cancelled');
  const t=normalize(letter.tableV1);await validateSigners(c,a,t);

@@ -186,6 +186,8 @@ function open(pool,{numbering=false}={}){
    const exact=await exactActivationSections(c,w.school,reference,old.payload.v5ApprovedTimetableReference?.sections);
    if(!exact||require('../v5-original/raw-central-sync-model.js').canonical(exact)!==require('../v5-original/raw-central-sync-model.js').canonical(b.sections))fail(409,'حدد الشعب الفعلية في إعدادات الجدول قبل التفعيل.');
    if(!reference.assignments.length)fail(409,'احفظ إسناد المعلمين أولًا.');
+   const linked=(await c.query("SELECT b.source_staff_id AS source,b.account FROM hani_staff_account_bindings b JOIN hani_sign_accounts a ON a.id=b.account AND a.school=b.school AND a.active=true AND a.role='teacher' WHERE b.school=$1 FOR SHARE OF a",[w.school])).rows;
+   const activeRoster=old.payload.staff||[];for(const account of new Set(reference.assignments.map(x=>x.account))){const matches=linked.filter(x=>x.account===account);if(matches.length!==1||activeRoster.filter(x=>String(x.id)===matches[0].source).length!==1||(old.payload.rawRetiredStaff2026||[]).some(x=>String(x.id)===matches[0].source))fail(409,'إسناد مرتبط بمعلم غير متاح؛ راجع ملف المعلم أولًا.');}
    const already=(await c.query("SELECT 1 FROM hani_staff_ledger WHERE school=$1 AND kind='absence' AND to_day >= $2::date LIMIT 1",[w.school,b.effective])).rowCount;
    if(already)fail(409,'توجد مساءلات غياب محفوظة من تاريخ السريان؛ اختر تاريخًا لاحقًا لحماية السجلات السابقة.');
   }

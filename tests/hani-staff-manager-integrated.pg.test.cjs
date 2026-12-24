@@ -43,9 +43,9 @@ test('manager daily page publishes two signed absence requests to actual teacher
   await manager.context().addCookies([{name:'hani_session',value:tokens.get(m),url}]);
   await manager.addInitScript(()=>{window.confirm=()=>true;});
   await manager.goto(url+'/hani-staff-ledger.html?daily=1&v5=1&date='+fixtureDay);
-  await manager.locator('#batchTeachers input[value="'+t1+'"]').waitFor();
+  await manager.locator('#staffArchiveNew').click();await manager.locator('#batchTeachers input[value="'+t1+'"]').waitFor();
   await manager.locator('#batchTeachers input[value="'+t1+'"]').check();
-  await manager.locator('#batchTeachers input[value="'+t2+'"]').check();
+  await manager.locator('#batchTeachers input[value="'+t2+'"]').check();await manager.locator('#waitingPlanRows select').nth(1).waitFor({timeout:25000});
   async function checkPad(page){
    const pad=page.locator('#batchInk');await pad.scrollIntoViewIfNeeded();
    const d=await pad.evaluate(el=>{const b=el.getBoundingClientRect();return {width:b.width,height:b.height,left:b.left,right:b.right,viewport:document.documentElement.clientWidth,touch:getComputedStyle(el).touchAction,tag:el.dataset.haniSignaturePad}});
@@ -54,7 +54,7 @@ test('manager daily page publishes two signed absence requests to actual teacher
    return pad;
   }
   const second=await browser.newPage(process.env.HANI_TEST_BROWSER==='chromium'?{viewport:{width:1280,height:800}}:{viewport:{width:1180,height:820},isMobile:true,hasTouch:true});
-  await second.context().addCookies([{name:'hani_session',value:tokens.get(m),url}]);await second.goto(url+'/hani-staff-ledger.html?daily=1&v5=1&date='+fixtureDay);await second.locator('#batchTeachers input[value="'+t1+'"]').waitFor();await checkPad(second);await second.close();
+  await second.context().addCookies([{name:'hani_session',value:tokens.get(m),url}]);await second.goto(url+'/hani-staff-ledger.html?daily=1&v5=1&date='+fixtureDay);await second.locator('#staffArchiveNew').click();await second.locator('#batchTeachers input[value="'+t1+'"]').waitFor();await checkPad(second);await second.close();
   const canvas=await checkPad(manager);
   const beforeStrokeScroll=await manager.evaluate(()=>scrollY);
   const bounds=await canvas.boundingBox();assert.ok(bounds);
@@ -84,7 +84,7 @@ test('manager daily page publishes two signed absence requests to actual teacher
    assert.equal(log.events.length,1);assert.equal(log.waiting.length,1);assert.equal(log.events[0].draft.total,2);
   }
   assert.equal((await req(t1,'staff-ledger?teacher='+encodeURIComponent(t2)+'&from='+fixtureDay+'&to='+fixtureDay)).status,403);
-  // Actual teacher portal, not a mocked renderer or UI: text is required, ink
+  // Actual teacher portal, not a mocked renderer or UI: optional text is retained, ink
   // is sent with that actor's session and the manager sees the saved response.
   const teacher=await browser.newPage({...devices['iPhone 13']});
   await teacher.goto(url+'/hani-sequential-ui.html');

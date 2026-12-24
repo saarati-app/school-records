@@ -1,7 +1,7 @@
 name: Dot reviewed academic term central isolation
 on:
   push:
-    branches: [task/v5-reviewed-academic-terms-20261224, hani-v5-6-development, task/v5-academic-full-integration-20261224]
+    branches: [task/v5-reviewed-academic-terms-20261224, hani-v5-6-development, task/v5-academic-full-integration-20261224, task/v5-first-term-activation-gate-20261224]
     paths: ['server-development/**','tests/hani-reviewed-academic-terms.pg.test.cjs','.github/workflows/dot-academic-terms.yml']
 permissions:
   contents: read

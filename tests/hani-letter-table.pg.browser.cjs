@@ -94,7 +94,7 @@ test('actual blank letter table editor, numbered reload, exact personal cell sig
  assert.equal(await ipad.evaluate(()=>fixtureLetterHost),quickHost);
  const quickId=require('../server-development/document-numbers.cjs').nativeRef(m,'letters',quickLetter.id);
  let quickRec=await store.read(m,quickId);
- assert.deepEqual(quickRec.slots.map(s=>[s.id,s.account]),[['manager',m.id],['cell-2-2',t.id]]);
+ assert.deepEqual(quickRec.slots.map(s=>[s.id,s.account]),[['manager',m.id],['cell-2-2',t.id]]);assert.equal(quickRec.source.letterSigningVersion,2);assert.deepEqual(quickRec.source.letterSigners,[{slot:'manager',name:'مدير تجريبي'},{slot:'cell-2-2',name:'معلم اصطناعي'}]);
  await signUI(quickModule,'in-person',ipad);await quickModule.locator('.hani-floating-back').click();await ipad.locator('#hani-app-module-panel').waitFor({state:'detached'});
  const quickTeacherCtx=await apple.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await quickTeacherCtx.addCookies([{name:'hani_session_teacher',value:await auth.issue(t.id),url:origin,httpOnly:true,sameSite:'Strict'}]);const quickTeacherPage=await quickTeacherCtx.newPage();await quickTeacherPage.goto(origin+'/hani-portal.html?role=teacher');await quickTeacherPage.locator('#home:not([hidden])').waitFor();
  await quickTeacherPage.locator('[data-teacher-folder=communications]').click();await quickTeacherPage.waitForTimeout(500);
@@ -121,7 +121,7 @@ test('actual blank letter table editor, numbered reload, exact personal cell sig
  const assignmentId=require('../server-development/document-numbers.cjs').nativeRef(m,'letters',assigned.id);
  await ipad.getByRole('button',{name:'فتح التوقيع التتابعي والاعتماد'}).click();await ipad.locator('#hani-app-module-panel.hani-module-ready iframe').waitFor({timeout:60000}).catch(e=>{throw Error('Assignment signing: '+messages.join(' | ')+' / '+e.message)});
  const assignmentModule=ipad.frameLocator('#hani-app-module-panel iframe');let assignmentRec=await store.read(m,assignmentId);
- assert.equal(await ipad.evaluate(()=>fixtureLetterHost),quickHost);assert.equal(assignmentRec.slots[1].account,t.id);
+ assert.equal(await ipad.evaluate(()=>fixtureLetterHost),quickHost);assert.equal(assignmentRec.slots[1].account,t.id);assert.equal(assignmentRec.source.letterSigningVersion,2);assert.ok(assignmentRec.source.positions.find(x=>x.slot==='teacher').signedDate);assert.deepEqual(assignmentRec.source.letterSigners,[{slot:'manager',name:'مدير تجريبي'},{slot:'teacher',name:'معلم اصطناعي'}]);
  // A mismatched account is denied by canonical source verification,
  // even if an authenticated owner attempted to construct custom slots.
  const badTeacher='table-wrong-teacher';await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,\'teacher\')',[badTeacher,school]);await auth.provision(badTeacher,'Synthetic-Wrong-Teacher-2026');
@@ -133,6 +133,7 @@ test('actual blank letter table editor, numbered reload, exact personal cell sig
  assignmentRec=await store.read(m,assignmentId);assert.equal(assignmentRec.slots[1].signedBy,t.id);assert.ok(assignmentRec.slots[1].signedAt);
  assignmentRec=await store.change(m,assignmentId,assignmentRec.version,'approve',{});const assignmentPdf=await store.pdf(m,assignmentId);assert.deepEqual(await store.pdf(t,assignmentId),assignmentPdf);
  fs.writeFileSync(path.join(output,'assignment-approved-synthetic.pdf'),assignmentPdf);
+ const expectedDate=require('../server-development/native-letter-signature-pdf.cjs').signingDate(assignmentRec.slots[1].signedAt),{execFileSync}=require('node:child_process');const mainText=execFileSync('pdftotext',['-f','1','-l','1',path.join(output,'assignment-approved-synthetic.pdf'),'-'],{encoding:'utf8'});assert.ok(mainText.includes(expectedDate),JSON.stringify(mainText));const allText=execFileSync('pdftotext',[path.join(output,'assignment-approved-synthetic.pdf'),'-'],{encoding:'utf8'});assert.ok(allText.includes(t.id));assert.ok(!allText.includes('APPROVED SIGNING APPENDIX - DEVELOPMENT'));assert.equal((await PDFDocument.load(assignmentPdf)).getPageCount(),3);assert.equal((await PDFDocument.load(quickPdf)).getPageCount(),3);console.log('HANI_NATIVE_LETTER_REAL_SOURCE_SIGNING_DATE_AND_ARABIC_APPENDIX_PASS');
  console.log('HANI_COMPACT_BLANK_SIGNER_PICKER_AND_ASSIGNMENT_MOUNTED_IPAD_TEACHER_IPHONE_PASS');
  console.log('HANI_LETTER_TABLE_MOUNTED_MANAGER_TEACHER_RETURN_AND_OFFICIAL_ARCHIVE_PASS');console.log('HANI_LETTER_TABLE_RTL_MULTIPAGE_CANONICAL_PERSONAL_CELL_SIGNATURES_PASS');
  }finally{for(const browser of browsers)await browser.close();if(server)await new Promise(r=>server.close(r));await pool.end()}

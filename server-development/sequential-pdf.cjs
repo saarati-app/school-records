@@ -17,7 +17,9 @@ async function exportApproved(record,version){
  if(r.paperAttendance?.schema===1)return renderOfficial(require('./paper-attendance-pdf.cjs').formHtml(r));
  if(r.accountability?.schema===1)return require('./accountability-pdf.cjs').renderForm(r,{priority:'official'});
  const accountability=false;
+ const nativeLetters=require('./native-letter-signature-pdf.cjs');
  const pdf=r.source?await validateSource(r.source):/^offline-request-[a-f0-9-]{36}$/i.test(r.id)?await PDFDocument.load(await renderOfficial(require('./plain-request-preview.cjs').requestHtml(r,{approved:true})),{updateMetadata:false}):await PDFDocument.create({updateMetadata:false});if(r.source){for(const pos of r.source.positions){const page=pdf.getPage(pos.page-1),box=page.getCropBox();drawInk(page,r.slots.find(s=>s.id===pos.slot),box.x+pos.x*box.width,box.y+(1-pos.y-pos.h)*box.height,pos.w*box.width,pos.h*box.height);}}
+ if(nativeLetters.nativeV2(r)){await nativeLetters.dateOnSource(pdf,r);await nativeLetters.append(pdf,r);pdf.setTitle(r.body.startsWith('تكليف معلم')?'تكليف معلم بالقيام بأعمال مدير المدرسة':'خطاب رسمي');pdf.setCreator('منظومتي المدرسية');pdf.setCreationDate(new Date(r.approval.at));pdf.setModificationDate(new Date(r.approval.at));return Buffer.from(await pdf.save({useObjectStreams:false}));}
  pdf.setTitle(accountability?'مساءلة غياب معلم (تجريبية)':'Approved signing appendix');pdf.setCreator('Hani development');
  const date=new Date(r.approval.at);pdf.setCreationDate(date);pdf.setModificationDate(date);
  const font=await pdf.embedFont(StandardFonts.Helvetica);
@@ -62,6 +64,7 @@ async function previewSourceRecord(r){
  if(!r?.source||r.approval||r.cancelled)fail(409,'Source preview unavailable');
  const pdf=await validateSource(r.source);
  for(const pos of r.source.positions){const slot=r.slots.find(s=>s.id===pos.slot);if(!slot?.ink)continue;if(!policy.validInk(slot.ink))fail(409,'Invalid signature');const page=pdf.getPage(pos.page-1),box=page.getCropBox();drawInk(page,slot,box.x+pos.x*box.width,box.y+(1-pos.y-pos.h)*box.height,pos.w*box.width,pos.h*box.height);}
+ await require('./native-letter-signature-pdf.cjs').dateOnSource(pdf,r);
  return Buffer.from(await pdf.save({useObjectStreams:false}));
 }
 module.exports={exportApproved,validateSource,nativeAssignment,nativeTableLetter,previewNativeAssignment,previewSourceRecord};

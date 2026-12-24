@@ -57,7 +57,7 @@
     const data=await base64(blob);if(!data||data.length>3130292)throw Error('المستند أكبر من الحد المسموح للتوقيع.');
     const after=await getJson('me');if(after.id!==actor.id||after.role!=='manager')throw Error('تغيرت الجلسة قبل الإنشاء.');
     const body='تكليف معلم بالقيام بأعمال مدير المدرسة\n'+unsigned.pages[0].lines.join('\n');
-    try{record=await getJson('records',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:recordId,body,slots:[{id:'manager',account:actor.id,role:'manager'},{id:'teacher',account:teacher,role:'teacher'}],source:{pdf:data,positions}})})}catch(e){record=await read();if(!record)throw e;}
+    try{record=await getJson('records',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:recordId,body,slots:[{id:'manager',account:actor.id,role:'manager'},{id:'teacher',account:teacher,role:'teacher'}],source:{pdf:data,positions,letterSigningVersion:2}})})}catch(e){record=await read();if(!record)throw e;}
    }
    if(record.cancelled)throw Error('هذا الطلب ملغى؛ لا يمكن إرساله مجددًا.');
    if(record.id!==recordId||String(record.transactionNumber)!==String(d.transactionNumber)||record.slots?.length!==2||record.slots[0]?.id!=='manager'||record.slots[0]?.account!==actor.id||record.slots[1]?.id!=='teacher'||record.slots[1]?.role!=='teacher'||(expectedTeacher&&record.slots[1]?.account!==expectedTeacher)||!record.source||!record.body?.startsWith('تكليف معلم بالقيام بأعمال مدير المدرسة\n'))throw Error('لم يطابق المستند المركزي التكليف؛ لم يُرسل شيء.');
@@ -176,7 +176,7 @@
     const data=await base64(blob);if(data.length>3130292)throw Error('المستند أكبر من الحد المسموح للتوقيع. يُفضّل تقسيم الجدول إلى خطابين؛ لم يُرسل شيء.');
     const again=await getJson('me');if(again.id!==actor.id||again.role!=='manager')throw Error('تغير الحساب.');
     const body='خطاب رسمي بجدول توقيع\n'+unsigned.pages[0].lines.join('\n');
-    try{record=await getJson('records',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:recordId,body,slots,source:{pdf:data,positions}})})}catch(e){try{record=await getJson('records/'+recordId)}catch{throw e}}
+    try{record=await getJson('records',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:recordId,body,slots,source:{pdf:data,positions,letterSigningVersion:2}})})}catch(e){try{record=await getJson('records/'+recordId)}catch{throw e}}
    }
    if(record.cancelled||record.id!==recordId||String(record.transactionNumber)!==String(letter.transactionNumber)||record.slots?.length!==slots.length||slots.some((s,i)=>record.slots[i].id!==s.id||record.slots[i].role!==s.role||record.slots[i].account!==s.account)||!record.source||!record.body?.startsWith('خطاب رسمي بجدول توقيع\n'))throw Error('الخطاب المركزي غير مطابق أو ملغى.');
    const destination='/hani-sequential-ui.html?portal=1&v5=1&record='+encodeURIComponent(recordId);window.HaniViewGuard?.remember();if(typeof window.HaniViewGuard?.navigate==='function')window.HaniViewGuard.navigate(destination);else location.assign(destination);

@@ -5,7 +5,7 @@ function identityLetterPages(d,p,logo){
   const m=p.letterIdentity,images=[],width=595,height=842,table=!m.assignment&&m.tableV1?.version===1?m.tableV1:null;let c,x,y;
   const tableSignatures=!!table?.rows.some(row=>row.some(cell=>cell.signer));
   if(m.assignment||table)d.letterSigningPositions=[];
-  function signingPosition(slot,left,top,w,h){if(!m.assignment&&!table)return;d.letterSigningPositions.push({slot,page:images.length+1,x:left/width,y:top/height,w:w/width,h:h/height});}
+  function signingPosition(slot,left,top,w,h,signedDate){if(!m.assignment&&!table)return;d.letterSigningPositions.push({slot,page:images.length+1,x:left/width,y:top/height,w:w/width,h:h/height,...(signedDate?{signedDate:{x:signedDate.x/width,y:signedDate.y/height,w:signedDate.w/width,h:signedDate.h/height}}:{})});}
   const ink='#173e39',green='#168574',light='#e4f0ec',border='#a8c8bf',isDraft=!!m.draft||((m.assignment||tableSignatures)&&!(m.centralSource&&d.letterUnsignedSource));
   const numeric=v=>String(v??'').replace(/([٠-٩]{2})-([٠-٩]{2})-([٠-٩]{4})/g,'\u2066$3/$2/$1\u2069');
   function t(value,right,top,size=12,bold=false,align='right'){
@@ -67,8 +67,8 @@ function identityLetterPages(d,p,logo){
     box(30,y,535,25,true);t('إقرار المعلم المكلف بالاطلاع والاستلام',555,y+17,11,true);y+=43;
     paragraph('أقرّ بالاطلاع على التكليف واستلامه، والالتزام بتنفيذ المهام خلال المدة المحددة.',{size:11,gap:3});
     const signed=!d.letterUnsignedSource&&Array.isArray(p.teacherMarks12)&&p.teacherMarks12[0]?.img;
-    t('الاسم: '+(m.teacher||'............................'),560,y,11);t('التاريخ: '+(signed&&m.ackDate?m.ackDate:'........................'),270,y,11);y+=25;
-    t('التوقيع:',560,y,11);line(35,y+4,510,y+4,true);signingPosition('teacher',300,y-3,175,30);await mark(signed,300,y-3,175,30);y+=32;
+    t('الاسم: '+(m.teacher||'............................'),560,y,11);const centralDate=m.centralSource&&d.letterUnsignedSource?{x:104,y:y-12,w:86,h:15}:null;if(centralDate){t('تاريخ التوقيع:',270,y,10);t('هـ',99,y,10);}else t('التاريخ: '+(signed&&m.ackDate?m.ackDate:'........................'),270,y,11);y+=25;
+    t('التوقيع:',560,y,11);line(35,y+4,510,y+4,true);signingPosition('teacher',300,y-3,175,30,centralDate);await mark(signed,300,y-3,175,30);y+=32;
    }
   }
   start();paragraph('من: مدير مدرسة الحني الابتدائية',{size:11,bold:true,gap:4});paragraph('إلى: '+(m.recipient||'................................................................................'),{size:11,gap:6});

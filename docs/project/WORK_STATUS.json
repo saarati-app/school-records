@@ -1,16 +1,16 @@
 {
-  "last_verified": "2026-12-24T04:30:25Z",
+  "last_verified": "2026-12-24T05:07:55Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "V5.13 published externally verified; approved role-specific login designs and public HTTPS role links.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "67673cd8a8f5629a660cfbbd0bcd4de99e4ba2eb",
-  "staging_deployed_sha": "67673cd8a8f5629a660cfbbd0bcd4de99e4ba2eb",
-  "infra_ref": "88b94e297362f8325dde96fa242021b07897b096",
-  "deployment_run": 51509018437,
-  "external_acceptance_run": 51509530150,
+  "verified_code_base": "395abf79f7c1ee92d28610d9556c97eda324d91a",
+  "staging_deployed_sha": "395abf79f7c1ee92d28610d9556c97eda324d91a",
+  "infra_ref": "8ad95404698008f5392903fe8c37d554326e2792",
+  "deployment_run": 51514457261,
+  "external_acceptance_run": 51514882000,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "V5.14 live; V5.15 manager design/teacher settings in independent development, no simultaneous deployment.",
-  "next": "Review integrated V5.15 against V5.14, verify user-facing entry and deploy after exact safe gates; actual device acceptance pending.",
+  "active_scope": "V5.15 live; separate V5.16 candidate for 10-second teacher/parent refresh, pending exact release.",
+  "next": "Integrate V5.16 after actual focused tests; physical devices pending.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,7 +55,7 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "80fa8f25aa085fdb2ab5facdce1347714cdc8303",
+  "previous_staging_deployed_sha": "67673cd8a8f5629a660cfbbd0bcd4de99e4ba2eb",
   "verified_release": {
     "sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
     "scope": "V5 exact universal PDF preview, native raster/WebKit white fix, in-app PDF attachments/timetable, shared menu visual system/settings, public root PWA install identity",
@@ -5548,6 +5548,29 @@
     "deployed_at_utc": "2026-12-24T04:28:08Z",
     "verified_at_utc": "2026-12-24T04:30:25Z",
     "scope": "Independent manager, teacher, parent and existing supervisor role sessions in ordinary same-origin browser tabs; isolated role API routes, logout, recovery, PDF and push ownership; protects existing offline vault and legacy migration. Same-origin tabs not adversarial security separation; one encrypted offline vault and one push subscription per browser origin; use separate profile or logout for handing device to another person.",
+    "physical_acceptance": false
+  },
+  "v5_manager_teacher_design_settings_push_20261224": {
+    "status": "published externally verified",
+    "version": "V5.15",
+    "live_sha": "395abf79f7c1ee92d28610d9556c97eda324d91a",
+    "manager_candidate": "e886413b57cb5fac8f8f2be7674253b12501acf6",
+    "teacher_candidate": "7b0131dcf029647a5a9c89e2178e90843a651ab4",
+    "manager_visual": 51510657982,
+    "manager_artifact": 17737403593,
+    "teacher_visual": 51510347317,
+    "teacher_artifact": 17736304311,
+    "shared_manager": 51511057155,
+    "shared_teacher": 51513542621,
+    "shared_offline_edge": 51511986636,
+    "shared_role_sessions": 51513542281,
+    "full": 51513542305,
+    "rootless": 51513542303,
+    "stage": 51514457261,
+    "external": 51514882000,
+    "deployed_at_utc": "2026-12-24T05:06:29Z",
+    "verified_at_utc": "2026-12-24T05:07:55Z",
+    "scope": "Manager soft distinct 3D cards, named school and director greeting, teacher own bound name, tasks/home and settings split, teacher/manager mobile push control with account-owned server subscription status, no false green, stable status; iOS requires installed app/permission; actual provider/device receipt not proven.",
     "physical_acceptance": false
   }
 }

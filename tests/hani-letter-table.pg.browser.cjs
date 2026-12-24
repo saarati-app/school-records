@@ -5,22 +5,23 @@ test('actual blank letter table editor, numbered reload, exact personal cell sig
  const url=new URL(process.env.HANI_TABLE_LETTER_DB);assert.ok(['localhost','127.0.0.1'].includes(url.hostname)||(process.env.GITHUB_ACTIONS==='true'&&url.hostname==='postgres'));assert.equal(url.pathname,'/hani_table_letter');assert.equal(url.username,'hani_test');
  const pool=new Pool({connectionString:url.href});let server,browsers=[];
  try{
- for(const name of ['schema','sessions','student-schema','legacy-stage','staff-account-binding','daily-device'])await pool.query(fs.readFileSync(path.join(root,'server-development',name+'.sql'),'utf8'));
+ for(const name of ['schema','sessions','student-schema','legacy-stage','staff-account-binding','daily-device','academic-terms'])await pool.query(fs.readFileSync(path.join(root,'server-development',name+'.sql'),'utf8'));
  const m={id:'table-owner'},t={id:'table-teacher'},v={id:'table-supervisor'},other={id:'table-other'},school='table-letters-fixture';
  await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ('table-owner','table-letters-fixture','manager'),('table-teacher','table-letters-fixture','teacher'),('table-supervisor','table-letters-fixture','supervisor'),('supervisor-shared-fixture','table-letters-fixture','supervisor'),('table-other','other-table','teacher')");
- const auth=sessions(pool),store=storeOpen(pool,{numbering:true}),stage=stageOpen(pool,{numbering:true}),accounts=accountOpen(pool);
+ const auth=sessions(pool),store=storeOpen(pool,{numbering:true}),stage=stageOpen(pool,{numbering:true}),accounts=accountOpen(pool),academicTerms=require('../server-development/academic-terms.cjs').open(pool);
+ const reviewed=await academicTerms.save(m,{academicYear:'1448',semester:1,from:'2026-08-01',to:'2027-01-31',expectedAccount:m.id,expectedRevision:0,reviewed:true});assert.deepEqual([reviewed.academicYear,reviewed.semester,reviewed.revision],['1448',1,1]);assert.equal((await academicTerms.list(m)).terms.length,1);
  await auth.provision(t.id,'Synthetic-teacher-2026');await auth.provision(v.id,'Synthetic-supervisor-2026');await auth.provision('supervisor-shared-fixture','Synthetic-shared-2026');
- const staff=[{id:'teacher-source',name:'معلم اصطناعي',roles:['معلم']}];const seed={schema:1,school:'مدرسة اختبار',director:'مدير تجريبي',year:'١٤٤٨',staff,events:[],late:[],letters:[],meetings:[],duties:[],plans:{},serial:1,archives:[],lastSync:null,dirty:true};
+ const staff=[{id:'teacher-source',name:'معلم اصطناعي',roles:['معلم']}];const seed={schema:1,school:'مدرسة اختبار',director:'مدير تجريبي',year:'١٤٤٨',sem12:1,staff,events:[],late:[],letters:[],meetings:[],duties:[],plans:{},serial:1,archives:[],lastSync:null,dirty:true};
  await stage.write(m,{revision:0,expectedAccount:m.id,payload:seed});await pool.query('INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,$2,$3,$4)',[school,'teacher-source',t.id,m.id]);
  const raw=originalV5Assets(),entry=raw['/api/signing/v5-original/index.html'];entry.body=Buffer.from(require('../server-development/hosted-app-surface.cjs').apply(require('../server-development/native-letter-surface.cjs').apply(entry.body.toString('utf8')).replace('</body>','<script src="v5-central-letter.js"></script></body>')));raw['/api/signing/v5-original/v5-central-letter.js']={type:'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(root,'v5-central-letter.js'))};
  // Use the actual central HTML asset injection (role session and view guard), just as hosting does.
  const assets={...require('../server-development/start.cjs').assets(),...raw};
- server=serve(store,auth,assets,{legacyStage:stage,accountAdmin:accounts,ownerDashboard:{allowed:async a=>a.id===m.id},ownerProtectedAssets:new Set(Object.keys(raw)),legacyOwnerOnly:true,allowInsecureDevelopment:true});
+ server=serve(store,auth,assets,{legacyStage:stage,accountAdmin:accounts,academicTerms,ownerDashboard:{allowed:async a=>a.id===m.id},ownerProtectedAssets:new Set(Object.keys(raw)),legacyOwnerOnly:true,allowInsecureDevelopment:true});
  await new Promise((y,n)=>{server.once('error',n);server.listen(0,'127.0.0.1',y)});const origin='http://127.0.0.1:'+server.address().port;
  const win=await chromium.launch(),apple=await webkit.launch();browsers.push(win,apple);
  const context=await win.newContext({viewport:{width:900,height:850}}),teacherContext=await apple.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true}),supervisorContext=await apple.newContext({viewport:{width:1024,height:768}});
  for(const [ctx,a,role] of [[context,m,'manager'],[teacherContext,t,'teacher'],[supervisorContext,v,'supervisor']])await ctx.addCookies([{name:'hani_session_'+role,value:await auth.issue(a.id),url:origin,httpOnly:true,sameSite:'Strict'}]);
- const page=await context.newPage();let alerts=[];page.on('dialog',async d=>{if(d.type()==='alert'){alerts.push(d.message());await d.dismiss()}else await d.accept()});
+ const page=await context.newPage();await page.clock.setFixedTime(new Date('2026-12-24T09:00:00Z'));let alerts=[];page.on('dialog',async d=>{if(d.type()==='alert'){alerts.push(d.message());await d.dismiss()}else await d.accept()});
  await page.goto(origin+'/api/signing/v5-original/index.html');await page.waitForFunction(()=>typeof db!=='undefined'&&typeof HaniOpenCentralTableLetter==='function'&&db.staff.length===1);
  await page.evaluate(()=>go('letters'));await page.locator('[data-go=newLetter]').click();
  await page.locator('#editor [name=title]').fill('خطاب جدول تجريبي');await page.locator('#editor [name=recipient]').fill('الجهة التجريبية');await page.locator('#editor [name=body]').fill('هذا نص الخطاب؛ يليه جدول المتابعة.');
@@ -37,7 +38,7 @@ test('actual blank letter table editor, numbered reload, exact personal cell sig
  let current=await stage.read(m),letter=current.payload.letters[0];assert.deepEqual(letter.tableV1,storedDraft);assert.match(letter.centralLetterHash,/^[a-f0-9]{64}$/);assert.equal(letter.letterIdentityVersion,1);
  await page.reload();await page.waitForFunction(id=>typeof db!=='undefined'&&db.letters.some(x=>x.id===id&&x.centralLetterHash),letter.id);await page.evaluate(()=>go('letters'));await page.locator('[data-kind=letters][data-id="'+letter.id+'"]').click();await page.getByRole('button',{name:'فتح التوقيع التتابعي للخطاب'}).waitFor();assert.deepEqual(await page.evaluate(()=>draft.pages[0].letterIdentity.tableV1),storedDraft);
  await page.evaluate(()=>window.fixtureLetterHost=crypto.randomUUID());const hostMark=await page.evaluate(()=>fixtureLetterHost);await page.getByRole('button',{name:'فتح التوقيع التتابعي للخطاب'}).click();await page.locator('#hani-app-module-panel.hani-module-ready iframe').waitFor({timeout:50000}).catch(e=>{throw Error('محاولة إرسال الجدول: '+alerts.join(' | ')+' / '+e.message)});const managerModule=page.frameLocator('#hani-app-module-panel iframe');assert.equal(await page.evaluate(()=>fixtureLetterHost),hostMark);assert.match(page.url(),/\/api\/signing\/v5-original\/index\.html/);
- const id=require('../server-development/document-numbers.cjs').nativeRef(m,'letters',letter.id);let rec=await store.read(m,id);
+ const id=require('../server-development/document-numbers.cjs').nativeRef(m,'letters',letter.id);let rec=await store.read(m,id);assert.deepEqual(rec.academicScope,{academicYear:'1448',semester:1});
  assert.deepEqual(rec.slots.map(s=>[s.id,s.account,s.role]),[['manager',m.id,'manager'],['cell-1-2',t.id,'teacher'],['cell-12-3',v.id,'supervisor']]);
  assert.equal(rec.transactionNumber,letter.transactionNumber);assert.equal(rec.source.positions.length,3);
  const source=Buffer.from(rec.source.pdf,'base64'),doc=await PDFDocument.load(source);assert.ok(doc.getPageCount()>=2);assert.ok(rec.source.positions.find(x=>x.slot==='cell-12-3').page>rec.source.positions.find(x=>x.slot==='cell-1-2').page);
@@ -82,7 +83,7 @@ test('actual blank letter table editor, numbered reload, exact personal cell sig
  // raw entry and teacher portal; all identities and records are synthetic.
  const ipadCtx=await apple.newContext({viewport:{width:1024,height:768},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  await ipadCtx.addCookies([{name:'hani_session_manager',value:await auth.issue(m.id),url:origin,httpOnly:true,sameSite:'Strict'}]);
- const ipad=await ipadCtx.newPage();const messages=[];ipad.on('dialog',async d=>{if(d.type()==='alert'){messages.push(d.message());await d.dismiss()}else await d.accept()});
+ const ipad=await ipadCtx.newPage();await ipad.clock.setFixedTime(new Date('2026-12-24T09:00:00Z'));const messages=[];ipad.on('dialog',async d=>{if(d.type()==='alert'){messages.push(d.message());await d.dismiss()}else await d.accept()});
  const output=process.env.HANI_LETTER_SCREEN_DIR||path.join(root,'artifacts','letter-compact');fs.mkdirSync(output,{recursive:true});
  await ipad.goto(origin+'/api/signing/v5-original/index.html');await ipad.waitForFunction(()=>typeof HaniOpenCentralTableLetter==='function'&&typeof db!=='undefined'&&db.staff.length===1);
  await ipad.evaluate(()=>go('letters'));await ipad.locator('[data-go=newLetter]').click();
@@ -107,7 +108,7 @@ test('actual blank letter table editor, numbered reload, exact personal cell sig
  const quickModule=ipad.frameLocator('#hani-app-module-panel iframe');
  assert.equal(await ipad.evaluate(()=>fixtureLetterHost),quickHost);
  const quickId=require('../server-development/document-numbers.cjs').nativeRef(m,'letters',quickLetter.id);
- let quickRec=await store.read(m,quickId);
+ let quickRec=await store.read(m,quickId);assert.deepEqual(quickRec.academicScope,{academicYear:'1448',semester:1});
  assert.deepEqual(quickRec.slots.map(s=>[s.id,s.account]),[['manager',m.id],['cell-2-2',t.id]]);assert.equal(quickRec.source.letterSigningVersion,2);assert.deepEqual(quickRec.source.letterSigners,[{slot:'manager',name:'مدير تجريبي'},{slot:'cell-2-2',name:'معلم اصطناعي'}]);
  await signUI(quickModule,'in-person',ipad);await quickModule.locator('.hani-floating-back').click();await ipad.locator('#hani-app-module-panel').waitFor({state:'detached'});
  const quickTeacherCtx=await apple.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await quickTeacherCtx.addCookies([{name:'hani_session_teacher',value:await auth.issue(t.id),url:origin,httpOnly:true,sameSite:'Strict'}]);const quickTeacherPage=await quickTeacherCtx.newPage();await quickTeacherPage.goto(origin+'/hani-portal.html?role=teacher');await quickTeacherPage.locator('#home:not([hidden])').waitFor();
@@ -134,7 +135,7 @@ test('actual blank letter table editor, numbered reload, exact personal cell sig
  assert.equal(assigned.letterIdentityVersion,1);
  const assignmentId=require('../server-development/document-numbers.cjs').nativeRef(m,'letters',assigned.id);
  await ipad.getByRole('button',{name:'فتح التوقيع التتابعي والاعتماد'}).click();await ipad.locator('#hani-app-module-panel.hani-module-ready iframe').waitFor({timeout:60000}).catch(e=>{throw Error('Assignment signing: '+messages.join(' | ')+' / '+e.message)});
- const assignmentModule=ipad.frameLocator('#hani-app-module-panel iframe');let assignmentRec=await store.read(m,assignmentId);
+ const assignmentModule=ipad.frameLocator('#hani-app-module-panel iframe');let assignmentRec=await store.read(m,assignmentId);assert.deepEqual(assignmentRec.academicScope,{academicYear:'1448',semester:1});
  assert.equal(await ipad.evaluate(()=>fixtureLetterHost),quickHost);assert.equal(assignmentRec.slots[1].account,t.id);assert.equal(assignmentRec.source.letterSigningVersion,2);assert.ok(assignmentRec.source.positions.find(x=>x.slot==='teacher').signedDate);assert.deepEqual(assignmentRec.source.letterSigners,[{slot:'manager',name:'مدير تجريبي'},{slot:'teacher',name:'معلم اصطناعي'}]);
  // A mismatched account is denied by canonical source verification,
  // even if an authenticated owner attempted to construct custom slots.

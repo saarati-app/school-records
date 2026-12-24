@@ -1,7 +1,7 @@
 name: Hani central ledger V5 Hijri calendar
 on:
   push:
-    branches: [hani-central-v5-calendar-preview, hani-v5-6-development, task/v5-absence-complete-20261224]
+    branches: [hani-central-v5-calendar-preview, hani-v5-6-development, task/v5-absence-complete-20261224, task/v5-academic-calendar-letter-fixtures-20261224]
     paths:
       - 'hani-staff-ledger.html'
       - 'hani-ledger-calendar.js'

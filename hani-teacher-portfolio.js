@@ -1,7 +1,7 @@
 'use strict';(()=>{
 const $=x=>document.getElementById(x),el=(tag,t)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;return n};
 let actor=null,state=null,busy=false,epoch=0,urls=[],polling=false,dirty=false,draftRevision=0;
-const drafting=()=>dirty||!!document.querySelector('#body input:focus,#body select:focus,#body textarea:focus');
+window.HaniNavigationDraft=()=>({pending:busy,dirty});const drafting=()=>dirty||!!document.querySelector('#body input:focus,#body select:focus,#body textarea:focus');
 function draftChanged(e){if(e.target.closest('#body')){dirty=true;draftRevision++}}
 document.addEventListener('input',draftChanged);document.addEventListener('change',draftChanged);
 function clear(){epoch++;actor=null;state=null;dirty=false;draftRevision++;$('body').replaceChildren();$('filters').hidden=true;$('summary').textContent='';for(const u of urls)URL.revokeObjectURL(u);urls=[]}

@@ -2,7 +2,7 @@
 (()=>{
 const $=id=>document.getElementById(id),endpoint='/attendance/period-workflow';
 let actor,loaded,busy=false,epoch=0,polling=false,dirty=false,draftRevision=0,lastPayload='';
-const drafting=()=>dirty||!!document.querySelector('#workflow-items textarea:focus,#workflow-items input:focus,#absence-items textarea:focus,#direct-form :focus');
+window.HaniNavigationDraft=()=>({pending:busy,dirty});const drafting=()=>dirty||!!document.querySelector('#workflow-items textarea:focus,#workflow-items input:focus,#absence-items textarea:focus,#direct-form :focus');
 function draftChanged(e){if(e.target.closest('#workflow-items,#absence-items,#direct-form')){dirty=true;draftRevision++}}
 document.addEventListener('input',draftChanged);document.addEventListener('change',draftChanged);document.addEventListener('pointerdown',e=>{if(e.target.matches('canvas'))draftChanged(e)});
 const el=(type,value)=>{const e=document.createElement(type);if(value!=null)e.textContent=String(value);return e;};

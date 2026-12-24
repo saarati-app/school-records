@@ -18,13 +18,13 @@ test('source PDF and placement share the approval digest and reject tampering',(
 const reviewed=()=>p.create(manager,'reviewed','reviewed draft',[{id:'manager',account:'m',role:'manager'},{id:'teacher',account:'t',role:'teacher'}],null,null,{schema:1,teacher:'t',from:'2026-12-13',to:'2026-12-13'});
 test('reviewed absence requires the assigned teacher signature; written response is optional and atomic',()=>{
  let r=reviewed();
- assert.deepEqual(r.accountability,{schema:1,teacher:'t',from:'2026-12-13',to:'2026-12-13'});
+ assert.deepEqual(r.accountability,{schema:1,approvalContract:'classified-signature-v1',teacher:'t',from:'2026-12-13',to:'2026-12-13'});
  r=p.sign(manager,r,1,'manager',ink,'remote',1,'must be ignored');
  assert.equal(r.accountability.reply,undefined);
  assert.throws(()=>p.delegate(teacher,r,2,'teacher','m','reason'),{status:403});
  assert.throws(()=>p.sign(other,r,2,'teacher',ink,'remote',1,'wrong teacher'),{status:403});
  for(const bad of ['a'.repeat(2001),{},null])assert.throws(()=>p.sign(teacher,r,2,'teacher',ink,'remote',1,bad),{status:400});
- for(const optional of [undefined,'  ']){const blank=p.sign(teacher,r,2,'teacher',ink,'remote',1,optional);assert.equal(blank.accountability.reply,'');assert.equal(blank.slots[1].signedBy,'t');assert.equal(p.verify(p.approve(manager,blank,3,'قرار تجريبي')),true);}
+ for(const optional of [undefined,'  ']){const blank=p.sign(teacher,r,2,'teacher',ink,'remote',1,optional);assert.equal(blank.accountability.reply,'');assert.equal(blank.slots[1].signedBy,'t');assert.equal(p.verify(p.approve(manager,blank,3,{accepted:true,classification:'إجازة مرضية',ink})),true);}
  assert.throws(()=>p.sign(teacher,r,2,'teacher',null,'remote',1,undefined),{status:400});
  assert.equal(r.slots[1].ink,null);assert.equal(r.version,2);
  const signed=p.sign(teacher,r,2,'teacher',ink,'remote',1,'   إفادة\r\nتجريبية   ');
@@ -34,8 +34,8 @@ test('reviewed absence requires the assigned teacher signature; written response
 test('decision and reply are bound to approval, retained on reopen, and do not change legacy approvals',()=>{
  let r=reviewed();r=p.sign(manager,r,1,'manager',ink);r=p.sign(teacher,r,2,'teacher',ink,'remote',1,'إفادة تجريبية');
  assert.throws(()=>p.approve(teacher,r,3,'wrong actor'),{status:403});
- for(const bad of [undefined,'  ','a'.repeat(2001)])assert.throws(()=>p.approve(manager,r,3,bad),{status:400});
- const approved=p.approve(manager,r,3,'  قرار تجريبي  ');assert.equal(approved.accountability.decision,'قرار تجريبي');assert.equal(p.verify(approved),true);
+ for(const bad of [undefined,'  ','a'.repeat(2001),'قرار تجريبي'])assert.throws(()=>p.approve(manager,r,3,bad),{status:400});
+ const approved=p.approve(manager,r,3,{accepted:true,classification:'إجازة مرضية',ink});assert.equal(approved.accountability.decision,'قبول العذر — إجازة مرضية');assert.deepEqual(approved.accountability.finalInk,ink);assert.equal(p.verify(approved),true);
  for(const field of ['reply','decision','teacher','from','to'])assert.equal(p.verify({...approved,accountability:{...approved.accountability,[field]:'modified'}}),false);
  const {accountability,...without}=approved;assert.equal(p.verify(without),false);
  const reopened=p.reopen(manager,approved,4,'correct evidence');assert.deepEqual(reopened.accountability,reviewed().accountability);
@@ -71,7 +71,7 @@ test('accountability reply attachments are signer-scoped, hashed into approval a
  assert.throws(()=>p.sign(teacher,r,2,'teacher',ink,'remote',1,'reply',undefined,[{...f,type:'text/html'}]));
  r=p.sign(teacher,r,2,'teacher',ink,'remote',1,'reply',undefined,[f]);
  assert.equal(r.accountability.attachments[0].data,f.data);assert.match(r.accountability.attachments[0].sha,/^[a-f0-9]{64}$/);
- r=p.approve(manager,r,3,'decision');assert.equal(p.verify(r),true);
+ r=p.approve(manager,r,3,{accepted:true,classification:'إجازة مرضية',ink});assert.equal(p.verify(r),true);
  const changed=JSON.parse(JSON.stringify(r));changed.accountability.attachments[0].data='changed';assert.equal(p.verify(changed),false);
  const reopened=p.reopen(manager,r,4,'correction');assert.equal(reopened.accountability.attachments,undefined);assert.equal(reopened.history[0].snapshot.accountability.attachments[0].data,f.data);
 });
@@ -80,7 +80,7 @@ test('accountability identity snapshots immutable bound names without changing h
  const create=names=>p.create(manager,'named','Synthetic only',[{id:'manager',account:'m',role:'manager'},{id:'teacher',account:'t',role:'teacher'}],null,null,{schema:1,teacher:'t',from:'2026-12-22',to:'2026-12-22',...names});
  assert.throws(()=>create({teacherName:'fake\nname'}),{status:400});
  let r=create({teacherName:'معلم تجريبي',managerName:'مدير تجريبي'});
- r=p.sign(manager,r,1,'manager',ink);r=p.sign(teacher,r,2,'teacher',ink,'remote',1,'reply');r=p.approve(manager,r,3,'decision');
+ r=p.sign(manager,r,1,'manager',ink);r=p.sign(teacher,r,2,'teacher',ink,'remote',1,'reply');r=p.approve(manager,r,3,{accepted:true,classification:'إجازة مرضية',ink});
  assert.equal(p.verify(r),true);
  assert.equal(p.verify({...r,accountability:{...r.accountability,teacherName:'اسم مختلف'}}),false);
  const reopened=p.reopen(manager,r,4,'correction');assert.equal(reopened.accountability.teacherName,'معلم تجريبي');assert.equal(reopened.history[0].snapshot.accountability.managerName,'مدير تجريبي');
@@ -88,3 +88,5 @@ test('accountability identity snapshots immutable bound names without changing h
 });
 
 test('structured accountability approval validates acceptance and final ink, archives the original decision on reopening',()=>{const m={id:'m',school:'s',role:'manager'},t={id:'t',school:'s',role:'teacher'},v={version:1,strokes:[{width:.02,points:[[.1,.2],[.7,.8]]}]};let r=p.create(m,'structured-absence','مساءلة غياب',[{id:'manager',role:'manager',account:m.id},{id:'teacher',role:'teacher',account:t.id}],null,null,{schema:1,teacher:t.id,from:'2026-12-23',to:'2026-12-23'});r=p.sign(m,r,1,'manager',v);r=p.sign(t,r,2,'teacher',v,'remote',1,'إفادة');for(const d of [{accepted:true,classification:'غياب دون عذر',ink:v},{accepted:false,classification:'إجازة مرضية',ink:v},{accepted:true,classification:'إجازة مرضية',ink:null},{accepted:true,classification:'arbitrary',ink:v}])assert.throws(()=>p.approve(m,r,3,d),{status:400});const a=p.approve(m,r,3,{accepted:true,classification:'إجازة مرضية',ink:v});assert.equal(a.accountability.decision,'قبول العذر — إجازة مرضية');assert.deepEqual(a.accountability.finalInk,v);assert.ok(p.verify(a));const tampered=structuredClone(a);tampered.accountability.finalInk.strokes[0].points[0][0]=.3;assert.equal(p.verify(tampered),false);const next=p.reopen(m,a,4,'تصحيح تجريبي');assert.equal(next.accountability.classification,undefined);assert.equal(next.accountability.finalInk,undefined);assert.deepEqual(next.history[0].snapshot.accountability.finalInk,v);assert.equal(p.verify(next.history[0].snapshot),true);});
+
+test('historical markerless accountability keeps existing free-text approval and immutable history',()=>{let old=reviewed();delete old.accountability.approvalContract;old=p.sign(manager,old,1,'manager',ink);old=p.sign(teacher,old,2,'teacher',ink,'remote',1,'إفادة سابقة');const approved=p.approve(manager,old,3,'قرار سابق محفوظ');assert.equal(approved.accountability.decision,'قرار سابق محفوظ');assert.equal(approved.accountability.finalInk,undefined);assert.ok(p.verify(approved));const next=p.reopen(manager,approved,4,'تصحيح');assert.equal(next.accountability.approvalContract,'classified-signature-v1');assert.equal(next.history[0].snapshot.accountability.approvalContract,undefined);assert.equal(p.verify(next.history[0].snapshot),true);});

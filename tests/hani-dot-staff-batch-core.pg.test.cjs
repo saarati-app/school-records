@@ -47,7 +47,7 @@ test('daily batch creates per-teacher reply, prevents overlapping absence, cover
   assert.equal(payload.results.length,2);assert.ok(payload.results.every(e=>e.created&&e.draft.structured));
   const [r1,r2]=[t1,t2].map(id=>payload.results.find(e=>e.teacher===id).draft.id);
   for(const [teacher,id] of [[t1,r1],[t2,r2]]){
-   const state=await record.read({id:m},id);assert.deepEqual(state.accountability,{schema:1,teacher,from:fixtureDay,to:fixtureDay,managerName:'مدير تجريبي',teacherName:teacher===t1?'معلم تجريبي أول':'معلم تجريبي ثان'});
+   const state=await record.read({id:m},id);assert.deepEqual(state.accountability,{schema:1,approvalContract:'classified-signature-v1',teacher,from:fixtureDay,to:fixtureDay,managerName:'مدير تجريبي',teacherName:teacher===t1?'معلم تجريبي أول':'معلم تجريبي ثان'});
    assert.equal((await req(foreign,'records/'+id)).status,404);
    assert.equal((await req(cover,'records/'+id)).status,404);
    assert.equal((await req(teacher===t1?t2:t1,'records/'+id)).status,404);
@@ -111,9 +111,9 @@ test('daily batch creates per-teacher reply, prevents overlapping absence, cover
   await teacher.waitForFunction(()=>document.querySelector('#status')?.textContent==='تم حفظ التوقيع في الخادم');
   const signed=await record.read({id:m},r1);assert.equal(signed.accountability.reply,'Synthetic teacher explanation');assert.equal(signed.slots[1].signedBy,t1);assert.equal(signed.accountability.attachments[0].data,evidence.toString('base64'));
   const noDecision=await req(m,'records/'+r1+'/approve',{version:signed.version});assert.equal(noDecision.status,400);
-  const approved=await req(m,'records/'+r1+'/approve',{version:signed.version,decision:'Synthetic manager decision'});
+  const approved=await req(m,'records/'+r1+'/approve',{version:signed.version,decision:{accepted:true,classification:'إجازة مرضية',ink}});
   assert.equal(approved.status,200);const final=await approved.json();assert.ok(final.approval);
-  assert.equal(final.accountability.decision,'Synthetic manager decision');
+  assert.equal(final.accountability.decision,'قبول العذر — إجازة مرضية');
   const pdf=await req(m,'records/'+r1+'/pdf?version='+final.version);assert.equal(pdf.status,200);const approvedPdf=Buffer.from(await pdf.arrayBuffer());assert.equal(approvedPdf.subarray(0,5).toString(),'%PDF-');
   const {PDFDocument,PDFName}=require('pdf-lib'),doc=await PDFDocument.load(approvedPdf);assert.ok(doc.getPageCount()>=1);
   const modernResources=doc.getPage(0).node.Resources();

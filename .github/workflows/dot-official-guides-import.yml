@@ -1,0 +1,35 @@
+name: Import verified public Ministry PDF originals (isolated)
+on:
+  push:
+    branches: ['dot/v5-26-official-guides']
+    paths: ['.github/workflows/dot-official-guides-import.yml','official-guides/manifest.json']
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download only the verified public official originals
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, hashlib, subprocess
+          folder=pathlib.Path('official-guides')
+          for item in json.loads((folder/'manifest.json').read_text())['documents']:
+              url=item['source']
+              assert url.startswith('https://www.moe.gov.sa/media/uploads/')
+              target=folder/(item['id']+'.pdf')
+              subprocess.run(['curl','-fSL','--retry','3','--connect-timeout','15','--max-time','60',url,'-o',str(target)],check=True)
+              raw=target.read_bytes()
+              assert raw.startswith(b'%PDF-') and len(raw)==item['bytes'] and hashlib.sha256(raw).hexdigest()==item['sha256'], item['id']
+              print('VERIFIED_OFFICIAL_GUIDE',item['id'],len(raw),item['sha256'])
+          PY
+      - name: Persist only originals on the isolated branch
+        run: |
+          test "$GITHUB_REF_NAME" = dot/v5-26-official-guides
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add official-guides/*.pdf
+          git diff --cached --quiet || git commit -m 'Preserve exact verified Ministry public reference PDFs'
+          git push origin HEAD:refs/heads/dot/v5-26-official-guides

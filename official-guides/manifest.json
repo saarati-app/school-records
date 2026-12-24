@@ -1,0 +1,161 @@
+{
+  "schema": 1,
+  "documents": [
+    {
+      "id": "code-of-conduct-educational",
+      "title": "مدونة قواعد السلوك الوظيفي وأخلاقيات الوظيفة لشاغلي الوظائف التعليمية",
+      "edition": "1447 هـ",
+      "category": "الإدارة والحوكمة",
+      "source": "https://www.moe.gov.sa/media/uploads/d3/d36cf3cc192042786adf084658028366a5e663150a4b9adf9ac45bebd8de5308.pdf",
+      "pages": 21,
+      "bytes": 606727,
+      "sha256": "d36cf3cc192042786adf084658028366a5e663150a4b9adf9ac45bebd8de5308"
+    },
+    {
+      "id": "code-of-conduct-public",
+      "title": "مدونة قواعد السلوك الوظيفي وأخلاقيات الوظيفة العامة",
+      "edition": "النسخة العامة",
+      "category": "الإدارة والحوكمة",
+      "source": "https://www.moe.gov.sa/media/uploads/f6/f65d70fd0fc3e46a1989d968a4343ab19a1896266ae5eb8bd5b55eecc37431d6.pdf",
+      "pages": 18,
+      "bytes": 3025157,
+      "sha256": "f65d70fd0fc3e46a1989d968a4343ab19a1896266ae5eb8bd5b55eecc37431d6"
+    },
+    {
+      "id": "organizational-guide",
+      "title": "الدليل التنظيمي لمدارس التعليم العام",
+      "edition": "1442 هـ / 2021 م",
+      "category": "الإدارة والحوكمة",
+      "source": "https://www.moe.gov.sa/media/uploads/7a/7a3c2ec6bae9335b3f64a508916522bbb9bbe971472f917dadfcb6e5a5194e37.pdf",
+      "pages": 73,
+      "bytes": 1744017,
+      "sha256": "7a3c2ec6bae9335b3f64a508916522bbb9bbe971472f917dadfcb6e5a5194e37"
+    },
+    {
+      "id": "e-learning-guide",
+      "title": "دليل مدير المدرسة في التعليم الإلكتروني",
+      "edition": "الإصدار الثاني 1447 هـ",
+      "category": "التعليم الإلكتروني",
+      "source": "https://www.moe.gov.sa/media/uploads/f7/f715785ea75fa147dc632f8044def6e6e0950c2f96f3a93c8bac72ca201a5dcc.pdf",
+      "pages": 16,
+      "bytes": 2469606,
+      "sha256": "f715785ea75fa147dc632f8044def6e6e0950c2f96f3a93c8bac72ca201a5dcc"
+    },
+    {
+      "id": "e-learning-teacher-guide",
+      "title": "دليل المعلم في التعليم الإلكتروني",
+      "edition": "الإصدار الثاني 1447 هـ",
+      "category": "التعليم الإلكتروني",
+      "source": "https://www.moe.gov.sa/media/uploads/ad/ad34f7dd1975fc082247d34efe0bdee3821d40f595c3ed5bce2d72ea611388fa.pdf",
+      "pages": 18,
+      "bytes": 2422633,
+      "sha256": "ad34f7dd1975fc082247d34efe0bdee3821d40f595c3ed5bce2d72ea611388fa"
+    },
+    {
+      "id": "remote-learning-transition",
+      "title": "دليل الانتقال من التعليم الحضوري إلى التعليم عن بعد",
+      "edition": "الإصدار الثاني 1445 هـ / 2023 م",
+      "category": "التعليم الإلكتروني",
+      "source": "https://www.moe.gov.sa/media/uploads/11/1171bd537331598a201e1560cfd467eefce15df209d3dfec288f0e5fafca31ef.pdf",
+      "pages": 29,
+      "bytes": 3671568,
+      "sha256": "1171bd537331598a201e1560cfd467eefce15df209d3dfec288f0e5fafca31ef"
+    },
+    {
+      "id": "assessment-guide",
+      "title": "دليل الاختبارات",
+      "edition": "2025 م",
+      "category": "الاختبارات والتقويم",
+      "source": "https://www.moe.gov.sa/media/uploads/66/66a1d2f3490572a630beed18633c76e2a7905e3455d1243377cbf07d9e4ef44b.pdf",
+      "pages": 109,
+      "bytes": 2475163,
+      "sha256": "66a1d2f3490572a630beed18633c76e2a7905e3455d1243377cbf07d9e4ef44b"
+    },
+    {
+      "id": "student-evaluation",
+      "title": "لائحة تقويم الطالب",
+      "edition": "2025 م",
+      "category": "الاختبارات والتقويم",
+      "source": "https://www.moe.gov.sa/media/uploads/df/df9e53a2ecf9ddf227960ce87781df61617e1a70af1b31b68fbc9dfe9869d207.pdf",
+      "pages": 16,
+      "bytes": 394941,
+      "sha256": "df9e53a2ecf9ddf227960ce87781df61617e1a70af1b31b68fbc9dfe9869d207"
+    },
+    {
+      "id": "student-evaluation-procedures",
+      "title": "الإجراءات التنفيذية للائحة تقويم الطالب",
+      "edition": "2025 م",
+      "category": "الاختبارات والتقويم",
+      "source": "https://www.moe.gov.sa/media/uploads/04/043700987567b62dac9866208249661cf86a330c4818ff59d1002f468d59664a.pdf",
+      "pages": 32,
+      "bytes": 945959,
+      "sha256": "043700987567b62dac9866208249661cf86a330c4818ff59d1002f468d59664a"
+    },
+    {
+      "id": "marks-distribution",
+      "title": "دليل توزيع درجات المواد الدراسية",
+      "edition": "2025 م",
+      "category": "الاختبارات والتقويم",
+      "source": "https://www.moe.gov.sa/media/uploads/d8/d8f35fe0518331890267b6bce4dce262f4a4ac55d106dcdbead9c551528d3dc0.pdf",
+      "pages": 22,
+      "bytes": 783358,
+      "sha256": "d8f35fe0518331890267b6bce4dce262f4a4ac55d106dcdbead9c551528d3dc0"
+    },
+    {
+      "id": "student-conduct-attendance",
+      "title": "قواعد السلوك والمواظبة لطلاب وطالبات التعليم العام",
+      "edition": "الإصدار الخامس 1447 هـ / 2025 م",
+      "category": "التوجيه الطلابي",
+      "source": "https://www.moe.gov.sa/media/uploads/9c/9c6cf94bdef31133ecf432689aa153ff0d5cd082c4a4c2c5770babc8f644ab83.pdf",
+      "pages": 75,
+      "bytes": 1897921,
+      "sha256": "9c6cf94bdef31133ecf432689aa153ff0d5cd082c4a4c2c5770babc8f644ab83"
+    },
+    {
+      "id": "school-supervision",
+      "title": "النموذج الإشرافي في ضوء تمكين المدرسة",
+      "edition": "1446 هـ / 2024–2025 م",
+      "category": "الإشراف التربوي",
+      "source": "https://www.moe.gov.sa/media/uploads/93/93360b271632bd063826c5f17390a2e8ed522f89897b200fae1a6210523cbc51.pdf",
+      "pages": 25,
+      "bytes": 3304840,
+      "sha256": "93360b271632bd063826c5f17390a2e8ed522f89897b200fae1a6210523cbc51"
+    },
+    {
+      "id": "school-emergency",
+      "title": "دليل التعامل مع الحالات الطارئة",
+      "edition": "مرجع منشور لدى الوزارة",
+      "category": "الأمن والسلامة",
+      "source": "https://www.moe.gov.sa/media/uploads/4a/4ad0ca95f01abbcfba29fbdc7714ae6dae1cb70ec0bd02d7274fd49685bb7483.pdf",
+      "pages": 26,
+      "bytes": 469693,
+      "sha256": "4ad0ca95f01abbcfba29fbdc7714ae6dae1cb70ec0bd02d7274fd49685bb7483"
+    },
+    {
+      "id": "school-first-aid",
+      "title": "دليل الإسعافات الأولية",
+      "edition": "مرجع منشور لدى الوزارة",
+      "category": "الأمن والسلامة",
+      "source": "https://www.moe.gov.sa/media/uploads/c9/c904aaad1b4944cb413e38bb466e0ab1b3fef238a2aa40fbb91bc36a3b3af85f.pdf",
+      "pages": 8,
+      "bytes": 2363456,
+      "sha256": "c904aaad1b4944cb413e38bb466e0ab1b3fef238a2aa40fbb91bc36a3b3af85f"
+    }
+  ],
+  "unavailable": [
+    {
+      "id": "procedural-guide",
+      "title": "الدليل الإجرائي لمدارس التعليم العام",
+      "note": "تعذر التحقق من تحميل نسخة رسمية حديثة؛ رابط الوزارة السابق غير متاح. تُضاف عند الحصول على نسخة رسمية."
+    },
+    {
+      "id": "principal-authorities",
+      "title": "صلاحيات مدير المدرسة",
+      "note": "لم تتوفر نسخة رسمية مستقلة يمكن التحقق منها؛ مهام مدير المدرسة موضحة في الدليل التنظيمي، ص 31–33.",
+      "fallback": {
+        "id": "organizational-guide",
+        "page": 31
+      }
+    }
+  ]
+}

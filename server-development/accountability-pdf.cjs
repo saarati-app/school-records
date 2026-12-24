@@ -81,4 +81,4 @@ function runHtml(html){return new Promise((resolve,reject)=>{
   c.stdin.end(html);
  });
 }
-module.exports={formHtml,renderHtml,vectors,logo,renderForm:r=>renderHtml(formHtml(r))};
+module.exports={formHtml,renderHtml,vectors,logo,renderForm:(r,options)=>renderHtml(formHtml(r),options)};

@@ -59,7 +59,7 @@ function groupPairs(p,k,n,records){
  return groupKinds(k).map(kind=>({kind,m:records.meetings.find(x=>x.readySlot4998===slot(p,kind+'-meeting',n))||(kind==='comm'?records.meetings.find(x=>x.readySlot4998===slot(p,'meet',approvedName(committeeRefs[n]))):null),d:records.duties.find(x=>x.readySlot4998===slot(p,kind,n))}));
 }
 function tileWithPreview(title,fn,ref,reference=true,meta=null){let b=btn(title,fn);if(ref){b.dataset.groupTemplatePreview=String(ref);b.dataset.groupTemplateReference=reference?'1':'0'}if(meta){const data={year:years(),...meta};b.dataset.meetingGroup=JSON.stringify(data);b.dataset.recordKey='meeting-group:'+slot(meta.p,meta.k,meta.n)}return b}
-function openMeeting(p,n,i,key){let existing=db.meetings.find(d=>d.readySlot4998===key);if(existing){if(hostedMeeting()&&existing.review4991&&groupIdentity(existing,null)&&!existing.sent4954&&!Object.keys(existing.signatures4951||{}).length&&!existing.signature){draft={meetingId4998:existing.id};go('meetingSaved4998')}else showDoc('meetings',existing);return;}draft={id:uid(),period:p,date:today(),readySlot4998:key,readyTemplate4998:i,readyTitle4998:n};go('meetingForm')}
+function openMeeting(p,n,i,key){let existing=db.meetings.find(d=>d.readySlot4998===key);if(existing){if(hostedMeeting()&&existing.review4991&&groupIdentity(existing,null)&&!existing.sent4954&&!Object.keys(existing.signatures4951||{}).length&&!existing.signature){void openExistingMeeting(existing,()=>{draft={meetingId4998:existing.id};go('meetingSaved4998')})}else showDoc('meetings',existing);return;}draft={id:uid(),period:p,date:today(),readySlot4998:key,readyTemplate4998:i,readyTitle4998:n};go('meetingForm')}
 function history(title,meetings,duties=[]){
  if(!meetings.length&&!duties.length)return;
  app.append(el('h3',title));let g=grid();meetings.forEach(d=>g.append(btn(d.title,()=>showDoc('meetings',d))));duties.forEach(d=>g.append(btn(d.title,()=>showDoc('duties',d))));app.append(g);
@@ -92,7 +92,7 @@ function listPacks(){
  // favorites, real PDF identity, and central sequential signatures.
  for(let [kind,title,items] of [['role','ملفات الوظائف والتكليفات',tasks32],['comm','ملفات اللجان والفرق',committees()]]){
   app.append(el('h3',title));let g=grid();
-  for(let n of Object.keys(items)){let records=recordsFor(p,kind,n),pairs=groupPairs(p,kind,n,records),complete=pairs.some(x=>x.m&&x.d);let t=n+' — '+(complete?'محفوظ':records.meetings.length||records.duties.length?'جزئي':'جاهز للتعبئة');let b=tileWithPreview(t,()=>{draft={p,k:kind,n};go('pack4998')},groupRef(kind,n),true,{p,k:kind,n});
+  for(let n of Object.keys(items)){let records=recordsFor(p,kind,n),pairs=groupPairs(p,kind,n,records),complete=pairs.some(x=>x.m&&x.d);let t=n+' — '+(complete?'محفوظ':records.meetings.length||records.duties.length?'جزئي':'جاهز للتعبئة');let b=tileWithPreview(t,()=>{const fallback=()=>{draft={p,k:kind,n};go('pack4998')};const complete=pairs.filter(x=>x.m&&x.d&&x.m.review4991&&x.d.meetingId===x.m.id);if(hostedMeeting()&&complete.length===1&&pairs.filter(x=>x.m||x.d).length===1)void openExistingMeeting(complete[0].m,fallback);else fallback()},groupRef(kind,n),true,{p,k:kind,n});
    if(kind==='role'){let note=el('small',membersOf(n).map(x=>x.name).join('، ')||'لم يحدد المكلف في إعدادات المدرسة');note.className='muted';b.append(note)}g.append(b)}
   app.append(g);
  }
@@ -104,7 +104,7 @@ window.HaniMeetingGroups=Object.freeze({open(spec){
  window.HaniViewGuard?.sync();
  let {p,k,n}=spec;if(k==='meet'){let match=[...generalMeetings(),...meetingItems([14,18,19,20])].find(x=>x.n===n);if(!match)return false;openMeeting(p,n,match.i,slot(p,'meet',n));return true}
  if((k!=='role'&&k!=='comm')||!Object.hasOwn(k==='comm'?committees():tasks32,n))return false;
- draft={p,k,n};go('pack4998');return true;
+ const fallback=()=>{draft={p,k,n};go('pack4998')},pairs=groupPairs(p,k,n,recordsFor(p,k,n)),complete=pairs.filter(x=>x.m&&x.d&&x.m.review4991&&x.d.meetingId===x.m.id);if(hostedMeeting()&&complete.length===1&&pairs.filter(x=>x.m||x.d).length===1)void openExistingMeeting(complete[0].m,fallback);else fallback();return true;
 }});
 // Raw V5 uses the same central sequential API as the separate portal, not the
 // legacy local signature mechanism. A group is immutable once a request exists.
@@ -178,6 +178,23 @@ const beforeCommitteeDoc=doc;doc=function(kind,record){const out=beforeCommittee
 // actual exact central PDF when it exists. Never label a local rendering as
 // the centrally signed document. Preview modal leaves the form unchanged.
 const hostedMeeting=()=>/^\/api\/signing\/v5-original\//.test(location.pathname);
+async function readMeetingCentral(m){
+ const who=await centralJson('me');if(!who.ok)throw Error('تعذر التحقق من حساب المدير');const actor=await who.json();if(actor.role!=='manager')throw Error('المدير فقط');
+ const ref='v5-meeting-'+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(actor.id+'\n'+m.id))),x=>x.toString(16).padStart(2,'0')).join('');
+ const rec=await centralJson('records/'+ref);if(rec.status===404)return null;if(!rec.ok)throw Error('تعذر التحقق من المستند المركزي');const record=await rec.json();if(record.id!==ref)throw Error('مرجع المستند غير مطابق');return {ref,record,actor};
+}
+async function openExistingMeeting(m,fallback){
+ const view=app.firstElementChild,still=()=>view?.isConnected&&app.firstElementChild===view;
+ try{
+ const current=await readMeetingCentral(m);if(!still())return;if(!current){fallback();return}
+ const {ref,record,actor}=current;if(record.cancelled)throw Error('المستند ملغى ولا توجد معاينة معتمدة حالية');
+ const bytes=await window.HaniPdfPreview.fetchBytes('/api/signing/records/'+encodeURIComponent(ref)+'/preview-pdf?version='+record.version);
+ const again=await centralJson('me');if(!again.ok||(await again.json()).id!==actor.id||!still())return;
+ const next=record.slots?.find(x=>!x.ink),state=record.approval?'معتمد':next?.role==='manager'?'بانتظار توقيع المدير':next?'بانتظار توقيعات الحضور أو المكلفين':'بانتظار اعتماد المدير';
+ const dialog=await window.HaniPdfPreview.openBytes(bytes,{title:m.title+' — '+state,filename:m.title});
+ if(dialog.open&&!record.approval){const action=el('button','متابعة التوقيعات والاعتماد');action.type='button';action.onclick=()=>{dialog.close();window.HaniViewGuard?.remember();(window.HaniViewGuard?.navigate||location.assign.bind(location))('/hani-sequential-ui.html?portal=1&record='+encodeURIComponent(ref))};dialog.querySelector('div')?.append(action)}
+ }catch(e){if(still())toast(e.message||'تعذر فتح المستند المركزي')}
+}
 function meetingDetails(title,children){const d=el('details'),sum=el('summary',title);d.className='meeting4998-details';d.append(sum,...children);return d}
 function meetingTemplate(id,title,m=null,d=null){
  const identity=catalog().find(x=>x.id===id);if(!identity)return el('p','قالب الهوية غير متاح');
@@ -205,7 +222,7 @@ const meetingStyle=el('style');meetingStyle.textContent='#app .meeting4998-previ
 
 function combinedPreview(p,k,n,m,d){let a=doc('meetings',m),b=doc('duties',d);let title=k==='comm'?'قرار تشكيل '+n:k==='job'?'قرار التكليف — '+n:'قرار التكليف وتوزيع المهام — '+n;let {signatures4951,signature,...unsigned}=d;let decision={...unsigned,title:'معاينة غير معتمدة — '+title,tasks:'المكلفون / الأعضاء المبينون أدناه|يعمل بالتكليف وفق المهام والاختصاصات المرفقة',people:d.people};let c=doc('duties',decision);let bundle={title:n+' — معاينة الملف المحلي (الاعتماد من التوقيع المركزي)',path:'السجلات/السجلات السنوية/'+years()+'/'+periodName(p)+'/'+k+'/'+n+'.pdf',pages:[...a.pages,...c.pages,...b.pages]};showPreview(bundle)}
 function pack(){let {p,k,n}=draft,records=recordsFor(p,k,n),pairs=groupPairs(p,k,n,records),pair=pairs.find(x=>x.m&&x.d)||pairs.find(x=>x.m||x.d)||pairs[0];k=pair.kind;let m=pair.m,d=pair.d,mkey=slot(p,k+'-meeting',n),dkey=slot(p,k,n),v=(k==='comm'?committees():tasks32)[n];if(!v){app.replaceChildren(el('p','النموذج غير متاح'));return}app.replaceChildren(el('h2',n),el('p',periodName(p)));history('الوثائق الموجودة — دون تغيير مستند أو توقيع محفوظ',records.meetings,records.duties);
- for(let pair of pairs)if(pair.m&&pair.d){app.append(btn('معاينة وتصدير الملف المتكامل'+(pairs.filter(x=>x.m&&x.d).length>1?' — '+(pair.kind==='job'?'الوصف الوظيفي':'توزيع المهام'):''),()=>{if(hostedMeeting()){const identity=groupIdentity(pair.m,pair.d);if(identity){const section=meetingTemplate(identity.id,n,pair.m,pair.d);const anchor=app.querySelector('.meeting4998-preview');if(anchor)anchor.replaceWith(section);else app.prepend(section);section.querySelector('button').click();return}}combinedPreview(p,pair.kind,n,pair.m,pair.d)}));
+ for(let pair of pairs)if(pair.m&&pair.d){const title='معاينة وتصدير الملف المتكامل'+(pairs.filter(x=>x.m&&x.d).length>1?' — '+(pair.kind==='job'?'الوصف الوظيفي':'توزيع المهام'):'');const identity=hostedMeeting()&&groupIdentity(pair.m,pair.d);if(identity){const section=meetingTemplate(identity.id,n,pair.m,pair.d);section.querySelector('button').setAttribute('aria-label',title);app.append(section)}else app.append(btn(title,()=>combinedPreview(p,pair.kind,n,pair.m,pair.d)));
  if(/^\/api\/signing\/v5-original\//.test(location.pathname)&&pair.m.review4991&&pair.d.meetingId===pair.m.id){let b=btn('إرسال ومتابعة التوقيع التتابعي المركزي',()=>groupSigning(pair.m,pair.d,b));app.append(b)}}
  if(m&&d){app.append(el('p','التوقيعات والاعتماد من المحرك المركزي.'));return}
  // A complete record in an old differently named slot must not be regenerated.

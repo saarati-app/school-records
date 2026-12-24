@@ -1,16 +1,16 @@
 {
-  "last_verified": "2026-12-24T12:19:46Z",
+  "last_verified": "2026-12-24T17:05:17Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
-  "status": "V5.13 published externally verified; approved role-specific login designs and public HTTPS role links.",
+  "status": "V5.26 published and externally verified; user approved meetings and guides, compact daily attendance, teacher tasks and official letters.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "114fa24e8bf19b92c9e8a4c54e8098a911390447",
-  "staging_deployed_sha": "114fa24e8bf19b92c9e8a4c54e8098a911390447",
-  "infra_ref": "8a1ea441fe37246ca35e8c64a98cb8af1cbbef8e",
-  "deployment_run": 51583188148,
-  "external_acceptance_run": 51583573437,
+  "verified_code_base": "bc49c0bb262a77b652467656e6497ac1958c5f0c",
+  "staging_deployed_sha": "bc49c0bb262a77b652467656e6497ac1958c5f0c",
+  "infra_ref": "c3344b67584d856fcce677291bed6bdecc06de39",
+  "deployment_run": 51630023569,
+  "external_acceptance_run": 51630766677,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "V5.25 unified user-requested release published and externally verified. Physical acceptance pending. No new deployments queued.",
-  "next": "Await user physical record-by-record feedback, especially exact test absence cancellation in manager portal. Do not claim live trial data deletion; factual source correction not implemented. Public indexing watch continues.",
+  "active_scope": "V5.26 unified user-requested release published and externally verified 20:05 Riyadh. Physical acceptance pending. No new deployments queued.",
+  "next": "Await user physical record-by-record feedback. Old test absence not deleted from live manager account: select exact record and withdraw if still applicable. Do not reintroduce old routes. Current standalone principal powers and latest procedural guide not verified; verified 1436–1437 edition explicitly labeled historical. Google indexing watch continues.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,7 +55,7 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "b19cd28f2de6fbc1fce5b541e290e4603637e317",
+  "previous_staging_deployed_sha": "114fa24e8bf19b92c9e8a4c54e8098a911390447",
   "verified_release": {
     "sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
     "scope": "V5 exact universal PDF preview, native raster/WebKit white fix, in-app PDF attachments/timetable, shared menu visual system/settings, public root PWA install identity",
@@ -5814,6 +5814,34 @@
     },
     "scope": "One unified release following physical user feedback: real typed notifications; compact teacher PDF+personal ink/optional response, actual manager meeting creation & exact PDF, numeric Hijri primary/Gregorian secondary; central bounded official PDF renderer priority and decoded preview quality; schoolwide/per-teacher archive absent and waiting with same-day real PDFs; reviewed waiting plan with editable available covers/manager and exact stale rejection, atomic absence+waiting issue; manager exact unapproved withdrawal and no unrelated mutation, original ink/audit retained, formal cancellation required for signed unapproved; content-only reissue with old exact archive and supervisor review retained; in-person teacher dual authentication and scoped personal ink/actual next slot; supervisor grant-scoped read-only direct PDF and optional derived review; no legacy built-in template creation/preview fallback (three old-only meeting types retired, approved source assets and historical official archives preserved); actual student daily first page periods, blank modern table and distinct performance route; confirmed note reset after full save. All isolated tests synthetic PG Chromium/WebKit; physical user device and school data acceptance not claimed.",
     "limits": "Factual absence teacher/date/assignment correction, source-backed record edit and approved cancellation are intentionally denied until a safe dedicated source correction exists. Cloud browser could not open live user manager session due certificate common-name error; actual trial absence not cancelled. Legacy native hosted browser tests expect /api/signing/v5/index.html, current canonical /v5-original/index.html; those older fixture failures previously observed. Independent actual school data restoration and physical iOS acceptance separate.",
+    "physical_acceptance": false
+  },
+  "v5_guides_daily_compact_workflows_20261224": {
+    "status": "published externally verified",
+    "version": "V5.26",
+    "live_sha": "bc49c0bb262a77b652467656e6497ac1958c5f0c",
+    "product_identical_focused_sha": "3da58aafabb6f71779339732a9ad7c00c521116a",
+    "full": 51629031905,
+    "rootless": 51629031986,
+    "offline_exact_shared": 51629032011,
+    "stage": 51630023569,
+    "external": 51630766677,
+    "stage_infra_ref": "61aaf898c4cbbccf3d0f0c5beb8683882c5837c0",
+    "external_infra_ref": "c3344b67584d856fcce677291bed6bdecc06de39",
+    "deployed_at_utc": "2026-12-24T17:02:32Z",
+    "verified_at_utc": "2026-12-24T17:05:17Z",
+    "focused_runs": {
+      "teacher_attachment": 51626818859,
+      "cross_surface": 51626818851,
+      "meetings_guides": 51626818915,
+      "letters": 51626818893,
+      "student_day_closure": 51626818834,
+      "compact_attendance": 51626818982,
+      "raw_sync": 51626818876,
+      "exact_product_rootless": 51626876439
+    },
+    "scope": "Four new ministry identity general meetings, exam-period scheduling >=7 days before exams, central actual reminders and acknowledgement signatures. 15 original public Ministry PDFs pinned and hosted with own-site links/QR, actual page rendering, no private record public. Daily attendance defaults to all pupils/today, optional grade filter, central single day archive revisions, exact authorized period marks, evidence, close/reopen, explicit pupil-specific parent release only, separate academic followup approval, live 10s update. Teacher compact true PDF, same-page Back, one attachment menu with albums/camera/file 5MiB, actual date and role signatures, paper arrival/departure; authorized bounded private Poppler raster, original download byte preserved, no private cache. Compact official blank/appointment letters with selected staff signatures, actual signing date/Arabic annex, central numbering. Shared navigation status safe lane, parent settings separation, focused portfolio/announcement screens, archive focus owner scope, original PDF orientations. Actual controlled migration preserves all 39 prior table digests and adds 40th table; backup restore and DB restart verified. External strict certificate/portal/port checks exact release. User approval 18:45 before publishing. All focused tests synthetic PG Chromium/WebKit/Edge, physical acceptance not claimed.",
+    "limits": "Standalone principal authorities document and latest 1447 procedural guide not verified; official organizational pp31–33 duties and Ministry-linked 1436–1437 historical procedural edition included. No full private PDF cache; already-present originals remain downloadable offline, remote raster may require connection. Some pre-existing legacy native V5 route/owner draft fixtures still expect obsolete routes; not claimed all supplemental CI green. Historic approved bytes retained. Actual test absence not deleted; exact user action required. No independent host cold restore of production outside controlled backup verification. Physical device and external push receipt remain separate.",
     "physical_acceptance": false
   }
 }

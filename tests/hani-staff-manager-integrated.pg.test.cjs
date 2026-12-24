@@ -91,9 +91,9 @@ test('manager daily page publishes two signed absence requests to actual teacher
   await teacher.locator('#accountability-reply').waitFor({state:'visible'});await teacher.locator('#source-preview[data-pdf-thumbnail=actual] img').waitFor({timeout:30000});
   assert.equal(await teacher.locator('[data-record="'+r2+'"]').count(),0);
   await teacher.locator('#accountability-reply').fill('Synthetic teacher explanation');
-  const pad=teacher.locator('#pad');await pad.scrollIntoViewIfNeeded();const b=await pad.boundingBox();assert.ok(b);
-  await teacher.mouse.move(b.x+b.width*.2,b.y+b.height*.3);await teacher.mouse.down();
-  await teacher.mouse.move(b.x+b.width*.6,b.y+b.height*.6,{steps:8});await teacher.mouse.up();
+  const pad=teacher.locator('#pad');await pad.evaluate(c=>c.scrollIntoView({block:'center',inline:'center',behavior:'instant'}));await teacher.waitForFunction(()=>{const c=document.querySelector('#pad'),r=c.getBoundingClientRect();return document.elementFromPoint(r.x+r.width*.35,r.y+r.height*.4)===c&&document.elementFromPoint(r.x+r.width*.65,r.y+r.height*.6)===c});const b=await pad.boundingBox();assert.ok(b);
+  await teacher.mouse.move(b.x+b.width*.35,b.y+b.height*.4);await teacher.mouse.down();
+  await teacher.mouse.move(b.x+b.width*.65,b.y+b.height*.6,{steps:8});await teacher.mouse.up();assert.ok(await pad.evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0)),'actual visible canvas has ink before submit');
   const signing=teacher.waitForResponse(r=>r.url().endsWith('/records/'+r1+'/sign')&&r.request().method()==='POST');await teacher.locator('#sign').click();let signedResponse;try{signedResponse=await signing}catch(e){throw Error(e.message+' teacher status '+await teacher.locator('#status').textContent()+' canvas '+JSON.stringify(await pad.evaluate(c=>({rect:c.getBoundingClientRect().toJSON(),size:[c.width,c.height],ink:c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0)}))))}assert.equal(signedResponse.status(),200,await signedResponse.text());
   const signed=await record.read({id:m},r1);assert.equal(signed.accountability.reply,'Synthetic teacher explanation');assert.equal(signed.slots[1].signedBy,t1);
   const managerInbox=await (await req(m,'notification-inbox')).json();

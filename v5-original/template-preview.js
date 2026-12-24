@@ -4,11 +4,11 @@
 (function(){
  function spec(button,title,currentRoute,currentDraft,catalog){
   const direct={waiting:'waiting',inquiries:'accountability',ledger:'identity-04'};
-  const byLabel={'حصص الانتظار':'waiting','مساءلات المعلمين':'accountability','مساءلة الغياب':'accountability','الغياب والتأخر':'identity-04','الغياب والتأخر والانصراف':'identity-04','سجل غياب وتأخر واستئذان المعلمين':'identity-04','كشف حضور وغياب الطلاب':'identity-03','سجل حضور وغياب الطلاب':'identity-03','متابعة الأعمال التحريرية':'identity-05','سجل متابعة الأعمال التحريرية':'identity-05','سجل الحضور عند تعطل نظام حضوري للمعلم':null};
+  const byLabel={'حصص الانتظار':'waiting','مساءلات المعلمين':'accountability','مساءلة الغياب':'accountability','الغياب والتأخر':'identity-04','الغياب والتأخر والانصراف':'identity-04','السجل التراكمي لغياب وتأخر المعلمين':'identity-04','سجل غياب وتأخر واستئذان المعلمين':'identity-04','سجل غياب الطلاب':'identity-03','كشف حضور وغياب الطلاب':'identity-03','سجل حضور وغياب الطلاب':'identity-03','متابعة الأعمال التحريرية':'identity-05','سجل متابعة الأعمال التحريرية':'identity-05','سجل الحضور عند تعطل نظام حضوري للمعلم':null};
   const name=title.replace(/ — (?:محفوظ|جزئي|جاهز للتعبئة)$/,'');
   const dataGo=button.dataset.go;
   if(/^[a-zA-Z0-9_-]{1,128}$/.test(button.dataset.recordPreviewId||'')&&Number.isSafeInteger(Number(button.dataset.recordPreviewVersion))&&Number(button.dataset.recordPreviewVersion)>0)return {asset:null,native:'central-record',source:button.dataset.recordPreviewId,version:Number(button.dataset.recordPreviewVersion)};
-  const registryId=Number(button.dataset.recordTemplateId||button.dataset.groupTemplatePreview||(/^catalog:\d+$/.test(button.dataset.recordKey||'')?button.dataset.recordKey.slice(8):0));if(Number.isInteger(registryId)&&registryId>=1&&catalog.some(c=>c.id===registryId))return {asset:'identity-'+String(registryId).padStart(2,'0'),record:({3:'attendance',4:'staff',5:'writing',7:'accountability',8:'waiting'})[registryId]||'catalog:'+registryId,reference:button.dataset.groupTemplateReference==='1'};
+  const registryId=Number(button.dataset.recordTemplateId||button.dataset.groupTemplatePreview||(/^catalog:\d+$/.test(button.dataset.recordKey||'')?button.dataset.recordKey.slice(8):0));if(Number.isInteger(registryId)&&registryId>=1&&catalog.some(c=>c.id===registryId))return {asset:({7:'accountability',8:'waiting'})[registryId]||'identity-'+String(registryId).padStart(2,'0'),record:({3:'attendance',4:'staff',5:'writing',7:'accountability',8:'waiting'})[registryId]||'catalog:'+registryId,reference:button.dataset.groupTemplateReference==='1'};
   if(button.dataset.wordRecordId)return {asset:null,record:'word:'+button.dataset.wordRecordId,native:'word',source:button.dataset.wordRecordId};
   if(button.dataset.a13==='open'&&button.dataset.id)return {asset:null,record:'custom:'+button.dataset.id,native:'custom',source:button.dataset.id};
   if(button.dataset.act==='openDoc'&&button.dataset.kind==='letters'&&button.dataset.id)return {asset:null,native:'letter-saved',source:button.dataset.id};
@@ -121,8 +121,9 @@
   return null;
  }
  function pdfPath(p){
-  const asset=p.asset==='waiting'?'identity-08':p.asset==='accountability'?'identity-07':p.asset;
-  return /^identity-\d\d$/.test(asset||'')?'templates4985/'+asset+'.pdf':null;
+  const kind=p.asset==='accountability'||p.record==='accountability'?'accountability':p.asset==='waiting'||p.record==='waiting'?'waiting':null;
+  if(kind)return '/api/signing/staff-ledger/preview-template.pdf?kind='+kind;
+  return /^identity-\d\d$/.test(p.asset||'')?'templates4985/'+p.asset+'.pdf':null;
  }
 
  let previewLibrary;
@@ -148,14 +149,13 @@
     const tools=add('div'),status=add('p','اختر السجل أو الفترة للمعاينة'),pages=add('div');let generation=0,dispose=null;box.append(tools,status,pages);
     const watch=new MutationObserver(()=>{if(!box.isConnected){watch.disconnect();dispose?.()}});watch.observe(root,{childList:true,subtree:true});
     async function show(url,label){const g=++generation;dispose?.();dispose=null;pages.replaceChildren();const holder=add('div');pages.append(holder);status.textContent=label;try{const lib=await sharedPdf(),bytes=await lib.fetchBytes(url);if(g!==generation||!box.isConnected)return;dispose=lib.fileControls(bytes,title,holder);const display=add('div');display.className='hani-preview-pages';holder.append(display);const count=await lib.renderBytes(bytes,display);if(g===generation&&box.isConnected)status.textContent=label+' · '+count+' صفحة';}catch(e){if(g===generation&&box.isConnected)status.textContent='تعذر الحصول على نسخة PDF المطابقة؛ لم يُستبدل السجل بقالب فارغ.';}}
-    tools.append(action('معاينة النموذج الفارغ',()=>show(template,'القالب الفارغ دون حفظ أو إصدار')));
     const dateInput=(label,value)=>{const el=add('input');el.type='date';el.setAttribute('aria-label',label);el.value=value;return el;};
     if(key==='waiting'){const date=dateInput('يوم الانتظار',rows[0]?.date||today()),first=dateInput('من تاريخ سجل الانتظار الكامل',rows.at(-1)?.date||date.value),last=dateInput('إلى تاريخ سجل الانتظار الكامل',date.value);const report=(from,to,view,label)=>{if(!from||!to||from>to){status.textContent='اختر فترة صحيحة للمعاينة';return}return show('/api/signing/staff-ledger/waiting-report.pdf?'+new URLSearchParams({from,to,view,expectedAccount:me.id}),label)};tools.append(date,action('معاينة سجل الانتظار اليومي',()=>report(date.value,date.value,'daily','سجل الانتظار اليومي '+date.value)),first,last,action('معاينة سجل الانتظار الكامل',()=>report(first.value,last.value,'general','سجل الانتظار الكامل من '+first.value+' إلى '+last.value)));}
     if(key==='attendance'){const date=dateInput('تاريخ سجل الطلاب',today());const report=()=>show('/api/signing/attendance/daily.pdf?'+new URLSearchParams({date:date.value,expectedAccount:me.id}),'سجل حضور وغياب الطلاب '+date.value);tools.append(date,action('معاينة سجل الطلاب لليوم المحدد',report));const prepared=await api('attendance/period-workflow/daily-data?'+new URLSearchParams({date:date.value}));if(prepared?.students?.length)await report();else await show(template,'لا توجد بيانات لليوم المحدد؛ القالب المرجعي الفارغ');return;}
-    if(key==='staff'){const [directory,bindings]=await Promise.all([api('staff-directory'),api('legacy-stage/bindings')]),sel=add('select');sel.setAttribute('aria-label','المعلم لسجله التراكمي');for(const row of bindings.staff||[]){const link=(bindings.bindings||[]).find(x=>x.source===row.id&&x.active);if(!link||!directory.some(y=>y.id===link.target&&y.role==='teacher'))continue;const option=add('option',row.name);option.value=link.target;sel.append(option)}const from=dateInput('من تاريخ',today()),to=dateInput('إلى تاريخ',today());tools.append(sel,from,to,action('معاينة سجل المعلم',()=>{if(!sel.value||!from.value||!to.value||from.value>to.value){status.textContent='اختر المعلم والفترة الصحيحة';return}return show('/api/signing/staff-ledger/cumulative.pdf?'+new URLSearchParams({teacher:sel.value,from:from.value,to:to.value,expectedAccount:me.id}),'السجل التراكمي للمعلم') }));await show(template,'القالب المرجعي؛ اختر المعلم والفترة لعرض السجل الفعلي');return;}
+    if(key==='staff'){const [directory,bindings]=await Promise.all([api('staff-directory'),api('legacy-stage/bindings')]),sel=add('select');sel.setAttribute('aria-label','المعلم لسجله التراكمي');for(const row of bindings.staff||[]){const link=(bindings.bindings||[]).find(x=>x.source===row.id&&x.active);if(!link||!directory.some(y=>y.id===link.target&&y.role==='teacher'))continue;const option=add('option',row.name);option.value=link.target;sel.append(option)}const from=dateInput('من تاريخ',today()),to=dateInput('إلى تاريخ',today());tools.append(sel,from,to,action('معاينة سجل المعلم',()=>{if(!sel.value||!from.value||!to.value||from.value>to.value){status.textContent='اختر المعلم والفترة الصحيحة';return}return show('/api/signing/staff-ledger/cumulative.pdf?'+new URLSearchParams({teacher:sel.value,from:from.value,to:to.value,expectedAccount:me.id}),'السجل التراكمي للمعلم') }));status.textContent='اختر المعلم والفترة لعرض بياناته الفعلية.';if(!sel.options.length)await show(template,'القالب المرجعي الفارغ؛ لا يوجد حساب معلم مرتبط');return;}
     const sel=add('select');sel.setAttribute('aria-label','السجل الموجود للمعاينة');for(const row of rows){const o=add('option',row.title||title+' — '+row.id.slice(-8));o.value=row.id;sel.append(o)}const actual=()=>{const row=rows.find(x=>x.id===sel.value);if(row)void show('/api/signing/records/'+encodeURIComponent(row.id)+'/preview-pdf?version='+row.version,row.approved?'PDF المعتمد المحفوظ':'المستند الحالي قبل الاعتماد')};sel.onchange=actual;tools.prepend(sel);actual();
    }
-  }catch(e){if(box.isConnected)box.append(add('p','لم يتأكد الوصول إلى المستندات المحفوظة؛ لم يُستبدل السجل بقالب فارغ.'),action('عرض القالب الفارغ فقط',async()=>actualBytes(box,await (await sharedPdf()).fetchBytes(template),title)));}});
+  }catch(e){if(box.isConnected)box.append(add('p','لم يتأكد الوصول إلى المستندات المحفوظة؛ لم يُستبدل السجل بقالب فارغ. أعد فتح المعاينة عند عودة الاتصال.'));}});
   return true;
  }
   function letterPdf(p,row,title){ const assignment=row?!!row.assignment:p.source==='newAssignment';
@@ -249,7 +249,7 @@
   if(id.startsWith('catalog:')&&period!==undefined){draft={p:Number(period),k:kind};go('packs4998');requestAnimationFrame(()=>{mount();root.querySelectorAll('[data-record-favorite]').forEach(b=>{if(b.dataset.recordFavorite===key)b.focus()})});return true}
   return window.HaniRecordMenu494?.open(id);
  }
- window.HaniRecordCards={launch,renderMoved,decorateCustomFolder(b,id,parent,name){if(!folderRoute(id))return;const key='folder:'+id;wrapFolder(b,{id:key,key,title:name,origin:placement(key)?.origin||parent,folderRoute:id,caption:'عرض سجلات القسم',icon:'▤'},parent)},previewOriginal(path,title){if(/^templates4985\/(?:identity|template)-\d{2}\.pdf$/.test(path))previewPath(path,{reference:true},title)}};
+ window.HaniRecordCards={launch,renderMoved,decorateCustomFolder(b,id,parent,name){if(!folderRoute(id))return;const key='folder:'+id;wrapFolder(b,{id:key,key,title:name,origin:placement(key)?.origin||parent,folderRoute:id,caption:'عرض سجلات القسم',icon:'▤'},parent)},previewOriginal(path,title){if(/^templates4985\/identity-\d{2}\.pdf$/.test(path)&&!/(?:identity-06|identity-07)\.pdf$/.test(path))previewPath(path,{reference:true},title);else if(path==='templates4985/identity-07.pdf')previewPath(pdfPath({asset:'accountability'}),{asset:'accountability'},title);else nativePane(title,async box=>box.append(add('p','القالب القديم متوقف. لا يوجد لهذا المسار نموذج مطابق بالهوية الجديدة.')))}};
 
 function placement(key){return db.registry497?.cardPlacement?.[key]}
 const mainFolders=new Set(['records','attendance','letters','schedule','other-files']);
@@ -288,6 +288,9 @@ function layoutMenus(){
   if(['home','records','meetings'].includes(route)||/^period[0-3]$/.test(route))root.querySelectorAll('.grid').forEach(g=>g.classList.add('hani-outer-grid'));
   else root.querySelectorAll('.hani-outer-grid').forEach(g=>g.classList.remove('hani-outer-grid'));
   mountFolders();
+  // Label the real daily records without changing their established routes,
+  // stored keys, or the user’s own renamed/moved cards.
+  if(['cat0','attendance','home'].includes(route))for(const b of root.querySelectorAll('button[data-go="ledger"]')){const label=b.querySelector('b');if(label&&['الغياب والتأخر','الغياب والتأخر والانصراف'].includes(label.textContent.trim()))label.textContent='السجل التراكمي لغياب وتأخر المعلمين';}
   const seen=new Set();
   for(const b of root.querySelectorAll('button.tile,[data-pilot494] button,#meetingCatalog4991 button,[data-a13="open"],[data-act="openDoc"],[data-record-readonly],[data-record-preview-id],[data-record-template-id]')){
    if(b.closest('[hidden],.hani-preview-pane,.hani-compact-preview,.hani-folder-card')||b.dataset.haniDirectPreview||b.dataset.haniMovedCard)continue;

@@ -26,7 +26,9 @@ function originalV5Assets(root=path.join(__dirname,'..','v5-original'),{retireme
     include(item.name);
   }
   for(const rel of fs.readdirSync(path.join(root,'templates4985'))){
-    if(/^(?:identity|template)-\d{2}\.pdf$/.test(rel))include('templates4985/'+rel);
+    // Legacy form bytes stay in Git and archival storage, but the active
+    // original V5 surface serves approved identities only.
+    if(/^identity-\d{2}\.pdf$/.test(rel)&&!/^identity-0[67]\.pdf$/.test(rel))include('templates4985/'+rel);
   }
   // Narrow, owner-protected allowlist of unsigned static template previews in
   // the sibling repository directory. No archive bytes or request-derived paths.
@@ -40,7 +42,7 @@ function originalV5Assets(root=path.join(__dirname,'..','v5-original'),{retireme
     out[prefix+'template-previews/'+name]={type:'image/jpeg',body};
   }
   const pageRoot=path.join(root,'template-page-previews'),manifestPath=path.join(pageRoot,'manifest.json');
-  if(fs.existsSync(manifestPath)){const manifest=JSON.parse(fs.readFileSync(manifestPath,'utf8')),sha=require('node:crypto').createHash;const clean={};for(const [asset,entry] of Object.entries(manifest)){if(!/^(?:identity|template)-\d{2}$/.test(asset)||!Array.isArray(entry.pages)||!entry.pages.length||entry.pages.length>100||sha('sha256').update(fs.readFileSync(path.join(root,'templates4985',asset+'.pdf'))).digest('hex')!==entry.pdfSha256)throw Error('Invalid template preview provenance');const pattern=new RegExp('^'+asset+'-\\d+\\.jpg$');for(const name of entry.pages){if(!pattern.test(name))throw Error('Unexpected template page');const file=path.join(pageRoot,name);if(fs.realpathSync(file)!==path.join(fs.realpathSync(pageRoot),name))throw Error('Unexpected template preview path');const body=fs.readFileSync(file);if(body.length>2*1024*1024||body[0]!==255||body[1]!==216||body[2]!==255)throw Error('Invalid template JPEG');out[prefix+'template-page-previews/'+name]={type:'image/jpeg',body}}clean[asset]=entry;}out[prefix+'template-page-previews/manifest.json']={type:'application/json; charset=utf-8',body:Buffer.from(JSON.stringify(clean))};}
+  if(fs.existsSync(manifestPath)){const manifest=JSON.parse(fs.readFileSync(manifestPath,'utf8')),sha=require('node:crypto').createHash;const clean={};for(const [asset,entry] of Object.entries(manifest)){if(/^template-\d{2}$/.test(asset)||/^identity-0[67]$/.test(asset))continue;if(!/^identity-\d{2}$/.test(asset)||!Array.isArray(entry.pages)||!entry.pages.length||entry.pages.length>100||sha('sha256').update(fs.readFileSync(path.join(root,'templates4985',asset+'.pdf'))).digest('hex')!==entry.pdfSha256)throw Error('Invalid template preview provenance');const pattern=new RegExp('^'+asset+'-\\d+\\.jpg$');for(const name of entry.pages){if(!pattern.test(name))throw Error('Unexpected template page');const file=path.join(pageRoot,name);if(fs.realpathSync(file)!==path.join(fs.realpathSync(pageRoot),name))throw Error('Unexpected template preview path');const body=fs.readFileSync(file);if(body.length>2*1024*1024||body[0]!==255||body[1]!==216||body[2]!==255)throw Error('Invalid template JPEG');out[prefix+'template-page-previews/'+name]={type:'image/jpeg',body}}clean[asset]=entry;}out[prefix+'template-page-previews/manifest.json']={type:'application/json; charset=utf-8',body:Buffer.from(JSON.stringify(clean))};}
   out[prefix+'portal-config.js']={type:types['.js'],body:Buffer.from('window.SCHOOL_CLOUD={};\n')};
   return out;
 }

@@ -36,7 +36,7 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    assert.equal(await page.locator('#app button.tile').count(),2);
    await page.getByRole('button',{name:'الاجتماعات العامة',exact:true}).click();
    assert.match(await page.locator('#app').innerText(),/اجتماع الاختبارات النهائية/);
-   assert.match(await page.locator('#app').innerText(),/الاختبارات التحريرية/);
+   assert.match(await page.locator('#app').innerText(),/اجتماع متابعة الأداء والأعمال التحريرية/);assert.equal(await page.locator('#app button.tile').filter({hasText:/^مدونة السلوك الوظيفي —|^الدليل التنظيمي والإجرائي والصلاحيات —|^الاختبارات التحريرية —/}).count(),0);
    assert.doesNotMatch(await page.locator('#app').innerText(),/اجتماع تشكيل اللجان المدرسية|اجتماع توزيع المهام الإدارية|اجتماع التعريف بالأوصاف الوظيفية/);
    assert.equal(await page.locator('#app button.tile').filter({hasText:'محضر يدوي محفوظ'}).count(),1);
    const preview=page.locator('[data-template-preview="identity-13"]');await preview.waitFor();await preview.scrollIntoViewIfNeeded();

@@ -232,9 +232,9 @@ function showTeacherProjection(v,initial=false){
  applyReference(teacherShowingDraft?teacherCurrentDraft:teacherApprovedReference||v.reference);teacherStatus();
 }
 async function refreshTeacherProjection(){
- if(!teacherMode||teacherRefreshing||document.hidden)return;teacherRefreshing=true;
+ if(!teacherMode||teacherRefreshing||document.hidden||!navigator.onLine||el('exportPanel')?.open)return;teacherRefreshing=true;
  try{const v=await referenceRequest();if(v.actor!==actor||!v.accounts.some(a=>a.id===actor&&a.role==='teacher'))throw Object.assign(Error('تغيرت جلسة الدخول؛ أعد فتح الصفحة'),{status:403});
-  if(v.revision===centralRevision)return;
+  if(el('exportPanel')?.open||document.hidden||v.revision===centralRevision)return;
   const prior=JSON.stringify([teacherDraftPending,teacherCurrentDraft,teacherApprovedReference,teacherApprovedEffective]),next=JSON.stringify([v.draftPending===true,v.draftPending?v.reference:null,v.approvedReference||null,v.approvedEffective||null]);
   roster=v.accounts;centralRevision=v.revision;
   if(prior!==next)showTeacherProjection(v);
@@ -298,6 +298,6 @@ function preparePrivateLink(){
 (async()=>{try{const v=await referenceRequest();actor=v.actor;centralRevision=v.revision;roster=v.accounts;approvedSections=v.approvedSections||{};legacySuggestions=v.legacyAssignmentSuggestions||[];legacyPending=v.legacyAssignmentPending===true;teacherMode=roster.find(a=>a.id===actor)?.role==='teacher';if(teacherMode){mode='teacherOne';el('backRaw').href='/hani-portal.html';for(const b of document.querySelectorAll('[data-mode]'))if(b.dataset.mode!=='teacherOne')b.hidden=true;
  showTeacherProjection(v,true);
  const refresh=document.createElement('button');refresh.type='button';refresh.id='refreshTeacherSchedule';refresh.textContent='تحديث الجدول';el('persistStatus').after(refresh);refresh.onclick=refreshTeacherProjection;
- document.addEventListener('visibilitychange',refreshTeacherProjection);window.addEventListener('focus',refreshTeacherProjection);setInterval(refreshTeacherProjection,15000);
+ document.addEventListener('visibilitychange',refreshTeacherProjection);window.addEventListener('focus',refreshTeacherProjection);window.addEventListener('online',refreshTeacherProjection);setInterval(refreshTeacherProjection,10000);
  }else{el('importBox').hidden=!manageReference;if(sourceStaff){if(sourceStaff.length>128)throw Error('معرف ملف المعلم غير صالح');const r=await fetch('/api/signing/legacy-stage/bindings',{credentials:'same-origin',cache:'no-store'}),links=await r.json();if(!r.ok)throw Error(links.error||'تعذر قراءة ربط المعلم');const matches=links.bindings.filter(x=>x.source===sourceStaff&&x.active===true);if(matches.length!==1||!roster.some(a=>a.id===matches[0].target&&a.role==='teacher')){el('backRaw').href='/api/signing/v5-original/index.html?staffSettings='+encodeURIComponent(sourceStaff);throw Error('ملف المعلم غير مرتبط بحساب نشط. عد إلى بيانات المعلم وأكمل الربط.');}boundAccount=matches[0].target;mode=profileMatrix?'assignMatrix':'teacherOne';el('importBox').hidden=true;el('backRaw').href='/api/signing/v5-original/index.html?staffSettings='+encodeURIComponent(sourceStaff);el('backRaw').textContent='رجوع إلى إعدادات المعلم';for(const b of document.querySelectorAll('[data-mode]'))if(profileMatrix||b.dataset.mode!=='teacherOne')b.hidden=true;}}if(!teacherMode){applyReference(v.reference);document.addEventListener('visibilitychange',refreshManagerProjection);window.addEventListener('focus',refreshManagerProjection);setInterval(refreshManagerProjection,15000);}if(!sourceStaff&&(manageReference||location.hash.startsWith('#source=')))preparePrivateLink();if(!teacherMode&&v.approvedEffective)el('persistStatus').textContent='آخر اعتماد: '+v.approvedEffective;}catch(e){el('persistStatus').textContent=e.message;}})();
 </script><script src="/hani-pdf-preview.js"></script></body></html>

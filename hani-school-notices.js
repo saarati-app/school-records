@@ -40,13 +40,13 @@
  $('cancel').onclick=()=>edit();$('more').onclick=()=>run(()=>load(true));
  async function start(){clear();actor=await req('/api/signing/me');if(!['manager','teacher','parent'].includes(actor.role))throw Error('لا يتاح عرض الإعلانات لهذا الحساب.');await load();if(actor.role==='manager'){$('editor').hidden=false;$('list-title').textContent='أرشيف إعلانات المدرسة';edit();}}
  window.addEventListener('pagehide',clear);window.addEventListener('pageshow',e=>{if(e.persisted)run(start);});
- function refreshRecipient(){
-  if(!actor||document.hidden||!navigator.onLine||polling||busy)return;
+ function refreshRecipient(manual=false){
+  if(!actor||document.hidden||!navigator.onLine||polling||busy){if(manual)msg('التحديث يحتاج اتصالًا أو أن ينتهي الطلب الحالي.');return;}
   const parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
   const current=parts.year+'-'+parts.month+'-'+parts.day;
   if(actor.role!=='manager')for(const row of $('items').querySelectorAll('article[data-through]'))if(row.dataset.through<current)row.remove();
-  polling=true;void load(false,true).catch(e=>{if([401,403].includes(e.status)){clear();msg(e.message,true)}}).finally(()=>{polling=false});
+  polling=true;void load(false,true).then(()=>{if(manual)msg('تم تحديث الإعلانات دون إعادة فتح الصفحة.')}).catch(e=>{if([401,403].includes(e.status)){clear();msg(e.message,true)}else if(manual)msg('تعذر تحديث الإعلانات؛ بقي العرض الحالي.',true)}).finally(()=>{polling=false});
  }
- window.addEventListener('focus',refreshRecipient);window.addEventListener('online',refreshRecipient);document.addEventListener('visibilitychange',refreshRecipient);setInterval(refreshRecipient,5000);
+ if($('refresh'))$('refresh').onclick=()=>refreshRecipient(true);window.addEventListener('focus',()=>refreshRecipient());window.addEventListener('online',()=>refreshRecipient());document.addEventListener('visibilitychange',()=>refreshRecipient());setInterval(()=>refreshRecipient(),5000);
  run(start);
 })();

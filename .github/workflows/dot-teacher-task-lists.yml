@@ -1,0 +1,28 @@
+name: Dot actual teacher task state lists
+on:
+  push:
+    branches: [task/v5-teacher-task-lists-20261224]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_teacher_tasks
+        options: --health-cmd "pg_isready -U hani_test -d hani_teacher_tasks" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_TEACHER_TASK_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_teacher_tasks
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: node --test tests/hani-teacher-task-lists.pg.browser.cjs

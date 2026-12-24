@@ -269,11 +269,13 @@ function open(pool,{numbering=false}={}){
   const previous=(await c.query('SELECT revision,payload,updated_by FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[w.school])).rows[0];
   const payload=previous?.payload||{schema:1,staff:[],events:[]};if(!Array.isArray(payload.letters))payload.letters=[];
   const hash=require('node:crypto').createHash('sha256').update(JSON.stringify(input)).digest('hex');
-  const prior=payload.letters.find(x=>String(x.id)===input.id);
-  if(prior?.centralLetterHash){if(prior.centralLetterHash!==hash||!prior.transactionNumber)fail(409,'Letter already exists');return {id:input.id,number:prior.transactionNumber,date:prior.date,...(input.tableV1?{hash}: {})};}
+  const numbers=require('./document-numbers.cjs'),ref=numbers.nativeRef(w,'letters',input.id),numberRow=(await c.query('SELECT creator,number::text FROM hani_document_numbers WHERE school=$1 AND reference=$2',[w.school,ref])).rows[0];
+  const source=require('./raw-semantic-scope.cjs').rawScopeMatches(payload,w.id,ref,['letters'],numberRow?.number),prior=source?.row;
+  if(prior?.centralLetterHash){if(prior.centralLetterHash!==hash||!prior.transactionNumber||!numberRow||numberRow.creator!==w.id||prior.centralLetterOwner&&prior.centralLetterOwner!==w.id)fail(409,'Letter already exists');return {id:input.id,number:prior.transactionNumber,date:prior.date,...(input.tableV1?{hash}: {})};}
+  if(source&&source.root!==payload)fail(409,'اختر الفصل الأصلي للخطاب قبل تعديله.');
   if(prior&&(!input.tableV1||!prior.tableV1||(prior.centralLetterOwner?prior.centralLetterOwner!==w.id:previous.updated_by!==w.id)||prior.assignment||prior.centralLetterNumberRequired!==true))fail(409,'Letter already exists');
-  const numbers=require('./document-numbers.cjs'),date=numbers.riyadhDay();
-  const number=await numbers.assign(c,{...w,role:'manager'},numbers.nativeRef(w,'letters',input.id));
+  const date=numbers.riyadhDay();
+  const number=await numbers.assign(c,{...w,role:'manager'},ref);
   const canonical={...input,...(raw.letterIdentityVersion===1?{letterIdentityVersion:1}:{}),date,number:null,centralLetterNumberRequired:true,centralLetterHash:hash,transactionNumber:number,...(input.tableV1?{centralLetterOwner:w.id}: {})};
   if(prior)payload.letters[payload.letters.indexOf(prior)]=canonical;else payload.letters.push(canonical);
   const manifest=inventory(payload),json=JSON.stringify(payload);

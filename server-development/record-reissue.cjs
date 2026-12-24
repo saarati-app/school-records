@@ -2,7 +2,7 @@
 // Reissue in the existing central record transaction. Never modify ledger dates,
 // names, waiting assignments, source PDFs, roster/slots or historical approvals.
 const {createHash}=require('node:crypto'),{inventory}=require('./legacy-inventory.cjs');
-const purpose=require('./v5-meeting-purpose.cjs'),policy=require('./sequential-policy.cjs');
+const purpose=require('./v5-meeting-purpose.cjs'),policy=require('./sequential-policy.cjs'),{rawScopeMatches}=require('./raw-semantic-scope.cjs');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 const clone=x=>JSON.parse(JSON.stringify(x)),sha=x=>createHash('sha256').update(x).digest('hex');
 const safe=(v,label,max=2000,required=false)=>{if(typeof v!=='string')fail(400,label);v=v.replace(/\r\n?/g,'\n').trim();if((required&&!v)||[...v].length>max||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]/u.test(v))fail(400,label);return v;};
@@ -17,12 +17,12 @@ function kind(r){
 }
 function manager(a,r){if(a.role!=='manager'||a.school!==r.school)fail(403,'Manager only');}
 async function meetingSource(c,a,r,lock=false){
- const creator=(await c.query('SELECT creator FROM hani_document_numbers WHERE school=$1 AND reference=$2',[a.school,r.id])).rows[0]?.creator;
- if(creator!==a.id)fail(409,'يلزم حساب المدير الذي أنشأ المحضر');
+ const number=(await c.query('SELECT creator,number::text FROM hani_document_numbers WHERE school=$1 AND reference=$2',[a.school,r.id])).rows[0];
+ if(number?.creator!==a.id||!r.transactionNumber||String(number.number)!==String(r.transactionNumber))fail(409,'يلزم حساب المدير الذي أنشأ المحضر');
  const stage=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1'+(lock?' FOR UPDATE':' FOR SHARE'),[a.school])).rows[0];
- const matches=(stage?.payload?.meetings||[]).filter(x=>'v5-meeting-'+sha(a.id+'\n'+x.id)===r.id);
- if(matches.length!==1)fail(409,'لم يطابق المحضر المركزي السجل الأصلي');
- const raw=matches[0],d=require('./v5-meeting-identity.cjs').parse(r.body);
+ const match=rawScopeMatches(stage?.payload,a.id,r.id,['meetings'],number.number);
+ if(!match||match.row.cancelled2026)fail(409,'لم يطابق المحضر المركزي السجل الأصلي');
+ const raw=match.row,d=require('./v5-meeting-identity.cjs').parse(r.body);
  if(!d?.purpose)fail(409,'قالب الاجتماع غير قابل للتعديل');
  await purpose.verifySource(c,a,r);
  const combined=!d.purpose.general,prefix=combined?'ملف متكامل: '+raw.title+'\n':require('./v5-meeting-extensions.cjs').agendaPrefix(raw);

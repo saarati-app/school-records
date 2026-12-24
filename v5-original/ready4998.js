@@ -127,9 +127,10 @@ async function groupSigning(m,d,anchor){
  try{
   const who=await centralJson('me');if(!who.ok)throw Error('سجّل الدخول بحساب المدير');const actor=await who.json();if(actor.role!=='manager')throw Error('الإجراء من حساب المدير فقط');owner=actor.id;
   id='v5-meeting-'+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(owner+'\n'+m.id))),x=>x.toString(16).padStart(2,'0')).join('');
-  let prior=await centralJson('records/'+id);if(!unchanged())return;
+  let prior=await centralJson('records/'+id);if(!dlg.open)return;
   if(prior.ok){status.textContent='الطلب محفوظ في المحرك المركزي؛ لن يُنشأ طلب جديد أو يُستبدل المستند.';controls.append(btn('فتح الطلب والتوقيعات والتصدير',open));return}
   if(prior.status!==404)throw Error('تعذر التحقق من الطلب السابق');
+  if(!unchanged())throw Error('تغير المحضر أثناء التحقق؛ افتحه مجددًا');
   if(!combined&&(m.sent4954||Object.keys(m.signatures4951||{}).length||m.signature))throw Error('المحضر القديم محفوظ بتوقيعاته؛ لا يُستبدل بطلب جديد.');
   if(m.date>today())throw Error('لا يرسل قبل تاريخ الاجتماع');
   const identity=groupIdentity(m,d);if(!identity)throw Error('لا يوجد قالب اجتماع وزاري معتمد مطابق لهذا الملف؛ لم يُنشأ طلب توقيع');

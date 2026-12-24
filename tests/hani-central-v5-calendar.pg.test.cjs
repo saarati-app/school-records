@@ -34,6 +34,7 @@ test('central ledger uses V5 Hijri picker and shares its saved day across indepe
   assert.equal((await tablet.context().request.get(legacyUrl+'/legacy-v5.html',{headers:{'X-Hani-Role':'manager'}})).status(),404);
   assert.equal(await phone.getByRole('button',{name:'إضافة واقعة'}).count(),0);
   const chosen='2026-12-20',initial='2026-12-19';
+  for(const id of ['from','to']){const field=tablet.locator('#'+id);assert.equal(await field.getAttribute('min'),reviewed.from);assert.equal(await field.getAttribute('max'),reviewed.to);const button=tablet.locator('[data-ledger-calendar="'+id+'"]');assert.equal(await button.isDisabled(),await field.isDisabled());assert.equal(await button.isDisabled(),false);}
   async function choose(page,start,end=chosen){
    await page.locator('[data-ledger-calendar="'+(start?'from':'to')+'"]').click();
    const dialog=page.getByRole('dialog');

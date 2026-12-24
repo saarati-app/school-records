@@ -355,6 +355,35 @@ if [[ -f deploy/student-day-closure-release.txt ]]; then
   done
 fi
 
+# Explicit isolated academic-term configuration and immutable object-scope sidecars.
+academic_terms_env=()
+academic_terms_migrate=false
+academic_terms_prepared=false
+academic_terms_marker="$state/academic-terms-stage.sha"
+if [[ -f deploy/academic-terms-release.txt ]]; then
+  [[ -f deploy/student-day-closure-release.txt ]] || exit 8
+  academic_terms_sql=server-development/academic-terms.sql
+  academic_terms_hash=$(sha256sum "$academic_terms_sql" | cut -d' ' -f1)
+  [[ "$(cat deploy/academic-terms-release.txt)" == "SYNTHETIC_ACADEMIC_TERMS_V1 $academic_terms_hash" ]] || exit 8
+  grep -Fxq "$academic_terms_hash  ./academic-terms.sql" "$work/new.schema" || exit 8
+  if grep -Fq '  ./academic-terms.sql' "$work/old.schema"; then grep -Fxq "$academic_terms_hash  ./academic-terms.sql" "$work/old.schema" || exit 8; fi
+  academic_terms_ready(){
+    [[ "$(account_query "$1" "SELECT to_regclass('public.hani_academic_terms') IS NOT NULL AND to_regclass('public.hani_academic_object_scope') IS NOT NULL AND has_table_privilege('hani','public.hani_academic_terms','SELECT') AND has_table_privilege('hani','public.hani_academic_terms','INSERT') AND has_table_privilege('hani','public.hani_academic_terms','UPDATE') AND NOT has_table_privilege('hani','public.hani_academic_terms','DELETE') AND NOT has_table_privilege('hani','public.hani_academic_terms','TRUNCATE') AND has_table_privilege('hani','public.hani_academic_object_scope','SELECT') AND has_table_privilege('hani','public.hani_academic_object_scope','INSERT') AND NOT has_table_privilege('hani','public.hani_academic_object_scope','UPDATE') AND NOT has_table_privilege('hani','public.hani_academic_object_scope','DELETE') AND NOT has_table_privilege('hani','public.hani_academic_object_scope','TRUNCATE')")" == t ]]
+  }
+  if [[ -e "$academic_terms_marker" || -L "$academic_terms_marker" ]]; then
+    [[ -f "$academic_terms_marker" && ! -L "$academic_terms_marker" && "$(cat "$academic_terms_marker")" == "$academic_terms_hash" ]] || exit 8
+    academic_terms_ready hani_acceptance || exit 8
+    academic_terms_prepared=true
+  else
+    [[ "$(account_query hani_acceptance "SELECT to_regclass('public.hani_academic_terms') IS NULL AND to_regclass('public.hani_academic_object_scope') IS NULL")" == t ]] || exit 8
+    academic_terms_migrate=true
+  fi
+  for file in "$work/old.schema" "$work/new.schema"; do
+    grep -Fv '  ./academic-terms.sql' "$file" > "$file.core"; mv "$file.core" "$file"
+  done
+  academic_terms_env=(-e HANI_ACADEMIC_TERMS=ENABLE_ACADEMIC_TERMS_V1)
+fi
+
 # Owner preparation is separate; preserve the exact core digest and private guard.
 owner_prepared=false
 if [[ -f deploy/owner-dashboard-release.txt ]]; then
@@ -405,7 +434,7 @@ if [[ -f deploy/reconciliation-preview-release.txt ]]; then
   if [[ "$table_count" == 18 ]]; then
     [[ "$old" == 60949786a8c7a8827c86985c142b4f39e11478d6 ]] || { echo 'Unsupported original staging release'; exit 8; }
     HANI_RECONCILIATION_MIGRATE_CONFIRM=MIGRATE_SYNTHETIC_RECONCILIATION_ONLY bash deploy/mrfqy-reconciliation-migration.sh "$1"
-  elif [[ ! -f "$state/reconciliation-migration.sha" ]] || { [[ "$table_count" != 23 ]] && ! { [[ "$table_count" == 24 && "$owner_prepared" == true ]] || [[ "$table_count" == 26 && "$owner_prepared" == true && "$native_prepared" == true ]] || [[ "$table_count" == 28 && "$account_prepared" == true ]] || [[ "$table_count" == 29 && "$binding_prepared" == true && "$account_prepared" == true ]] || [[ "$table_count" == 32 && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 34 && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 35 && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 37 && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 38 && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 39 && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 40 && "$student_day_archive_prepared" == true && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]]; }; }; then
+  elif [[ ! -f "$state/reconciliation-migration.sha" ]] || { [[ "$table_count" != 23 ]] && ! { [[ "$table_count" == 24 && "$owner_prepared" == true ]] || [[ "$table_count" == 26 && "$owner_prepared" == true && "$native_prepared" == true ]] || [[ "$table_count" == 28 && "$account_prepared" == true ]] || [[ "$table_count" == 29 && "$binding_prepared" == true && "$account_prepared" == true ]] || [[ "$table_count" == 32 && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 34 && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 35 && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 37 && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 38 && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 39 && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 40 && "$student_day_archive_prepared" == true && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 42 && "$academic_terms_prepared" == true && "$student_day_archive_prepared" == true && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]]; }; }; then
     echo 'Unexpected reconciliation migration state; refusal'; exit 8
   fi
   reconciliation_env=(-e HANI_STAFF_RECONCILIATION_SYNTHETIC=ENABLE_SYNTHETIC_RECONCILIATION_PREVIEW)
@@ -727,6 +756,33 @@ if [[ "$student_day_archive_migrate" == true ]]; then
   student_day_archive_prepared=true
   echo HANI_STUDENT_DAY_ARCHIVE_MIGRATION_PRESERVED_ALL_39_TABLES
 fi
+if [[ "$academic_terms_migrate" == true ]]; then
+  [[ "$student_day_archive_prepared" == true && "$owner_prepared" == true ]] || exit 8
+  test "${#tables[@]}" = 40
+  [[ "$(account_query hani_acceptance "SELECT count(*)>0 AND bool_and(school='hani-acceptance-synthetic') FROM hani_sign_accounts")" == t ]] || exit 8
+  academic_terms_apply(){
+    { cat "$academic_terms_sql"; printf '%s\n' 'GRANT SELECT, INSERT, UPDATE ON public.hani_academic_terms TO hani;' 'GRANT SELECT, INSERT ON public.hani_academic_object_scope TO hani;'; } | podman exec -i "$db" psql -X -1 -v ON_ERROR_STOP=1 -U postgres -d "$1" -f - >/dev/null
+    academic_terms_ready "$1"
+  }
+  academic_terms_apply "$verify"
+  academic_terms_apply "$verify" # Rehearse exact SQL idempotence on the independent restored backup.
+  test "$(account_query "$verify" "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 42
+  for table in hani_academic_terms hani_academic_object_scope; do test "$(account_query "$verify" "SELECT count(*) FROM public.$table")" = 0; done
+  digest_tables "$verify" academic-terms-restored "${tables[@]}"
+  for table in "${tables[@]}"; do cmp "$work/hani_acceptance.$table" "$work/academic-terms-restored.$table"; done
+  academic_terms_apply hani_acceptance
+  digest_tables hani_acceptance academic-terms-live "${tables[@]}"
+  for table in "${tables[@]}"; do cmp "$work/hani_acceptance.$table" "$work/academic-terms-live.$table"; done
+  account_query hani_acceptance "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename" > "$work/hani_acceptance.tables"
+  mapfile -t tables < "$work/hani_acceptance.tables"; test "${#tables[@]}" = 42
+  for table in hani_academic_terms hani_academic_object_scope; do
+    test "$(account_query hani_acceptance "SELECT count(*) FROM public.$table")" = 0
+    account_query hani_acceptance "SELECT row_to_json(t)::text FROM public.$table t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/hani_acceptance.$table"
+  done
+  printf '%s\n' "$academic_terms_hash" > "$academic_terms_marker.new"; mv -T "$academic_terms_marker.new" "$academic_terms_marker"
+  academic_terms_prepared=true
+  echo HANI_ACADEMIC_TERMS_MIGRATION_PRESERVED_ALL_40_TABLES
+fi
 podman exec "$db" dropdb -U postgres "$verify"
 verify_created=false
 echo HANI_STAGE_BACKUP_RESTORE_VERIFIED
@@ -747,7 +803,7 @@ stop_maintenance
 new_attempted=true
 published_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 podman run -d --init --name "$app" --restart=unless-stopped --pod "$pod" \
-  --env-file "$state/app.env" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" "${device_env[@]}" "${period_env[@]}" "${replay_env[@]}" "${school_features_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" -e "HANI_PILOT_RELEASE_NUMBER=$release_number" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
+  --env-file "$state/app.env" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" "${device_env[@]}" "${period_env[@]}" "${replay_env[@]}" "${school_features_env[@]}" "${academic_terms_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" -e "HANI_PILOT_RELEASE_NUMBER=$release_number" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
   -v "$state/tls.crt:/app/.hani-tls/cert.pem:ro" --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop=ALL --security-opt=no-new-privileges "$newimage" >/dev/null
 for i in $(seq 1 60); do
@@ -825,6 +881,11 @@ if [[ "$student_day_archive_prepared" == true ]]; then
   student_day_archive_ready hani_acceptance || exit 8
   test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/api/signing/attendance/day-archive?date=2026-12-24")" = 401
   echo HANI_STUDENT_DAY_ARCHIVE_HOSTED_READY
+fi
+if [[ "$academic_terms_prepared" == true ]]; then
+  academic_terms_ready hani_acceptance || exit 8
+  test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/api/signing/academic-terms")" = 401
+  echo HANI_ACADEMIC_TERMS_HOSTED_READY
 fi
 printf '%s\n' "$1" > "$state/release.sha.new"
 mv -T "$state/release.sha.new" "$state/release.sha"

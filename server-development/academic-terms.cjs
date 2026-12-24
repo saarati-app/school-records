@@ -46,7 +46,9 @@ function open(pool){
     const staff=await c.query("SELECT 1 FROM hani_staff_ledger WHERE school=$1 AND ((from_day>=$2 AND to_day<=$3) IS DISTINCT FROM (from_day>=$4 AND to_day<=$5)) LIMIT 1",p);
     const students=await c.query("SELECT 1 FROM hani_student_days WHERE school=$1 AND ((day BETWEEN $2 AND $3) IS DISTINCT FROM (day BETWEEN $4 AND $5)) LIMIT 1",p);
     const sign=await c.query(`SELECT 1 FROM hani_sign_records r CROSS JOIN LATERAL (SELECT COALESCE(state->'accountability'->>'from',state->'waitingDuty'->>'date',state->'paperAttendance'->>'date',state->'appreciation'->>'date') AS first,COALESCE(state->'accountability'->>'to',state->'waitingDuty'->>'date',state->'paperAttendance'->>'date',state->'appreciation'->>'date') AS last) v WHERE r.school=$1 AND v.first ~ '^\\d{4}-\\d{2}-\\d{2}$' AND v.last ~ '^\\d{4}-\\d{2}-\\d{2}$' AND ((v.first>=$2 AND v.last<=$3) IS DISTINCT FROM (v.first>=$4 AND v.last<=$5)) LIMIT 1`,p);
-    if(staff.rowCount||students.rowCount||sign.rowCount)fail(409,'تعديل الحدود سينقل سجلات موجودة بين الفصول؛ لا يمكن نقله تلقائيًا. راجع السجلات أولًا.');
+    const noticesReady=(await c.query("SELECT to_regclass('public.hani_school_notices') IS NOT NULL AND to_regclass('public.hani_academic_object_scope') IS NOT NULL AS ready")).rows[0]?.ready;
+    const notices=noticesReady?await c.query("SELECT 1 FROM hani_school_notices n WHERE n.school=$1 AND NOT EXISTS(SELECT 1 FROM hani_academic_object_scope s WHERE s.school=n.school AND s.object_kind='notice' AND s.object_id=n.id) AND ((n.visible_from>=$2 AND n.visible_through<=$3) IS DISTINCT FROM (n.visible_from>=$4 AND n.visible_through<=$5)) LIMIT 1",p):{rowCount:0};
+    if(staff.rowCount||students.rowCount||sign.rowCount||notices.rowCount)fail(409,'تعديل الحدود سينقل سجلات موجودة بين الفصول؛ لا يمكن نقله تلقائيًا. راجع السجلات أولًا.');
    }
    const q=await c.query('INSERT INTO hani_academic_terms(school,academic_year,semester,from_day,to_day,revision,reviewed_by) VALUES($1,$2,$3,$4,$5,1,$6) ON CONFLICT(school,academic_year,semester) DO UPDATE SET from_day=EXCLUDED.from_day,to_day=EXCLUDED.to_day,revision=hani_academic_terms.revision+1,reviewed_by=EXCLUDED.reviewed_by,reviewed_at=now() RETURNING '+meta,[...args,from,to,a.id]);return q.rows[0];
   });}
@@ -62,17 +64,19 @@ async function nativeTerms(c,a,records){
  const selected=Number(stage.sem12)===2?2:1,scopes=[{semester:selected,root:stage}];const other=stage.semStore12?.[selected===1?2:1];if(other&&typeof other==='object'&&!Array.isArray(other))scopes.push({semester:selected===1?2:1,root:other});
  const rows=(await c.query('SELECT reference,creator,number::text AS number FROM hani_document_numbers WHERE school=$1 AND reference=ANY($2::text[])',[a.school,ids])).rows,numberById=new Map(rows.map(x=>[x.reference,x]));
  const nativeRef=require('./document-numbers.cjs').nativeRef;
- for(const r of records){if(!ids.includes(r.id))continue;const n=numberById.get(r.id);if(!n||!r.transactionNumber||String(r.transactionNumber)!==n.number)continue;const matches=[];for(const {semester,root} of scopes)for(const kind of ['meetings','letters','duties'])for(const row of root[kind]||[]){if(nativeRef({id:n.creator},kind,String(row.id))===r.id&&String(row.transactionNumber||'')===n.number)matches.push({academicYear,semester});}if(matches.length===1)out.set(r.id,matches[0]);else if(matches.length>1)out.set(r.id,null);}
+ for(const r of records){if(!ids.includes(r.id))continue;const n=numberById.get(r.id);if(!n||!r.transactionNumber||String(r.transactionNumber)!==n.number)continue;const matches=[];for(const {semester,root} of scopes)for(const kind of ['meetings','letters','duties'])for(const row of root[kind]||[]){if(nativeRef({id:n.creator},kind,String(row.id))===r.id)matches.push({academicYear,semester,numberValid:row.transactionNumber==null||row.transactionNumber===''||String(row.transactionNumber)===n.number});}if(matches.length===1&&matches[0].numberValid)out.set(r.id,{academicYear,semester:matches[0].semester});else if(matches.length)out.set(r.id,null);}
  return out;
 }
 function recordDate(r){if(r.accountability?.schema===1)return {from:r.accountability.from,to:r.accountability.to};for(const key of ['waitingDuty','paperAttendance','appreciation'])if(r[key]?.schema===1&&day(r[key].date))return {from:r[key].date,to:r[key].date};if(/^v5-editorial-[a-f0-9]{64}$/.test(r.id)&&typeof r.body==='string'){const d=r.body.split('\n')[3]?.match(/^تاريخ المتابعة: (\d{4}-\d{2}-\d{2})$/)?.[1];if(day(d))return {from:d,to:d};}return null;}
 async function filterRecords(c,a,scope,records){
  if(!scope)return records;
- const semantic=await nativeTerms(c,a,records);
+ const semantic=await nativeTerms(c,a,records),unclassified=scope.unclassified===true;
+ if(unclassified&&a.role!=='manager')fail(403,'Manager only');
+ const reviewed=unclassified?(await c.query('SELECT '+meta+' FROM hani_academic_terms WHERE school=$1',[a.school])).rows:[];
  return records.filter(r=>{
-  if(r.academicScope){try{return sameTerm(selection(r.academicScope.academicYear,r.academicScope.semester),scope);}catch{return false;}}
-  if(nativeId.test(r.id))return sameTerm(semantic.get(r.id),scope);
-  const d=recordDate(r);return !!d&&contained(scope,d.from,d.to);
+  if(r.academicScope){try{const s=selection(r.academicScope.academicYear,r.academicScope.semester);return unclassified?false:sameTerm(s,scope);}catch{return unclassified;}}
+  if(nativeId.test(r.id))return unclassified?!semantic.get(r.id):sameTerm(semantic.get(r.id),scope);
+  const d=recordDate(r);return unclassified?!d||!reviewed.some(t=>contained(t,d.from,d.to)):!!d&&contained(scope,d.from,d.to);
  });
 }
 async function tagNewRecord(c,a,r,scope){
@@ -84,4 +88,7 @@ async function tagNewRecord(c,a,r,scope){
  }
  r.academicScope=chosen;
 }
-module.exports={open,selection,requestScope,checkDates,contained,day,year,sameTerm,filterRecords,tagNewRecord};
+async function objectTag(c,a,kind,id){if(!['notice','portfolio'].includes(kind))fail(400,'Invalid object kind');return (await c.query('SELECT academic_year AS "academicYear",semester FROM hani_academic_object_scope WHERE school=$1 AND object_kind=$2 AND object_id=$3',[a.school,kind,id])).rows[0]||null;}
+async function tagObject(c,a,kind,id,scope){if(!scope)return null;const selected=selection(scope.academicYear,scope.semester);const existing=await objectTag(c,a,kind,id);if(existing){if(!sameTerm(existing,selected))fail(409,'هذا السجل مرتبط بفصل دراسي آخر.');return existing;}await c.query('INSERT INTO hani_academic_object_scope(school,object_kind,object_id,academic_year,semester,created_by) VALUES($1,$2,$3,$4,$5,$6)',[a.school,kind,id,selected.academicYear,selected.semester,a.id]);return selected;}
+function unclassifiedStaff(data,terms){const unknown=(from,to=from)=>!terms.some(t=>contained(t,from,to));const roster=data.roster.map(t=>{const allEvents=t.allEvents.filter(e=>unknown(e.from,e.to));return {...t,allEvents,events:allEvents.filter(e=>e.kind==='absence'),from:allEvents.map(e=>e.from).sort()[0]||null,to:allEvents.map(e=>e.to).sort().at(-1)||null};}).filter(t=>t.allEvents.length);const waiting=data.waiting.filter(w=>unknown(w.date));const dates=[...new Set([...waiting.map(w=>w.date),...roster.flatMap(t=>t.events.flatMap(e=>[e.from,e.to]))])].sort().reverse();return {roster,teachers:roster.filter(t=>t.events.length),waiting,names:data.names,dates,unclassified:true};}
+module.exports={open,selection,requestScope,checkDates,contained,day,year,sameTerm,filterRecords,tagNewRecord,objectTag,tagObject,unclassifiedStaff};

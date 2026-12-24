@@ -5,11 +5,11 @@ test('reviewed school years/semesters isolate central dated and explicit native 
  const db=new URL(process.env.HANI_TERM_DB);assert.equal(db.pathname,'/hani_terms');assert.equal(db.username,'hani_test');assert.ok(db.hostname==='127.0.0.1'||process.env.GITHUB_ACTIONS==='true'&&db.hostname==='postgres');
  const pool=new Pool({connectionString:db.href}),auth=sessions(pool),terms=termOpen(pool),records=recordsOpen(pool),staff=staffOpen(pool),students=studentOpen(pool),root=path.join(__dirname,'..');let server;
  try{
- for(const f of ['schema.sql','sessions.sql','legacy-stage.sql','student-schema.sql','student-period-workflow.sql','daily-device.sql','academic-terms.sql'])await pool.query(fs.readFileSync(path.join(root,'server-development',f),'utf8'));
+ for(const f of ['schema.sql','sessions.sql','legacy-stage.sql','student-schema.sql','student-period-workflow.sql','daily-device.sql','school-notices.sql','teacher-portfolio.sql','academic-terms.sql'])await pool.query(fs.readFileSync(path.join(root,'server-development',f),'utf8'));
  const school='term-school',m={id:'term-manager'},teacher={id:'term-teacher'},cross={id:'term-cross'},pupil={id:'term-student'},other={id:'other-manager'};
  for(const [id,s,role] of [[m.id,school,'manager'],[teacher.id,school,'teacher'],[cross.id,school,'teacher'],[pupil.id,school,'student'],[other.id,'other-school','manager']])await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[id,s,role]);
  const assets=require('../server-development/start.cjs').assets();
- server=serve(records,auth,assets,{staffLedger:staff,studentStore:students,academicTerms:terms,allowInsecureDevelopment:true});await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port;
+ server=serve(records,auth,assets,{staffLedger:staff,studentStore:students,academicTerms:terms,schoolNotices:require('../server-development/school-notices.cjs').open(pool,{clock:()=>new Date('2027-01-10T12:00:00Z')}),teacherPortfolio:require('../server-development/teacher-portfolio.cjs').open(pool),allowInsecureDevelopment:true});await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port;
  const headers=async(who,role)=>({cookie:'hani_session_'+role+'='+await auth.issue(who.id),'x-hani-role':role}),managerHeaders=await headers(m,'manager'),teacherHeaders=await headers(teacher,'teacher'),otherHeaders=await headers(other,'manager');
  const scoped=(semester,h=managerHeaders)=>({...h,'x-hani-academic-year':'1448','x-hani-semester':String(semester)});
  const call=async(p,h=managerHeaders,b,expected=200)=>{const r=await fetch(origin+'/api/signing/'+p,b===undefined?{headers:h}:{method:'POST',headers:{...h,'content-type':'application/json'},body:JSON.stringify(b)});assert.equal(r.status,expected,(await r.clone().text()).slice(0,1000));return r};
@@ -32,7 +32,7 @@ test('reviewed school years/semesters isolate central dated and explicit native 
  const first=await get('staff-ledger/archive',scoped(1)),second=await get('staff-ledger/archive',scoped(2));
  assert.deepEqual(first.roster.find(t=>t.id===teacher.id).allEvents.map(e=>e.event_key),['late-one']);assert.deepEqual(second.roster.find(t=>t.id===teacher.id).allEvents.map(e=>e.event_key),['late-two']);
  assert.equal(first.unclassifiedCrossing,1);assert.equal(second.unclassifiedCrossing,1);assert.ok(!first.roster.some(t=>t.allEvents.some(e=>e.event_key==='historic-cross')));
- assert.ok((await get('staff-ledger/archive')).roster.some(t=>t.allEvents.some(e=>e.event_key==='historic-cross')));
+ assert.ok((await get('staff-ledger/archive')).roster.some(t=>t.allEvents.some(e=>e.event_key==='historic-cross')));const staffReview=await get('staff-ledger/unclassified');assert.deepEqual(staffReview.roster.flatMap(t=>t.allEvents.map(e=>e.event_key)),['historic-cross']);
  const grouped=await call('staff-ledger/archive.pdf?kind=cumulative&teacher='+teacher.id+'&expectedAccount='+m.id+'&academicYear=1448&semester=1',managerHeaders);assert.match(grouped.headers.get('content-type'),/application\/pdf/);
  await call('staff-ledger/archive.pdf?kind=day&date='+d2+'&expectedAccount='+m.id,scoped(1),undefined,409);
  const periods=[{period:1,start:420,end:455,subject:'علوم',teacher:teacher.id}];await students.profile(m,pupil.id,'طالب تجريبي',1,'A');
@@ -55,11 +55,31 @@ test('reviewed school years/semesters isolate central dated and explicit native 
  assert.equal((await get('archive',scoped(1))).some(r=>r.record===one.id),true);assert.equal((await get('archive',scoped(2))).some(r=>r.record===one.id),false);assert.equal(createHash('sha256').update(await records.pdf(m,one.id,signed.version)).digest('hex'),digest);
  // Exact semantic links for pre-existing native records, not guessed from title/date.
  const nativeRef=require('../server-development/document-numbers.cjs').nativeRef,ref1=nativeRef(m,'meetings','raw-one'),ref2=nativeRef(m,'meetings','raw-two');
- const raw={year:'١٤٤٨',sem12:2,meetings:[{id:'raw-two',transactionNumber:'102'}],semStore12:{1:{meetings:[{id:'raw-one',transactionNumber:'101'}]}}};
+ const raw={year:'١٤٤٨',sem12:2,meetings:[{id:'raw-two'}],semStore12:{1:{meetings:[{id:'raw-one',transactionNumber:'101'}]}}};
  await pool.query('INSERT INTO hani_legacy_stage(school,revision,payload,updated_by) VALUES($1,1,$2::jsonb,$3)',[school,JSON.stringify(raw),m.id]);
  for(const [ref,no] of [[ref1,'101'],[ref2,'102']]){const state=policy.create({...m,school,role:'manager'},ref,'historical native source',slots);state.transactionNumber=no;await pool.query('INSERT INTO hani_sign_records(id,school,version,state) VALUES($1,$2,$3,$4::jsonb)',[ref,school,state.version,JSON.stringify(state)]);await pool.query('INSERT INTO hani_document_numbers(school,reference,number,creator) VALUES($1,$2,$3,$4)',[school,ref,no,m.id]);}
  assert.ok((await get('records',scoped(1))).some(x=>x.id===ref1));assert.ok(!(await get('records',scoped(2))).some(x=>x.id===ref1));assert.ok((await get('records',scoped(2))).some(x=>x.id===ref2));
- assert.equal((await get('records',scoped(1))).some(x=>x.id===old.id),false);assert.equal((await get('records')).some(x=>x.id===old.id),true);
+ assert.equal((await get('records',scoped(1))).some(x=>x.id===old.id),false);assert.equal((await get('records')).some(x=>x.id===old.id),true);assert.deepEqual((await get('academic-terms/unclassified-records')).map(x=>x.id),[old.id]);await call('academic-terms/unclassified-records',teacherHeaders,undefined,403);
+ let oldApproved=await records.change(m,old.id,old.version,'sign',{slot:'manager',ink,method:'remote'});oldApproved=await records.change(teacher,old.id,oldApproved.version,'sign',{slot:'teacher',ink,method:'remote'});oldApproved=await records.change(m,old.id,oldApproved.version,'approve',{});assert.ok(policy.verify(oldApproved));assert.deepEqual((await get('academic-terms/unclassified-archive')).map(x=>x.record),[old.id]);
+ // Duplicate exact native source across semantic buckets is unclassified,
+ // never attributed to either term.
+ await pool.query("UPDATE hani_legacy_stage SET payload=$2::jsonb WHERE school=$1",[school,JSON.stringify({...raw,meetings:[...raw.meetings,{id:'raw-one',transactionNumber:'101'}]})]);
+ assert.ok(!(await get('records',scoped(1))).some(x=>x.id===ref1));assert.ok(!(await get('records',scoped(2))).some(x=>x.id===ref1));assert.ok((await get('academic-terms/unclassified-records')).some(x=>x.id===ref1));
+ // Notice visibility is independent of the manager's explicit semantic term.
+ const noticeInput=(title,from,through)=>({title,body:'Synthetic announcement',audienceTeacher:true,audienceParent:false,published:true,from,through});
+ const n1=await (await call('school-notices',scoped(1),noticeInput('Term 1 announcement',gap,d2))).json(),n2=await (await call('school-notices',scoped(2),noticeInput('Term 2 announcement',gap,d2))).json(),legacyNotice=await (await call('school-notices',managerHeaders,noticeInput('Legacy within term',d1,d1))).json(),unknownNotice=await (await call('school-notices',managerHeaders,noticeInput('Legacy crossing break',gap,d2))).json();
+ assert.deepEqual(n1.academicScope,{academicYear:'1448',semester:1});assert.deepEqual(n2.academicScope,{academicYear:'1448',semester:2});
+ assert.deepEqual(new Set((await get('school-notices',scoped(1))).items.map(x=>x.id)),new Set([n1.id,legacyNotice.id]));assert.deepEqual((await get('school-notices',scoped(2))).items.map(x=>x.id),[n2.id]);assert.deepEqual((await get('school-notices?unclassified=1')).items.map(x=>x.id),[unknownNotice.id]);
+ assert.deepEqual(new Set((await get('school-notices',scoped(2,teacherHeaders))).items.map(x=>x.id)),new Set([n1.id,n2.id,unknownNotice.id])); // active visibility unaffected by selected term
+ await call('school-notices',scoped(2),{...noticeInput('Wrong term edit',gap,d2),id:n1.id,revision:n1.revision},409);
+ // Annual source remains one set, term visibility slices tags and exposes
+ // shared annual evidence once, with no duplicate object or storage.
+ const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2sAAAAASUVORK5CYII=',upload=(id,title)=>({expectedAccount:teacher.id,id,year:'2026-2027',category:1,subcategory:0,title,file:{name:title+'.png',type:'image/png',data:png}});
+ const annual=upload('11111111-1111-4111-8111-111111111111','Annual'),p1=upload('22222222-2222-4222-8222-222222222222','First'),p2=upload('33333333-3333-4333-8333-333333333333','Second');
+ await call('teacher-portfolio',teacherHeaders,annual);await call('teacher-portfolio',scoped(1,teacherHeaders),p1);await call('teacher-portfolio',scoped(2,teacherHeaders),p2);await call('teacher-portfolio',scoped(2,teacherHeaders),p1,409);
+ const portfolioUrl='teacher-portfolio?teacher='+teacher.id+'&year=2026-2027',pf1=await get(portfolioUrl,scoped(1)),pf2=await get(portfolioUrl,scoped(2)),allPortfolio=await get(portfolioUrl);
+ assert.deepEqual(pf1.rows.map(r=>r.id),[p1.id]);assert.deepEqual(pf2.rows.map(r=>r.id),[p2.id]);assert.deepEqual(pf1.sharedRows.map(r=>r.id),[annual.id]);assert.deepEqual(pf2.sharedRows.map(r=>r.id),[annual.id]);assert.equal(allPortfolio.rows.length,3);
+ assert.equal((await pool.query('SELECT count(*)::int AS n FROM hani_academic_object_scope WHERE school=$1',[school])).rows[0].n,4);
  console.log('HANI_EXACT_REVIEWED_TERM_FILTER_NATIVE_TAG_AND_LEDGER_PRESERVATION_PASS');
  }finally{if(server)await new Promise(r=>server.close(r));await pool.end();}
 });

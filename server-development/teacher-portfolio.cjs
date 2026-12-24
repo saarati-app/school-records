@@ -25,7 +25,7 @@ function open(pool,{boundRoster=false}={}){
   upload(session,b,scope=null){return tx(session,async(c,a)=>{
     if(a.role!=='teacher')fail(403,'Teacher only');
     if(!b||b.expectedAccount!==a.id||!uuid(b.id)||!text(b.title,160))fail(400,'Invalid upload');
-    year(b.year);validateTermYear(scope,b.year);if(!Number.isInteger(b.category)||!Number.isInteger(b.subcategory)||b.category<1||b.category>catalog.length||b.subcategory<1||b.subcategory>=catalog[b.category-1].length)fail(400,'Invalid requirement');
+    year(b.year);validateTermYear(scope,b.year);if(scope)await academic.lockCurrent(c,a,scope,scope.from,scope.to);if(!Number.isInteger(b.category)||!Number.isInteger(b.subcategory)||b.category<1||b.category>catalog.length||b.subcategory<1||b.subcategory>=catalog[b.category-1].length)fail(400,'Invalid requirement');
     const f=attachments.validate([b.file])[0];if(!['image/png','image/jpeg','application/pdf'].includes(f.type))fail(400,'Unsupported evidence');
     await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[JSON.stringify(['teacher-portfolio',a.school,a.id,b.year,b.category])]);
     const old=(await c.query('SELECT '+meta+' FROM hani_teacher_portfolio_evidence WHERE id=$1 AND school=$2 AND teacher=$3',[b.id,a.school,a.id])).rows[0];

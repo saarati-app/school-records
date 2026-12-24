@@ -26,6 +26,9 @@ test('reviewed school years/semesters isolate central dated and explicit native 
  await call('staff-ledger/archive?academicYear=1448&semester=2',scoped(1),undefined,409);
  await call('staff-ledger/archive',{...managerHeaders,'x-hani-academic-year':'1448'},undefined,400);
  const event=(key,date,kind='late')=>({key,teacher:teacher.id,kind,from:date,to:date,note:key});
+ const staleScope=await terms.resolve(m,{academicYear:'1448',semester:1});await call('academic-terms',managerHeaders,{...term1,from:'2026-08-22',expectedRevision:1});
+ await assert.rejects(()=>staff.add(m,event('stale-boundary',d1),staleScope),{status:409});
+ await assert.rejects(()=>students.create(m,pupil.id,d1,[{period:1,start:420,end:455,subject:'علوم',teacher:teacher.id}],staleScope),{status:409});
  await call('staff-ledger',scoped(1),event('late-one',d1));await call('staff-ledger',scoped(2),event('late-two',d2));
  await call('staff-ledger',scoped(1),event('wrong-scope',d2),409);await call('staff-ledger',scoped(2),event('gap-event',gap),409);
  await pool.query("INSERT INTO hani_staff_ledger(school,event_key,teacher,kind,from_day,to_day,note,created_by) VALUES($1,'historic-cross',$2,'absence','2027-01-06','2027-01-19','historic fixture',$3)",[school,cross.id,m.id]);
@@ -42,7 +45,11 @@ test('reviewed school years/semesters isolate central dated and explicit native 
  assert.equal(stats1.total?.studentDays??stats1.totals?.studentDays,1);assert.equal(stats2.total?.studentDays??stats2.totals?.studentDays,1);
  await call('attendance/statistics?from='+term1.from+'&to='+term2.to,scoped(1),undefined,409);
  await call('attendance?date='+d2,scoped(1),undefined,409);
- await call('academic-terms',managerHeaders,{...term1,to:'2026-12-23',expectedRevision:1},409);
+ await call('attendance/daily.pdf?date='+d2+'&expectedAccount='+m.id,scoped(1),undefined,409);
+ await students.create(m,pupil.id,gap,periods); // preserved historical unscoped record, not assigned by guessing
+ const studentReview=await get('academic-terms/unclassified-student-days');assert.deepEqual(studentReview.dates.map(x=>({date:x.date,studentDays:x.studentDays})),[{date:gap,studentDays:1}]);assert.ok(studentReview.dates[0].previewPath.includes('date='+gap)&&!studentReview.dates[0].previewPath.includes('semester'));await call('academic-terms/unclassified-student-days',teacherHeaders,undefined,403);
+ assert.equal((await get('attendance/statistics?from='+term1.from+'&to='+term1.to,scoped(1))).totals.studentDays,1);assert.equal((await get('attendance/statistics?from='+term2.from+'&to='+term2.to,scoped(2))).totals.studentDays,1);
+ await call('academic-terms',managerHeaders,{...term1,to:'2026-12-23',expectedRevision:2},409);
  const ink={version:1,strokes:[{points:[[.1,.1],[.5,.6]],width:.02}]},slots=[{id:'manager',account:m.id,role:'manager'},{id:'teacher',account:teacher.id,role:'teacher'}];
  const one=await (await call('records',scoped(1),{id:'scoped-one',body:'Term one document',slots},201)).json();
  const two=await (await call('records',scoped(2),{id:'scoped-two',body:'Term two document',slots},201)).json();
@@ -74,7 +81,7 @@ test('reviewed school years/semesters isolate central dated and explicit native 
  await call('school-notices',scoped(2),{...noticeInput('Wrong term edit',gap,d2),id:n1.id,revision:n1.revision},409);
  // Annual source remains one set, term visibility slices tags and exposes
  // shared annual evidence once, with no duplicate object or storage.
- const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2sAAAAASUVORK5CYII=',upload=(id,title)=>({expectedAccount:teacher.id,id,year:'2026-2027',category:1,subcategory:0,title,file:{name:title+'.png',type:'image/png',data:png}});
+ const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2sAAAAASUVORK5CYII=',upload=(id,title)=>({expectedAccount:teacher.id,id,year:'2026-2027',category:1,subcategory:1,title,file:{name:title+'.png',type:'image/png',data:png}});
  const annual=upload('11111111-1111-4111-8111-111111111111','Annual'),p1=upload('22222222-2222-4222-8222-222222222222','First'),p2=upload('33333333-3333-4333-8333-333333333333','Second');
  await call('teacher-portfolio',teacherHeaders,annual);await call('teacher-portfolio',scoped(1,teacherHeaders),p1);await call('teacher-portfolio',scoped(2,teacherHeaders),p2);await call('teacher-portfolio',scoped(2,teacherHeaders),p1,409);
  const portfolioUrl='teacher-portfolio?teacher='+teacher.id+'&year=2026-2027',pf1=await get(portfolioUrl,scoped(1)),pf2=await get(portfolioUrl,scoped(2)),allPortfolio=await get(portfolioUrl);

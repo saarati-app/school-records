@@ -1,0 +1,24 @@
+'use strict';
+// Only hydrate already-authorized inbox results. No body, names, reply,
+// attachments or document dates go into receipt identity or push delivery.
+const catalog=new Map(require('../hani-v6-catalog.json').map(x=>[x.id,x.title]));
+const iso=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T12:00:00Z'))&&new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v;
+const signature=x=>['signature-request','signature-approval'].includes(x.kind);
+const clean=v=>typeof v==='string'?v.replace(/[\p{Cc}\p{Cf}]/gu,' ').replace(/(?:[0-9٠-٩۰-۹][\s-]*){10,}/gu,'').trim().slice(0,160):'';
+function describe(r){
+ const body=r.body||'',lines=body.split('\n'),first=clean(lines[0]),labelDate=lines.slice(1,10).map(x=>x.match(/^التاريخ: (\d{4}-\d{2}-\d{2})(?:\s|$)/)?.[1]).find(iso);
+ let title,day,end;
+ if(r.accountabilitySchema==='1'){title='مساءلة غياب';day=r.accountabilityFrom;end=r.accountabilityTo}
+ else if(r.paperSchema==='1'){title='تعطل حضوري للمعلم';day=r.paperDate}
+ else if(r.waitingSchema==='1'||r.id.startsWith('waiting-')){title='حصص الانتظار';day=r.waitingDate||labelDate}
+ else if(r.appreciationSchema==='1'){title='شهادة شكر وتقدير';day=r.appreciationDate||labelDate}
+ else {title=catalog.get(r.templateId)||first;day=labelDate;if(r.id.startsWith('absence-')){title='مساءلة غياب';day=body.match(/^من: [^\n]*?(\d{4}-\d{2}-\d{2})/m)?.[1];end=body.match(/^إلى: [^\n]*?(\d{4}-\d{2}-\d{2})/m)?.[1]}}
+ return {...(clean(title)?{documentTitle:clean(title)}:{}),...(iso(day)?{documentDate:day,...(iso(end)&&end>day?{documentEndDate:end}:{})}:{})};
+}
+async function hydrate(c,a,items){
+ const ids=[...new Set(items.filter(signature).map(x=>x.id))];if(!ids.length)return items;
+ const rows=(await c.query(`SELECT id,left(state->>'body',4000) AS body,state->'accountability'->>'schema' AS "accountabilitySchema",state->'accountability'->>'from' AS "accountabilityFrom",state->'accountability'->>'to' AS "accountabilityTo",state->'paperAttendance'->>'schema' AS "paperSchema",state->'paperAttendance'->>'date' AS "paperDate",state->'waitingDuty'->>'schema' AS "waitingSchema",state->'waitingDuty'->>'date' AS "waitingDate",state->'appreciation'->>'schema' AS "appreciationSchema",state->'appreciation'->>'date' AS "appreciationDate",state->'source'->>'templateId' AS "templateId" FROM hani_sign_records r WHERE school=$1 AND id=ANY($2::text[]) AND NOT(state?'cancelled') AND ($4='manager' OR EXISTS(SELECT 1 FROM jsonb_array_elements(r.state->'slots') t WHERE t->>'account'=$3 AND t->>'role'=$4)) AND ($4<>'parent' OR EXISTS(SELECT 1 FROM hani_sign_parent_links l JOIN hani_sign_accounts s ON s.id=l.student AND s.school=l.school AND s.role='student' AND s.active=true WHERE l.school=r.school AND l.parent=$3 AND l.student=r.state->>'student'))`,[a.school,ids,a.id,a.role])).rows;
+ const byId=new Map(rows.map(r=>[r.id,describe(r)]));
+ return items.map(x=>signature(x)&&byId.has(x.id)?{...x,...byId.get(x.id)}:x);
+}
+module.exports={hydrate,describe};

@@ -21,6 +21,7 @@ on:
       - 'deploy/mrfqy-account-migration-functions.sh'
       - 'tests/hani-account-hosted-https.py'
       - 'tests/hani-server-http.test.cjs'
+      - 'tests/hani-server-policy.test.cjs'
       - 'tests/hani-deploy-maintenance.test.cjs'
       - 'tests/hani-raw-central-sync*.cjs'
       - 'tests/hani-account-recovery-tls.cjs'

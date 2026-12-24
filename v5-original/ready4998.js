@@ -123,7 +123,9 @@ async function groupSigning(m,d,anchor){
  const disposeGroup=()=>{if(disposed)return;disposed=true;dlg.remove();window.HaniViewGuard?.sync();if(anchor?.isConnected)anchor.focus({preventScroll:true})};
  const closeGroup=()=>{if(dlg.open)dlg.close();disposeGroup()};
  const controls=el('div');dlg.append(el('h2','التوقيع التتابعي المركزي — '+m.title),status,controls,btn('إغلاق',closeGroup));document.body.append(dlg);dlg.addEventListener('close',disposeGroup,{once:true});dlg.showModal();window.HaniViewGuard?.sync();
- let owner=null,id=null;const snapshot=canonical([m,d||null]);const snapshotOf=p=>canonical([p?.meetings?.find(x=>x.id===m.id),combined?p?.duties?.find(x=>x.id===d.id):null]);const unchanged=()=>dlg.open&&snapshotOf(db)===snapshot;
+ let owner=null,id=null; // transactionNumber is assigned by the central server and fetched below for the exact reference; it is not mutable meeting content.
+ const contentOf=x=>{if(!x)return x;const {transactionNumber:serverNumber,...content}=x;return content;};
+ const snapshot=canonical([contentOf(m),contentOf(d||null)]);const snapshotOf=p=>canonical([contentOf(p?.meetings?.find(x=>x.id===m.id)),contentOf(combined?p?.duties?.find(x=>x.id===d.id):null)]);const unchanged=()=>dlg.open&&snapshotOf(db)===snapshot;
  const open=()=>{const path='/hani-sequential-ui.html?portal=1&record='+encodeURIComponent(id);closeGroup();window.HaniViewGuard?.remember();(window.HaniViewGuard?.navigate||location.assign.bind(location))(path)};
  try{
   const who=await centralJson('me');if(!who.ok)throw Error('سجّل الدخول بحساب المدير');const actor=await who.json();if(actor.role!=='manager')throw Error('الإجراء من حساب المدير فقط');owner=actor.id;

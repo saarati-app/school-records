@@ -43,7 +43,7 @@ async function identityPdf(r,{preview=false}={}){
  const sourceBytes=fs.readFileSync(path.join(__dirname,'..','templates4985','identity-'+d.id+'.pdf'));
  // New integrated groups bind the approved template bytes to the central,
  // immutable body. Never change the source silently after a request is created.
- const group=d.decisions.match(/(?:^|\n)الملف المتكامل للقرار والتكليف والمهام — قالب الهوية (\d+) SHA256:([a-f0-9]{64})(?:\n|$)/);
+ const group=d.decisions.match(/(?:^|\n)(?:الملف المتكامل للقرار والتكليف والمهام|محضر الاجتماع العام) — قالب الهوية (\d+) SHA256:([a-f0-9]{64})(?:\n|$)/);
  if(group&&(Number(group[1])!==d.id||createHash('sha256').update(sourceBytes).digest('hex')!==group[2]))throw Error('Integrated meeting identity bytes changed');
  const source=await PDFDocument.load(sourceBytes,{updateMetadata:false});
  if(source.getPageCount()!==2||source.getPages().some(p=>Math.abs(p.getWidth()-595)>1||Math.abs(p.getHeight()-842)>1))throw Error('Unexpected identity dimensions');

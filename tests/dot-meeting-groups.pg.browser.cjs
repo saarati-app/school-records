@@ -157,5 +157,27 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    const reopened=await call(managerToken,committeeRoute+'/reopen',{version:committeeRecord.version,reason:'fixture-new-version'});assert.equal(reopened.status,200);const rr=await reopened.json();assert.equal(rr.history.length,1);assert.equal(rr.slots.every(x=>!x.ink),true);const historical=await call(managerToken,committeeRoute+'/pdf?version='+committeeRecord.version);assert.deepEqual(Buffer.from(await historical.arrayBuffer()),final);
    console.log('HANI_COMMITTEE_DISTINCT_ATTENDANCE_DUTY_AND_MANAGER_SEVEN_SIGNATURES_PDF_ARCHIVE_PASS');
    console.log('HANI_RAW_COMMITTEE_EXACT_APPROVED_PDF_FULL_DUTY_PASS');
+   // Actual ordinary meeting form, exact generated teacher identity and protected PDF.
+   await created.locator('dialog[open]').getByRole('button',{name:'إغلاق',exact:true}).click();
+   await created.evaluate(()=>HaniMeetingGroups.open({year:db.year,p:0,k:'meet',n:'اجتماع الاختبارات النهائية'}));
+   await created.locator('#editor [name=meetingPeople][value=teacher-a]').uncheck();
+   await created.locator('#editor [name=meetingPeople][value=teacher-c]').uncheck();
+   await created.locator('#editor [name=meetingPeople][value=teacher-b]').check();
+   await created.locator('#editor [name=decisions4991]').fill('fixture-general-decision');
+   await created.locator('#editor [name=review4991]').check();
+   await created.locator('#editor button[type=submit]').click();
+   await req.waitFor();
+   const general=await created.evaluate(()=>db.meetings.find(x=>x.title==='اجتماع الاختبارات النهائية'));assert.ok(general);assert.equal(general.people.length,1);
+   await created.evaluate(()=>HaniRawCentralSync.sync());
+   await created.waitForFunction(async id=>{const r=await fetch('/api/signing/legacy-stage');return r.ok&&(await r.json()).payload?.meetings?.some(m=>m.id===id)},general.id);
+   assert.equal(await created.locator('[data-sign4951]').count(),0);
+   await req.click();await created.getByRole('button',{name:'إنشاء طلب التوقيع التتابعي',exact:true}).click();await created.getByText('تم حفظ طلب التوقيع التتابعي — بانتظار التوقيعات',{exact:true}).waitFor();
+   let generalRecord=await getRecord(general.id);assert.match(generalRecord.body,/مسار التوقيعات: حضور \/ اعتماد المدير/);assert.deepEqual(generalRecord.slots.map(x=>[x.id,x.account]),[['attendance-1',teacherId],['manager',owner.id]]);
+   const generalRoute='/api/signing/records/'+generalRecord.id;await pdfCheck(teacherToken,generalRoute+'/preview-pdf?version='+generalRecord.version,/Unapproved preview identity \d+/);
+   // Use the actual protected teacher signing UI in this same browser test.
+   const gc=await ipad.newContext({...devices['iPad Mini']});try{await gc.addCookies([{name:'hani_session',value:teacherToken,url:origin,httpOnly:true,sameSite:'Strict'}]);const page=await gc.newPage();await page.goto(origin+'/hani-sequential-ui.html?portal=1&record='+generalRecord.id);await page.locator('#sign').waitFor({state:'visible'});assert.match(await page.locator('#state').innerText(),/توقيع الحضور الفعلي/);const pad=page.locator('#pad');await pad.scrollIntoViewIfNeeded();const b=await pad.boundingBox();await page.mouse.move(b.x+b.width*.2,b.y+b.height*.25);await page.mouse.down();await page.mouse.move(b.x+b.width*.55,b.y+b.height*.65,{steps:5});await page.mouse.up();const answer=page.waitForResponse(r=>r.url().endsWith(generalRoute+'/sign')&&r.request().method()==='POST');await page.locator('#sign').click();const result=await answer;assert.equal(result.status(),200);generalRecord=await result.json();}finally{await gc.close()}
+   assert.equal(generalRecord.slots[0].signedBy,teacherId);let managerSigned=await call(managerToken,generalRoute+'/sign',{version:generalRecord.version,slot:'manager',ink,method:'remote',size:1});assert.equal(managerSigned.status,200);generalRecord=await managerSigned.json();let approvedGeneral=await call(managerToken,generalRoute+'/approve',{version:generalRecord.version});assert.equal(approvedGeneral.status,200);generalRecord=await approvedGeneral.json();const archived=await pdfCheck(managerToken,generalRoute+'/pdf',new RegExp('Approved identity \\d+.*'+generalRecord.approval.digest));assert.deepEqual(Buffer.from(await (await call(managerToken,generalRoute+'/pdf')).arrayBuffer()),archived);
+   await created.locator('dialog[open]').getByRole('button',{name:'إغلاق',exact:true}).click();await req.click();await created.getByText(/الطلب محفوظ في المحرك المركزي/).waitFor();assert.equal(await created.getByRole('button',{name:'إنشاء طلب التوقيع التتابعي',exact:true}).count(),0);
+   console.log('HANI_GENERAL_RAW_MEETING_FORM_GENERATED_TEACHER_PDF_APPROVAL_RETRY_PASS');
  }finally{if(win)await win.close();if(ipad)await ipad.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
 });

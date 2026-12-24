@@ -7,7 +7,7 @@
  const capability=()=>('serviceWorker'in navigator)&&('PushManager'in window)&&('Notification'in window);
  async function confirmed(actor){const now=await req('me');if(actor&&!same(actor,now))throw Error('تغير الحساب؛ أعد فتح الإعدادات.');if(!['manager','teacher','parent'].includes(now.role))throw Error('خدمة التنبيهات غير متاحة لهذا الحساب');return now;}
  function paint(ctx,state,label,message=''){if(!ctx.box.isConnected)return;ctx.badge.dataset.state=state;ctx.badge.textContent=label;if(message)ctx.msg.textContent=message;ctx.enable.disabled=ctx.busy||!ctx.config;ctx.off.disabled=ctx.busy||!ctx.owned;}
- async function refresh(container){const ctx=contexts.get(container);if(!ctx||ctx.busy||!ctx.box.isConnected)return;ctx.busy=true;paint(ctx,'pending','جارٍ التحقق من الإشعارات…');try{
+ async function refresh(container){const ctx=contexts.get(container);if(!ctx||ctx.busy||!ctx.box.isConnected)return;ctx.busy=true;if(ctx.badge.dataset.state==='pending')paint(ctx,'pending','جارٍ التحقق من الإشعارات…');else{ctx.enable.disabled=true;ctx.off.disabled=true;}try{
   if(!capability()){ctx.config=null;ctx.owned=false;paint(ctx,'unavailable','غير مفعّلة على هذا الجهاز','في iPhone وiPad أضف منظومتي المدرسية للشاشة الرئيسية ثم افتحه من الأيقونة لتفعيل التنبيهات.');return;}
   const a=await confirmed(ctx.actor);ctx.actor=a;ctx.config=await req('config');const r=await reg(),s=await r.pushManager.getSubscription();
   ctx.owned=!!s&&(await req('status','POST',{subscription:s.toJSON(),expectedAccount:a.id})).registered===true;

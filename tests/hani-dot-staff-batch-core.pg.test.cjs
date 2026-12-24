@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {Pool}=require('pg'),{randomUUID}=require('node:crypto'),fs=require('node:fs'),path=require('node:path');
-const {webkit,devices}=require('playwright');
+const {chromium,webkit,devices}=require('playwright');
 const {open:ledgerOpen}=require('../server-development/staff-ledger.cjs');
 const {open:stageOpen}=require('../server-development/legacy-stage.cjs');
 const {open:studentOpen}=require('../server-development/student-store.cjs');
@@ -227,4 +227,62 @@ test('daily batch creates per-teacher reply, prevents overlapping absence, cover
   const busyBatch=await busyResponse.json();assert.equal(busyBatch.waiting[0].jobs.length,0);assert.equal(busyBatch.waiting[0].unassigned.length,2);assert.equal(busyBatch.waiting[0].signatureDrafts.length,0);
   console.log('DOT_REAL_PG_STAFF_BATCH_TEACHER_PORTAL_WAITING_ARCHIVE_PASS');
  }finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));await pool.end();}
+});
+
+test('generated linked accounts: stale canonical slot does not roll back real absence or valid waiting; browser signatures remain exact',{timeout:120000},async()=>{
+ const db=new URL(process.env.HANI_TEST_DB);assert.ok(['localhost','127.0.0.1'].includes(db.hostname)&&db.pathname==='/hani_test'&&db.username==='hani_test');
+ const pool=new Pool({connectionString:db.href}),school='abs-generated-'+randomUUID(),manager=school+'-m',third=school+'-third',orphan=school+'-orphan',inactive=school+'-inactive',foreign=school+'-foreign',day='2026-12-24',studentIds=[1,2,3,4].map(i=>school+'-student-'+i);
+ let server,apple,windows;
+ try{
+  for(const [id,role,scope] of [[manager,'manager',school],[third,'teacher',school],[orphan,'teacher',school],[inactive,'teacher',school],[foreign,'teacher',school+'-other'],...studentIds.map(id=>[id,'student',school])])await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[id,scope,role]);
+  const stage=stageOpen(pool),auth=sessions(pool),record=recordOpen(pool),student=studentOpen(pool,{boundRoster:true}),staff=ledgerOpen(pool,{boundRoster:true});
+  const profiles=[{id:'source-a',name:'وهمي 1'},{id:'source-b',name:'وهمي 2'},{id:'source-third',name:'معلم موجود'},{id:'unbound-1',name:'معلم غير مرتبط أ'},{id:'unbound-2',name:'معلم غير مرتبط ب'},{id:'unbound-3',name:'معلم غير مرتبط ج'}];
+  const initial=await stage.write({id:manager},{expectedAccount:manager,revision:0,payload:{schema:1,school:'مدرسة اختبار',director:'مدير اختبار',staff:profiles,events:[]}});
+  const generate=async(source,login,password)=>{const now=await stage.read({id:manager});return stage.bindTeacher({id:manager},{expectedAccount:manager,revision:now.revision,source,generate:true,loginName:login,password});};
+  const a=await generate('source-a','fixture-absence-a','TestPass_2468'),b=await generate('source-b','fixture-absence-b','TestPass_2469');assert.ok(a.generated&&b.generated&&a.target!==b.target&&a.target!=='source-a'&&b.target!=='source-b');
+  const linkedRevision=(await stage.read({id:manager})).revision;await stage.bindTeacher({id:manager},{expectedAccount:manager,revision:linkedRevision,source:'source-third',target:third});
+  for(const [i,id] of studentIds.entries())await student.profile({id:manager},id,'Synthetic pupil '+(i+1),i+1,'أ');
+  let n=0;const fmt=x=>String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');const periods=Array.from({length:9},(_,i)=>{const kind=i===0?'assembly':i===4?'break':'lesson';return {slot:i+1,kind,period:kind==='lesson'?++n:null,label:kind,start:fmt(390+i*30),end:fmt(390+(i+1)*30)}});
+  const rows=keys=>Array.from({length:5},()=>[null,...keys,null,null,null,null,null]);
+  const subjects={A:{name:'رياضيات',short:'رياضيات',color:'#123',ink:'#fff'},B:{name:'علوم',short:'علوم',color:'#abc',ink:'#000'},C:{name:'لغتي',short:'لغتي',color:'#faa',ink:'#111'},D:{name:'التربية الفنية',short:'فنية',color:'#eee',ink:'#111'}};
+  const ref={schema:'hani-timetable-preparation-v2',days:['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس'],periods,subjects,grades:[{grade:1,label:'أول',lessons:rows(['B','B','D'])},{grade:2,label:'ثاني',lessons:rows(['D','A','A'])},{grade:3,label:'ثالث',lessons:rows(['C','C','D'])}],assignments:[{account:a.target,grade:1,key:'B'},{account:b.target,grade:2,key:'A'},{account:third,grade:3,key:'C'}]};
+  const before=(await stage.read({id:manager})).revision,saved=await stage.saveTimetableReference({id:manager},{expectedAccount:manager,revision:before,reference:ref});await stage.publishTimetableReference({id:manager},{expectedAccount:manager,revision:saved.revision,sections:{1:'أ',2:'أ',3:'أ'},effective:'2026-12-20'});
+  // Simulate two historic canonical identities: a disabled account with no
+  // valid exact binding, and an older source ID whose unique binding is valid.
+  // These are synthetic SQL alterations only; no source timetable is rewritten by the fix.
+  await pool.query("UPDATE hani_class_timetable SET periods=jsonb_set(periods,'{2,teacher}',to_jsonb($2::text)) WHERE school=$1 AND grade=1 AND weekday=4",[school,inactive]);
+  await pool.query("UPDATE hani_class_timetable SET periods=jsonb_set(periods,'{2,teacher}',to_jsonb($2::text)) WHERE school=$1 AND grade=2 AND weekday=4",[school,'source-b']);
+  const historical={student:studentIds[3],date:day,profile:{grade:4,section:'أ',name:'Synthetic historical'},slots:[{period:1,start:420,end:450,subject:'تربية فنية',teacher:inactive,status:'present'}],leave:null,dayDecision:null};
+  await pool.query('INSERT INTO hani_student_days(school,student,day,state) VALUES($1,$2,$3,$4)',[school,studentIds[3],day,JSON.stringify(historical)]);
+  await pool.query('UPDATE hani_sign_accounts SET active=false WHERE id=$1',[inactive]);
+  // This is the exact previous error path (teacherCheck during strict preparation).
+  await assert.rejects(student.prepare({id:manager},day),e=>e.message==='Invalid teacher'&&e.status===400);
+  assert.equal((await pool.query('SELECT count(*)::int n FROM hani_student_days WHERE school=$1 AND day=$2',[school,day])).rows[0].n,1);
+  const frozen=(await pool.query('SELECT grade,weekday,periods FROM hani_class_timetable WHERE school=$1 ORDER BY grade,weekday',[school])).rows;
+  const assets=require('../server-development/start.cjs').assets(project);
+  server=serve(record,auth,assets,{legacyStage:stage,staffLedger:staff,studentStore:student,ownerDashboard:{allowed:async a=>a.id===manager},legacyOwnerOnly:true,allowInsecureDevelopment:true,loginNames:true});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const url='http://127.0.0.1:'+server.address().port,tokens=new Map();for(const id of [manager,a.target,b.target,third,orphan,foreign])tokens.set(id,await auth.issue(id));
+  const req=async(id,p,body)=>fetch(url+'/api/signing/'+p,{method:body===undefined?'GET':'POST',headers:{authorization:'Bearer '+tokens.get(id),'content-type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
+  const event=(key,teacher)=>({key,teacher,kind:'absence',from:day,to:day,note:'Synthetic absence'}),batch=events=>({createDrafts:true,events});
+  const invalid=await req(manager,'staff-ledger/batch-absence',batch([event('atomic-valid',a.target),event('atomic-wrong','source-a')]));assert.equal(invalid.status,404);assert.equal((await staff.list({id:manager},a.target,day,day)).events.length,0);
+  apple=await webkit.launch();const managerContext=await apple.newContext({...devices['iPad Mini']});await managerContext.addCookies([{name:'hani_session',value:tokens.get(manager),url,httpOnly:true}]);const managerPage=await managerContext.newPage();managerPage.on('dialog',d=>d.accept());
+  await managerPage.goto(url+'/hani-staff-ledger.html?portal=1&v5=1&daily=1&date='+day+'&role=manager');await managerPage.locator('#batchTeachers input[value="'+a.target+'"]').waitFor();
+  assert.equal(await managerPage.locator('#batchTeachers input').count(),3);assert.equal(await managerPage.locator('#pendingRoster a').count(),3);assert.equal(await managerPage.locator('#batchTeachers input[value="'+orphan+'"]').count(),0);assert.equal(await managerPage.locator('#from').inputValue(),day);assert.equal(await managerPage.locator('#to').inputValue(),day);
+  await managerPage.locator('#batchTeachers input[value="'+a.target+'"]').check();const pad=managerPage.locator('#batchInk');await pad.scrollIntoViewIfNeeded();const box=await pad.boundingBox();assert.ok(box);await managerPage.mouse.move(box.x+box.width*.2,box.y+box.height*.3);await managerPage.mouse.down();await managerPage.mouse.move(box.x+box.width*.6,box.y+box.height*.65,{steps:8});await managerPage.mouse.up();
+  const posted=managerPage.waitForResponse(r=>r.url().endsWith('/api/signing/staff-ledger/batch-absence')&&r.request().method()==='POST');await managerPage.locator('#batchSave').click();const response=await posted;assert.equal(response.status(),200,await response.text());const sentInput=response.request().postDataJSON(),out=await response.json();assert.equal(sentInput.events[0].teacher,a.target);assert.equal(sentInput.events[0].from,day);assert.equal(out.results.length,1);assert.equal(out.results[0].draft.structured,true);assert.equal(out.waiting.length,1);const waiting=out.waiting[0];
+  assert.deepEqual(waiting.jobs.map(j=>[j.period,j.original,j.cover]).sort((x,y)=>x[0]-y[0]),[[1,a.target,b.target],[2,a.target,manager]]);
+  assert.equal(waiting.signatureDrafts.length,2);assert.deepEqual(waiting.vacancies.map(x=>[x.grade,x.period,x.reason]).sort((x,y)=>x[0]-y[0]),[[1,3,'unavailable-canonical-teacher'],[4,1,'existing-day-needs-review']]);assert.deepEqual(waiting.repairs.map(x=>[x.grade,x.period]),[[2,3]]);
+  await managerPage.locator('#status').filter({hasText:'إرسال 1 إفادات'}).waitFor();assert.match(await managerPage.locator('#waitingRows').textContent(),/حساب المعلم في الجدول المعتمد غير متاح/);assert.match(await managerPage.locator('#waitingRows').textContent(),/سجل اليوم السابق محفوظ ولم يُعدّل/);assert.match(await managerPage.locator('#status').textContent(),/تحتاج مراجعة الجدول/);
+  const id=out.results[0].draft.id,issued=await record.read({id:manager},id);assert.equal(issued.slots[0].signedBy,manager);assert.equal(issued.slots[1].account,a.target);assert.equal(issued.accountability.teacherName,'وهمي 1');
+  for(const x of waiting.signatureDrafts){const doc=await record.read({id:manager},x.id);assert.equal(doc.slots[0].account,x.cover);assert.equal(doc.slots[1].account,manager);if(x.cover===b.target){assert.equal((await req(b.target,'records/'+x.id)).status,200);assert.equal((await req(third,'records/'+x.id)).status,404)}}
+  const current=(await pool.query('SELECT student,state FROM hani_student_days WHERE school=$1 AND day=$2 ORDER BY student',[school,day])).rows;const gradeOne=current.find(r=>r.student===studentIds[0]).state,gradeTwo=current.find(r=>r.student===studentIds[1]).state;
+  assert.deepEqual(gradeOne.slots.map(p=>p.teacher),[b.target,manager,null]);assert.equal(gradeOne.slots[2].scheduleVacancy,true);assert.equal(gradeOne.slots[2].status,'unrecorded');assert.equal(gradeOne.slots[2].waiting,undefined);assert.equal(gradeTwo.slots[2].teacher,b.target);assert.deepEqual(current.find(r=>r.student===studentIds[3]).state,historical);assert.deepEqual((await pool.query('SELECT grade,weekday,periods FROM hani_class_timetable WHERE school=$1 ORDER BY grade,weekday',[school])).rows,frozen);
+  // Same idempotency key: no duplicate ledger, waiting, or sequential records.
+  const replay=await req(manager,'staff-ledger/batch-absence',sentInput);assert.equal(replay.status,200);assert.equal((await replay.json()).results[0].created,false);assert.equal((await staff.list({id:manager},a.target,day,day)).events.length,1);assert.equal((await pool.query('SELECT count(*)::int n FROM hani_sign_records WHERE school=$1',[school])).rows[0].n,3);
+  // Independent Chromium teacher portal session receives exactly the accountability
+  // record and signs the teacher response; central manager sees collected reply.
+  windows=await chromium.launch();const teacherContext=await windows.newContext({viewport:{width:390,height:844}});await teacherContext.addCookies([{name:'hani_session',value:tokens.get(a.target),url,httpOnly:true}]);const teacherPage=await teacherContext.newPage();
+  await teacherPage.goto(url+'/hani-sequential-ui.html?portal=1&role=teacher&record='+encodeURIComponent(id));await teacherPage.locator('#accountability-reply').waitFor();await teacherPage.locator('#accountability-reply').fill('Synthetic explanation from generated teacher');const signature=teacherPage.locator('#pad');await signature.scrollIntoViewIfNeeded();const bp=await signature.boundingBox();await teacherPage.mouse.move(bp.x+bp.width*.2,bp.y+bp.height*.3);await teacherPage.mouse.down();await teacherPage.mouse.move(bp.x+bp.width*.7,bp.y+bp.height*.6,{steps:8});await teacherPage.mouse.up();const replied=teacherPage.waitForResponse(r=>r.url().endsWith('/records/'+id+'/sign')&&r.request().method()==='POST');await teacherPage.locator('#sign').click();assert.equal((await replied).status(),200);const confirmed=await record.read({id:manager},id);assert.equal(confirmed.slots[1].signedBy,a.target);assert.equal(confirmed.accountability.reply,'Synthetic explanation from generated teacher');
+  console.log('HANI_GENERATED_ID_ABSENCE_WEBKIT_CHROMIUM_STALE_SLOT_REPAIR_AND_WAITING_FALLBACK_PASS');
+ }finally{if(apple)await apple.close();if(windows)await windows.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
 });

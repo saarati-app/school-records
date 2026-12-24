@@ -20,6 +20,12 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
   for(const c of [wc,ic])await c.addCookies([{name:'hani_session',value:await auth.issue(owner.id),url:origin,httpOnly:true,sameSite:'Strict'}]);
   
 
+  async function assertMeetingDate(page){
+   const field=page.locator('.meeting4998-date-field').first(),input=field.locator('input[type=hidden]');await field.waitFor();assert.equal(await input.isVisible(),false);const initial=await input.inputValue(),parts=(v,calendar)=>Object.fromEntries(new Intl.DateTimeFormat('en-GB',{calendar,numberingSystem:'arab',timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(v+'T12:00:00Z')).map(p=>[p.type,p.value]));const numeric=(v,c)=>{const p=parts(v,c);return [p.year,p.month,p.day].join('/')};
+   assert.equal(await field.locator('.meeting4998-date-picker bdi').textContent(),numeric(initial,'islamic-umalqura'));assert.equal(await field.locator('small bdi').textContent(),numeric(initial,'gregory'));
+   const url=page.url();await field.locator('.meeting4998-date-picker').click();const popup=page.locator('dialog[aria-label="اختيار التاريخ الهجري"][open]');await popup.waitFor();const choices=popup.locator('button[data-iso]'),first=await choices.first().getAttribute('data-iso');assert.match(first,/^\d{4}-\d{2}-\d{2}$/);await choices.first().click();await popup.waitFor({state:'detached'});assert.equal(await input.inputValue(),first);assert.equal(await field.locator('.meeting4998-date-picker bdi').textContent(),numeric(first,'islamic-umalqura'));assert.equal(await page.url(),url);
+   await field.locator('.meeting4998-date-picker').click();await popup.locator('button[data-iso="'+initial+'"]').click();await popup.waitFor({state:'detached'});assert.equal(await input.inputValue(),initial);
+  }
   for(const ctx of [wc,ic]){
    const page=await ctx.newPage();await page.goto(entry);
    await page.waitForFunction(()=>document.getElementById('hani-central-sync-state')?.textContent.includes('متزامن مع مرفقي'));
@@ -40,7 +46,7 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    assert.doesNotMatch(await page.locator('#app').innerText(),/اجتماع تشكيل اللجان المدرسية|اجتماع توزيع المهام الإدارية|اجتماع التعريف بالأوصاف الوظيفية/);
    assert.equal(await page.locator('#app button.tile').filter({hasText:'محضر يدوي محفوظ'}).count(),1);
    const preview=page.locator('[data-template-preview="identity-13"]');await preview.waitFor();await preview.scrollIntoViewIfNeeded();
-   await page.waitForFunction(()=>document.querySelector('[data-template-preview="identity-13"]')?.naturalWidth>=848);
+   await page.waitForFunction(()=>document.querySelector('[data-template-preview="identity-13"]')?.naturalWidth>=848);await page.locator('.tile[data-meeting-group]').filter({hasText:'اجتماع الاختبارات النهائية'}).click();await assertMeetingDate(page);await page.evaluate(()=>back());
    await page.evaluate(()=>back());await page.getByRole('button',{name:combined,exact:true}).click();
    assert.deepEqual(await page.locator('.tile[data-meeting-group]').evaluateAll(nodes=>[...new Set(nodes.map(x=>JSON.parse(x.dataset.meetingGroup).k))].sort()),['comm','meet','role']);
    assert.equal(await page.locator('#app button.tile').filter({hasText:'تكليف يدوي محفوظ'}).count(),1);
@@ -66,7 +72,7 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    assert.match(await page.locator('#app').innerText(),/١\. محضر الاجتماع/);
    assert.match(await page.locator('#app').innerText(),/٢\. قرار التشكيل أو التكليف/);
    assert.match(await page.locator('#app').innerText(),/٣\. المهام والاختصاصات/);
-   assert.deepEqual(await page.locator('#app input[name=groupAssignee4998]:checked').evaluateAll(x=>x.map(y=>y.value)),['principal','teacher-a','teacher-b']);assert.equal(await page.locator('#app input[name=groupAttendee4998]:checked').count(),0);assert.equal(await page.locator('#app input[name=groupAssignee4998][value=teacher-c]').count(),0);assert.equal(await page.locator('#app input[name=groupAttendee4998][value=teacher-c]').isEnabled(),true);assert.equal(await page.locator('#app input[name=groupAttendee4998][value=principal]').isEnabled(),true);assert.equal(await page.locator('#app input[name=groupAttendee4998]').count(),4);
+   assert.deepEqual(await page.locator('#app input[name=groupAssignee4998]:checked').evaluateAll(x=>x.map(y=>y.value)),['principal','teacher-a','teacher-b']);assert.equal(await page.locator('#app input[name=groupAttendee4998]:checked').count(),0);assert.equal(await page.locator('#app input[name=groupAssignee4998][value=teacher-c]').count(),0);assert.equal(await page.locator('#app input[name=groupAttendee4998][value=teacher-c]').isEnabled(),true);assert.equal(await page.locator('#app input[name=groupAttendee4998][value=principal]').isEnabled(),true);assert.equal(await page.locator('#app input[name=groupAttendee4998]').count(),4);await assertMeetingDate(page);console.log('HANI_NUMERIC_HIJRI_MANAGER_MEETING_PICKER_PASS',ctx===wc?'Chromium':'WebKit');
    const thumbnail=page.locator('.meeting4998-preview img');await thumbnail.waitFor();await page.waitForFunction(()=>document.querySelector('.meeting4998-preview img')?.naturalWidth>=848);
    const sameUrl=page.url(),tabs=ctx.pages().length;await page.locator('.meeting4998-preview-action').click();await page.locator('.hani-shared-pdf-dialog[open] [data-pdf-rendered]').first().waitFor({timeout:30000});await page.locator('.hani-shared-pdf-dialog').getByRole('button',{name:'إغلاق المعاينة'}).click();assert.equal(page.url(),sameUrl);assert.equal(ctx.pages().length,tabs);assert.equal(await page.locator('#app input[name=groupAttendee4998]').count(),4);assert.equal(await page.locator('#app .meeting4998-details[open]').count(),0);
    console.log('HANI_MANAGER_COMPACT_COMMITTEE_REAL_TEMPLATE_PREVIEW_PASS',ctx===wc?'Chromium':'WebKit');

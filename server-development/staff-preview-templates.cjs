@@ -8,6 +8,7 @@ async function renderTemplate(kind){
   return renderHtml(formHtml(sample,{preview:true,blankTemplate:true}));
  }
  if(kind==='waiting')return renderHtml(require('./v5-staff-waiting-report.cjs').waitingHtml({rows:[],daily:false,blankTemplate:true}));
+ if(kind==='student-daily')return require('./v5-student-register-pdf.cjs').renderStudentRegister({from:'2000-01-01',to:'2000-01-01',students:[],evidence:[],blankTemplate:true});
  throw Object.assign(Error('Unknown staff preview template'),{status:400});
 }
 module.exports={renderTemplate};

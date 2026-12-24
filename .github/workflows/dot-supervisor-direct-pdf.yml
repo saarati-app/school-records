@@ -2,7 +2,7 @@ name: Dot supervisor direct authorized records
 on:
   push:
     branches: [task/v5-supervisor-direct-pdf-20261224, task/v5-revision-supervisor-integration-20261224, task/v5-revision-supervisor-renderer-identity-integrated-20261224, hani-v5-6-development]
-    paths: ['hani-sequential-ui.*', 'hani-view-guard.js', 'server-development/sequential-store.cjs', 'server-development/sequential-http.cjs', 'server-development/accountability-pdf.cjs', 'server-development/supervisor-*.cjs', 'tests/hani-supervisor-review-signature.pg.browser.cjs', 'tests/hani-record-reissue.pg.browser.cjs', '.github/workflows/dot-supervisor-direct-pdf.yml']
+    paths: ['hani-sequential-ui.*', 'hani-view-guard.js', 'server-development/sequential-store.cjs', 'server-development/sequential-http.cjs', 'server-development/accountability-pdf.cjs', 'server-development/supervisor-*.cjs', 'tests/hani-supervisor-review-signature.pg.browser.cjs', 'tests/hani-record-reissue.pg.browser.cjs', '.github/workflows/dot-supervisor-direct-pdf.yml', 'server-development/v5-meeting-date.cjs']
 permissions:
   contents: read
 jobs:

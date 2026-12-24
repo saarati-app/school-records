@@ -1,0 +1,53 @@
+'use strict';
+// Withdraw the source occurrence and every exact unapproved derivative in one
+// transaction. The cancelled accountability retains the complete source event
+// and the original signed state; only the active ledger index is removed.
+const {createHash}=require('node:crypto'),dutyModule=require('./staff-waiting-duty.cjs');
+const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
+const idFor=(school,key)=>'absence-'+createHash('sha256').update(JSON.stringify([school,key])).digest('hex');
+const validReason=v=>typeof v==='string'&&v.trim()&&v.trim().length<=500&&!/[\u0000-\u001f\u007f]/u.test(v.trim());
+async function rejectWithdrawn(c,a,key){const r=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2',[a.school,idFor(a.school,key)])).rows[0]?.state;if(r?.cancelled)fail(409,'هذا الغياب ألغي سابقًا؛ أنشئ واقعة جديدة من شاشة التسجيل');}
+async function successorEvents(c,a,events){const out=[];for(const e of events){let key=e.key;for(let i=0;i<50;i++){const id=idFor(a.school,key),r=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2',[a.school,id])).rows[0]?.state;if(!r?.cancelled){out.push({...e,key});break;}if(r.withdrawnAbsence?.event_key!==key||r.accountability?.teacher!==e.teacher||r.accountability.from!==e.from||r.accountability.to!==e.to)fail(409,'تعارض هوية واقعة ملغاة؛ راجع الأرشيف');key='ui-absence-'+createHash('sha256').update(JSON.stringify([key,id,r.version])).digest('hex');if(i===49)fail(409,'عدد كبير من الإلغاءات؛ راجع الأرشيف');}}return out.sort((a,b)=>a.key.localeCompare(b.key));}
+async function mark(c,a,r,reason,stamp,extra,action){const n={...r,...extra,version:r.version+1,cancelled:{by:a.id,at:stamp,reason,source:'staff-absence-withdrawal'}};const q=await c.query('UPDATE hani_sign_records SET version=$1,state=$2::jsonb WHERE id=$3 AND school=$4 AND version=$5',[n.version,JSON.stringify(n),r.id,a.school,r.version]);if(q.rowCount!==1)fail(409,'تغير المستند أثناء الإلغاء');await c.query('INSERT INTO hani_sign_audit(record,school,actor,action,version) VALUES($1,$2,$3,$4,$5)',[r.id,a.school,a.id,action,n.version]);return n;}
+async function withdraw(c,a,b){
+ if(a.role!=='manager'||b?.expectedAccount!==a.id)fail(403,'Manager only');
+ if(typeof b.record!=='string'||!/^absence-[a-f0-9]{64}$/.test(b.record)||!Number.isInteger(b.version)||b.version<1||!validReason(b.reason))fail(400,'حدد المساءلة وسبب الإلغاء');
+ const reason=b.reason.trim();await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[a.school]);
+ const r=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2 FOR UPDATE',[a.school,b.record])).rows[0]?.state;if(!r)fail(404,'Record not found');
+ if(r.cancelled){if(r.cancelled.source==='staff-absence-withdrawal'&&r.cancelled.by===a.id&&r.cancelled.reason===reason&&[r.version,r.version-1].includes(b.version)&&r.withdrawnAbsence)return {record:r,waiting:r.withdrawnWaiting||[],restoredSlots:r.withdrawnSlots||0,existing:true};fail(409,'المساءلة ملغاة بالفعل');}
+ if(r.version!==b.version)fail(409,'تغيرت المساءلة؛ أعد فتحها');
+ if(r.approval||r.history?.some(x=>x.snapshot?.approval))fail(409,'المساءلة معتمدة أو لها أصل معتمد؛ يلزم تصحيح رسمي منفصل');
+ const m=r.accountability;if(m?.schema!==1||r.slots?.length!==2||r.slots[1].account!==m.teacher||r.slots[1].role!=='teacher')fail(409,'لا يمكن تأكيد ارتباط المساءلة بواقعة الغياب الأصلية');
+ const rows=(await c.query("SELECT event_key,teacher,kind,from_day::text AS \"from\",to_day::text AS \"to\",note,created_by,created_at FROM hani_staff_ledger WHERE school=$1 AND teacher=$2 AND kind='absence' AND from_day=$3 AND to_day=$4 FOR UPDATE",[a.school,m.teacher,m.from,m.to])).rows.filter(e=>idFor(a.school,e.event_key)===r.id);
+ if(rows.length!==1)fail(409,'لم تتطابق واقعة الغياب الأصلية؛ لم يلغ شيء');const event=rows[0];
+ for(let i=0;i<5;i++)await c.query('SELECT pg_advisory_xact_lock(hashtext($1),18400+$2::integer)',[a.school,i]);
+ for(let t=Date.parse(event.from+'T12:00:00Z');t<=Date.parse(event.to+'T12:00:00Z');t+=86400000)await c.query('SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))',[a.school,new Date(t).toISOString().slice(0,10)]);
+ const duties=(await dutyModule.read(c,a.school,event.from,event.to)).filter(d=>d.original===event.teacher),dutyRows=duties.length?(await c.query('SELECT id,state FROM hani_sign_records WHERE school=$1 AND id=ANY($2::text[]) ORDER BY id FOR UPDATE',[a.school,duties.map(x=>x.recordId)])).rows:[];
+ if(dutyRows.length!==duties.length)fail(409,'تغيرت وثائق الانتظار');for(const d of dutyRows){if(d.state.approval||d.state.history?.some(x=>x.snapshot?.approval)||d.state.cancelled||!dutyModule.same(dutyModule.row(a.school,d.state),duties.find(x=>x.recordId===d.id)))fail(409,'يوجد انتظار معتمد أو تغير أصل تكليفه؛ يلزم تصحيح رسمي منفصل');}
+ const requiresFormal=!!r.slots[1].ink||dutyRows.some(x=>x.state.slots.some(s=>s.ink));
+ const records=(await c.query('SELECT day::text AS date,student,state,version FROM hani_student_days WHERE school=$1 AND day BETWEEN $2 AND $3 ORDER BY day,student FOR UPDATE',[a.school,event.from,event.to])).rows,changes=[];
+ const hasWork=(await c.query("SELECT to_regclass('public.hani_student_period_work') IS NOT NULL AS work,to_regclass('public.hani_student_period_alerts') IS NOT NULL AS alerts,to_regclass('public.hani_staff_account_bindings') IS NOT NULL AS bindings")).rows[0],original=(await c.query("SELECT 1 FROM hani_sign_accounts WHERE school=$1 AND id=$2 AND role='teacher' AND active=true FOR SHARE",[a.school,event.teacher])).rowCount;
+ if(duties.length&&!original)fail(409,'حساب المعلم الأصلي غير متاح؛ راجع الإسناد قبل الإلغاء');
+ const bySlot=(day,grade,section,period)=>duties.find(d=>d.date===day&&d.grade===grade&&d.section===section&&d.period===period);
+ for(const row of records){const grade=row.state.profile?.grade,section=row.state.profile?.section,targets=[];
+  for(const p of row.state.slots||[]){const d=bySlot(row.date,grade,section,p.period),related=p.waiting?.original===event.teacher;if(!d&&!related)continue;
+   if(!d||!related||p.teacher!==d.cover||p.waiting?.reference!==d.reference||p.waiting?.cover!==d.cover||p.start!==d.start||p.end!==d.end||p.subject!==d.subject)fail(409,'تعارض انتظار سابق مع سجل الطالب؛ يلزم مراجعة مستقلة');
+   if(p.status!=='unrecorded'||p.followup||p.leftDuring||row.state.dayDecision||row.state.leave)fail(409,'بدأ توثيق الحضور لهذه الحصة؛ لا يجوز إلغاء أثره تلقائياً');
+   if(hasWork.work&&(await c.query('SELECT 1 FROM hani_student_period_work WHERE school=$1 AND student=$2 AND day=$3 AND period=$4 AND teacher=$5 LIMIT 1',[a.school,row.student,row.date,p.period,d.cover])).rowCount)fail(409,'وردت متابعة للحصة؛ يلزم تصحيح رسمي');
+   if((await c.query('SELECT 1 FROM hani_student_messages WHERE school=$1 AND student=$2 AND day=$3 AND period=$4 AND sender=$5 LIMIT 1',[a.school,row.student,row.date,p.period,d.cover])).rowCount)fail(409,'وردت مراسلة مرتبطة بالحصة؛ يلزم تصحيح رسمي');
+   if(hasWork.alerts&&(await c.query('SELECT 1 FROM hani_student_period_alerts WHERE school=$1 AND day=$2 AND grade=$3 AND section=$4 AND period=$5 AND teacher=$6 AND submitted_at IS NOT NULL',[a.school,row.date,grade,section,p.period,d.cover])).rowCount)fail(409,'تم تسليم متابعة الحصة؛ يلزم تصحيح رسمي');
+   const weekday=new Date(row.date+'T12:00:00Z').getUTCDay(),periods=(await c.query('SELECT periods FROM hani_class_timetable WHERE school=$1 AND grade=$2 AND section=$3 AND weekday=$4 AND effective<=$5 ORDER BY effective DESC LIMIT 1',[a.school,grade,section,weekday,row.date])).rows[0]?.periods,canonical=periods?.find(x=>x.period===p.period);
+   let canonicalTeacher=canonical?.teacher;if(canonicalTeacher&&canonicalTeacher!==event.teacher&&hasWork.bindings){const link=(await c.query('SELECT account FROM hani_staff_account_bindings WHERE school=$1 AND source_staff_id=$2',[a.school,canonicalTeacher])).rows;if(link.length===1)canonicalTeacher=link[0].account;}
+   if(canonicalTeacher!==event.teacher||canonical.start!==p.start||canonical.end!==p.end||canonical.subject!==p.subject)fail(409,'تغير الجدول المعتمد لهذه الحصة؛ راجع الإسناد قبل الإلغاء');targets.push(p.period);
+  }if(targets.length)changes.push({row,targets});
+ }
+ if(b.checkOnly===true)return {requiresFormal,waitingCount:duties.length,restoredSlots:changes.reduce((n,x)=>n+x.targets.length,0)};
+ if(requiresFormal&&b.formal!==true)fail(409,'يوجد توقيع معلم أو منتظر؛ أكد الإلغاء الرسمي مع حفظ التوقيعات السابقة');
+ const stamp=new Date().toISOString();let restored=0;for(const {row,targets} of changes){const n={...row.state,slots:row.state.slots.map(p=>{if(!targets.includes(p.period))return p;const {waiting,...slot}=p;return {...slot,teacher:event.teacher};})};const q=await c.query('UPDATE hani_student_days SET state=$1::jsonb,version=$2 WHERE school=$3 AND student=$4 AND day=$5 AND version=$6',[JSON.stringify(n),row.version+1,a.school,row.student,row.date,row.version]);if(q.rowCount!==1)fail(409,'تغير سجل الطالب أثناء الإلغاء');await c.query('INSERT INTO hani_student_audit(school,student,day,actor,action,version) VALUES($1,$2,$3,$4,$5,$6)',[a.school,row.student,row.date,a.id,'waiting-withdrawn',row.version+1]);restored+=targets.length;}
+ if(hasWork.alerts)for(const d of duties)await c.query('DELETE FROM hani_student_period_alerts WHERE school=$1 AND day=$2 AND grade=$3 AND section=$4 AND period=$5 AND teacher=$6 AND submitted_at IS NULL',[a.school,d.date,d.grade,d.section,d.period,d.cover]);
+ for(const {state} of dutyRows)await mark(c,a,state,reason,stamp,{withdrawnByAbsence:r.id},'withdraw-waiting');
+ const ids=duties.map(x=>x.recordId),record=await mark(c,a,r,reason,stamp,{withdrawnAbsence:event,withdrawnWaiting:ids,withdrawnSlots:restored},'withdraw-absence');
+ const removed=await c.query('DELETE FROM hani_staff_ledger WHERE school=$1 AND event_key=$2',[a.school,event.event_key]);if(removed.rowCount!==1)fail(409,'تغيرت واقعة الغياب أثناء الإلغاء');
+ return {record,waiting:ids,restoredSlots:restored,existing:false};
+}
+module.exports={rejectWithdrawn,successorEvents,withdraw};

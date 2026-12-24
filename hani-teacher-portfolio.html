@@ -3,7 +3,7 @@
 #filters:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:8px;align-items:end;padding:12px}#filters label{min-width:0;margin:0}#filters #summary{grid-column:1/-1;margin:0;font-size:14px}
 #body{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}
 #body .portfolio-card{margin:0;padding:0;min-width:0;overflow:hidden;box-shadow:0 2px 8px #215e4220;border-radius:13px}
-#body .portfolio-card[data-open=true]{grid-column:1/-1}
+#body .portfolio-card[data-open=true]{grid-column:1/-1}#body[data-active-category] .portfolio-card[data-open=false]{display:none!important}#body .portfolio-return{font-size:14px;font-weight:700;color:#175b45;text-decoration:underline;white-space:normal}
 #body .portfolio-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px;min-height:64px;text-align:right;width:100%;border:0;background:#eff7f2;color:#194c3e;border-radius:12px;font-weight:700;overflow-wrap:anywhere}
 #body .portfolio-toggle small{flex:none;font-size:13px;background:#dcece2;padding:3px 7px;border-radius:8px}
 #body .portfolio-content{padding:8px 12px 12px;min-width:0}

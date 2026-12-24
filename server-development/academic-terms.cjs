@@ -79,7 +79,7 @@ async function filterRecords(c,a,scope,records){
  });
 }
 async function tagNewRecord(c,a,r,scope){
- if(!scope)return;const chosen=selection(scope.academicYear,scope.semester);
+ if(!scope)return;await lockCurrent(c,a,scope,scope.from,scope.to);const chosen=selection(scope.academicYear,scope.semester);
  // The active native semantic source, when identifiable, cannot be tagged
  // with another term by a stale mounted browser. No existing record changes.
  if(nativeId.test(r.id)){
@@ -94,6 +94,6 @@ async function lockCurrent(c,a,scope,from=scope?.from,to=from){
  if(!row||row.revision!==scope.revision||row.from!==scope.from||row.to!==scope.to)fail(409,'تغيرت حدود الفصل الدراسي؛ أعد فتح السجل من الفصل الصحيح.');
 }
 async function objectTag(c,a,kind,id){if(!['notice','portfolio'].includes(kind))fail(400,'Invalid object kind');return (await c.query('SELECT academic_year AS "academicYear",semester FROM hani_academic_object_scope WHERE school=$1 AND object_kind=$2 AND object_id=$3',[a.school,kind,id])).rows[0]||null;}
-async function tagObject(c,a,kind,id,scope){if(!scope)return null;const selected=selection(scope.academicYear,scope.semester);const existing=await objectTag(c,a,kind,id);if(existing){if(!sameTerm(existing,selected))fail(409,'هذا السجل مرتبط بفصل دراسي آخر.');return existing;}await c.query('INSERT INTO hani_academic_object_scope(school,object_kind,object_id,academic_year,semester,created_by) VALUES($1,$2,$3,$4,$5,$6)',[a.school,kind,id,selected.academicYear,selected.semester,a.id]);return selected;}
+async function tagObject(c,a,kind,id,scope){if(!scope)return null;const selected=selection(scope.academicYear,scope.semester);const existing=await objectTag(c,a,kind,id);if(existing){if(!sameTerm(existing,selected))fail(409,'هذا السجل مرتبط بفصل دراسي آخر.');return existing;}await lockCurrent(c,a,scope,scope.from,scope.to);await c.query('INSERT INTO hani_academic_object_scope(school,object_kind,object_id,academic_year,semester,created_by) VALUES($1,$2,$3,$4,$5,$6)',[a.school,kind,id,selected.academicYear,selected.semester,a.id]);return selected;}
 function unclassifiedStaff(data,terms){const unknown=(from,to=from)=>!terms.some(t=>contained(t,from,to));const roster=data.roster.map(t=>{const allEvents=t.allEvents.filter(e=>unknown(e.from,e.to));return {...t,allEvents,events:allEvents.filter(e=>e.kind==='absence'),from:allEvents.map(e=>e.from).sort()[0]||null,to:allEvents.map(e=>e.to).sort().at(-1)||null};}).filter(t=>t.allEvents.length);const waiting=data.waiting.filter(w=>unknown(w.date));const dates=[...new Set([...waiting.map(w=>w.date),...roster.flatMap(t=>t.events.flatMap(e=>[e.from,e.to]))])].sort().reverse();return {roster,teachers:roster.filter(t=>t.events.length),waiting,names:data.names,dates,unclassified:true};}
 module.exports={open,selection,requestScope,checkDates,contained,day,year,sameTerm,filterRecords,tagNewRecord,objectTag,tagObject,unclassifiedStaff,lockCurrent};

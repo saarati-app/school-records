@@ -1,16 +1,16 @@
 {
-  "last_verified": "2026-12-24T07:22:21Z",
+  "last_verified": "2026-12-24T07:40:47Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "V5.13 published externally verified; approved role-specific login designs and public HTTPS role links.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "36a38d2d54bf926573255e4468cc878024a16ba5",
-  "staging_deployed_sha": "36a38d2d54bf926573255e4468cc878024a16ba5",
-  "infra_ref": "eb8138b11bc04f45f16e42bdb9b1e8ce384aca3a",
-  "deployment_run": 51534715121,
-  "external_acceptance_run": 51535085099,
+  "verified_code_base": "c4e5384b4431c973ec068cf46f218b681e9f1de7",
+  "staging_deployed_sha": "c4e5384b4431c973ec068cf46f218b681e9f1de7",
+  "infra_ref": "3be19ba181fc8ab56d5f0cf86918759a7e2730a4",
+  "deployment_run": 51537562397,
+  "external_acceptance_run": 51538008498,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "V5.19 live; V5.20 teacher folders/historical followup, persistent all-portal navigation, notification task states in isolated work.",
-  "next": "Review and integrate folder/historical and app shell without overlap, then notification state changes.",
+  "active_scope": "V5.20 live; V5.21 persistent role shell + notification states integrated isolated, testing.",
+  "next": "Publish V5.21 after exact focused app/bell migration + full/rootless.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,7 +55,7 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "34f55b862de2ee9949de5d9400af2501c35b5c50",
+  "previous_staging_deployed_sha": "36a38d2d54bf926573255e4468cc878024a16ba5",
   "verified_release": {
     "sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
     "scope": "V5 exact universal PDF preview, native raster/WebKit white fix, in-app PDF attachments/timetable, shared menu visual system/settings, public root PWA install identity",
@@ -5667,6 +5667,27 @@
     "deployed_at_utc": "2026-12-24T07:21:10Z",
     "verified_at_utc": "2026-12-24T07:22:21Z",
     "scope": "Removed redundant manager access/session preflight when teacher/parent returns Home, preserved scoped destination validation and active draft guards; same page settings/favorites, no login flash; periodic sync preserved. Controlled PG browser test 140ms API delay: Chromium Home 819→240ms; WebKit Home 852→276ms, settings 190→23ms Chromium and 246→100ms WebKit. WebKit messages opening 2440→870ms, Chromium unchanged. Modules still same-origin pages; persistent shell separate pending. Physical device acceptance not yet verified.",
+    "physical_acceptance": false
+  },
+  "v5_teacher_four_folders_historical_followup_20261224": {
+    "status": "published externally verified",
+    "version": "V5.20",
+    "live_sha": "c4e5384b4431c973ec068cf46f218b681e9f1de7",
+    "folder_candidate": "b904a8b70e8fdb2d6ac2239f41c4e955803c9d50",
+    "historical_candidate": "9ba2e1c6d4825c7b9f2a21c701b32a6ca34338ab",
+    "focused_folder": 51534955314,
+    "focused_speed": 51534955350,
+    "focused_pwa": 51534955280,
+    "focused_historical": 51533961259,
+    "shared_student": 51536621976,
+    "shared_message": 51536621996,
+    "full": 51536622169,
+    "rootless": 51536622058,
+    "stage": 51537562397,
+    "external": 51538008498,
+    "deployed_at_utc": "2026-12-24T07:39:08Z",
+    "verified_at_utc": "2026-12-24T07:40:47Z",
+    "scope": "Teacher home four folders, exact merged-class distinct cards and direct today's lesson, header bell, timed notices active only, folder navigation same document. Historical date auto load, exact existing saved entries, pending correction with revision and attachment retention, reviewed entries locked; unprepared historic date approved as-of timetable read-only, no fabricated pupils. In-app shell and persistent notification colors pending V5.21. Physical device acceptance not verified.",
     "physical_acceptance": false
   }
 }

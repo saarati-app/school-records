@@ -1,7 +1,7 @@
 name: Hani native V5 hosted synthetic preview
 on:
   push:
-    branches: [task/v5-legacy-native-appreciation-20261224, hani-v5-native-hosted-pilot-20261219, hani-v5-6-development, hani-v5-counter-stage-preview, task/v5-academic-full-integration-20261224]
+    branches: [task/v5-legacy-native-appreciation-20261224, hani-v5-native-hosted-pilot-20261219, hani-v5-6-development, hani-v5-counter-stage-preview, task/v5-academic-full-integration-20261224, task/v5-safe-release-refresh-20261224]
 permissions:
   contents: read
 jobs:
@@ -29,6 +29,6 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
-      - run: npx playwright install --with-deps webkit
+      - run: npx playwright install --with-deps webkit chromium
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends weasyprint fonts-noto-core poppler-utils
       - run: node --test tests/hani-native-v5-hosted-browser.cjs

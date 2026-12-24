@@ -185,5 +185,34 @@
   return {...a,role:'manager'};
   }finally{logoutCheck=false;if(pending){pending=false;queue();}setTimeout(flushMeetingDraw,0);}
  }
- window.HaniRawCentralSync=Object.freeze({start:()=>tick(true),sync:()=>tick(true),confirmLogout,meetingPressActive:()=>navigationPresses.size>0,pendingSemesterSwitch:()=>pendingMeetingSemester});
+
+ const loadedRelease=document.getElementById('haniPublishedRelease');
+ let releaseBusy=false,manualRelease=false,reloadStarted=false,lastInteraction=Date.now();
+ for(const event of ['pointerdown','pointerup','keydown','input','change'])document.addEventListener(event,()=>{lastInteraction=Date.now()},true);
+ const releaseNotice=document.createElement('span');releaseNotice.id='hani-release-pending';releaseNotice.setAttribute('role','status');releaseNotice.style.cssText='display:none;color:#925b14;font-size:11px;margin-inline-start:6px';loadedRelease?.after(releaseNotice);
+ function releaseMessage(message){releaseNotice.style.display=message?'inline':'none';releaseNotice.textContent=message;}
+ function releaseIdle(){const work=window.HaniNavigationDraft?.();return navigator.onLine&&!document.hidden&&route==='home'&&!running&&!pending&&!logoutCheck&&!resolving&&!pendingMeetingSemester&&!navigationPresses.size&&!storage.busy&&!storage.failed&&safeApply()&&draft===renderedDraft&&Date.now()-lastInteraction>1000&&node.dataset.state==='ready'&&!work?.dirty&&!work?.pending&&!document.querySelector('#hani-app-module-panel,#hani-timetable-panel,dialog[open],#app.hani-preview-open,input:focus,textarea:focus,select:focus,[contenteditable=true]:focus');}
+ async function queueReloadSafe(a){if(!window.HaniOfflineQueue){await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/hani-offline-queue.js';script.onload=resolve;script.onerror=reject;document.head.append(script)});}return typeof window.HaniOfflineQueue?.safeReload==='function'&&await window.HaniOfflineQueue.safeReload({...a,role:'manager'});}
+ async function checkRelease(manual=false){
+  if(manual)manualRelease=true;if(releaseBusy||reloadStarted||!navigator.onLine||document.hidden||(!loadedRelease&&!manualRelease))return;releaseBusy=true;
+  try{
+   const r=loadedRelease?await fetch(new URL('release.json',location.href),{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(5000)}):null;
+   if(loadedRelease&&(!r.ok||!r.headers.get('content-type')?.includes('application/json')))return;
+   const next=r?await r.json():{sha:'manual',number:'1',deployedAt:'2000-01-01T00:00:00Z'},valid=/^[a-f0-9]{40}$/.test(next.sha||'')&&/^[1-9][0-9]{0,5}$/.test(String(next.number||''))&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(next.deployedAt||'')&&Number.isFinite(Date.parse(next.deployedAt));
+   if(loadedRelease&&(!valid||Date.parse(next.deployedAt)<Date.parse(loadedRelease.dataset.deployedAt)))return;
+   const changed=next.sha!==loadedRelease?.dataset.release;
+   if(!changed&&!manualRelease){releaseMessage('');return}
+   const key='hani-release-attempt:'+(loadedRelease?.dataset.release||'manual')+':'+next.sha;
+   if(!manualRelease&&sessionStorage.getItem(key)){releaseMessage('تحديث متاح — اضغط تحديث التطبيق');return}
+   releaseMessage('تحديث متاح — يتم بعد اكتمال الحفظ');
+   if(!releaseIdle()){if(manualRelease)setTimeout(()=>void checkRelease(),2000);return;}
+   const activity=lastInteraction,revision=storage.state.revision,a=await identity(),before=await local(),meta=await storage.centralSyncRead(),remote=await request('legacy-stage');
+   if(!sameOwner(a,meta?.owner)||meta.revision!==remote.revision||!model.equivalent(before.payload,remote.payload)||!model.equivalent(db,before.payload)||!await queueReloadSafe(a))return;
+   if(!releaseIdle()||activity!==lastInteraction||revision!==storage.state.revision||before.revision!==revision||!sameOwner(a,await identity()))return;
+   if(!releaseIdle()||activity!==lastInteraction||revision!==storage.state.revision)return;
+   sessionStorage.setItem(key,'1');reloadStarted=true;manualRelease=false;location.reload();
+  }catch{}finally{releaseBusy=false;}
+ }
+ if(loadedRelease){setInterval(()=>void checkRelease(),10000);addEventListener('focus',()=>void checkRelease());addEventListener('online',()=>void checkRelease());document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkRelease()});}
+ window.HaniRawCentralSync=Object.freeze({checkRelease,start:()=>tick(true),sync:()=>tick(true),confirmLogout,meetingPressActive:()=>navigationPresses.size>0,pendingSemesterSwitch:()=>pendingMeetingSemester});
 })();

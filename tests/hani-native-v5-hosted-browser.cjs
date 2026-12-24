@@ -1,5 +1,5 @@
 'use strict';
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{webkit}=require('playwright'),{Pool}=require('pg');
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{webkit,chromium}=require('playwright'),{Pool}=require('pg');
 const {serve,sessions}=require('../server-development/sequential-http.cjs'),{originalV5Assets}=require('../server-development/original-v5-assets.cjs');
 const {open:stageOpen}=require('../server-development/legacy-stage.cjs'),{open:recordOpen}=require('../server-development/sequential-store.cjs');
 const {open:staffOpen}=require('../server-development/staff-ledger.cjs'),{open:studentOpen}=require('../server-development/student-store.cjs');
@@ -15,9 +15,10 @@ async function fixture(pool,suffix){
  const teacher=await stage.bindTeacher(m,{expectedAccount:m.id,revision:(await stage.read(m)).revision,source,generate:true});await student.profile(m,learner,'طالب اختبار اصطناعي',1,'أ');
  await student.timetable(m,1,'أ',0,'2026-12-20',[{period:1,start:420,end:465,subject:'لغتي',teacher:teacher.target}]);
  const raw=originalV5Assets(),assets=Object.assign(require('../server-development/start.cjs').assets(),raw);assets[entryPath].body=Buffer.from(require('../server-development/hosted-app-surface.cjs').apply(assets[entryPath].body.toString('utf8')));
+ const releasePath='/api/signing/v5-original/release.json',releaseTemplate=assets[entryPath].body.toString('utf8');const publish=(sha,number,at)=>{assets[entryPath].body=Buffer.from(require('../server-development/raw-release-badge.cjs').apply(releaseTemplate,sha,at,number));assets[releasePath]={type:'application/json; charset=utf-8',body:Buffer.from(JSON.stringify({sha,number,deployedAt:at}))};};if(suffix.startsWith('release-')){publish('a'.repeat(40),'28','2026-12-24T19:00:00Z');raw[releasePath]=assets[releasePath];}
  const ownerDashboard={allowed:async a=>a.id===m.id,summary:async()=>({progress:{status:'fresh',counters:{principal:{done:6,total:25,remaining:19},new_requests:{done:0,total:12,remaining:12}}},records:{saved:2,archived:1},activity:{total:3},release:'a'.repeat(40)})};
  const server=serve(record,auth,assets,{legacyStage:stage,studentStore:student,staffLedger:staff,academicTerms,accountAdmin:require('../server-development/account-admin.cjs').open(pool),numbers:require('../server-development/document-numbers.cjs').open(pool),ownerDashboard,ownerProtectedAssets:new Set(Object.keys(raw)),legacyOwnerOnly:true,allowInsecureDevelopment:true,notificationInbox:require('../server-development/notification-inbox.cjs').open(pool)});await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});
- const origin='http://127.0.0.1:'+server.address().port;return {origin,server,m,school,foreign,learner,source,teacher,auth,stage,record,reviewed};
+ const origin='http://127.0.0.1:'+server.address().port;return {origin,server,m,school,foreign,learner,source,teacher,auth,stage,record,reviewed,publish};
 }
 async function device(browser,f,viewport){
  const context=await browser.newContext({viewport,hasTouch:true});await context.addCookies([{name:'hani_session_manager',value:await f.auth.issue(f.m.id),url:f.origin,httpOnly:true,sameSite:'Strict'}]);const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -62,4 +63,16 @@ test('two actual WebKit browser contexts automatically save and restore canonica
  await put(a.page,'synthetic-sync-second','تحديث مزامنة اصطناعي');await b.page.waitForFunction(()=>schoolStorage492.readInitial().staff.some(s=>s.id==='synthetic-sync-second'),{},{timeout:30000});const final=await f.stage.read(f.m);assert.ok(final.revision>first.revision);assert.ok(final.payload.staff.some(s=>s.id==='synthetic-sync-marker'));assert.ok(final.payload.staff.some(s=>s.id==='synthetic-sync-second'));const history=await pool.query('SELECT count(*)::int AS n FROM hani_legacy_stage_history WHERE school=$1',[f.school]);assert.equal(history.rows[0].n,final.revision);
  await b.page.reload();await b.page.waitForFunction(()=>window.schoolStorage492?.readInitial()?.staff?.some(s=>s.id==='synthetic-sync-second'));assert.equal(await b.page.getByRole('button',{name:'حفظ نسخة تجريبية مركزية'}).count(),0);assert.equal(a.page.url(),f.origin+entryPath);assert.equal(b.page.url(),f.origin+entryPath);console.log('HANI_NATIVE_CANONICAL_TWO_CONTEXTS_AUTOMATIC_PG_SYNC_PASS');
  }finally{await a?.context.close();await b?.context.close();await browser?.close();if(f)await new Promise(r=>f.server.close(r));await pool.end()}
+});
+
+test('foreground native manager updates only on safe committed Home with actual release badge',{timeout:150000,skip:!dbUrl},async()=>{
+ const pool=isolatedPool();try{await schema(pool);for(const [engine,name] of [[chromium,'chromium'],[webkit,'webkit']]){const f=await fixture(pool,'release-'+name),browser=await engine.launch();let d;try{
+ d=await device(browser,f,{width:1024,height:768});const {page}=d;await page.locator('#haniVisibleVersion').waitFor();assert.equal(await page.locator('#haniVisibleVersion').textContent(),'V5.28');let reloads=0;page.on('framenavigated',frame=>{if(frame===page.mainFrame())reloads++});
+ await page.evaluate(()=>HaniRawCentralSync.checkRelease());assert.equal(reloads,0);
+ await page.evaluate(()=>{draft={id:'unsaved-release-test'};});f.publish('b'.repeat(40),'29','2026-12-24T20:00:00Z');
+ await page.locator('#hani-release-pending').waitFor({state:'visible',timeout:20000});assert.equal(await page.locator('#haniVisibleVersion').textContent(),'V5.28');assert.equal(reloads,0);assert.equal(await page.evaluate(()=>draft.id),'unsaved-release-test');
+ await page.evaluate(()=>{draft=null;go('home');});await page.waitForFunction(()=>document.querySelector('#haniVisibleVersion')?.textContent==='V5.29',undefined,{timeout:35000});
+ await page.waitForFunction(()=>window.HaniRawCentralSync&&document.querySelector('#hani-central-sync-state')?.dataset.state==='ready');assert.equal(reloads,1);assert.ok(await page.evaluate(id=>schoolStorage492.readInitial().staff.some(x=>x.id===id),f.source));
+ await page.evaluate(()=>HaniRawCentralSync.checkRelease());assert.equal(reloads,1);assert.equal(page.url(),f.origin+entryPath);console.log('HANI_ACTUAL_RELEASE_SAFE_HOME_NO_IRREVERSIBLE_RELOAD_PASS',name);
+ }finally{await d?.context.close();await browser.close();await new Promise(r=>f.server.close(r));}}}finally{await pool.end();}
 });

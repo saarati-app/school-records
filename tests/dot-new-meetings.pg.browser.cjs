@@ -1,6 +1,8 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{Pool}=require('pg'),{chromium,webkit,devices}=require('playwright');
 const {serve,sessions}=require('../server-development/sequential-http.cjs'),stageOpen=require('../server-development/legacy-stage.cjs').open,signOpen=require('../server-development/sequential-store.cjs').open,{originalV5Assets}=require('../server-development/original-v5-assets.cjs');
+async function closeShared(scope){const dlg=scope.locator('.hani-shared-pdf-dialog[open]'),back=dlg.locator('.hani-modal-back:visible');await back.waitFor({timeout:15000});assert.equal(await back.count(),1,'One visible global back control in the PDF preview');assert.equal(await dlg.getByRole('button',{name:'إغلاق المعاينة',exact:true}).count(),0,'No duplicate visible close control');await back.click();await dlg.waitFor({state:'detached'});}
+
 test('new approved modern meeting groups, scheduled exam reminders and real signed PDF', {timeout:180000},async()=>{
  const url=new URL(process.env.HANI_RAW_SYNC_TEST_DB);assert.ok(['127.0.0.1','localhost'].includes(url.hostname)||(process.env.GITHUB_ACTIONS==='true'&&url.hostname==='postgres'));assert.equal(url.pathname,'/hani_raw_sync');assert.equal(url.username,'hani_test');
  const pool=new Pool({connectionString:url.href});let server,win,ipad;
@@ -43,7 +45,7 @@ test('new approved modern meeting groups, scheduled exam reminders and real sign
     await page.locator('[data-go=records]').first().click();await page.locator('[data-go=cat3]').first().click();await page.locator('[data-go=meetings]').click();
     await page.getByRole('button',{name:'الفترة الأولى',exact:true}).first().click();await page.getByRole('button',{name:'الاجتماعات العامة',exact:true}).click();
     assert.match(await page.locator('#app').innerText(),/اجتماع مدونة السلوك الوظيفي/);assert.match(await page.locator('#app').innerText(),/اجتماع الدليل التنظيمي والإجرائي وصلاحيات مدير المدرسة/);assert.match(await page.locator('#app').innerText(),/اجتماع الاختبارات التحريرية - الفترة الأولى/);assert.doesNotMatch(await page.locator('#app').innerText(),/اجتماع الاختبارات التحريرية - الفترة الثانية/);
-    await page.evaluate(()=>HaniMeetingGroups.open({year:String(db.year||''),p:0,k:'meet',n:'اجتماع الدليل التنظيمي والإجرائي وصلاحيات مدير المدرسة'}));await page.locator('.meeting4998-preview-action').click();const preview=page.locator('.hani-shared-pdf-dialog[open]');await preview.locator('[data-pdf-rendered="3"]').waitFor({timeout:30000});await checkGuide(preview,page,ctx);await preview.getByRole('button',{name:'إغلاق المعاينة'}).click();
+    await page.evaluate(()=>HaniMeetingGroups.open({year:String(db.year||''),p:0,k:'meet',n:'اجتماع الدليل التنظيمي والإجرائي وصلاحيات مدير المدرسة'}));await page.locator('.meeting4998-preview-action').click();const preview=page.locator('.hani-shared-pdf-dialog[open]');await preview.locator('[data-pdf-rendered="3"]').waitFor({timeout:30000});await checkGuide(preview,page,ctx);await closeShared(page);
     await page.evaluate(()=>HaniMeetingGroups.open({year:String(db.year||''),p:1,k:'meet',n:'اجتماع الاختبارات التحريرية - الفترة الثانية'}));await page.locator('.meeting4998-form').waitFor();assert.equal(await page.locator('[name=examStart4998]').count(),1);
     await page.close();
   }

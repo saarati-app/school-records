@@ -69,15 +69,28 @@
  async function identity(){const [a,g]=await Promise.all([request('me'),request('project-owner/access')]);if(a.role!=='manager'||!a.id||!a.school||g.allowed!==true||g.nativeV5!==true)throw Object.assign(Error('لا توجد جلسة مدير مخولة بمزامنة السجلات'),{authorization:true});try{localStorage.setItem('hani-role-account:manager',a.id);window.HaniRoleSession?.setActor?.(a)}catch{}return {id:a.id,school:a.school}}
  const sameOwner=(a,b)=>a?.id===b?.id&&a?.school===b?.school;
  const safeApply=()=>typeof db!=='undefined'&&typeof draw==='function'&&typeof draft!=='undefined'&&!draft&&typeof renderedDraft!=='undefined'&&!renderedDraft&&!storage.busy&&!document.querySelector('dialog[open],#app.hani-preview-open,#editor :focus,input:focus,textarea:focus,select:focus');
- function repaintConfirmed(){const x=window.scrollX,y=window.scrollY,active=document.activeElement,meetingView=window.HaniMeetingGroups?.syncViewKey?.()??null;db=storage.readInitial();
+ // Preserve a real in-flight press along the meetings navigation journey.
+ // A release may navigate with the freshly synced db; its own draw is enough.
+ // If it does not navigate, refresh the current view only after the click.
+ const meetingJourney=()=>typeof route==='string'&&(['home','records','cat3','meetings'].includes(route)||/^period[0-3]$/.test(route));
+ const navigationPresses=new Map();let deferredMeetingDraw=null;
+ function redrawPreservingScroll(){const x=window.scrollX,y=window.scrollY,active=document.activeElement;draw();window.scrollTo(x,y);requestAnimationFrame(()=>{if(document.activeElement===document.body||document.activeElement===active)window.scrollTo(x,y);});}
+ function flushMeetingDraw(){if(deferredMeetingDraw===null||navigationPresses.size)return;if(typeof route==='undefined'||route!==deferredMeetingDraw){deferredMeetingDraw=null;return;}if(!safeApply())return;deferredMeetingDraw=null;redrawPreservingScroll();}
+ function clearMeetingPress(id){if(!navigationPresses.has(id))return false;clearTimeout(navigationPresses.get(id));navigationPresses.delete(id);return true;}
+ document.addEventListener('pointerdown',e=>{if(meetingJourney()&&e.target instanceof Element&&e.target.closest('#app button:not([disabled])')){clearMeetingPress(e.pointerId);navigationPresses.set(e.pointerId,setTimeout(()=>{clearMeetingPress(e.pointerId);flushMeetingDraw();},15000));}},true);
+ function releaseMeetingPress(e){if(!clearMeetingPress(e.pointerId)||navigationPresses.size)return;setTimeout(flushMeetingDraw,e.pointerType==='touch'?350:0);}
+ addEventListener('pointerup',releaseMeetingPress,true);addEventListener('pointercancel',releaseMeetingPress,true);
+ addEventListener('blur',()=>{for(const id of navigationPresses.keys())clearMeetingPress(id);setTimeout(flushMeetingDraw,0)});
+ function repaintConfirmed(){const meetingView=window.HaniMeetingGroups?.syncViewKey?.()??null;db=storage.readInitial();
   // Relevant semester/records changes still rerender. An unrelated poll must
   // not replace the live navigation buttons midway through a finger press.
   if(meetingView!==null&&meetingView===window.HaniMeetingGroups?.syncViewKey?.())return;
-  draw();window.scrollTo(x,y);requestAnimationFrame(()=>{if(document.activeElement===document.body||document.activeElement===active)window.scrollTo(x,y);});}
+  if(meetingJourney()&&navigationPresses.size){deferredMeetingDraw=route;return;}
+  deferredMeetingDraw=null;redrawPreservingScroll();}
  async function local(){await storage.idle();const revision=storage.state.revision;try{if(revision)await storage.verify();return {payload:storage.readInitial(),revision:storage.state.revision}}catch(e){if(storage.busy||storage.state.revision!==revision)throw Object.assign(Error('جارٍ حفظ البيانات'),{retryLocal:true});throw Object.assign(Error(e.message||'تعذر التحقق من التخزين المحلي'),{storageFault:true})}}
  async function tick(manual=false){
   if(running){pending=true;return}if(!navigator.onLine){offlineStatus();return}
-  if(document.hidden&&!manual)return;running=true;retry.disabled=true;try{
+  if(document.hidden&&!manual)return;flushMeetingDraw();running=true;retry.disabled=true;try{
    const a=await identity();if(owner&&!sameOwner(owner,a))throw Object.assign(Error('تغير الحساب؛ لم تُرسل بيانات هذا الجهاز'),{integrity:true});owner=a;
    const before=await local();if(!before.payload)return;
    const meta=await storage.centralSyncRead();if(meta&&!sameOwner(meta.owner,a))throw Object.assign(Error('بيانات هذا الجهاز مرتبطة بحساب آخر؛ لم تُرسل'),{integrity:true});

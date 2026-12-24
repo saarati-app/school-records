@@ -1,16 +1,16 @@
 {
-  "last_verified": "2026-12-24T08:02:27Z",
+  "last_verified": "2026-12-24T10:32:32Z",
   "owner": "ChatGPT: visible V5 records, school daily workflows, teacher/portal linkage, UI and authorized uploads; Dot: independent hidden core/database/server/API work.",
   "status": "V5.13 published externally verified; approved role-specific login designs and public HTTPS role links.",
   "shared_branch": "hani-v5-6-development",
-  "verified_code_base": "f57a544d1d850da712d1b6c7cec22c6b54aa99bb",
-  "staging_deployed_sha": "f57a544d1d850da712d1b6c7cec22c6b54aa99bb",
-  "infra_ref": "c06c64589cc7c2908f326f4a5b75721492922c93",
-  "deployment_run": 51540923037,
-  "external_acceptance_run": 51541383989,
+  "verified_code_base": "eef01e0ecb421325818b23861ea206d52d90ab31",
+  "staging_deployed_sha": "eef01e0ecb421325818b23861ea206d52d90ab31",
+  "infra_ref": "fac3270f93c78347acf24dee6b62560878c1e658",
+  "deployment_run": 51565858863,
+  "external_acceptance_run": 51566272974,
   "documentation_status": "nine files and redacted workbook archive; see current Git commit for documentation SHA",
-  "active_scope": "V5.21 live; user-led actual device acceptance pending. No pending deployment.",
-  "next": "Await physical device feedback; public indexing watch remains. Carry isolated fixture-only updates into next relevant integration.",
+  "active_scope": "V5.22 published and externally verified; independent narrow mounted message draft reconnection fix passed focused gate.",
+  "next": "Integrate and publish reconnection draft retention; await physical installed PWA acceptance. No biometric implementation; domain-based passkeys need separate decision.",
   "pending": [
     "physical device acceptance",
     "remaining principal 19",
@@ -55,7 +55,7 @@
       "previous_timeout_test": "passed in 1.4s"
     }
   },
-  "previous_staging_deployed_sha": "c4e5384b4431c973ec068cf46f218b681e9f1de7",
+  "previous_staging_deployed_sha": "f57a544d1d850da712d1b6c7cec22c6b54aa99bb",
   "verified_release": {
     "sha": "44c08c90ad7677f91bd4ab8969a298a37f6733d7",
     "scope": "V5 exact universal PDF preview, native raster/WebKit white fix, in-app PDF attachments/timetable, shared menu visual system/settings, public root PWA install identity",
@@ -5720,6 +5720,29 @@
     "deployed_at_utc": "2026-12-24T08:01:39Z",
     "verified_at_utc": "2026-12-24T08:02:27Z",
     "scope": "Persistent role host, lazy allowlisted same-origin modules, Home/back no top HTML fetch on tested paths, exact role/actor checks, draft/pending write guard, read-only polling does not block return, pause hidden host polling. Manager teacher guardian in-app notification bell with real central seen/completed receipt states: green unread, red opened pending, blue authoritative completion/informational acknowledged, count pending remains until completion; new 39th table with all original 38 tables preserved and backup/restore verified on Mرفقي. Separate daily red strip remains, supervisor review stays explicitly scoped not broad notification access. Physical external push receipt and iOS foreground user experience pending.",
+    "physical_acceptance": false
+  },
+  "v5_role_pwa_teacher_task_lists_20261224": {
+    "status": "published externally verified",
+    "version": "V5.22",
+    "live_sha": "eef01e0ecb421325818b23861ea206d52d90ab31",
+    "pwa_candidate": "1e679b3c10692556d10d475ddc09c3caf9a0e945",
+    "teacher_tasks_candidate": "a7f57a2d4adfc19885e3b2e73ce64ab18d0a0392",
+    "pwa_pg": 51561875041,
+    "teacher_tasks_pg": 51562934669,
+    "shared_shell": 51564676178,
+    "shared_teacher": 51564676011,
+    "shared_pwa": 51564675580,
+    "shared_messages": 51564675618,
+    "shared_student": 51564675545,
+    "shared_meeting": 51564675627,
+    "full": 51564675499,
+    "rootless": 51564675494,
+    "stage": 51565858863,
+    "external": 51566272974,
+    "deployed_at_utc": "2026-12-24T10:31:29Z",
+    "verified_at_utc": "2026-12-24T10:32:32Z",
+    "scope": "Role-specific PWA manifest IDs and start URLs, strict same-role server cookie verification after fresh page, legacy single verified installed-role fallback, no password storage. Teacher central filtered tasks across historical dates, zero state and same-page lists, authoritative waiting/completed; existing required approval/signature not bypassed. Actual 24h cookie lifetime and logout/revocation respected; push database role scoping tested, provider transport mocked. Physical iOS push receipt and installed icon relaunch not claimed. Network-reconnect assurance found mounted message draft reset, follow-up isolated candidate 7eb2ed29d36eed6b4416ec7f6f99dc2b56f1a702 passed real PG Chromium/WebKit 51566199309.",
     "physical_acceptance": false
   }
 }

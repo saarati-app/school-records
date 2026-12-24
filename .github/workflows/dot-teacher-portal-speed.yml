@@ -1,0 +1,31 @@
+name: Dot teacher portal measured navigation performance
+on:
+  push:
+    branches: [task/v5-teacher-portal-navigation-speed-20261224]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_portal_speed
+        options: --health-cmd "pg_isready -U hani_test -d hani_portal_speed" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_PORTAL_SPEED_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_portal_speed
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: node --test tests/hani-teacher-portal-speed.pg.browser.cjs tests/hani-module-navigation.test.cjs tests/hani-portal-notification-summary.test.cjs

@@ -27,6 +27,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: node --test tests/hani-raw-template-previews.test.cjs tests/hani-meeting-identity.test.cjs tests/hani-new-meetings.test.cjs tests/hani-record-reminders.test.cjs tests/hani-template-previews.test.cjs
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
       - run: HANI_MEETING_REAL_PDF=1 node --test tests/hani-new-meetings.test.cjs && node --test tests/dot-new-meetings.pg.browser.cjs

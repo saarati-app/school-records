@@ -16,6 +16,18 @@ body.home29 #app .hani-home-main-grid>.tile[data-hani-core-home="attendance"],bo
 body.home29 #app .hani-home-main-grid>.tile[data-hani-core-home="letters"],body.hani-view-active.home29 #app .hani-home-main-grid>.tile[data-hani-core-home="letters"]{background:linear-gradient(155deg,#fff,#fff2d9)!important}
 body.home29 #app .hani-home-main-grid>.tile[data-hani-core-home="schedule"],body.hani-view-active.home29 #app .hani-home-main-grid>.tile[data-hani-core-home="schedule"]{background:linear-gradient(155deg,#fff,#eee6fc)!important}
 body.home29 #app .hani-home-main-grid>.tile[data-hani-core-home="other-files"],body.hani-view-active.home29 #app .hani-home-main-grid>.tile[data-hani-core-home="other-files"]{background:linear-gradient(155deg,#fff,#e1f3f4)!important}
+/* Home folders are wrapped by the existing three-dot menu. Target each stable
+   folder ID, rather than its grid-child position, so moving a card keeps its color. */
+body.hani-hosted-raw.home29 #app .hani-home-main-grid .tile[data-hani-core-home]{--home-fill:#eef6f2;--home-edge:#c6dcd0;--home-ink:#174c43;background:var(--home-fill)!important;color:var(--home-ink)!important;border:1px solid var(--home-edge)!important;box-shadow:0 5px 0 var(--home-edge),0 9px 17px #254e3920,inset 0 1px 0 #ffffffc9!important;align-items:center!important;justify-content:center!important;text-align:center!important}
+body.hani-hosted-raw.home29 #app .hani-home-main-grid .tile[data-hani-core-home="attendance"]{--home-fill:#eef1fa;--home-edge:#c7d2e7;--home-ink:#354a79}
+body.hani-hosted-raw.home29 #app .hani-home-main-grid .tile[data-hani-core-home="letters"]{--home-fill:#fff4e8;--home-edge:#e7d2b8;--home-ink:#765232}
+body.hani-hosted-raw.home29 #app .hani-home-main-grid .tile[data-hani-core-home="schedule"]{--home-fill:#f4edf7;--home-edge:#d9c9e2;--home-ink:#664876}
+body.hani-hosted-raw.home29 #app .hani-home-main-grid .tile[data-hani-core-home="other-files"]{--home-fill:#e7f3f5;--home-edge:#bdd9de;--home-ink:#285865}
+body.hani-hosted-raw.home29 #app .hani-home-main-grid .tile[data-hani-core-home] :is(b,small){color:var(--home-ink)!important;text-align:center!important}
+body.hani-hosted-raw.home29 #app .hani-home-main-grid .tile[data-hani-core-home] .ico{display:grid!important;place-items:center!important;background:transparent!important;color:var(--home-ink)!important;box-shadow:none!important;width:auto!important;height:auto!important;font-size:clamp(34px,4.3vw,48px)!important}
+body.hani-hosted-raw.home29 #app .hani-home-main-grid .tile[data-hani-core-home]::after{display:none!important}
+body.hani-hosted-raw #app #g87settings .g87item>:first-child,body.hani-hosted-raw #app #g87settings .g87item>.listrow>.open,body.hani-hosted-raw #app #g87settings .hani-settings-menu>.listrow>.open{font-weight:800!important;text-align:center!important;justify-content:center!important;align-items:center!important}
+body.hani-hosted-raw #app #g87settings :is(.g87item,.hani-settings-menu) small{font-weight:600!important;text-align:center!important}
 body.home29 #app .hani-home-main-grid .tile[data-hani-core-home] b{font-size:clamp(18px,2.2vw,25px)!important;font-weight:800!important;line-height:1.35!important;white-space:normal!important}
 body.home29 #app .hani-home-main-grid .tile[data-hani-core-home] small{font-size:clamp(13px,1.35vw,17px)!important;line-height:1.45!important;white-space:normal!important}
 body.home29 #app .hani-home-main-grid .tile[data-hani-core-home] .ico{font-size:clamp(32px,4.3vw,48px)!important;line-height:1.1!important}

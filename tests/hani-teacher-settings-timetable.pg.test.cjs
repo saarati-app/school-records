@@ -25,7 +25,7 @@ test('actual PG and owner HTTP registration: exact raw teacher settings, new own
   await pool.query('INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,$2,$3,$4)',[school,existing.id,other,m]);
   const forbidden=await call(restrictedToken,'legacy-stage/bindings',{expectedAccount:restricted,revision:1,source:'forbidden',profileName:'معلم غير مصرح',generate:true});assert.equal(forbidden.status,403);
   browser=await webkit.launch();const context=await browser.newContext({...devices['iPad Mini']});await context.addCookies([{name:'hani_session',value:token,url,httpOnly:true}]);const owner=await context.newPage();
-  await owner.goto(url+'/api/signing/v5-original/index.html');await owner.locator('body.hani-hosted-raw').waitFor({state:'attached'});
+  await owner.goto(url+'/api/signing/v5-original/index.html');await owner.locator('body.hani-hosted-raw').waitFor({state:'attached'});await owner.locator('#hani-central-sync-state[data-state="ready"]').waitFor({state:'attached',timeout:30000});
   await owner.locator('.hani-bottom-nav [data-hani-destination=settings]').click();
   await owner.locator('#app [data-go="staff"]').click();
   await owner.locator('#app [data-act="newStaff"]').click();

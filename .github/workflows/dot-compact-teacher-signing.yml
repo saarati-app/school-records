@@ -1,7 +1,7 @@
 name: Dot compact teacher signing assurance
 on:
   push:
-    branches: [task/v5-pdf-ci-dependencies-20261224, task/v5-compact-teacher-signing-20261224, hani-v5-6-development]
+    branches: [task/v5-absence-approval-20261224, task/v5-pdf-ci-dependencies-20261224, task/v5-compact-teacher-signing-20261224, hani-v5-6-development]
     paths: ['hani-sequential-ui.*', 'server-development/accountability-pdf.cjs', 'server-development/sequential-policy.cjs', 'server-development/sequential-http.cjs', 'tests/hani-server-policy.test.cjs', 'tests/hani-compact-teacher-signing.pg.browser.cjs', '.github/workflows/dot-compact-teacher-signing.yml']
 permissions:
   contents: read
@@ -20,6 +20,7 @@ jobs:
         options: --health-cmd "pg_isready -U hani_test -d hani_app_module" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       HANI_APP_MODULE_TEST_DB: postgresql://hani_test:isolated_test@postgres:5432/hani_app_module
+      HANI_APPROVAL_ARTIFACTS: artifacts/absence-approval
       HANI_PDF_PYTHON: /usr/bin/python3
       HANI_PDF_TIMEOUT_MS: '30000'
     steps:
@@ -31,4 +32,9 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
-      - run: node --test tests/hani-compact-teacher-signing.pg.browser.cjs
+      - run: node --check hani-sequential-ui.js && node --test tests/hani-server-policy.test.cjs tests/hani-compact-teacher-signing.pg.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: absence-approval-actual
+          path: artifacts/absence-approval

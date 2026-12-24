@@ -1,0 +1,65 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),{Pool}=require('pg'),fs=require('node:fs'),path=require('node:path'),{createHash}=require('node:crypto');
+const {serve,sessions}=require('../server-development/sequential-http.cjs'),recordsOpen=require('../server-development/sequential-store.cjs').open,staffOpen=require('../server-development/staff-ledger.cjs').open,studentOpen=require('../server-development/student-store.cjs').open,termOpen=require('../server-development/academic-terms.cjs').open,policy=require('../server-development/sequential-policy.cjs');
+test('reviewed school years/semesters isolate central dated and explicit native records without changing original approvals',{timeout:180000},async()=>{
+ const db=new URL(process.env.HANI_TERM_DB);assert.equal(db.pathname,'/hani_terms');assert.equal(db.username,'hani_test');assert.ok(db.hostname==='127.0.0.1'||process.env.GITHUB_ACTIONS==='true'&&db.hostname==='postgres');
+ const pool=new Pool({connectionString:db.href}),auth=sessions(pool),terms=termOpen(pool),records=recordsOpen(pool),staff=staffOpen(pool),students=studentOpen(pool),root=path.join(__dirname,'..');let server;
+ try{
+ for(const f of ['schema.sql','sessions.sql','legacy-stage.sql','student-schema.sql','student-period-workflow.sql','daily-device.sql','academic-terms.sql'])await pool.query(fs.readFileSync(path.join(root,'server-development',f),'utf8'));
+ const school='term-school',m={id:'term-manager'},teacher={id:'term-teacher'},cross={id:'term-cross'},pupil={id:'term-student'},other={id:'other-manager'};
+ for(const [id,s,role] of [[m.id,school,'manager'],[teacher.id,school,'teacher'],[cross.id,school,'teacher'],[pupil.id,school,'student'],[other.id,'other-school','manager']])await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[id,s,role]);
+ const assets=require('../server-development/start.cjs').assets();
+ server=serve(records,auth,assets,{staffLedger:staff,studentStore:students,academicTerms:terms,allowInsecureDevelopment:true});await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port;
+ const headers=async(who,role)=>({cookie:'hani_session_'+role+'='+await auth.issue(who.id),'x-hani-role':role}),managerHeaders=await headers(m,'manager'),teacherHeaders=await headers(teacher,'teacher'),otherHeaders=await headers(other,'manager');
+ const scoped=(semester,h=managerHeaders)=>({...h,'x-hani-academic-year':'1448','x-hani-semester':String(semester)});
+ const call=async(p,h=managerHeaders,b,expected=200)=>{const r=await fetch(origin+'/api/signing/'+p,b===undefined?{headers:h}:{method:'POST',headers:{...h,'content-type':'application/json'},body:JSON.stringify(b)});assert.equal(r.status,expected,(await r.clone().text()).slice(0,1000));return r};
+ const get=async(p,h)=> (await call(p,h)).json();
+ await call('staff-ledger/archive',scoped(1),undefined,409);
+ const config=(semester,from,to,revision=0)=>({expectedAccount:m.id,academicYear:'١٤٤٨',semester,from,to,expectedRevision:revision,reviewed:true});
+ const term1=config(1,'2026-08-23','2027-01-07'),term2=config(2,'2027-01-17','2027-06-24'),d1='2026-12-24',d2='2027-01-18',gap='2027-01-10';
+ await call('academic-terms',teacherHeaders,{...term1,expectedAccount:teacher.id},403);
+ await call('academic-terms',managerHeaders,{...term1,reviewed:false},400);
+ assert.equal((await (await call('academic-terms',managerHeaders,term1)).json()).revision,1);
+ await call('academic-terms',managerHeaders,{...term2,from:'2027-01-06'},409);
+ await call('academic-terms',managerHeaders,term2);
+ assert.equal((await get('academic-terms')).terms.length,2);assert.equal((await get('academic-terms',otherHeaders)).terms.length,0);
+ await call('staff-ledger/archive?academicYear=1448&semester=2',scoped(1),undefined,409);
+ await call('staff-ledger/archive',{...managerHeaders,'x-hani-academic-year':'1448'},undefined,400);
+ const event=(key,date,kind='late')=>({key,teacher:teacher.id,kind,from:date,to:date,note:key});
+ await call('staff-ledger',scoped(1),event('late-one',d1));await call('staff-ledger',scoped(2),event('late-two',d2));
+ await call('staff-ledger',scoped(1),event('wrong-scope',d2),409);await call('staff-ledger',scoped(2),event('gap-event',gap),409);
+ await pool.query("INSERT INTO hani_staff_ledger(school,event_key,teacher,kind,from_day,to_day,note,created_by) VALUES($1,'historic-cross',$2,'absence','2027-01-06','2027-01-19','historic fixture',$3)",[school,cross.id,m.id]);
+ const first=await get('staff-ledger/archive',scoped(1)),second=await get('staff-ledger/archive',scoped(2));
+ assert.deepEqual(first.roster.find(t=>t.id===teacher.id).allEvents.map(e=>e.event_key),['late-one']);assert.deepEqual(second.roster.find(t=>t.id===teacher.id).allEvents.map(e=>e.event_key),['late-two']);
+ assert.equal(first.unclassifiedCrossing,1);assert.equal(second.unclassifiedCrossing,1);assert.ok(!first.roster.some(t=>t.allEvents.some(e=>e.event_key==='historic-cross')));
+ assert.ok((await get('staff-ledger/archive')).roster.some(t=>t.allEvents.some(e=>e.event_key==='historic-cross')));
+ const grouped=await call('staff-ledger/archive.pdf?kind=cumulative&teacher='+teacher.id+'&expectedAccount='+m.id+'&academicYear=1448&semester=1',managerHeaders);assert.match(grouped.headers.get('content-type'),/application\/pdf/);
+ await call('staff-ledger/archive.pdf?kind=day&date='+d2+'&expectedAccount='+m.id,scoped(1),undefined,409);
+ const periods=[{period:1,start:420,end:455,subject:'علوم',teacher:teacher.id}];await students.profile(m,pupil.id,'طالب تجريبي',1,'A');
+ await call('attendance/'+pupil.id+'/'+d1,scoped(1),{periods},201);await call('attendance/'+pupil.id+'/'+d2,scoped(2),{periods},201);
+ await call('attendance/'+pupil.id+'/'+gap,scoped(1),{periods},409);
+ const stats1=await get('attendance/statistics?from='+term1.from+'&to='+term1.to,scoped(1)),stats2=await get('attendance/statistics?from='+term2.from+'&to='+term2.to,scoped(2));
+ assert.equal(stats1.total?.studentDays??stats1.totals?.studentDays,1);assert.equal(stats2.total?.studentDays??stats2.totals?.studentDays,1);
+ await call('attendance/statistics?from='+term1.from+'&to='+term2.to,scoped(1),undefined,409);
+ await call('attendance?date='+d2,scoped(1),undefined,409);
+ await call('academic-terms',managerHeaders,{...term1,to:'2026-12-23',expectedRevision:1},409);
+ const ink={version:1,strokes:[{points:[[.1,.1],[.5,.6]],width:.02}]},slots=[{id:'manager',account:m.id,role:'manager'},{id:'teacher',account:teacher.id,role:'teacher'}];
+ const one=await (await call('records',scoped(1),{id:'scoped-one',body:'Term one document',slots},201)).json();
+ const two=await (await call('records',scoped(2),{id:'scoped-two',body:'Term two document',slots},201)).json();
+ const old=await (await call('records',managerHeaders,{id:'unclassified-old',body:'Old unclassified document',slots},201)).json();
+ assert.deepEqual(one.academicScope,{academicYear:'1448',semester:1});assert.deepEqual(two.academicScope,{academicYear:'1448',semester:2});assert.equal(old.academicScope,undefined);
+ assert.deepEqual((await get('records',scoped(1))).map(r=>r.id),['scoped-one']);assert.deepEqual((await get('records',scoped(2))).map(r=>r.id),['scoped-two']);
+ // Exact pending task access remains possible independently of the viewing term.
+ assert.equal((await get('records/scoped-one',scoped(2))).id,one.id);
+ let signed=await records.change(m,one.id,one.version,'sign',{slot:'manager',ink,method:'remote'});signed=await records.change(teacher,one.id,signed.version,'sign',{slot:'teacher',ink,method:'remote'});signed=await records.change(m,one.id,signed.version,'approve',{});assert.ok(policy.verify(signed));const original=await records.pdf(m,one.id,signed.version),digest=createHash('sha256').update(original).digest('hex');
+ assert.equal((await get('archive',scoped(1))).some(r=>r.record===one.id),true);assert.equal((await get('archive',scoped(2))).some(r=>r.record===one.id),false);assert.equal(createHash('sha256').update(await records.pdf(m,one.id,signed.version)).digest('hex'),digest);
+ // Exact semantic links for pre-existing native records, not guessed from title/date.
+ const nativeRef=require('../server-development/document-numbers.cjs').nativeRef,ref1=nativeRef(m,'meetings','raw-one'),ref2=nativeRef(m,'meetings','raw-two');
+ const raw={year:'١٤٤٨',sem12:2,meetings:[{id:'raw-two',transactionNumber:'102'}],semStore12:{1:{meetings:[{id:'raw-one',transactionNumber:'101'}]}}};
+ await pool.query('INSERT INTO hani_legacy_stage(school,revision,payload,updated_by) VALUES($1,1,$2::jsonb,$3)',[school,JSON.stringify(raw),m.id]);
+ for(const [ref,no] of [[ref1,'101'],[ref2,'102']]){const state=policy.create({...m,school,role:'manager'},ref,'historical native source',slots);state.transactionNumber=no;await pool.query('INSERT INTO hani_sign_records(id,school,version,state) VALUES($1,$2,$3,$4::jsonb)',[ref,school,state.version,JSON.stringify(state)]);await pool.query('INSERT INTO hani_document_numbers(school,reference,number,creator) VALUES($1,$2,$3,$4)',[school,ref,no,m.id]);}
+ assert.ok((await get('records',scoped(1))).some(x=>x.id===ref1));assert.ok(!(await get('records',scoped(2))).some(x=>x.id===ref1));assert.ok((await get('records',scoped(2))).some(x=>x.id===ref2));
+ assert.equal((await get('records',scoped(1))).some(x=>x.id===old.id),false);assert.equal((await get('records')).some(x=>x.id===old.id),true);
+ console.log('HANI_EXACT_REVIEWED_TERM_FILTER_NATIVE_TAG_AND_LEDGER_PRESERVATION_PASS');
+ }finally{if(server)await new Promise(r=>server.close(r));await pool.end();}
+});

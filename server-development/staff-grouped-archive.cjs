@@ -11,13 +11,13 @@ const fmt=d=>esc(dayFormat.format(new Date(d+'T12:00:00Z')))+' هـ / <bdi dir="
 function noteHtml(title,rows){
  return '<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><style>@page{size:A4;margin:20mm}body{font:15pt/1.7 "Noto Naskh Arabic";color:#173d34}header{border-bottom:2px solid #478b7d;display:flex;align-items:center;gap:20px}img{width:40mm}h1{font-size:24pt;color:#185c4d}section{border:1px solid #9dbeb3;padding:3mm;margin:3mm 0;break-inside:avoid}p{margin:2mm 0}</style><header><img src="'+pdf.logo+'"><div>المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء</div></header><h1>'+esc(title)+'</h1>'+rows.map(r=>'<section>'+r+'</section>').join('')+'</html>';
 }
-async function grouped(staff,store,actor,q){
+async function grouped(staff,store,actor,q,scope=null){
  const names=[...q.keys()],kind=q.get('kind'),teacher=q.get('teacher'),day=q.get('date');
- if(!['accountability','day','waiting','cumulative'].includes(kind)||names.some(k=>!['kind','teacher','date','expectedAccount','sessionRole'].includes(k)||q.getAll(k).length!==1))fail(400,'Invalid archive query');
+ if(!['accountability','day','waiting','cumulative'].includes(kind)||names.some(k=>!['kind','teacher','date','expectedAccount','sessionRole','academicYear','semester'].includes(k)||q.getAll(k).length!==1))fail(400,'Invalid archive query');
  if(q.get('expectedAccount')!==actor.id)fail(409,'Session account changed');
  if(actor.role!=='manager')fail(403,'Manager only');
  if(['accountability','cumulative'].includes(kind)?!teacher||day!==null:teacher!==null||kind==='day'&&!validDay(day)||day!==null&&!validDay(day))fail(400,'Invalid archive selection');
- const data=await staff.archive(actor),person=(data.roster||data.teachers).find(t=>t.id===teacher);
+ if(scope&&day)require('./academic-terms.cjs').checkDates(scope,day);const data=await staff.archive(actor,scope),person=(data.roster||data.teachers).find(t=>t.id===teacher);
  if(teacher&&!person)fail(404,'Teacher unavailable');
  // The index contains no evidence bytes. Actual scoped record reads and exact
  // approved-version checks are made for each document before copying pages.
@@ -28,9 +28,9 @@ async function grouped(staff,store,actor,q){
  const documentState=({draft,...row})=>({...row,draft:draft?{id:draft.id,version:draft.version,approved:draft.approved,signed:draft.signed,total:draft.total}:null});
  const fingerprint=x=>JSON.stringify({teachers:(x.roster||x.teachers).filter(t=>!teacher||t.id===teacher).map(t=>({id:t.id,name:t.name,events:(kind==='cumulative'?ledgerEvents(t.allEvents):kind==='accountability'?approvedAbsences(t.events):kind==='day'?t.events.filter(e=>e.from<=day&&e.to>=day):[]).map(documentState)})),waiting:['day','waiting'].includes(kind)?x.waiting.filter(w=>!day||w.date===day).map(documentState):[]});
  if(kind==='cumulative'){
-  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date()),events=ledgerEvents(person.allEvents),from=events.map(e=>e.from).sort()[0]||today,to=events.map(e=>e.to).sort().at(-1)||today;
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date()),events=ledgerEvents(person.allEvents),from=events.map(e=>e.from).sort()[0]||scope?.from||today,to=events.map(e=>e.to).sort().at(-1)||scope?.to||today;
   const bytes=await require('./v5-staff-rolling-pdf.cjs').renderLedger({teacher,from,to,events,names:data.names,twoSheets:true,approvedOnly:true});
-  if(fingerprint(await staff.archive(actor))!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
+  if(fingerprint(await staff.archive(actor,scope))!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
   return bytes;
  }
  if(recordRefs.length>100)fail(413,'السجل كبير للمعاينة المجمعة؛ اختر يومًا أو راجع المستندات الفردية دون حذفها.');
@@ -86,7 +86,7 @@ async function grouped(staff,store,actor,q){
  // Detect added/removed/revised rows after slow PDF rendering and avoid mixing
  // different snapshots. It is safe to retry; no record or archive is mutated.
  for(const ref of recordRefs){const r=await store.read(actor,ref.id);if(r.version!==ref.version||r.cancelled)fail(409,'تغير السجل؛ أعد فتح المعاينة.');}
- if(fingerprint(await staff.archive(actor))!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
+ if(fingerprint(await staff.archive(actor,scope))!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
  output.setTitle(title);output.setCreator('منظومتي المدرسية');const bytes=Buffer.from(await output.save({useObjectStreams:false,updateFieldAppearances:false}));
  if(bytes.length>max)fail(413,'حجم السجل المجمعة كبير؛ راجع الأصول الفردية.');
  return bytes;

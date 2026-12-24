@@ -2,7 +2,7 @@ name: Dot official blank letter table and signatures
 on:
   push:
     branches: [task/v5-guides-meetings-integrated-20261224, task/v5-26-letters-compact-20261224, task/v5-21-mounted-letter-full-fixtures-20261224, dot-v5-letter-table-signatures-20261223, dot-v5-letter-integrated-cancellation-20261223, hani-v5-6-development]
-    paths: ['server-development/native-letter-table.cjs','server-development/native-letter-surface.cjs','server-development/sequential-pdf.cjs','server-development/sequential-store.cjs','server-development/sequential-http.cjs','server-development/legacy-stage.cjs','v5-central-letter.js','hani-sequential-ui.js','hani-view-guard.js','tests/hani-letter-table.pg.browser.cjs','.github/workflows/dot-letter-table.yml']
+    paths: ['server-development/native-letter-table.cjs','server-development/native-letter-surface.cjs','server-development/sequential-pdf.cjs','server-development/native-letter-signature-pdf.cjs','server-development/sequential-store.cjs','server-development/sequential-http.cjs','server-development/legacy-stage.cjs','v5-central-letter.js','hani-sequential-ui.js','hani-view-guard.js','tests/hani-letter-table.pg.browser.cjs','.github/workflows/dot-letter-table.yml']
 permissions:
   contents: read
 jobs:

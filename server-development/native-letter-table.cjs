@@ -2,6 +2,7 @@
 const {nativeRef}=require('./document-numbers.cjs');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 const MAX_ROWS=20,MAX_COLS=6,MAX_CELL=180,MAX_TEXT=6000,MAX_SIGN=12;
+const displayName=(x,fallback)=>typeof x==='string'&&x.trim()&&x.length<=180?x.trim():fallback;
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
 function normalize(table){
  if(!table||table.version!==1||!Array.isArray(table.rows)||!table.rows.length||table.rows.length>MAX_ROWS)fail(400,'Invalid letter table rows');
@@ -49,13 +50,19 @@ async function verifyRecord(c,a,record){
   if(bound.rowCount!==1)fail(409,'Assigned teacher account binding changed');
   if(!record.source||record.slots.length!==2||record.slots[0].id!=='manager'||record.slots[0].role!=='manager'||record.slots[0].account!==a.id||record.slots[1].id!=='teacher'||record.slots[1].role!=='teacher'||record.slots[1].account!==bound.rows[0].account)fail(409,'Assigned teacher slots no longer match issued letter');
   if(record.source.positions.length!==2||!['manager','teacher'].every(id=>record.source.positions.some(p=>p.slot===id)))fail(409,'Assignment signature positions missing');
+  if(record.source.letterSigningVersion===2){
+   const date=record.source.positions.find(p=>p.slot==='teacher')?.signedDate;
+   if(!date||!['x','y','w','h'].every(k=>Number.isFinite(date[k]))||date.x<0||date.y<0||date.w<.1||date.w>.25||date.h<.01||date.h>.05||date.x+date.w>1||date.y+date.h>1)fail(400,'Invalid assignment signing date position');
+   record.source.letterSigners=[{slot:'manager',name:displayName(raw.director,'مدير المدرسة')},{slot:'teacher',name:displayName(staff[0].name,'المعلم المكلف')}];
+  }
   return;
  }
- if(!letter?.tableV1)return;
+ if(!letter?.tableV1){if(record.source?.letterSigningVersion===2)fail(409,'Modern letter source requires issued canonical letter');return;}
  if(letter.assignment||!letter.centralLetterHash||!letter.transactionNumber||letter.cancelled2026)fail(409,'Letter not issued or cancelled');
  const t=normalize(letter.tableV1);await validateSigners(c,a,t);
  const slots=tableSlots(t,a.id);
  if(!record.source||record.slots.length!==slots.length||slots.some((s,i)=>record.slots[i].id!==s.id||record.slots[i].role!==s.role||record.slots[i].account!==s.account))fail(409,'Signer cells no longer match issued letter');
+ if(record.source.letterSigningVersion===2){const teacherSources=new Map(t.rows.flatMap((row,i)=>row.map((cell,j)=>['cell-'+(i+1)+'-'+(j+1),cell.signer?.sourceStaff])));record.source.letterSigners=slots.map(slot=>({slot:slot.id,name:slot.role==='manager'?displayName(raw.director,'مدير المدرسة'):slot.role==='teacher'?displayName((raw.staff||[]).find(s=>String(s.id)===String(teacherSources.get(slot.id)))?.name,'المعلم'):'المشرف التربوي'}));}
  const positions=record.source.positions;
  if(slots.some(s=>!positions.some(p=>p.slot===s.id)))fail(409,'Signature cell position missing');
  for(let i=0;i<positions.length;i++)for(let j=i+1;j<positions.length;j++){const x=positions[i],y=positions[j];if(x.page===y.page&&x.x<y.x+y.w&&y.x<x.x+x.w&&x.y<y.y+y.h&&y.y<x.y+x.h)fail(400,'Overlapping signature cells');}

@@ -217,8 +217,27 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    let generalRecord=await getRecord(general.id);assert.match(generalRecord.body,/مسار التوقيعات: حضور \/ اعتماد المدير/);assert.deepEqual(generalRecord.slots.map(x=>[x.id,x.account]),[['attendance-1',teacherId],['manager',owner.id]]);
    const generalRoute='/api/signing/records/'+generalRecord.id;await pdfCheck(teacherToken,generalRoute+'/preview-pdf?version='+generalRecord.version,/Unapproved preview identity \d+/);
    await created.locator('dialog[open]').getByRole('button',{name:'إغلاق',exact:true}).click();await created.locator('[data-meeting-sign-dialog]').waitFor({state:'detached'});
-   await created.evaluate(()=>HaniMeetingGroups.open({year:db.year,p:0,k:'meet',n:'اجتماع الاختبارات النهائية'}));
-   await created.locator('.hani-shared-pdf-dialog[open] [data-pdf-rendered]').first().waitFor({timeout:30000});assert.match(await created.locator('.hani-shared-pdf-dialog h2').textContent(),/بانتظار توقيعات الحضور/);await created.locator('.hani-shared-pdf-dialog').getByRole('button',{name:'متابعة التوقيعات والاعتماد'}).waitFor();await closeShared(created);
+   // Hold the actual central PDF response, update a relevant same-view
+   // preference on Mرفقي, and require a true redraw while it is in flight.
+   // The exact logical record request must survive that DOM replacement.
+   const heldPreview=async({leave=false}={})=>{
+    const match=url=>url.pathname===generalRoute+'/preview-pdf';let release,started,held=false;const gate=new Promise(r=>release=r),entered=new Promise(r=>started=r);
+    const handler=async route=>{if(!held){held=true;started();await gate;}await route.continue()};
+    await created.route(match,handler);
+    try{
+     await created.evaluate(()=>window.__previewBackgroundNode=document.querySelector('#app').firstElementChild);
+     await created.evaluate(()=>HaniMeetingGroups.open({year:db.year,p:0,k:'meet',n:'اجتماع الاختبارات النهائية'}));let timer;await Promise.race([entered,new Promise((_,reject)=>timer=setTimeout(()=>reject(Error('The exact central preview request did not start')),15000))]).finally(()=>clearTimeout(timer));
+     if(leave){await created.locator('[data-hani-destination="home"]').click();await created.waitForFunction(()=>route==='home');}
+     else{
+      const label='مزامنة معاينة اجتماع تجريبية';let written=false;for(let i=0;i<5&&!written;i++){const snap=await stage.read(owner);try{await stage.write(owner,{revision:snap.revision,expectedAccount:owner.id,payload:{...snap.payload,favorite4987:[...(snap.payload.favorite4987||[]).filter(x=>x.id!=='r:records'),{id:'r:records',label}]}});written=true}catch(e){if(e.status!==409)throw e;}}assert.equal(written,true);
+      await created.evaluate(()=>HaniRawCentralSync.sync());await created.waitForFunction(v=>db.favorite4987?.some(x=>x.id==='r:records'&&x.label===v)&&!window.__previewBackgroundNode.isConnected&&route==='meetingSaved4998',label);
+     }
+     const response=created.waitForResponse(r=>r.url().includes(generalRecord.id+'/preview-pdf?version=')&&r.ok()),verified=created.waitForResponse(r=>new URL(r.url()).pathname===generalRoute&&r.request().method()==='GET'&&r.ok());release();await response;await verified;
+     if(leave){await created.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));assert.equal(await created.locator('.hani-shared-pdf-dialog[open]').count(),0);assert.equal(await created.evaluate(()=>route),'home');console.log('HANI_MEETING_PREVIEW_ACTUAL_HOME_NAVIGATION_CANCELS_PENDING_EXACT_PDF');}
+     else{await created.locator('.hani-shared-pdf-dialog[open] [data-pdf-rendered]').first().waitFor({timeout:30000});console.log('HANI_MEETING_PREVIEW_SURVIVES_ACTUAL_SAME_VIEW_CENTRAL_REDRAW');}
+    }finally{release();await created.unroute(match,handler);}
+   };
+   await heldPreview();assert.match(await created.locator('.hani-shared-pdf-dialog h2').textContent(),/بانتظار توقيعات الحضور/);await created.locator('.hani-shared-pdf-dialog').getByRole('button',{name:'متابعة التوقيعات والاعتماد'}).waitFor();await closeShared(created);
    await req.click();await created.getByText(/الطلب محفوظ في المحرك المركزي/).waitFor();
    // Use the actual protected teacher signing UI in this same browser test.
    const gc=await ipad.newContext({...devices['iPad Mini']});try{await gc.addCookies([{name:'hani_session',value:teacherToken,url:origin,httpOnly:true,sameSite:'Strict'}]);const page=await gc.newPage();await page.goto(origin+'/hani-sequential-ui.html?portal=1&record='+generalRecord.id);await page.locator('#sign').waitFor({state:'visible'});assert.match(await page.locator('#state').innerText(),/توقيع الحضور الفعلي/);const pad=page.locator('#pad');await pad.scrollIntoViewIfNeeded();const b=await pad.boundingBox();await page.mouse.move(b.x+b.width*.2,b.y+b.height*.25);await page.mouse.down();await page.mouse.move(b.x+b.width*.55,b.y+b.height*.65,{steps:5});await page.mouse.up();const answer=page.waitForResponse(r=>r.url().endsWith(generalRoute+'/sign')&&r.request().method()==='POST');await page.locator('#sign').click();const result=await answer;assert.equal(result.status(),200);generalRecord=await result.json();}finally{await gc.close()}
@@ -233,6 +252,7 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    await created.locator('dialog[open]').getByRole('button',{name:'إغلاق',exact:true}).click();await created.locator('[data-meeting-sign-dialog]').waitFor({state:'detached'});await req.click();await created.getByText(/الطلب محفوظ في المحرك المركزي/).waitFor().catch(async e=>{throw Error(e.message+' | status: '+await created.locator('dialog[open] [role=status]').allTextContents())});assert.equal(await created.getByRole('button',{name:'إنشاء طلب التوقيع التتابعي',exact:true}).count(),0);
    
    await created.locator('dialog[open]').getByRole('button',{name:'إغلاق',exact:true}).click();await created.locator('[data-meeting-sign-dialog]').waitFor({state:'detached'});const centralResponse=created.waitForResponse(r=>r.url().includes(generalRecord.id+'/preview-pdf?version=')&&r.ok());await created.locator('.meeting4998-preview-action').click();const exactPdf=await centralResponse;assert.deepEqual(await exactPdf.body(),archived);await created.locator('.hani-shared-pdf-dialog[open] [data-pdf-rendered]').first().waitFor({timeout:30000});await closeShared(created);assert.equal(created.url(),previewUrl);const direct=created.waitForResponse(r=>r.url().includes(generalRecord.id+'/preview-pdf?version=')&&r.ok());await created.evaluate(()=>HaniMeetingGroups.open({year:db.year,p:0,k:'meet',n:'اجتماع الاختبارات النهائية'}));assert.deepEqual(await (await direct).body(),archived);await created.locator('.hani-shared-pdf-dialog[open] [data-pdf-rendered]').first().waitFor({timeout:30000});assert.match(await created.locator('.hani-shared-pdf-dialog h2').textContent(),/معتمد/);assert.equal(await created.locator('.hani-shared-pdf-dialog').getByRole('button',{name:'متابعة التوقيعات والاعتماد'}).count(),0);await created.locator('.hani-shared-pdf-dialog').getByRole('button',{name:'تعديل المستند وإعادة التوقيعات'}).waitFor({state:'visible'});await closeShared(created);console.log('HANI_MANAGER_COMPACT_GENERAL_REAL_ARCHIVED_PDF_PREVIEW_CORRECTION_ACTION_PASS');
+   await heldPreview({leave:true});
    console.log('HANI_GENERAL_RAW_MEETING_FORM_GENERATED_TEACHER_PDF_APPROVAL_RETRY_PASS');
  }finally{if(win)await win.close();if(ipad)await ipad.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
 });

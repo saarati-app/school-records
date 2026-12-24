@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [new, new-repeat, previous, guides]
+        suite: [new, new-repeat, previous, previous-repeat, guides]
     container: mcr.microsoft.com/playwright:v1.58.2-noble
     services:
       postgres:
@@ -38,7 +38,7 @@ jobs:
       - if: matrix.suite == 'new' || matrix.suite == 'new-repeat'
         run: HANI_MEETING_REAL_PDF=1 node --test tests/hani-new-meetings.test.cjs && node --test tests/dot-new-meetings.pg.browser.cjs
 
-      - if: matrix.suite == 'previous'
+      - if: matrix.suite == 'previous' || matrix.suite == 'previous-repeat'
         run: node --test tests/dot-meeting-groups.pg.browser.cjs
       - if: matrix.suite == 'guides'
         run: node --test tests/hani-official-guides.browser.cjs

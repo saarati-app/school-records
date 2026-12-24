@@ -22,7 +22,7 @@ function vectors(slot){
 }
 function formHtml(r,{preview=false}={}){
  const a=r.accountability;
- if(a?.schema!==1||r.slots.length!==2||(!preview&&(!r.approval||!a.reply||!a.decision)))throw Error('Incomplete approved accountability');
+ if(a?.schema!==1||r.slots.length!==2||(!preview&&(!r.approval||typeof a.reply!=='string'||!a.decision)))throw Error('Incomplete approved accountability');
  const [manager,teacher]=r.slots;
  const display=(id,name)=>escape(name||'الحساب: '+id),managerName=!manager.ink||manager.signedBy===manager.account?a.managerName:null,teacherName=!teacher.ink||teacher.signedBy===teacher.account?a.teacherName:null;
  const fmtDate=d=>escape(riyadh.format(new Date(d)));
@@ -38,7 +38,7 @@ function formHtml(r,{preview=false}={}){
  fields([['اسم المعلم الرباعي',display(a.teacher,a.teacherName)],...(a.civilId?[['السجل المدني',escape(a.civilId)]]:[]),...(a.jobCadre?[['الكادر الوظيفي',escape(a.jobCadre)]]:[]),...(a.rankLevel?[['المرتبة / المستوى',escape(a.rankLevel)]]:[]),...(a.schoolName?[['جهة العمل',schoolName]]:[]),['الفترة من / إلى',isoDay(a.from)+' — '+isoDay(a.to)],['عدد أيام الغياب المحتسبة',days+' يوم (دون الجمعة والسبت)']])+
  '<h2 class="section-title">١. طلب الإفادة من مدير المدرسة</h2><p class="instruction">المكرم / '+display(a.teacher,a.teacherName)+' وفقه الله، السلام عليكم ورحمة الله وبركاته وبعد:</p><p class="instruction">من خلال متابعة سجل الدوام تبين غيابكم خلال الفترة الموضحة أعلاه، آمل الإفادة عن أسباب ذلك وعليكم تقديم ما يؤيد عذركم خلال أسبوع من تاريخه، علمًا بأنه في حالة عدم الالتزام سيتم اتخاذ اللازم حسب التعليمات.</p>'+
  signature(manager,managerName,'توقيع مدير المدرسة الأولي')+
- '<h2 class="section-title">٢. إفادة المعلم</h2><p class="instruction">عائد مع التحية والتقدير لمدير '+schoolName+'، وأفيدكم بأن غيابي كان للأسباب التالية:</p><p class="field" dir="auto">'+escape(a.reply)+'</p>'+
+ '<h2 class="section-title">٢. إفادة المعلم</h2><p class="instruction">عائد مع التحية والتقدير لمدير '+schoolName+'، وأفيدكم بأن غيابي كان للأسباب التالية:</p><p class="field" dir="auto">'+escape(a.reply||(r.slots[1]?.ink?'لم يضف إفادة':'')||'')+'</p>'+
  '<p class="instruction">وسأقوم بتقديم ما يثبت لكم خلال المدة المحددة.</p><div class="attachments"><b>المرفقات ('+(a.attachments?.length||0)+'):</b> '+((a.attachments||[]).map(f=>escape(f.name)).join(' · ')||'لا توجد')+'</div>'+
  signature(teacher,teacherName,'اسم المعلم وتوقيعه الشخصي')+
  '<h2 class="section-title">٣. رأي الرئيس المباشر والاعتماد النهائي</h2><div class="options">خيارات القرار وفق النموذج: إجازة مرضية بعد التأكد من نظامية التقرير الطبي؛ احتساب الغياب من رصيد الإجازات لقبول العذر إن كان الرصيد يسمح وإلا يحسم؛ اعتماد الحسم لعدم قبول العذر.</div>'+

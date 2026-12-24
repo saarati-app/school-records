@@ -61,10 +61,9 @@ async function nativeTerms(c,a,records){
  const available=(await c.query("SELECT to_regclass('public.hani_legacy_stage') IS NOT NULL AND to_regclass('public.hani_document_numbers') IS NOT NULL AS ready")).rows[0]?.ready;if(!available)return out;
  const stage=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1 FOR SHARE',[a.school])).rows[0]?.payload;if(!stage)return out;
  let academicYear;try{academicYear=year(stage.year);}catch{return out;}
- const selected=Number(stage.sem12)===2?2:1,scopes=[{semester:selected,root:stage}];const other=stage.semStore12?.[selected===1?2:1];if(other&&typeof other==='object'&&!Array.isArray(other))scopes.push({semester:selected===1?2:1,root:other});
  const rows=(await c.query('SELECT reference,creator,number::text AS number FROM hani_document_numbers WHERE school=$1 AND reference=ANY($2::text[])',[a.school,ids])).rows,numberById=new Map(rows.map(x=>[x.reference,x]));
- const nativeRef=require('./document-numbers.cjs').nativeRef;
- for(const r of records){if(!ids.includes(r.id))continue;const n=numberById.get(r.id);if(!n||!r.transactionNumber||String(r.transactionNumber)!==n.number)continue;const matches=[];for(const {semester,root} of scopes)for(const kind of ['meetings','letters','duties'])for(const row of root[kind]||[]){if(nativeRef({id:n.creator},kind,String(row.id))===r.id)matches.push({academicYear,semester,numberValid:row.transactionNumber==null||row.transactionNumber===''||String(row.transactionNumber)===n.number});}if(matches.length===1&&matches[0].numberValid)out.set(r.id,{academicYear,semester:matches[0].semester});else if(matches.length)out.set(r.id,null);}
+ const {rawScopeMatches}=require('./raw-semantic-scope.cjs');
+ for(const r of records){if(!ids.includes(r.id))continue;const n=numberById.get(r.id);if(!n||!r.transactionNumber||String(r.transactionNumber)!==n.number)continue;try{const match=rawScopeMatches(stage,n.creator,r.id,['meetings','letters','duties'],n.number);if(match)out.set(r.id,{academicYear,semester:match.semester});}catch(e){if(e.status!==409)throw e;out.set(r.id,null);}}
  return out;
 }
 function recordDate(r){if(r.accountability?.schema===1)return {from:r.accountability.from,to:r.accountability.to};for(const key of ['waitingDuty','paperAttendance','appreciation'])if(r[key]?.schema===1&&day(r[key].date))return {from:r[key].date,to:r[key].date};if(/^v5-editorial-[a-f0-9]{64}$/.test(r.id)&&typeof r.body==='string'){const d=r.body.split('\n')[3]?.match(/^تاريخ المتابعة: (\d{4}-\d{2}-\d{2})$/)?.[1];if(day(d))return {from:d,to:d};}return null;}

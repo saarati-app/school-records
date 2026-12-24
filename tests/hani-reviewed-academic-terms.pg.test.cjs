@@ -72,6 +72,12 @@ test('reviewed school years/semesters isolate central dated and explicit native 
  // never attributed to either term.
  await pool.query("UPDATE hani_legacy_stage SET payload=$2::jsonb WHERE school=$1",[school,JSON.stringify({...raw,meetings:[...raw.meetings,{id:'raw-one',transactionNumber:'101'}]})]);
  assert.ok(!(await get('records',scoped(1))).some(x=>x.id===ref1));assert.ok(!(await get('records',scoped(2))).some(x=>x.id===ref1));assert.ok((await get('academic-terms/unclassified-records')).some(x=>x.id===ref1));
+ // A malformed duplicate of the active semantic bucket must also fail closed;
+ // exact explicit immutable tags remain classified even if raw data is corrupt.
+ const duplicateActive={...raw,semStore12:{...raw.semStore12,2:{meetings:[{id:'raw-two',transactionNumber:'102'}]}}};
+ await pool.query("UPDATE hani_legacy_stage SET payload=$2::jsonb WHERE school=$1",[school,JSON.stringify(duplicateActive)]);
+ assert.ok((await get('records',scoped(1))).some(x=>x.id===ref1));assert.ok(!(await get('records',scoped(2))).some(x=>x.id===ref2));assert.ok((await get('academic-terms/unclassified-records')).some(x=>x.id===ref2));assert.ok((await get('records',scoped(1))).some(x=>x.id===one.id));
+ const synthetic=await records.read(m,ref2),cx=await pool.connect();try{await cx.query('BEGIN');await assert.rejects(()=>require('../server-development/academic-terms.cjs').tagNewRecord(cx,{...m,school,role:'manager'},synthetic,{academicYear:'1448',semester:2}),{status:409});assert.equal(synthetic.academicScope,undefined);await cx.query('ROLLBACK');}finally{cx.release();}
  // Notice visibility is independent of the manager's explicit semantic term.
  const noticeInput=(title,from,through)=>({title,body:'Synthetic announcement',audienceTeacher:true,audienceParent:false,published:true,from,through});
  const n1=await (await call('school-notices',scoped(1),noticeInput('Term 1 announcement',gap,d2))).json(),n2=await (await call('school-notices',scoped(2),noticeInput('Term 2 announcement',gap,d2))).json(),legacyNotice=await (await call('school-notices',managerHeaders,noticeInput('Legacy within term',d1,d1))).json(),unknownNotice=await (await call('school-notices',managerHeaders,noticeInput('Legacy crossing break',gap,d2))).json();

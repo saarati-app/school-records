@@ -10,7 +10,7 @@ const expected={
  'hani-student-statistics':['#portal:not([hidden])','إحصائيات'],
  'hani-archive':['#controls:not([hidden])','أرشيف'],
  'hani-account-admin':['#panel:not([hidden])','إدارة الحسابات'],
- 'hani-notification-inbox':['#items','الإشعارات'],
+ 'hani-notification-inbox':['#refresh','الإشعارات'],
  'hani-messages':['#portal:not([hidden])','المراسلات'],
  'hani-school-notices':['#items','إعلانات المدرسة'],
  'hani-teacher-portfolio':['#filters:not([hidden])','ملف إنجاز المعلم'],

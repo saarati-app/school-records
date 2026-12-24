@@ -50,7 +50,20 @@ test('new approved modern meeting groups, scheduled exam reminders and real sign
     assert.equal(await page.evaluate(()=>HaniMeetingGroups.open({year:String(db.year||''),p:2,k:'meet',n:'اجتماع الاختبارات التحريرية الشهرية - الفترة الأولى'})),false);
     const goSemester=async semester=>{await page.locator('[data-hani-destination="home"]').click();await page.locator('[data-x12="semester"][data-n="'+semester+'"]').click();await page.waitForFunction(n=>Number(db.sem12)===n&&route==='home',semester);await page.evaluate(()=>HaniRawCentralSync.sync());await page.waitForFunction(async n=>{const r=await fetch('/api/signing/legacy-stage');if(!r.ok)return false;const p=(await r.json()).payload;return Number(p?.sem12)===n&&(n===1?p:p?.semStore12?.[1])?.meetings?.some(x=>x.id==='old-duty-meeting')},semester);await page.locator('[data-go=records]').first().click();await page.locator('[data-go=cat3]').first().click();await page.locator('[data-go=meetings]').click();await page.waitForFunction(n=>route==='meetings'&&Number(db.sem12)===n&&document.querySelector('#app [data-meeting-period]'),semester);await page.locator('#app [data-meeting-period]').first().waitFor({state:'visible'});assert.deepEqual(await page.locator('#app [data-meeting-period]').evaluateAll(xs=>xs.map(x=>Number(x.dataset.meetingPeriod))),[(semester-1)*2,(semester-1)*2+1])};
     await goSemester(2);
-    for(const [p,n] of [[2,'الأولى'],[3,'الثانية']]){await page.locator('[data-meeting-period="'+p+'"]').click();await page.getByRole('button',{name:'الاجتماعات العامة',exact:true}).click();await page.locator('.tile[data-meeting-group]').filter({hasText:'اجتماع الاختبارات التحريرية الشهرية - الفترة '+n}).click();await page.locator('.meeting4998-form').waitFor();assert.match(await page.locator('.meeting4998-form [name=agenda4991]').inputValue(),new RegExp('اختبارات التحريرية الشهرية للفترة '+n));await page.evaluate(()=>go('meetings'));}
+    // Deterministically force a central refresh in the middle of a real
+    // press. The unchanged meeting menu must keep the exact DOM node, not
+    // redraw it and lose the release/click.
+    const pressThroughSync=async p=>{
+     const card=page.locator('#app [data-meeting-period="'+p+'"]');await card.waitFor({state:'visible'});await card.scrollIntoViewIfNeeded();const box=await card.boundingBox();assert.ok(box);await page.evaluate(p=>window.__heldMeetingCard=document.querySelector('#app [data-meeting-period="'+p+'"]'),p);
+     await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();
+     try{
+      const nonce=require('node:crypto').randomUUID();let written=false;for(let i=0;i<5&&!written;i++){const snap=await stage.read(owner);try{await stage.write(owner,{revision:snap.revision,expectedAccount:owner.id,payload:{...snap.payload,meetingNavigationSyncProbe:nonce}});written=true;}catch(e){if(e.status!==409)throw e;}}assert.equal(written,true);
+      await page.evaluate(()=>HaniRawCentralSync.sync());await page.waitForFunction(v=>db.meetingNavigationSyncProbe===v,nonce);
+      assert.equal(await page.evaluate(p=>window.__heldMeetingCard===document.querySelector('#app [data-meeting-period="'+p+'"]'),p),true,'A background refresh replaced a pressed meeting period card');
+     }finally{await page.mouse.up();}
+     await page.waitForFunction(p=>route==='period'+p,p);await page.getByRole('button',{name:'الاجتماعات العامة',exact:true}).waitFor();console.log('HANI_MEETING_NAV_PRESS_SURVIVES_CENTRAL_SYNC',ctx===wc?'Chromium':'WebKit',p);
+    };
+    for(const [p,n] of [[2,'الأولى'],[3,'الثانية']]){await pressThroughSync(p);await page.getByRole('button',{name:'الاجتماعات العامة',exact:true}).click();await page.locator('.tile[data-meeting-group]').filter({hasText:'اجتماع الاختبارات التحريرية الشهرية - الفترة '+n}).click();await page.locator('.meeting4998-form').waitFor();assert.match(await page.locator('.meeting4998-form [name=agenda4991]').inputValue(),new RegExp('اختبارات التحريرية الشهرية للفترة '+n));await page.evaluate(()=>go('meetings'));}
     await goSemester(1);
     await page.evaluate(()=>HaniMeetingGroups.open({year:String(db.year||''),p:0,k:'meet',n:'اجتماع الاختبارات النهائية'}));await page.locator('.meeting4998-form').waitFor();assert.equal(await page.locator('[name=examStart4998]').count(),0);
     await page.close();

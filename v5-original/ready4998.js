@@ -121,7 +121,15 @@ function listPacks(){
  let shared=meetingItems([14,20,18,19]);if(shared.length){app.append(el('h3','محاضر التعريف والتكليف والتشكيل المشتركة'));meetingCards(shared)}
  history('تكليفات محفوظة سابقًا (غير مصنفة)',[],old.duties);
 }
-window.HaniMeetingGroups=Object.freeze({activePeriod,open(spec){
+// Central poll may update unrelated records while a manager taps a period.
+// The top-level period/menu buttons are stable navigation, not a live form.
+function syncViewKey(){
+ const p=/^period([0-3])$/.exec(route),common=[route,currentSemester(),years(),db.school,db.director,db.registry497?.cardPlacement||{},db.favorite4987||[]];
+ if(p&&activePeriod(Number(p[1])))return canonical(common);
+ if(route==='meetings')return canonical([...common,db.meetings.filter(d=>![0,1,2,3].includes(d.period)),db.duties.filter(d=>![0,1,2,3].includes(d.period)),misplaced('meetings'),misplaced('duties')]);
+ return null;
+}
+window.HaniMeetingGroups=Object.freeze({activePeriod,syncViewKey,open(spec){
  if(!spec||spec.year!==years()||![0,1,2,3].includes(spec.p))return false;
  if(!activePeriod(spec.p)){toast('هذا السجل في الفصل الدراسي الآخر؛ اختر الفصل من الرئيسية.');return false;}
  window.HaniViewGuard?.sync();

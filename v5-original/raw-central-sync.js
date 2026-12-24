@@ -69,7 +69,11 @@
  async function identity(){const [a,g]=await Promise.all([request('me'),request('project-owner/access')]);if(a.role!=='manager'||!a.id||!a.school||g.allowed!==true||g.nativeV5!==true)throw Object.assign(Error('لا توجد جلسة مدير مخولة بمزامنة السجلات'),{authorization:true});try{localStorage.setItem('hani-role-account:manager',a.id);window.HaniRoleSession?.setActor?.(a)}catch{}return {id:a.id,school:a.school}}
  const sameOwner=(a,b)=>a?.id===b?.id&&a?.school===b?.school;
  const safeApply=()=>typeof db!=='undefined'&&typeof draw==='function'&&typeof draft!=='undefined'&&!draft&&typeof renderedDraft!=='undefined'&&!renderedDraft&&!storage.busy&&!document.querySelector('dialog[open],#app.hani-preview-open,#editor :focus,input:focus,textarea:focus,select:focus');
- function repaintConfirmed(){const x=window.scrollX,y=window.scrollY,active=document.activeElement;db=storage.readInitial();draw();window.scrollTo(x,y);requestAnimationFrame(()=>{if(document.activeElement===document.body||document.activeElement===active)window.scrollTo(x,y);});}
+ function repaintConfirmed(){const x=window.scrollX,y=window.scrollY,active=document.activeElement,meetingView=window.HaniMeetingGroups?.syncViewKey?.()??null;db=storage.readInitial();
+  // Relevant semester/records changes still rerender. An unrelated poll must
+  // not replace the live navigation buttons midway through a finger press.
+  if(meetingView!==null&&meetingView===window.HaniMeetingGroups?.syncViewKey?.())return;
+  draw();window.scrollTo(x,y);requestAnimationFrame(()=>{if(document.activeElement===document.body||document.activeElement===active)window.scrollTo(x,y);});}
  async function local(){await storage.idle();const revision=storage.state.revision;try{if(revision)await storage.verify();return {payload:storage.readInitial(),revision:storage.state.revision}}catch(e){if(storage.busy||storage.state.revision!==revision)throw Object.assign(Error('جارٍ حفظ البيانات'),{retryLocal:true});throw Object.assign(Error(e.message||'تعذر التحقق من التخزين المحلي'),{storageFault:true})}}
  async function tick(manual=false){
   if(running){pending=true;return}if(!navigator.onLine){offlineStatus();return}

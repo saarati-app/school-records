@@ -40,13 +40,19 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
     if(semester!==1){await home(semester);if(ctx===wc){const additions=[{id:'term-two-manual',period:2,title:'محضر الفصل الثاني التجريبي',date:'2027-03-01',people:[],agenda:'محضر للفصل الثاني'},{id:'misfiled-first-term',period:0,title:'محضر الفصل الأول المحفوظ سابقًا بمسار آخر',date:'2026-12-10',people:[],agenda:'محضر تاريخي لا يُنقل'}];await page.evaluate(async rows=>{db.meetings.push(...rows);await writeSchool49(db);await HaniRawCentralSync.sync();draw()},additions);await page.waitForFunction(async()=>{const r=await fetch('/api/signing/legacy-stage');if(!r.ok)return false;const p=(await r.json()).payload;return Number(p?.sem12)===2&&p.meetings?.some(x=>x.id==='term-two-manual')&&p.meetings?.some(x=>x.id==='misfiled-first-term')});}}
     assert.deepEqual(await page.locator('#app [data-meeting-period]').evaluateAll(xs=>xs.map(x=>Number(x.dataset.meetingPeriod))),[(semester-1)*2,(semester-1)*2+1]);assert.equal((await page.locator('#app').innerText()).includes('محضر الفصل الأول المحفوظ سابقًا بمسار آخر'),semester===1&&ctx!==wc);assert.equal(await page.getByRole('button',{name:'الفترة الأولى',exact:true}).count(),1);assert.equal(await page.getByRole('button',{name:'الفترة الثانية',exact:true}).count(),1);
     assert.equal(await page.evaluate(p=>HaniMeetingGroups.open({year:db.year,p,k:'meet',n:'اجتماع الاختبارات النهائية'}),semester===1?2:0),false);
-    for(let period of ['الفترة الأولى','الفترة الثانية']){
+    const enterPeriod=async period=>{
+     await page.evaluate(()=>{window.__meetingRouteTrace=[];if(!window.__meetingRouteTraceBinding){window.__meetingRouteTraceBinding=true;for(const kind of ['pointerdown','pointerup','pointercancel','click'])document.addEventListener(kind,e=>{if(window.__meetingRouteTrace.length<30)window.__meetingRouteTrace.push([kind,route,db.sem12,HaniRawCentralSync.meetingPressActive(),e.target?.closest?.('button')?.textContent?.trim().slice(0,100)||e.target?.tagName]);},true);}});
      await page.getByRole('button',{name:period,exact:true}).click();
+     const target='period'+((semester-1)*2+(period==='الفترة الثانية'?1:0));await page.waitForFunction(r=>route===r&&!!document.querySelector('#app [data-meeting-section=meet]'),target,{timeout:5000}).catch(async e=>{throw Error(e.message+' | '+JSON.stringify(await page.evaluate(()=>({route,semester:db.sem12,trace:window.__meetingRouteTrace,body:document.querySelector('#app')?.innerText.slice(0,450),sync:document.getElementById('hani-central-sync-state')?.textContent}))))});
+    };
+    for(let period of ['الفترة الأولى','الفترة الثانية']){
+     await enterPeriod(period);
      assert.deepEqual(await page.locator('#app button.tile').allTextContents(),['الاجتماعات العامة',combined]);
      await page.evaluate(()=>back());
     }
-    await page.getByRole('button',{name:'الفترة الأولى',exact:true}).click();
+    await enterPeriod('الفترة الأولى');
     await page.getByRole('button',{name:'الاجتماعات العامة',exact:true}).click();
+    await page.waitForFunction(()=>route==='packs4998'&&draft?.k==='meet');
     const text=await page.locator('#app').innerText();assert.equal(text.includes('محضر يدوي محفوظ'),semester===1);assert.equal(text.includes('محضر الفصل الثاني التجريبي'),semester===2);
     assert.ok(await page.locator('[data-meeting-group]').evaluateAll(xs=>xs.every(x=>Math.floor(JSON.parse(x.dataset.meetingGroup).p/2)+1===Number(db.sem12))));
     await page.evaluate(()=>back());await page.evaluate(()=>back());

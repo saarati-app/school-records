@@ -2,7 +2,7 @@
 (()=>{
  if(!/^\/api\/signing\/v5(?:-original)?\/index\.html$/.test(location.pathname)||window.HaniRawCentralSync)return;
  const storage=window.schoolStorage492,model=window.HaniRawSyncModel;if(!storage||!model)return;
- let running=false,pending=false,timer=null,owner=null,resolving=false;
+ let running=false,pending=false,timer=null,owner=null,resolving=false,logoutCheck=false;
  const node=document.createElement('div');node.id='hani-central-sync-state';node.setAttribute('role','status');node.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 14px;color:#17654d;font:13px system-ui;background:#edf7f3';
  const label=document.createElement('span'),retry=document.createElement('button');retry.type='button';retry.textContent='مزامنة الآن';retry.hidden=true;retry.style.cssText='padding:4px 9px;font:inherit';const backup=document.createElement('button');backup.type='button';backup.textContent='حفظ نسخة الجهاز';backup.hidden=true;backup.style.cssText=retry.style.cssText;backup.onclick=()=>storage.exportCommitted();retry.onclick=()=>void tick(true);const review=document.createElement('details');review.hidden=true;review.style.cssText='flex:0 1 auto;color:#7a3423;background:#fff8ef;border:1px solid #edd2bb;border-radius:8px;padding:4px 8px;max-width:100%;overflow-wrap:anywhere';const reviewTitle=document.createElement('summary');reviewTitle.textContent='مراجعة اختلافات المزامنة';reviewTitle.style.cssText='cursor:pointer;font-weight:bold';const reviewBody=document.createElement('div');review.append(reviewTitle,reviewBody);const recovery=document.createElement('div');recovery.hidden=true;recovery.style.cssText='font-size:12px;color:#17654d;width:100%';const recoveryLabel=document.createElement('span'),recoveryDownload=document.createElement('button');recoveryDownload.type='button';recoveryDownload.textContent='تنزيل نسخ الاختلافات المحفوظة';recoveryDownload.style.cssText=retry.style.cssText;recovery.append(recoveryLabel,recoveryDownload);node.append(label,backup,review,recovery);let savedRecoveries=[];function showRecovery(payload){savedRecoveries=Array.isArray(payload?.rawSyncRecovery2026)?payload.rawSyncRecovery2026:[];recovery.hidden=!savedRecoveries.length;recoveryLabel.textContent='نسخ مراجعة محفوظة في مرفقي: '+savedRecoveries.length+' ';}recoveryDownload.onclick=async()=>{try{await identity();const fresh=await request('legacy-stage');showRecovery(fresh.payload);const url=URL.createObjectURL(new Blob([JSON.stringify(savedRecoveries,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='Manzoomati-Recovery-Conflicts.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}catch{label.textContent='تعذر تنزيل النسخ المحفوظة؛ اتصل بالحساب نفسه.'}};
  let lastReview='';
@@ -68,7 +68,8 @@
 
  async function identity(){const [a,g]=await Promise.all([request('me'),request('project-owner/access')]);if(a.role!=='manager'||!a.id||!a.school||g.allowed!==true||g.nativeV5!==true)throw Object.assign(Error('لا توجد جلسة مدير مخولة بمزامنة السجلات'),{authorization:true});try{localStorage.setItem('hani-role-account:manager',a.id);window.HaniRoleSession?.setActor?.(a)}catch{}return {id:a.id,school:a.school}}
  const sameOwner=(a,b)=>a?.id===b?.id&&a?.school===b?.school;
- let deferredMeetingDraw=null,pendingMeetingSemester=false;
+ let deferredMeetingDraw=null,pendingMeetingSemester=false,renderEpoch=0;
+ const priorDraw=draw;draw=function(){renderEpoch++;return priorDraw.apply(this,arguments)};
  const meetingJourney=()=>typeof route==='string'&&(['home','records','cat3'].includes(route)||window.HaniMeetingGroups?.inMeetingView?.());
  const meetingReadOnly=()=>window.HaniMeetingGroups?.syncReadOnlyList?.()===true||pendingMeetingSemester&&route==='home'&&!document.querySelector('#app form');
  const safeApply=()=>typeof db!=='undefined'&&typeof draw==='function'&&typeof draft!=='undefined'&&typeof renderedDraft!=='undefined'&&(!draft&&!renderedDraft||meetingReadOnly())&&!storage.busy&&!document.querySelector('dialog[open],#app.hani-preview-open,#editor :focus,input:focus,textarea:focus,select:focus');
@@ -77,29 +78,29 @@
  // Pointercancel/blur and a bounded fallback release even if click is lost.
  const navigationPresses=new Map();
  function redrawPreservingScroll(){const x=window.scrollX,y=window.scrollY,active=document.activeElement;draw();window.scrollTo(x,y);requestAnimationFrame(()=>{if(document.activeElement===document.body||document.activeElement===active)window.scrollTo(x,y);});}
- function flushMeetingDraw(){if(navigationPresses.size)return;
+ function flushMeetingDraw(){if(navigationPresses.size||logoutCheck)return;
   if(pendingMeetingSemester){if(!safeApply())return;pendingMeetingSemester=false;db=storage.readInitial();deferredMeetingDraw=null;redrawPreservingScroll();return;}
-  if(deferredMeetingDraw===null)return;if(typeof route==='undefined'||route!==deferredMeetingDraw){deferredMeetingDraw=null;return;}if(!safeApply())return;deferredMeetingDraw=null;redrawPreservingScroll();}
+  if(deferredMeetingDraw===null)return;if(typeof route==='undefined'||route!==deferredMeetingDraw.route||renderEpoch!==deferredMeetingDraw.epoch){deferredMeetingDraw=null;return;}if(!safeApply())return;deferredMeetingDraw=null;redrawPreservingScroll();}
  function clearMeetingPress(id){const press=navigationPresses.get(id);if(!press)return false;clearTimeout(press.timer);navigationPresses.delete(id);return true;}
  const meetingControl='#app :is(button:not([disabled]),input,textarea,select,a,summary,label),dialog[open] :is(button:not([disabled]),input,textarea,select,a,summary,label),button[data-hani-destination],button.hani-floating-back,button.hani-modal-back';
- document.addEventListener('pointerdown',e=>{if(meetingJourney()&&e.target instanceof Element&&e.target.closest(meetingControl)){clearMeetingPress(e.pointerId);navigationPresses.set(e.pointerId,{released:false,timer:setTimeout(()=>{clearMeetingPress(e.pointerId);flushMeetingDraw();},15000)});}},true);
+ document.addEventListener('pointerdown',e=>{if(e.target instanceof Element&&e.target.closest(meetingControl)){clearMeetingPress(e.pointerId);navigationPresses.set(e.pointerId,{released:false,timer:setTimeout(()=>{clearMeetingPress(e.pointerId);flushMeetingDraw();},15000)});}},true);
  function releaseMeetingPress(e){const press=navigationPresses.get(e.pointerId);if(!press)return;clearTimeout(press.timer);press.released=true;press.timer=setTimeout(()=>{clearMeetingPress(e.pointerId);flushMeetingDraw();},350);}
  function cancelMeetingPress(e){if(!clearMeetingPress(e.pointerId)||navigationPresses.size)return;setTimeout(flushMeetingDraw,0);}
  addEventListener('pointerup',releaseMeetingPress,true);addEventListener('pointercancel',cancelMeetingPress,true);
- document.addEventListener('click',()=>{for(const [id,press] of navigationPresses)if(press.released)clearMeetingPress(id);if(!navigationPresses.size)setTimeout(flushMeetingDraw,0);},false);
+ document.addEventListener('click',()=>{for(const [id,press] of navigationPresses)if(press.released){clearTimeout(press.timer);press.timer=setTimeout(()=>{clearMeetingPress(id);flushMeetingDraw();},80);}if(!navigationPresses.size)setTimeout(flushMeetingDraw,0);},false);
  addEventListener('blur',()=>{for(const id of navigationPresses.keys())clearMeetingPress(id);setTimeout(flushMeetingDraw,0)});
  function repaintConfirmed(){const meetingView=window.HaniMeetingGroups?.syncViewKey?.()??null,target=storage.readInitial();
   // The write above may have finished just as the manager opened a form.
   // Keep its original semester/bucket and the committed snapshot separate
   // until the manager leaves that form; never write stale data over it.
-  if(meetingJourney()&&!safeApply()&&(Number(db.sem12)===2)!==(Number(target.sem12)===2)){pendingMeetingSemester=true;deferredMeetingDraw=route;return;}
+  if(meetingJourney()&&!safeApply()&&(Number(db.sem12)===2)!==(Number(target.sem12)===2)){pendingMeetingSemester=true;deferredMeetingDraw={route,epoch:renderEpoch};return;}
   db=target;pendingMeetingSemester=false;
   if(meetingView!==null&&meetingView===window.HaniMeetingGroups?.syncViewKey?.())return;
-  if(meetingJourney()&&(navigationPresses.size||!safeApply())){deferredMeetingDraw=route;return;}
+  if(navigationPresses.size||logoutCheck||meetingJourney()&&!safeApply()){deferredMeetingDraw={route,epoch:renderEpoch};return;}
   deferredMeetingDraw=null;redrawPreservingScroll();}
  async function local(){await storage.idle();const revision=storage.state.revision;try{if(revision)await storage.verify();return {payload:storage.readInitial(),revision:storage.state.revision}}catch(e){if(storage.busy||storage.state.revision!==revision)throw Object.assign(Error('جارٍ حفظ البيانات'),{retryLocal:true});throw Object.assign(Error(e.message||'تعذر التحقق من التخزين المحلي'),{storageFault:true})}}
- async function tick(manual=false){
-  if(running){pending=true;return}if(!navigator.onLine){offlineStatus();return}
+ async function tick(manual=false,exclusive=false){
+  if(logoutCheck&&!exclusive){pending=true;return;}if(running){pending=true;return}if(!navigator.onLine){offlineStatus();return}
   if(document.hidden&&!manual)return;flushMeetingDraw();running=true;retry.disabled=true;try{
    const a=await identity();if(owner&&!sameOwner(owner,a))throw Object.assign(Error('تغير الحساب؛ لم تُرسل بيانات هذا الجهاز'),{integrity:true});owner=a;
    const before=await local();if(!before.payload)return;
@@ -163,21 +164,24 @@
    if(e.status===413){status('حجم النسخة أكبر من حد الحفظ المركزي؛ '+localHint(),true);return}
    status((e.integrity?e.message:'تعذر تأكيد المزامنة مع مرفقي')+'؛ '+localHint(),true)
   }
-  finally{running=false;retry.disabled=false;if(pending){pending=false;queue()}}
+  finally{running=false;retry.disabled=false;if(pending&&!logoutCheck){pending=false;queue()}}
  }
  function queue(){clearTimeout(timer);timer=setTimeout(()=>void tick(),350)}
  const previous=storage.write;storage.write=async function(d){if(pendingMeetingSemester){status('تغير الفصل على جهاز آخر؛ بقيت المسودة ونسخة الخادم محفوظتين. أغلق النموذج قبل الحفظ.',true);return false;}const ok=await previous.call(storage,d);if(ok){if(navigator.onLine)status('تم الحفظ على الجهاز — جارٍ المزامنة',false,'pending');else offlineStatus();queue();}return ok};
  addEventListener('offline',offlineStatus);addEventListener('online',queue);addEventListener('focus',queue);addEventListener('pageshow',queue);document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue()});setInterval(()=>{if(!document.hidden)queue()},10000);
  async function confirmLogout(){
+  if(logoutCheck)throw Error('جارٍ التحقق من تسجيل الخروج.');logoutCheck=true;clearTimeout(timer);
+  try{
   if(!navigator.onLine)throw Error('اتصل بالإنترنت أولاً حتى يؤكد مرفقي تسجيل الخروج. بيانات الجهاز محفوظة.');
   if(!safeApply())throw Error('أكمل حفظ النموذج المفتوح أو أغلقه أولاً.');
   const deadline=Date.now()+15000;while(running&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,100));
   if(running)throw Error('جارٍ حفظ السجلات. انتظر ثم أعد المحاولة.');
-  await tick(true);
+  pending=false;await tick(true,true);
   const a=await identity(),before=await local(),remote=await request('legacy-stage');
-  if(running||pending)throw Error('ما زالت عملية حفظ جارية؛ انتظر قليلاً ثم أعد المحاولة.');if(before.payload&&(!remote.payload||!model.equivalent(before.payload,remote.payload))){if(!remote.payload)throw Error('لم تتوفر نسخة مركزية لحفظ التغييرات المحلية بأمان.');const fields=model.holdDiff(before.payload,remote.payload);if(fields.length){let existing=remote.payload.rawSyncRecovery2026?.find(x=>x.choice==='hold'&&x.actor===a.id&&x.localRevision===before.revision&&model.canonical(x.fields)===model.canonical(fields));if(!existing){let ack;try{ack=await request('legacy-stage/hold-conflict',{id:crypto.randomUUID(),expectedAccount:a.id,expectedSchool:a.school,revision:remote.revision,localRevision:before.revision,fields})}catch(e){throw Error(e.status===413?'تعذر حفظ نسخة الاختلافات بسبب حد مساحة الحفظ؛ بياناتك باقية على هذا الجهاز.':'تعذر تأكيد حفظ الاختلافات في مرفقي؛ كل البيانات المحلية محفوظة، أعد المحاولة عند الاتصال.')}const confirmed=await request('legacy-stage');existing=confirmed.payload?.rawSyncRecovery2026?.find(x=>x.id===ack.recoveryId&&x.choice==='hold'&&x.actor===a.id&&x.localRevision===before.revision&&model.canonical(x.fields)===model.canonical(fields));if(!existing)throw Error('لم يتم تأكيد نسخة الاختلافات المحفوظة؛ بقيت بياناتك المحلية.');showRecovery(confirmed.payload)}label.textContent='تم حفظ نسخة الاختلافات للمراجعة لاحقًا. يمكنك تسجيل الخروج؛ لم يتم حذف أو استبدال السجلات.';}}
+  if(running)throw Error('ما زالت عملية حفظ جارية؛ انتظر قليلاً ثم أعد المحاولة.');if(before.payload&&(!remote.payload||!model.equivalent(before.payload,remote.payload))){if(!remote.payload)throw Error('لم تتوفر نسخة مركزية لحفظ التغييرات المحلية بأمان.');const fields=model.holdDiff(before.payload,remote.payload);if(fields.length){let existing=remote.payload.rawSyncRecovery2026?.find(x=>x.choice==='hold'&&x.actor===a.id&&x.localRevision===before.revision&&model.canonical(x.fields)===model.canonical(fields));if(!existing){let ack;try{ack=await request('legacy-stage/hold-conflict',{id:crypto.randomUUID(),expectedAccount:a.id,expectedSchool:a.school,revision:remote.revision,localRevision:before.revision,fields})}catch(e){throw Error(e.status===413?'تعذر حفظ نسخة الاختلافات بسبب حد مساحة الحفظ؛ بياناتك باقية على هذا الجهاز.':'تعذر تأكيد حفظ الاختلافات في مرفقي؛ كل البيانات المحلية محفوظة، أعد المحاولة عند الاتصال.')}const confirmed=await request('legacy-stage');existing=confirmed.payload?.rawSyncRecovery2026?.find(x=>x.id===ack.recoveryId&&x.choice==='hold'&&x.actor===a.id&&x.localRevision===before.revision&&model.canonical(x.fields)===model.canonical(fields));if(!existing)throw Error('لم يتم تأكيد نسخة الاختلافات المحفوظة؛ بقيت بياناتك المحلية.');showRecovery(confirmed.payload)}label.textContent='تم حفظ نسخة الاختلافات للمراجعة لاحقًا. يمكنك تسجيل الخروج؛ لم يتم حذف أو استبدال السجلات.';}}
   if(!sameOwner(a,await identity())||before.revision!==storage.state.revision||!safeApply())throw Error('تغيرت الجلسة أو البيانات أثناء التحقق. أعد المحاولة.');
   return {...a,role:'manager'};
+  }finally{logoutCheck=false;if(pending){pending=false;queue();}setTimeout(flushMeetingDraw,0);}
  }
  window.HaniRawCentralSync=Object.freeze({start:()=>tick(true),sync:()=>tick(true),confirmLogout,meetingPressActive:()=>navigationPresses.size>0,pendingSemesterSwitch:()=>pendingMeetingSemester});
 })();

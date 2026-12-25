@@ -6000,5 +6000,25 @@
     },
     "scope": "User's physical V5.32 selected teacher expected lessons visible but date activation blocked by preexisting student-day records; actual recorded status not known. Explicit saved-profile activation may now rebase only untouched blank prepared student snapshots with exact state/audit/related-record guards, preserve previous canonical week, increment student version and audit transactionally; actual marks/records/workflows/alerts/archives protected with no mutation. Same-page distinct absent/cover labels, available alternatives, no contradictory empty message, distinct vacancy count, disable official publication until ready. Chromium/WebKit real synthetic blank rebase and marked-day rollback green; unit planner confirms least weekly load and equalized wait, manager last fallback; user confirmed dummy teacher login in private browser separately, no login changes in this release. No school records changed by deployment; owner physical activation and full waiting/signature acceptance pending.",
     "physical_acceptance": false
+  },
+  "v5_compact_waiting_signature_20261225": {
+    "status": "live_verified",
+    "release": "V5.34",
+    "sha": "7e9380d718e86261b875a75875355e25f80cf3e2",
+    "verified_at": "2026-12-25T01:50:27Z",
+    "scope": "first-semester staff absence waiting signature only; compact manager tiles, exact signed document route, typed period/grade/subject and numeric Hijri in teacher task",
+    "focused_run": 51702859433,
+    "shared_full": 51703213140,
+    "shared_rootless": 51703213162,
+    "shared_waiting": 51703213106,
+    "shared_teacher_compact": 51703213168,
+    "shared_staff_compact": 51703213170,
+    "shared_archive": 51703213838,
+    "shared_navigation": 51703213175,
+    "shared_in_person": 51703213117,
+    "stage": 51704151258,
+    "external": 51704619287,
+    "physical": "Teacher waiting received and principal waiting appeared on V5.33; V5.34 physical manager signing pending. No real data modified by rollout.",
+    "deferred": "Second semester, automatic update and known unrelated meeting gates remain out of scope."
   }
 }

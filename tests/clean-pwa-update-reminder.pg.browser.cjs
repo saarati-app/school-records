@@ -49,7 +49,7 @@ test('production-like restricted reminder receipts, foreground teacher update an
   await p.locator('[data-route=home]').click();await p.locator('[data-view=home]').waitFor();await p.evaluate(()=>window.dispatchEvent(new Event('focus')));await p.locator('#bell[data-unread="false"]').waitFor({timeout:22000});
   const receipt=(await pool.query('SELECT notification_id,observed_at,opened_at FROM hani_notification_receipts WHERE account=$1',[t.id])).rows[0];assert.ok(receipt.opened_at);
   await manager.locator('[data-manager-work=outgoing]').click();const outgoing=manager.locator('[data-record-id="'+waiting.id+'"]');await outgoing.waitFor();
-  const reminded=manager.waitForResponse(r=>r.url().endsWith('/staff-ledger/remind')&&r.request().method()==='POST');await outgoing.getByRole('button',{name:'تذكير',exact:true}).click();const rr=await reminded;assert.equal(rr.status(),200,await rr.clone().text());assert.equal((await rr.json()).duplicate,false);
+  const reminded=manager.waitForResponse(r=>r.url().endsWith('/staff-ledger/remind')&&r.request().method()==='POST');await outgoing.getByRole('button',{name:'تذكير',exact:true}).click();const rr=await reminded,rrBody=await rr.json();assert.equal(rr.status(),200,JSON.stringify(rrBody));assert.equal(rrBody.duplicate,false);
   // Foreground app's normal poll must show new cue without user refresh, even
   // though this stable task remains one unfinished record.
   await p.locator('#bell[data-unread="true"]').waitFor({timeout:22000});await p.locator('#notice').filter({hasText:'لديك إشعار أو تذكير جديد في الجرس.'}).waitFor();assert.equal(await p.locator('#bell-count').textContent(),'1');

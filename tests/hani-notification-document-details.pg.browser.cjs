@@ -35,6 +35,24 @@ test('actual absence, waiting and meeting notification names, Hijri dates, exact
  await records.change({id:teacher},absence,2,'sign',{slot:'teacher',ink,method:'remote',size:1,reply:'رد تجريبي لا يظهر في الإشعار'});
  await tv.locator('#refresh').click();await tv.locator('#items article[data-notification-state=completed]').filter({hasText:'مساءلة غياب'}).waitFor();assert.equal((await call(t,'/notification-timeline')).items.find(x=>x.id===absence).documentDate,day);
  const mv=await entry(m);await assertCard(mv,absence,'مساءلة غياب');assert.equal((await call(m,'/notification-summary')).unfinishedCount,1);
+ // The manager home tasks and the bell are distinct views of the same authoritative records.
+ assert.equal(await mv.locator('#manager-center').isVisible(),false);
+ await m.page.goto(origin+'/hani-notification-inbox.html?portal=1&role=manager&view=tasks');
+ await m.page.locator('#manager-tiles button').nth(2).waitFor();assert.equal(await m.page.locator('#notice-area').isVisible(),false);
+ assert.equal(await m.page.locator('#manager-tiles button').count(),3);
+ const mine=m.page.locator('article[data-record-id="'+absence+'"]');await mine.waitFor();assert.match(await mine.textContent(),/مساءلة غياب.*معلم الغياب/);
+ await m.page.locator('#manager-tiles button[data-group=outgoing]').click();const task=m.page.locator('article[data-record-id="'+meeting+'"]');await task.waitFor();
+ assert.match(await task.textContent(),/اجتماع الاختبارات النهائية.*معلم الغياب/);assert.doesNotMatch(await m.page.locator('#outgoing-items').textContent(),/v5-meeting-|waiting-[a-f0-9]{16,}|absence-[a-f0-9]{16,}|محتوى سري/);
+ const waitTask=m.page.locator('article[data-record-id="'+waiting.id+'"]');assert.match(await waitTask.textContent(),/الحصة 1.*الصف 1.*علوم/);assert.ok((await waitTask.getByText('توقيع حضوري').getAttribute('href')).includes('inPerson=1'));
+ const meetingItem=(await call(t,'/notification-timeline')).items.find(x=>x.id===meeting);await call(t,'/notification-opened',{account:teacher,notificationId:meetingItem.notificationId});
+ const rem=m.page.waitForResponse(r=>r.url().endsWith('/task-remind')&&r.request().method()==='POST');await task.getByText('تذكير').click();const remResponse=await rem;assert.equal(remResponse.status(),200);assert.equal((await remResponse.json()).queued,true);
+ const revived=(await call(t,'/notification-timeline')).items.find(x=>x.id===meeting);assert.equal(revived.state,'new');assert.ok(revived.remindedAt);
+ const duplicate=await call(m,'/task-remind',{record:meeting,version:1,slot:'teacher',expectedAccount:manager});assert.equal(duplicate.duplicate,true);
+ const stale=await m.ctx.request.post(origin+'/api/signing/task-remind',{headers:{'X-Hani-Role':'manager'},data:{record:meeting,version:2,slot:'teacher',expectedAccount:manager}});assert.equal(stale.status(),409);
+ const unauthorized=await t.ctx.request.get(origin+'/api/signing/records?taskView=1',{headers:{'X-Hani-Role':'teacher'}});assert.equal(unauthorized.status(),403);
+ await waitTask.getByText('توقيع حضوري').click();await m.page.locator('#in-person-dialog[open]').waitFor({timeout:25000});assert.equal(await m.page.locator('#connection').isVisible(),false);
+ console.log('HANI_MANAGER_TASKS_SEPARATE_EXACT_REMINDER_PHYSICAL_PASS '+key);
+
  await pool.query('DELETE FROM hani_sign_parent_links WHERE parent=$1 AND student=$2',[parent,child]);assert.equal((await call(p,'/notification-timeline')).items.length,0);
  await engine.close();browsers.pop();console.log('HANI_AUTHORIZED_NOTIFICATION_DOCUMENT_TITLE_DATE_STATE_PASS '+key);
  }

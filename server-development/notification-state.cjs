@@ -41,6 +41,12 @@ async function timeline(c,a,items,{opened=null,periodReady=false,summary=false}=
     const evidence=(!currentItem||x.kind==='day-inquiry'||x.kind==='daily-absence')?await authority(c,a,x,periodReady):null;
     if(!currentItem&&!evidence)continue;
     const info=informational.has(x.kind),completed=evidence==='completed'||info&&!!h.opened_at;
+    // A fresh, authorized reminder revives the same actionable notification.
+    // Keep its stable identity and any completed history; do not create duplicates.
+    if(currentItem&&x.remindedAt&&!completed&&new Date(x.remindedAt)>new Date(h.observed_at)){
+      await c.query('UPDATE hani_notification_receipts SET opened_at=NULL,observed_at=now() WHERE school=$1 AND account=$2 AND role=$3 AND notification_id=$4',[...scope,h.notification_id]);
+      h.opened_at=null;
+    }
     if(opened===h.notification_id){
       await c.query('UPDATE hani_notification_receipts SET opened_at=COALESCE(opened_at,now()) WHERE school=$1 AND account=$2 AND role=$3 AND notification_id=$4',[...scope,opened]);
       h.opened_at=true;

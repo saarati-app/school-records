@@ -5,9 +5,9 @@
   const allowed=new Set(['manager','teacher','parent']);
   const labels={'message-review':'مراسلة تنتظر الاعتماد','message':'مراسلة معتمدة','absence-review':'إفادة تنتظر الاعتماد','attendance-review':'رصد حصة ينتظر مراجعة المدير','day-inquiry':'غياب يوم كامل — طلب إفادة','daily-absence':'غياب الطالب — طلب إفادة يومية','period-absence':'غياب عن الحصة','leave':'استئذان الطالب','period-missing-submission':'حصة انتهت دون رصد متابعة','period-followup-review':'متابعة حصة تنتظر اعتماد المدير','period-followup-notice':'إشعار متابعة معتمد من المدير','period-followup-reply-review':'رد ولي أمر ينتظر الاعتماد','period-followup-reply':'رد ولي أمر معتمد'};
   const sameSession=(a,b)=>a.id===b.id&&a.role===b.role&&a.school===b.school&&allowed.has(a.role);
-  let epoch=0,pending=null,active=true;
+  let epoch=0,pending=null,active=true,lastRenderKey='';
   function invalidate(){
-    epoch++;
+    epoch++;lastRenderKey='';
     pending?.abort();
     pending=null;
     $('items').replaceChildren();if($('manager-center')){$('manager-center').hidden=true;$('manager-tiles').replaceChildren();$('outgoing-items').replaceChildren()}
@@ -15,69 +15,88 @@
   }
   async function req(path,signal,body){
     const r=await fetch('/api/signing/'+path,{cache:'no-store',credentials:'same-origin',signal,...(body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:path==='notification-inbox'?{headers:{'X-Hani-Notification-State':'1'}}:{})});
-    if(!r.ok)throw Object.assign(Error('تعذر التحقق من الجلسة'),{status:r.status});
+    if(!r.ok){const v=await r.json().catch(()=>({}));throw Object.assign(Error(v.error||'تعذر التحقق من الجلسة'),{status:r.status});}
     return r.json();
   }
   function safeIdentity(item){
     const value=String(item.student??'');
     const digits=value.trim().replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)-(c>='۰'?0x06f0:0x0660))).replace(/[\s-]/g,'');
-    return /^[0-9]{10}$/.test(digits)?'الطالب':String(item.studentLabel??item.student??'الطالب');
+    return /^[0-9]{10}$/.test(digits)||/^[a-zA-Z0-9_-]{8,}$/.test(value)?'الطالب':String(item.studentLabel??item.student??'الطالب');
   }
   function hijriDay(value){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(value||'')||!Number.isFinite(Date.parse(value+'T12:00:00Z')))return '';
-    try{const p=Object.fromEntries(new Intl.DateTimeFormat('ar-SA',{calendar:'islamic-umalqura',numberingSystem:'arab',timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(value+'T12:00:00Z')).map(x=>[x.type,x.value]));return [p.year,p.month,p.day].join('/')}catch{return ''}
+    try{const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{calendar:'islamic-umalqura',numberingSystem:'arab',timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(value+'T12:00:00Z')).map(x=>[x.type,x.value]));return [p.year,p.month,p.day].join('/')}catch{return ''}
   }
   function addDocumentDate(article,item){
     const day=hijriDay(item.documentDate),end=hijriDay(item.documentEndDate);if(!day)return;
     function numeral(value){const n=document.createElement('bdi');n.setAttribute('dir','ltr');n.textContent=value;return n}
     const label=document.createElement('span');label.setAttribute('class','notification-document-date');label.textContent=end?' من ':' بتاريخ ';label.append(numeral(day));if(end){const to=document.createElement('span');to.textContent=' إلى ';label.append(to,numeral(end))}article.append(label);
   }
-  function render(items,role,account){
-    const cards=[];
-    for(const item of items){
-      const article=document.createElement('article'),link=document.createElement('a');
-      if(['signature-request','signature-approval'].includes(item.kind)){
-        article.textContent=item.documentTitle||'';
-        addDocumentDate(article,item);
-        const action=document.createElement('span');action.textContent=(item.documentTitle?' — ':'')+(item.kind==='signature-request'?'مستند ينتظر توقيعك — ':'مستند ينتظر اعتمادك — ');article.append(action);
-        link.href='/hani-sequential-ui.html?portal=1&record='+encodeURIComponent(item.id);
-        link.textContent='فتح المستند';
-      }else{
-        if(!Object.hasOwn(labels,item.kind))continue;
-        article.textContent=labels[item.kind]+' — '+(item.date??'')+' — '+(item.kind==='period-missing-submission'?'الصف '+item.grade+' / '+item.section:safeIdentity(item))+(item.period?' — الحصة '+item.period:'')+' ';
-        const path=item.kind==='period-missing-submission'?(role==='teacher'?'/hani-teacher-followup.html':'/hani-attendance-ui.html'):item.kind==='period-followup-reply'?'/hani-teacher-followup.html':item.kind.startsWith('period-followup-')?'/hani-student-communications.html':['day-inquiry','daily-absence','period-absence','leave'].includes(item.kind)?'/hani-parent-day.html':['absence-review','attendance-review'].includes(item.kind)?'/hani-attendance-ui.html':'/hani-messages.html';
-        let query='?portal=1';
-        if(path!=='/hani-messages.html'&&/^\d{4}-\d{2}-\d{2}$/.test(item.date||'')&&Number.isFinite(Date.parse(item.date))&&new Date(item.date+'T00:00:00Z').toISOString().slice(0,10)===item.date){
-          query+='&date='+item.date;
-          if(item.kind==='absence-review')query+='&review=1';if(item.kind==='period-missing-submission'&&role==='teacher')query+='&period='+encodeURIComponent(item.period)+'&grade='+encodeURIComponent(item.grade)+'&section='+encodeURIComponent(item.section);if(item.kind==='period-followup-reply')query+='&workflow=completed';
-        }
-        link.href=path+query;
-        link.textContent='فتح';
-      }
-      if(item.state){const badge=document.createElement('strong');badge.textContent=item.state==='new'?'جديد':item.state==='pending'?'بانتظار الإنجاز':item.actionRequired?'مكتمل':'تم الاطلاع';badge.style.cssText='display:inline-block;margin:4px;padding:5px 10px;border-radius:9px;color:white;background:'+({new:'#157f3b',pending:'#b91c1c',completed:'#1d4ed8'}[item.state]);article.dataset.notificationState=item.state;article.append(badge);
-        if(item.state==='new'&&item.notificationId)link.addEventListener('click',async e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();try{await req('notification-opened',undefined,{account,notificationId:item.notificationId});}catch{}if(window.HaniViewGuard?.navigate)window.HaniViewGuard.navigate(link.href);else location.assign(link.href)});
-      }
-      article.append(link);
-      cards.push(article);
-    }
-    $('items').replaceChildren(...cards);
-    return cards.length;
+  const params=new URLSearchParams(location.search),taskMode=params.get('view')==='tasks';
+  let selectedGroup='mine',lastActor=null;
+  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
+  const roles={manager:'المدير',teacher:'المعلم',parent:'ولي الأمر'};
+  const groups=[['mine','بانتظار توقيعي واعتمادي','✎'],['outgoing','بانتظار المعلمين والأطراف الأخرى','◷'],['completed','المكتملة','✓']];
+  function waitingInfo(item){return item.documentPeriod&&item.documentGrade?'الحصة '+item.documentPeriod+' · الصف '+item.documentGrade+(item.documentSection?' / '+item.documentSection:'')+(item.documentSubject?' · '+item.documentSubject:''):''}
+  function exactLink(id,role,physical=false){return '/hani-sequential-ui.html?portal=1&role='+encodeURIComponent(role)+'&record='+encodeURIComponent(id)+(physical?'&inPerson=1':'')+(role==='manager'?'&fromTasks=1':'')}
+  function itemLink(item,role){
+    if(['signature-request','signature-approval'].includes(item.kind))return exactLink(item.id,role);
+    const path=item.kind==='period-missing-submission'?(role==='teacher'?'/hani-teacher-followup.html':'/hani-attendance-ui.html'):item.kind==='period-followup-reply'?'/hani-teacher-followup.html':item.kind.startsWith('period-followup-')?'/hani-student-communications.html':['day-inquiry','daily-absence','period-absence','leave'].includes(item.kind)?'/hani-parent-day.html':['absence-review','attendance-review'].includes(item.kind)?'/hani-attendance-ui.html':'/hani-messages.html';
+    const query=new URLSearchParams({portal:'1',role});
+    if(path!=='/hani-messages.html'&&/^\d{4}-\d{2}-\d{2}$/.test(item.date||'')&&Number.isFinite(Date.parse(item.date))&&new Date(item.date+'T00:00:00Z').toISOString().slice(0,10)===item.date){query.set('date',item.date);if(item.kind==='absence-review')query.set('review','1');if(item.kind==='period-missing-submission'&&role==='teacher'){for(const k of ['period','grade','section'])query.set(k,String(item[k]??''))}if(item.kind==='period-followup-reply')query.set('workflow','completed')}
+    return path+'?'+query;
+  }
+  function itemTitle(item){if(['signature-request','signature-approval'].includes(item.kind))return item.documentTitle||'مستند مدرسي';return labels[item.kind]||'إشعار مدرسي'}
+  function badge(text,cls){return el('span',text,'status-pill '+cls)}
+  function noticeCard(item,role,account,task){
+    const article=el('article',undefined,'transaction-card notification-card');article.dataset.notificationState=item.state||'new';
+    const icon=el('span','▤','task-icon'),info=el('div',undefined,'task-info'),heading=el('strong',itemTitle(item),'task-title');
+    info.append(heading);
+    if(item.documentDate)addDocumentDate(info,item);else if(item.date){const day=hijriDay(item.date);if(day)info.append(el('small',day+' هـ','numeric-date'))}
+    const detail=waitingInfo(item)||waitingInfo(task||{});
+    if(detail)info.append(el('small',detail,'task-detail'));
+    if(task?.participants?.length===1)info.append(el('small',task.participants[0].name,'task-detail'));
+    else if(!['signature-request','signature-approval'].includes(item.kind))info.append(el('small',(item.kind==='period-missing-submission'?'الصف '+item.grade+' / '+item.section:safeIdentity(item))+(item.period?' · الحصة '+item.period:''),'task-detail'));
+    const state=item.state||'new',stateText=state==='new'?'جديد':state==='pending'?'بانتظار الإنجاز':item.actionRequired?'مكتمل':'تم الاطلاع';
+    const action=['signature-request','signature-approval'].includes(item.kind)?(item.kind==='signature-request'?'ينتظر توقيعك':'ينتظر اعتمادك'):'';
+    if(action&&state!=='completed')info.append(el('small',action,'task-detail'));
+    const link=el('a','فتح','open-task');link.href=itemLink(item,role);
+    if(state==='new'&&item.notificationId)link.addEventListener('click',async e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();try{await req('notification-opened',undefined,{account,notificationId:item.notificationId});}catch{}if(window.HaniViewGuard?.navigate)window.HaniViewGuard.navigate(link.href);else location.assign(link.href)});
+    const actions=el('div',undefined,'task-actions');actions.append(badge(stateText,state),link);article.append(icon,info,actions);return article;
+  }
+  function render(items,role,account,records){
+    const byId=new Map((records||[]).map(r=>[r.id,r]));const cards=items.filter(item=>['signature-request','signature-approval'].includes(item.kind)||Object.hasOwn(labels,item.kind)).map(item=>noticeCard(item,role,account,byId.get(item.id)));
+    $('items').replaceChildren(...cards);if(!cards.length)$('items').append(el('p','لا توجد إشعارات','empty-state'));return cards.length;
+  }
+  async function remind(me,record,button){
+    button.disabled=true;
+    try{const now=await req('me');if(!sameSession(me,now))throw Error('تغير الحساب؛ لم يُرسل التذكير');const path=/^(absence|waiting)-[a-f0-9]{64}$/.test(record.id)?'staff-ledger/remind':'task-remind';
+      const result=await req(path,undefined,{expectedAccount:me.id,record:record.id,version:record.version,slot:record.nextSlot});if(!result.queued)throw Error('لم يتأكد التذكير');status(result.duplicate?'تم إرسال تذكير حديث بالفعل':'تم تسجيل التذكير في البوابة','success');await load({quiet:true});
+    }catch(e){status(e.message||'تعذر إرسال التذكير؛ حدّث القائمة','error')}finally{button.disabled=false}
+  }
+  function recordCard(me,r){
+    const article=el('article',undefined,'transaction-card');article.dataset.recordId=r.id;article.dataset.taskGroup=r.group;const icon=el('span',r.group==='completed'?'✓':'▤','task-icon'),info=el('div',undefined,'task-info');
+    info.append(el('strong',r.documentTitle||'مستند مدرسي','task-title'));addDocumentDate(info,r);
+    const detail=waitingInfo(r);if(detail)info.append(el('small',detail,'task-detail'));
+    if(r.participants?.length===1)info.append(el('small',r.participants[0].name,'task-detail'));else if(r.nextLabel&&r.group!=='completed')info.append(el('small','المطلوب الآن: '+r.nextLabel,'task-detail'));
+    if(r.participantCount>0){const progress=el('div',undefined,'task-progress'),bar=el('i');bar.style.width=Math.min(100,100*r.signed/r.participantCount)+'%';progress.append(bar);info.append(el('small',r.signed+' من '+r.participantCount+' توقيع','task-detail'),progress)}
+    if(r.participants?.length>1){const details=el('details'),summary=el('summary','الموقعون والمتبقون');details.append(summary);for(const p of r.participants){const row=el('div',undefined,'participant');row.append(el('span',p.name),badge(p.signed?'وقّع':'لم يوقّع',p.signed?'completed':'pending'));details.append(row)}info.append(details)}
+    const actions=el('div',undefined,'task-actions'),open=el('a',r.group==='completed'?'عرض PDF':'فتح','open-task');open.href=exactLink(r.id,me.role);actions.append(badge(r.group==='completed'?'مكتملة':r.group==='mine'?'تنتظرني':'بانتظار '+(roles[r.nextRole]||'طرف آخر'),r.group==='completed'?'completed':r.group==='mine'?'pending':'new'),open);
+    if(r.canRemind){const b=el('button','🔔 تذكير','secondary-task');b.type='button';b.onclick=()=>void remind(me,r,b);if(r.remindedAt)b.title='تم تسجيل تذكير سابق';actions.append(b)}
+    if(r.canSignInPerson){const a=el('a','توقيع حضوري','secondary-task');a.href=exactLink(r.id,me.role,true);actions.append(a)}
+    article.append(icon,info,actions);return article;
   }
   function managerCenter(me,records,workflow,items){
-    const box=$('manager-center');if(!box)return;
-    box.hidden=me.role!=='manager';if(box.hidden)return;
-    if(new URLSearchParams(location.search).get('v5')==='1'){$('back-link').href='/api/signing/v5-original/index.html';$('back-link').textContent='العودة إلى منظومتي المدرسية'}
-    const el=(name,text)=>{const e=document.createElement(name);e.textContent=text;return e};
-    const tiles=$('manager-tiles');tiles.replaceChildren();
-    const add=(title,value,href)=>{const a=el('a','');a.href=href;a.append(el('strong',value),el('span',title));tiles.append(a)};
-    add('الواردة والتنبيهات',items.filter(x=>x.state!=='completed').length,'#items');add('مستندات تنتظر توقيعي أو اعتمادي',records?records.filter(x=>x.next||x.canApprove).length:'—','/hani-sequential-ui.html?portal=1');
-    add('المعاملات المكتملة',records?records.filter(x=>x.approved).length:'—','/hani-sequential-ui.html?portal=1&filter=approved');
-    add('طلبات وإفادات الطلاب اليوم',workflow?.items?.filter(x=>['submitted','replied'].includes(x.status)).length??'—','/hani-student-communications.html?portal=1');
-    add('غياب المعلمين والانتظار','فتح','/hani-staff-ledger.html?portal=1&view=absence');add('الرسائل والمراسلات','فتح','/hani-messages.html?portal=1');
-    const out=$('outgoing-items');out.replaceChildren();
-    for(const x of (records||[]).filter(x=>!x.cancelled&&!x.approved&&!x.next&&!x.canApprove)){const a=el('a','معاملة بانتظار توقيع أو إجراء طرف آخر — '+x.id);a.href='/hani-sequential-ui.html?portal=1&record='+encodeURIComponent(x.id);out.append(a)}
-    for(const x of workflow?.items||[])if(['parent-notified','replied'].includes(x.status)){const a=el('a',(x.status==='parent-notified'?'إشعار مُرسل لولي الأمر':'رد ولي الأمر لدى المدير')+' — الحصة '+x.period);a.href='/hani-student-communications.html?portal=1&date='+encodeURIComponent(x.date);out.append(a)}
-    if(!out.childElementCount)out.append(el('p',records?'لا توجد معاملات صادرة معلقة في العرض الحالي.':'تعذر التحقق من المعاملات الصادرة.'));
+    const box=$('manager-center');box.hidden=me.role!=='manager'||!taskMode;if(box.hidden)return;
+    if(lastActor!==me.id){lastActor=me.id;selectedGroup='mine'}
+    $('page-title').textContent='مهامي';$('notice-area').hidden=true;
+    const byGroup={mine:[],outgoing:[],completed:[]};
+    for(const r of records||[])if(Object.hasOwn(byGroup,r.group))byGroup[r.group].push(()=>recordCard(me,r));
+    for(const i of items.filter(x=>!['signature-request','signature-approval'].includes(x.kind)&&x.actionRequired)){const group=i.state==='completed'?'completed':'mine';byGroup[group].push(()=>noticeCard(i,me.role,me.id))}
+    for(const x of workflow?.items||[])if(x.status==='parent-notified'){byGroup.outgoing.push(()=>{const article=el('article',undefined,'transaction-card'),info=el('div',undefined,'task-info'),link=el('a','فتح','open-task');info.append(el('strong','متابعة طالب — طلب رد ولي الأمر'),el('small','الحصة '+x.period+' · '+hijriDay(x.date)+' هـ'));link.href='/hani-student-communications.html?portal=1&role=manager&date='+encodeURIComponent(x.date);article.append(el('span','▤','task-icon'),info,link);return article})}
+    const tiles=$('manager-tiles');tiles.replaceChildren();const out=$('outgoing-items');
+    const show=()=>{for(const t of tiles.children){const yes=t.dataset.group===selectedGroup;t.classList.toggle('selected',yes);t.setAttribute('aria-pressed',String(yes))}const group=groups.find(x=>x[0]===selectedGroup);$('task-heading').textContent=group[1];out.replaceChildren(...byGroup[selectedGroup].map(f=>f()));if(!out.childElementCount)out.append(el('p',records?'لا توجد معاملات في هذه القائمة.':'تعذر تحميل المعاملات، حاول مرة أخرى.','empty-state'))};
+    for(const [key,title,symbol] of groups){const b=el('button',undefined,'summary-tile '+key);b.type='button';b.dataset.group=key;b.append(el('span',symbol,'summary-icon'),el('strong',records?String(byGroup[key].length):'—'),el('span',title));b.onclick=()=>{selectedGroup=key;show()};tiles.append(b)}show();
   }
   async function load({quiet=false}={}){
     if(!active||document.hidden)return;
@@ -92,14 +111,13 @@
       const me=await req('me',controller.signal);
       if(!allowed.has(me.role))throw Error('غير مصرح بعرض الإشعارات');
       const data=await req('notification-inbox',controller.signal);
-      let records=null,workflow=null;if(me.role==='manager'&&$('manager-center')){const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date());[records,workflow]=await Promise.all([req('records',controller.signal).catch(()=>null),req('attendance/period-workflow?date='+encodeURIComponent(day),controller.signal).catch(()=>null)]);}
+      let records=null,workflow=null;if(me.role==='manager'&&$('manager-center')){const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date());[records,workflow]=await Promise.all([req('records?taskView=1',controller.signal).catch(()=>null),taskMode?req('attendance/period-workflow?date='+encodeURIComponent(day),controller.signal).catch(()=>null):Promise.resolve(null)]);}
       const again=await req('me',controller.signal);
       if(g!==epoch||!active||document.hidden)return;
       if(!sameSession(me,again)||!Array.isArray(data.items))throw Error('تغيرت الجلسة أو تعذر التحقق');
-      const count=render(data.items,me.role,me.id);managerCenter(me,Array.isArray(records)?records:null,workflow,data.items);
-      status(count?'الإشعارات غير المنجزة: '+(data.unfinishedCount??count)+' / إجمالي العرض: '+count:'لا توجد إشعارات','info');
+      const renderKey=JSON.stringify([me.id,me.school,me.role,data.items,records,workflow]);if(quiet&&renderKey===lastRenderKey)return;lastRenderKey=renderKey;const managerTasks=taskMode&&me.role==='manager';$('notice-area').hidden=managerTasks;$('page-title').textContent=managerTasks?'مهامي':'الإشعارات';$('notice-count').textContent=managerTasks?'':(data.unfinishedCount??data.items.length)+' غير منجزة';const count=managerTasks?0:render(data.items,me.role,me.id,records);managerCenter(me,Array.isArray(records)?records:null,workflow,data.items);if(!quiet)status('','info');
     }catch(e){
-      if(g===epoch&&!controller.signal.aborted){$('items').replaceChildren();status('تعذر التحقق من الإشعارات. أعد المحاولة بعد التحقق من الجلسة.','error')}
+      if(g===epoch&&!controller.signal.aborted){invalidate();status('تعذر التحقق من الإشعارات. أعد المحاولة بعد التحقق من الجلسة.','error')}
     }finally{
       window.clearTimeout(timeout);
       if(g===epoch){pending=null;$('items').setAttribute('aria-busy','false')}

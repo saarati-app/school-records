@@ -17,8 +17,18 @@ function describe(r){
 }
 async function hydrate(c,a,items){
  const ids=[...new Set(items.filter(signature).map(x=>x.id))];if(!ids.length)return items;
- const rows=(await c.query(`SELECT id,left(state->>'body',4000) AS body,state->'accountability'->>'schema' AS "accountabilitySchema",state->'accountability'->>'from' AS "accountabilityFrom",state->'accountability'->>'to' AS "accountabilityTo",state->'paperAttendance'->>'schema' AS "paperSchema",state->'paperAttendance'->>'date' AS "paperDate",state->'waitingDuty'->>'schema' AS "waitingSchema",state->'waitingDuty'->>'date' AS "waitingDate",state->'appreciation'->>'schema' AS "appreciationSchema",state->'appreciation'->>'date' AS "appreciationDate",state->'source'->>'templateId' AS "templateId" FROM hani_sign_records r WHERE school=$1 AND id=ANY($2::text[]) AND NOT(state?'cancelled') AND ($4='manager' OR EXISTS(SELECT 1 FROM jsonb_array_elements(r.state->'slots') t WHERE t->>'account'=$3 AND t->>'role'=$4)) AND ($4<>'parent' OR EXISTS(SELECT 1 FROM hani_sign_parent_links l JOIN hani_sign_accounts s ON s.id=l.student AND s.school=l.school AND s.role='student' AND s.active=true WHERE l.school=r.school AND l.parent=$3 AND l.student=r.state->>'student'))`,[a.school,ids,a.id,a.role])).rows;
- const byId=new Map(rows.map(r=>[r.id,describe(r)]));
+ const rows=(await c.query(`SELECT id,left(state->>'body',4000) AS body,state->'accountability'->>'schema' AS "accountabilitySchema",state->'accountability'->>'from' AS "accountabilityFrom",state->'accountability'->>'to' AS "accountabilityTo",state->'paperAttendance'->>'schema' AS "paperSchema",state->'paperAttendance'->>'date' AS "paperDate",state->'waitingDuty'->>'schema' AS "waitingSchema",state->'waitingDuty'->>'date' AS "waitingDate",state->'waitingDuty'->>'period' AS "waitingPeriod",state->'waitingDuty'->>'grade' AS "waitingGrade",state->'waitingDuty'->>'section' AS "waitingSection",state->'waitingDuty'->>'subject' AS "waitingSubject",state->'appreciation'->>'schema' AS "appreciationSchema",state->'appreciation'->>'date' AS "appreciationDate",state->'source'->>'templateId' AS "templateId" FROM hani_sign_records r WHERE school=$1 AND id=ANY($2::text[]) AND NOT(state?'cancelled') AND ($4='manager' OR EXISTS(SELECT 1 FROM jsonb_array_elements(r.state->'slots') t WHERE t->>'account'=$3 AND t->>'role'=$4)) AND ($4<>'parent' OR EXISTS(SELECT 1 FROM hani_sign_parent_links l JOIN hani_sign_accounts s ON s.id=l.student AND s.school=l.school AND s.role='student' AND s.active=true WHERE l.school=r.school AND l.parent=$3 AND l.student=r.state->>'student'))`,[a.school,ids,a.id,a.role])).rows;
+ const byId=new Map(rows.map(r=>[r.id,{...describe(r),...(r.waitingSchema==='1'&&/^[1-7]$/.test(r.waitingPeriod||'')&&/^[1-6]$/.test(r.waitingGrade||'')?{documentPeriod:Number(r.waitingPeriod),documentGrade:Number(r.waitingGrade),documentSection:clean(r.waitingSection),documentSubject:clean(r.waitingSubject)}:{})}]));
  return items.map(x=>{if(!signature(x)||!byId.has(x.id))return x;const details=byId.get(x.id);return {...x,...details,...(x.remindedAt&&x.kind==='signature-request'&&details.documentTitle?{documentTitle:'تذكير: '+details.documentTitle}:{})};});
 }
-module.exports={hydrate,describe};
+function describeRecord(r){
+ const w=r.waitingDuty,a=r.accountability,p=r.paperAttendance,ap=r.appreciation;
+ const mapped=describe({id:r.id,body:String(r.body||''),accountabilitySchema:String(a?.schema||''),accountabilityFrom:a?.from,accountabilityTo:a?.to,paperSchema:String(p?.schema||''),paperDate:p?.date,waitingSchema:String(w?.schema||''),waitingDate:w?.date,appreciationSchema:String(ap?.schema||''),appreciationDate:ap?.date,templateId:r.source?.templateId});
+ const title=mapped.documentTitle;
+ if(!title||/^(?:absence|waiting|record|teacher|v5-|[a-f0-9]{16,})/i.test(title))mapped.documentTitle='مستند للتوقيع';
+ if(w?.schema===1&&Number.isInteger(w.period)&&Number.isInteger(w.grade)){
+  mapped.documentPeriod=w.period;mapped.documentGrade=w.grade;mapped.documentSection=clean(w.section);mapped.documentSubject=clean(w.subject);
+ }
+ return mapped;
+}
+module.exports={hydrate,describe,describeRecord};

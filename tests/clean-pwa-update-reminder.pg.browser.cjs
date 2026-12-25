@@ -70,7 +70,7 @@ test('production-like restricted reminder receipts, foreground teacher update an
   const marker=await p.evaluate(()=>window.fixtureSameDocument='same-document');await p.evaluate(()=>window.dispatchEvent(new Event('pageshow')));await p.locator('#refresh').click();await p.waitForTimeout(1200);assert.equal(await p.evaluate(()=>window.fixtureSameDocument),marker);assert.equal(await p.locator('html').getAttribute('data-release-number'),'950');
   console.log('CLEAN_SAFE_RELEASE_HOME_READ_DIRTY_FOREGROUND_NO_RELOAD_LOOP_PASS',key);
   if(key==='desktop'){
-   let navs=0;p.on('framenavigated',f=>{if(f===p.mainFrame())navs++});
+   let navs=0;p.on('request',r=>{if(r.isNavigationRequest()&&r.frame()===p.mainFrame())navs++});
    // Manifest newer than an intermediary still serving the previous shell.
    assets['/clean-v5/release.json']=makeAssets(951)['/clean-v5/release.json'];await p.locator('#refresh').click();await p.waitForTimeout(22000);assert.equal(await p.locator('html').getAttribute('data-release-number'),'950');assert.ok(navs>=1&&navs<=2,'strictly bounded stale-index reloads: '+navs);
    await p.locator('#release-label').filter({hasText:'اضغط التحديث لإعادة المحاولة'}).waitFor({timeout:15000});Object.assign(assets,makeAssets(951));await p.locator('#refresh').click();await p.locator('html[data-release-number="951"]').waitFor({timeout:20000});await p.locator('[data-view=home]').waitFor();console.log('CLEAN_STALE_INDEX_RETRY_BOUNDED_AND_SESSION_RETAINED_PASS');

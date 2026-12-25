@@ -56,6 +56,13 @@ test('clean shell uses real role credentials and scoped sessions, one-document n
    const active=await accounts.change({id:'clean-manager'},{action:'shared-supervisor',expectedManager:'clean-manager',enabled:true});
    await page.goto(origin+'/clean-v5/index.html?role=supervisor#'+new URLSearchParams({supervisor:active.account,code:active.code}));await page.locator('[data-view=home]').waitFor();
    const cookies=await context.cookies();assert.ok(roles.every(r=>cookies.some(c=>c.name==='hani_session_'+r&&c.httpOnly)));
+   await page.goto(origin+'/clean-v5/index.html?role=manager');await page.locator('[data-view=home]').waitFor();
+   await page.getByRole('button',{name:'الإعدادات',exact:true}).click();await page.getByRole('button',{name:'تسجيل الخروج',exact:true}).waitFor();
+   await page.getByRole('button',{name:'تسجيل الخروج',exact:true}).click();await page.getByText('تم تسجيل الخروج.',{exact:true}).waitFor();
+   assert.equal((await context.cookies()).some(c=>c.name==='hani_session_manager'),false);
+   await page.getByRole('link',{name:'بوابة المعلم',exact:true}).click();await page.locator('[data-view=home]').waitFor();assert.equal(await page.locator('input[name=username]').count(),0);
+   await page.getByRole('button',{name:'الإعدادات',exact:true}).click();await page.getByRole('button',{name:'الانتقال إلى بوابة أخرى',exact:true}).click();await page.getByRole('link',{name:/بوابة المعلم/}).waitFor();
+   await page.goto(origin+'/clean-v5/index.html?role=teacher');await page.locator('[data-view=home]').waitFor();
    await context.close();
  }
  console.log('HANI_CLEAN_SHELL_REAL_ROLE_LOGIN_NO_DOCUMENT_TRANSITIONS_PDF_AND_INK_PASS');

@@ -332,7 +332,7 @@ function attachActualMenu(wrap,b,toolbar,p,title,meta){
  const hide=()=>{menu.hidden=true;more.setAttribute('aria-expanded','false')};
  const open=action('فتح السجل',()=>{hide();b.click()}),view=action('عرض PDF',()=>{hide();if(meta?.readOnly&&!nativeLocal(meta)){b.click();return;}preview(p,title,b)});
  const more=action('⋮',async()=>{if(!menu.hidden){hide();return;}for(const x of document.querySelectorAll('.hani-saved-menu:not([hidden])')){x.hidden=true;x.parentElement.querySelector('[data-saved-more]')?.setAttribute('aria-expanded','false')}
-  menu.replaceChildren(open,view);menu.hidden=false;more.setAttribute('aria-expanded','true');
+  menu.replaceChildren(open,view,action('إغلاق الخيارات',hide));menu.hidden=false;more.setAttribute('aria-expanded','true');
   if(!meta||meta.readOnly){menu.append(add('small','متاح للعرض فقط'));return;}const note=add('small','جارٍ التحقق من إجراءات السجل…');menu.append(note);
   try{const model=await nativeActionModel(meta);if(menu.hidden||!menu.isConnected)return;note.remove();if(!model){menu.append(add('small','الحذف غير متاح حتى تتأكد المزامنة والنسخة الحالية'));return;}
    if(model.reissue){const edit=action('تعديل وإعادة التوقيع',()=>{hide();window.HaniViewGuard?.remember();(window.HaniViewGuard?.navigate||location.assign.bind(location))('/hani-record-revision.html?portal=1&role=manager&record='+encodeURIComponent(model.ref))});menu.append(edit)}
@@ -357,7 +357,7 @@ function mountFilledCards(){
   if(b.dataset.filledOptions)continue;const row=b.closest('.listrow');if(!row)continue;
   const entry=(db.entries13||[]).find(x=>x.id===b.dataset.id),template=entry&&(db.templates13||[]).find(t=>t.id===entry.template);if(!template)continue;b.dataset.filledOptions='1';
   const tools=add('div');tools.className='hani-card-tools';const menu=add('div');menu.className='hani-card-menu hani-saved-menu';menu.hidden=true;const hide=()=>{menu.hidden=true;more.setAttribute('aria-expanded','false')};const more=action('⋮',()=>{menu.hidden=!menu.hidden;more.setAttribute('aria-expanded',String(!menu.hidden))});more.dataset.savedMore='1';more.setAttribute('aria-label','خيارات التعبئة');more.setAttribute('aria-expanded','false');
-  menu.append(action('فتح وتعديل التعبئة',()=>{hide();b.click()}),action(template.cumulative?'عرض PDF للسجل التراكمي':'عرض PDF',()=>{hide();const docEntry=customDocs13().find(x=>x.path.includes('/سجل-'+template.id+'/')&&(template.cumulative||x.path.endsWith(' - '+entry.id+'.pdf')));if(!docEntry){toast('المستند غير متاح');return}nativePane(docEntry.title,async box=>actualBytes(box,await pdf(docEntry),docEntry.title))}));
+  menu.append(action('إغلاق الخيارات',hide),action('فتح وتعديل التعبئة',()=>{hide();b.click()}),action(template.cumulative?'عرض PDF للسجل التراكمي':'عرض PDF',()=>{hide();const docEntry=customDocs13().find(x=>x.path.includes('/سجل-'+template.id+'/')&&(template.cumulative||x.path.endsWith(' - '+entry.id+'.pdf')));if(!docEntry){toast('المستند غير متاح');return}nativePane(docEntry.title,async box=>actualBytes(box,await pdf(docEntry),docEntry.title))}));
   row.classList.add('hani-saved-card');row.append(tools,menu);tools.append(more);
  }
 }

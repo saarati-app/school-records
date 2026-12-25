@@ -1,0 +1,42 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{Pool}=require('pg'),{chromium,webkit,devices}=require('playwright'),{PDFDocument,StandardFonts}=require('pdf-lib');
+const {serve,sessions}=require('../server-development/sequential-http.cjs'),recordsOpen=require('../server-development/sequential-store.cjs').open,termOpen=require('../server-development/academic-terms.cjs').open,root=path.join(__dirname,'..');
+test('clean shell uses real role credentials and scoped sessions, one-document navigation, actual PDF bytes and true ink',{timeout:120000},async()=>{
+ const db=new URL(process.env.HANI_CLEAN_SHELL_TEST_DB);assert.equal(db.pathname,'/hani_clean_shell');assert.equal(db.username,'hani_test');assert.ok(db.hostname==='127.0.0.1'||process.env.GITHUB_ACTIONS==='true'&&db.hostname==='postgres');
+ const pool=new Pool({connectionString:db.href}),auth=sessions(pool),terms=termOpen(pool);let server,browsers=[];
+ try{
+ for(const f of ['schema.sql','sessions.sql','legacy-stage.sql','student-schema.sql','student-period-workflow.sql','daily-device.sql','school-notices.sql','teacher-portfolio.sql','academic-terms.sql'])await pool.query(fs.readFileSync(path.join(root,'server-development',f),'utf8'));
+ const password='Synthetic-Login-218!',roles=['manager','teacher','parent','supervisor'];for(const role of roles){await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',['clean-'+role,'clean-fixture',role]);await auth.provision('clean-'+role,password);}
+ await terms.save({id:'clean-manager'},{expectedAccount:'clean-manager',academicYear:'1450',semester:1,from:'2028-08-14',to:'2029-01-01',expectedRevision:0,reviewed:true});
+ const assets=require('../server-development/start.cjs').cleanPublicAssets(root,{HANI_PILOT_RELEASE_SHA:'1'.repeat(40),HANI_PILOT_RELEASE_NUMBER:'910',HANI_PILOT_DEPLOYED_AT:'2028-01-01T00:00:00Z'});
+ assert.ok(assets['/clean-v5/index.html']);assert.ok(!assets['/hani-portal.html']);assert.ok(!Object.keys(assets).some(x=>x.includes('/v5-original/')));
+ // A test-only module exercises the shell contract, not the product task module.
+ const testModule="export async function mount(root,ctx){const real=await ctx.api('me');const p=document.createElement('p');p.id='actor-proof';p.textContent=real.id;const button=document.createElement('button');button.id='open-pdf';button.textContent='PDF';button.onclick=()=>ctx.pdf('/hani-guides/test-clean-shell.pdf','وثيقة اختبار');const canvas=document.createElement('canvas');canvas.id='test-pad';const proof=document.createElement('output');proof.id='ink-proof';ctx.signature(canvas,{onChange:ink=>proof.textContent=JSON.stringify(ink)});root.append(p,button,canvas,proof);return ()=>{};}";
+ for(const name of ['tasks','school','absence','documents']){assets['/clean-v5/'+name+'.js']={type:'text/javascript; charset=utf-8',cleanShell:true,body:Buffer.from(testModule)};assets['/clean-v5/'+name+'.css']={type:'text/css; charset=utf-8',cleanShell:true,body:Buffer.from('')};}
+ const pdf=await PDFDocument.create(),pg=pdf.addPage([420,595]);pg.drawText('CLEAN SHELL ACTUAL PDF',{x:30,y:520,size:20,font:await pdf.embedFont(StandardFonts.Helvetica)});assets['/hani-guides/test-clean-shell.pdf']={type:'application/pdf',body:Buffer.from(await pdf.save())};
+ server=serve(recordsOpen(pool),auth,assets,{academicTerms:terms,allowInsecureDevelopment:true,notificationInbox:require('../server-development/notification-inbox.cjs').open(pool)});
+ await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port;
+ const call=async(role,expected)=>fetch(origin+'/api/signing/me',{headers:{cookie:'hani_session_'+role+'='+await auth.issue('clean-'+role),'x-hani-role':role,'x-hani-clean-client':'1','x-hani-expected-account':expected}});
+ assert.equal((await call('manager','clean-teacher')).status,409);const ok=await call('manager','clean-manager');assert.equal(ok.status,200);assert.equal(ok.headers.get('X-Hani-Session-Account'),'clean-manager');
+ for(const [engine,device] of [[chromium,null],[webkit,'iPad Mini']]){
+   const browser=await engine.launch();browsers.push(browser);const context=await browser.newContext(device?{...devices[device]}:{viewport:{width:1250,height:850}});const page=await context.newPage();
+   const open=async role=>{await page.goto(origin+'/clean-v5/index.html?role='+role);await page.locator('input[name=username]').fill('clean-'+role);await page.locator('input[name=password]').fill(password);await page.getByRole('button',{name:'دخول',exact:true}).click();await page.locator('[data-view=home]').waitFor();};
+   await open('manager');assert.equal(await page.locator('[data-view=home] .folder').count(),5);assert.match(await page.locator('[data-view=home]').innerText(),/الفصل الدراسي الأول/);
+   let documents=0,old=[];page.on('request',r=>{if(r.isNavigationRequest()&&r.frame()===page.mainFrame())documents++;if(/hani-portal\.html|v5-original\/|hani-role-session\.js|hani-view-guard\.js/.test(r.url()))old.push(r.url());});
+   await page.getByRole('button',{name:/الغياب والانتظار/}).click();await page.locator('[data-view=absence-folder]').waitFor();
+   await page.getByRole('button',{name:/تسجيل غياب معلم/}).click();await page.locator('#actor-proof').waitFor();assert.equal(await page.locator('#actor-proof').innerText(),'clean-manager');assert.equal(documents,0);
+   await page.locator('#open-pdf').click();await page.locator('dialog .pdf-stage canvas').waitFor({timeout:20000});assert.ok(await page.locator('dialog .pdf-stage canvas').evaluate(c=>c.width>100&&c.height>100));await page.getByRole('button',{name:'رجوع',exact:true}).click();assert.equal(documents,0);
+   const rect=await page.locator('#test-pad').boundingBox();await page.mouse.move(rect.x+40,rect.y+40);await page.mouse.down();await page.mouse.move(rect.x+120,rect.y+85,{steps:4});await page.mouse.up();assert.ok(JSON.parse(await page.locator('#ink-proof').innerText()).strokes[0].points.length>1);
+   page.once('dialog',d=>d.dismiss());await page.locator('[data-route=home]').click();assert.equal(await page.locator('#actor-proof').innerText(),'clean-manager');
+   page.once('dialog',d=>d.accept());await page.locator('[data-route=home]').click();await page.locator('[data-view=home]').waitFor();assert.equal(documents,0);assert.deepEqual(old,[]);
+   // Real role-login creates distinct cookie without expiring the manager session.
+   await open('teacher');await page.goto(origin+'/clean-v5/index.html?role=teacher&view=task&id=fixture');await page.locator('#actor-proof').waitFor();assert.equal(await page.locator('#actor-proof').innerText(),'clean-teacher');
+   await page.goto(origin+'/clean-v5/index.html?role=teacher&view=absence-new');await page.locator('[data-view=home]').waitFor();assert.equal(await page.locator('[data-view=absence-new]').count(),0);
+   await page.goto(origin+'/clean-v5/index.html?role=manager');await page.locator('[data-view=home]').waitFor();
+   for(const r of ['parent','supervisor'])await open(r);
+   const cookies=await context.cookies();assert.ok(roles.every(r=>cookies.some(c=>c.name==='hani_session_'+r&&c.httpOnly)));
+   await context.close();
+ }
+ console.log('HANI_CLEAN_SHELL_REAL_ROLE_LOGIN_NO_DOCUMENT_TRANSITIONS_PDF_AND_INK_PASS');
+ }finally{for(const b of browsers)await b.close();if(server){server.closeAllConnections();await new Promise(r=>server.close(r));}await pool.end();}
+});

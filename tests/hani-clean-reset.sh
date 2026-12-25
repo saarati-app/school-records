@@ -98,10 +98,19 @@ sql postgres "ALTER DATABASE hani_acceptance RENAME TO $CR_OLD"
 clean_reset_rollback "$db" "$state" "$sha"; old_state
 clean_reset_prepare "$db" "$state" "$work" "$prior" "$sha"
 clean_reset_swap "$db" "$state" "$sha" || { echo FIXTURE_SWAP_FAILED; grep -E '^(ERROR|FATAL)' "$CR_LOG" >&2 || true; exit 1; }; fresh_state hani_acceptance; [[ "$(oid "$CR_OLD")" == "$orig" ]]
-# Simulate crash between successful DB transaction and journal phase write.
+# Simulate a user write after the replacement becomes reachable, then a
+# crash between successful DB transaction and journal phase write.
+sql hani_acceptance "INSERT INTO hani_fixture_history(school,content) VALUES('hani-acceptance-synthetic','fresh-write-before-failed-probe')"
 sed -i '2s/SWAPPED/PREPARED/' "$state/clean-reset.journal"
 clean_reset_rollback "$db" "$state" "$sha"; old_state
-[[ ! -e "$state/clean-reset.journal" && ! -e "$state/clean-reset-applied" ]]
+[[ -f "$state/clean-reset.journal" && "$(sed -n '2p' "$state/clean-reset.journal")" == RETAINED && ! -e "$state/clean-reset-applied" ]]
+[[ "$(sql "$CR_FRESH" "SELECT count(*) FROM hani_fixture_history WHERE content='fresh-write-before-failed-probe'")" == 1 ]]
+if clean_reset_needed "$db" "$state" "$sha"; then exit 1; else [[ $? == 2 ]]; fi
+clean_reset_rollback "$db" "$state" "$sha"; [[ "$(oid "$CR_FRESH")" == "$CR_FRESH_OID" ]]
+# Explicit fixture-only manual review of the retained database, never a
+# production automated deletion. Continue the disposable test on the original.
+podman exec "$db" dropdb -U postgres "$CR_FRESH"
+rm -- "$state/clean-reset.journal"
 clean_reset_needed "$db" "$state" "$sha"
 # Rehearse exact retry and final one-time commit. Do not allow early deletion.
 clean_reset_prepare "$db" "$state" "$work" "$prior" "$sha"

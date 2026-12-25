@@ -150,7 +150,18 @@ function open(pool,{numbering=false}={}){
    const approved=row?.payload?.v5ApprovedTimetableReference;const saved=reference&&Object.fromEntries(Object.entries(reference).filter(([k])=>k!=='originalPdf'));const canonical=require('../v5-original/raw-central-sync-model.js').canonical;const draftPending=!!saved&&(!approved?.reference||canonical(saved)!==canonical(approved.reference));const activationSections=reference&&draftPending?await exactActivationSections(c,w.school,reference,approved?.sections):null;return {revision:row?.revision||0,actor:w.id,reference,approvedEffective:approved?.effective||null,approvedSections:approved?.sections||{},draftPending,activationSections,accounts,legacyAssignmentSuggestions:legacy.items,legacyAssignmentPending:legacy.pending,legacyAssignmentUnresolved:legacy.unresolved};
   };
   if(owner)return transaction(a,(c,w)=>q(c,w,false));
-  return (async()=>{const c=await pool.connect();try{await c.query('BEGIN');const r=await c.query("SELECT id,school FROM hani_sign_accounts WHERE id=$1 AND active=true AND role='teacher' FOR SHARE",[a.id]);if(r.rowCount!==1)fail(403,'Teacher only');const out=await q(c,r.rows[0],true);await c.query('COMMIT');return out}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}})();
+  return (async()=>{const c=await pool.connect();try{await c.query('BEGIN');const r=await c.query("SELECT id,school,role FROM hani_sign_accounts WHERE id=$1 AND active=true AND role IN ('teacher','supervisor') FOR SHARE",[a.id]);if(r.rowCount!==1)fail(403,'Forbidden');const w=r.rows[0];let out;
+   if(w.role==='supervisor'){
+    // A director-enabled, school-scoped shared QR may see the published table
+    // only, never draft assignments, source files, account credentials or the
+    // unassigned staff directory. Revoked or unrelated accounts are denied.
+    const expected='supervisor-shared-'+require('node:crypto').createHash('sha256').update(w.school).digest('hex').slice(0,24);
+    if(w.id!==expected||!(await c.query('SELECT 1 FROM hani_sign_credentials WHERE account=$1 FOR SHARE',[w.id])).rowCount)fail(403,'لا يوجد تصريح مشرف فعّال لهذه المدرسة.');
+    const row=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1',[w.school])).rows[0],approved=row?.payload?.v5ApprovedTimetableReference,reference=approved?.reference?Object.fromEntries(Object.entries(approved.reference).filter(([k])=>k!=='originalPdf')):null;
+    const assigned=new Set(reference?.assignments?.map(x=>x.account)||[]),accounts=reference?(await referenceAccounts(c,w.school)).filter(x=>assigned.has(x.id)).map(({id,role,name,color})=>({id,role,name,color})):[];
+    out={revision:row?.revision||0,actor:w.id,reference,approvedReference:reference,approvedEffective:approved?.effective||null,draftPending:false,accounts};
+   }else out=await q(c,w,true);
+   await c.query('COMMIT');return out}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}})();
  },
  saveTimetableReference(a,b){return transaction(a,async(c,w)=>{
   if(b?.expectedAccount!==w.id||!Number.isSafeInteger(b.revision)||b.revision<0)fail(409,'تغيرت جلسة الدخول؛ أعد تحميل الجدول');

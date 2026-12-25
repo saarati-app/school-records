@@ -95,9 +95,9 @@ if(['manager','teacher','parent'].includes(ctx.me.role)){let old=passwordField()
 const palette=['#d3e8f6','#d2ebcd','#fff1b9','#e8d3f3','#f8d0c4','#c8e9e4','#f4d8b2','#d6d8f1','#e3edbd','#f6d2df','#d0e9f2','#e2cce8'];
 const color=(id,accounts)=>{let a=accounts.find(x=>x.id===id);if(/^#[0-9a-f]{6}$/i.test(a?.color||''))return a.color;let i=accounts.map(x=>x.id).sort().indexOf(id);return palette[Math.max(i,0)%palette.length]};
 async function timetable(root,ctx,params){
- if(!['manager','teacher'].includes(ctx.me.role))throw Error('غير مصرح');wrap(root,'الجدول المدرسي');const read=()=>ctx.api('v5-timetable-reference',{term:false});let v=await read();if(!active(ctx,root))return;
+ if(!['manager','teacher','supervisor'].includes(ctx.me.role))throw Error('غير مصرح');wrap(root,'الجدول المدرسي');const read=()=>ctx.api('v5-timetable-reference',{term:false});let v=await read();if(!active(ctx,root))return;
  let showDraft=ctx.me.role==='manager'||!v.approvedReference;
- const getRef=()=>showDraft?v.reference:(v.approvedReference||v.reference);
+ const getRef=()=>ctx.me.role==='supervisor'?v.approvedReference:showDraft?v.reference:(v.approvedReference||v.reference);
  if(!getRef()){const placeholder=E('div');root.append(placeholder);empty(placeholder,'لم يُعتمد جدول بعد.');if(ctx.me.role==='manager')placeholder.append(action(root,ctx,'تهيئة الجدول من الإعدادات',()=>ctx.navigate('timetable-setup')));watch(root,ctx,async()=>{const next=await read();if(active(ctx,root)&&(next.reference||next.approvedReference))ctx.navigate('timetable',params)});return}
  const warning=E('div',null,'tt-status'),text=E('span'),toggle=E('button',null,'btn secondary');toggle.type='button';warning.append(text,toggle);root.append(warning);
  const snapshot=()=>({model:timetableModel(getRef(),v.accounts,ctx.me.role,ctx.me.id),draft:!!(v.draftPending&&showDraft)});

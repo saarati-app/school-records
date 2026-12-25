@@ -8,7 +8,7 @@ async function assertLoginAvailable(c,name,exclude=''){if((await c.query('SELECT
 async function provision(c,school,role,chosen=null){
  if(!['teacher','parent'].includes(role))throw Error('Invalid generated role');
  const id=role+'-'+randomBytes(8).toString('hex');let password,loginName=null;
- if(chosen!==null){if(role!=='teacher')fail(400,'الاختيار الصريح لحساب المعلم فقط');loginName=validateLoginName(chosen.loginName);password=chosen.password;validatePassword(password,loginName);validatePassword(password,id);await assertLoginAvailable(c,loginName);}
+ if(chosen!==null){loginName=validateLoginName(chosen.loginName);password=chosen.password;validatePassword(password,loginName);validatePassword(password,id);await assertLoginAvailable(c,loginName);}
  else password=randomBytes(10).toString('base64url');
  const salt=randomBytes(24).toString('hex'),hash=(await derive(password,salt,64)).toString('hex');
  try{if(loginName)await c.query('INSERT INTO hani_sign_accounts(id,school,role,login_name) VALUES($1,$2,$3,$4)',[id,school,role,encodeLoginName(loginName)]);else await c.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[id,school,role]);}catch(e){if(loginName&&e.code==='23505')unavailable();throw e}

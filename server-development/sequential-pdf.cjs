@@ -11,6 +11,7 @@ async function exportApprovedBase(record,version){
  const r=version===undefined?record:candidates.find(x=>x.version===version);
  if(!r||!policy.verify(r))fail(409,'Approved snapshot required');
  const renderOfficial=html=>require('./accountability-pdf.cjs').renderHtml(html,{priority:'official'});
+ if(r.cleanDocument&&r.cleanDocument.kind!=='meeting')return require('./clean-document-pdf.cjs').render(r);
  if(/^v5-editorial-[a-f0-9]{64}$/.test(r.id)&&!r.source)return renderOfficial(require('./v5-editorial-pdf.cjs').editorialHtml(r));
  if(/^v5-meeting-[a-f0-9]{64}$/.test(r.id)&&!r.source){const identity=await require('./v5-meeting-identity.cjs').identityPdf(r);return identity||renderOfficial(require('./v5-meeting-pdf.cjs').meetingHtml(r));}
  if(r.appreciation?.schema===1)return renderOfficial(require('./appreciation-preview.cjs').approvedHtml(r));

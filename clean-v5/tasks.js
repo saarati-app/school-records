@@ -76,7 +76,7 @@ function menu(root,ctx,r,refresh){const box=elem('details',null,'clean-task-menu
  if(r.waitingDuty?.date)pop.append(button('فتح واقعة الغياب المرتبطة',()=>ctx.navigate('absence-day',{date:r.waitingDuty.date})));else if(/^waiting-/.test(r.id)&&validDate(taskDate(r)))pop.append(button('عرض غياب اليوم',()=>ctx.navigate('absence-day',{date:taskDate(r)})));if(approved(r))pop.append(elem('small','النسخة الرسمية محفوظة','muted'));
  }box.append(pop);return box}
 function routeNotice(ctx,item){
- const p={date:validDate(item.date)?item.date:undefined,grade:item.grade,section:item.section,period:item.period,noticeId:item.id,student:item.student};
+ const p={date:validDate(item.date)?item.date:undefined,grade:item.grade,section:item.section,period:item.period,noticeId:item.kind.startsWith('period-followup-')?item.noticeId||item.id:undefined,student:item.student};
  if(['signature-request','signature-approval'].includes(item.kind)&&validId(item.id))return ctx.task(item.id,{notificationId:item.state==='new'?item.notificationId:undefined});
  if(['message','message-review'].includes(item.kind))return ctx.navigate('messages',{id:item.id});if(ctx.me.role==='parent')return ctx.navigate('parent-records',p);
  if(item.kind==='period-missing-submission')return ctx.navigate(ctx.me.role==='teacher'?'class-followup':'student-attendance',p);
@@ -86,6 +86,7 @@ function routeNotice(ctx,item){
  return ctx.notice('الإشعار محفوظ؛ افتح السجل المختص من القائمة.','info');
 }
 function listView(root,ctx,route){
+ if(ctx.me.role==='supervisor'){root.append(heading(route.name==='notifications'?'الإشعارات':'مهامي'),elem('p','بوابة المشرف مخصصة للاطلاع، ولا توجد فيها مهام تنفيذية حاليًا.','muted'),button('السجلات المصرح بها',()=>ctx.navigate('supervisor-records')));return}
  let active=true,busy=false,selected=route.params?.group||'mine',nextTimer,fp='',last;
  const header=heading(route.name==='notifications'?'الإشعارات':'مهامي'),count=elem('p','','muted'),tabs=elem('div',null,'clean-task-tabs'),list=elem('div',null,'clean-task-list');
  root.append(header,count,tabs,list);header.append(button('تحديث',()=>load(true)));
@@ -93,7 +94,7 @@ function listView(root,ctx,route){
  const isBell=route.name==='notifications';
  const groups=rows=>Object.fromEntries(Object.keys(groupNames).map(g=>[g,rows.filter(r=>(r.group|| (r.approved||r.approval?'completed':r.next||r.canApprove?'mine':'outgoing'))===g&&!r.cancelled)]));
  function openItem(item){return action('فتح المعاملة',async()=>{if(!['signature-request','signature-approval'].includes(item.kind)&&item.state==='new'&&item.notificationId)try{await ctx.api('notification-opened',{method:'POST',body:{account:ctx.me.id,notificationId:item.notificationId}})}catch{}routeNotice(ctx,item)},ctx)}
- function notificationCard(i){const card=elem('article',null,'card clean-task-card');card.dataset.notificationState=i.state||'new';const title=i.documentTitle||notifLabels[i.kind]||'إشعار مدرسي';const k=i.state==='completed'?'complete':i.state==='new'?'new':'pending';const open=openItem(i);open.classList.add('clean-task-open');open.textContent=title;card.addEventListener('click',e=>{if(!e.target.closest('button,details,a'))open.click()});card.append(open,badge(k==='complete'?'مكتمل':k==='new'?'جديد':'بانتظار الإجراء',k));if(i.documentDate||i.date)card.append(elem('small',dateLabel(i.documentDate||i.date),'muted'));if(dutyText(i))card.append(elem('small',dutyText(i)));return card}
+ function notificationCard(i){const card=elem('article',null,'card clean-task-card');card.dataset.notificationState=i.state||'new';if(['signature-request','signature-approval'].includes(i.kind))card.dataset.recordId=i.id;const title=i.documentTitle||notifLabels[i.kind]||'إشعار مدرسي';const k=i.state==='completed'?'complete':i.state==='new'?'new':'pending';const open=openItem(i);open.classList.add('clean-task-open');open.textContent=title;card.addEventListener('click',e=>{if(!e.target.closest('button,details,a'))open.click()});card.append(open,badge(k==='complete'?'مكتمل':k==='new'?'جديد':'بانتظار الإجراء',k));if(i.documentDate||i.date)card.append(elem('small',dateLabel(i.documentDate||i.date),'muted'));if(dutyText(i))card.append(elem('small',dutyText(i)));return card}
  function taskCard(r){const card=elem('article',null,'card clean-task-card');card.dataset.recordId=r.id;card.dataset.taskGroup=r.group||'';const open=button(taskTitle(r),()=>((approved(r)||r.group==='completed')&&Number.isInteger(r.version)?ctx.pdf(pdfPath({...r,approved:true}),taskTitle(r)):ctx.task(r.id)));open.classList.add('clean-task-open');card.addEventListener('click',e=>{if(!e.target.closest('button,details,a'))open.click()});card.append(open,badge(approved(r)||r.group==='completed'?'مكتمل':r.group==='mine'||r.next||r.canApprove?'تنتظرني':'بانتظار الآخرين',approved(r)||r.group==='completed'?'complete':'pending'));
  const detail=[dateLabel(taskDate(r)),dutyText(r),r.recordNumber?'المعاملة '+r.recordNumber:'',r.participants?.length===1?r.participants[0].name:r.nextLabel||''].filter(Boolean);if(detail.length)card.append(elem('small',detail.join(' · '),'muted'));if(r.participantCount)card.append(elem('p',r.signed+' من '+r.participantCount+' توقيع'));
  if(ctx.me.role==='manager'&&r.group==='outgoing'){if(r.canRemind)card.append(action('تذكير',async()=>{const result=await write(ctx,/^(absence|waiting)-/.test(r.id)?'staff-ledger/remind':'task-remind',{expectedAccount:ctx.me.id,record:r.id,version:r.version,slot:r.nextSlot});if(!result.queued)throw Error('لم يتأكد تسجيل التذكير');ctx.notice(result.duplicate?'سبق تسجيل تذكير حديث':'تم تسجيل التذكير في البوابة','success')},ctx));if(r.canSignInPerson)card.append(button('توقيع حضوري',()=>ctx.task(r.id,{inPerson:true})));}
@@ -109,7 +110,8 @@ function listView(root,ctx,route){
 async function recordView(root,ctx,route){
  const id=route.params?.id||route.params?.record;if(!validId(id))throw Error('مرجع المعاملة غير صحيح.');
  let current=await ctx.api('records/'+enc(id));await verify(ctx);if(current.id!==id)throw Error('المعاملة غير مطابقة.');if(route.params?.notificationId)void ctx.api('notification-opened',{method:'POST',body:{account:ctx.me.id,notificationId:route.params.notificationId}}).catch(()=>{});
- let active=true,dirtyForm=false,witness=null,autoWitness=route.params?.inPerson===true;
+ let active=true,dirtyForm=false,witness=null,autoWitness=route.params?.inPerson===true,polling=false;
+ const markDraft=e=>{if(e.type!=='pointerdown'||e.target.tagName==='CANVAS')dirtyForm=true};root.addEventListener('input',markDraft);root.addEventListener('change',markDraft);root.addEventListener('pointerdown',markDraft);
  const errors=elem('p',null,'clean-task-error');errors.setAttribute('role','alert');
  const err=m=>{errors.textContent=m;ctx.notice(m,'error')};
  const refresh=()=>ctx.navigate('task',{id});
@@ -124,7 +126,7 @@ async function recordView(root,ctx,route){
     await completed(res)
   },ctx,true,err));return form
  };
- async function closeWitness(){if(witness){const x=witness;witness=null;if(x.challenge)try{await write(ctx,x.closePath,{challenge:x.challenge})}catch{}x.dialog.close();ctx.setDirty?.(false)}}
+ async function closeWitness(){if(witness){const x=witness;witness=null;if(x.challenge)try{await write(ctx,x.closePath,{challenge:x.challenge})}catch{}x.dialog.close();dirtyForm=false;ctx.setDirty?.(false)}}
  async function openWitness(r,s,person){
   if(ctx.me.role!=='manager'||!eligible(r).some(x=>x.id===s.id&&x.role==='teacher'))return;
   if(witness)return;
@@ -159,7 +161,7 @@ async function recordView(root,ctx,route){
   },ctx,true,err));return box
  }
  function supervisorReview(r){
-  const b=button('توقيع الاطلاع',()=>{const d=modal(root,'إثبات اطلاع المشرف');const name=dirty(ctx,input('text'));name.maxLength=150;d.append(label('اسم المشرف',name));const pad=signature(ctx,d,'توقيع المشرف');const reqId=crypto.randomUUID();d.append(action('حفظ الاطلاع',async()=>{if(!name.value.trim())throw Error('اكتب اسم المشرف.');await write(ctx,base(r)+'/supervisor-reviews',{requestId:reqId,version:r.version,expectedAccount:ctx.me.id,name:name.value.trim(),ink:pad.ink()});ctx.setDirty?.(false);d.close();ctx.notice('تم حفظ إثبات الاطلاع دون تعديل الأصل','success');render(r)},ctx,true,err));d.addEventListener('close',()=>ctx.setDirty?.(false),{once:true})});return b
+  const b=button('توقيع الاطلاع',()=>{const d=modal(root,'إثبات اطلاع المشرف');const name=dirty(ctx,input('text'));name.maxLength=150;d.append(label('اسم المشرف',name));const pad=signature(ctx,d,'توقيع المشرف');const reqId=crypto.randomUUID();d.append(action('حفظ الاطلاع',async()=>{if(!name.value.trim())throw Error('اكتب اسم المشرف.');await write(ctx,base(r)+'/supervisor-reviews',{requestId:reqId,version:r.version,expectedAccount:ctx.me.id,name:name.value.trim(),ink:pad.ink()});ctx.setDirty?.(false);d.close();ctx.notice('تم حفظ إثبات الاطلاع دون تعديل الأصل','success');render(r)},ctx,true,err));d.addEventListener('close',()=>{dirtyForm=false;ctx.setDirty?.(false)},{once:true})});return b
  }
  async function supervisorProofs(r,root){try{const data=await ctx.api(base(r)+'/supervisor-reviews');if(!active||current!==r||!root.isConnected||data.record!==r.id||data.account!==ctx.me.id||data.role!==ctx.me.role||data.school!==ctx.me.school||!Array.isArray(data.rows)||!data.rows.length)return;const box=elem('section',null,'panel clean-task-proof');box.append(elem('h3','إثباتات اطلاع المشرف'));for(const proof of data.rows){box.append(elem('p',proof.declaredName+' · إصدار '+proof.version),button('معاينة إثبات الاطلاع',()=>ctx.pdf(base(r)+'/supervisor-reviews/'+enc(proof.id)+'/pdf','إثبات اطلاع المشرف')))}root.append(box)}catch{}}
  async function evidence(f){if(!f?.data||!['application/pdf','image/jpeg','image/png'].includes(f.type))throw Error('المرفق غير متاح.');const bytes=Uint8Array.from(atob(f.data),c=>c.charCodeAt(0));const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');if(digest!==f.sha)throw Error('تعذر التحقق من المرفق الأصلي.');await ctx.previewBytes(bytes,f.name,f.type)}
@@ -178,8 +180,8 @@ async function recordView(root,ctx,route){
   }
   root.append(elem('p','تم تنفيذ المطلوب منك، وبانتظار المرحلة التالية.','muted'))
  }
- render(current);
- return()=>{active=false;if(witness){const x=witness;witness=null;try{x.dialog.close()}catch{}if(x.challenge)void ctx.api(x.closePath,{method:'POST',body:{challenge:x.challenge}}).catch(()=>{})}}
+ render(current);const timer=setInterval(async()=>{if(!active||polling||dirtyForm||document.hidden||!navigator.onLine||document.querySelector('dialog[open]')||root.querySelector('button:disabled'))return;polling=true;try{const fresh=await ctx.api(base(current));await verify(ctx);if(active&&root.isConnected&&!dirtyForm&&fresh.id===id&&fresh.version!==current.version&&!document.querySelector('dialog[open]')&&!root.querySelector('button:disabled'))render(fresh)}catch(e){if(active&&!dirtyForm&&[401,403,404].includes(e.status)){root.replaceChildren(heading('المعاملة غير متاحة'),button('رجوع',()=>ctx.back()));active=false}}finally{polling=false}},10000);
+ return()=>{active=false;clearInterval(timer);root.removeEventListener('input',markDraft);root.removeEventListener('change',markDraft);root.removeEventListener('pointerdown',markDraft);if(witness){const x=witness;witness=null;try{x.dialog.close()}catch{}if(x.challenge)void ctx.api(x.closePath,{method:'POST',body:{challenge:x.challenge}}).catch(()=>{})}}
 }
 
 async function revisionView(root,ctx,route){
@@ -202,7 +204,7 @@ async function hodoorView(root,ctx,route){
 }
 async function parentView(root,ctx,route){
  if(ctx.me.role!=='parent')throw Error('هذه الشاشة لولي الأمر فقط.');
- const head=heading('سجلات الأبناء والمتابعة'),date=input('date',validDate(route.params?.date)?route.params.date:today()),day=elem('div',null,'row'),contents=elem('div',null,'clean-task-list'),alerts=elem('details');alerts.append(elem('summary','التنبيهات السابقة'));root.append(head,day,contents,alerts);day.append(label('التاريخ',date));let active=true,fetching=false,editing=false,sending=false,fp='',generation=0;
+ const head=heading('سجلات الأبناء والمتابعة'),date=input('date',validDate(route.params?.date)?route.params.date:today()),day=elem('div',null,'row'),contents=elem('div',null,'clean-task-list'),alerts=elem('details');alerts.append(elem('summary','التنبيهات السابقة'));root.append(head,day,contents,alerts);day.append(label('التاريخ',date));let active=true,fetching=false,editing=false,sending=false,fp='',generation=0;const focusNotice=route.params?.noticeId,focusStudent=route.params?.student;if(focusNotice||focusStudent)head.append(button('كل سجلات الأبناء',()=>ctx.navigate('parent-records',{date:date.value})));
  function clear(){ctx.setDirty?.(false);editing=false}
  const mark=()=>{editing=true;ctx.setDirty?.(true)};
  function dirtyField(n){n.addEventListener('input',mark);n.addEventListener('change',mark);return n}
@@ -229,8 +231,8 @@ async function parentView(root,ctx,route){
  }
  async function load(force=false){if(!active||fetching||!validDate(date.value)||(!force&&(editing||sending||document.hidden||!navigator.onLine)))return;fetching=true;const d=date.value,gen=++generation;try{
   await verify(ctx);const from=new Date(Date.parse(d+'T12:00:00Z')-29*86400000).toISOString().slice(0,10);const [children,period,notices]=await Promise.all([ctx.api('attendance/parent-day?date='+enc(d)),ctx.api('attendance/period-workflow?date='+enc(d)),ctx.api('attendance/parent-alerts?'+new URLSearchParams({from,to:d}))]);await verify(ctx);
-  if(!active||gen!==generation||d!==date.value||(!force&&editing))return;const next=JSON.stringify([d,children,period,notices]);if(next===fp&&!force)return;fp=next;contents.replaceChildren(...children.map(x=>student(x,d)),...(period.items||[]).filter(x=>['parent-notified','replied','forwarded'].includes(x.status)).map(x=>followup(x,d)));if(!contents.childElementCount)contents.append(elem('p','لا توجد سجلات مصرح بها لهذا اليوم.','muted'));
-  const sum=alerts.querySelector('summary');alerts.replaceChildren(sum,...notices.map(x=>button((x.name||'تنبيه الطالب')+' · '+dateLabel(x.date),()=>{if(editing&&!confirm('ترك الرد غير المحفوظ؟'))return;clear();date.value=x.date;void load(true)})));
+  if(!active||gen!==generation||d!==date.value||(!force&&editing))return;const next=JSON.stringify([d,children,period,notices]);if(next===fp&&!force)return;fp=next;const visibleChildren=focusNotice?[]:focusStudent?children.filter(x=>x.student===focusStudent):children;const workflows=(period.items||[]).filter(x=>['parent-notified','replied','forwarded'].includes(x.status)&&(!focusNotice||x.id===focusNotice)&&(!focusStudent||x.student===focusStudent));contents.replaceChildren(...visibleChildren.map(x=>student(x,d)),...workflows.map(x=>followup(x,d)));if(!contents.childElementCount)contents.append(elem('p','لا توجد سجلات مصرح بها لهذا الاختيار.','muted'));
+  alerts.hidden=!!(focusNotice||focusStudent);const sum=alerts.querySelector('summary');alerts.replaceChildren(sum,...notices.map(x=>button((x.name||'تنبيه الطالب')+' · '+dateLabel(x.date),()=>{if(editing&&!confirm('ترك الرد غير المحفوظ؟'))return;clear();date.value=x.date;void load(true)})));
   const target=route.params?.noticeId?Array.from(contents.querySelectorAll('[data-notice-id]')).find(n=>n.dataset.noticeId===route.params.noticeId):route.params?.student?Array.from(contents.querySelectorAll('[data-student]')).find(n=>n.dataset.student===route.params.student):null;if(force&&target)target.scrollIntoView({block:'start'});
  }catch(e){if(e.name!=='AbortError'&&force)ctx.notice(e.message,'error')}finally{fetching=false}}
  let lastDate=date.value;date.addEventListener('change',()=>{if(editing&&!confirm('ترك الرد غير المحفوظ؟')){date.value=lastDate;return}clear();lastDate=date.value;void load(true)});day.append(button('عرض اليوم',()=>{if(editing)return ctx.notice('احفظ ردك قبل التحديث.','info');void load(true)}));await load(true);const timer=setInterval(()=>load(false),10000);return()=>{active=false;clearInterval(timer)}

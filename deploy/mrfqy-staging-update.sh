@@ -1039,11 +1039,61 @@ if [[ "$clean_mode" == true ]]; then
   echo HANI_CLEAN_RETIRED_IMAGE_TAGS_REMAINING="$old_tags"
   echo HANI_CLEAN_OLD_RUNTIME_IMAGES_REVIEWED
 fi
-# The optional private-layout recovery is deliberately after release commit.
-# Failure is reported but cannot roll back or block the unrelated release.
-if [[ "$clean_mode" == true && -n "${HANI_CLEAN_TIMETABLE_LAYOUT_SHA:-}" && "${HANI_CLEAN_TIMETABLE_RESTORE_CONFIRM:-}" == RESTORE_LAYOUT_ONLY ]]; then
-  if ! bash deploy/clean-timetable-restore.sh "$HANI_CLEAN_TIMETABLE_LAYOUT_SHA"; then
-    echo HANI_TIMETABLE_RESTORE_REFUSED_REVIEW_REQUIRED
+# The explicit private-layout recovery is deliberately after release commit.
+# A protected marker prevents repeated attempts by subsequent releases; even a
+# failed or interrupted attempt requires deliberate operator review.
+if [[ "$clean_mode" == true && ( -e deploy/clean-timetable-restore.txt || -L deploy/clean-timetable-restore.txt ) ]]; then
+  restore_valid=false
+  if [[ -f deploy/clean-timetable-restore.txt && ! -L deploy/clean-timetable-restore.txt ]]; then
+    mapfile -t restore_lines < deploy/clean-timetable-restore.txt
+    if [[ ${#restore_lines[@]} == 1 && "${restore_lines[0]}" =~ ^restore-layout-only[[:space:]]([a-f0-9]{64})$ && "${restore_lines[0]}" == "restore-layout-only ${BASH_REMATCH[1]}" ]]; then
+      restore_sha="${BASH_REMATCH[1]}"
+      restore_valid=true
+    fi
+  fi
+  if [[ "$restore_valid" != true ]]; then
+    echo HANI_TIMETABLE_RESTORE_REFUSED_INVALID_RELEASE_MARKER
+  else
+    restore_attempt="$state/clean-timetable-restore-attempted"
+    if [[ -e "$restore_attempt" || -L "$restore_attempt" ]]; then
+      if [[ -f "$restore_attempt" ]] && clean_reset_private "$restore_attempt"; then
+        mapfile -t restore_receipt < "$restore_attempt"
+        if [[ ${#restore_receipt[@]} == 4 && "${restore_receipt[0]}" == HANI_TIMETABLE_RESTORE_V1 && "${restore_receipt[1]}" == "$clean_generation" && "${restore_receipt[2]}" == "$restore_sha" && "${restore_receipt[3]}" =~ ^(ATTEMPTED|RESTORED_LAYOUT_ONLY|SKIPPED_EXISTING|SKIPPED_CHANGED_OR_EXISTING|REFUSED)$ ]]; then
+          echo HANI_TIMETABLE_RESTORE_ALREADY_ATTEMPTED
+        else
+          echo HANI_TIMETABLE_RESTORE_REFUSED_ATTEMPT_MARKER
+        fi
+      else
+        echo HANI_TIMETABLE_RESTORE_REFUSED_ATTEMPT_MARKER
+      fi
+    elif (set -C; printf '%s\n' HANI_TIMETABLE_RESTORE_V1 "$clean_generation" "$restore_sha" ATTEMPTED > "$restore_attempt"); then
+      restore_result=REFUSED
+      restore_output=""
+      if restore_output="$(HANI_CLEAN_TIMETABLE_RESTORE_CONFIRM=RESTORE_LAYOUT_ONLY bash deploy/clean-timetable-restore.sh "$restore_sha" 2>&1)"; then
+        case "$restore_output" in
+          HANI_TIMETABLE_RESTORED_LAYOUT_ONLY) restore_result=RESTORED_LAYOUT_ONLY ;;
+          HANI_TIMETABLE_SKIPPED_EXISTING) restore_result=SKIPPED_EXISTING ;;
+          HANI_TIMETABLE_SKIPPED_CHANGED_OR_EXISTING) restore_result=SKIPPED_CHANGED_OR_EXISTING ;;
+        esac
+      fi
+      # Only whitelisted status text is emitted: never an arbitrary exception,
+      # SQL payload, dump content or credentials.
+      case "$restore_result" in
+        RESTORED_LAYOUT_ONLY|SKIPPED_EXISTING|SKIPPED_CHANGED_OR_EXISTING) echo "HANI_TIMETABLE_$restore_result" ;;
+        REFUSED)
+          case "$restore_output" in
+            HANI_TIMETABLE_RESTORE_REFUSED_SOURCE_MISMATCH|HANI_TIMETABLE_RESTORE_REFUSED_SOURCE_MISSING|HANI_TIMETABLE_RESTORE_REFUSED_CHECKSUM|HANI_TIMETABLE_RESTORE_REFUSED_EXTRACTION|HANI_TIMETABLE_RESTORE_REFUSED_NO_VERIFIED_RESET) echo "$restore_output" ;;
+            *) echo HANI_TIMETABLE_RESTORE_REFUSED_REVIEW_REQUIRED ;;
+          esac ;;
+      esac
+      if restore_tmp="$(mktemp "$state/.timetable-attempt.XXXXXX")" && printf '%s\n' HANI_TIMETABLE_RESTORE_V1 "$clean_generation" "$restore_sha" "$restore_result" > "$restore_tmp" && mv -T "$restore_tmp" "$restore_attempt"; then
+        :
+      else
+        echo HANI_TIMETABLE_RESTORE_REFUSED_ATTEMPT_MARKER
+      fi
+    else
+      echo HANI_TIMETABLE_RESTORE_REFUSED_ATTEMPT_MARKER
+    fi
   fi
 fi
 echo "HANI_STAGE_RELEASE_NUMBER=V5.$release_number"

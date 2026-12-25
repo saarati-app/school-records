@@ -7,7 +7,7 @@ const ink={version:1,strokes:[{width:.012,points:[[.1,.2],[.5,.6],[.85,.3]]}]};
 const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
 test('production-like restricted reminder receipts, foreground teacher update and bounded release retry',{timeout:240000},async()=>{
  const db=new URL(process.env.CLEAN_PWA_UPDATE_DB);assert.equal(db.pathname,'/hani_clean_pwa_update');assert.equal(db.username,'hani_test');assert.ok(['127.0.0.1','localhost'].includes(db.hostname)||(process.env.GITHUB_ACTIONS==='true'&&db.hostname==='postgres'));
- const root=path.join(__dirname,'..'),pool=new Pool({connectionString:db.href});let appPool,server,browsers=[];
+ const root=path.join(__dirname,'..'),pool=new Pool({connectionString:db.href});let appPool,server,browsers=[],delayedRead=null;
  try{
  for(const f of ['schema.sql','sessions.sql','account-login-name.sql','legacy-stage.sql','staff-account-binding.sql','student-schema.sql','student-period-workflow.sql','student-period-replay.sql','daily-device.sql','notification-receipts.sql','school-notices.sql','teacher-portfolio.sql','academic-terms.sql','student-day-closure.sql','manager-identity.sql'])await pool.query(fs.readFileSync(path.join(root,'server-development',f),'utf8'));
  await pool.query(fs.readFileSync(path.join(root,'drafts/staff-reconciliation/staff-evidence-schema.sql'),'utf8'));
@@ -23,6 +23,7 @@ test('production-like restricted reminder receipts, foreground teacher update an
  const gen='2'.repeat(40),makeAssets=(n)=>require('../server-development/start.cjs').cleanPublicAssets(root,{HANI_PILOT_RELEASE_SHA:sha('fixture'+n).slice(0,40),HANI_PILOT_RELEASE_NUMBER:String(n),HANI_CLEAN_GENERATION:gen,HANI_PILOT_DEPLOYED_AT:'2028-01-01T00:00:00Z'}),assets=makeAssets(946);
  const pushed=[],transport={generateVAPIDKeys:()=>({publicKey:'synthetic-public',privateKey:'synthetic-private'}),sendNotification:async(s,p)=>pushed.push({endpoint:s.endpoint,...JSON.parse(p)})};
  const push=pushOpen(appPool,{inbox,transport,clean:true});server=serve(records,auth,assets,{cleanCutover:true,cleanGeneration:gen,academicTerms:terms,legacyStage:stage,studentStore:students,staffLedger:staff,paperAttendance:true,loginNames:true,allowInsecureDevelopment:true,notificationInbox:inbox,push});
+ const actualHandler=server.listeners('request')[0];server.removeListener('request',actualHandler);server.on('request',(req,res)=>{if(delayedRead&&req.url==='/api/signing/notification-summary'&&req.headers['x-hani-role']==='teacher'&&req.headers['x-hani-expected-account']===delayedRead.actor){const d=delayedRead;delayedRead=null;d.seen();d.wait.then(()=>{if(!res.destroyed&&!res.writableEnded)actualHandler(req,res)});return;}actualHandler(req,res);});
  await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port,api=origin+'/api/signing';
  const day=new Date(Date.now()+10800000);day.setUTCDate(day.getUTCDate()-1);while(day.getUTCDay()>4)day.setUTCDate(day.getUTCDate()-1);const date=day.toISOString().slice(0,10),from=new Date(+day-30*86400000).toISOString().slice(0,10),to=new Date(+day+30*86400000).toISOString().slice(0,10);
  for(const [engine,opts,key] of [[chromium,{viewport:{width:1280,height:800}},'desktop'],[webkit,{...devices['iPad Mini']},'ipad'],[webkit,{...devices['iPhone 13']},'iphone']]){
@@ -69,10 +70,10 @@ test('production-like restricted reminder receipts, foreground teacher update an
   p.once('dialog',d=>d.accept());await p.locator('[data-route=home]').click();await p.locator('html[data-release-number="949"]').waitFor({timeout:25000});await p.locator('[data-view=home]').waitFor();assert.equal(await p.locator('input[name=username]').count(),0);
   // Simulate a slow read on home exactly as a PWA foreground/manual check. A
   // harmless GET must no longer block a verified release change.
-  let held=false,releaseRead,seenRead;const seen=new Promise(r=>seenRead=r),hold=new Promise(r=>releaseRead=r);
-  await p.route('**/api/signing/notification-summary',async route=>{if(!held){held=true;seenRead();await hold;try{await route.continue()}catch{}}else await route.continue()});
-  await p.evaluate(()=>window.dispatchEvent(new Event('focus')));await Promise.race([seen,new Promise((_,reject)=>setTimeout(()=>reject(Error('poll did not begin')),18000))]);
-  Object.assign(assets,makeAssets(950));await p.locator('#refresh').click();await p.locator('html[data-release-number="950"]').waitFor({timeout:12000});releaseRead();await p.unroute('**/api/signing/notification-summary');await p.locator('[data-view=home]').waitFor();
+  let releaseRead,seenRead;const seen=new Promise(r=>seenRead=r),hold=new Promise(r=>releaseRead=r);delayedRead={actor:t.id,seen:seenRead,wait:hold};
+  try{await p.evaluate(()=>window.dispatchEvent(new Event('focus')));await p.locator('#refresh').click();await Promise.race([seen,new Promise((_,reject)=>setTimeout(()=>reject(Error('server did not receive teacher poll')),22000))]);
+   Object.assign(assets,makeAssets(950));await p.locator('#refresh').click();await p.locator('html[data-release-number="950"]').waitFor({timeout:12000});await p.locator('[data-view=home]').waitFor();
+  }finally{delayedRead=null;releaseRead()}
   const marker=await p.evaluate(()=>window.fixtureSameDocument='same-document');await p.evaluate(()=>window.dispatchEvent(new Event('pageshow')));await p.locator('#refresh').click();await p.waitForTimeout(1200);assert.equal(await p.evaluate(()=>window.fixtureSameDocument),marker);assert.equal(await p.locator('html').getAttribute('data-release-number'),'950');
   console.log('CLEAN_SAFE_RELEASE_HOME_READ_DIRTY_FOREGROUND_NO_RELOAD_LOOP_PASS',key);
   if(key==='desktop'){

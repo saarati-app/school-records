@@ -44,6 +44,15 @@ if(cleanAcademic){
 async function guardDates(from,to=from){if(selectedAcademic||cleanAcademic)academic.checkDates(await termScope(),from,to);}
 async function guardEvents(events){if(selectedAcademic||cleanAcademic){if(!Array.isArray(events))fail(400,'Invalid dated events');for(const e of events)await guardDates(e.from||e.date||e.day,e.to||e.from||e.date||e.day);}}
 
+if(p==='/api/signing/teacher-portfolio/pdf'&&options.teacherPortfolio){
+ if(req.method!=='GET')fail(405,'Method not allowed');
+ const q=parsedUrl.searchParams;if(q.getAll('year').length!==1||q.getAll('teacher').length>1)fail(400,'حدد العام الدراسي والمعلم.');
+ const profile=await auth.profile(a);
+ const bytes=await options.teacherPortfolio.pdf(a,q.get('teacher'),q.get('year'),await termScope());
+ const current=await checkRole(await auth.verify(token)),live=await auth.profile(current);
+ if(live.id!==profile.id||live.school!==profile.school||live.role!==profile.role)fail(403,'Account changed');
+ res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','application/pdf');res.setHeader('Content-Disposition','inline; filename="teacher-portfolio.pdf"');return res.end(bytes);
+}
 if(p==='/api/signing/clean-documents/catalog'&&req.method==='GET')return res.end(JSON.stringify(await store.cleanCatalog(a,await termScope(false))));
 if(p==='/api/signing/clean-documents'&&req.method==='GET')return res.end(JSON.stringify(await store.cleanList(a,await termScope(false))));
 if(p==='/api/signing/clean-documents'&&req.method==='POST'){if((await auth.profile(a)).role!=='manager')fail(403,'Manager only');const result=await store.cleanCreate(a,await body(req,150000),await termScope());res.statusCode=201;return res.end(JSON.stringify(result));}

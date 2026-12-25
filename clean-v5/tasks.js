@@ -1,13 +1,14 @@
+import {isolatedDate,todayISO} from './dates.js';
 // Clean, independently mounted task and notification views. No legacy DOM or navigation.
 const roles={manager:'المدير',teacher:'المعلم',parent:'ولي الأمر',supervisor:'المشرف',student:'الطالب'};
 const notifLabels={'signature-request':'طلب توقيع','signature-approval':'طلب اعتماد','period-missing-submission':'متابعة حصة لم تكتمل','period-followup-reply':'رد ولي الأمر على متابعة الحصة','period-followup-submitted':'متابعة الحصة','period-followup-parent-notified':'متابعة الطالب','period-followup-parent-reply':'رد ولي الأمر','period-followup-forwarded':'إفادة ولي الأمر','absence-review':'إفادة غياب طالب','attendance-review':'مراجعة غياب الطلاب','day-inquiry':'طلب إفادة عن غياب','daily-absence':'غياب يوم كامل','period-absence':'غياب حصة','leave':'استئذان طالب','message':'مراسلة معتمدة','message-review':'مراسلة تنتظر الاعتماد','period-followup-outgoing':'متابعة طالب بانتظار ولي الأمر','period-followup-review':'متابعة حصة تنتظر اعتماد المدير','period-followup-notice':'إشعار متابعة معتمد من المدير','period-followup-reply-review':'رد ولي أمر ينتظر الاعتماد'};
 const types={'present':'حاضر','absent':'غائب','unrecorded':'لم يرصد','excused-leave':'مستأذن','partial':'حاضر جزئياً',completed:'تم','not-completed':'لم يتم','not-applicable':'لا ينطبق'};
 const fields={participation:'المشاركة',homework:'الواجب',recitation:'التسميع',behavior:'السلوك',skills:'المهارات',notes:'ملاحظات',learning:'متابعة تعليمية',homeworkNote:'ملاحظة الواجب',assessment:'التقييم',comment:'التعليق',lateMinutes:'دقائق التأخر',educational:'المتابعة التعليمية',note:'ملاحظة',academic:'متابعة تعليمية',test:'اختبار',instructions:'التعليمات',performance:'الأداء'};
 const workflowStates={submitted:'بانتظار مراجعة المدير',internal:'محفوظ داخليًا','parent-notified':'بانتظار ولي الأمر',replied:'الرد بانتظار مراجعة المدير',forwarded:'تم إرسال الرد للمعلم',pending:'بانتظار اعتماد المدير',approved:'معتمدة',rejected:'غير معتمدة',unseen:'لم يطلع ولي الأمر',seen:'بانتظار إفادة ولي الأمر'};
-const enc=encodeURIComponent, today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date());
+const enc=encodeURIComponent, today=todayISO;
 const validId=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,128}$/.test(v);
 const validDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
-const dateLabel=v=>validDate(v)?new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{timeZone:'Asia/Riyadh',day:'2-digit',month:'2-digit',year:'numeric',numberingSystem:'arab'}).format(new Date(v+'T12:00:00Z'))+' · '+v:'';
+const dateLabel=v=>validDate(v)?isolatedDate(v)+' · '+isolatedDate(v,'gregory'):'';
 const elem=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined&&txt!==null)n.textContent=String(txt);if(cls)n.className=cls;return n;};
 function button(txt,fn,primary=false){const b=elem('button',txt,'btn'+(primary?' primary':''));b.type='button';b.onclick=fn;return b}
 function heading(txt,sub){const h=elem('header',null,'clean-task-heading');h.append(elem('h2',txt));if(sub)h.append(elem('p',sub,'muted'));return h}

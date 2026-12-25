@@ -1,15 +1,15 @@
+import {calendarParts,isolatedDate,todayISO} from './dates.js';
 /* Clean, same-document manager absence workflow. No legacy or hidden forms. */
 const dayMs=86400000;
-const format=new Intl.DateTimeFormat('en-GB',{calendar:'islamic-umalqura',numberingSystem:'latn',timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'});
 const names=new Intl.DateTimeFormat('ar-SA',{weekday:'long',timeZone:'Asia/Riyadh'});
 const ar=value=>String(value).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
-const parts=day=>Object.fromEntries(format.formatToParts(new Date(day+'T12:00:00Z')).map(p=>[p.type,p.value]));
-const hijri=day=>{if(!validDay(day))return 'غير محدد';const p=parts(day);return '\u2066'+ar([p.year,p.month,p.day].join('/'))+'\u2069 هـ'};
+const parts=calendarParts;
+const hijri=day=>validDay(day)?isolatedDate(day):'غير محدد';
 const shift=(day,n)=>new Date(Date.parse(day+'T12:00:00Z')+n*dayMs).toISOString().slice(0,10);
 const weekday=day=>new Date(day+'T12:00:00Z').getUTCDay();
 const validDay=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d+'T12:00:00Z').toISOString().slice(0,10)===d;
 const workingDay=d=>validDay(d)&&weekday(d)<5;
-const today=()=>new Date(Date.now()+3*3600000).toISOString().slice(0,10);
+const today=todayISO;
 const dayLabel=d=>validDay(d)?names.format(new Date(d+'T12:00:00Z'))+' — '+hijri(d):'غير محدد';
 const inTerm=(d,t)=>validDay(d)&&(!t?.from||d>=t.from)&&(!t?.to||d<=t.to);
 export function defaultAbsenceDay(now,term){
@@ -154,7 +154,7 @@ function dateButton(label,value,term,setValue){
  function open(){const d=statusBox('اختيار '+label+' بالهجري'),nav=E('div','row'),days=E('div','absence-calendar'),monthLabel=E('strong',''),prev=B('السابق',()=>move(-1)),next=B('التالي',()=>move(1));nav.append(prev,monthLabel,next);d.append(nav,days,B('إغلاق',()=>d.close()));
   let month=selected||defaultAbsenceDay(today(),term)||term?.from||today();month=shift(month,1-Number(parts(month).day));
   function move(n){if(n<0){const previous=shift(month,-1);month=shift(previous,1-Number(parts(previous).day))}else{let v=shift(month,29);if(Number(parts(v).day)!==1)v=shift(v,1);month=v}paintMonth()}
-  function paintMonth(){const p=parts(month);monthLabel.textContent=ar(p.month+'/'+p.year)+' هـ';days.replaceChildren();for(const n of ['أحد','اثن','ثلا','أرب','خمي','جمع','سبت'])days.append(E('small','muted',n));for(let i=0;i<weekday(month);i++)days.append(E('span'));for(let i=0;i<30;i++){const val=shift(month,i),p2=parts(val);if(p2.month!==p.month)break;const b=B(ar(i+1),()=>{selected=val;paint();setValue(val);d.close()});b.dataset.date=val;b.disabled=!workingDay(val)||!inTerm(val,term);b.setAttribute('aria-pressed',String(selected===val));days.append(b)}}
+  function paintMonth(){const p=parts(month);monthLabel.textContent='\u2066'+ar(p.year+'/'+p.month)+'\u2069 هـ';days.replaceChildren();for(const n of ['أحد','اثن','ثلا','أرب','خمي','جمع','سبت'])days.append(E('small','muted',n));for(let i=0;i<weekday(month);i++)days.append(E('span'));for(let i=0;i<30;i++){const val=shift(month,i),p2=parts(val);if(p2.month!==p.month)break;const b=B(ar(i+1),()=>{selected=val;paint();setValue(val);d.close()});b.dataset.date=val;b.disabled=!workingDay(val)||!inTerm(val,term);b.setAttribute('aria-pressed',String(selected===val));days.append(b)}}
   paintMonth();d.showModal();
  }
  paint();return {node:box,get value(){return selected},set(value){selected=value;paint()},disable(value){date.disabled=value}};

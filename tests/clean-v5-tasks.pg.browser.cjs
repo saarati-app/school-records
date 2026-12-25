@@ -25,7 +25,7 @@ test('clean exact task views against real PostgreSQL signing, witness, PDF, appr
   await pool.query(fs.readFileSync(path.join(root,'drafts/staff-reconciliation/staff-evidence-schema.sql'),'utf8'));
   const staff=require('../server-development/staff-ledger.cjs').open(pool,{boundRoster:true});
   const assets=require('../server-development/start.cjs').assets();
-  for(const [p,type,body] of [['/tasks-test.html','text/html; charset=utf-8',fixtureHtml],['/tasks-test-shell.js','application/javascript',fixtureJs],['/tasks-test.css','text/css',fs.readFileSync(path.join(root,'clean-v5/tasks.css'))],['/clean-v5/tasks.js','application/javascript',fs.readFileSync(path.join(root,'clean-v5/tasks.js'))]])assets[p]={type,body:Buffer.from(body)};
+  for(const [p,type,body] of [['/tasks-test.html','text/html; charset=utf-8',fixtureHtml],['/tasks-test-shell.js','application/javascript',fixtureJs],['/tasks-test.css','text/css',fs.readFileSync(path.join(root,'clean-v5/tasks.css'))],['/clean-v5/dates.js','application/javascript',fs.readFileSync(path.join(root,'clean-v5/dates.js'))],['/clean-v5/tasks.js','application/javascript',fs.readFileSync(path.join(root,'clean-v5/tasks.js'))]])assets[p]={type,body:Buffer.from(body)};
   server=serve(records,auth,assets,{legacyStage:stage,studentStore:students,staffLedger:staff,accountAdmin:adminOpen(pool),paperAttendance:true,allowInsecureDevelopment:true,notificationInbox:inbox,supervisorReviews:require('../server-development/supervisor-reviews.cjs').open(pool)});
   await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port,api=origin+'/api/signing';
   win=await chromium.launch();apple=await webkit.launch();

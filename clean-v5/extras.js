@@ -1,3 +1,4 @@
+import {calendarParts,hijriInput,isolatedDate,todayISO} from './dates.js';
 // Clean, same-document ancillary views. No inherited UI or external frames.
 const labels={home:'الرئيسية',records:'سجلاتي المدرسية','records-daily':'السجلات اليومية','records-weekly':'السجلات الأسبوعية','records-monthly':'السجلات الشهرية','records-annual':'السجلات السنوية','records-general':'السجلات العامة','student-review':'متابعات الطلاب وإفاداتهم','absence-folder':'الغياب والانتظار','absence-days':'الغياب حسب اليوم','absence-event':'مساءلة الغياب','waiting-day':'انتظار اليوم',messages:'المراسلات',reminders:'التذكيرات',absence:'مساءلات المعلمين','absence-new':'تسجيل غياب معلم','absence-teacher':'ملف غياب المعلم','absence-day':'غياب حسب اليوم',waiting:'حصص الانتظار',cumulative:'السجل التراكمي',meetings:'الاجتماعات',meeting:'الاجتماع',letters:'خطاباتي','blank-letter':'خطاب فارغ','assignment-letter':'خطاب تكليف',weekly:'متابعة الأعمال التحريرية',guides:'الأدلة',timetable:'الجدول المدرسي','student-attendance':'حضور وغياب الطلاب','class-followup':'متابعة الطلاب',hodoor:'تعطل حضوري',portfolio:'ملف الإنجاز',notices:'إعلانات المدرسة',tasks:'المهام','documents-archive':'السجلات المحفوظة','other-files':'ملفات أخرى'};
 const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
@@ -121,16 +122,16 @@ export function folderMenu(ctx,route,{parent}={}){
  }
  return details;
 }
-const today=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day};
-const hparts=d=>Object.fromEntries(new Intl.DateTimeFormat('en-GB-u-ca-islamic-umalqura-nu-latn',{timeZone:'Asia/Riyadh',day:'2-digit',month:'2-digit',year:'numeric'}).formatToParts(new Date(d+'T12:00:00Z')).map(p=>[p.type,p.value]));const ar=s=>String(s).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);const hijri=d=>{if(!legitimateDate(d))return 'غير محدد';const p=hparts(d);return '\u2066'+ar([p.day,p.month,p.year].join('/'))+'\u2069 هـ'};
+const today=todayISO;
+const ar=s=>String(s).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
+const hijri=d=>legitimateDate(d)?isolatedDate(d):'غير محدد';
 export async function dueReminders(ctx){if(ctx.me.role!=='manager')return [];const result=await ctx.api('clean-reminders',{term:false});return Array.isArray(result.items)?result.items:[];}
 const line=(parent,label,input)=>{const l=el('label','extra-label',label);if(!input.hasAttribute('aria-label'))input.setAttribute('aria-label',label);l.append(input);parent.append(l);return input};
 const input=(type,value='')=>{const i=el('input');i.type=type;i.value=value;return i};
 function dateField(parent,label,value){
  const wrapper=el('div','extra-label'),caption=el('strong','',label),h=el('input'),g=input('date',value);h.type='text';h.inputMode='numeric';h.placeholder='يوم/شهر/سنة هجري';h.setAttribute('aria-label',label+' هجري');
- const fmt=new Intl.DateTimeFormat('en-GB-u-ca-islamic-umalqura-nu-latn',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'});
- const parts=date=>Object.fromEntries(fmt.formatToParts(new Date(date+'T12:00:00Z')).map(p=>[p.type,p.value]));
- const show=()=>{if(!g.value)return;const p=parts(g.value);h.value=p.day+'/'+p.month+'/'+String(p.year).replace(/[^0-9]/g,'');h.setCustomValidity('')};
+ const parts=calendarParts;
+ const show=()=>{if(!g.value)return;h.value=hijriInput(g.value);h.setCustomValidity('')};
  const digits=s=>s.replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c)));
  h.addEventListener('change',()=>{const m=digits(h.value).match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);if(!m){h.setCustomValidity('أدخل التاريخ الهجري رقمياً');g.value='';return}const [,d,mo,y]=m,start=Date.UTC(Math.floor(Number(y)*0.970224+621.57),0,1);let found='';
   for(let t=start-366*86400000;t<start+5*366*86400000;t+=86400000){const iso=new Date(t).toISOString().slice(0,10),p=parts(iso);if(Number(p.year)===+y&&Number(p.month)===+mo&&Number(p.day)===+d){found=iso;break}}

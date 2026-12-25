@@ -18,10 +18,21 @@ test('clean shell uses real role credentials and scoped sessions, one-document n
  await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port;
  const call=async(role,expected)=>fetch(origin+'/api/signing/me',{headers:{cookie:'hani_session_'+role+'='+await auth.issue('clean-'+role),'x-hani-role':role,'x-hani-clean-client':'1','x-hani-expected-account':expected}});
  assert.equal((await call('manager','clean-teacher')).status,409);const ok=await call('manager','clean-manager');assert.equal(ok.status,200);assert.equal(ok.headers.get('X-Hani-Session-Account'),'clean-manager');
+ async function assertNumericDate(page){
+   const proof=await page.locator('.date-card').evaluate(async card=>{
+     const {displayDate}=await import('/clean-v5/dates.js?release='+'1'.repeat(40));
+     const nodes=[...card.querySelectorAll('bdi')],expected=[displayDate(new Date()),displayDate(new Date(),'gregory')];
+     const rows=nodes.map(n=>{const t=n.firstChild,r=(a,b)=>{const q=document.createRange();q.setStart(t,a);q.setEnd(t,b);return q.getBoundingClientRect().left;};return {text:n.textContent,dir:getComputedStyle(n).direction,left:r(0,4),middle:r(5,7),right:r(8,10)}})
+     return {rows,expected,known:displayDate('2026-12-25')};
+   });
+   assert.equal(proof.known,'١٤٤٨/٠٧/١٦');
+   assert.deepEqual(proof.rows.map(x=>x.text),proof.expected);
+   for(const row of proof.rows){assert.match(row.text,/^[٠-٩]{4}\/[٠-٩]{2}\/[٠-٩]{2}$/);assert.equal(row.dir,'ltr');assert.ok(row.left<row.middle&&row.middle<row.right,'physical year-left month-center day-right');}
+ }
  for(const [engine,device] of [[chromium,null],[webkit,'iPad Mini']]){
    const browser=await engine.launch();browsers.push(browser);const context=await browser.newContext(device?{...devices[device]}:{viewport:{width:1250,height:850}});const page=await context.newPage();
    const open=async role=>{await page.goto(origin+'/clean-v5/index.html?role='+role);await page.locator('input[name=username]').fill('clean-'+role);await page.locator('input[name=password]').fill(password);await page.getByRole('button',{name:'دخول',exact:true}).click();await page.locator('[data-view=home]').waitFor();};
-   await open('manager');assert.equal(await page.locator('[data-view=home] .folder').count(),5);assert.match(await page.locator('[data-view=home]').innerText(),/الفصل الدراسي الأول/);
+   await open('manager');await assertNumericDate(page);assert.equal(await page.locator('[data-view=home] .folder').count(),5);assert.match(await page.locator('[data-view=home]').innerText(),/الفصل الدراسي الأول/);
    let documents=0,old=[];page.on('request',r=>{if(r.isNavigationRequest()&&r.frame()===page.mainFrame())documents++;if(/hani-portal\.html|v5-original\/|hani-role-session\.js|hani-view-guard\.js/.test(r.url()))old.push(r.url());});
    const homeProof=await page.locator('[data-view=home] .folder').evaluateAll(cards=>cards.map(c=>{const st=getComputedStyle(c);return {route:c.dataset.folderRoute,bg:st.backgroundColor,align:st.textAlign,shadow:st.boxShadow,height:c.getBoundingClientRect().height,icon:c.querySelector('.folder-icon')?.textContent}}));assert.equal(new Set(homeProof.map(c=>c.bg)).size,5);assert.ok(homeProof.every(c=>c.align==='center'&&c.shadow!=='none'&&c.height>=145));assert.deepEqual(homeProof.map(c=>c.icon),['▤','✓','✉','▦','▣']);assert.match(await page.locator('.hero h1').innerText(),/منظومتي المدرسية/);assert.ok(await page.locator('.date-card bdi').first().innerText().then(t=>/^\d|^[٠-٩]/.test(t)));
    await page.getByRole('button',{name:/سجلاتي المدرسية/}).click();await page.locator('[data-view=records]').waitFor();assert.equal(await page.locator('[data-view=records] .folder').count(),5);
@@ -41,17 +52,17 @@ test('clean shell uses real role credentials and scoped sessions, one-document n
      const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('hani-clean-absence-queue-v1');r.onsuccess=()=>resolve(r.result);r.onerror=reject;});const raw=await new Promise((resolve,reject)=>{const r=db.transaction('jobs').objectStore('jobs').get(one.queueId);r.onsuccess=()=>resolve(r.result);r.onerror=reject;});db.close();let exact=null;const foreign=await m.list(other),sent=await m.replay(actor,term,gen,b=>{exact=b;return Promise.resolve({saved:true});});await m.enqueue(actor,term,gen,payload);const stale=await m.replay(actor,term,'2'.repeat(40),()=>{throw Error('must not send');});const left=await m.list(actor);if(left.length)await m.discard(actor,left[0].id);return {dedup:one.queueId===two.queueId,encrypted:raw.cipher instanceof ArrayBuffer&&!Object.hasOwn(raw,'body')&&!JSON.stringify(raw).includes('private synthetic queue body'),isolated:foreign.length===0,sent:sent.sent===1&&JSON.stringify(exact)===JSON.stringify(payload),stale:stale.review===1&&left[0].status==='review'};});
    assert.deepEqual(queueProof,{dedup:true,encrypted:true,isolated:true,sent:true,stale:true});
    // Real role-login creates distinct cookie without expiring the manager session.
-   await open('teacher');await page.goto(origin+'/clean-v5/index.html?role=teacher&view=task&id=fixture');await page.locator('#actor-proof').waitFor();assert.equal(await page.locator('#actor-proof').innerText(),'clean-teacher');
+   await open('teacher');await assertNumericDate(page);await page.goto(origin+'/clean-v5/index.html?role=teacher&view=task&id=fixture');await page.locator('#actor-proof').waitFor();assert.equal(await page.locator('#actor-proof').innerText(),'clean-teacher');
    await page.goto(origin+'/clean-v5/index.html?role=teacher&view=absence-new');await page.locator('[data-view=home]').waitFor();assert.equal(await page.locator('[data-view=absence-new]').count(),0);
    await page.goto(origin+'/clean-v5/index.html?role=manager');await page.locator('[data-view=home]').waitFor();
-   await open('parent');
+   await open('parent');await assertNumericDate(page);
    // The director issues a real school-scoped QR; the camera opens its URL, which logs in without a credential form.
    await page.goto(origin+'/clean-v5/index.html?role=supervisor');
    await page.getByText('امسح باركود المدرسة بكاميرا جهازك، أو افتح رابط المشرف الذي يرسله المدير.',{exact:true}).waitFor();
    assert.equal(await page.locator('input[name=username],input[name=password]').count(),0);
    const permit=await accounts.change({id:'clean-manager'},{action:'shared-supervisor',expectedManager:'clean-manager',enabled:true});
    const qr=origin+'/clean-v5/index.html?role=supervisor#'+new URLSearchParams({supervisor:permit.account,code:permit.code});
-   await page.goto(qr);await page.locator('[data-view=home]').waitFor();
+   await page.goto(qr);await page.locator('[data-view=home]').waitFor();await assertNumericDate(page);
    assert.equal(new URL(page.url()).hash,'');assert.equal(await page.locator('input[name=username],input[name=password]').count(),0);
    await page.getByRole('button',{name:/السجلات المعتمدة/}).click();await page.locator('#actor-proof').waitFor();assert.equal(await page.locator('#actor-proof').innerText(),permit.account);
    await page.goto(origin+'/clean-v5/index.html?role=manager');await page.locator('[data-view=home]').waitFor();
@@ -68,6 +79,17 @@ test('clean shell uses real role credentials and scoped sessions, one-document n
    await page.getByRole('link',{name:'بوابة المعلم',exact:true}).click();await page.locator('[data-view=home]').waitFor();assert.equal(await page.locator('input[name=username]').count(),0);
    await page.getByRole('button',{name:'الإعدادات',exact:true}).click();await page.getByRole('button',{name:'الانتقال إلى بوابة أخرى',exact:true}).click();await page.getByRole('link',{name:/بوابة المعلم/}).waitFor();
    await page.goto(origin+'/clean-v5/index.html?role=teacher');await page.locator('[data-view=home]').waitFor();
+   if(engine===webkit){
+     const phone=await browser.newContext({...devices['iPhone 13']});
+     // Reproduce the iOS Intl regression in the user's screenshots: numeric month
+     // unexpectedly returned as the Arabic month name for Arabic locale.
+     await phone.addInitScript(()=>{const native=Intl.DateTimeFormat.prototype.formatToParts;Intl.DateTimeFormat.prototype.formatToParts=function(...args){const p=native.apply(this,args),o=this.resolvedOptions();return o.calendar==='islamic-umalqura'&&o.locale.startsWith('ar')?p.map(x=>x.type==='month'?{...x,value:'رجب'}:x):p;};});
+     const p=await phone.newPage();
+     for(const r of ['manager','teacher','parent']){
+       await p.goto(origin+'/clean-v5/index.html?role='+r);await p.locator('input[name=username]').fill('clean-'+r);await p.locator('input[name=password]').fill(password);await p.getByRole('button',{name:'دخول',exact:true}).click();await p.locator('[data-view=home]').waitFor();await assertNumericDate(p);
+     }
+     await phone.close();
+   }
    await context.close();
  }
  console.log('HANI_CLEAN_SHELL_REAL_ROLE_LOGIN_NO_DOCUMENT_TRANSITIONS_PDF_AND_INK_PASS');

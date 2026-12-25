@@ -72,6 +72,27 @@ function teacherColors(accounts){
 }
 module.exports={normalize,teacherView,teacherColors,assignableSubject};
 
+// Only a completely untouched, automatically/manually prepared blank day
+// can be replaced with its actual timetable. Recorded marks, workflow replies,
+// waiting assignments and official archives remain immutable.
+const sameSlotSchedule=(a,b)=>JSON.stringify((a||[]).map(p=>[p.period,p.start,p.end,p.subject||'',p.teacher||null]))===JSON.stringify(b.map(p=>[p.period,p.start,p.end,p.subject||'',p.teacher||null]));
+async function planEmptyPreparedRebase(c,actor,row,periods,archiveReady,workflowReady){
+ const old=row.state,pristineRoot=new Set(['student','date','slots','leave','dayDecision','profile','dailyApprovalRequired']),pristineSlot=new Set(['period','start','end','subject','teacher','status','scheduleVacancy']);
+ if(!old||!Array.isArray(old.slots)||old.student!==row.student||old.date!==row.day||old.leave!==null||old.dayDecision!==null||Object.keys(old).some(k=>!pristineRoot.has(k))||old.slots.some(p=>p.status!=='unrecorded'||Object.keys(p).some(k=>!pristineSlot.has(k))))fail(409,'يوجد حضور أو إجراء مسجل في فترة السريان؛ اختر تاريخًا لاحقًا لحماية السجلات.');
+ const audit=(await c.query('SELECT action,version FROM hani_student_audit WHERE school=$1 AND student=$2 AND day=$3 ORDER BY id',[actor.school,row.student,row.day])).rows;
+ if(!audit.length||audit.some(x=>!['prepare','prepare-automatic','timetable-prepare-rebase'].includes(x.action))||Number(audit.at(-1).version)!==Number(row.version))fail(409,'توجد تعديلات أو إجراءات سابقة في كشف الطلاب؛ لم يُستبدل الكشف.');
+ const linked=(await c.query('SELECT EXISTS(SELECT 1 FROM hani_student_events WHERE school=$1 AND student=$2 AND day=$3) OR EXISTS(SELECT 1 FROM hani_student_messages WHERE school=$1 AND student=$2 AND day=$3) OR EXISTS(SELECT 1 FROM hani_absence_replies WHERE school=$1 AND student=$2 AND day=$3) AS present',[actor.school,row.student,row.day])).rows[0]?.present;
+ if(linked||archiveReady&&await require('./student-day-closure.cjs').current(c,actor,row.day))fail(409,'يوجد سجل أو إفادة أو أرشيف محفوظ لهذا اليوم؛ لم يُستبدل الكشف.');
+ if(workflowReady){
+  const work=(await c.query('SELECT 1 FROM hani_student_period_work WHERE school=$1 AND student=$2 AND day=$3 LIMIT 1',[actor.school,row.student,row.day])).rowCount;
+  const changed=[...new Set([...old.slots.map(p=>p.period),...periods.map(p=>p.period)])].filter(n=>{const p=old.slots.find(x=>x.period===n),q=periods.find(x=>x.period===n);return !p||!q||!sameSlotSchedule([p],[q])});
+  const alerts=(await c.query('SELECT 1 FROM hani_student_period_alerts WHERE school=$1 AND day=$2 AND grade=$3 AND section=$4 AND period=ANY($5::int[]) LIMIT 1',[actor.school,row.day,Number(old.profile.grade),old.profile.section,changed])).rowCount;
+  if(work||alerts)fail(409,'توجد متابعة أو تنبيهات مرتبطة بالحصص المعدلة؛ حدد تاريخًا لاحقًا.');
+ }
+ const fresh=require('./student-attendance.cjs').dayRecord(row.student,row.day,periods);
+ fresh.slots=fresh.slots.map(p=>p.teacher===null&&assignableSubject(p.subject)?{...p,scheduleVacancy:true}:p);
+ return {...row,state:{...old,slots:fresh.slots},version:Number(row.version)};
+}
 // Publish an explicitly confirmed week as a new canonical revision, without
 // overwriting historical attendance, any previously approved revision, or
 // assignments for a different school.
@@ -91,11 +112,19 @@ async function publishWeek(c,actor,reference,sections,effective,{allowCoreVacanc
   })};
  });
  for(let weekday=0;weekday<5;weekday++)await c.query('SELECT pg_advisory_xact_lock(hashtext($1),18400+$2::integer)',[actor.school,weekday]);
+ const rebases=[],closure=require('./student-day-closure.cjs'),archiveReady=allowCoreVacancies&&await closure.ready(c),workflowReady=allowCoreVacancies&&(await c.query("SELECT to_regclass('public.hani_student_period_work') IS NOT NULL AND to_regclass('public.hani_student_period_alerts') IS NOT NULL AS ready")).rows[0]?.ready===true;
+ if(archiveReady){
+  const dates=(await c.query("SELECT DISTINCT day::text AS day FROM hani_student_days WHERE school=$1 AND day >= $2::date ORDER BY day LIMIT 501",[actor.school,effective])).rows;
+  if(dates.length>500)fail(409,'عدد الأيام كبير؛ راجع فترة سريان الجدول.');
+  for(const r of dates)await closure.lock(c,actor,r.day);
+ }
  for(const group of groups){
   const prev=await c.query('SELECT 1 FROM hani_class_timetable WHERE school=$1 AND grade=$2 AND section=$3 AND effective >= $4::date LIMIT 1',[actor.school,group.grade,group.section,effective]);
   if(prev.rowCount)fail(409,'يوجد جدول معتمد بهذا التاريخ أو بعده. اختر تاريخًا أحدث لعدم حذف التاريخ السابق.');
-  const prepared=await c.query("SELECT 1 FROM hani_student_days WHERE school=$1 AND day >= $4::date AND state->'profile'->>'grade'=$2 AND state->'profile'->>'section'=$3 LIMIT 1",[actor.school,String(group.grade),group.section,effective]);
-  if(prepared.rowCount)fail(409,'هناك حضور محفوظ في فترة السريان؛ حدد تاريخًا لاحقًا.');
+  const prepared=await c.query("SELECT student,day::text AS day,version,state FROM hani_student_days WHERE school=$1 AND day >= $4::date AND state->'profile'->>'grade'=$2 AND state->'profile'->>'section'=$3 ORDER BY day,student LIMIT 5001 FOR UPDATE",[actor.school,String(group.grade),group.section,effective]);
+  if(prepared.rowCount&&!allowCoreVacancies)fail(409,'هناك حضور محفوظ في فترة السريان؛ حدد تاريخًا لاحقًا.');
+  if(prepared.rowCount>5000)fail(409,'عدد كشوف الحضور كبير؛ راجع فترة السريان.');
+  for(const row of prepared.rows){const weekday=new Date(row.day+'T12:00:00Z').getUTCDay(),periods=group.days[weekday];if(!periods)fail(409,'توجد كشوف لأيام غير دراسية؛ لم يتم تعديلها.');if(sameSlotSchedule(row.state?.slots,periods))continue;rebases.push(await planEmptyPreparedRebase(c,actor,row,periods,archiveReady,workflowReady));}
  }
  for(let weekday=0;weekday<5;weekday++){
   const old=(await c.query(`WITH versions AS (SELECT grade,section,effective,periods,lead(effective) OVER(PARTITION BY grade,section ORDER BY effective) AS ends FROM hani_class_timetable WHERE school=$1 AND weekday=$2) SELECT grade,section,effective::text,periods FROM versions WHERE ends IS NULL OR ends>$3::date LIMIT 5001`,[actor.school,weekday,effective])).rows;
@@ -110,7 +139,8 @@ async function publishWeek(c,actor,reference,sections,effective,{allowCoreVacanc
   const result=await c.query('INSERT INTO hani_class_timetable(school,grade,section,weekday,effective,periods,approved_by) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7) ON CONFLICT DO NOTHING',[actor.school,g.grade,g.section,weekday,effective,JSON.stringify(g.days[weekday]),actor.id]);
   if(result.rowCount!==1)fail(409,'تغير الجدول أثناء الاعتماد');
  }
- return {effective,sections:Object.fromEntries(groups.map(g=>[String(g.grade),g.section])),days:groups.length*5};
+ for(const row of rebases){const q=await c.query('UPDATE hani_student_days SET state=$1::jsonb,version=$2 WHERE school=$3 AND student=$4 AND day=$5 AND version=$6',[JSON.stringify(row.state),row.version+1,actor.school,row.student,row.day,row.version]);if(q.rowCount!==1)fail(409,'تغير كشف الطلاب أثناء التفعيل؛ لم يُعتمد الجدول.');await c.query('INSERT INTO hani_student_audit(school,student,day,actor,action,version) VALUES($1,$2,$3,$4,$5,$6)',[actor.school,row.student,row.day,actor.id,'timetable-prepare-rebase',row.version+1]);}
+ return {effective,sections:Object.fromEntries(groups.map(g=>[String(g.grade),g.section])),days:groups.length*5,...(rebases.length?{blankPreparedRebased:rebases.length}:{})};
 }
 module.exports.publishWeek=publishWeek;
 

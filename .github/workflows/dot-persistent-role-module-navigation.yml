@@ -1,7 +1,7 @@
 name: Dot persistent role module navigation
 on:
   push:
-    branches: [hani-v5-6-development, task/v5-persistent-role-module-navigation-v520-20261224, task/v5-21-app-shell-notification-integrated-20261224, task/v5-role-pwa-acceptance-fixture-20261224, task/v5-academic-full-integration-20261224]
+    branches: [task/v5-manager-matters-and-notices-20261225, hani-v5-6-development, task/v5-persistent-role-module-navigation-v520-20261224, task/v5-21-app-shell-notification-integrated-20261224, task/v5-role-pwa-acceptance-fixture-20261224, task/v5-academic-full-integration-20261224]
     paths: ['hani-view-guard.js','hani-attendance-ui.js','hani-staff-ledger.js','hani-school-notices.js','hani-account-admin.js','hani-portal.js','hani-sequential-ui.js','hani-notification-inbox.js','v5-original/workflow44.js','server-development/sequential-http.cjs','tests/hani-app-module-navigation.pg.browser.cjs','.github/workflows/dot-persistent-role-module-navigation.yml']
 permissions:
   contents: read

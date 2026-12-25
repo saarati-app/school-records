@@ -1,7 +1,7 @@
 'use strict';
 // Reissue in the existing central record transaction. Never modify ledger dates,
 // names, waiting assignments, source PDFs, roster/slots or historical approvals.
-const {createHash}=require('node:crypto'),{inventory}=require('./legacy-inventory.cjs');
+const {createHash}=require('node:crypto'),{inventory,SNAPSHOT_MAX_BYTES}=require('./legacy-inventory.cjs');
 const purpose=require('./v5-meeting-purpose.cjs'),policy=require('./sequential-policy.cjs'),{rawScopeMatches}=require('./raw-semantic-scope.cjs');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 const clone=x=>JSON.parse(JSON.stringify(x)),sha=x=>createHash('sha256').update(x).digest('hex');
@@ -68,7 +68,7 @@ async function apply(c,a,r,expected,input){
   if(!d||d.agenda!==m.prefix+fields.agenda||d.recommendations!==fields.recommendations||d.decisions!==fields.decisions+m.suffix||JSON.stringify(d.purpose.attendance)!==JSON.stringify(m.d.purpose.attendance)||JSON.stringify(d.purpose.duties)!==JSON.stringify(m.d.purpose.duties))fail(409,'لم يحافظ التعديل على القالب والموقعين');
   m.raw.agenda=fields.agenda.split('\n').join('|');m.raw.recommendations4991=fields.recommendations.split('\n').join('|');m.raw.decisions=fields.decisions.split('\n').join('|');
   m.raw.reissued2026={record:r.id,version:r.version+1};
-  const manifest=inventory(m.stage.payload),json=JSON.stringify(m.stage.payload);if(Buffer.byteLength(json)>2*1024*1024)fail(413,'ملف المحضر أكبر من الحد المسموح');
+  const manifest=inventory(m.stage.payload),json=JSON.stringify(m.stage.payload);if(Buffer.byteLength(json)>SNAPSHOT_MAX_BYTES)fail(413,'ملف المحضر أكبر من الحد المسموح');
   const changed=await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[a.school,json,a.id,m.stage.revision]);
   if(changed.rowCount!==1)fail(409,'تغير المحضر الأصلي');
   await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[a.school,changed.rows[0].revision,json,manifest.sha256,a.id]);

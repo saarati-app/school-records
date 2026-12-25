@@ -1039,6 +1039,13 @@ if [[ "$clean_mode" == true ]]; then
   echo HANI_CLEAN_RETIRED_IMAGE_TAGS_REMAINING="$old_tags"
   echo HANI_CLEAN_OLD_RUNTIME_IMAGES_REVIEWED
 fi
+# The optional private-layout recovery is deliberately after release commit.
+# Failure is reported but cannot roll back or block the unrelated release.
+if [[ "$clean_mode" == true && -n "${HANI_CLEAN_TIMETABLE_LAYOUT_SHA:-}" && "${HANI_CLEAN_TIMETABLE_RESTORE_CONFIRM:-}" == RESTORE_LAYOUT_ONLY ]]; then
+  if ! bash deploy/clean-timetable-restore.sh "$HANI_CLEAN_TIMETABLE_LAYOUT_SHA"; then
+    echo HANI_TIMETABLE_RESTORE_REFUSED_REVIEW_REQUIRED
+  fi
+fi
 echo "HANI_STAGE_RELEASE_NUMBER=V5.$release_number"
 echo HANI_STAGE_UPDATE_OK
 

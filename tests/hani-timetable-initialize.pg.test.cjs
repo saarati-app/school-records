@@ -33,8 +33,23 @@ test('one-time timetable restore preserves the current school and never overwrit
  assert.equal((await pool.query('SELECT count(*)::int n FROM hani_class_timetable WHERE school=$1',[school])).rows[0].n,0);
  const visible=await (await call(token)).json();assert.equal(visible.draftPending,true);assert.equal(visible.approvedEffective,null);assert.deepEqual(visible.reference.grades,reference.grades);
  assert.equal((await call(token,{...req,revision:staged.revision})).status,409);
- // A truly empty new school can also initialize without installing any staff or attendance data.
- const empty=await call(emptyToken,{...req,expectedAccount:m3,revision:0});assert.equal(empty.status,200);assert.equal((await stage.read({id:m3})).revision,1);
+ // Exercise the same protected COPY parser and selected layout-only restore used
+ // by the runtime hook. Fake source includes old school data and assignments;
+ // neither is allowed to appear in the new stage.
+ const restore=require('../server-development/clean-timetable-restore.cjs');
+ const encode=v=>v===null?'\\N':String(v).replace(/\\/g,'\\\\').replace(/\t/g,'\\t').replace(/\n/g,'\\n').replace(/\r/g,'\\r');
+ const oldData={...payload,school:'OLD SCHOOL MUST NOT RESTORE',events:[{oldOnly:'sensitive fixture'}],v5TimetableReference:{...reference,assignments:[{account:'old-teacher-not-present',grade:3,key:'B'}],originalPdf:'old fixture data not restored'}};
+ const line=[school3,8,JSON.stringify(oldData),'retired-manager','2028-01-01'].map(encode).join('\t');
+ const exportText='-- only a harmless sample of a table dump\nCOPY public.hani_legacy_stage (school, revision, payload, updated_by, updated_at) FROM stdin;\n'+line+'\n\\.\n';
+ const {assignments,...layout}=require('../server-development/v5-timetable-reference.cjs').normalize(reference,[]);
+ const digest=restore.layoutDigest(layout);
+ assert.throws(()=>restore.selectLayout(oldData,'0'.repeat(64)),{restoreCode:'SOURCE_MISMATCH'});
+ assert.throws(()=>restore.extractPayload(exportText+'COPY public.other (school, payload) FROM stdin;\n','fixture-empty'),{restoreCode:'DUMP_INVALID'});
+ await assert.rejects(()=>restore.apply(pool,{text:exportText,expected:'0'.repeat(64),owner:m3,school:school3}),{restoreCode:'SOURCE_MISMATCH'});
+ assert.equal((await stage.read({id:m3})).revision,0);
+ assert.equal(await restore.apply(pool,{text:exportText,expected:digest,owner:m3,school:school3}),'RESTORED_LAYOUT_ONLY');
+ const empty=await stage.read({id:m3});assert.equal(empty.revision,1);assert.equal(empty.payload.school,undefined);assert.deepEqual(empty.payload.events,[]);assert.deepEqual(empty.payload.staff,[]);assert.deepEqual(empty.payload.v5TimetableReference.assignments,[]);assert.equal(empty.payload.v5TimetableReference.originalPdf,undefined);
+ assert.equal(await restore.apply(pool,{text:exportText,expected:digest,owner:m3,school:school3}),'SKIPPED_EXISTING');
  console.log('HANI_PRIVATE_TIMETABLE_INIT_ONLY_ATOMIC_EMPTY_PRESERVES_STAFF_NO_PUBLISH_PASS');
  }finally{if(server)await new Promise(r=>server.close(r));await pool.end();}
 });

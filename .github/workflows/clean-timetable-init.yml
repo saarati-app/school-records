@@ -27,4 +27,5 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --omit=dev --no-audit --no-fund
+      - run: bash -n deploy/clean-timetable-restore.sh deploy/mrfqy-staging-update.sh
       - run: node --test tests/hani-timetable-initialize.pg.test.cjs

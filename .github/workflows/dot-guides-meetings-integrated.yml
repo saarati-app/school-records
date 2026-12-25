@@ -1,7 +1,7 @@
 name: V5 integrated official guides and meeting workflows
 on:
   push:
-    branches: [hani-v5-6-development, task/v5-guides-meetings-integrated-20261224, task/v5-monthly-meetings-20261224, task/v5-meeting-semester-navigation-20261224, task/v5-absence-complete-20261224, task/v5-meeting-semester-mounted-wait-20261224, task/v5-meeting-stable-navigation-sync-20261224, task/v5-meeting-complete-nested-press-20261224, task/v5-academic-full-integration-20261224]
+    branches: [task/v5-meeting-card-click-recovery-20261225, hani-v5-6-development, task/v5-guides-meetings-integrated-20261224, task/v5-monthly-meetings-20261224, task/v5-meeting-semester-navigation-20261224, task/v5-absence-complete-20261224, task/v5-meeting-semester-mounted-wait-20261224, task/v5-meeting-stable-navigation-sync-20261224, task/v5-meeting-complete-nested-press-20261224, task/v5-academic-full-integration-20261224]
 permissions:
   contents: read
 jobs:

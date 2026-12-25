@@ -6,3 +6,10 @@
 
 /* Unified blue entry ink; official identity labels remain unchanged. */
 #view input:not([type=checkbox]):not([type=radio]):not([type=file]),#view textarea,#view [contenteditable=true],dialog input:not([type=checkbox]):not([type=radio]):not([type=file]),dialog textarea{color:#194da6;caret-color:#194da6}
+
+/* Live task count replaces only the existing icon on related folder tiles. */
+.folder .task-count-number{font-variant-numeric:tabular-nums;font-size:clamp(35px,5.5vw,58px);font-weight:900;line-height:1;min-height:1em;color:var(--tile-ink)}
+.folder[data-task-count-state=required]{--tile-fill:#fff1ef;--tile-edge:#ecc2bd;--tile-ink:#8f242b}
+.folder[data-task-count-state=required] .task-count-number{color:#b12432}
+.folder[data-task-count-state=complete]{--tile-fill:#eef4fc;--tile-edge:#c4d5ed;--tile-ink:#234e82}
+.folder .task-count-label{font-weight:800;line-height:1.25}

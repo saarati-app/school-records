@@ -111,6 +111,23 @@ function routeNotice(ctx,item){
  if(item.kind==='attendance-review')return ctx.navigate('student-attendance',p);
  return ctx.notice('الإشعار محفوظ؛ افتح السجل المختص من القائمة.','info');
 }
+// One task projection for both the dashboard counts and the lists they open.
+function groupTasks(data,rows,workflow=[]){
+ const groups={mine:[],outgoing:[],completed:[]};
+ for(const r of rows){if(r.cancelled)continue;const group=r.group||(r.approved||r.approval?'completed':r.next||r.canApprove?'mine':'outgoing');if(Object.hasOwn(groups,group))groups[group].push(r);}
+ for(const w of workflow.filter(x=>x.status==='parent-notified'))groups.outgoing.push({id:w.id,noticeId:w.id,kind:'period-followup-outgoing',date:w.date||today(),period:w.period,student:w.student,state:'pending',_notice:true});
+ for(const i of data.items.filter(x=>!['signature-request','signature-approval'].includes(x.kind)&&x.actionRequired))groups[i.state==='completed'?'completed':'mine'].push({...i,_notice:true});
+ return groups;
+}
+async function loadTaskData(ctx,isBell=false){
+ await verify(ctx);
+ const [data,rawRows,teacherTasks,workflowData]=await Promise.all([ctx.api('notification-timeline'),isBell?Promise.resolve([]):ctx.api(ctx.me.role==='manager'?'records?taskView=1':'records'),!isBell&&ctx.me.role==='teacher'?ctx.api('teacher-tasks'):Promise.resolve(null),!isBell&&ctx.me.role==='manager'?ctx.api('attendance/period-workflow?date='+enc(today())).catch(()=>({items:[]})):Promise.resolve({items:[]})]);
+ const workflow=workflowData?.items||[],projections=new Map((teacherTasks?.items||[]).filter(x=>x.kind==='record').map(x=>[x.record,x]));
+ const rs=Array.isArray(rawRows)?rawRows.map(r=>{const t=projections.get(r.id);return t?{...r,...t,id:r.id,group:t.state==='pending'?'mine':t.state==='completed'?'completed':'outgoing'}:r}):rawRows;
+ await verify(ctx);if(!Array.isArray(data?.items)||!Array.isArray(rs))throw Error('تعذر تحميل القائمة');
+ return {data,rs,workflow};
+}
+export async function taskCounts(ctx){const {data,rs,workflow}=await loadTaskData(ctx);return Object.fromEntries(Object.entries(groupTasks(data,rs,workflow)).map(([key,rows])=>[key,rows.length]));}
 function listView(root,ctx,route){
  if(ctx.me.role==='supervisor'){root.append(heading(route.name==='notifications'?'الإشعارات':'مهامي'),elem('p','بوابة المشرف مخصصة للاطلاع، ولا توجد فيها مهام تنفيذية حاليًا.','muted'),button('السجلات المصرح بها',()=>ctx.navigate('supervisor-records')));return}
  let active=true,busy=false,selected=route.params?.group||'mine',nextTimer,fp='',last;
@@ -118,7 +135,6 @@ function listView(root,ctx,route){
  root.append(header,count,tabs,list);header.append(button('تحديث',()=>load(true)));
  const groupNames={mine:ctx.me.role==='manager'?'تنتظرني':'تحتاج توقيعك',outgoing:ctx.me.role==='manager'?'بانتظار الآخرين':'بانتظار الإجراء التالي',completed:'مكتملة'};
  const isBell=route.name==='notifications';
- const groups=rows=>Object.fromEntries(Object.keys(groupNames).map(g=>[g,rows.filter(r=>(r.group|| (r.approved||r.approval?'completed':r.next||r.canApprove?'mine':'outgoing'))===g&&!r.cancelled)]));
  function openItem(item){return action('فتح المعاملة',async()=>{if(!['signature-request','signature-approval'].includes(item.kind)&&item.state==='new'&&item.notificationId)try{await ctx.api('notification-opened',{method:'POST',body:{account:ctx.me.id,notificationId:item.notificationId}})}catch{}routeNotice(ctx,item)},ctx)}
  function notificationCard(i){const card=elem('article',null,'card clean-task-card');card.dataset.notificationState=i.state||'new';if(['signature-request','signature-approval'].includes(i.kind))card.dataset.recordId=i.id;const title=i.documentTitle||notifLabels[i.kind]||'إشعار مدرسي';const k=i.state==='completed'?'complete':i.state==='new'?'new':'pending';const open=openItem(i);open.classList.add('clean-task-open');open.textContent=title;card.addEventListener('click',e=>{if(!e.target.closest('button,details,a'))open.click()});card.append(open,badge(k==='complete'?'مكتمل':k==='new'?'جديد':'بانتظار الإجراء',k));if(i.documentPurpose)card.append(elem('strong',i.documentPurpose.startsWith('توقيع')?i.documentPurpose:'توقيع '+i.documentPurpose,'clean-task-purpose'));if(i.documentDate||i.date)card.append(elem('small',dateLabel(i.documentDate||i.date),'muted'));if(dutyText(i))card.append(elem('small',dutyText(i)));return card}
  function taskCard(r){const card=elem('article',null,'card clean-task-card');card.dataset.recordId=r.id;card.dataset.taskGroup=r.group||'';const open=button(taskTitle(r),()=>((approved(r)||r.group==='completed')&&Number.isInteger(r.version)?ctx.pdf(pdfPath({...r,approved:true}),taskTitle(r)):ctx.task(r.id)));open.classList.add('clean-task-open');card.addEventListener('click',e=>{if(!e.target.closest('button,details,a'))open.click()});card.append(open,badge(cancelledOfficial(r)?'ملغاة رسميًا':approved(r)||r.group==='completed'?'مكتمل':r.group==='mine'||r.next||r.canApprove?'تنتظرني':'بانتظار الآخرين',approved(r)||r.group==='completed'?'complete':'pending'));
@@ -127,10 +143,10 @@ function listView(root,ctx,route){
  if(ctx.me.role==='manager')card.append(menu(root,ctx,r,()=>load(true)));return card}
  function render(data,rs,workflow=[]){if(!active||!root.isConnected)return;count.textContent=(data.unfinishedCount??data.items.filter(x=>x.state!=='completed').length)+' غير منجز';last={data,rs,workflow};
   if(isBell){tabs.hidden=true;list.replaceChildren(...data.items.map(notificationCard));if(!list.childElementCount)list.append(elem('p','لا توجد إشعارات.','muted'));return}
-  const gg=groups(rs);for(const w of workflow.filter(x=>x.status==='parent-notified'))gg.outgoing.push({id:w.id,noticeId:w.id,kind:'period-followup-outgoing',date:w.date||today(),period:w.period,student:w.student,state:'pending',_notice:true});for(const i of data.items.filter(x=>!['signature-request','signature-approval'].includes(x.kind)&&x.actionRequired)){gg[i.state==='completed'?'completed':'mine'].push({...i,_notice:true})}
+  const gg=groupTasks(data,rs,workflow);count.textContent=gg.mine.length+' تحتاج إجراءك';
   tabs.replaceChildren();for(const [g,name] of Object.entries(groupNames)){const b=button('',()=>{selected=g;render(data,rs,workflow)});b.setAttribute('aria-pressed',String(selected===g));b.append(elem('strong',gg[g].length),elem('span',name));tabs.append(b)}list.replaceChildren(...(gg[selected]||gg.mine).map(r=>r._notice?notificationCard(r):taskCard(r)));if(!list.childElementCount)list.append(elem('p','لا توجد معاملات في هذه القائمة.','muted'));
  }
- async function load(force=false){if(!active||busy||document.hidden||!navigator.onLine||(!force&&root.querySelector('details[open],dialog[open]')))return;busy=true;try{await verify(ctx);const [data,rawRows,teacherTasks,workflowData]=await Promise.all([ctx.api('notification-timeline'),isBell?Promise.resolve([]):ctx.api(ctx.me.role==='manager'?'records?taskView=1':'records'),!isBell&&ctx.me.role==='teacher'?ctx.api('teacher-tasks'):Promise.resolve(null),!isBell&&ctx.me.role==='manager'?ctx.api('attendance/period-workflow?date='+enc(today())).catch(()=>({items:[]})):Promise.resolve({items:[]})]);const workflow=workflowData?.items||[];const projections=new Map((teacherTasks?.items||[]).filter(x=>x.kind==='record').map(x=>[x.record,x]));const rs=Array.isArray(rawRows)?rawRows.map(r=>{const t=projections.get(r.id);return t?{...r,...t,id:r.id,group:t.state==='pending'?'mine':t.state==='completed'?'completed':'outgoing'}:r}):rawRows;await verify(ctx);if(!Array.isArray(data?.items)||!Array.isArray(rs))throw Error('تعذر تحميل القائمة');const next=JSON.stringify([data,rs,workflow]);if(next!==fp||force||!last){fp=next;render(data,rs,workflow)}}catch(e){if(e.name!=='AbortError'&&force)ctx.notice(e.message||'تعذر تحديث القائمة','error')}finally{busy=false}}
+ async function load(force=false){if(!active||busy||document.hidden||!navigator.onLine||(!force&&root.querySelector('details[open],dialog[open]')))return;busy=true;try{const {data,rs,workflow}=await loadTaskData(ctx,isBell);const next=JSON.stringify([data,rs,workflow]);if(next!==fp||force||!last){fp=next;render(data,rs,workflow)}}catch(e){if(e.name!=='AbortError'&&force)ctx.notice(e.message||'تعذر تحديث القائمة','error')}finally{busy=false}}
  void load(true);nextTimer=setInterval(()=>load(false),10000);return()=>{active=false;clearInterval(nextTimer)}
 }
 async function recordView(root,ctx,route){

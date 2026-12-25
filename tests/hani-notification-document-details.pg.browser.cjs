@@ -78,6 +78,8 @@ test('actual absence, waiting and meeting notification names, Hijri dates, exact
  const unauthorized=await t.ctx.request.get(origin+'/api/signing/records?taskView=1',{headers:{'X-Hani-Role':'teacher'}});assert.equal(unauthorized.status(),403);
  await waitTask.getByText('توقيع حضوري').click();await m.page.locator('#in-person-dialog[open]').waitFor({timeout:25000});assert.equal(await m.page.locator('#connection').isVisible(),false);
  console.log('HANI_MANAGER_TASKS_SEPARATE_EXACT_REMINDER_PHYSICAL_PASS '+key);
+ await m.page.goto(origin+'/hani-archive.html?portal=1&role=manager');const archivedCard=m.page.locator('#rows article').filter({has:m.page.locator('[data-record-id="'+completeId+'"]')});await archivedCard.waitFor();const archiveSize=await archivedCard.boundingBox();await archivedCard.locator('.archive-menu-trigger').click();assert.equal(await archivedCard.getByRole('button',{name:'فتح المستند'}).isVisible(),true);assert.equal(await archivedCard.getByText('النسخة الرسمية محفوظة').isVisible(),true);assert.equal(await archivedCard.getByRole('button',{name:'حذف المعاملة'}).count(),0);assert.equal((await archivedCard.boundingBox()).height,archiveSize.height);await m.page.keyboard.press('Escape');assert.equal(await archivedCard.locator('.archive-record-menu').isVisible(),false);
+ console.log('HANI_IMMUTABLE_ARCHIVE_CARD_MENU_PASS '+key);
 
  await pool.query('DELETE FROM hani_sign_parent_links WHERE parent=$1 AND student=$2',[parent,child]);assert.equal((await call(p,'/notification-timeline')).items.length,0);
  await engine.close();browsers.pop();console.log('HANI_AUTHORIZED_NOTIFICATION_DOCUMENT_TITLE_DATE_STATE_PASS '+key);

@@ -73,7 +73,7 @@ test('actual absence, waiting and meeting notification names, Hijri dates, exact
  assert.ok(!(await call(t,'/notification-timeline')).items.some(x=>x.id===canDeleteId));assert.equal(await tv.locator('.task-menu-trigger').count(),0);
  console.log('HANI_MANAGER_RECORD_MENU_EXACT_CANCEL_APPROVED_PROTECTED_PASS '+key);
  // An actual card-area tap reaches the exact record, while secondary actions remain independent.
- await task.click({position:{x:20,y:15}});await m.page.waitForURL(u=>u.pathname==='/hani-sequential-ui.html'&&u.searchParams.get('record')===meeting);await m.page.goto(origin+'/hani-notification-inbox.html?portal=1&role=manager&view=tasks');await m.page.locator('#manager-tiles [data-group=outgoing]').click();await waitTask.waitFor();
+ await task.click({position:{x:100,y:15}});await m.page.waitForURL(u=>u.pathname==='/hani-sequential-ui.html'&&u.searchParams.get('record')===meeting);await m.page.goto(origin+'/hani-notification-inbox.html?portal=1&role=manager&view=tasks');await m.page.locator('#manager-tiles [data-group=outgoing]').click();await waitTask.waitFor();
  console.log('HANI_STATUS_CARD_TINT_SIZE_KEYBOARD_AND_TAP_PASS '+key);
  const unauthorized=await t.ctx.request.get(origin+'/api/signing/records?taskView=1',{headers:{'X-Hani-Role':'teacher'}});assert.equal(unauthorized.status(),403);
  await waitTask.getByText('توقيع حضوري').click();await m.page.locator('#in-person-dialog[open]').waitFor({timeout:25000});assert.equal(await m.page.locator('#connection').isVisible(),false);

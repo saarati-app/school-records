@@ -88,10 +88,10 @@
   const deletionMessage=()=>document.getElementById('task-delete-message');
   const deletionDialog=()=>document.getElementById('task-delete-dialog');
   const deletionConfirm=()=>document.getElementById('task-delete-confirm');
-  function closeDelete(){if(deletePosting)return;deleteTarget=null;if(deletionDialog().open)deletionDialog().close()}
+  function closeDelete(){if(deletePosting)return;deleteTarget=null;if(deletionDialog()?.open)deletionDialog().close()}
   function deleteError(e){if([401,403].includes(e.status)||/تغير الحساب|الجلسة/.test(e.message))return 'تغير الحساب؛ لم ننفذ حذفًا.';if(e.status===409||e.status===404)return 'تغيرت حالة السجل أو أصبح مكتملًا. حدّث القائمة؛ بقيت السجلات المحفوظة سليمة.';return 'تعذر تأكيد الحذف. أعد التحقق من السجل قبل المحاولة.'}
   async function beginDelete(me,r){
-    if(deletePosting||deleteTarget||!r.canDeleteRecord&&!r.canWithdrawAbsence)return;
+    if(deletePosting||deleteTarget||!r.canDeleteRecord&&!r.canWithdrawAbsence||!deletionDialog())return;
     closeMenu();const target={me,r,ready:false,absence:r.canWithdrawAbsence===true,body:{expectedAccount:me.id,version:r.version,reason:'إلغاء المعاملة من بطاقة المهام بأمر المدير'}};
     deleteTarget=target;$('task-delete-heading').textContent='حذف '+(r.documentTitle||'المعاملة');deletionMessage().textContent='جارٍ التحقق من حالة السجل…';deletionConfirm().disabled=true;$('task-delete-back').disabled=false;deletionDialog().showModal();
     try{
@@ -111,9 +111,9 @@
       target.ready=true;deletionMessage().textContent=target.message;deletionConfirm().disabled=false;
     }catch(e){if(deleteTarget===target&&deletionDialog().open)deletionMessage().textContent=deleteError(e)}
   }
-  $('task-delete-back').onclick=closeDelete;
-  deletionDialog().addEventListener('cancel',e=>{e.preventDefault();closeDelete()});
-  deletionConfirm().onclick=async()=>{
+  if($('task-delete-back'))$('task-delete-back').onclick=closeDelete;
+  deletionDialog()?.addEventListener('cancel',e=>{e.preventDefault();closeDelete()});
+  if(deletionConfirm())deletionConfirm().onclick=async()=>{
     const t=deleteTarget;if(!t?.ready||deletePosting||!deletionDialog().open)return;
     deletePosting=true;deletionConfirm().disabled=true;$('task-delete-back').disabled=true;
     try{
@@ -130,7 +130,7 @@
     const add=(label,run,cls='')=>{const b=el('button',label,cls);b.type='button';b.onclick=e=>{e.stopPropagation();closeMenu();run()};menu.append(b)};
     add(r?.group==='completed'?'عرض الملف':'فتح السجل',()=>open.click());
     if(r?.canReissue)add('تعديل وإعادة التوقيعات',()=>{const href='/hani-record-revision.html?portal=1&role=manager&record='+encodeURIComponent(r.id);if(window.HaniViewGuard?.navigate)window.HaniViewGuard.navigate(href);else location.assign(href)});
-    if(r?.canDeleteRecord||r?.canWithdrawAbsence)add('حذف المعاملة',()=>void beginDelete(me,r),'task-delete-option');
+    if(deletionDialog()&&(r?.canDeleteRecord||r?.canWithdrawAbsence))add('حذف المعاملة',()=>void beginDelete(me,r),'task-delete-option');
     else if(r?.group==='completed')menu.append(el('small','السجل المعتمد محفوظ','task-menu-note'));
     trigger.onclick=e=>{e.stopPropagation();const was=openedMenu?.trigger===trigger;closeMenu();if(!was){menu.hidden=false;trigger.setAttribute('aria-expanded','true');openedMenu={wrap,trigger,menu}}};
     wrap.append(trigger,menu);article.append(wrap);article.classList.add('has-record-menu');

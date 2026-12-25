@@ -1,0 +1,30 @@
+name: Director portfolio scope
+on:
+  push:
+    branches: [task/director-portfolio-20261226, 'task/clean-rebuild-*', hani-v5-6-development]
+permissions:
+  contents: read
+jobs:
+  director-pg:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_director_portfolio
+        ports: [5432:5432]
+        options: --health-cmd "pg_isready -U hani_test -d hani_director_portfolio" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_DIRECTOR_PORTFOLIO_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_director_portfolio
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund
+      - run: node --test tests/director-portfolio.pg.cjs

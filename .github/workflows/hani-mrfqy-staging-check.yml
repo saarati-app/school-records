@@ -1,7 +1,7 @@
 name: Mrfqy rootless staging rehearsal
 on:
   push:
-    branches: [task/manager-identity-20261225, task/clean-v5-integrated-20261225, task/v5-guides-meetings-integrated-20261224, task/v5-student-absence-compact-20261224, task/v5-21-app-shell-notification-integrated-20261224, task/v5-notification-bell-states-20261224, task/v5-role-isolated-sessions-20261224, dot-v5-supervisor-integrated-20261223, task/dot-school-features-letter-isolated-20261222, task/dot-v5-original-mrfqy-20261222, hani-v5-device-tasks-20261220, hani-v5-daily-workflow-20261220, hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219, hani-v5-native-hosted-pilot-20261219, hani-v5-counter-stage-preview, task/v5-absence-complete-20261224, task/v5-academic-terms-deployment-20261224, task/v5-academic-full-integration-20261224, task/v5-bound-release-bootstrap-20261225, task/v5-prelaunch-02-checkpoint-20261225]
+    branches: [task/director-portfolio-20261226, task/manager-identity-20261225, task/clean-v5-integrated-20261225, task/v5-guides-meetings-integrated-20261224, task/v5-student-absence-compact-20261224, task/v5-21-app-shell-notification-integrated-20261224, task/v5-notification-bell-states-20261224, task/v5-role-isolated-sessions-20261224, dot-v5-supervisor-integrated-20261223, task/dot-school-features-letter-isolated-20261222, task/dot-v5-original-mrfqy-20261222, hani-v5-device-tasks-20261220, hani-v5-daily-workflow-20261220, hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219, hani-v5-native-hosted-pilot-20261219, hani-v5-counter-stage-preview, task/v5-absence-complete-20261224, task/v5-academic-terms-deployment-20261224, task/v5-academic-full-integration-20261224, task/v5-bound-release-bootstrap-20261225, task/v5-prelaunch-02-checkpoint-20261225]
     paths:
       - 'deploy/clean-application-release.txt'
       - 'deploy/clean-reset-functions.sh'
@@ -20,6 +20,7 @@ on:
       - 'deploy/student-day-closure-release.txt'
       - 'deploy/academic-terms-release.txt'
       - 'deploy/manager-identity-release.txt'
+      - 'deploy/director-portfolio-release.txt'
       - 'hani-messages.*'
       - 'hani-school-notices.*'
       - 'hani-teacher-portfolio.*'
@@ -181,7 +182,7 @@ jobs:
             grep -qx HANI_ACADEMIC_TERMS_MIGRATION_PRESERVED_ALL_40_TABLES "$RUNNER_TEMP/update.log"
             grep -qx HANI_ACADEMIC_TERMS_HOSTED_READY "$RUNNER_TEMP/update.log"
             test "$(cat "$HOME/.hani-mrfqy-staging/academic-terms-stage.sha")" = "$(sha256sum server-development/academic-terms.sql | cut -d' ' -f1)"
-            expected_identity_tables=42; [[ ! -f deploy/manager-identity-release.txt ]] || expected_identity_tables=43
+            expected_identity_tables=42; [[ ! -f deploy/manager-identity-release.txt ]] || expected_identity_tables=43; [[ ! -f deploy/director-portfolio-release.txt ]] || expected_identity_tables=44
             test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = "$expected_identity_tables"
             test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT (SELECT count(*) FROM public.hani_academic_terms)+(SELECT count(*) FROM public.hani_academic_object_scope)")" = 0
             test "$(podman inspect --format '{{range .Config.Env}}{{println .}}{{end}}' hani-mrfqy-stage-app | sed -n 's/^HANI_ACADEMIC_TERMS=//p')" = ENABLE_ACADEMIC_TERMS_V1
@@ -194,6 +195,13 @@ jobs:
             test "$(cat "$HOME/.hani-mrfqy-staging/manager-identity-stage.sha")" = "$(sha256sum server-development/manager-identity.sql | cut -d' ' -f1)"
             test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM public.hani_manager_identity")" = 0
             test "$(podman inspect --format '{{range .Config.Env}}{{println .}}{{end}}' hani-mrfqy-stage-app | sed -n 's/^HANI_MANAGER_IDENTITY=//p')" = ENABLE_MANAGER_IDENTITY_V1
+          fi
+          if [[ -f deploy/director-portfolio-release.txt ]]; then
+            grep -qx HANI_DIRECTOR_PORTFOLIO_MIGRATION_PRESERVED_ALL_43_TABLES "$RUNNER_TEMP/update.log"
+            grep -qx HANI_DIRECTOR_PORTFOLIO_HOSTED_READY "$RUNNER_TEMP/update.log"
+            test "$(cat "$HOME/.hani-mrfqy-staging/director-portfolio-stage.sha")" = "$(sha256sum server-development/director-portfolio.sql | cut -d' ' -f1)"
+            test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM public.hani_director_portfolio_evidence")" = 0
+            test "$(podman inspect --format '{{range .Config.Env}}{{println .}}{{end}}' hani-mrfqy-stage-app | sed -n 's/^HANI_DIRECTOR_PORTFOLIO=//p')" = ENABLE_DIRECTOR_PORTFOLIO_V1
           fi
           if [[ -f deploy/supervisor-review-release.txt ]]; then
             grep -qx HANI_SUPERVISOR_REVIEW_MIGRATION_PRESERVED_ALL_37_TABLES "$RUNNER_TEMP/update.log"
@@ -213,7 +221,7 @@ jobs:
             checkpoint="$HOME/.hani-mrfqy-staging/checkpoints/v5-pre-launch-02"
             python3 deploy/pre-launch-checkpoint.py verify "$checkpoint"
             count="$(python3 deploy/pre-launch-checkpoint.py source "$checkpoint/source.tar.gz" "$GITHUB_SHA")"
-            checkpoint_tables=42; [[ ! -f deploy/manager-identity-release.txt ]] || checkpoint_tables=43
+            checkpoint_tables=42; [[ ! -f deploy/manager-identity-release.txt ]] || checkpoint_tables=43; [[ ! -f deploy/director-portfolio-release.txt ]] || checkpoint_tables=44
             jq -e --arg sha "$GITHUB_SHA" --arg number "V5.$((previous_number+1))" --argjson count "$count" --argjson tables "$checkpoint_tables" '.release_commit==$sha and .release_number==$number and .files==$count and .database_restore_verified==true and .database_scope=="private-post-migration-before-publication" and .database_tables==$tables and .pre_update_backup.restore_verified==true' "$checkpoint/manifest.json" >/dev/null
             # A second publication must be rejected without altering either
             # original archive or manifest. All duplicates are runner fixtures.
@@ -254,6 +262,7 @@ jobs:
             if [[ -f deploy/student-day-closure-release.txt ]]; then expected=40; fi
             if [[ -f deploy/academic-terms-release.txt ]]; then expected=42; fi
             if [[ -f deploy/manager-identity-release.txt ]]; then expected=43; fi
+            if [[ -f deploy/director-portfolio-release.txt ]]; then expected=44; fi
             test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = "$expected"
           fi
           test "$(cat "$HOME/.hani-mrfqy-staging/release.sha")" = "$GITHUB_SHA"
@@ -278,6 +287,7 @@ jobs:
             if [[ -f deploy/student-day-closure-release.txt ]]; then expected_tables=40; grep -qx HANI_STUDENT_DAY_ARCHIVE_HOSTED_READY "$RUNNER_TEMP/update.log"; fi
             if [[ -f deploy/academic-terms-release.txt ]]; then expected_tables=42; grep -qx HANI_ACADEMIC_TERMS_HOSTED_READY "$RUNNER_TEMP/update.log"; fi
             if [[ -f deploy/manager-identity-release.txt ]]; then expected_tables=43; grep -qx HANI_MANAGER_IDENTITY_HOSTED_READY "$RUNNER_TEMP/update.log"; fi
+            if [[ -f deploy/director-portfolio-release.txt ]]; then expected_tables=44; grep -qx HANI_DIRECTOR_PORTFOLIO_HOSTED_READY "$RUNNER_TEMP/update.log"; fi
             if grep -qx HANI_ACCOUNT_HOSTED_MIGRATION_PRESERVED_ALL_ROWS "$RUNNER_TEMP/update.log"; then echo "Refuse repeated account migration"; exit 8; fi
             grep -qx HANI_ACCOUNT_HOSTED_READY "$RUNNER_TEMP/update.log"
           fi

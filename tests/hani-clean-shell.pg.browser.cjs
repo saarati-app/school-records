@@ -3,7 +3,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const {serve,sessions}=require('../server-development/sequential-http.cjs'),recordsOpen=require('../server-development/sequential-store.cjs').open,termOpen=require('../server-development/academic-terms.cjs').open,root=path.join(__dirname,'..');
 test('clean shell uses real role credentials and scoped sessions, one-document navigation, actual PDF bytes and true ink',{timeout:120000},async()=>{
  const db=new URL(process.env.HANI_CLEAN_SHELL_TEST_DB);assert.equal(db.pathname,'/hani_clean_shell');assert.equal(db.username,'hani_test');assert.ok(db.hostname==='127.0.0.1'||process.env.GITHUB_ACTIONS==='true'&&db.hostname==='postgres');
- const pool=new Pool({connectionString:db.href}),auth=sessions(pool),terms=termOpen(pool);let server,browsers=[];
+ const pool=new Pool({connectionString:db.href}),auth=sessions(pool),terms=termOpen(pool),accounts=require('../server-development/account-admin.cjs').open(pool);let server,browsers=[];
  try{
  for(const f of ['schema.sql','sessions.sql','legacy-stage.sql','student-schema.sql','student-period-workflow.sql','daily-device.sql','school-notices.sql','teacher-portfolio.sql','academic-terms.sql'])await pool.query(fs.readFileSync(path.join(root,'server-development',f),'utf8'));
  const password='Synthetic-Login-218!',roles=['manager','teacher','parent','supervisor'];for(const role of roles){await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',['clean-'+role,'clean-fixture',role]);await auth.provision('clean-'+role,password);}
@@ -39,7 +39,22 @@ test('clean shell uses real role credentials and scoped sessions, one-document n
    await open('teacher');await page.goto(origin+'/clean-v5/index.html?role=teacher&view=task&id=fixture');await page.locator('#actor-proof').waitFor();assert.equal(await page.locator('#actor-proof').innerText(),'clean-teacher');
    await page.goto(origin+'/clean-v5/index.html?role=teacher&view=absence-new');await page.locator('[data-view=home]').waitFor();assert.equal(await page.locator('[data-view=absence-new]').count(),0);
    await page.goto(origin+'/clean-v5/index.html?role=manager');await page.locator('[data-view=home]').waitFor();
-   for(const r of ['parent','supervisor'])await open(r);
+   await open('parent');
+   // The director issues a real school-scoped QR; the camera opens its URL, which logs in without a credential form.
+   await page.goto(origin+'/clean-v5/index.html?role=supervisor');
+   await page.getByText('امسح باركود المدرسة بكاميرا جهازك، أو افتح رابط المشرف الذي يرسله المدير.',{exact:true}).waitFor();
+   assert.equal(await page.locator('input[name=username],input[name=password]').count(),0);
+   const permit=await accounts.change({id:'clean-manager'},{action:'shared-supervisor',expectedManager:'clean-manager',enabled:true});
+   const qr=origin+'/clean-v5/index.html?role=supervisor#'+new URLSearchParams({supervisor:permit.account,code:permit.code});
+   await page.goto(qr);await page.locator('[data-view=home]').waitFor();
+   assert.equal(new URL(page.url()).hash,'');assert.equal(await page.locator('input[name=username],input[name=password]').count(),0);
+   await page.getByRole('button',{name:/السجلات المعتمدة/}).click();await page.locator('#actor-proof').waitFor();assert.equal(await page.locator('#actor-proof').innerText(),permit.account);
+   await page.goto(origin+'/clean-v5/index.html?role=manager');await page.locator('[data-view=home]').waitFor();
+   await page.goto(origin+'/clean-v5/index.html?role=supervisor');await page.locator('[data-view=home]').waitFor();
+   await accounts.change({id:'clean-manager'},{action:'shared-supervisor',expectedManager:'clean-manager',enabled:false});
+   await page.goto(qr);await page.getByText('الباركود غير صالح أو انتهت صلاحيته. اطلب باركودًا جديدًا من مدير المدرسة.',{exact:true}).waitFor();assert.equal(await page.locator('[data-view=home],input[name=username],input[name=password]').count(),0);
+   const active=await accounts.change({id:'clean-manager'},{action:'shared-supervisor',expectedManager:'clean-manager',enabled:true});
+   await page.goto(origin+'/clean-v5/index.html?role=supervisor#'+new URLSearchParams({supervisor:active.account,code:active.code}));await page.locator('[data-view=home]').waitFor();
    const cookies=await context.cookies();assert.ok(roles.every(r=>cookies.some(c=>c.name==='hani_session_'+r&&c.httpOnly)));
    await context.close();
  }

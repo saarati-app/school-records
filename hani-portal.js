@@ -26,8 +26,12 @@ function clearTeacher(){teacherContext=null;document.querySelector?.('[data-teac
 function taskHijri(v){try{if(!/^\d{4}-\d{2}-\d{2}$/.test(v||''))return '';const parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB-u-ca-islamic-umalqura',{year:'numeric',month:'2-digit',day:'2-digit',numberingSystem:'latn',timeZone:'Asia/Riyadh'}).formatToParts(new Date(v+'T12:00:00Z')).map(x=>[x.type,x.value]));return '\u2066'+[parts.day,parts.month,parts.year].join('/')+'\u2069 هـ'}catch{return ''}}
 async function refreshTeacher(ctx=teacherContext){if(!ctx||ctx!==teacherContext||ctx.pending||document.hidden||globalThis.navigator?.onLine===false)return;ctx.pending=true;const a=ctx.actor;try{
  const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date()),params='?date='+encodeURIComponent(date);
- const [rows,taskResult,workflow]=await Promise.all([req('/attendance/lessons'+params),req('/teacher-tasks').catch(()=>null),req('/attendance/period-workflow'+params).catch(e=>{if(e.status===404)return null;throw e})]);const again=await req('/me');
- if(ctx!==teacherContext||ctx.generation!==epoch||currentActor!==a||again.id!==a.id||again.school!==a.school||again.role!=='teacher')return;
+ const [rows,taskResult,workflow]=await Promise.all([req('/attendance/lessons'+params),req('/teacher-tasks').catch(e=>{if([401,403].includes(e.status))throw e;return null}),req('/attendance/period-workflow'+params).catch(e=>{if(e.status===404)return null;throw e})]);const again=await req('/me');
+ if(ctx!==teacherContext||ctx.generation!==epoch||currentActor!==a)return;
+ if(again.id!==a.id||again.school!==a.school||again.role!=='teacher'){ctx.panel.replaceChildren();ctx.panel.hidden=true;ctx.fingerprint='';return false;}
+ // Preserve an already verified, same-actor task list on an interrupted read.
+ // A null projection is not evidence that the teacher has no tasks.
+ if(!Array.isArray(taskResult?.items)&&ctx.fingerprint&&!ctx.panel.hidden)return false;
  if(!workflow){ctx.panel.hidden=true;return false}const fingerprint=JSON.stringify([date,rows,taskResult,workflow]);if(ctx.fingerprint===fingerprint)return true;ctx.fingerprint=fingerprint;const el=(t,v)=>{const e=document.createElement(t);if(v!=null)e.textContent=v;return e},url='/hani-teacher-followup.html?portal=1';
  const lessonsPanel=el('section'),tasksPanel=el('section');lessonsPanel.dataset.teacherLessons='';tasksPanel.dataset.teacherTasks='';lessonsPanel.append(el('h2','حصصي اليوم · '+(taskHijri(date)||date)));const listsPanel=el('section');listsPanel.dataset.teacherTaskLists='';ctx.panel.replaceChildren(lessonsPanel,tasksPanel,listsPanel);const grid=el('div');grid.className='teacher-day-grid';const assigned=new Map();
  for(const row of rows){const key=[row.period,row.subject,row.start,row.end,row.grade,row.section,row.waiting?'waiting':'regular'].join('|');if(!assigned.has(key))assigned.set(key,[]);assigned.get(key).push(row)}
@@ -55,9 +59,9 @@ async function refreshParent(ctx=parentContext){if(!ctx||ctx!==parentContext||ct
  }catch(e){if(ctx===parentContext&&[401,403].includes(e.status)){ctx.panel.replaceChildren();ctx.panel.hidden=true;ctx.fingerprint=''}return false;}finally{ctx.pending=false}}
 function paintManualRefresh(state){
  const b=$('portalManualRefresh');if(!b)return;if(manualRefreshTimer!==null)window.clearTimeout?.(manualRefreshTimer);manualRefreshTimer=null;
- const labels={idle:'تحديث',pending:'تحديث…',success:'تم التحديث',error:'أعد المحاولة'},label=b.querySelector?.('span:last-child');if(label)label.textContent=labels[state];
- if(b.dataset)b.dataset.refreshState=state;b.disabled=state==='pending';b.setAttribute?.('aria-busy',String(state==='pending'));b.title=state==='success'?'تم تحديث بيانات البوابة المتاحة':state==='error'?'لم يتأكد تحديث البيانات؛ اضغط لإعادة المحاولة':'تحديث بيانات البوابة الآن';
- if(state==='success'||state==='error')manualRefreshTimer=window.setTimeout?.(()=>paintManualRefresh('idle'),state==='success'?2500:5000)??null;
+ const labels={idle:'تحديث',pending:'تحديث…',success:'تم التحديث',partial:'تحديث جزئي',error:'أعد المحاولة'},label=b.querySelector?.('span:last-child');if(label)label.textContent=labels[state];
+ if(b.dataset)b.dataset.refreshState=state;b.disabled=state==='pending';b.setAttribute?.('aria-busy',String(state==='pending'));b.title=state==='success'?'تم تحديث بيانات البوابة المتاحة':state==='partial'?'تم تحديث بعض البيانات فقط؛ اضغط لإكمال تحديث الباقي':state==='error'?'لم يتأكد تحديث البيانات؛ اضغط لإعادة المحاولة':'تحديث بيانات البوابة الآن';
+ if(['success','partial','error'].includes(state))manualRefreshTimer=window.setTimeout?.(()=>paintManualRefresh('idle'),state==='success'?2500:5000)??null;
 }
 async function refreshPortalData(manual=false,{verified=false}={}){
  hideExpiredTeacherNotice();if(window.HaniViewGuard?.moduleActive?.())return false;
@@ -71,11 +75,11 @@ async function refreshPortalData(manual=false,{verified=false}={}){
   job.promise=(async()=>{try{
    if(!verified&&(manual||['teacher','parent'].includes(before.role))){const me=await req('/me');if(currentActor!==before)return false;if(me.id!==before.id||me.school!==before.school||me.role!==before.role){reset();status('تغيرت جلسة الحساب؛ سجّل الدخول مجددًا.','error');return false}lastVerifiedAt=Date.now();if(!document.hidden){hiddenNeedsVerify=false;revealHome();}}
    if(currentActor!==before||document.hidden||window.HaniViewGuard?.moduleActive?.())return false;
-   const tasks=[refreshNotificationSummary(),refreshOwner()];if(before.role==='teacher')tasks.push(refreshTeacher(),refreshTeacherNotices());if(before.role==='parent')tasks.push(refreshParent());const result=await Promise.all(tasks);return currentActor===before&&result.some(x=>x===true);
+   const tasks=[refreshNotificationSummary(),refreshOwner()];if(before.role==='teacher')tasks.push(refreshTeacher(),refreshTeacherNotices());if(before.role==='parent')tasks.push(refreshParent());const result=await Promise.all(tasks);return currentActor===before?{some:result.some(x=>x===true),partial:result.some(x=>x===false)}:false;
   }catch(e){if(currentActor===before&&[401,403].includes(e.status)){reset();status('انتهت جلسة الحساب؛ سجّل الدخول مجددًا.','error')}return false;}
   finally{if(portalRefreshJob===job)portalRefreshJob=null;}})();
  }
- const result=await job.promise;if(manual&&currentActor===before)paintManualRefresh(result?'success':'error');return result;
+ const result=await job.promise;if(manual&&currentActor===before)paintManualRefresh(result?.some?(result.partial?'partial':'success'):'error');return result;
 }
 if($('portalManualRefresh'))$('portalManualRefresh').onclick=()=>void refreshPortalData(true);
 window.HaniNavigationDraft=()=>({pending:busy,dirty:['currentPassword','newPassword','confirmPassword'].some(id=>!!$(id)?.value)});

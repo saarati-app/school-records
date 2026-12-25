@@ -83,9 +83,11 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    assert.equal(await page.getByRole('button',{name:'معاينة وتصدير الملف المتكامل',exact:true}).count(),1);
    assert.equal(await page.getByRole('button',{name:'حفظ وفتح الملف المتكامل',exact:true}).count(),0);
    await page.evaluate(()=>back());await page.locator('.tile[data-meeting-group]').filter({hasText:/الموجه الطلابي — جاهز للتعبئة/}).click();
+    await page.waitForFunction(name=>route==='pack4998'&&draft?.n===name&&!!document.querySelector('#app .meeting4998-form input[name=groupAssignee4998]'),"الموجه الطلابي",{timeout:5000}).catch(async e=>{throw Error(e.message+' | '+JSON.stringify(await page.evaluate(()=>({route,draft,semester:db.sem12,trace:window.__meetingRouteTrace,body:document.querySelector('#app')?.innerText.slice(0,450),sync:document.getElementById('hani-central-sync-state')?.textContent}))))});
    assert.deepEqual(await page.locator('#app input[name=groupAssignee4998]:checked').evaluateAll(x=>x.map(y=>y.value)),['teacher-b']);
    assert.equal(await page.getByText('٣. المهام والاختصاصات',{exact:true}).count(),1);
    await page.evaluate(()=>back());await page.locator('.tile[data-meeting-group]').filter({hasText:/مدير المدرسة — جاهز للتعبئة/}).click();
+    await page.waitForFunction(name=>route==='pack4998'&&draft?.n===name&&!!document.querySelector('#app .meeting4998-form input[name=groupAssignee4998]'),"مدير المدرسة",{timeout:5000}).catch(async e=>{throw Error(e.message+' | '+JSON.stringify(await page.evaluate(()=>({route,draft,semester:db.sem12,trace:window.__meetingRouteTrace,body:document.querySelector('#app')?.innerText.slice(0,450),sync:document.getElementById('hani-central-sync-state')?.textContent}))))});
    assert.deepEqual(await page.locator('#app input[name=groupAssignee4998]:checked').evaluateAll(x=>x.map(y=>y.value)),['principal']);
    await page.evaluate(()=>back());
    assert.equal(await page.locator('.tile[data-meeting-group]').filter({hasText:/وكيل المدرسة — محفوظ/}).count(),1);

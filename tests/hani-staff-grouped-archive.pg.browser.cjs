@@ -88,7 +88,7 @@ test('manager grouped accountability, dated waiting, and two-sheet cumulative re
  assert.ok(termDoc.getPageCount()<30&&termDoc.getPageCount()>1);assert.ok(termBytes.length<5*1024*1024);
  for(const d of fixtureDates)assert.ok(termText.includes(d),'every original day is present: '+d);
  const report=require('../server-development/v5-staff-waiting-report.cjs'),refs=report.compactReferences(termIndex.waiting.flatMap(w=>[w.draft.shortRef||w.draft.id,w.draft.id]));
- for(const w of termIndex.waiting){const key=w.draft.shortRef||w.draft.id;assert.ok(termText.includes(refs.get(key).replace(/^…/,'')),'every waiting reference is present');}
+ for(const w of termIndex.waiting){const key=w.draft.shortRef||w.draft.id;const ref=refs.get(key).replace(/^…/,''),actualRef=refs.get(w.draft.id).replace(/^…/,''),compact=termText.replace(/[\p{Cf}\s]/gu,'');assert.ok(compact.includes(ref),'every waiting reference is present: '+ref);assert.ok(compact.includes(actualRef),'every exact document reference is present: '+actualRef);}
  assert.ok(!termText.includes(day)&&!termText.includes(day2),'out-of-term waiting excluded');
  const groups=report.groupAssignments(termIndex.waiting),firstRows=groups.slice(0,25).flatMap(g=>g.classes),proofs=new Map();
  for(const w of firstRows){const r=await records.read(m,w.draft.id);proofs.set(r.id,{slots:r.slots});}

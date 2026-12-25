@@ -5978,5 +5978,27 @@
     },
     "scope": "Authenticated planner matches selected teacher exact account ID, weekday, grade and period from saved weekly reference against actual waiting jobs, independent of subject spelling or metadata equality. Return read-only precise missing selected periods and effective date/section activation, unrelated vacancies do not block selected teacher. Reviewed publication rolls back if selected saved lessons remain absent from actual plan. Browser tests Chromium/WebKit reproduced four grades, stale canonical subject labels and equal approved metadata, 16 residual unrelated vacancies, one selected teacher, signed waiting transfer and actual teacher student followup; historic canonical rows unchanged. V5.31 physically visible on owner device before this release; automatic update followup deferred by owner, no actual school data touched. V5.32 physical waiting verification pending.",
     "physical_acceptance": false
+  },
+  "v5_blank_prepared_waiting_activation_20261225": {
+    "status": "published externally verified; owner physical test pending",
+    "version": "V5.33",
+    "live_sha": "68facc541e6102284402ca2c4630aed32a62594d",
+    "full": 51699134939,
+    "rootless": 51699135258,
+    "stage": 51700424759,
+    "external": 51701059616,
+    "deployed_at_utc": "2026-12-25T01:19:27Z",
+    "verified_at_utc": "2026-12-25T01:22:28Z",
+    "focused": {
+      "waiting": 51699135244,
+      "isolated_waiting_and_balance": 51698885588,
+      "compact_staff": 51699135196,
+      "raw_sync": 51699135169,
+      "native": 51699134944,
+      "academic_mounted": 51699135212,
+      "teacher_settings": 51699134909
+    },
+    "scope": "User's physical V5.32 selected teacher expected lessons visible but date activation blocked by preexisting student-day records; actual recorded status not known. Explicit saved-profile activation may now rebase only untouched blank prepared student snapshots with exact state/audit/related-record guards, preserve previous canonical week, increment student version and audit transactionally; actual marks/records/workflows/alerts/archives protected with no mutation. Same-page distinct absent/cover labels, available alternatives, no contradictory empty message, distinct vacancy count, disable official publication until ready. Chromium/WebKit real synthetic blank rebase and marked-day rollback green; unit planner confirms least weekly load and equalized wait, manager last fallback; user confirmed dummy teacher login in private browser separately, no login changes in this release. No school records changed by deployment; owner physical activation and full waiting/signature acceptance pending.",
+    "physical_acceptance": false
   }
 }

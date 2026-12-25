@@ -53,6 +53,26 @@ new_attempted=false
 verify_created=false
 committed=false
 maintenance_started=false
+clean_mode=false
+clean_reset_now=false
+clean_reset_prepared=false
+clean_env=()
+if [[ -e deploy/clean-application-release.txt || -L deploy/clean-application-release.txt ]]; then
+  [[ -f deploy/clean-application-release.txt && ! -L deploy/clean-application-release.txt && "$(cat deploy/clean-application-release.txt)" == CLEAN_APPLICATION_RESET_V1 ]] || exit 8
+  source deploy/clean-reset-functions.sh
+  export HANI_CLEAN_RESET_CONFIRM=RESET_EXCLUSIVE_SYNTHETIC_OWNER_ONLY
+  clean_mode=true
+  clean_env=(-e HANI_CLEAN_APPLICATION=1)
+  clean_rc=0
+  clean_reset_needed "$db" "$state" "$1" || clean_rc=$?
+  case "$clean_rc" in
+    0) clean_reset_now=true; clean_generation="$1" ;;
+    1) clean_generation="$(sed -n '2p' "$state/clean-reset-applied")"; echo HANI_CLEAN_RESET_ALREADY_APPLIED ;;
+    *) echo 'Clean reset journal requires review'; exit 8 ;;
+  esac
+  [[ "$clean_generation" =~ ^[a-f0-9]{40}$ ]] || exit 8
+  clean_env+=(-e "HANI_CLEAN_GENERATION=$clean_generation")
+fi
 stop_maintenance(){
   if [[ "$maintenance_started" == true ]]; then
     podman rm --force "$maintenance" >/dev/null
@@ -66,6 +86,9 @@ recover(){
   if [[ "$verify_created" == true ]]; then podman exec "$db" dropdb -U postgres "$verify" >/dev/null 2>&1 || true; fi
   if [[ "$committed" != true && "$stopped" == true ]]; then
     if [[ "$new_attempted" == true ]]; then podman rm -f "$app" >/dev/null 2>&1 || true; fi
+    if [[ "$clean_reset_prepared" == true ]]; then
+      clean_reset_rollback "$db" "$state" "$1" || { echo 'Clean database rollback requires review'; exit 7; }
+    fi
     if [[ "$renamed" == true ]]; then podman rename "$rollback" "$app" || { echo 'Rollback requires review'; exit 7; }; fi
     if ! db_ready; then
       podman start "$db" >/dev/null || { echo 'Database restart needs review'; exit 7; }
@@ -82,7 +105,10 @@ recover(){
   exit "$rc"
 }
 trap recover EXIT
-cat Dockerfile > "$work/Containerfile"
+if [[ "$clean_mode" == true ]]; then
+  [[ -f Dockerfile.clean && ! -L Dockerfile.clean ]] || exit 8
+  cat Dockerfile.clean > "$work/Containerfile"
+else cat Dockerfile > "$work/Containerfile"; fi
 cat >> "$work/Containerfile" <<'DOCKERFILE'
 USER root
 RUN mkdir -p /app/.hani-tls && touch /app/.hani-tls/key.pem /app/.hani-tls/cert.pem && chmod 0400 /app/.hani-tls/key.pem
@@ -836,54 +862,77 @@ if [[ -e deploy/pre-launch-checkpoint.txt || -L deploy/pre-launch-checkpoint.txt
     echo HANI_STAGE_PRELAUNCH_02_SOURCE_AND_PRIVATE_RESTORE_VERIFIED
   fi
 fi
+if [[ "$clean_reset_now" == true ]]; then
+  [[ "$owner_prepared" == true && "$academic_terms_prepared" == true && "${#tables[@]}" == 42 ]] || exit 8
+  clean_reset_prepare "$db" "$state" "$work" "$backup" "$1"
+  clean_reset_prepared=true
+  clean_reset_swap "$db" "$state" "$1"
+  echo HANI_CLEAN_DATABASE_SWITCHED
+fi
 podman rename "$app" "$rollback"
 renamed=true
 stop_maintenance
 new_attempted=true
 published_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 podman run -d --init --name "$app" --restart=unless-stopped --pod "$pod" \
-  --env-file "$state/app.env" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" "${device_env[@]}" "${period_env[@]}" "${replay_env[@]}" "${school_features_env[@]}" "${academic_terms_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" -e "HANI_PILOT_RELEASE_NUMBER=$release_number" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
+  --env-file "$state/app.env" "${clean_env[@]}" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" "${device_env[@]}" "${period_env[@]}" "${replay_env[@]}" "${school_features_env[@]}" "${academic_terms_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" -e "HANI_PILOT_RELEASE_NUMBER=$release_number" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
   -v "$state/tls.crt:/app/.hani-tls/cert.pem:ro" --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop=ALL --security-opt=no-new-privileges "$newimage" >/dev/null
 for i in $(seq 1 60); do
   if probe readyz; then break; fi
   sleep 2
 done
-for endpoint in healthz readyz hani-portal.html hani-attendance-ui.html hani-sequential-ui.html; do probe "$endpoint"; done
+if [[ "$clean_mode" == true ]]; then
+  for endpoint in healthz readyz clean-v5/landing.html clean-v5/index.html?role=manager clean-v5/index.html?role=teacher clean-v5/index.html?role=parent clean-v5/index.html?role=supervisor clean-v5/release.json; do probe "$endpoint"; done
+  curl -fsS --max-time 8 --cacert "$state/tls.crt" https://127.0.0.1:18443/clean-v5/release.json | python3 -c 'import json,sys; x=json.load(sys.stdin); assert x["sha"]==sys.argv[1] and str(x["number"])==sys.argv[2] and x["generation"]==sys.argv[3]' "$1" "$release_number" "$clean_generation"
+  curl -fsS --max-time 8 --cacert "$state/tls.crt" https://127.0.0.1:18443/clean-v5/landing.html | grep -Fq '/clean-v5/index.html?role=manager'
+  for endpoint in hani-portal.html hani-staff-ledger.html hani-sequential-ui.html hani-attendance-ui.html hani-teacher-followup.html hani-parent-day.html api/signing/v5/index.html api/signing/v5-original/index.html api/signing/v5-original/ready4998.js; do
+    test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/$endpoint")" = 410
+  done
+  test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' https://127.0.0.1:18443/api/signing/login)" = 409
+  echo HANI_CLEAN_ONLY_ENTRY_AND_RETIRED_SURFACES_OK
+else
+  for endpoint in healthz readyz hani-portal.html hani-attendance-ui.html hani-sequential-ui.html; do probe "$endpoint"; done
+fi
 test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' https://127.0.0.1:18443/api/signing/me)" = 401
 if (( ${#reconciliation_env[@]} )); then
-  probe staff-reconciliation.html
-  probe hani-reconciliation-runtime.json
-  curl -fsS --max-time 4 --cacert "$state/tls.crt" https://127.0.0.1:18443/hani-portal.html -o "$work/published-portal.html"
-  grep -Fq "data-release=\"$1\"" "$work/published-portal.html"
-  grep -Fq "datetime=\"$published_at\"" "$work/published-portal.html"
-  grep -Fq "data-release-number=\"$release_number\"" "$work/published-portal.html"
-  grep -Fq "<bdi>V5.$release_number</bdi>" "$work/published-portal.html"
-  echo HANI_PILOT_RELEASE_VISIBLE_OK
+  if [[ "$clean_mode" != true ]]; then
+    probe staff-reconciliation.html
+    probe hani-reconciliation-runtime.json
+    curl -fsS --max-time 4 --cacert "$state/tls.crt" https://127.0.0.1:18443/hani-portal.html -o "$work/published-portal.html"
+    grep -Fq "data-release=\"$1\"" "$work/published-portal.html"
+    grep -Fq "datetime=\"$published_at\"" "$work/published-portal.html"
+    grep -Fq "data-release-number=\"$release_number\"" "$work/published-portal.html"
+    grep -Fq "<bdi>V5.$release_number</bdi>" "$work/published-portal.html"
+    echo HANI_PILOT_RELEASE_VISIBLE_OK
+  fi
   test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' 'https://127.0.0.1:18443/api/signing/staff-reconciliation/summary?from=2026-12-13&to=2026-12-13')" = 401
 fi
 if [[ "$owner_prepared" == true ]]; then
-  for endpoint in api/signing/owner-project.html api/signing/owner-project.js api/signing/project-owner/access api/signing/project-owner/dashboard; do
+  owner_endpoints=(api/signing/project-owner/access api/signing/project-owner/dashboard)
+  if [[ "$clean_mode" != true ]]; then owner_endpoints+=(api/signing/owner-project.html api/signing/owner-project.js); fi
+  for endpoint in "${owner_endpoints[@]}"; do
     test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/$endpoint")" = 401
   done
   echo HANI_OWNER_ANONYMOUS_DENIED
 fi
 if [[ "$native_prepared" == true ]]; then
   test "$(podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -Atqc "SELECT has_table_privilege('hani','hani_legacy_stage','SELECT') AND has_table_privilege('hani','hani_legacy_stage','INSERT') AND has_table_privilege('hani','hani_legacy_stage','UPDATE') AND has_table_privilege('hani','hani_legacy_stage_history','SELECT') AND has_table_privilege('hani','hani_legacy_stage_history','INSERT')")" = t
-  for endpoint in api/signing/v5/index.html api/signing/v5/durable492.js api/signing/legacy-stage api/signing/project-owner/summary; do
+  native_endpoints=(api/signing/legacy-stage api/signing/project-owner/summary)
+  if [[ "$clean_mode" != true ]]; then native_endpoints+=(api/signing/v5/index.html api/signing/v5/durable492.js); fi
+  for endpoint in "${native_endpoints[@]}"; do
     test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/$endpoint")" = 401
   done
   echo HANI_NATIVE_V5_ANONYMOUS_DENIED
 fi
 if [[ "$account_prepared" == true ]]; then
   account_schema_ready hani_acceptance || exit 8
-  probe hani-account-recovery.html
-  probe hani-account-recovery.js
+  if [[ "$clean_mode" != true ]]; then probe hani-account-recovery.html; probe hani-account-recovery.js; fi
   echo HANI_ACCOUNT_HOSTED_READY
 fi
 if [[ "$period_prepared" == true ]]; then
   period_ready hani_acceptance || exit 8
-  probe hani-student-communications.html
+  if [[ "$clean_mode" != true ]]; then probe hani-student-communications.html; fi
   for endpoint in api/signing/attendance/period-workflow; do
     test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/$endpoint")" = 401
   done
@@ -891,23 +940,26 @@ if [[ "$period_prepared" == true ]]; then
 fi
 if [[ "$replay_prepared" == true ]]; then
   replay_ready hani_acceptance || exit 8
-  probe hani-offline.html
-  probe hani-offline-queue.js
+  if [[ "$clean_mode" != true ]]; then probe hani-offline.html; probe hani-offline-queue.js; fi
   echo HANI_STUDENT_REPLAY_HOSTED_READY
 fi
 if [[ "$school_features_prepared" == true ]]; then
   school_features_ready hani_acceptance || exit 8
-  probe hani-teacher-portfolio.html
-  probe hani-school-notices.html
-  probe hani-school-notices-runtime.json
-  for endpoint in 'api/signing/teacher-portfolio?year=1448-1449' 'api/signing/school-notices' 'api/signing/v5/v5-central-letter.js'; do
+  school_endpoints=('api/signing/teacher-portfolio?year=1448-1449' 'api/signing/school-notices')
+  if [[ "$clean_mode" != true ]]; then
+    probe hani-teacher-portfolio.html
+    probe hani-school-notices.html
+    probe hani-school-notices-runtime.json
+    school_endpoints+=('api/signing/v5/v5-central-letter.js')
+  fi
+  for endpoint in "${school_endpoints[@]}"; do
     test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/$endpoint")" = 401
   done
   echo HANI_SCHOOL_FEATURES_HOSTED_READY
 fi
 if [[ "$supervisor_review_prepared" == true ]]; then
   supervisor_review_ready hani_acceptance || exit 8
-  probe hani-sequential-ui.html
+  if [[ "$clean_mode" != true ]]; then probe hani-sequential-ui.html; fi
   test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/api/signing/records/synthetic-probe/supervisor-reviews")" = 401
   echo HANI_SUPERVISOR_REVIEW_HOSTED_READY
 fi
@@ -962,6 +1014,20 @@ PY
 fi
 mv -T "$state/release.sha.new" "$state/release.sha"
 committed=true
+if [[ "$clean_reset_now" == true ]]; then
+  clean_reset_commit "$db" "$state" "$1"
+  echo HANI_CLEAN_DATABASE_ZERO_STATE_VERIFIED
+fi
 podman rm "$rollback" >/dev/null || echo 'Previous stopped container retained for review'
+if [[ "$clean_mode" == true ]]; then
+  # Unreferenced images from this exact app only. Do not prune unrelated images
+  # or private backup/checkpoint files. No forced deletion of used images.
+  while read -r repository tag; do
+    [[ "$repository" == localhost/hani-mrfqy-stage && "$tag" =~ ^[0-9a-f]{40}$ && "$tag" != "$1" ]] || continue
+    podman image rm "$repository:$tag" >/dev/null 2>&1 || echo HANI_STAGE_OLD_IMAGE_IN_USE_NOT_REMOVED
+  done < <(podman image ls --format '{{.Repository}} {{.Tag}}')
+  echo HANI_CLEAN_OLD_RUNTIME_IMAGES_REVIEWED
+fi
 echo "HANI_STAGE_RELEASE_NUMBER=V5.$release_number"
 echo HANI_STAGE_UPDATE_OK
+

@@ -1,0 +1,111 @@
+'use strict';
+// Standalone clean authoring contract. The server validates canonical roster,
+// source and term, and owns all immutable content and transaction numbering.
+const {createHash}=require('node:crypto'),fs=require('node:fs'),path=require('node:path');
+const term=require('./academic-terms.cjs'),data=require('./clean-document-data.json'),ext=require('./v5-meeting-extensions.cjs');
+const fail=(status,message)=>{throw Object.assign(Error(message),{status})},sha=x=>createHash('sha256').update(x).digest('hex');
+const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+const idRe=/^[\w-]{1,128}$/u,uuid=/^[a-f0-9-]{36}$/i;
+const clean=(v,n=500,required=false,multiline=false)=>{if(typeof v!=='string')fail(400,'الحقل غير صحيح');v=v.replace(/\r\n?/g,'\n').trim();if(v.length>n||required&&!v||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]/u.test(v)||!multiline&&v.includes('\n'))fail(400,'راجع الحقل وطوله');return v;};
+const text=(v,n=2000,required=false)=>clean(v??'',n,required,true);
+const day=v=>{if(!term.day(v))fail(400,'حدد التاريخ الصحيح');return v;};
+const generalIds=[12,15,17,27,39,40,41,42]; // Final-exam package is explicitly separate.
+const templates=[...require('../hani-v6-catalog.json').filter(c=>/^t(1[2-9]|2[0-7])$/.test(c.id)),...ext.catalog].filter(x=>x.id!=='t13').map(c=>({id:Number(c.id.slice(1)),title:c.title}));
+const roleRefs={'مدير المدرسة':14,'وكيل المدرسة':20,'الوكيل للشؤون التعليمية':14,'الوكيل لشؤون الطلاب':14,'الوكيل للشؤون المدرسية':14};
+const committeeRefs={'اللجنة الإدارية':16,'لجنة التوجيه والإرشاد':26,'لجنة التحصيل الدراسي':24,'لجنة التميز':25,'فريق الصندوق المدرسي':22,'فريق الأمن والسلامة':21,'فريق عمل الطلاب ذوي الإعاقة':23};
+const deputy=['وكيل المدرسة','الوكيل للشؤون التعليمية','الوكيل لشؤون الطلاب','الوكيل للشؤون المدرسية','وكيل المدرسة للشؤون التعليمية','وكيل المدرسة لشؤون الطلاب','وكيل المدرسة للشؤون المدرسية'];
+const role=(key,label='عضو',aliases=[key],all=false)=>({key,label,aliases,all});
+const director=role('مدير المدرسة','رئيس اللجنة'),deputies=role('وكلاء المدرسة','أعضاء',deputy,true);
+const edu=label=>role('الوكيل للشؤون التعليمية',label,['الوكيل للشؤون التعليمية','وكيل المدرسة للشؤون التعليمية']);
+const studentDeputy=label=>role('الوكيل لشؤون الطلاب',label,['الوكيل لشؤون الطلاب','وكيل المدرسة لشؤون الطلاب']);
+const schoolDeputy=label=>role('الوكيل للشؤون المدرسية',label,['الوكيل للشؤون المدرسية','وكيل المدرسة للشؤون المدرسية']);
+const counselor=label=>role('الموجه الطلابي',label,['الموجه الطلابي','المرشد الطلابي']),activity=label=>role('رائد النشاط',label);
+const health=label=>role('المرشد الصحي',label,['المرشد الصحي','الموجه الصحي']),admin=label=>role('المساعد الإداري',label,['المساعد الإداري','مساعد إداري']);
+const committees={
+ 'اللجنة الإدارية':{page:17,roles:[director,deputies,counselor('عضو'),activity('عضو'),admin('مقرر اللجنة')],nominees:3},
+ 'لجنة التوجيه والإرشاد':{page:19,roles:[studentDeputy('رئيس اللجنة'),edu('عضو'),counselor('مقرر اللجنة')],nominees:3},
+ 'لجنة التحصيل الدراسي':{page:21,roles:[edu('رئيس اللجنة'),counselor('مقرر اللجنة'),activity('عضو')],nominees:3},
+ 'لجنة التميز':{page:23,roles:[director,deputies,counselor('عضو'),activity('مقرر اللجنة')],nominees:3},
+ 'فريق الصندوق المدرسي':{page:25,roles:[schoolDeputy('رئيس الفريق'),counselor('عضو'),activity('عضو'),admin('مقرر الفريق')],nominees:1},
+ 'فريق الأمن والسلامة':{page:27,roles:[schoolDeputy('رئيس الفريق'),counselor('عضو'),health('عضو')],nominees:2},
+ 'فريق عمل الطلاب ذوي الإعاقة':{page:29,roles:[studentDeputy('رئيس الفريق'),counselor('عضو'),health('عضو'),role('معلم التربية الخاصة','عضو ومقرر الفريق',['معلم التربية الخاصة','معلم تربية خاصة'])],nominees:2}
+};
+const defaults={
+ 12:data.general.find(x=>x[0]==='استراتيجيات التعلم'),
+ 15:data.general.find(x=>x[0]==='الاستعداد لبداية العام الدراسي'),
+ 17:data.general.find(x=>x[0]==='الاستعداد لبداية العام الدراسي'),
+ 39:['','التعريف بمدونة قواعد السلوك الوظيفي وأخلاقيات الوظيفة العامة ومدونة السلوك المهني لشاغلي الوظائف التعليمية.|مناقشة الالتزام بالنزاهة والمسؤولية والاحترام والسرية المهنية والمحافظة على حقوق المستفيدين.|إطلاع الحاضرين على النسخ الرسمية المشار إليها في صفحة المراجع وتوضيح آلية الرجوع إليها.','الالتزام بما ورد في المدونات الرسمية وفق الأنظمة والتعليمات.|توثيق اطلاع الحاضرين وتوقيعهم، ومتابعة ما يتطلبه التطبيق في المدرسة.'],
+ 40:['','التعريف بالدليل التنظيمي لمدارس التعليم العام والأدوار والاختصاصات الواردة فيه.|مراجعة الإجراءات المدرسية ذات الصلة وتنظيم توثيقها وفق الدليل الإجرائي.|مناقشة صلاحيات مدير المدرسة وفق المرجع الرسمي المعتمد وأثرها في توزيع المسؤوليات.','اطلاع الحاضرين على المراجع الرسمية وتوثيق علمهم بها.|مراجعة الإجراءات والتكليفات بحسب واقع المدرسة والأنظمة السارية.'],
+ 41:['','الإعداد للاختبارات التحريرية الشهرية للفترة الأولى من الصف الأول الابتدائي إلى الصف السادس، وفق ضوابط التقويم المطبقة على كل صف ومادة.|مراجعة مواعيد الاختبارات الشهرية وتوزيعها وتنوع أدوات التقويم وتهيئة الطلاب لطريقة الإجابة.|تحديد مسؤوليات إعداد الاختبارات الشهرية ومراجعتها وتنفيذها وتوثيق نتائجها.','عقد الاجتماع قبل بداية الاختبارات الشهرية بأسبوع على الأقل وتحديد التاريخين في النظام.|مراجعة الأسئلة وفق المهارات المستهدفة والتعليمات المطبقة، وتوثيق علم المعلمين المشاركين.|مراجعة الأداء بعد الاختبارات الشهرية وتحديد الإجراءات العلاجية.'],
+ 42:['','الإعداد للاختبارات التحريرية الشهرية للفترة الثانية من الصف الأول الابتدائي إلى الصف السادس، وفق ضوابط التقويم المطبقة على كل صف ومادة.|مراجعة النتائج السابقة والمهارات ذات الأولوية وتحديد توزيع الاختبارات الشهرية ومواعيدها.|تحديد مسؤوليات إعداد الاختبارات الشهرية ومراجعتها وتنفيذها وتوثيق نتائجها.','عقد الاجتماع قبل بداية الاختبارات الشهرية بأسبوع على الأقل وتحديد التاريخين في النظام.|مراجعة الأسئلة وفق المهارات المستهدفة والتعليمات المطبقة، وتوثيق علم المعلمين المشاركين.|مراجعة الأداء بعد الاختبارات الشهرية وتحديد الإجراءات العلاجية.']
+};
+const lineList=v=>String(v||'').split('|').join('\n');
+const sourceBytes=n=>{if(!templates.some(t=>t.id===n))fail(404,'القالب غير معتمد');return fs.readFileSync(path.join(__dirname,'..','templates4985','identity-'+n+'.pdf'));};
+const catalogTemplates=()=>templates.map(t=>{const p=data.prepared.find(x=>x.id===t.id);return {...t,group:generalIds.includes(t.id)?'general':'integrated',agenda:lineList(p?.agenda||defaults[t.id]?.[1]),recommendations:lineList(p?.recommendations||defaults[t.id]?.[2])};});
+function available(a,r){return !r.cleanDocument||a.role==='manager'||(r.cleanDocument.completion==='all-signatures'?!!r.slots[0]?.ink:r.cleanDocument.published===true);}
+function eligible(r,slot){if(!r.cleanDocument||r.cleanDocument.completion!=='all-signatures'||!r.slots[0]?.ink)return r.slots.find(s=>!s.ink);return slot?r.slots.find(s=>s.id===slot&&!s.ink):r.slots.find(s=>!s.ink);}
+function ownsNext(r,a){const s=r.cleanDocument?.completion==='all-signatures'&&r.slots[0]?.ink?r.slots.find(s=>!s.ink&&s.account===a.id&&s.role===a.role):r.slots.find(s=>!s.ink);return s;}
+async function info(c,a,scope){
+ if(a.role!=='manager')fail(403,'المدير فقط');
+ const stage=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1 FOR SHARE',[a.school])).rows[0]?.payload||{};
+ const school=clean(String(stage.school||''),150,true),directorName=clean(String(stage.director||''),150,true);
+ const roster=[{account:a.id,name:directorName,role:'manager',roles:['مدير المدرسة',...(stage.directorRoles40||[]).filter(x=>typeof x==='string')]}];
+ const bound=(await c.query("SELECT b.source_staff_id AS source,b.account FROM hani_staff_account_bindings b JOIN hani_sign_accounts s ON s.id=b.account AND s.school=b.school AND s.active=true AND s.role='teacher' JOIN hani_sign_credentials k ON k.account=s.id WHERE b.school=$1 FOR SHARE OF b,s,k",[a.school])).rows;
+ for(const x of bound){const candidates=(stage.staff||[]).filter(p=>String(p.id)===x.source);if(candidates.length===1){const p=candidates[0];roster.push({account:x.account,source:x.source,name:clean(p.name,150,true),role:'teacher',roles:(p.roles||[]).filter(x=>typeof x==='string').slice(0,30)});}}
+ const supervisors=(await c.query("SELECT s.id FROM hani_sign_accounts s JOIN hani_sign_credentials k ON k.account=s.id WHERE s.school=$1 AND s.role='supervisor' AND s.active=true AND s.id NOT LIKE 'supervisor-shared-%' FOR SHARE OF s,k",[a.school])).rows;
+ const students=(await c.query("SELECT p.student AS id,p.name,p.grade,p.section FROM hani_student_profiles p JOIN hani_sign_accounts s ON s.id=p.student AND s.school=p.school AND s.active=true AND s.role='student' WHERE p.school=$1 ORDER BY p.grade,p.name",[a.school])).rows;
+ // Actual approved timetable is authoritative; canonical bound source IDs are
+ // resolved to central accounts, with exact class/subject matching on chosen date.
+ const teachers=roster.filter(x=>x.role==='teacher');
+ const maps=Object.fromEntries(teachers.map(t=>[t.source,t.account]));
+ const query=(await c.query("SELECT DISTINCT ON(grade,section,weekday) grade,section,weekday,periods FROM hani_class_timetable WHERE school=$1 AND effective<=$2 ORDER BY grade,section,weekday,effective DESC",[a.school,scope?.to||new Date().toISOString().slice(0,10)])).rows;
+ const assignments=[];for(const cl of query)for(const p of cl.periods||[]){const account=maps[p.teacher]||p.teacher;if(teachers.some(t=>t.account===account)&&typeof p.subject==='string'&&!assignments.some(x=>x.account===account&&x.grade===cl.grade&&x.section===cl.section&&x.subject===p.subject))assignments.push({account,grade:cl.grade,section:cl.section,subject:p.subject});}
+ const guides=require('../official-guides/manifest.json');return {school,director:directorName,roster,students,assignments,supervisors:supervisors.map(x=>({account:x.id,name:'المشرف التربوي',role:'supervisor'})),meetingTemplates:catalogTemplates(),roles:Object.entries(data.role).map(([name,[page,tasks]])=>({name,page,tasks:lineList(tasks),templateId:roleRefs[name]||14})),committees:Object.entries(committees).map(([name,p])=>({name,...p,templateId:committeeRefs[name],tasks:lineList(data.committees[name]?.[1])})),guides:{documents:guides.documents.map(({id,title,edition,category,pages})=>({id,title,edition,category,pages})),unavailable:guides.unavailable}};
+}
+function people(ids,roster){if(!Array.isArray(ids)||ids.length>30||new Set(ids).size!==ids.length)fail(400,'حدد الموقعين دون تكرار');return ids.map(id=>{const p=roster.find(x=>x.account===id);if(!p)fail(409,'حساب موقع غير مرتبط أو غير متاح');return p;});}
+function reserved(v){if(/^(?:بداية الاختبارات(?: الشهرية)?|جدول الأعمال|التوصيات المقترحة|القرارات المعتمدة|موعد الاجتماع القادم|مسار التوقيعات|الحاضرون|المقرون بالمهام والمسؤوليات|الملف المتكامل للقرار والتكليف والمهام|محضر الاجتماع العام)(?:$|[ :])/m.test(v))fail(400,'لا تدخل عناوين القالب داخل حقل النص');return v;}
+function formation(committee,roster,chosen){
+ const spec=committees[committee];if(!spec)fail(400,'اللجنة غير معتمدة');const ids=new Set(chosen.map(x=>x.account)),missing=[],matched=new Map();
+ for(const r of spec.roles){const eligible=roster.filter(p=>p.roles.some(x=>r.aliases.includes(x))),select=eligible.filter(p=>ids.has(p.account));if(!select.length||r.all&&select.length!==eligible.length)missing.push(r.key);if(!r.all&&select.length>1)fail(400,'حدد مكلفًا واحدًا لدور '+r.key);for(const p of select){const set=matched.get(p.account)||[];set.push(r.key+' ('+r.label+')');matched.set(p.account,set);}}
+ const nominees=chosen.filter(p=>!matched.has(p.account));if(nominees.some(p=>p.role!=='teacher'||!p.roles.includes('معلم'))||nominees.length>spec.nominees)fail(400,'تشكيل اللجنة لا يطابق أدوار الدليل');for(const p of nominees)matched.set(p.account,['معلم مرشح']);
+ return {matched,missing,nominees:nominees.length,expected:spec.nominees,page:spec.page};
+}
+function reference(a,input){if(!uuid.test(input?.requestId||'')||!['meeting','letter','assignment','weekly'].includes(input?.kind))fail(400,'Invalid clean document request');return (input.kind==='meeting'?'v5-meeting-':input.kind==='weekly'?'v5-editorial-':'clean-document-')+sha(a.school+'\nclean-v1\n'+input.kind+'\n'+input.requestId);}
+async function build(c,a,input,scope,number,recordId){
+ if(!scope||scope.semester!==1)fail(409,'اعتمد حدود الفصل الأول قبل إنشاء المعاملة');
+ const doc=await info(c,a,scope),kind=input.kind,manager=doc.roster[0],fields=input.fields||{},date=day(fields.date);await term.lockCurrent(c,a,scope,date,date);
+ const person=(slot,p,purpose)=>({slot,account:p.account,role:p.role,name:p.name,purpose}),managerEntry=person('manager',manager,'توقيع المدير'),participants=[],school=doc.school;
+ const completion=kind==='weekly'?'manager-approval':'all-signatures';let body,title,details;
+ if(kind==='meeting'){
+  const t=templates.find(t=>t.id===Number(fields.templateId));if(!t)fail(400,'قالب الاجتماع غير معتمد');const combined=!!fields.roleName||!!fields.committee||!generalIds.includes(t.id);
+  const period=Number(fields.period);if(![0,1].includes(period)||((t.id===41||t.id===42)&&period!==(t.id===41?0:1)))fail(400,'الفترة لا تطابق القالب');
+  const attendees=people(fields.attendance||[],doc.roster),duties=people(fields.duties||[],doc.roster);if(!attendees.length&&!combined||combined&&!duties.length||!combined&&duties.length)fail(400,'حدد الحاضرين والمكلفين حسب نوع الاجتماع');
+  const agenda=reserved(text(fields.agenda,2000,true)),recs=reserved(text(fields.recommendations)),decisions=reserved(text(fields.decisions));const place=clean(fields.place||'المدرسة',150,true),time=clean(fields.time||'—',30),next=fields.next?day(fields.next):'—';if(next!=='—')term.checkDates(scope,next);let exam='';
+  if([41,42].includes(t.id)){exam=day(fields.examStart);if(Date.parse(exam+'T12:00:00Z')-Date.parse(date+'T12:00:00Z')<7*86400000)fail(400,'موعد الاجتماع قبل الاختبارات بأسبوع على الأقل');term.checkDates(scope,exam);}
+  const selectedRole=fields.roleName||'',selectedCommittee=fields.committee||'';if(selectedRole&&selectedCommittee)fail(400,'اختر مسارًا واحدًا للتكليف');let dutyLabels=new Map(),formationText='',tasks='';
+  if(selectedRole){const spec=data.role[selectedRole];if(!Object.hasOwn(data.role,selectedRole)||t.id!==(roleRefs[selectedRole]||14)||duties.some(p=>!p.roles.includes(selectedRole)))fail(400,'المكلف لا يطابق الوصف الوظيفي');tasks=lineList(spec[1]);for(const p of duties)dutyLabels.set(p.account,selectedRole);}
+  else if(selectedCommittee){if(committeeRefs[selectedCommittee]!==t.id)fail(400,'قالب اللجنة غير مطابق');const plan=formation(selectedCommittee,doc.roster,duties);for(const [key,labels] of plan.matched)dutyLabels.set(key,labels.join('، '));formationText='التشكيل وفق الدليل ص '+plan.page+' — الأدوار غير المسندة: '+(plan.missing.join('، ')||'لا يوجد')+' — المعلمون المرشحون: '+plan.nominees+' / '+plan.expected;tasks=lineList(data.committees[selectedCommittee]?.[1]);}
+  else {if(combined&&![14,18,19,20].includes(t.id))fail(400,'اختر اسم اللجنة من القائمة');for(const p of duties)dutyLabels.set(p.account,p.roles.join('، ')||'معلم');}
+  const attending=attendees.map(p=>p.name+' — '+(p.roles[0]||'معلم')),duty=duties.map(p=>p.name+' — '+dutyLabels.get(p.account));
+  participants.push(managerEntry,...attendees.map((p,i)=>person('attendance-'+(i+1),p,'الحضور')),...duties.map((p,i)=>person('duty-'+(i+1),p,'إقرار المهام')));
+  const digest=sha(sourceBytes(t.id));title=selectedCommittee||selectedRole||t.title;
+  body=[t.title,'المدرسة: '+school,'رئيس الاجتماع: '+manager.name,'التاريخ: '+date,'رقم الاجتماع: '+number,'الفصل والفترة: الأول / '+(period?'الثانية':'الأولى'),'المكان: '+place,'الوقت: '+time,'جدول الأعمال:\n'+(exam?'بداية الاختبارات الشهرية: '+exam+'\n':'')+(combined?'ملف متكامل: '+title+'\n':'')+agenda,'التوصيات المقترحة:\n'+recs,'القرارات المعتمدة:\n'+decisions+'\n'+(combined?'الملف المتكامل للقرار والتكليف والمهام':'محضر الاجتماع العام')+' — قالب الهوية '+t.id+' SHA256:'+digest+(combined?'\n'+formationText+'\nالمكلفون الفعليون: '+duty.join('، ')+'\nالقرارات والتكليفات المرتبطة:\n'+tasks:''),'موعد الاجتماع القادم: '+next,'مسار التوقيعات: حضور / '+(combined?'إقرار المهام / ':'')+'توقيع المدير','الحاضرون:\n'+attending.join('\n'),...(combined?['المقرون بالمهام والمسؤوليات:\n'+duty.join('\n')]:[])].join('\n');
+  details={templateId:t.id,templateDigest:digest,period,place,time,agenda,recommendations:recs,decisions,next:fields.next||'',examStart:exam,roleName:selectedRole,committee:selectedCommittee,attendance:attendees.map(p=>p.account),duties:duties.map(p=>p.account)};
+ }else if(kind==='letter'){
+  const recipient=clean(fields.recipient,250,true),topic=clean(fields.topic,200,true),content=text(fields.content,8000,true);let table=[];
+  if(fields.table!==undefined){if(!Array.isArray(fields.table)||fields.table.some(row=>!Array.isArray(row)))fail(400,'جدول الخطاب غير صحيح');const normalized=require('./native-letter-table.cjs').normalize({version:1,rows:fields.table.map(row=>row.map(cell=>({text:cell.text, ...(cell.account?{signer:(()=>{const p=[...doc.roster,...doc.supervisors].find(x=>x.account===cell.account);if(!p)fail(409,'الموقع غير متاح');return {account:p.account,role:p.role,...(p.source?{sourceStaff:p.source}:{})};})()}: {})})))});table=normalized.rows.map((row,i)=>row.map((cell,j)=>{if(cell.signer){const p=[...doc.roster,...doc.supervisors].find(x=>x.account===cell.signer.account);participants.push(person('cell-'+(i+1)+'-'+(j+1),p,'توقيع الخطاب'));}return {text:cell.text,...(cell.signer?{account:cell.signer.account}:{})};}));}
+  const quick=people(fields.signers||[],doc.roster).filter(p=>p.account!==a.id);participants.push(...quick.map((p,i)=>person('signer-'+(i+1),p,'إقرار الاطلاع على الخطاب')));participants.unshift(managerEntry);title='خطاب رسمي — '+topic;body=title+'\nتاريخ الخطاب: '+date+'\nمن: مدير '+school+'\nإلى: '+recipient+'\n'+content;details={recipient,topic,content,table,signers:quick.map(x=>x.account)};
+ }else if(kind==='assignment'){
+  const p=people([fields.teacher],doc.roster)[0];if(p.role!=='teacher')fail(400,'اختر المعلم المكلف');const from=day(fields.from),to=day(fields.to);term.checkDates(scope,from,to);const reason=clean(fields.reason,300,true),content=text(fields.content||'',3000);title='تكليف معلم بالقيام بأعمال مدير المدرسة';body=title+'\nتاريخ الخطاب: '+date+'\nالمعلم: '+p.name+'\nمن: '+from+'\nإلى: '+to+'\n'+reason+'\n'+content;participants.push(managerEntry,person('teacher',p,'إقرار استلام التكليف'));details={teacher:p.account,from,to,reason,content};
+ }else {
+  const p=people([fields.teacher],doc.roster)[0];if(p.role!=='teacher')fail(400,'اختر المعلم');const student=doc.students.find(x=>x.id===fields.student),subject=clean(fields.subject,100,true);if(!student)fail(409,'الطالب غير موجود');const matches=(await c.query("SELECT DISTINCT ON(weekday) periods FROM hani_class_timetable WHERE school=$1 AND grade=$2 AND section=$3 AND effective<=$4 ORDER BY weekday,effective DESC",[a.school,student.grade,student.section,date])).rows.flatMap(x=>x.periods||[]).filter(x=>x.subject===subject);
+  if(!matches.length||matches.some(x=>x.teacher!==p.account&&x.teacher!==p.source))fail(409,'الطالب والمادة خارج الإسناد المعتمد للمعلم');
+  const checks=fields.checks;if(!Array.isArray(checks)||checks.length!==6||checks.some(x=>!['yes','no'].includes(x)))fail(400,'أجب عن جميع بنود المتابعة');const notes=clean(fields.notes||'',500),labels=['عدد الواجبات','مناسبة الواجبات','تتابع التصحيح','دقة التصحيح','معالجة الأخطاء','التعزيز'];title='سجل متابعة الأعمال التحريرية للطلاب';body=[title,'المدرسة: '+school,'المعلم: '+p.name,'تاريخ المتابعة: '+date,'الطالب: '+student.name+' — الصف '+student.grade,'المادة: '+subject,...labels.map((l,i)=>l+': '+(checks[i]==='yes'?'مناسب':'يحتاج متابعة')),'التوصيات والتوجيهات: '+(notes||'—')].join('\n');participants.push(person('teacher-1',p,'إقرار المتابعة'),managerEntry);details={teacher:p.account,student:student.id,subject,checks,notes,teacherName:p.name,managerName:manager.name};
+ }
+ const cleanDocument={schema:1,kind,title,date,school,director:manager.name,participants,completion,issuer:a.id,...(kind==='weekly'?{published:false}:{}),fields:{date,...details},requestHash:sha(JSON.stringify(canonical(input)))};
+ const slots=participants.map(({slot,account,role})=>({id:slot,account,role}));const record=require('./sequential-policy.cjs').create(a,recordId,body,slots);record.cleanDocument=cleanDocument;record.transactionNumber=number;record.academicScope=term.selection(scope.academicYear,scope.semester);
+ if(kind==='weekly')record.editorial={schema:2,teacherName:details.teacherName,managerName:details.managerName};return record;
+}
+function isClean(r){return r?.cleanDocument?.schema===1&&['meeting','letter','assignment','weekly'].includes(r.cleanDocument.kind);}
+function shape(r){if(!isClean(r)||!r.cleanDocument.participants?.length||r.cleanDocument.issuer!==r.cleanDocument.participants.find(p=>p.slot==='manager')?.account||r.slots.some(s=>s.delegation)||r.slots.length!==r.cleanDocument.participants.length||r.slots.some((s,i)=>s.id!==r.cleanDocument.participants[i].slot||s.account!==r.cleanDocument.participants[i].account||s.role!==r.cleanDocument.participants[i].role)||r.cleanDocument.completion!==(r.cleanDocument.kind==='weekly'?'manager-approval':'all-signatures')||r.cleanDocument.completion==='all-signatures'&&r.slots[0].id!=='manager')fail(409,'تعذر مطابقة العقد والتوقيعات');}
+module.exports={info,build,reference,shape,isClean,available,eligible,ownsNext,sourceBytes,requestHash:input=>sha(JSON.stringify(canonical(input)))};

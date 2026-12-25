@@ -1,0 +1,46 @@
+name: Dot clean shell acceptance
+on:
+  push:
+    branches: [task/clean-v5-shell-20261225, hani-v5-6-development, task/clean-v5-integrated-20261225]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_clean_shell
+        options: --health-cmd "pg_isready -U hani_test -d hani_clean_shell" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_CLEAN_SHELL_TEST_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_clean_shell
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: node --test tests/hani-clean-shell.pg.browser.cjs
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build isolated clean image
+        run: docker build -f Dockerfile.clean -t hani-clean-fixture .
+      - name: Start clean image with disposable PostgreSQL and verify engine
+        run: |
+          docker network create hani-clean-fixture
+          docker run -d --rm --name clean-pg --network hani-clean-fixture -e POSTGRES_USER=hani_test -e POSTGRES_PASSWORD=synthetic_fixture -e POSTGRES_DB=hani_clean_image postgres:16
+          trap 'docker stop clean-pg || true; docker network rm hani-clean-fixture || true' EXIT
+          for i in $(seq 1 30); do if docker exec clean-pg pg_isready -U hani_test -d hani_clean_image; then break; fi; sleep 2; done
+          docker run --rm --network hani-clean-fixture --entrypoint node -e HANI_DATABASE_URL=postgresql://hani_test:synthetic_fixture@clean-pg:5432/hani_clean_image -e HANI_LOCAL_ACCEPTANCE=1 -e HANI_CLEAN_APPLICATION=1 -e HANI_ACADEMIC_TERMS=ENABLE_ACADEMIC_TERMS_V1 -e PORT=0 -e HANI_PILOT_RELEASE_SHA=1111111111111111111111111111111111111111 -e HANI_PILOT_RELEASE_NUMBER=910 -e HANI_PILOT_DEPLOYED_AT=2028-01-01T00:00:00Z -v "$PWD/tests/hani-clean-image-smoke.cjs:/tmp/hani-clean-image-smoke.cjs:ro" hani-clean-fixture /tmp/hani-clean-image-smoke.cjs

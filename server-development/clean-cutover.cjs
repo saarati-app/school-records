@@ -24,7 +24,7 @@ function cleanUrl(role,view,params={}){
  for(const [k,v] of Object.entries(params))if(safeId(v))q.set(k,v);
  return '/clean-v5/index.html?'+q.toString();
 }
-function handle(req,res,url,assets){
+function handle(req,res,url,assets,generation){
  const p=url.pathname,method=req.method,read=method==='GET'||method==='HEAD';
  const out=(code,type,body,headers={})=>{res.statusCode=code;res.setHeader('Content-Type',type);res.setHeader('Cache-Control','no-store');for(const [k,v] of Object.entries(headers))res.setHeader(k,v);res.end(method==='HEAD'?undefined:body);return true;};
  const redirect=location=>out(303,'text/plain; charset=utf-8','انتقل إلى منظومتي المدرسية الجديدة.',{Location:location});
@@ -32,7 +32,7 @@ function handle(req,res,url,assets){
  if(read&&retiredWorkers.has(p))return out(200,'text/javascript; charset=utf-8',RETIRE,{'Service-Worker-Allowed':p.startsWith('/api/signing/v5')?p.slice(0,p.lastIndexOf('/')+1):'/'});
  // Reject outdated cached clients before all state-changing signing APIs; the
  // marker is version compat only, never a substitute for auth or CSRF.
- if(!read&&p.startsWith('/api/signing/')&&req.headers['x-hani-clean-client']!=='1')
+ if(!read&&p.startsWith('/api/signing/')&&(req.headers['x-hani-clean-client']!=='1'||(/^[a-f0-9]{40}$/.test(generation||'')&&req.headers['x-hani-clean-generation']!==generation)))
   return out(409,'application/json; charset=utf-8',JSON.stringify({error:'يلزم فتح الإصدار الجديد من منظومتي المدرسية.',entry:'/clean-v5/landing.html'}));
  if(!read)return false;
  const inputRole=url.searchParams.get('role')||url.searchParams.get('sessionRole');
@@ -46,7 +46,7 @@ function handle(req,res,url,assets){
  if(p==='/robots.txt'||p.startsWith('/clean-v5/')||p.startsWith('/hani-guides/')||p==='/hani-push-icon.png'||p==='/hani-push-icon-192.png'||p.startsWith('/hani-pdf-engine/'))return false;
  // The old scope served every static page under these prefixes. Never return
  // old HTML, even when old sessions/caches exist. Dynamic API paths remain.
- if(p.startsWith('/api/signing/v5-original/')||p.startsWith('/api/signing/v5/'))return gone();
+ if(p.startsWith('/api/signing/v5-original/')||p.startsWith('/api/signing/v5/')||p==='/api/signing/templates'||p.startsWith('/api/signing/templates/'))return gone();
  if(assets&&Object.hasOwn(assets,p))return gone();
  if(p.endsWith('.html')||p.endsWith('.js')||p.endsWith('.webmanifest'))return gone();
  return false;

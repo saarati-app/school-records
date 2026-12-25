@@ -1,8 +1,11 @@
 name: Mrfqy rootless staging rehearsal
 on:
   push:
-    branches: [task/v5-guides-meetings-integrated-20261224, task/v5-student-absence-compact-20261224, task/v5-21-app-shell-notification-integrated-20261224, task/v5-notification-bell-states-20261224, task/v5-role-isolated-sessions-20261224, dot-v5-supervisor-integrated-20261223, task/dot-school-features-letter-isolated-20261222, task/dot-v5-original-mrfqy-20261222, hani-v5-device-tasks-20261220, hani-v5-daily-workflow-20261220, hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219, hani-v5-native-hosted-pilot-20261219, hani-v5-counter-stage-preview, task/v5-absence-complete-20261224, task/v5-academic-terms-deployment-20261224, task/v5-academic-full-integration-20261224, task/v5-bound-release-bootstrap-20261225, task/v5-prelaunch-02-checkpoint-20261225]
+    branches: [task/clean-v5-integrated-20261225, task/v5-guides-meetings-integrated-20261224, task/v5-student-absence-compact-20261224, task/v5-21-app-shell-notification-integrated-20261224, task/v5-notification-bell-states-20261224, task/v5-role-isolated-sessions-20261224, dot-v5-supervisor-integrated-20261223, task/dot-school-features-letter-isolated-20261222, task/dot-v5-original-mrfqy-20261222, hani-v5-device-tasks-20261220, hani-v5-daily-workflow-20261220, hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219, hani-v5-native-hosted-pilot-20261219, hani-v5-counter-stage-preview, task/v5-absence-complete-20261224, task/v5-academic-terms-deployment-20261224, task/v5-academic-full-integration-20261224, task/v5-bound-release-bootstrap-20261225, task/v5-prelaunch-02-checkpoint-20261225]
     paths:
+      - 'deploy/clean-application-release.txt'
+      - 'deploy/clean-reset-functions.sh'
+      - 'clean-v5/**'
       - 'deploy/mrfqy-staging-first.sh'
       - 'deploy/mrfqy-staging-update.sh'
       - 'deploy/mrfqy-owner-prepare.sh'
@@ -243,14 +246,14 @@ jobs:
             test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = "$expected"
           fi
           test "$(cat "$HOME/.hani-mrfqy-staging/release.sha")" = "$GITHUB_SHA"
-          test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc 'SELECT count(*) FROM hani_student_profiles')" = 13
+          test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc 'SELECT count(*) FROM hani_student_profiles')" = "$([[ -f deploy/clean-application-release.txt ]] && echo 0 || echo 13)"
           podman restart hani-mrfqy-stage-db >/dev/null
           for i in $(seq 1 60); do
             if curl -fsS --max-time 4 --cacert "$HOME/.hani-mrfqy-staging/tls.crt" https://127.0.0.1:18443/readyz >/dev/null; then break; fi
             sleep 2
           done
           curl -fsS --max-time 4 --cacert "$HOME/.hani-mrfqy-staging/tls.crt" https://127.0.0.1:18443/readyz >/dev/null
-          test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc 'SELECT count(*) FROM hani_student_profiles')" = 13
+          test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc 'SELECT count(*) FROM hani_student_profiles')" = "$([[ -f deploy/clean-application-release.txt ]] && echo 0 || echo 13)"
           expected_tables=23; if [[ -f deploy/owner-dashboard-release.txt ]]; then expected_tables=24; fi; if [[ -f deploy/native-v5-release.txt ]]; then expected_tables=26; if [[ ! -f deploy/account-recovery-release.txt ]]; then grep -qx HANI_NATIVE_V5_ADDITIVE_MIGRATION_VERIFIED "$RUNNER_TEMP/update.log"; fi; grep -qx HANI_NATIVE_V5_ANONYMOUS_DENIED "$RUNNER_TEMP/update.log"; fi
           if [[ -f deploy/account-recovery-release.txt ]]; then
             expected_tables=28
@@ -269,6 +272,7 @@ jobs:
           test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = "$expected_tables"
           echo HANI_STAGE_UPDATE_REHEARSAL_OK
       - name: Verify actual HTTPS preview, synthetic manager and teacher restriction
+        if: ${{ hashFiles('deploy/clean-application-release.txt') == '' }}
         run: |
           set -euo pipefail
           state="$HOME/.hani-mrfqy-staging"
@@ -292,6 +296,7 @@ jobs:
           test "$(curl -sS --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "$url")" = 401
           echo HANI_STAGE_RECONCILIATION_SYNTHETIC_HTTPS_OK
       - name: Verify full reconciliation journey through deployed HTTPS on disposable runner
+        if: ${{ hashFiles('deploy/clean-application-release.txt') == '' }}
         run: |
           set -euo pipefail
           umask 077
@@ -349,7 +354,7 @@ jobs:
           echo HANI_RECONCILIATION_HTTPS_JOURNEY_OK
           echo HANI_PILOT_RELEASE_BANNER_HTTPS_OK
       - name: Verify exclusive owner plus all other synthetic roles using actual HTTPS login
-        if: ${{ hashFiles('deploy/owner-dashboard-release.txt') != '' }}
+        if: ${{ hashFiles('deploy/owner-dashboard-release.txt') != '' && hashFiles('deploy/clean-application-release.txt') == '' }}
         run: |
           set -euo pipefail
           umask 077
@@ -483,3 +488,46 @@ jobs:
             HANI_CI_ACTIVATED_OWNER_PASSWORD="$new_password" python3 tests/hani-account-hosted-https.py
           fi
           unset new_password
+
+
+      - name: Verify actual clean deployment, zero records, existing owner and retired portals
+        if: ${{ hashFiles('deploy/clean-application-release.txt') != '' }}
+        run: |
+          set -euo pipefail
+          umask 077
+          state="$HOME/.hani-mrfqy-staging"
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"; rm -f "$RUNNER_TEMP/hani-owner-fixture-password"' EXIT
+          root=https://127.0.0.1:18443
+          ca=(--cacert "$state/tls.crt" --max-time 20)
+          headers=(-H 'X-Hani-Role: manager' -H 'X-Hani-Clean-Client: 1' -H "X-Hani-Clean-Generation: $GITHUB_SHA" -H 'Content-Type: application/json')
+          sql(){ podman exec hani-mrfqy-stage-db psql -X -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -Atqc "$1"; }
+          grep -qx HANI_CLEAN_ONLY_ENTRY_AND_RETIRED_SURFACES_OK "$RUNNER_TEMP/update.log"
+          grep -qx HANI_CLEAN_DATABASE_ZERO_STATE_VERIFIED "$RUNNER_TEMP/update.log"
+          grep -qx HANI_CLEAN_OLD_RUNTIME_IMAGES_REVIEWED "$RUNNER_TEMP/update.log"
+          test "$(sql "SELECT count(*) FROM hani_sign_accounts")" = 1
+          test "$(sql "SELECT count(*) FROM hani_sign_accounts WHERE role='manager' AND active")" = 1
+          for t in hani_sign_records hani_sign_pdf_archive hani_sign_audit hani_staff_ledger hani_student_profiles hani_class_timetable hani_legacy_stage hani_legacy_stage_history hani_sign_sessions hani_staff_account_bindings; do
+            test "$(sql "SELECT count(*) FROM public.$t")" = 0
+          done
+          for old in hani-portal.html api/signing/v5-original/index.html hani-notification-inbox.html hani-sequential-ui.html hani-staff-ledger.html hani-teacher-followup.html hani-parent-day.html; do
+            test "$(curl -sS "${ca[@]}" -o /dev/null -w '%{http_code}' "$root/$old")" = 410
+          done
+          curl -fsS "${ca[@]}" "$root/clean-v5/release.json" | jq -e --arg sha "$GITHUB_SHA" '.sha==$sha' >/dev/null
+          for role in manager teacher parent supervisor; do
+            curl -fsS "${ca[@]}" "$root/clean-v5/index.html?role=$role" >/dev/null
+            curl -fsS "${ca[@]}" "$root/clean-v5/manifest-$role.webmanifest" | jq -e --arg role "$role" '.start_url|contains($role)' >/dev/null
+          done
+          old_password="$(cat "$RUNNER_TEMP/hani-owner-fixture-password")"
+          new_password="$(openssl rand -hex 24)"
+          jq -nc --arg account owner-ci-fixture --arg password "$old_password" '{account:$account,password:$password}' > "$tmp/login"
+          test "$(curl -sS "${ca[@]}" "${headers[@]}" -o /dev/null -w '%{http_code}' --data-binary @"$tmp/login" "$root/api/signing/login")" = 428
+          jq -nc --arg account owner-ci-fixture --arg password "$old_password" --arg newPassword "$new_password" '{account:$account,password:$password,newPassword:$newPassword}' > "$tmp/login"
+          curl -fsS "${ca[@]}" "${headers[@]}" --data-binary @"$tmp/login" "$root/api/signing/project-owner/activate" | jq -e '.ok==true' >/dev/null
+          jq -nc --arg account owner-ci-fixture --arg password "$new_password" '{account:$account,password:$password}' > "$tmp/login"
+          curl -fsS "${ca[@]}" "${headers[@]}" -c "$tmp/cookies" --data-binary @"$tmp/login" "$root/api/signing/login" >/dev/null
+          rm "$tmp/login";unset old_password new_password
+          curl -fsS "${ca[@]}" -b "$tmp/cookies" -H 'X-Hani-Role: manager' "$root/api/signing/me" | jq -e '.role=="manager" and .id=="owner-ci-fixture"' >/dev/null
+          curl -fsS "${ca[@]}" -b "$tmp/cookies" -H 'X-Hani-Role: manager' "$root/api/signing/project-owner/access" | jq -e '.allowed==true' >/dev/null
+          test "$(curl -sS "${ca[@]}" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data '{}' "$root/api/signing/login")" = 409
+          echo HANI_CLEAN_ZERO_DATABASE_OWNER_LOGIN_AND_OLD_PORTALS_DENIED

@@ -318,7 +318,13 @@ test('unfinished V5.35 waiting duties close on genuine cover signature; signed h
    if(priorSignatures){r=p.sign(who,r,r.version,'cover',ink);if(auditSign)audits.push({actor:who.id,action:'sign',version:r.version});}
    if(priorSignatures===2){r=p.sign(m,r,r.version,'manager',ink);audits.push({actor:m.id,action:'sign',version:r.version});}
    r.waitingDuty=wm.meta(row,manager);delete r.waitingDuty.completion;
-   if(final){r=p.approve(m,r,r.version);audits.push({actor:m.id,action:'approve',version:r.version});}
+   if(final){
+    // Reproduce the pre-upgrade decision contract/digest before the new
+    // policy rejects redundant approvals for unfinished typed waiting.
+    const typed=r.waitingDuty;delete r.waitingDuty;r=p.approve(m,r,r.version);r.waitingDuty=typed;
+    const canonical=x=>Array.isArray(x)?x.map(canonical):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
+    r.approval.digest=sha(JSON.stringify(canonical([r.body,r.slots,r.source,r.waitingDuty])));assert.ok(p.verify(r));audits.push({actor:m.id,action:'approve',version:r.version});
+   }
    await pool.query('INSERT INTO hani_sign_records(id,school,version,state) VALUES($1,$2,$3,$4)',[id,school,r.version,r]);
    for(const x of audits)await pool.query('INSERT INTO hani_sign_audit(record,school,actor,action,version) VALUES($1,$2,$3,$4,$5)',[id,school,x.actor,x.action,x.version]);
    if(final){const bytes=await pdf.exportApproved(r);await pool.query('INSERT INTO hani_sign_pdf_archive(record,version,approval_digest,byte_digest,pdf) VALUES($1,$2,$3,$4,$5)',[id,r.version,r.approval.digest,sha(bytes),bytes]);return {r,bytes};}
@@ -333,6 +339,7 @@ test('unfinished V5.35 waiting duties close on genuine cover signature; signed h
   assert.equal((await req(other,'records/'+before.r.id)).status,404);assert.equal((await req(foreign,'records/'+before.r.id)).status,404);assert.deepEqual(await stored(before.r.id),before.r);
   // Exact record route opened by cover teacher reconciles a genuinely signed,
   // previously pending record with preserved original ink and source bytes.
+  assert.equal((await req(manager,'records/'+both.r.id+'/approve',{version:both.r.version})).status,409);assert.deepEqual(await stored(both.r.id),both.r);
   const direct=await (await req(cover,'records/'+before.r.id)).json();assert.equal(direct.approval.method,wm.LEGACY_COMPLETE);assert.equal(direct.approval.by,cover);
   assert.deepEqual(direct.slots,[before.r.slots[0]]);assert.equal(direct.source.pdf,before.r.source.pdf);assert.deepEqual(direct.waitingDuty.retiredManagerPosition,before.r.source.positions[1]);assert.equal(direct.approval.at,before.r.slots[0].signedAt);
   // Manager inbox resolves the two historically genuine ink slots without
@@ -356,6 +363,7 @@ test('unfinished V5.35 waiting duties close on genuine cover signature; signed h
   }
   const managerTasks=await model.managerTasks({id:manager});for(const rec of [direct,double,afterSigned,principalSigned])assert.ok(managerTasks.some(x=>x.id===rec.id&&x.group==='completed'&&x.signed===1&&x.participantCount===1));
   const teacherTasks=await model.teacherTasks({id:cover});for(const rec of [direct,double,afterSigned])assert.ok(teacherTasks.some(x=>x.record===rec.id&&x.state==='completed'));
+  assert.ok((await model.archiveIndex({id:manager})).some(x=>x.record===direct.id));assert.ok((await model.list({id:cover})).some(x=>x.id===direct.id&&x.approved));assert.deepEqual(await model.pdf({id:cover},direct.id),await model.pdf({id:manager},direct.id,direct.version));
   const dayReport=await req(manager,'staff-ledger/waiting-report.pdf?from=2027-02-14&to=2027-02-14&view=daily&expectedAccount='+encodeURIComponent(manager));assert.equal(dayReport.status,200);
   assert.deepEqual(await stored(old.r.id),old.r);assert.deepEqual(await model.pdf({id:manager},old.r.id,old.r.version),old.bytes);
   await Promise.all([model.managerTasks({id:manager}),model.teacherTasks({id:cover})]);

@@ -6085,5 +6085,23 @@
     },
     "physical": "Awaiting physical user acceptance on V5.36; no existing school records were edited. New signed paths apply only to newly issued typed records. Term 2 and automatic release updater still deferred.",
     "remaining": "Do not touch historic records. Product-identical test-only bounded DOM wait on isolated branch 447b9713 not required for deployment; exact guide rerun green."
+  },
+  "v5_waiting_legacy_sign_only_recovery_20261225": {
+    "status": "live_verified",
+    "release": "V5.37",
+    "sha": "80d9b84cb5cde79629f739079546a838abdef642",
+    "verified_at": "2026-12-25T09:53:55Z",
+    "scope": "Previously issued, unfinished typed waiting duties with genuine cover signature now close and archive atomically on authenticated scoped access; old unsigned cover signs and closes within same transaction. Original PDF bytes and genuine ink/timestamps preserved; finalized history untouched; no forged or extra manager approval. Actual archived PDF, teacher and manager tasks, notification and report converge. Stale extra approval denied.",
+    "isolated": 51764459998,
+    "focused_shared": 51764805402,
+    "full": 51764805367,
+    "rootless": 51764805243,
+    "stage": 51765883682,
+    "stage_job": 160031595207,
+    "external": 51766187690,
+    "external_job": 160032580465,
+    "raw_meetings_exact_rerun": 51764805518,
+    "checkpoint": "v5-pre-launch-02 unchanged; verified pre-update private database backup/restore",
+    "physical": "Awaiting user acceptance of actual affected open tasks; no direct data reads or changes from deployment. No need to re-sign. Term 2 and automatic release updater still deferred."
   }
 }

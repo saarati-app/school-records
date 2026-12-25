@@ -82,6 +82,8 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    await page.waitForFunction(()=>route==='period0'&&!!document.querySelector('#app [data-meeting-section=meet]'),{},{timeout:10000});
    assert.equal(await page.locator('#app button.tile').count(),2);
    await page.getByRole('button',{name:'الاجتماعات العامة',exact:true}).click();
+   // WebKit can omit its native click; allow the guarded 200 ms navigation recovery to settle, never retry the click.
+   await page.locator('#app button[data-meeting-group]').filter({hasText:'اجتماع الاختبارات النهائية'}).waitFor({state:'visible',timeout:500});
    assert.match(await page.locator('#app').innerText(),/اجتماع الاختبارات النهائية/);
    assert.match(await page.locator('#app').innerText(),/اجتماع متابعة الأداء والأعمال التحريرية/);assert.equal(await page.locator('#app button.tile').filter({hasText:/^مدونة السلوك الوظيفي —|^الدليل التنظيمي والإجرائي والصلاحيات —|^الاختبارات التحريرية —/}).count(),0);
    assert.doesNotMatch(await page.locator('#app').innerText(),/اجتماع تشكيل اللجان المدرسية|اجتماع توزيع المهام الإدارية|اجتماع التعريف بالأوصاف الوظيفية/);
@@ -89,11 +91,13 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    const preview=page.locator('[data-template-preview="identity-13"]');await preview.waitFor();await preview.scrollIntoViewIfNeeded();
    await page.waitForFunction(()=>document.querySelector('[data-template-preview="identity-13"]')?.naturalWidth>=848);await page.locator('.tile[data-meeting-group]').filter({hasText:'اجتماع الاختبارات النهائية'}).click();await assertMeetingDate(page);await page.evaluate(()=>back());
    await page.evaluate(()=>back());await page.getByRole('button',{name:combined,exact:true}).click();
+   await page.locator('#app button[data-meeting-group]').filter({hasText:'وكيل المدرسة — محفوظ'}).waitFor({state:'visible',timeout:500});
    assert.deepEqual(await page.locator('.tile[data-meeting-group]').evaluateAll(nodes=>[...new Set(nodes.map(x=>JSON.parse(x.dataset.meetingGroup).k))].sort()),['comm','meet','role']);
    assert.equal(await page.locator('#app button.tile').filter({hasText:'تكليف يدوي محفوظ'}).count(),1);
    assert.equal(await page.locator('#app button.tile').filter({hasText:'محضر يدوي محفوظ'}).count(),0);
    assert.match(await page.locator('#app').innerText(),/معلم وكيل تجريبي/);
    await page.locator('.tile[data-meeting-group]').filter({hasText:/وكيل المدرسة — محفوظ/}).click();
+   await page.getByRole('button',{name:'محضر قديم للوكيل',exact:true}).waitFor({state:'visible',timeout:500});
    assert.equal(await page.getByRole('button',{name:'محضر قديم للوكيل',exact:true}).count(),1);
    assert.equal(await page.getByRole('button',{name:'تكليف قديم للوكيل',exact:true}).count(),1);
    assert.equal(await page.getByRole('button',{name:'معاينة وتصدير الملف المتكامل',exact:true}).count(),1);

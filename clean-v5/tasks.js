@@ -175,7 +175,7 @@ async function recordView(root,ctx,route){
    if(slot.id!==stage.id){right.append(badge('الانصراف بعد تسجيل الحضور','pending'));continue}
    const time=dirty(ctx,input('time')),checked=input('checkbox');right.append(label('وقت '+title+' الفعلي',time));const pad=signature(ctx,pane,'توقيع المعلم – '+title);pane.append(label('أشهد أن المعلم حاضر ووقّع أمامي',checked));
    pane.append(action('حفظ توقيع '+title,async()=>{
-    if(pv.dataset.actualPdf!=='true')throw Error('اعرض المستند الفعلي أولًا.');if(!checked.checked)throw Error('أكد حضور المعلم وتوقيعه أمامك.');if(!/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(time.value))throw Error('حدد الوقت الفعلي أولًا.');const ink=pad.ink(),path='in-person/records/'+enc(id)+'/witness?version='+r.version;
+    if(pv.dataset.actualPdf!=='true')throw Error('اعرض المستند الفعلي أولًا.');if(!checked.checked)throw Error('أكد حضور المعلم وتوقيعه أمامك.');if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time.value))throw Error('حدد الوقت الفعلي أولًا.');const ink=pad.ink(),path='in-person/records/'+enc(id)+'/witness?version='+r.version;
     const x=await ctx.api(path);await verify(ctx);if(!x.ready||x.version!==r.version||x.slot!==slot.id||x.teacher!==slot.account||!/^[a-f0-9]{64}$/.test(x.challenge))throw Error('تعذر مطابقة مرحلة التوقيع.');const n=await write(ctx,path,{challenge:x.challenge,version:r.version,slot:slot.id,teacher:slot.account,consent:true,attested:true,ink,attendanceTime:time.value});await completed(n)
    },ctx,true,err));
   }

@@ -4,7 +4,7 @@
 const native=/^v5-(?:meeting|editorial|native)-[a-f0-9]{64}$/;
 function official(r){
  return !!r&&!r.student&&!r.paperAttendance&&!r.appreciation&&Array.isArray(r.slots)&&r.slots.length>0&&r.slots.every(s=>['manager','teacher'].includes(s.role))&&
-   (native.test(r.id)||r.accountability?.schema===1||!!r.source?.templateId);
+   (r.cleanDocument?.schema===1?!!r.approval:(native.test(r.id)||r.accountability?.schema===1||r.formalCancellation?.schema===1||r.waitingReissue?.schema===1||!!r.source?.templateId));
 }
 function mode(r){
  if(r.supervisorVisibility==='hidden')return 'hidden';
@@ -28,5 +28,5 @@ function setMode(r,visibility){
  if(visibility==='hidden'&&r.slots.some(s=>s.role==='supervisor'&&!s.ink))throw Object.assign(Error('Resolve an outstanding supervisor signature before hiding'),{status:409});
  return {...r,supervisorVisibility:visibility,...(visibility==='hidden'?{readGrants:[],supervisorExclusions:[...new Set([...(r.supervisorExclusions||[]),...r.slots.filter(s=>s.role==='supervisor').map(s=>s.account)])]}:{})};
 }
-function title(r){if(r.accountability)return 'مساءلة غياب معلم';if(r.paperAttendance)return 'الحضور عند تعطل حضوري';const t=String(r.body||'').split('\n')[0].trim();return t.slice(0,160)||'مستند مدرسي';}
+function title(r){if(r.cleanDocument?.title)return r.cleanDocument.title;if(r.accountability)return 'مساءلة غياب معلم';if(r.paperAttendance)return 'الحضور عند تعطل حضوري';const t=String(r.body||'').split('\n')[0].trim();return t.slice(0,160)||'مستند مدرسي';}
 module.exports={official,mode,canRead,setGrant,setMode,title};

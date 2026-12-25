@@ -2,15 +2,15 @@
 // Withdraw the source occurrence and every exact unapproved derivative in one
 // transaction. The cancelled accountability retains the complete source event
 // and the original signed state; only the active ledger index is removed.
-const {createHash}=require('node:crypto'),dutyModule=require('./staff-waiting-duty.cjs');
+const {createHash}=require('node:crypto'),dutyModule=require('./staff-waiting-duty.cjs'),formal=require('./formal-absence-cancellation.cjs');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 const idFor=(school,key)=>'absence-'+createHash('sha256').update(JSON.stringify([school,key])).digest('hex');
 const validReason=v=>typeof v==='string'&&v.trim()&&v.trim().length<=500&&!/[\u0000-\u001f\u007f]/u.test(v.trim());
-async function rejectWithdrawn(c,a,key){const r=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2',[a.school,idFor(a.school,key)])).rows[0]?.state;if(r?.cancelled)fail(409,'هذا الغياب ألغي سابقًا؛ أنشئ واقعة جديدة من شاشة التسجيل');}
+async function rejectWithdrawn(c,a,key){const r=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2',[a.school,idFor(a.school,key)])).rows[0]?.state;if(r?.cancelled||r?.approval&&await formal.lookup(c,a.school,r))fail(409,'هذا الغياب ألغي سابقًا؛ أنشئ واقعة جديدة من شاشة التسجيل');}
 const nextKey=(key,id,version)=>'ui-absence-'+createHash('sha256').update(JSON.stringify([key,id,version])).digest('hex');
 const sameFact=(e,r)=>r?.accountability?.schema===1&&r.accountability.teacher===e.teacher&&r.accountability.from===e.from&&r.accountability.to===e.to;
 const eligible=r=>r?.withdrawnAccountabilityOnly===true&&r.cancelled?.source==='staff-absence-withdrawal'&&!r.approval&&!r.history?.some(x=>x.snapshot?.approval);
-async function currentExact(c,a,e){return (await c.query("SELECT event_key,teacher,kind,from_day::text AS \"from\",to_day::text AS \"to\",note FROM hani_staff_ledger WHERE school=$1 AND teacher=$2 AND kind='absence' AND from_day=$3 AND to_day=$4 FOR UPDATE",[a.school,e.teacher,e.from,e.to])).rows;}
+async function currentExact(c,a,e){return (await c.query("SELECT event_key,teacher,kind,from_day::text AS \"from\",to_day::text AS \"to\",note,created_by,created_at FROM hani_staff_ledger WHERE school=$1 AND teacher=$2 AND kind='absence' AND from_day=$3 AND to_day=$4 FOR UPDATE",[a.school,e.teacher,e.from,e.to])).rows;}
 async function successorEvents(c,a,events){
  const out=[];
  for(const supplied of events){
@@ -19,9 +19,11 @@ async function successorEvents(c,a,events){
   if(rows.length>1)fail(409,'تعارض أكثر من واقعة غياب؛ راجع الأرشيف');
   if(rows.length===1){
    const fact=rows[0],oldId=idFor(a.school,fact.event_key),old=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2 FOR UPDATE',[a.school,oldId])).rows[0]?.state;
-   if(eligible(old)){
-    if(!sameFact(e,old)||e.note.trim()&&fact.note!==e.note.trim())fail(409,'بيانات الغياب المحفوظ مختلفة؛ افتح الواقعة الأصلية');
-    out.push({...e,note:fact.note,key:nextKey(fact.event_key,oldId,old.version),reissueOf:oldId});continue;
+   const official=old?.approval?await formal.lookup(c,a.school,old,{archive:true}):null;
+   if(eligible(old)||official){
+    if(!sameFact(e,old)||e.note.trim()&&fact.note!==e.note.trim()||official&&official.formalCancellation.factDigest!==formal.factDigest(fact))fail(409,'بيانات الغياب المحفوظ مختلفة؛ افتح الواقعة الأصلية');
+    const defining=official||old;
+    out.push({...e,note:fact.note,key:nextKey(fact.event_key,defining.id,defining.version),reissueOf:oldId});continue;
    }
   }
   let key=e.key;
@@ -41,10 +43,11 @@ async function successorEvents(c,a,events){
 async function reissueLedger(c,a,e){
  const rows=await currentExact(c,a,e);if(rows.length!==1)fail(409,'لم تعد واقعة الغياب الأصلية موجودة؛ أعد مراجعة خطة الغياب');
  const fact=rows[0],id=idFor(a.school,fact.event_key),r=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2 FOR UPDATE',[a.school,id])).rows[0]?.state;
- if(e.reissueOf!==id||!eligible(r)||!sameFact(e,r)||fact.note!==e.note.trim()||nextKey(fact.event_key,id,r.version)!==e.key)fail(409,'تغيرت المساءلة الملغاة؛ أعد مراجعة خطة الغياب');
- if((await c.query('SELECT 1 FROM hani_sign_pdf_archive WHERE record=$1 LIMIT 1',[id])).rowCount)fail(409,'المساءلة الأصلية لها أصل معتمد؛ يلزم تصحيح رسمي');
+ const official=r?.approval?await formal.lookup(c,a.school,r,{archive:true}):null,defining=official||r;
+ if(e.reissueOf!==id||!defining||!eligible(r)&&!official||!sameFact(e,r)||fact.note!==e.note.trim()||nextKey(fact.event_key,defining.id,defining.version)!==e.key||official&&official.formalCancellation.factDigest!==formal.factDigest(fact))fail(409,'تغيرت المساءلة الملغاة؛ أعد مراجعة خطة الغياب');
+ if(!official&&(await c.query('SELECT 1 FROM hani_sign_pdf_archive WHERE record=$1 LIMIT 1',[id])).rowCount)fail(409,'المساءلة الأصلية لها أصل معتمد؛ يلزم تصحيح رسمي');
  const q=await c.query("UPDATE hani_staff_ledger SET event_key=$3 WHERE school=$1 AND event_key=$2 AND kind='absence' RETURNING event_key",[a.school,fact.event_key,e.key]);if(q.rowCount!==1)fail(409,'تغيرت واقعة الغياب؛ أعد مراجعتها');
- return {key:e.key,created:true,reissueOf:id};
+ return {key:e.key,created:true,reissueOf:id,...(official||r.accountability.preservedOccurrence===true?{preservedOccurrence:true,previousFormalCancellation:official?.id||r.accountability.previousFormalCancellation}: {})};
 }
 async function mark(c,a,r,reason,stamp,extra,action){const n={...r,...extra,version:r.version+1,cancelled:{by:a.id,at:stamp,reason,source:'staff-absence-withdrawal'}};const q=await c.query('UPDATE hani_sign_records SET version=$1,state=$2::jsonb WHERE id=$3 AND school=$4 AND version=$5',[n.version,JSON.stringify(n),r.id,a.school,r.version]);if(q.rowCount!==1)fail(409,'تغير المستند أثناء الإلغاء');await c.query('INSERT INTO hani_sign_audit(record,school,actor,action,version) VALUES($1,$2,$3,$4,$5)',[r.id,a.school,a.id,action,n.version]);return n;}
 async function withdraw(c,a,b){
@@ -55,7 +58,7 @@ async function withdraw(c,a,b){
  if(r.cancelled){if(r.cancelled.source==='staff-absence-withdrawal'&&r.cancelled.by===a.id&&r.cancelled.reason===reason&&[r.version,r.version-1].includes(b.version)&&r.withdrawnAbsence&&!accountabilityOnly&&!r.withdrawnAccountabilityOnly)return {record:r,waiting:r.withdrawnWaiting||[],restoredSlots:r.withdrawnSlots||0,existing:true};if(r.cancelled.source==='staff-absence-withdrawal'&&r.cancelled.by===a.id&&r.cancelled.reason===reason&&accountabilityOnly&&r.withdrawnAccountabilityOnly===true&&[r.version,r.version-1].includes(b.version))return {record:r,waiting:[],restoredSlots:0,accountabilityOnly:true,existing:true};fail(409,'المساءلة ملغاة بالفعل');}
  if(r.version!==b.version)fail(409,'تغيرت المساءلة؛ أعد فتحها');
  if(r.approval||r.history?.some(x=>x.snapshot?.approval))fail(409,'المساءلة معتمدة أو لها أصل معتمد؛ يلزم تصحيح رسمي منفصل');
- const m=r.accountability;if(m?.schema!==1||r.slots?.length!==2||r.slots[1].account!==m.teacher||r.slots[1].role!=='teacher')fail(409,'لا يمكن تأكيد ارتباط المساءلة بواقعة الغياب الأصلية');
+ const m=r.accountability;if(m?.preservedOccurrence===true&&!accountabilityOnly)fail(409,'هذه الواقعة لها أصل معتمد ألغي رسميًا؛ ألغ المساءلة فقط للحفاظ على الواقعة');if(m?.schema!==1||r.slots?.length!==2||r.slots[1].account!==m.teacher||r.slots[1].role!=='teacher')fail(409,'لا يمكن تأكيد ارتباط المساءلة بواقعة الغياب الأصلية');
  const rows=(await c.query("SELECT event_key,teacher,kind,from_day::text AS \"from\",to_day::text AS \"to\",note,created_by,created_at FROM hani_staff_ledger WHERE school=$1 AND teacher=$2 AND kind='absence' AND from_day=$3 AND to_day=$4 FOR UPDATE",[a.school,m.teacher,m.from,m.to])).rows.filter(e=>idFor(a.school,e.event_key)===r.id);
  if(rows.length!==1)fail(409,'لم تتطابق واقعة الغياب الأصلية؛ لم يلغ شيء');const event=rows[0];
  // Explicit document-only withdrawal: preserve the actual absence occurrence,

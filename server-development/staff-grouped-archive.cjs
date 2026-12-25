@@ -21,10 +21,11 @@ async function grouped(staff,store,actor,q,scope=null){
  if(teacher&&!person)fail(404,'Teacher unavailable');
  // The index contains no evidence bytes. Actual scoped record reads and exact
  // approved-version checks are made for each document before copying pages.
- const approvedAbsences=events=>events.filter(e=>e.kind==='absence'&&e.draft?.approved),ledgerEvents=events=>events.filter(e=>e.kind!=='absence'||e.draft?.approved||e.accountabilityCancelled);
+ const approvedAbsences=events=>events.filter(e=>e.kind==='absence'&&(e.draft?.approved||e.formalCancellation||e.previousFormalCancellation)),ledgerEvents=events=>events.filter(e=>e.kind!=='absence'||e.draft?.approved||e.accountabilityCancelled);
  const selected=kind==='accountability'?approvedAbsences(person.events).map(e=>({...e,name:person.name})):kind==='day'?data.teachers.flatMap(t=>t.events.filter(e=>e.from<=day&&e.to>=day).map(e=>({...e,name:t.name}))):[];
  const dutyRows=kind==='waiting'||kind==='day'?data.waiting.filter(w=>!day||w.date===day):[];
- const recordRefs=[...new Map([...selected,...dutyRows].filter(x=>x.draft).map(x=>[x.draft.id,x.draft])).values()];
+ const recordRefs=new Map([...selected,...dutyRows].filter(x=>x.draft).map(x=>[x.draft.id,x.draft]));
+ const remember=ref=>{if(!ref?.id||!Number.isInteger(ref.version)||ref.version<1)fail(409,'مرجع مستند غير مطابق');const previous=recordRefs.get(ref.id);if(previous&&previous.version!==ref.version)fail(409,'تغيرت نسخة المستند');recordRefs.set(ref.id,{id:ref.id,version:ref.version});if(recordRefs.size>100)fail(413,'السجل كبير للمعاينة المجمعة؛ راجع الأصول الفردية دون حذفها.');};
  const documentState=({draft,...row})=>({...row,draft:draft?{id:draft.id,version:draft.version,approved:draft.approved,signed:draft.signed,total:draft.total}:null});
  const fingerprint=x=>JSON.stringify({teachers:(x.roster||x.teachers).filter(t=>!teacher||t.id===teacher).map(t=>({id:t.id,name:t.name,events:(kind==='cumulative'?ledgerEvents(t.allEvents):kind==='accountability'?approvedAbsences(t.events):kind==='day'?t.events.filter(e=>e.from<=day&&e.to>=day):[]).map(documentState)})),waiting:['day','waiting'].includes(kind)?x.waiting.filter(w=>!day||w.date===day).map(documentState):[]});
  if(kind==='cumulative'){
@@ -33,7 +34,7 @@ async function grouped(staff,store,actor,q,scope=null){
   if(fingerprint(await staff.archive(actor,scope))!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
   return bytes;
  }
- if(recordRefs.length>100)fail(413,'السجل كبير للمعاينة المجمعة؛ اختر يومًا أو راجع المستندات الفردية دون حذفها.');
+ if(recordRefs.size>100)fail(413,'السجل كبير للمعاينة المجمعة؛ اختر يومًا أو راجع المستندات الفردية دون حذفها.');
  const output=await PDFDocument.create({updateMetadata:false}),max=16*1024*1024;
  let inputBytes=0;
  async function copy(bytes,{untrusted=false}={}){
@@ -57,18 +58,29 @@ async function grouped(staff,store,actor,q,scope=null){
   page.drawImage(image,{x:(595.28-w)/2,y:(841.89-h)/2,width:w,height:h});
  }
  async function record(ref,type){
-  const r=await store.read(actor,ref.id);
+  remember(ref);const r=await store.read(actor,ref.id);
   if(r.cancelled||r.version!==ref.version)fail(409,'تغير السجل؛ أعد فتح المعاينة.');
   if(type==='absence'&&!r.id.startsWith('absence-')||type==='waiting'&&!r.id.startsWith('waiting-'))fail(409,'تعارض مصدر المستند');
   if(r.approval)await copy(await store.pdf(actor,r.id,r.version));
+  else if(type==='waiting'&&r.source){const w=r.waitingDuty||r.waitingReissue?.waiting;await copy(await pdf.renderHtml(noteHtml('مستند انتظار قيد التوقيع — معاينة غير معتمدة',[w?fmt(w.date)+' · الحصة '+esc(w.period)+' · الفصل '+esc(w.grade)+' / '+esc(w.section):'تواقيع غير مكتملة','المرجع: <bdi dir="ltr">'+esc(r.id)+'</bdi>'])));await copy(await seq.previewSourceRecord(r));}
   else if(r.accountability?.schema===1)await copy(await pdf.renderHtml(pdf.formHtml(r,{preview:true})));
   else if(r.source)await copy(await seq.previewSourceRecord(r));
   else await copy(await pdf.renderHtml(require('./plain-request-preview.cjs').requestHtml(r)));
   if(type==='absence')for(const attachment of r.accountability?.attachments||[])await evidence(attachment);
  }
+ const historySeen=new Set();
+ async function formalHistory(ref,type){
+  if(!ref||historySeen.has(typeof ref==='string'?ref:ref.id))return;
+  const id=typeof ref==='string'?ref:ref.id,decision=await store.read(actor,id),m=decision.formalCancellation;
+  if(!decision.approval||m?.schema!==1||m.kind!==type||typeof ref!=='string'&&(ref.version!==decision.version||ref.original!==m.originalRecord||ref.originalVersion!==m.originalVersion))fail(409,'تغير قرار الإلغاء الرسمي؛ أعد فتح المعاينة.');
+  remember({id:decision.id,version:decision.version});historySeen.add(id);
+  await copy(await pdf.renderHtml(noteHtml('أصل معتمد ملغى رسميًا — محفوظ للأرشيف',['النسخة التالية تاريخية؛ لا تمثل مستندًا ساريًا بعد قرار الإلغاء. واقعة الغياب أو إسناد الانتظار الفعلي محفوظ.','الأصل: <bdi dir="ltr">'+esc(m.originalRecord)+'</bdi>','قرار الإلغاء: <bdi dir="ltr">'+esc(decision.id)+'</bdi>'])));
+  await record({id:m.originalRecord,version:m.originalVersion},type);
+  await copy(await store.pdf(actor,decision.id,decision.version));
+ }
  const title=kind==='accountability'?'مساءلات الغياب التراكمية — '+person.name:kind==='day'?'مساءلات المعلمين وحصص الانتظار — '+day:'سجل حصص الانتظار';
  if(kind==='day')await copy(await pdf.renderHtml(noteHtml('غياب المعلمين حسب اليوم',[fmt(day),...selected.map(e=>esc(e.name)+' — '+esc(e.draft?.approved?'معتمدة':e.draft?'بانتظار اكتمال التوقيعات والاعتماد':e.accountabilityCancelled?'المساءلة ملغاة — الغياب محفوظ':'لم تصدر المساءلة بعد')),(!selected.length?'لا توجد وقائع غياب مسجلة.':null),(!dutyRows.length?'لا توجد حصص انتظار مسجلة لهذا اليوم.':null)].filter(Boolean))));
- for(const e of selected){if(e.draft)await record(e.draft,'absence');else await copy(await pdf.renderHtml(noteHtml(e.accountabilityCancelled?'واقعة غياب — المساءلة ملغاة':'واقعة غياب — لم تصدر المساءلة',[esc(e.name),fmt(e.from)+' إلى '+fmt(e.to),e.accountabilityCancelled?'ألغيت المساءلة مستقلة؛ بقي الغياب والانتظار محفوظين ولم تُحذف التواقيع السابقة.':'المساءلة لم تصدر بعد، ولا يوجد توقيع محفوظ لهذه الواقعة.'])));}
+ for(const e of selected){if(e.draft&&(kind==='day'||e.draft.approved))await record(e.draft,'absence');else if(!e.formalCancellation&&!e.previousFormalCancellation)await copy(await pdf.renderHtml(noteHtml(e.accountabilityCancelled?'واقعة غياب — المساءلة ملغاة':'واقعة غياب — لم تصدر المساءلة',[esc(e.name),fmt(e.from)+' إلى '+fmt(e.to),e.accountabilityCancelled?'ألغيت المساءلة مستقلة؛ بقي الغياب والانتظار محفوظين ولم تُحذف التواقيع السابقة.':'المساءلة لم تصدر بعد، ولا يوجد توقيع محفوظ لهذه الواقعة.'])));if(e.formalCancellation)await formalHistory(e.formalCancellation,'absence');if(e.previousFormalCancellation)await formalHistory(e.previousFormalCancellation,'absence');}
  if(kind==='accountability'&&!selected.length)await copy(await pdf.renderHtml(noteHtml('مساءلات الغياب التراكمية',[esc(person.name),'لا توجد مساءلات غياب معتمدة لهذا المعلم؛ المساءلات قيد الإجراء تظهر في قائمتها المنفصلة.'])));
  if(kind==='waiting'||kind==='day'&&dutyRows.length){
   const dates=[...new Set(dutyRows.map(w=>w.date))].sort();
@@ -76,16 +88,19 @@ async function grouped(staff,store,actor,q,scope=null){
   for(const date of dates){const rows=dutyRows.filter(w=>w.date===date),proofsById=new Map();
    for(const w of rows)if(w.draft&&!proofsById.has(w.draft.id)){
     const r=await store.read(actor,w.draft.id);
-    if(!r.id.startsWith('waiting-')||r.cancelled||r.version!==w.draft.version||r.slots.length!==(require('./staff-waiting-duty.cjs').coverOnly(r)?1:2)||r.slots[0].account!==w.cover||r.slots.some(s=>s.ink&&!require('./sequential-policy.cjs').validInk(s.ink)))fail(409,'تغير مستند الانتظار؛ أعد فتح المعاينة.');
+    if(!r.id.startsWith('waiting-')||r.cancelled||r.version!==w.draft.version||r.slots.length!==(require('./staff-waiting-duty.cjs').coverOnly(r)||r.waitingReissue?1:2)||r.slots[0].account!==w.cover||r.slots.some(s=>s.ink&&!require('./sequential-policy.cjs').validInk(s.ink)))fail(409,'تغير مستند الانتظار؛ أعد فتح المعاينة.');
     if(r.approval)await store.pdf(actor,r.id,r.version); // exact archived original verified, not rewritten
     proofsById.set(r.id,{slots:r.slots});
    }
    await copy(await waiting.renderWaiting({day:date,from:date,to:date,rows,names:data.names,daily:true,proofsById}));
+   // Preserve the report overview and append each actual source PDF. Signed
+   // files are copied from their immutable exact archive, not re-rendered.
+   const copied=new Set();for(const w of rows){if(w.formalCancellation)await formalHistory(w.formalCancellation,'waiting');if(w.draft&&!w.documentCancelled&&!copied.has(w.draft.id)){await record(w.draft,'waiting');copied.add(w.draft.id);}}
   }
  }
  // Detect added/removed/revised rows after slow PDF rendering and avoid mixing
  // different snapshots. It is safe to retry; no record or archive is mutated.
- for(const ref of recordRefs){const r=await store.read(actor,ref.id);if(r.version!==ref.version||r.cancelled)fail(409,'تغير السجل؛ أعد فتح المعاينة.');}
+ for(const ref of recordRefs.values()){const r=await store.read(actor,ref.id);if(r.version!==ref.version||r.cancelled)fail(409,'تغير السجل؛ أعد فتح المعاينة.');}
  if(fingerprint(await staff.archive(actor,scope))!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
  output.setTitle(title);output.setCreator('منظومتي المدرسية');const bytes=Buffer.from(await output.save({useObjectStreams:false,updateFieldAppearances:false}));
  if(bytes.length>max)fail(413,'حجم السجل المجمعة كبير؛ راجع الأصول الفردية.');

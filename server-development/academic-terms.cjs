@@ -66,7 +66,7 @@ async function nativeTerms(c,a,records){
  for(const r of records){if(!ids.includes(r.id))continue;const n=numberById.get(r.id);if(!n||!r.transactionNumber||String(r.transactionNumber)!==n.number)continue;try{const match=rawScopeMatches(stage,n.creator,r.id,['meetings','letters','duties'],n.number);if(match)out.set(r.id,{academicYear,semester:match.semester});}catch(e){if(e.status!==409)throw e;out.set(r.id,null);}}
  return out;
 }
-function recordDate(r){if(r.accountability?.schema===1)return {from:r.accountability.from,to:r.accountability.to};for(const key of ['waitingDuty','paperAttendance','appreciation'])if(r[key]?.schema===1&&day(r[key].date))return {from:r[key].date,to:r[key].date};if(/^v5-editorial-[a-f0-9]{64}$/.test(r.id)&&typeof r.body==='string'){const d=r.body.split('\n')[3]?.match(/^تاريخ المتابعة: (\d{4}-\d{2}-\d{2})$/)?.[1];if(day(d))return {from:d,to:d};}return null;}
+function recordDate(r){if(r.waitingReissue?.schema===1)return {from:r.waitingReissue.waiting.date,to:r.waitingReissue.waiting.date};if(r.formalCancellation?.schema===1)return {from:r.formalCancellation.from,to:r.formalCancellation.to};if(r.accountability?.schema===1)return {from:r.accountability.from,to:r.accountability.to};for(const key of ['waitingDuty','paperAttendance','appreciation'])if(r[key]?.schema===1&&day(r[key].date))return {from:r[key].date,to:r[key].date};if(/^v5-editorial-[a-f0-9]{64}$/.test(r.id)&&typeof r.body==='string'){const d=r.body.split('\n')[3]?.match(/^تاريخ المتابعة: (\d{4}-\d{2}-\d{2})$/)?.[1];if(day(d))return {from:d,to:d};}return null;}
 async function filterRecords(c,a,scope,records){
  if(!scope)return records;
  const semantic=await nativeTerms(c,a,records),unclassified=scope.unclassified===true;

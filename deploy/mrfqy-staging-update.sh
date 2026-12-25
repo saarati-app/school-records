@@ -1020,12 +1020,23 @@ if [[ "$clean_reset_now" == true ]]; then
 fi
 podman rm "$rollback" >/dev/null || echo 'Previous stopped container retained for review'
 if [[ "$clean_mode" == true ]]; then
+  # Retire exact, stopped, superseded app containers; never touch unrelated
+  # workloads or the database container. Protected backup/checkpoint files stay.
+  while read -r container_name; do
+    [[ "$container_name" =~ ^hani-mrfqy-stage-previous-[0-9TZ-]+$ ]] || continue
+    image_name="$(podman inspect --format '{{.ImageName}}' "$container_name")"
+    [[ "$image_name" =~ ^localhost/hani-mrfqy-stage:[0-9a-f]{40}$ && "$image_name" != "$newimage" && "$(podman inspect --format '{{.State.Running}}' "$container_name")" == false ]] || continue
+    podman rm "$container_name" >/dev/null || echo HANI_CLEAN_OLD_STOPPED_CONTAINER_RETAINED
+  done < <(podman ps -a --format '{{.Names}}')
   # Unreferenced images from this exact app only. Do not prune unrelated images
   # or private backup/checkpoint files. No forced deletion of used images.
   while read -r repository tag; do
     [[ "$repository" == localhost/hani-mrfqy-stage && "$tag" =~ ^[0-9a-f]{40}$ && "$tag" != "$1" ]] || continue
     podman image rm "$repository:$tag" >/dev/null 2>&1 || echo HANI_STAGE_OLD_IMAGE_IN_USE_NOT_REMOVED
   done < <(podman image ls --format '{{.Repository}} {{.Tag}}')
+  old_tags="$(podman image ls --format '{{.Repository}} {{.Tag}}' | awk -v current="$1" '$1=="localhost/hani-mrfqy-stage" && $2 ~ /^[0-9a-f]+$/ && length($2)==40 && $2!=current {n++} END{print n+0}')"
+  [[ "$old_tags" =~ ^[0-9]+$ ]] || exit 8
+  echo HANI_CLEAN_RETIRED_IMAGE_TAGS_REMAINING="$old_tags"
   echo HANI_CLEAN_OLD_RUNTIME_IMAGES_REVIEWED
 fi
 echo "HANI_STAGE_RELEASE_NUMBER=V5.$release_number"

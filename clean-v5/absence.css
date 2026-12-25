@@ -4,3 +4,28 @@
 .absence-thumb{display:grid;place-items:center;width:78px;height:96px;justify-self:center;background:#fff;border:1px solid #bed7c8;border-radius:7px;color:#577267;font-size:.85em;overflow:hidden}.absence-thumb img,.absence-thumb canvas{display:block;width:100%;height:100%;object-fit:contain}.absence-card:has(.absence-thumb){min-height:163px}
 
 .absence-card-shell[data-status=done]>.absence-card{background:#e2f4e5;border-color:#b2d8b9}.absence-card-shell[data-status=signed]>.absence-card{background:#e4eefc;border-color:#b3c8e8}.absence-card-shell[data-status=opened]>.absence-card{background:#fff2ef;border-color:#dfbfbb}.absence-card-shell[data-status=cancelled]>.absence-card{background:#f2f2f2;border-color:#d5d5d5}
+/* Visual specification: prominent, full-card targets, no empty technical chrome. */
+.absence-page[data-absence-view=absence] .absence-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px}
+.absence-page[data-absence-view=absence] .absence-card{font-size:clamp(1.12rem,2vw,1.35rem);min-height:148px;padding:24px 18px;font-weight:800;border-radius:20px;border:1px solid #b6d4c2;background:linear-gradient(155deg,#fff,#dcefe3);box-shadow:0 4px 0 #b6d4c2,0 7px 16px #244a3616;color:#174c43}
+.absence-page[data-absence-view=absence] .absence-card-shell:nth-child(4n+2)>.absence-card{background:linear-gradient(150deg,#fff,#dfedf9);border-color:#b9cfe6;box-shadow:0 4px 0 #b9cfe6,0 7px 16px #23415f14}
+.absence-page[data-absence-view=absence] .absence-card-shell:nth-child(4n+3)>.absence-card{background:linear-gradient(150deg,#fff,#f7eed7);border-color:#e0cfa1;box-shadow:0 4px 0 #e0cfa1,0 7px 16px #5c481515}
+.absence-page[data-absence-view=absence] .absence-card-shell:nth-child(4n)>.absence-card{background:linear-gradient(150deg,#fff,#e9e4f6);border-color:#cfc0e4;box-shadow:0 4px 0 #cfc0e4,0 7px 16px #4c356114}
+.absence-page[data-absence-view=absence] .absence-card small{font-size:1rem;font-weight:650;line-height:1.5;color:#365e52}
+.absence-top-actions>.btn{min-height:50px;font-size:1.06rem;font-weight:750}
+.absence-teacher-layout{display:grid;grid-template-columns:1fr;gap:12px;align-items:start;min-width:0}
+.absence-teacher-layout>section.panel{margin:0}
+.absence-teacher-layout>.absence-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.absence-teacher-layout>.absence-grid .absence-card{min-height:170px;font-size:1.03rem}
+.absence-thumb{font-size:.72rem;text-align:center;padding:4px;box-sizing:border-box}
+.absence-thumb[data-actual-pdf=1]{padding:0}
+@media(min-width:850px){.absence-teacher-layout{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}.absence-teacher-layout .absence-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.absence-page[data-absence-view=absence] .absence-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.absence-page[data-absence-view=absence] .absence-card{min-height:118px;padding:16px 10px;font-size:1.04rem}.absence-page[data-absence-view=absence] .absence-card small{font-size:.87rem}}
+
+.absence-reissue{display:grid;gap:7px;align-content:start}
+
+.absence-blank-preview{flex:0 1 auto!important;font-size:.8rem!important;min-height:36px!important;padding:5px 9px!important}.absence-fields>.absence-top-actions{align-items:center;justify-content:space-between}
+.absence-card-shell[data-archive-date]>.absence-card{min-height:134px;padding:18px;border-radius:18px;border:1px solid #b7d7c5;background:linear-gradient(150deg,#fff,#dcefe3);box-shadow:0 4px 0 #bed8c6,0 7px 16px #244a3616;color:#174c43;font-size:clamp(1.06rem,2vw,1.2rem);font-weight:800}
+.absence-card-shell[data-archive-date]:nth-child(3n+2)>.absence-card{background:linear-gradient(150deg,#fff,#dfeafa);border-color:#b9cfe6;box-shadow:0 4px 0 #b9cfe6,0 7px 16px #23415f14}
+.absence-card-shell[data-archive-date]:nth-child(3n)>.absence-card{background:linear-gradient(150deg,#fff,#f7eed7);border-color:#e0cfa1;box-shadow:0 4px 0 #e0cfa1,0 7px 16px #5c481515}
+.absence-card-shell[data-archive-date]>.absence-card small{font-size:.92em;font-weight:650}
+@media(max-width:560px){.absence-card-shell[data-archive-date]>.absence-card{min-height:112px;padding:10px}}

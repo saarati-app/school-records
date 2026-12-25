@@ -2,6 +2,7 @@ name: Clean document workflows
 on:
   push:
     branches: [task/clean-documents-20261225, hani-v5-6-development, 'task/clean-rebuild-*', task/clean-v5-integrated-20261225]
+
 permissions:
   contents: read
 jobs:

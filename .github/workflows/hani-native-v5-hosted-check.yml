@@ -33,5 +33,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends weasyprint fonts-noto-core poppler-utils
       - run: node --test --test-name-pattern 'canonical weekly follow-up' tests/hani-native-v5-hosted-browser.cjs
         if: github.ref_name == 'task/v5-weekly-compact-20261225'
+      - run: HANI_MEETING_REAL_PDF=1 node --test tests/hani-v5-editorial-pdf.test.cjs
+        if: github.ref_name == 'task/v5-weekly-compact-20261225'
       - run: node --test tests/hani-native-v5-hosted-browser.cjs
         if: github.ref_name != 'task/v5-weekly-compact-20261225'

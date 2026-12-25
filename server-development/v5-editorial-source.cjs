@@ -14,7 +14,7 @@ function body(payload,r){
  const vals=[r.subject,...r.checks.map(x=>x==='yes'?'مناسب':'يحتاج متابعة'),r.notes||'—'];
  return ['سجل متابعة الأعمال التحريرية','المدرسة: '+clean(payload.school),'المعلم: '+clean(r.teacherName),'تاريخ المتابعة: '+r.date,'الطالب: '+clean(r.student.name)+' — الصف '+gradeNum(r.student.grade),...fields.map((name,i)=>name+': '+clean(vals[i]))].join('\n');
 }
-function valid(r){return !!r&&typeof r.id==='string'&&/^[a-zA-Z0-9_-]{1,128}$/.test(r.id)&&typeof r.teacherId==='string'&&!r.signature&&!r.remote496&&!r.request496&&!r.withdrawn4943&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&Number.isFinite(Date.parse(r.date+'T00:00:00Z'))&&new Date(r.date+'T00:00:00Z').toISOString().slice(0,10)===r.date&&Array.isArray(r.checks)&&r.checks.length===6&&r.checks.every(x=>['yes','no'].includes(x))&&clean(r.subject)&&clean(r.teacherName)&&typeof r.student?.id==='string'&&clean(r.student?.name)&&gradeNum(r.student.grade)>0;}
+function valid(r){return !!r&&typeof r.id==='string'&&/^[a-zA-Z0-9_-]{1,128}$/.test(r.id)&&typeof r.teacherId==='string'&&!r.signature&&!r.remote496&&!r.request496&&!r.withdrawn4943&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&Number.isFinite(Date.parse(r.date+'T00:00:00Z'))&&new Date(r.date+'T00:00:00Z').toISOString().slice(0,10)===r.date&&Array.isArray(r.checks)&&r.checks.length===6&&r.checks.every(x=>['yes','no'].includes(x))&&typeof r.notes==='string'&&r.notes.length<=500&&clean(r.subject)&&clean(r.teacherName)&&typeof r.student?.id==='string'&&clean(r.student?.name)&&gradeNum(r.student.grade)>0;}
 async function verify(c,a,r,scope){
  if(!/^v5-editorial-[a-f0-9]{64}$/.test(r.id))return;
  if(r.source||r.student||r.slots.length!==2||r.slots[0].id!=='teacher-1'||r.slots[0].role!=='teacher'||r.slots[1].id!=='manager'||r.slots[1].role!=='manager'||r.slots[1].account!==a.id)fail(409,'مسار توقيع المتابعة غير مطابق');
@@ -33,7 +33,7 @@ async function verify(c,a,r,scope){
  const assigned=t=>Array.isArray(schedule?.[t]?.[x.subject])?schedule[t][x.subject].map(Number):(stage.plans?.[t]||[]).flat().filter(p=>p&&p.subject===x.subject).flatMap(p=>(p.grades||[]).map(Number));
  if(!assigned(x.teacherId).includes(gradeNum(x.student.grade))||(stage.staff||[]).some(t=>String(t.id)!==x.teacherId&&assigned(String(t.id)).includes(gradeNum(x.student.grade))))fail(409,'الطالب خارج إسناد المعلم المعتمد');
  if(r.body!==body(stage,x))fail(409,'تغير محتوى المتابعة؛ أعد فتح المسودة');
- r.editorial={schema:1,sourceId:x.id,sourceHash:fingerprint(x)};
+ r.editorial={schema:1,sourceId:x.id,sourceHash:fingerprint(x),teacherName:clean(x.teacherName),managerName:clean(stage.director)||'مدير المدرسة'};
 }
 async function preserve(c,school,old,next){
  if(!rows(old).length)return;

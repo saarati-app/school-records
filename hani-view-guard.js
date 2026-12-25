@@ -110,11 +110,11 @@ async function verifyModuleActor(role,expected){let who;if(raw.test(location.pat
  who=proof.actor||await currentOwner(expected);
  }else who=await actorRequest('me');
  if(!who?.id||!who?.school||who.role!==role||expected&&!sameActor(who,expected))throw Object.assign(Error('session changed'),{status:403});return who;}
-function focusedRecordTarget(url,role){const q=url.searchParams,id=q.get('record')||'';return url.pathname==='/hani-sequential-ui.html'&&q.get('portal')==='1'&&/^[a-zA-Z0-9_-]{1,128}$/.test(id)&&(['teacher','parent'].includes(role)||role==='manager'&&(q.get('fromTasks')==='1'||/^waiting-[a-f0-9]{64}$/.test(id)))} 
+function focusedRecordTarget(url,role){const q=url.searchParams,id=q.get('record')||'';return url.pathname==='/hani-sequential-ui.html'&&q.get('portal')==='1'&&/^[a-zA-Z0-9_-]{1,128}$/.test(id)&&(['teacher','parent'].includes(role)||role==='manager'&&(q.get('fromTasks')==='1'||/^(?:waiting|absence)-[a-f0-9]{64}$/.test(id)))} 
 function inboxPlaceholder(panel,target){
  const url=new URL(target,location.href);panel.placeholder?.remove();panel.placeholder=null;panel.inbox=url.pathname==='/hani-notification-inbox.html';panel.focusedRecord=focusedRecordTarget(url,panel.role);panel.contentReady=!panel.inbox&&!panel.focusedRecord;panel.contentActor=null;
  if(!panel.inbox&&!panel.focusedRecord){panel.dialog.setAttribute('aria-label','السجل داخل منظومتي المدرسية');return;}
- const tasks=panel.inbox&&panel.role==='manager'&&url.searchParams.get('view')==='tasks',title=panel.focusedRecord?'المستند والتوقيع':tasks?'مهامي':'الإشعارات';
+ const tasks=panel.inbox&&panel.role==='manager'&&url.searchParams.get('view')==='tasks',title=panel.focusedRecord?(/^absence-[a-f0-9]{64}$/.test(url.searchParams.get('record')||'')?'مساءلة غياب':'المستند والتوقيع'):tasks?'مهامي':'الإشعارات';
  panel.dialog.setAttribute('aria-label',title);
  // Show the requested screen immediately, with no private information or generic
  // interstitial. Keep it visible until the exact authenticated inbox is rendered.

@@ -1,7 +1,7 @@
 name: Dot classified absence decision and rejection reason
 on:
   push:
-    branches: [task/v5-absence-rejection-integration-20261225, task/v5-absence-rejection-reason-20261225, hani-v5-6-development]
+    branches: [task/v5-absence-rejection-integration-20261225, task/v5-absence-rejection-reason-20261225, task/v5-manager-absence-focus-20261225, hani-v5-6-development]
     paths: ['hani-sequential-ui.*','server-development/sequential-policy.cjs','server-development/staff-ledger.cjs','server-development/record-reissue.cjs','server-development/accountability-pdf.cjs','tests/hani-absence-decision-reason.pg.browser.cjs','.github/workflows/dot-absence-decision-reason.yml']
 permissions:
   contents: read

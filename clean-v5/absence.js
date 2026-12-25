@@ -131,7 +131,7 @@ function renderAbsence(view,data){
   title='انتظار — '+dayLabel(params.date);body.append(headerActions(B('ملف الانتظار PDF',()=>ctx.pdf(report(ctx,'waiting',{date:params.date}),title),'btn primary')));
   for(const w of data.waiting.filter(w=>w.date===params.date))grid.append(waitingCard(view,data,w));if(!grid.childElementCount)grid.append(empty('لا توجد حصص انتظار في هذا اليوم.'));
  }else if(route.name==='cumulative'){
-  title='السجل التراكمي لغياب وتأخر المعلمين';for(const t of roster(data)){grid.append(menuCard(t.name,events(t).length?ar(events(t).filter(approved).length)+' غياب معتمد':'لا توجد مساءلات',()=>ctx.pdf(report(ctx,'cumulative',{teacher:t.id}),'السجل التراكمي — '+t.name),[],previewThumb(view,report(ctx,'cumulative',{teacher:t.id}))))}
+  title='السجل التراكمي لغياب وتأخر المعلمين';const upcoming=B('تسجيل تأخر وخروج مبكر — قالب لاحق',()=>{},'btn');upcoming.disabled=true;body.append(headerActions(upcoming));for(const t of roster(data)){grid.append(menuCard(t.name,events(t).length?ar(events(t).filter(approved).length)+' غياب معتمد':'لا توجد مساءلات',()=>ctx.pdf(report(ctx,'cumulative',{teacher:t.id}),'السجل التراكمي — '+t.name),[],previewThumb(view,report(ctx,'cumulative',{teacher:t.id}))))}
   if(!grid.childElementCount)grid.append(empty('لا يوجد معلمون مرتبطون.'));
  }else{ctx.navigate('absence');return}
  if(grid.childElementCount)body.append(grid);
@@ -205,6 +205,7 @@ async function renderNew(view,data){
   try{
    const result=await post(ctx,'staff-ledger/batch-absence',retry);
    if(!view.live())return;
+   if(result?.queued===true){committed=true;ctx.setDirty?.(false);ctx.notice('حُفظت المسودة الموقعة محليًا، وسترسل بعد عودة الاتصال.','warning');ctx.navigate('absence');return;}
    if(result.results?.length!==retry.events.length||result.results.some(i=>!i.draft?.id))throw Error('لم يتأكد إرسال جميع المساءلات؛ أعد المحاولة بالطلب نفسه.');
    committed=true;ctx.setDirty?.(false);ctx.notice('تم حفظ الغياب وإرسال المساءلات','success');ctx.navigate('absence');
   }catch(err){if(!view.live())return;ctx.notice(errorText(err),'error');if([400,403,404,409,422,428].includes(err.status)){retry=null;disableInputs(false);void compute()}else{publish.textContent='إعادة محاولة النشر';planStatus.textContent='تعذر تأكيد الاستجابة. أعد المحاولة بنفس الطلب دون تكرار الغياب.'}}

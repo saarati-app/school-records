@@ -35,7 +35,7 @@ test('director own account, exact scoped signed evidence, immutable upload and l
  const port=server.address().port,tok=await auth.issue(a.id),teacherTok=await auth.issue(t.id);const call=(p,token=tok)=>fetch('http://127.0.0.1:'+port+'/api/signing/'+p,{headers:{Authorization:'Bearer '+token,'x-hani-academic-year':'1448','x-hani-semester':'1'}});
  const response=await call('director-portfolio?year=2026-2027');const payload=await response.json();assert.equal(response.status,200,JSON.stringify(payload));assert.equal(payload.rows.length,4);
  assert.equal((await call('director-portfolio?year=2026-2027',teacherTok)).status,403);const auto=await call('director-portfolio/files/'+meetingEvidence.id+'?year=2026-2027');assert.equal(auto.status,200);assert.deepEqual(Buffer.from(await auto.arrayBuffer()),bytes);
- await pool.query("UPDATE hani_sign_pdf_archive SET byte_digest=$1 WHERE record='correct'",['0'.repeat(64)]);await assert.rejects(()=>svc.file(a,summary.rows[0].id,'2026-2027',scope),e=>e.status===409);
+ await pool.query("UPDATE hani_sign_pdf_archive SET byte_digest=$1 WHERE record='correct'",['0'.repeat(64)]);await assert.rejects(()=>svc.file(a,meetingEvidence.id,'2026-2027',scope),e=>e.status===409);
  console.log('HANI_DIRECTOR_PORTFOLIO_SCOPE_AND_APPROVED_ARCHIVE_VERIFIED');
  }finally{if(server)await new Promise(r=>server.close(r));if(least)await least.end();await pool.end()}
 });

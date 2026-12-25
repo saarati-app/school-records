@@ -198,6 +198,17 @@ body[data-entry-role="parent"] #login{border:1px solid #d6c7ae;box-shadow:0 20px
 #home[data-portal-role=parent] #passwordControls summary{font-size:18px;text-align:center;padding:5px}
 #home[data-portal-role=parent] #passwordChangeForm{max-width:620px;margin:15px auto 0}
 #home[data-portal-role=parent] #offlineControl{text-align:center}
+/* A teacher sees the actual task count first, including zero, without opening a list. */
+#home[data-portal-role="teacher"] [data-teacher-tasks] .teacher-day-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#home[data-portal-role="teacher"] .teacher-task-card{min-width:0;min-height:170px;gap:6px;padding:12px 8px;color:var(--task-ink,#174638);background-color:var(--task-surface,#e0efe8);background-image:linear-gradient(150deg,#fff8,transparent 65%);border:1px solid var(--task-edge,#abd1c2);border-bottom-width:4px;box-shadow:0 4px 0 var(--task-shadow,#d8e6df);justify-content:center}
+#home[data-portal-role="teacher"] .teacher-task-card[data-teacher-task-card=pending][data-has-tasks=yes]{--task-ink:#862b2b;--task-surface:#fce8e5;--task-edge:#dbaba4;--task-shadow:#e9c6c1}
+#home[data-portal-role="teacher"] .teacher-task-card[data-teacher-task-card=awaiting]{--task-ink:#765013;--task-surface:#fff1d5;--task-edge:#dbbf7c;--task-shadow:#f0dcb0}
+#home[data-portal-role="teacher"] .teacher-task-card[data-teacher-task-card=completed]{--task-ink:#204f8c;--task-surface:#e5eefb;--task-edge:#abc7e5;--task-shadow:#cbdcf1}
+#home[data-portal-role="teacher"] .teacher-task-card .teacher-task-count{display:block;font-size:clamp(36px,5vw,48px);font-weight:850;line-height:1.05;color:inherit;font-variant-numeric:tabular-nums}
+#home[data-portal-role="teacher"] .teacher-task-card .teacher-task-title{font-size:clamp(16px,2vw,21px);font-weight:800;line-height:1.4;color:inherit}
+#home[data-portal-role="teacher"] .teacher-task-card .teacher-task-description{font-size:13px;line-height:1.5;color:inherit}
+@media(max-width:920px){#home[data-portal-role="teacher"] [data-teacher-tasks] .teacher-day-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:580px){#home[data-portal-role="teacher"] .teacher-task-card{min-height:163px;gap:5px;padding:10px 7px}#home[data-portal-role="teacher"] .teacher-task-card .teacher-task-count{font-size:38px}#home[data-portal-role="teacher"] .teacher-task-card .teacher-task-title{font-size:17px}}
 </style>
 <link rel="manifest" href="/hani-push-manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="/hani-push-icon.png"></head>
 <body>

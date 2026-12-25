@@ -77,11 +77,11 @@ create=connect=0
 for line in Path(path).read_text(encoding='utf-8').splitlines(keepends=True):
     if mode=='compare' and re.match(r'^\\(?:un)?restrict\s',line): continue
     if line.startswith('CREATE DATABASE '):
-        assert word.search(line); create+=1; line=word.sub(target,line,count=1)
+        assert word.search(line), 'unexpected CREATE DATABASE target'; create+=1; line=word.sub(target,line,count=1)
     elif line.startswith('\\connect '):
-        assert word.search(line); connect+=1; line=word.sub(target,line,count=1)
+        assert word.search(line), 'unexpected connect target'; connect+=1; line=word.sub(target,line,count=1)
     elif line.startswith('ALTER DATABASE ') or line.startswith('COMMENT ON DATABASE '):
-        assert word.search(line); line=word.sub(target,line,count=1)
+        assert word.search(line), 'unexpected database properties target'; line=word.sub(target,line,count=1)
     elif re.match(r'^(GRANT |REVOKE |SECURITY LABEL |ALTER ROLE )',line) and re.search(r'\b(?:ON|IN) DATABASE\s+"?'+re.escape(source)+r'"?(?:\s|;)',line):
         line=word.sub(target,line,count=1)
     elif line.startswith('-- Name: ') and ('Type: DATABASE' in line or 'Name: DATABASE ' in line):
@@ -90,7 +90,7 @@ for line in Path(path).read_text(encoding='utf-8').splitlines(keepends=True):
         # Unexpected DB-specific code is not rewritten.
         raise RuntimeError('unexpected database-specific schema statement')
     sys.stdout.write(line)
-assert create==1 and connect==1
+assert create==1 and connect==1, f'database create/connect counters: {create}/{connect}'
 PY
 }
 clean_reset_dump_schema(){

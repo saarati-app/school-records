@@ -7,7 +7,7 @@ const hijri=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-arab',{timeZ
 const weekday=new Intl.DateTimeFormat('ar-SA',{weekday:'long',timeZone:'Asia/Riyadh'});
 const date=d=>esc(weekday.format(new Date(d+'T12:00:00Z')))+' — <bdi dir="ltr">'+esc(d)+'</bdi> م / '+esc(hijri.format(new Date(d+'T12:00:00Z')));
 const title=(daily)=>daily?'سجل توزيع الانتظار اليومي':'سجل حصص الانتظار — العرض العام';
-const label=r=>r.calendarConflict?'تعارض تقويمي — للمراجعة':r.documentConflict?'مستند سابق — للمراجعة':r.draft?.approved?(r.draft.signatureOnly?'مكتملة بالتوقيع':'معتمدة'):r.draft?'التوقيعات '+r.draft.signed+'/'+r.draft.total:'لم يصدر مستند توقيع';
+const label=r=>r.calendarConflict?'تعارض تقويمي — للمراجعة':r.documentConflict?'مستند سابق — للمراجعة':r.documentCancelled?'أُلغي المستند رسميًا — الإسناد محفوظ':r.replacement&&r.draft?.approved?'إقرار معاد الإصدار — مكتمل':r.replacement&&r.draft?'إقرار معاد الإصدار — بانتظار التوقيع':r.draft?.approved?(r.draft.signatureOnly?'مكتملة بالتوقيع':'معتمدة'):r.draft?'التوقيعات '+r.draft.signed+'/'+r.draft.total:'لم يصدر مستند توقيع';
 const tr=cells=>'<tr>'+cells.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
 // A joint waiting job exists only when every canonical discriminator matches.
 function groupAssignments(rows){
@@ -42,10 +42,10 @@ function waitingHtml({day,from,to,rows,names={},daily=true,blankTemplate=false,p
  const rawRef=c=>{const reference=c.draft?.shortRef||c.draft?.id||c.previousDocument;return reference?refs.get(reference):'—';};
  const sorted=groupAssignments(rows);
  const cls=c=>esc(c.grade)+' / '+esc(c.section),classLabels=r=>r.classes.map(c=>'<span class="class-label">'+cls(c)+'</span>').join(' + ');
- const signatures=c=>{const proof=proofsById.get(c.draft?.id);if(!proof)return '';return '<div class="proof-inks">'+proof.slots.map((s,i)=>'<div><small>'+(i===0?'المنتظر':'المدير')+(s.method==='witnessed-in-person'?' · حضوري بإثبات المدير':'')+'</small>'+(s.ink?require('./accountability-pdf.cjs').vectors(s):'<small>لم يوقع</small>')+'</div>').join('')+'</div>';};
+ const signatures=c=>{if(c.documentCancelled)return '';const proof=proofsById.get(c.draft?.id);if(!proof)return '';return '<div class="proof-inks">'+proof.slots.map((s,i)=>'<div><small>'+(i===0?'المنتظر':'المدير')+(s.method==='witnessed-in-person'?' · حضوري بإثبات المدير':'')+'</small>'+(s.ink?require('./accountability-pdf.cjs').vectors(s):'<small>لم يوقع</small>')+'</div>').join('')+'</div>';};
  const statuses=r=>r.classes.map(c=>(r.classes.length>1?cls(c)+': ':'')+esc(label(c))+signatures(c)).join('<br>');
  const references=r=>r.classes.map(c=>(r.classes.length>1?cls(c)+': ':'')+esc(rawRef(c))).join('<br>');
- const summary='<p class="summary">عدد الحصص المسجلة: '+sorted.length+' • المستندات المعتمدة: '+rows.filter(x=>x.draft?.approved&&!x.calendarConflict&&!x.documentConflict).length+' • هذه قائمة متابعة؛ المرجع يشير إلى المستند الفردي الأصلي الموقّع دون تغييره. الرمز (…) اختصار فريد للمرجع داخل هذا الكشف؛ الأصل متاح من رابط الموقع.</p>';
+ const summary='<p class="summary">عدد الحصص المسجلة: '+sorted.length+' • المستندات المعتمدة: '+rows.filter(x=>x.draft?.approved&&!x.calendarConflict&&!x.documentConflict&&!x.documentCancelled).length+' • هذه قائمة متابعة؛ المرجع يشير إلى المستند الفردي الأصلي الموقّع دون تغييره. الرمز (…) اختصار فريد للمرجع داخل هذا الكشف؛ الأصل متاح من رابط الموقع.</p>';
  const pageHeader='<div class="ministry"><div>المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء</div><div class="logo"><img src="'+logo+'" alt="شعار وزارة التعليم"></div><div class="meta">النموذج الوزاري للانتظار<br>متابعة توزيع الحصص</div></div>';
  const head='<h1>'+title(daily)+'</h1><p class="period">'+(blankTemplate?'النموذج الفارغ — دون إنشاء سجل':daily?date(day):date(from)+' إلى '+date(to))+'</p>'+(blankTemplate?'':summary);
  let body='';

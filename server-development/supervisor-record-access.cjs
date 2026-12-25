@@ -4,7 +4,7 @@
 const native=/^v5-(?:meeting|editorial|native)-[a-f0-9]{64}$/;
 function official(r){
  return !!r&&!r.student&&!r.paperAttendance&&!r.appreciation&&Array.isArray(r.slots)&&r.slots.length>0&&r.slots.every(s=>['manager','teacher'].includes(s.role))&&
-   (native.test(r.id)||r.accountability?.schema===1||r.formalCancellation?.schema===1||!!r.source?.templateId);
+   (native.test(r.id)||r.accountability?.schema===1||r.formalCancellation?.schema===1||r.waitingReissue?.schema===1||!!r.source?.templateId);
 }
 function mode(r){
  if(r.supervisorVisibility==='hidden')return 'hidden';

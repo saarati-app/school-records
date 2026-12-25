@@ -10,7 +10,7 @@
     epoch++;lastRenderKey='';
     pending?.abort();
     pending=null;
-    $('items').replaceChildren();if($('manager-center')){$('manager-center').hidden=true;$('manager-tiles').replaceChildren();$('outgoing-items').replaceChildren()}
+    $('items').replaceChildren();if($('empty-notice'))$('empty-notice').hidden=true;if($('manager-center')){$('manager-center').hidden=true;$('manager-tiles').replaceChildren();$('outgoing-items').replaceChildren()}
     $('items').setAttribute('aria-busy','false');
   }
   async function req(path,signal,body){
@@ -66,7 +66,7 @@
   }
   function render(items,role,account,records){
     const byId=new Map((records||[]).map(r=>[r.id,r]));const cards=items.filter(item=>['signature-request','signature-approval'].includes(item.kind)||Object.hasOwn(labels,item.kind)).map(item=>noticeCard(item,role,account,byId.get(item.id)));
-    $('items').replaceChildren(...cards);if(!cards.length)$('items').append(el('p','لا توجد إشعارات','empty-state'));return cards.length;
+    $('items').replaceChildren(...cards);$('empty-notice').hidden=cards.length!==0;return cards.length;
   }
   async function remind(me,record,button){
     button.disabled=true;

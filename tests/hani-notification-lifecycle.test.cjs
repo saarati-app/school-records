@@ -4,15 +4,15 @@ const {open}=require('../server-development/notification-inbox.cjs');
 const source=fs.readFileSync(path.join(__dirname,'../hani-notification-inbox.js'),'utf8');
 const tick=()=>new Promise(r=>setImmediate(r));
 function fixture(){
-  function node(){return {textContent:'',children:[],attributes:{},append(...x){this.children.push(...x)},replaceChildren(...x){this.children=x},setAttribute(k,v){this.attributes[k]=v}}}
-  const elements={status:node(),items:node(),refresh:node()}, win={},doc={},calls=[];
+  function node(){return {_text:'',children:[],attributes:{},dataset:{},get textContent(){return this._text+this.children.map(x=>x.textContent||'').join('')},set textContent(v){this._text=String(v);this.children=[]},append(...x){this.children.push(...x)},replaceChildren(...x){this.children=x;this._text=''},setAttribute(k,v){this.attributes[k]=v},addEventListener(){}}}
+  const elements=Object.fromEntries(['status','items','refresh','empty-notice','manager-center','manager-tiles','outgoing-items','notice-area','page-title','notice-count'].map(k=>[k,node()])), win={},doc={},calls=[];
   const navigator={onLine:true};
   let timeout;
   let identity={id:'parent-a',role:'parent',school:'school-a'}, data=[{kind:'period-absence',date:'2026-12-19',student:'١٢٣٤٥٦٧٨٩٠',period:'2'}], interval, intercept;
   const document={hidden:false,getElementById:k=>elements[k],createElement:node,addEventListener:(k,f)=>doc[k]=f};
   const window={addEventListener:(k,f)=>win[k]=f,setInterval:f=>{interval=f},setTimeout:f=>{timeout=f;return 1},clearTimeout(){}};
   const fetch=async(url,options)=>{calls.push({url,options});if(intercept){const v=await intercept(url,options);if(v)return v}return {ok:true,json:async()=>url.endsWith('/me')?{...identity}:{items:data}}};
-  vm.runInNewContext(source,{window,document,navigator,AbortController,fetch});
+  vm.runInNewContext(source,{window,document,navigator,AbortController,fetch,URLSearchParams,location:{search:''}});
   return {elements,window:win,doc,document,navigator,calls,poll:()=>interval(),timeout:()=>timeout(),setIdentity:v=>identity=v,setData:v=>data=v,setIntercept:v=>intercept=v};
 }
 test('visible inbox polls, hides national-number-shaped identifiers, clears on offline and reloads on connection',async()=>{

@@ -1,7 +1,7 @@
 'use strict';
 // One private, freshly rendered portfolio — no new persisted or cached evidence.
 // Uses the established Ministry-only HTML renderer for all Arabic index pages.
-const {PDFDocument,PDFName,PDFArray,PDFDict}=require('pdf-lib');
+const {PDFDocument,PDFName,PDFArray,PDFDict,pushGraphicsState,popGraphicsState,concatTransformationMatrix}=require('pdf-lib');
 const {createHash}=require('node:crypto');
 const {renderHtml,logo}=require('./accountability-pdf.cjs');
 const LIMITS=Object.freeze({inputBytes:48*1024*1024,outputBytes:64*1024*1024,pages:250,imagePixels:20000000,rows:250});
@@ -50,6 +50,38 @@ function stripActions(page){
   a.delete(key('A'));a.delete(key('AA'));a.delete(key('JS'));a.delete(key('Dest'));
  }
 }
+function jpegOrientation(bytes){
+ // Read only the bounded JPEG APP1 EXIF TIFF orientation tag. No metadata
+ // is changed in the original evidence. Default orientation is landscape/as stored.
+ let off=2;
+ while(off+4<=bytes.length&&bytes[off]===0xff){
+  while(off<bytes.length&&bytes[off]===0xff)off++;
+  const marker=bytes[off++];if(marker===0xda||marker===0xd9)break;
+  if(marker===0x01||(marker>=0xd0&&marker<=0xd7))continue;
+  if(off+2>bytes.length)break;
+  const len=bytes.readUInt16BE(off),start=off+2,end=off+len;if(len<2||end>bytes.length)break;
+  if(marker===0xe1&&start+14<=end&&bytes.toString('ascii',start,start+6)==='Exif\0\0'){
+   try{
+    const t=start+6,order=bytes.toString('ascii',t,t+2);if(!['II','MM'].includes(order))return 1;
+    const little=order==='II',u16=p=>{if(p+2>end||p<t)throw Error();return little?bytes.readUInt16LE(p):bytes.readUInt16BE(p)},u32=p=>{if(p+4>end||p<t)throw Error();return little?bytes.readUInt32LE(p):bytes.readUInt32BE(p)};
+    if(u16(t+2)!==42)return 1;const dir=t+u32(t+4),n=u16(dir);
+    if(n>4096||dir+2+n*12>end)return 1;
+    for(let i=0;i<n;i++){const p=dir+2+i*12;if(u16(p)===0x112&&u16(p+2)===3&&u32(p+4)===1){const v=u16(p+8);return v>=1&&v<=8?v:1}}
+   }catch{}
+  }
+  off=end;
+ }
+ return 1;
+}
+function placeImage(page,image,orientation){
+ const sw=page.getWidth()-56,sh=page.getHeight()-56,turn=orientation>=5;
+ const iw=image.width,ih=image.height,ow=turn?ih:iw,oh=turn?iw:ih,factor=Math.min(sw/ow,sh/oh,3);
+ const w=iw*factor,h=ih*factor,x=(page.getWidth()-(turn?h:w))/2,y=(page.getHeight()-(turn?w:h))/2;
+ const matrices={1:[1,0,0,1,0,0],2:[-1,0,0,1,w,0],3:[-1,0,0,-1,w,h],4:[1,0,0,-1,0,h],5:[0,-1,-1,0,h,w],6:[0,-1,1,0,0,w],7:[0,1,1,0,0,0],8:[0,1,-1,0,h,0]};
+ const [a,b,c,d,e,f]=matrices[orientation]||matrices[1];
+ page.pushOperators(pushGraphicsState(),concatTransformationMatrix(a,b,c,d,e+x,f+y));
+ page.drawImage(image,{x:0,y:0,width:w,height:h});page.pushOperators(popGraphicsState());
+}
 let active=0;
 async function renderPortfolio(args){
  if(active>=2)fail(503,'يجري تجهيز ملفات إنجاز أخرى؛ حاول بعد قليل.');
@@ -76,9 +108,9 @@ async function renderPortfolio(args){
     if(row.mime==='image/png'){
      if(bytes.length<24||!bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||bytes.readUInt32BE(16)*bytes.readUInt32BE(20)>LIMITS.imagePixels)broken(row);
     }
-    const image=await (row.mime==='image/png'?output.embedPng(bytes):output.embedJpg(bytes));
+    const image=await (row.mime==='image/png'?output.embedPng(bytes):output.embedJpg(Uint8Array.from(bytes)));
     if(!image.width||!image.height||image.width*image.height>LIMITS.imagePixels)broken(row);
-    source={row,image,pages:1};
+    source={row,image,pages:1,orientation:row.mime==='image/jpeg'?jpegOrientation(bytes):1};
    }else broken(row);
   }catch(e){if(e?.status)throw e;broken(row)}
   sourcePages+=source.pages;if(sourcePages>LIMITS.pages)tooLarge();group.sources.push(source);
@@ -98,8 +130,7 @@ async function renderPortfolio(args){
     if(s.doc){
      const copies=await output.copyPages(s.doc,s.doc.getPageIndices());for(const p of copies){stripActions(p);output.addPage(p);}
     }else{
-     const p=output.addPage([595.28,841.89]),w=p.getWidth()-56,h=p.getHeight()-56,factor=Math.min(w/s.image.width,h/s.image.height,2),iw=s.image.width*factor,ih=s.image.height*factor;
-     p.drawImage(s.image,{x:(p.getWidth()-iw)/2,y:(p.getHeight()-ih)/2,width:iw,height:ih});
+     const p=output.addPage([595.28,841.89]);placeImage(p,s.image,s.orientation);
     }
    }catch(e){if(e?.status)throw e;broken(s.row)}
   }

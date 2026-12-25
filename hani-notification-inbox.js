@@ -115,7 +115,7 @@
       const again=await req('me',controller.signal);
       if(g!==epoch||!active||document.hidden)return;
       if(!sameSession(me,again)||!Array.isArray(data.items))throw Error('تغيرت الجلسة أو تعذر التحقق');
-      const renderKey=JSON.stringify([me.id,me.school,me.role,data.items,records,workflow]);if(quiet&&renderKey===lastRenderKey)return;lastRenderKey=renderKey;const managerTasks=taskMode&&me.role==='manager';$('notice-area').hidden=managerTasks;$('page-title').textContent=managerTasks?'مهامي':'الإشعارات';$('notice-count').textContent=managerTasks?'':(data.unfinishedCount??data.items.length)+' غير منجزة';const count=managerTasks?0:render(data.items,me.role,me.id,records);managerCenter(me,Array.isArray(records)?records:null,workflow,data.items);if(!quiet)status('','info');
+      const renderKey=JSON.stringify([me.id,me.school,me.role,data.items,records,workflow]);if(quiet&&renderKey===lastRenderKey)return;lastRenderKey=renderKey;if(me.role==='manager'&&params.get('v5')==='1')$('back-link').href='/api/signing/v5-original/index.html';const managerTasks=taskMode&&me.role==='manager';$('notice-area').hidden=managerTasks;$('page-title').textContent=managerTasks?'مهامي':'الإشعارات';$('notice-count').textContent=managerTasks?'':(data.unfinishedCount??data.items.length)+' غير منجزة';const count=managerTasks?0:render(data.items,me.role,me.id,records);managerCenter(me,Array.isArray(records)?records:null,workflow,data.items);if(!quiet)status('','info');
     }catch(e){
       if(g===epoch&&!controller.signal.aborted){invalidate();status('تعذر التحقق من الإشعارات. أعد المحاولة بعد التحقق من الجلسة.','error')}
     }finally{

@@ -1,7 +1,7 @@
 name: V5 compact manager meeting authoring
 on:
   push:
-    branches: [task/v5-manager-matters-and-notices-20261225, task/v5-manager-meeting-compact-20261224, hani-v5-6-development]
+    branches: [task/v5-meeting-card-click-recovery-20261225, task/v5-manager-matters-and-notices-20261225, task/v5-manager-meeting-compact-20261224, hani-v5-6-development]
     paths: ['v5-original/ready4998.js', 'server-development/**', 'tests/dot-meeting-groups.pg.browser.cjs', '.github/workflows/dot-manager-meeting-compact.yml']
 permissions:
   contents: read

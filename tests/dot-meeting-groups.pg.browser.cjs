@@ -50,10 +50,18 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
     };
     if(ctx===ic&&semester===2){
      // Reproduce the observed WebKit sequence exactly: down/up, no click.
-     // Moving or cancelling the same press must never activate a tile.
-     const press=async mode=>page.evaluate(mode=>{const b=document.querySelector('#app button[data-meeting-period="2"]'),r=b.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;for(const type of ['pointerdown',mode==='cancel'?'pointercancel':mode==='move'?'pointermove':'pointerup',...(mode==='move'?['pointerup']:[])]){const moved=type==='pointermove';b.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:701,isPrimary:true,pointerType:'touch',button:0,clientX:x+(moved?30:0),clientY:y}));}},mode);
-     for(const mode of ['cancel','move']){await press(mode);await page.waitForTimeout(400);assert.equal(await page.evaluate(()=>route),'meetings','cancelled or scrolling press must not open a period');}
-     await press('drop-click');await page.waitForFunction(()=>route==='period2'&&!!document.querySelector('#app [data-meeting-section=meet]'));await page.evaluate(()=>back());await page.waitForFunction(()=>route==='meetings');console.log('HANI_WEBKIT_PERIOD_LOST_CLICK_RECOVERY_CANCEL_AND_SCROLL_PASS');
+     // Moving/cancelling must not activate; ordinary keyboard click still works.
+     const periodButton=page.locator('#app button[data-meeting-period="2"]');
+     const press=async (button,mode)=>{await button.scrollIntoViewIfNeeded();await button.evaluate((b,mode)=>{const r=b.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;for(const type of ['pointerdown',mode==='cancel'?'pointercancel':mode==='move'?'pointermove':'pointerup',...(mode==='move'?['pointerup']:[])]){const moved=type==='pointermove';b.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:701,isPrimary:true,pointerType:'touch',button:0,clientX:x+(moved?30:0),clientY:y}));}},mode);};
+     for(const mode of ['cancel','move']){await press(periodButton,mode);await page.waitForTimeout(400);assert.equal(await page.evaluate(()=>route),'meetings','cancelled or scrolling press must not open a period');}
+     await press(periodButton,'drop-click');await page.waitForFunction(()=>route==='period2'&&!!document.querySelector('#app [data-meeting-section=meet]'));
+     const sectionButton=page.locator('#app button[data-meeting-section="meet"]');
+     await press(sectionButton,'drop-click');await page.waitForFunction(()=>route==='packs4998'&&draft?.p===2&&draft?.k==='meet');
+     const groupButton=page.locator('#app button[data-meeting-group]').filter({hasText:'اجتماع الاختبارات النهائية'});await groupButton.waitFor();
+     await press(groupButton,'drop-click');await page.waitForFunction(()=>route==='meetingForm'&&draft?.period===2&&draft?.readyTitle4998==='اجتماع الاختبارات النهائية');
+     await page.evaluate(()=>back());await page.waitForFunction(()=>route==='packs4998');await page.evaluate(()=>back());await page.waitForFunction(()=>route==='period2');await page.evaluate(()=>back());await page.waitForFunction(()=>route==='meetings');
+     await periodButton.focus();await periodButton.press('Enter');await page.waitForFunction(()=>route==='period2');await page.evaluate(()=>back());await page.waitForFunction(()=>route==='meetings');
+     console.log('HANI_WEBKIT_PERIOD_SECTION_GROUP_LOST_CLICK_CANCEL_SCROLL_KEYBOARD_PASS');
     }
     for(let period of ['الفترة الأولى','الفترة الثانية']){
      await enterPeriod(period);

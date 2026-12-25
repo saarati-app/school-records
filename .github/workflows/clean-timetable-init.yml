@@ -1,0 +1,30 @@
+name: Clean private timetable initialization
+on:
+  push:
+    branches: [task/clean-timetable-init-20261225, task/clean-v5-integrated-20261225, hani-v5-6-development]
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_timetable_initialize
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U hani_test -d hani_timetable_initialize" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_INIT_TIMETABLE_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_timetable_initialize
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --omit=dev --no-audit --no-fund
+      - run: node --test tests/hani-timetable-initialize.pg.test.cjs

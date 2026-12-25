@@ -154,8 +154,15 @@ function open(pool,{numbering=false}={}){
  },
  saveTimetableReference(a,b){return transaction(a,async(c,w)=>{
   if(b?.expectedAccount!==w.id||!Number.isSafeInteger(b.revision)||b.revision<0)fail(409,'تغيرت جلسة الدخول؛ أعد تحميل الجدول');
+  if(b.initializeOnly!==undefined&&b.initializeOnly!==true)fail(400,'طلب استعادة أصل الجدول غير صحيح');
+  if(b.initializeOnly){
+   if(b.scopedAccount!==undefined||b.ackLegacyAccount!==undefined||!b.reference||!Array.isArray(b.reference.assignments)&&b.reference.assignments!==undefined||b.reference.assignments?.length)fail(400,'استعادة أصل الجدول لا تشمل إسنادات المعلمين');
+   // Serialize against canonical timetable writes before acquiring the stage lock.
+   for(let weekday=0;weekday<5;weekday++)await c.query('SELECT pg_advisory_xact_lock(hashtext($1),18400+$2::integer)',[w.school,weekday]);
+  }
   const old=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[w.school])).rows[0];
   if((old?.revision||0)!==b.revision)fail(409,'تغيرت النسخة المركزية؛ أعد تحميل الجدول');
+  if(b.initializeOnly&&(old?.payload?.v5TimetableReference||old?.payload?.v5ApprovedTimetableReference||(await c.query('SELECT 1 FROM hani_class_timetable WHERE school=$1 LIMIT 1',[w.school])).rowCount))fail(409,'يوجد جدول محفوظ أو معتمد؛ لم يُستبدل.');
   // Same lock order as exact binding/retirement: stage, then active accounts.
   const reference=require('./v5-timetable-reference.cjs').normalize(b.reference,await referenceAccounts(c,w.school));
   let legacyMarker=old?.payload?.v5LegacyAssignmentImport;

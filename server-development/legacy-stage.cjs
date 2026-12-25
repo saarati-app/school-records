@@ -194,29 +194,7 @@ function open(pool,{numbering=false}={}){
   await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,result.rows[0].revision,json,manifest.sha256,w.id]);
   return {revision:result.rows[0].revision,reference};
  })},
- publishTimetableReference(a,b,scope=null){return transaction(a,async(c,w)=>{
-  if(b?.expectedAccount!==w.id||!Number.isSafeInteger(b.revision)||b.revision<1)fail(409,'تغيرت جلسة الدخول أو نسخة الجدول');
-  const confirmed=b.activation==='confirmed-school-sections',activating=b.activation==='saved-profile-assignments'||confirmed;if(b.activation!==undefined&&!activating)fail(400,'طلب تفعيل غير صالح');
-  if(activating){if(typeof b.effective!=='string'||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(b.effective)||!Number.isFinite(Date.parse(b.effective+'T00:00:00Z'))||new Date(b.effective+'T00:00:00Z').toISOString().slice(0,10)!==b.effective)fail(400,'حدد تاريخ سريان صحيحًا');if(scope)await require('./academic-terms.cjs').lockCurrent(c,w,scope,b.effective,b.effective);await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[w.school]);}
-  // Use the same weekday-before-stage sequence as automatic daily preparation.
-  for(let weekday=0;weekday<5;weekday++)await c.query('SELECT pg_advisory_xact_lock(hashtext($1),18400+$2::integer)',[w.school,weekday]);
-  const old=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[w.school])).rows[0];if(!old||old.revision!==b.revision||!old.payload.v5TimetableReference)fail(409,'تغيرت مسودة الجدول؛ أعد تحميلها');
-  const svc=require('./v5-timetable-reference.cjs'),reference=svc.normalize(old.payload.v5TimetableReference,await referenceAccounts(c,w.school));
-  if(activating){
-   const exact=confirmed?await confirmedActivationSections(c,w.school,reference,old.payload.v5ApprovedTimetableReference?.sections,b.sections):await exactActivationSections(c,w.school,reference,old.payload.v5ApprovedTimetableReference?.sections);
-   if(!exact||require('../v5-original/raw-central-sync-model.js').canonical(exact)!==require('../v5-original/raw-central-sync-model.js').canonical(b.sections))fail(409,'حدد الشعب الفعلية المطابقة لبيانات الطلاب والجدول قبل التفعيل.');
-   if(!reference.assignments.length)fail(409,'احفظ إسناد المعلمين أولًا.');
-   const linked=(await c.query("SELECT b.source_staff_id AS source,b.account FROM hani_staff_account_bindings b JOIN hani_sign_accounts a ON a.id=b.account AND a.school=b.school AND a.active=true AND a.role='teacher' WHERE b.school=$1 FOR SHARE OF a",[w.school])).rows;
-   const activeRoster=old.payload.staff||[];for(const account of new Set(reference.assignments.map(x=>x.account))){const matches=linked.filter(x=>x.account===account);if(matches.length!==1||activeRoster.filter(x=>String(x.id)===matches[0].source).length!==1||(old.payload.rawRetiredStaff2026||[]).some(x=>String(x.id)===matches[0].source))fail(409,'إسناد مرتبط بمعلم غير متاح؛ راجع ملف المعلم أولًا.');}
-   const already=(await c.query("SELECT 1 FROM hani_staff_ledger WHERE school=$1 AND kind='absence' AND to_day >= $2::date LIMIT 1",[w.school,b.effective])).rowCount;
-   if(already)fail(409,'توجد مساءلات غياب محفوظة من تاريخ السريان؛ اختر تاريخًا لاحقًا لحماية السجلات السابقة.');
-  }
-  const {originalPdf,...schedule}=reference,approved=await svc.publishWeek(c,w,schedule,b.sections,b.effective,{allowCoreVacancies:activating});
-  const payload={...old.payload,v5ApprovedTimetableReference:{reference:schedule,...approved}},manifest=inventory(payload),json=JSON.stringify(payload);
-  const q=await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,b.revision]);if(q.rowCount!==1)fail(409,'تغير الجدول');
-  await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,q.rows[0].revision,json,manifest.sha256,w.id]);
-  return {revision:q.rows[0].revision,reference,approvedEffective:approved.effective,days:approved.days};
- })},
+ publishTimetableReference(a,b,scope=null){return transaction(a,(c,w)=>publishTimetableReferenceTx(c,w,b,scope));},
  bindings(a){return transaction(a,async(c,w)=>{
   const staged=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR SHARE',[w.school])).rows[0];
   const rows=(await c.query("SELECT b.source_staff_id AS source,b.account AS target,COALESCE(a.active AND a.school=b.school AND a.role='teacher',false) AS active FROM hani_staff_account_bindings b LEFT JOIN hani_sign_accounts a ON a.id=b.account WHERE b.school=$1 ORDER BY b.source_staff_id",[w.school])).rows;
@@ -366,6 +344,31 @@ function open(pool,{numbering=false}={}){
 }const manifest=inventory(payload);const json=JSON.stringify(payload);if(Buffer.byteLength(json)>SNAPSHOT_MAX_BYTES)fail(413,'Snapshot too large');let q;if(b.revision===0)q=await c.query('INSERT INTO hani_legacy_stage(school,revision,payload,updated_by) VALUES($1,1,$2::jsonb,$3) ON CONFLICT DO NOTHING RETURNING revision',[w.school,json,w.id]);else q=await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,b.revision]);if(q.rowCount!==1)fail(409,'Snapshot revision conflict');await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,q.rows[0].revision,json,manifest.sha256,w.id]);return {...q.rows[0],...(numbering?{numbered}: {})}})}
  }
 }
+// Reused by the signed clean absence publication; a caller must already
+// hold the authenticated manager's school transaction.
+async function publishTimetableReferenceTx(c,w,b,scope=null){
+  if(b?.expectedAccount!==w.id||!Number.isSafeInteger(b.revision)||b.revision<1)fail(409,'تغيرت جلسة الدخول أو نسخة الجدول');
+  const confirmed=b.activation==='confirmed-school-sections',activating=b.activation==='saved-profile-assignments'||confirmed;if(b.activation!==undefined&&!activating)fail(400,'طلب تفعيل غير صالح');
+  if(activating){if(typeof b.effective!=='string'||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(b.effective)||!Number.isFinite(Date.parse(b.effective+'T00:00:00Z'))||new Date(b.effective+'T00:00:00Z').toISOString().slice(0,10)!==b.effective)fail(400,'حدد تاريخ سريان صحيحًا');if(scope)await require('./academic-terms.cjs').lockCurrent(c,w,scope,b.effective,b.effective);await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[w.school]);}
+  // Use the same weekday-before-stage sequence as automatic daily preparation.
+  for(let weekday=0;weekday<5;weekday++)await c.query('SELECT pg_advisory_xact_lock(hashtext($1),18400+$2::integer)',[w.school,weekday]);
+  const old=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[w.school])).rows[0];if(!old||old.revision!==b.revision||!old.payload.v5TimetableReference)fail(409,'تغيرت مسودة الجدول؛ أعد تحميلها');
+  const svc=require('./v5-timetable-reference.cjs'),reference=svc.normalize(old.payload.v5TimetableReference,(await c.query("SELECT id,role FROM hani_sign_accounts WHERE school=$1 AND active=true AND role IN ('manager','teacher') ORDER BY role,id FOR SHARE",[w.school])).rows);
+  if(activating){
+   const exact=confirmed?await confirmedActivationSections(c,w.school,reference,old.payload.v5ApprovedTimetableReference?.sections,b.sections):await exactActivationSections(c,w.school,reference,old.payload.v5ApprovedTimetableReference?.sections);
+   if(!exact||require('../v5-original/raw-central-sync-model.js').canonical(exact)!==require('../v5-original/raw-central-sync-model.js').canonical(b.sections))fail(409,'حدد الشعب الفعلية المطابقة لبيانات الطلاب والجدول قبل التفعيل.');
+   if(!reference.assignments.length)fail(409,'احفظ إسناد المعلمين أولًا.');
+   const linked=(await c.query("SELECT b.source_staff_id AS source,b.account FROM hani_staff_account_bindings b JOIN hani_sign_accounts a ON a.id=b.account AND a.school=b.school AND a.active=true AND a.role='teacher' WHERE b.school=$1 FOR SHARE OF a",[w.school])).rows;
+   const activeRoster=old.payload.staff||[];for(const account of new Set(reference.assignments.map(x=>x.account))){const matches=linked.filter(x=>x.account===account);if(matches.length!==1||activeRoster.filter(x=>String(x.id)===matches[0].source).length!==1||(old.payload.rawRetiredStaff2026||[]).some(x=>String(x.id)===matches[0].source))fail(409,'إسناد مرتبط بمعلم غير متاح؛ راجع ملف المعلم أولًا.');}
+   const already=(await c.query("SELECT 1 FROM hani_staff_ledger WHERE school=$1 AND kind='absence' AND to_day >= $2::date LIMIT 1",[w.school,b.effective])).rowCount;
+   if(already)fail(409,'توجد مساءلات غياب محفوظة من تاريخ السريان؛ اختر تاريخًا لاحقًا لحماية السجلات السابقة.');
+  }
+  const {originalPdf,...schedule}=reference,approved=await svc.publishWeek(c,w,schedule,b.sections,b.effective,{allowCoreVacancies:activating});
+  const payload={...old.payload,v5ApprovedTimetableReference:{reference:schedule,...approved}},manifest=inventory(payload),json=JSON.stringify(payload);
+  const q=await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,b.revision]);if(q.rowCount!==1)fail(409,'تغير الجدول');
+  await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,q.rows[0].revision,json,manifest.sha256,w.id]);
+  return {revision:q.rows[0].revision,reference,approvedEffective:approved.effective,days:approved.days};
+}
 // Resolve exact known sections school-by-school. Missing sections are not
 // invented: they may be named explicitly by the director in a confirmed publish.
 async function activationSectionChoices(c,school,reference,approved={}){
@@ -384,4 +387,4 @@ async function confirmedActivationSections(c,school,reference,approved={},provid
  if(!choices||!provided||typeof provided!=='object'||Array.isArray(provided)||Object.keys(provided).length!==choices.length)return null;
  const result={};for(const x of choices){const value=provided[x.grade];if(x.ambiguous||typeof value!=='string'||!value.trim()||value!==value.trim()||value.length>40||/[\u0000-\u001f\u007f]/.test(value)||x.section&&x.section!==value)return null;result[x.grade]=value}return result;
 }
-module.exports={open,exactActivationSections,activationSectionChoices,confirmedActivationSections};
+module.exports={open,exactActivationSections,activationSectionChoices,confirmedActivationSections,publishTimetableReferenceTx};

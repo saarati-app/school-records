@@ -196,23 +196,14 @@ async function renderNew(view,data){
   try{
    const fromDay=from.value,toDay=to.value,notes=note.value.trim(),events=await Promise.all([...selection].sort().map(async teacher=>({key:await stableKey(ctx,teacher,fromDay,toDay),teacher,kind:'absence',from:fromDay,to:toDay,note:notes})));
    if(!view.live()||epoch!==sequence)return;
-   const result=await post(ctx,'staff-ledger/waiting-plan',{expectedAccount:ctx.me.id,createDrafts:true,events,choices:{...choices}});
+   const result=await post(ctx,'staff-ledger/waiting-plan',{expectedAccount:ctx.me.id,createDrafts:true,events,choices:{...choices},autoActivate:true});
    if(!view.live()||epoch!==sequence||inputKey()!==key)return;
    renderPlan(result);
-   const activation=result.activation;
-   if(activation?.lessons?.length){
-    planStatus.textContent='وجدنا '+ar(activation.lessons.length)+' حصة محفوظة للغائب. اعتمد الإسناد مرة واحدة لتوليد البدلاء.';
-    const details=E('div','absence-plan-day');
-    for(const lesson of activation.lessons)details.append(E('p','muted',dayLabel(lesson.date)+' · الحصة '+ar(lesson.period)+' · '+lesson.subject+' · الصف '+lesson.grades.map(ar).join('، ')+' · '+nameOf(data,lesson.teacher,ctx)));
-    planRows.replaceChildren(details);
-    if(activation.approvedEffective&&activation.effective<=activation.approvedEffective){planStatus.textContent='تاريخ الغياب يحتاج مراجعة سريان الجدول الموجود؛ لم يتغير أي سجل.';planRows.append(empty('اختر تاريخًا صالحًا بعد '+hijri(activation.approvedEffective)+'، أو راجع إعدادات الجدول.'));return}
-    let sections=activation.sections;const fields=new Map();
-    if(!sections&&activation.sectionChoices?.length&&!activation.sectionChoices.some(x=>x.ambiguous)){const panel=E('div','absence-activation-sections');panel.append(E('strong','','الشعب لأول اعتماد'),E('p','muted','الشعبة هي الفصل داخل الصف. راجع الاسم المقترح «أ» إذا لديك فصل واحد.'));for(const c of activation.sectionChoices){const l=E('label','absence-activation-section','الصف '+c.label),i=E('input','');i.type='text';i.value=c.section||'أ';i.maxLength=20;i.readOnly=!!c.section;i.setAttribute('aria-label','شعبة الصف '+c.label);fields.set(c.grade,i);l.append(i);panel.append(l)}planRows.append(panel)}
-    if(sections||fields.size){const b=B(sections?'تفعيل الإسناد المحفوظ':'تأكيد الشعب وتفعيل الإسناد',async()=>{if(key!==inputKey()||busy)return;const chosen=sections||Object.fromEntries([...fields].map(([g,i])=>[g,i.value.trim()]));if(Object.values(chosen).some(x=>!x)){planStatus.textContent='حدد اسم الشعبة لكل صف.';return}b.disabled=true;busy=true;disableInputs(true);for(const i of fields.values())i.disabled=true;try{await post(ctx,'v5-timetable-reference/publish',{expectedAccount:ctx.me.id,revision:activation.revision,sections:chosen,effective:activation.effective,activation:sections?'saved-profile-assignments':'confirmed-school-sections'});if(view.live()){ctx.notice('تم اعتماد الإسناد، جارٍ توليد الانتظار','success');busy=false;disableInputs(false);await compute()}}catch(err){if(view.live()){planStatus.textContent=errorText(err);b.disabled=false}}finally{busy=false;if(view.live()){disableInputs(false);for(const i of fields.values())i.disabled=false}}},'btn primary');planRows.append(b)}else planRows.append(empty('توجد أكثر من شعبة أو بيانات غير متطابقة؛ راجع بيانات الطلاب قبل الاعتماد.'));
-    return;
-   }
+   if(result.activation)throw Error('لم يتأكد ربط الجدول؛ أعد مراجعة خطة الانتظار.');
+   if(result.plannedActivation){const notice=E('small','absence-activation-note','يُعتمد الإسناد المحفوظ مع نشر الغياب من تاريخ '+hijri(result.plannedActivation.effective)+'؛ يمكنك تغيير أي بديل الآن.');planStatus.append(E('br'),notice);}
+
    if(!result.fingerprint)throw Error('لم تتأكد خطة الانتظار');
-   ready={key,events:result.events||events,fingerprint:result.fingerprint,choices:{...choices}};paintPublish();
+   ready={key,events:result.events||events,fingerprint:result.fingerprint,choices:{...choices},plannedActivation:result.plannedActivation};paintPublish();
   }catch(err){if(view.live()&&epoch===sequence){planStatus.textContent=errorText(err);refresh.hidden=false}}
  }
  async function publishAbsence(){
@@ -221,7 +212,7 @@ async function renderNew(view,data){
   if(!retry&&(!ready||ready.key!==inputKey()||dateProblem()))return;
   busy=true;disableInputs(true);paintPublish();publish.textContent='جارٍ النشر…';
   // Retain exact request across transport failures; do not assign new IDs or duplicate an uncertain publish.
-  ctx.setDirty?.(true);retry=retry||{expectedAccount:ctx.me.id,createDrafts:true,events:ready.events,waitingPlan:{fingerprint:ready.fingerprint,choices:ready.choices},ink:{version:1,strokes:ink.strokes}};
+  ctx.setDirty?.(true);retry=retry||{expectedAccount:ctx.me.id,createDrafts:true,events:ready.events,waitingPlan:{fingerprint:ready.fingerprint,choices:ready.choices,...(ready.plannedActivation?{plannedActivation:ready.plannedActivation}:{})},ink:{version:1,strokes:ink.strokes}};
   try{
    const result=await post(ctx,'staff-ledger/batch-absence',retry);
    if(!view.live())return;

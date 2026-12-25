@@ -56,3 +56,7 @@
 .clean-task-footer-previews .clean-task-filelist>.row>span{min-width:0;overflow-wrap:anywhere;font-size:.85rem;flex:1 1 100%}
 .clean-task-footer-previews .clean-task-filelist>.row>button{min-height:36px}
 @media(max-width:650px){.clean-task-split{grid-template-columns:1fr;gap:.75rem}.clean-task-split>.clean-task-material,.clean-task-split>.clean-task-sign-side{padding:.75rem}.clean-task-sign-side canvas.clean-task-ink{height:clamp(215px,32vh,280px)}.clean-task-footer{grid-template-columns:1fr;gap:.5rem}.clean-task-footer-previews{grid-row:1}.clean-task-footer-actions{grid-row:2}.clean-task-footer-actions>.primary{min-height:56px}.clean-task-footer-previews .clean-task-pdf,.clean-task-footer-previews .clean-task-evidence{flex-basis:135px;max-width:100%}}
+
+/* Same comfortable signature height in remote, in-person and approval forms. */
+canvas.clean-task-ink,.clean-task-sign-side canvas.clean-task-ink{height:clamp(280px,43vh,390px)}
+@media(max-width:650px){canvas.clean-task-ink,.clean-task-sign-side canvas.clean-task-ink{height:clamp(260px,35vh,320px)}}

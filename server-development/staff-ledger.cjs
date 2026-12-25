@@ -113,7 +113,7 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
 
  function reviewedBatch(a,b){if(a.role!=='manager')fail(403,'Manager only');if(!b||!Array.isArray(b.events)||b.events.length<1||b.events.length>30||new Set(b.events.map(e=>e?.key)).size!==b.events.length||new Set(b.events.map(e=>e?.teacher)).size!==b.events.length||typeof b.createDrafts!=='boolean')fail(400,'Invalid absence batch');return [...b.events].sort((x,y)=>String(x?.key).localeCompare(String(y?.key)));}
  function reviewedChoices(b){const choices=b?.choices??{};if(!choices||typeof choices!=='object'||Array.isArray(choices)||Object.keys(choices).length>2000||Object.entries(choices).some(([k,v])=>!(/^[a-f0-9]{64}$/).test(k)||typeof v!=='string'||!v||v.length>200))fail(400,'Invalid waiting choices');return choices;}
- function planDigest(events,days){return createHash('sha256').update(JSON.stringify([events.map(x=>[x.key,x.teacher,x.from,x.to,x.note.trim(),x.reissueOf||null]),days.map(d=>[d.date,d.jobs,d.unassigned,d.vacancies||[],d.conflicts||[],d.skipped||null,(d.preservedWaiting||[]).map(w=>[w.recordId||null,w.date,w.period,w.grade,w.section,w.subject,w.original,w.cover,w.start,w.end,w.reference])])])).digest('hex');}
+ function planDigest(events,days,activation=null){const data=[events.map(x=>[x.key,x.teacher,x.from,x.to,x.note.trim(),x.reissueOf||null]),days.map(d=>[d.date,d.jobs,d.unassigned,d.vacancies||[],d.conflicts||[],d.skipped||null,(d.preservedWaiting||[]).map(w=>[w.recordId||null,w.date,w.period,w.grade,w.section,w.subject,w.original,w.cover,w.start,w.end,w.reference])])];if(activation)data.push(require('../v5-original/raw-central-sync-model.js').canonical(activation));return createHash('sha256').update(JSON.stringify(data)).digest('hex');}
  // Review and commit use the same cycle. An existing fact whose document was
  // withdrawn gets a fresh accountability only; no student or waiting write.
  async function reviewedCycle(c,a,events,choices,simulate){
@@ -166,26 +166,50 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
   const effective=lessons[0].date,approved=row.payload.v5ApprovedTimetableReference,sectionChoices=await require('./legacy-stage.cjs').activationSectionChoices(c,a.school,ref,approved?.sections),sections=sectionChoices&&!sectionChoices.some(x=>x.ambiguous||!x.section)?Object.fromEntries(sectionChoices.map(x=>[x.grade,x.section])):null;
   return {revision:row.revision,effective,approvedEffective:approved?.effective||null,sections,sectionChoices,lessons,reason:approved?.effective&&effective<approved.effective?'before-effective':!sections?'sections-unverified':null};
  }
- async function reviewPlanTx(c,a,b){
+ // Simulate using the exact central timetable, then discard all writes.
+ async function previewCycle(c,a,events,choices,prepare=null,scope=null){
+  await c.query('SAVEPOINT waiting_preview');try{
+   if(prepare)await require('./legacy-stage.cjs').publishTimetableReferenceTx(c,a,{expectedAccount:a.id,...prepare},scope);
+   const result=await reviewedCycle(c,a,events,choices,true);
+   if(result.created.length!==events.length)fail(409,'الغياب محفوظ مسبقًا؛ افتح سجله ولا تعد إسناد انتظاره');
+   return {...result,activation:await savedAssignmentActivation(c,a,result.fresh,result.waiting)};
+  }finally{await c.query('ROLLBACK TO SAVEPOINT waiting_preview');await c.query('RELEASE SAVEPOINT waiting_preview');}
+ }
+ function automaticActivation(activation){
+  if(!activation)return null;
+  if(activation.approvedEffective&&activation.effective<=activation.approvedEffective)fail(409,'تاريخ الغياب أسبق من سريان الجدول المعتمد أو يطابقه؛ راجع تاريخ السريان في إعدادات الجدول. لم يُنشر شيء.');
+  const choices=activation.sectionChoices;
+  if(!choices?.length||choices.some(x=>x.ambiguous))fail(409,'توجد شعب غير متطابقة في بيانات المدرسة؛ راجع إعدادات الجدول. لم يُنشر شيء.');
+  // Director requested no separate confirmation in the single-section school.
+  // Existing actual sections are authoritative; only unregistered grades use
+  // the default section name أ. Values are returned before the signed publish.
+  const sections=Object.fromEntries(choices.map(x=>[x.grade,x.section||'أ']));
+  return {revision:activation.revision,effective:activation.effective,sections,activation:'confirmed-school-sections'};
+ }
+ async function reviewPlanTx(c,a,b,scope=null){
   let events=reviewedBatch(a,b);const choices=reviewedChoices(b);
   if(b.expectedAccount!==a.id)fail(409,'Session account changed');
   for(const e of events){if(e?.kind!=='absence'||typeof e.key!=='string'||!(/^[a-zA-Z0-9_-]{1,128}$/).test(e.key)||typeof e.teacher!=='string'||typeof e.note!=='string'||e.note.length>2000)fail(400,'Invalid absence event');range(e.from,e.to);if(Date.parse(e.to)-Date.parse(e.from)>30*86400000)fail(400,'خطة الانتظار التفاعلية بحد أقصى ٣١ يومًا للدفعة');}
-  await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[a.school]);
-  events=await require('./staff-absence-withdrawal.cjs').successorEvents(c,a,events);
-  await c.query('SAVEPOINT waiting_preview');try{
-   const {created,fresh,waiting:days}=await reviewedCycle(c,a,events,choices,true);
-   if(created.length!==events.length)fail(409,'الغياب محفوظ مسبقًا؛ افتح سجله ولا تعد إسناد انتظاره');
-   const activation=await savedAssignmentActivation(c,a,fresh,days);
-   return {events,fingerprint:planDigest(events,days),activation,days:days.map(({date,jobs,unassigned,vacancies,skipped,preservedWaiting})=>({date,jobs,unassigned,vacancies,skipped,...(preservedWaiting?{preservedWaiting}:{})}))};
-  }finally{await c.query('ROLLBACK TO SAVEPOINT waiting_preview');await c.query('RELEASE SAVEPOINT waiting_preview');}
+  await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[a.school]);events=await require('./staff-absence-withdrawal.cjs').successorEvents(c,a,events);
+  let result,plannedActivation=null;
+  if(b.autoActivate===true){
+   if(!scope)fail(409,'اعتمد الفصل الدراسي الأول قبل إعداد الانتظار.');
+   const baseline=await previewCycle(c,a,events,{},null,scope);
+   plannedActivation=automaticActivation(baseline.activation);
+   result=plannedActivation?await previewCycle(c,a,events,choices,plannedActivation,scope):Object.keys(choices).length?await previewCycle(c,a,events,choices,null,scope):baseline;
+   if(plannedActivation&&result.activation)fail(409,'لم تتطابق الحصص المحفوظة بعد التفعيل؛ راجع أصل الجدول.');
+  }else result=await previewCycle(c,a,events,choices);
+  const days=result.waiting;
+  return {events,fingerprint:planDigest(events,days,plannedActivation),activation:result.activation,...(plannedActivation?{plannedActivation}:{}),days:days.map(({date,jobs,unassigned,vacancies,skipped,preservedWaiting})=>({date,jobs,unassigned,vacancies,skipped,...(preservedWaiting?{preservedWaiting}:{})}))};
  }
+
  async function signReviewedDraft(c,a,draft,teacher,ink){const policy=require('./sequential-policy.cjs');if(!draft?.id||draft.structured!==true||!policy.validInk(ink))fail(409,'تعذر تأكيد التوقيع المبدئي');const r=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2 FOR UPDATE',[a.school,draft.id])).rows[0]?.state;if(r?.accountability?.teacher!==teacher||r.slots?.[0]?.account!==a.id||r.slots[1]?.account!==teacher||r.cancelled)fail(409,'مسار التوقيع تغير');if(r.slots[0].ink){if(r.slots[0].signedBy!==a.id||require('../v5-original/raw-central-sync-model.js').canonical(r.slots[0].ink)!==require('../v5-original/raw-central-sync-model.js').canonical(ink))fail(409,'يوجد توقيع مبدئي سابق مختلف');return;}const signed=policy.sign(a,r,r.version,'manager',ink,'remote',1);const q=await c.query('UPDATE hani_sign_records SET version=$1,state=$2::jsonb WHERE id=$3 AND school=$4 AND version=$5',[signed.version,JSON.stringify(signed),r.id,a.school,r.version]);if(q.rowCount!==1)fail(409,'Revision conflict');await c.query('INSERT INTO hani_sign_audit(record,school,actor,action,version) VALUES($1,$2,$3,$4,$5)',[r.id,a.school,a.id,'sign',signed.version]);}
  return {
  withdrawAbsence(session,b){return tx(session,(c,a)=>require('./staff-absence-withdrawal.cjs').withdraw(c,a,b));},
  formalCancelAbsence(session,b,scope=null){return tx(session,(c,a)=>require('./formal-absence-cancellation.cjs').cancel(c,a,b,{numbering,scope,resolveNames:accountabilityNames}));},
  formalCancelWaiting(session,b,scope=null){return tx(session,(c,a)=>require('./formal-absence-cancellation.cjs').cancelWaiting(c,a,b,{numbering,scope,resolveNames:accountabilityNames}));},
  reissueWaitingDocument(session,b,scope=null){return tx(session,(c,a)=>require('./waiting-document-reissue.cjs').issue(c,a,b,{numbering,scope,boundRoster}));},
- waitingPlan(session,b,scope=null){return tx(session,async(c,a)=>{if(scope)for(const e of reviewedBatch(a,b))await require('./academic-terms.cjs').lockCurrent(c,a,scope,e.from,e.to);return reviewPlanTx(c,a,b);});},
+ waitingPlan(session,b,scope=null){return tx(session,async(c,a)=>{if(scope)for(const e of reviewedBatch(a,b))await require('./academic-terms.cjs').lockCurrent(c,a,scope,e.from,e.to);return reviewPlanTx(c,a,b,scope);});},
  draftWaiting(session,b,scope=null){return tx(session,async(c,a)=>{if(scope)await require('./academic-terms.cjs').lockCurrent(c,a,scope,b?.date);return draftWaitingTx(c,a,b);})},
  transferReviewedAbsencesTx,
  replaySignedAbsence(session,b){return tx(session,async(c,a)=>{
@@ -251,8 +275,23 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
    const results=[];for(const e of events){const saved=await addTx(c,a,e),draft=await draftTx(c,a,e.key,true,reviewedCalendar&&!saved.created);results.push({...saved,teacher:e.teacher,draft});}
    return {results,waiting:await integrateWaiting(c,a,events.filter(e=>results.some(r=>r.key===e.key&&r.created)))};
   }
+  let plannedActivation=null;
+  if(b.waitingPlan.plannedActivation!==undefined){
+   if(!scope)fail(409,'اعتمد الفصل الدراسي الأول قبل التفعيل.');
+   // Exact retries after a successful atomic commit must not try to activate
+   // the same edition again. The ordinary reviewed cycle verifies the signed
+   // records and returns the preserved waiting duties on that retry.
+   const already=(await c.query('SELECT event_key FROM hani_staff_ledger WHERE school=$1 AND event_key=ANY($2::text[])',[a.school,events.map(e=>e.key)])).rows;
+   if(already.length&&already.length!==events.length)fail(409,'جزء من الغياب محفوظ مسبقًا؛ راجع السجلات.');
+   if(!already.length){
+    const baseline=await previewCycle(c,a,events,{},null,scope),expected=automaticActivation(baseline.activation);
+    if(!expected||require('../v5-original/raw-central-sync-model.js').canonical(expected)!==require('../v5-original/raw-central-sync-model.js').canonical(b.waitingPlan.plannedActivation))fail(409,'تغير الجدول قبل الإرسال؛ أعد مراجعة البدلاء.');
+    plannedActivation=expected;
+    await require('./legacy-stage.cjs').publishTimetableReferenceTx(c,a,{expectedAccount:a.id,...expected},scope);
+   }
+  }
   const {results,created,fresh,reissued,waiting}=await reviewedCycle(c,a,events,choices,false);
-  if(created.length&&planDigest(events,waiting)!==b.waitingPlan.fingerprint)fail(409,'تغير الجدول أو إتاحة البدلاء؛ أعد مراجعة خطة الانتظار قبل النشر');
+  if(created.length&&planDigest(events,waiting,plannedActivation)!==b.waitingPlan.fingerprint)fail(409,'تغير الجدول أو إتاحة البدلاء؛ أعد مراجعة خطة الانتظار قبل النشر');
   if(created.length&&await savedAssignmentActivation(c,a,fresh,waiting))fail(409,'حصص المعلم المحفوظة لا تطابق جدول الانتظار المعتمد؛ فعّل الإسناد أولًا. لم يُنشر الغياب.');
   for(const item of results)await signReviewedDraft(c,a,item.draft,item.teacher,b.ink);
   if(!created.length){

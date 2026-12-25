@@ -216,20 +216,63 @@ async function notices(root,ctx,route){
  if(data.next)root.append(button('الإعلانات الأقدم',()=>ctx.navigate('notices',{before:data.next})));
 }
 async function portfolio(root,ctx,route){
- title(root,'ملف الإنجاز');const from=ctx.term?.from||today(),year=String(from.slice(0,4))+'-'+(Number(from.slice(0,4))+1),q=new URLSearchParams({year,...(route.params?.teacher?{teacher:route.params.teacher}:{})}),data=await ctx.api('teacher-portfolio?'+q);
- if(!data.teacher){root.append(el('p','muted','لا يوجد معلم مسجل.'));return}
+ const from=ctx.term?.from||today(),year=String(from.slice(0,4))+'-'+(Number(from.slice(0,4))+1),q=new URLSearchParams({year,...(route.params?.teacher?{teacher:route.params.teacher}:{})}),data=await ctx.api('teacher-portfolio?'+q);
+ if(ctx.signal?.aborted)return;
+ if(!data.teacher){title(root,'ملف الإنجاز');root.append(el('p','muted','لا يوجد معلم مسجل.'));return}
+ const teacher=data.teachers.find(t=>t.id===data.teacher);
+ title(root,'ملف الإنجاز — '+(teacher?.name||'المعلم'));
  if(ctx.me.role==='manager'){const s=select(data.teachers.map(t=>[t.id,t.name]),data.teacher);s.setAttribute('aria-label','اختر المعلم');root.append(s);s.addEventListener('change',()=>ctx.navigate('portfolio',{teacher:s.value}))}
- const all=[...(data.rows||[]),...(data.sharedRows||[]).map(r=>({...r,annual:true}))],cat=Number(route.params?.category)||0;
- if(!cat){const grid=el('div','grid');for(const [i,group] of data.catalog.entries())grid.append(tile(group[0],()=>ctx.navigate('portfolio',{teacher:data.teacher,category:String(i+1)}),ar(all.filter(r=>r.category===i+1).length)+' شواهد'));root.append(grid);return}
- const group=data.catalog[cat-1];if(!group)throw Error('القسم غير موجود');
- root.append(el('h2','',group[0]));const evidence=el('div','grid');root.append(evidence);
- for(const r of all.filter(x=>x.category===cat)){const c=el('article','card');c.append(el('strong','',r.title||r.name),el('p','muted',(r.annual?'شاهد سنوي محفوظ · ':'')+r.name),button('عرض الملف',()=>ctx.pdf('teacher-portfolio/files/'+encodeURIComponent(r.id),r.name)));evidence.append(c)}
- if(!evidence.childElementCount)evidence.append(el('p','muted','لا توجد شواهد في هذا البند.'));
- if(ctx.me.role==='teacher'){
-  const p=el('section','panel extra-form'),sub=line(p,'البند',select(group.slice(1).map((v,i)=>[String(i+1),v]))),name=line(p,'عنوان الشاهد',input('text')),file=attachmentPicker(p);name.maxLength=160;let uploadId=null,priorKey=null;
-  for(const field of [sub,name,file])field.addEventListener('change',()=>{ctx.setDirty?.(true);uploadId=null;priorKey=null});
-  p.append(button('رفع الشاهد',async()=>{const f=await encode(file.files[0]);if(!f)throw Error('اختر المرفق');const exact=JSON.stringify([year,cat,sub.value,name.value,f.name,f.type,f.data]);if(priorKey!==exact){priorKey=exact;uploadId=crypto.randomUUID()}await ctx.api('teacher-portfolio',{method:'POST',body:{id:uploadId,expectedAccount:ctx.me.id,year,category:cat,subcategory:+sub.value,title:name.value,file:f}});ctx.setDirty?.(false);ctx.notice('تم حفظ الشاهد');ctx.navigate('portfolio',{teacher:data.teacher,category:String(cat)})},'btn primary'));root.append(p)
+ const evidenceRows=d=>[...new Map([...(d.sharedRows||[]).map(r=>({...r,annual:true})),...(d.rows||[])].map(r=>[r.id,r])).values()];
+ let all=evidenceRows(data),activeEditor=null,refreshing=false;
+ const catalog=data.catalog,summary=el('p','muted portfolio-summary'),list=el('section','portfolio-ledger');
+ list.setAttribute('aria-label','بنود ملف الإنجاز الكامل');root.append(summary,list);
+ const getRows=(cat,sub)=>all.filter(r=>r.category===cat&&(sub===undefined||r.subcategory===sub));
+ const entryTitle=r=>r.title?.trim()||'شاهد مرفق';
+ const cards=[];
+ function renderEvidence(box,rows){
+  if(!rows.length){box.replaceChildren(el('small','muted','لا توجد شواهد بعد'));return}
+  box.replaceChildren(...rows.map(r=>{const row=el('div','portfolio-evidence-row'),caption=el('span','portfolio-evidence-title');caption.append(el('span','',entryTitle(r)));if(r.annual)caption.append(el('small','muted','شاهد سنوي محفوظ'));row.append(caption,button('عرض الملف',()=>ctx.pdf('teacher-portfolio/files/'+encodeURIComponent(r.id),entryTitle(r)),'btn portfolio-view'));row.dataset.evidenceId=r.id;return row}));
  }
+ function paint(){
+  const total=catalog.reduce((n,g)=>n+g.length-1,0),withEvidence=new Set(all.map(r=>r.category+':'+r.subcategory)).size;
+  summary.textContent=ar(withEvidence)+' من '+ar(total)+' بندًا لها شواهد · '+ar(all.length)+' شاهدًا محفوظًا';
+  for(const c of cards){const groupRows=getRows(c.cat),covered=new Set(groupRows.map(r=>r.subcategory)).size;c.count.textContent=ar(covered)+' / '+ar(c.items.length);c.count.title=ar(groupRows.length)+' شاهدًا محفوظًا';for(const item of c.items){const rows=getRows(c.cat,item.sub);renderEvidence(item.box,rows);if(item.add){item.add.disabled=rows.length>=5;item.add.textContent=item.add.disabled?'اكتمل الحد':'＋ إضافة شاهد';item.add.title=item.add.disabled?'الحد خمسة شواهد لهذا البند':'';}}}
+ }
+ function openEditor(cat,sub,label){
+  if(activeEditor)return;
+  const d=el('dialog','extra-organizer-dialog portfolio-upload'),status=el('p','muted');status.setAttribute('role','status');
+  d.setAttribute('aria-label','إضافة شاهد — '+label);
+  const form=el('div','portfolio-upload-fields'),name=line(form,'عنوان الشاهد',input('text')),file=attachmentPicker(form);name.maxLength=160;
+  let uploadId=null,priorKey=null,pending=false;activeEditor=d;
+  const changed=()=>{ctx.setDirty?.(true);uploadId=null;priorKey=null};name.addEventListener('input',changed);file.addEventListener('change',changed);
+  const cancel=button('إلغاء',()=>{if(!pending)d.close()});
+  const save=button('رفع الشاهد',async()=>{
+   if(pending)return;status.textContent='';let f;pending=true;save.disabled=cancel.disabled=name.disabled=file.disabled=true;ctx.setBusy?.(true);
+   try{if(!name.value.trim())throw Error('اكتب عنوان الشاهد');f=await encode(file.files[0]);if(!f)throw Error('اختر المرفق');
+    if(ctx.signal?.aborted)return;const exact=JSON.stringify([year,cat,sub,name.value.trim(),f.name,f.type,f.data]);if(priorKey!==exact){priorKey=exact;uploadId=crypto.randomUUID()}
+    const saved=await ctx.api('teacher-portfolio',{method:'POST',body:{id:uploadId,expectedAccount:ctx.me.id,year,category:cat,subcategory:sub,title:name.value.trim(),file:f}});
+    if(ctx.signal?.aborted)return;if(saved.id!==uploadId||saved.teacher!==data.teacher||saved.category!==cat||saved.subcategory!==sub)throw Error('تعذر التحقق من حفظ الشاهد');
+    all=[...all.filter(r=>r.id!==saved.id),saved];paint();ctx.setDirty?.(false);d.close();ctx.notice('تم حفظ الشاهد');
+   }catch(e){if(!ctx.signal?.aborted)status.textContent=e.message||'تعذر حفظ الشاهد'}finally{pending=false;save.disabled=cancel.disabled=name.disabled=file.disabled=false;ctx.setBusy?.(false)}
+  },'btn primary');
+  d.append(el('h2','','إضافة شاهد'),el('p','portfolio-upload-item',label),el('p','muted','الحد خمسة شواهد لهذا البند، و٥ ميغابايت لكل ملف.'),form,status,save,cancel);
+  d.addEventListener('cancel',e=>{if(pending)e.preventDefault()});d.addEventListener('close',()=>{d.remove();if(activeEditor===d){activeEditor=null;ctx.setDirty?.(false)}},{once:true});root.append(d);d.showModal();
+ }
+ for(const [i,group] of catalog.entries()){
+  const cat=i+1,entry=el('details','portfolio-category'),head=el('summary','portfolio-category-head'),count=el('span','portfolio-count'),items=el('div','portfolio-items');entry.dataset.category=String(cat);entry.open=String(route.params?.category||'')===String(cat);
+  head.append(el('strong','',group[0]),count);entry.append(head,items);
+  const card={cat,count,items:[]};cards.push(card);
+  for(const [j,label] of group.slice(1).entries()){
+   const sub=j+1,item=el('section','portfolio-item'),caption=el('div','portfolio-item-head'),box=el('div','portfolio-evidence');item.dataset.subcategory=String(sub);caption.append(el('strong','',label));let add=null;
+   if(ctx.me.role==='teacher'){add=button('＋ إضافة شاهد',()=>openEditor(cat,sub,label),'btn portfolio-add');add.setAttribute('aria-label','إضافة شاهد — '+label);caption.append(add)}
+   item.append(caption,box);items.append(item);card.items.push({sub,box,add});
+  }
+  list.append(entry);
+ }
+ paint();
+ // Refresh this one canonical ledger without removing headings, switching views or interrupting an upload.
+ const refresh=async()=>{if(refreshing||activeEditor||ctx.signal?.aborted||document.hidden)return;refreshing=true;try{const fresh=await ctx.api('teacher-portfolio?'+new URLSearchParams({year,teacher:data.teacher}));if(ctx.signal?.aborted||activeEditor||fresh.teacher!==data.teacher)return;const rows=evidenceRows(fresh);if(JSON.stringify(rows)!==JSON.stringify(all)){all=rows;paint()}}catch{}finally{refreshing=false}};
+ const listener=()=>void refresh();document.addEventListener('hani-clean-sync',listener);ctx.signal?.addEventListener('abort',()=>{document.removeEventListener('hani-clean-sync',listener);if(activeEditor?.open)activeEditor.close()},{once:true});
 }
 async function others(root,ctx){title(root,'ملفات أخرى');const g=el('div','grid');root.append(g);const defaults=['guides','hodoor','notices','portfolio','reminders','documents-archive'].map(name=>({name,title:labels[name],subtitle:''}));let items=defaults;try{items=await organizeCards(ctx,'other-files',defaults)}catch(e){ctx.notice('تعذر تحميل ترتيب الأقسام؛ تُعرض أماكنها الأصلية.','warning')}if(ctx.signal?.aborted)return;for(const r of items){const wrap=el('div','extra-tile-shell');wrap.append(tile(r.title,()=>ctx.navigate(r.name,r.params||{}),r.subtitle),folderMenu(ctx,{name:r.name,params:r.params||{}},{parent:'other-files',title:r.originalTitle||r.title,origin:r.origin}));g.append(wrap)}}
 export async function mount(root,ctx,route){root.replaceChildren();if(root.__cleanExtraError)root.removeEventListener('clean-error',root.__cleanExtraError);root.__cleanExtraError=e=>ctx.notice(e.detail||'تعذر الإجراء','error');root.addEventListener('clean-error',root.__cleanExtraError);if(route.name==='favorites')return favorites(root,ctx);if(route.name==='reminders')return reminders(root,ctx,route);if(route.name==='notices')return notices(root,ctx,route);if(route.name==='portfolio')return portfolio(root,ctx,route);if(route.name==='other-files')return others(root,ctx);throw Error('القسم غير متاح')}

@@ -1,0 +1,33 @@
+name: Clean PWA update and re-reminder
+on:
+  push:
+    branches: [task/clean-pwa-update-reminder-20261226,task/clean-v5-integrated-20261225, hani-v5-6-development]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: isolated_test
+          POSTGRES_DB: hani_clean_pwa_update
+        options: --health-cmd "pg_isready -U hani_test -d hani_clean_pwa_update" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      CLEAN_PWA_UPDATE_DB: postgresql://hani_test:isolated_test@postgres:5432/hani_clean_pwa_update
+      HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_PDF_TIMEOUT_MS: '30000'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
+      - run: node --test tests/clean-pwa-update-reminder.pg.browser.cjs

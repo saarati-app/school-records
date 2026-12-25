@@ -55,19 +55,19 @@ function drain(){
  while(active<maxActive&&waiting.length){
   const official=waiting.findIndex(x=>x.official),job=waiting.splice(official<0?0:official,1)[0];
   clearTimeout(job.timer);active++;
-  runHtml(job.html).then(job.resolve,job.reject).finally(()=>{active--;drain()});
+  runHtml(job.html,job.schoolStamp).then(job.resolve,job.reject).finally(()=>{active--;drain()});
  }
 }
-function renderHtml(html,{priority='normal'}={}){
+function renderHtml(html,{priority='normal',schoolStamp=null}={}){
  const official=priority==='official';return new Promise((resolve,reject)=>{
   if(waiting.length>=maxTotal||!official&&waiting.filter(x=>!x.official).length>=maxNormal){reject(busyError());return}
-  const job={html,official,resolve,reject,timer:null};
+  const job={html,official,schoolStamp,resolve,reject,timer:null};
   job.timer=setTimeout(()=>{const i=waiting.indexOf(job);if(i>=0){waiting.splice(i,1);reject(busyError())}},official?20000:12000);
   waiting.push(job);drain();
  });
 }
-function runHtml(html){return new Promise((resolve,reject)=>{
-  const c=spawn(process.env.HANI_PDF_PYTHON||'python3',[path.join(__dirname,'render-accountability-pdf.py')],{stdio:['pipe','pipe','pipe'],shell:false});const chunks=[];let total=0,closed=false;
+function runHtml(html,schoolStamp){return new Promise((resolve,reject)=>{
+  const c=spawn(process.env.HANI_PDF_PYTHON||'python3',[path.join(__dirname,'render-accountability-pdf.py'),...(schoolStamp?['--school-stamp']:[])],{stdio:['pipe','pipe','pipe'],shell:false});const chunks=[];let total=0,closed=false;
   c.stderr.resume();c.stdin.on('error',()=>{});
   const done=(err,b)=>{if(closed)return;closed=true;clearTimeout(timer);err?reject(err):resolve(b)};
   const fail=()=>Object.assign(Error('Arabic accountability PDF could not be generated'),{status:503});
@@ -75,7 +75,7 @@ function runHtml(html){return new Promise((resolve,reject)=>{
   c.once('error',()=>done(fail()));
   c.stdout.on('data',chunk=>{total+=chunk.length;if(total>5*1024*1024){c.kill('SIGKILL');done(fail());return}if(!closed)chunks.push(chunk)});
   c.once('close',code=>{const pdf=Buffer.concat(chunks);if(code!==0||pdf.subarray(0,5).toString()!=='%PDF-')return done(fail());done(null,pdf)});
-  c.stdin.end(html);
+  c.stdin.end(schoolStamp?JSON.stringify({html,stamp:schoolStamp}):html);
  });
 }
 module.exports={formHtml,renderHtml,vectors,logo,renderForm:(r,options)=>renderHtml(formHtml(r),options)};

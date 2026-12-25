@@ -134,9 +134,18 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    const req=created.getByRole('button',{name:'إرسال ومتابعة التوقيع التتابعي المركزي',exact:true});
    await req.click();await created.getByRole('button',{name:'إنشاء طلب التوقيع التتابعي',exact:true}).click().catch(async e=>{throw Error(e.message+' | central signing status: '+await created.locator('dialog[open] [role=status]').allTextContents())});
    await created.getByText('تم حفظ طلب التوقيع التتابعي — بانتظار التوقيعات',{exact:true}).waitFor();
-   const getRecord=async id=>{const crypto=require('node:crypto'),ref='v5-meeting-'+crypto.createHash('sha256').update(owner.id+'\n'+id).digest('hex');const r=await created.request.get(origin+'/api/signing/records/'+ref);assert.equal(r.status(),200);return r.json()};
+   const getRecord=async id=>{const crypto=require('node:crypto'),ref='v5-meeting-'+crypto.createHash('sha256').update(owner.id+'\n'+id).digest('hex');const r=await created.request.get(origin+'/api/signing/records/'+ref,{headers:{'X-Hani-Role':'manager'}});assert.equal(r.status(),200);return r.json()};
    let record=await getRecord(fresh.m.id);assert.match(String(record.transactionNumber),/^[1-9][0-9]*$/);const confirmedNumber=(await pool.query('SELECT number::text AS number FROM hani_document_numbers WHERE school=$1 AND reference=$2',['raw-sync-fixture',record.id])).rows[0].number;assert.equal(String(record.transactionNumber),confirmedNumber);assert.ok(record.body.includes('رقم الاجتماع: '+confirmedNumber));assert.deepEqual(record.slots.map(x=>[x.id,x.role,x.account]),[['duty-1','manager',owner.id],['manager','manager',owner.id]]);assert.match(record.body,/القرارات والتكليفات المرتبطة/);
-   await created.locator('dialog[open]').getByRole('button',{name:'إغلاق',exact:true}).click();await created.locator('[data-meeting-sign-dialog]').waitFor({state:'detached'});
+   // Open the actual raw manager meeting request through the same protected module
+   // as the tasks centre, without opening another tab or a generic login.
+   const rawURL=created.url(),rawTabs=wc.pages().length;
+   await created.getByRole('button',{name:'فتح الطلب والتوقيعات والتصدير',exact:true}).click();
+   const mounted=created.locator('#hani-app-module-panel iframe');
+   await mounted.waitFor({state:'visible',timeout:30000});const target=new URL(await mounted.getAttribute('src'),origin);
+   assert.equal(target.pathname,'/hani-sequential-ui.html');assert.equal(target.searchParams.get('role'),'manager');assert.equal(target.searchParams.get('fromTasks'),'1');assert.equal(target.searchParams.get('record'),record.id);
+   const exactManager=created.frameLocator('#hani-app-module-panel iframe');
+   await exactManager.locator('#source-preview').waitFor({state:'visible',timeout:30000});assert.equal(await exactManager.locator('#connection').isVisible(),false);assert.equal(created.url(),rawURL);assert.equal(wc.pages().length,rawTabs);
+   await exactManager.locator('.hani-floating-back').click();await mounted.waitFor({state:'detached',timeout:20000});await created.locator('[data-meeting-sign-dialog]').waitFor({state:'detached'});console.log('HANI_RAW_MEETING_EXACT_MANAGER_TASK_ROUTE_PASS');
    await req.click();await created.getByText(/الطلب محفوظ في المحرك المركزي/).waitFor().catch(async e=>{throw Error(e.message+' | status: '+await created.locator('dialog[open] [role=status]').allTextContents())});assert.equal(await created.getByRole('button',{name:'إنشاء طلب التوقيع التتابعي',exact:true}).count(),0);assert.equal((await pool.query('SELECT count(*)::int AS n FROM hani_sign_records WHERE id=$1',[record.id])).rows[0].n,1);assert.equal((await getRecord(fresh.m.id)).transactionNumber,confirmedNumber);console.log('HANI_NUMBERED_MEETING_EXACT_IDEMPOTENT_SEND_PASS');
    await created.locator('dialog[open]').getByRole('button',{name:'إغلاق',exact:true}).click();await created.locator('[data-meeting-sign-dialog]').waitFor({state:'detached'});
    await created.evaluate(()=>HaniMeetingGroups.open({year:db.year,p:0,k:'role',n:'الموجه الطلابي'}));

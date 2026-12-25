@@ -2,7 +2,7 @@
 (()=>{
  if(!/^\/api\/signing\/v5(?:-original)?\/index\.html$/.test(location.pathname)||window.HaniRawCentralSync)return;
  const storage=window.schoolStorage492,model=window.HaniRawSyncModel;if(!storage||!model)return;
- let running=false,pending=false,timer=null,owner=null,resolving=false,logoutCheck=false;
+ let running=false,pending=false,timer=null,owner=null,resolving=false,logoutCheck=false,releaseGate=false;
  const node=document.createElement('div');node.id='hani-central-sync-state';node.setAttribute('role','status');node.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 14px;color:#17654d;font:13px system-ui;background:#edf7f3';
  const label=document.createElement('span'),retry=document.createElement('button');retry.type='button';retry.textContent='مزامنة الآن';retry.hidden=true;retry.style.cssText='padding:4px 9px;font:inherit';const backup=document.createElement('button');backup.type='button';backup.textContent='حفظ نسخة الجهاز';backup.hidden=true;backup.style.cssText=retry.style.cssText;backup.onclick=()=>storage.exportCommitted();retry.onclick=()=>void tick(true);const review=document.createElement('details');review.hidden=true;review.style.cssText='flex:0 1 auto;color:#7a3423;background:#fff8ef;border:1px solid #edd2bb;border-radius:8px;padding:4px 8px;max-width:100%;overflow-wrap:anywhere';const reviewTitle=document.createElement('summary');reviewTitle.textContent='مراجعة اختلافات المزامنة';reviewTitle.style.cssText='cursor:pointer;font-weight:bold';const reviewBody=document.createElement('div');review.append(reviewTitle,reviewBody);const recovery=document.createElement('div');recovery.hidden=true;recovery.style.cssText='font-size:12px;color:#17654d;width:100%';const recoveryLabel=document.createElement('span'),recoveryDownload=document.createElement('button');recoveryDownload.type='button';recoveryDownload.textContent='تنزيل نسخ الاختلافات المحفوظة';recoveryDownload.style.cssText=retry.style.cssText;recovery.append(recoveryLabel,recoveryDownload);node.append(label,backup,review,recovery);let savedRecoveries=[];function showRecovery(payload){savedRecoveries=Array.isArray(payload?.rawSyncRecovery2026)?payload.rawSyncRecovery2026:[];recovery.hidden=!savedRecoveries.length;recoveryLabel.textContent='نسخ مراجعة محفوظة في مرفقي: '+savedRecoveries.length+' ';}recoveryDownload.onclick=async()=>{try{await identity();const fresh=await request('legacy-stage');showRecovery(fresh.payload);const url=URL.createObjectURL(new Blob([JSON.stringify(savedRecoveries,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='Manzoomati-Recovery-Conflicts.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}catch{label.textContent='تعذر تنزيل النسخ المحفوظة؛ اتصل بالحساب نفسه.'}};
  let lastReview='';
@@ -102,7 +102,7 @@
   deferredMeetingDraw=null;redrawPreservingScroll();}
  async function local(){await storage.idle();const revision=storage.state.revision;try{if(revision)await storage.verify();return {payload:storage.readInitial(),revision:storage.state.revision}}catch(e){if(storage.busy||storage.state.revision!==revision)throw Object.assign(Error('جارٍ حفظ البيانات'),{retryLocal:true});throw Object.assign(Error(e.message||'تعذر التحقق من التخزين المحلي'),{storageFault:true})}}
  async function tick(manual=false,exclusive=false){
-  if(logoutCheck&&!exclusive){pending=true;return;}if(running){pending=true;return}if(!navigator.onLine){offlineStatus();return}
+  if(releaseGate){if(manual)pending=true;return;}if(logoutCheck&&!exclusive){pending=true;return;}if(running){pending=true;return}if(!navigator.onLine){offlineStatus();return}
   if(document.hidden&&!manual)return;flushMeetingDraw();running=true;retry.disabled=true;try{
    const a=await identity();if(owner&&!sameOwner(owner,a))throw Object.assign(Error('تغير الحساب؛ لم تُرسل بيانات هذا الجهاز'),{integrity:true});owner=a;
    const before=await local();if(!before.payload)return;
@@ -168,7 +168,7 @@
   }
   finally{running=false;retry.disabled=false;if(pending&&!logoutCheck){pending=false;queue()}}
  }
- function queue(){clearTimeout(timer);timer=setTimeout(()=>void tick(),350)}
+ function queue(){clearTimeout(timer);if(releaseGate)return;timer=setTimeout(()=>void tick(),350)}
  const previous=storage.write;storage.write=async function(d){if(pendingMeetingSemester){status('تغير الفصل على جهاز آخر؛ بقيت المسودة ونسخة الخادم محفوظتين. أغلق النموذج قبل الحفظ.',true);return false;}const ok=await previous.call(storage,d);if(ok){if(navigator.onLine)status('تم الحفظ على الجهاز — جارٍ المزامنة',false,'pending');else offlineStatus();queue();}return ok};
  addEventListener('offline',offlineStatus);addEventListener('online',queue);addEventListener('focus',queue);addEventListener('pageshow',queue);document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue()});setInterval(()=>{if(!document.hidden)queue()},10000);
  async function confirmLogout(){
@@ -187,10 +187,13 @@
  }
 
  const loadedRelease=document.getElementById('haniPublishedRelease');
- let releaseBusy=false,manualRelease=false,reloadStarted=false,lastInteraction=Date.now();
+ let releaseBusy=false,manualRelease=false,reloadStarted=false,lastInteraction=Date.now(),releaseTimer=null;
  for(const event of ['pointerdown','pointerup','keydown','input','change'])document.addEventListener(event,()=>{lastInteraction=Date.now()},true);
- const releaseNotice=document.createElement('span');releaseNotice.id='hani-release-pending';releaseNotice.setAttribute('role','status');releaseNotice.style.cssText='display:none;color:#925b14;font-size:11px;margin-inline-start:6px';loadedRelease?.after(releaseNotice);
- function releaseMessage(message){releaseNotice.style.display=message?'inline':'none';releaseNotice.textContent=message;}
+ const releaseNotice=document.createElement('span');releaseNotice.id='hani-release-pending';releaseNotice.setAttribute('role','status');releaseNotice.setAttribute('aria-live','polite');releaseNotice.style.cssText='display:block;color:#17654d;font-size:11px;line-height:1.35;margin-top:2px';loadedRelease?.after(releaseNotice);
+ const loadedLabel=loadedRelease?.dataset.releaseNumber?'V5.'+loadedRelease.dataset.releaseNumber:loadedRelease?.dataset.release?.slice(0,7)||'';
+ function releaseMessage(message,state='available'){releaseNotice.dataset.releaseState=state;releaseNotice.style.color=state==='current'?'#17654d':'#925b14';releaseNotice.textContent=(loadedLabel?'تعمل على '+loadedLabel+' • ':'')+message;}
+ const activationURL=new URL(location.href);if(loadedRelease&&/^[a-f0-9]{40}$/.test(activationURL.searchParams.get('_hani_open')||'')){activationURL.searchParams.delete('_hani_open');activationURL.searchParams.delete('_hani_open_attempt');try{history.replaceState(history.state,'',activationURL.href)}catch{}}
+ function retryRelease(ms=2000){if(reloadStarted||!navigator.onLine||document.hidden)return;clearTimeout(releaseTimer);releaseTimer=setTimeout(()=>void checkRelease(),ms);}
  function releaseIdle(){const work=window.HaniNavigationDraft?.();return navigator.onLine&&!document.hidden&&route==='home'&&!running&&!pending&&!logoutCheck&&!resolving&&!pendingMeetingSemester&&!navigationPresses.size&&!storage.busy&&!storage.failed&&safeApply()&&draft===renderedDraft&&Date.now()-lastInteraction>1000&&['ready','attention'].includes(node.dataset.state)&&!work?.dirty&&!work?.pending&&!document.querySelector('#hani-app-module-panel,#hani-timetable-panel,dialog[open],#app.hani-preview-open,input:focus,textarea:focus,select:focus,[contenteditable=true]:focus');}
  async function queueReloadSafe(a){if(!window.HaniOfflineQueue){await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/hani-offline-queue.js';script.onload=resolve;script.onerror=reject;document.head.append(script)});}return typeof window.HaniOfflineQueue?.safeReload==='function'&&await window.HaniOfflineQueue.safeReload({...a,role:'manager'});}
  // A real unresolved merge conflict is not itself unsaved work. Before a
@@ -215,34 +218,54 @@
   return true;
  }
  async function checkRelease(manual=false){
-  if(manual)manualRelease=true;if(releaseBusy||reloadStarted||!navigator.onLine||document.hidden||(!loadedRelease&&!manualRelease))return;releaseBusy=true;
+  if(manual)manualRelease=true;
+  if(reloadStarted||!loadedRelease)return;
+  if(!navigator.onLine){releaseMessage('غير متصل — سيُفحص الإصدار عند الاتصال','offline');return;}
+  if(document.hidden)return;
+  if(releaseBusy){if(manual&&!releaseNotice.textContent)releaseMessage('جارٍ التحقق من النسخة…','checking');retryRelease();return;}
+  clearTimeout(releaseTimer);releaseBusy=true;let nextLabel='',retry=0,locked=false;
+  if(manualRelease||!releaseNotice.textContent)releaseMessage('جارٍ التحقق من النسخة…','checking');
   try{
-   const r=loadedRelease?await fetch(new URL('release.json',location.href),{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(5000)}):null;
-   if(loadedRelease&&(!r.ok||!r.headers.get('content-type')?.includes('application/json')))return;
-   const next=r?await r.json():{sha:'manual',number:'1',deployedAt:'2000-01-01T00:00:00Z'},valid=/^[a-f0-9]{40}$/.test(next.sha||'')&&/^[1-9][0-9]{0,5}$/.test(String(next.number||''))&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(next.deployedAt||'')&&Number.isFinite(Date.parse(next.deployedAt));
-   if(loadedRelease&&(!valid||Date.parse(next.deployedAt)<Date.parse(loadedRelease.dataset.deployedAt)))return;
-   const changed=next.sha!==loadedRelease?.dataset.release;
-   if(!changed&&!manualRelease){releaseMessage('');return}
-   const key='hani-release-attempt:'+(loadedRelease?.dataset.release||'manual')+':'+next.sha;
-   if(!manualRelease&&sessionStorage.getItem(key)){releaseMessage('تحديث متاح — اضغط تحديث التطبيق');return}
-   releaseMessage('تحديث متاح — يتم بعد اكتمال الحفظ');
-   if(!releaseIdle()){if(manualRelease)setTimeout(()=>void checkRelease(),2000);return;}
+   const r=await fetch(new URL('release.json',location.href),{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(5000)});
+   if(!r.ok||!r.headers.get('content-type')?.includes('application/json'))throw Error('release');
+   const next=await r.json(),valid=/^[a-f0-9]{40}$/.test(next.sha||'')&&/^[1-9][0-9]{0,5}$/.test(String(next.number||''))&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(next.deployedAt||'')&&Number.isFinite(Date.parse(next.deployedAt));
+   if(!valid||Date.parse(next.deployedAt)<Date.parse(loadedRelease.dataset.deployedAt))throw Error('release metadata');
+   nextLabel='V5.'+next.number;
+   if(next.sha===loadedRelease.dataset.release){manualRelease=false;releaseMessage('آخر إصدار متاح','current');return;}
+   const available='تحديث '+nextLabel+' متاح';
+   releaseMessage(available+' — سيتم بعد اكتمال الحفظ','available');
+   const key='hani-release-attempt:'+loadedRelease.dataset.release+':'+next.sha;
+   let prior={count:0,at:0};try{const value=JSON.parse(sessionStorage.getItem(key)||'null');if(value&&Number.isSafeInteger(value.count)&&Number.isFinite(value.at))prior=value;}catch{}
+   const elapsed=Date.now()-prior.at;
+   if(prior.count>=2&&!manualRelease){releaseMessage(available+' — اضغط تحديث التطبيق لإعادة المحاولة','attention');return;}
+   if(prior.count&&elapsed<15000){retry=Math.max(2000,15000-elapsed);return;}
+   if(!releaseIdle()){retry=2200;return;}
+   // Serialize this bounded verification with regular central polls. A poll
+   // starting during the multiple server reads used to starve the updater.
+   releaseGate=true;locked=true;clearTimeout(timer);
    const activity=lastInteraction,revision=storage.state.revision,a=await identity(),before=await local(),meta=await storage.centralSyncRead(),remote=await request('legacy-stage');
-   if(!sameOwner(a,meta?.owner)||!before.payload||!remote.payload||!model.equivalent(db,before.payload)){releaseMessage('تحديث متاح — تعذر تأكيد حفظ الجهاز');return;}
-   if(!await queueReloadSafe(a)){releaseMessage('تحديث متاح — توجد عمليات أو مسودات تحتاج مراجعة');return;}
-   if(!releaseIdle()||activity!==lastInteraction||revision!==storage.state.revision||before.revision!==revision||!sameOwner(a,await identity()))return;
+   if(!sameOwner(a,meta?.owner)||!before.payload||!remote.payload||!model.equivalent(db,before.payload)){releaseMessage(available+' — بانتظار تأكيد حفظ الجهاز','attention');retry=3500;return;}
+   if(!await queueReloadSafe(a)){releaseMessage(available+' — توجد عمليات أو مسودات تحتاج مراجعة','attention');retry=10000;return;}
+   if(!releaseIdle()||activity!==lastInteraction||revision!==storage.state.revision||before.revision!==revision||!sameOwner(a,await identity())){retry=2200;return;}
    const confirmedOrdinary=node.dataset.state==='ready'&&meta.revision===remote.revision&&model.equivalent(before.payload,remote.payload);
    if(!confirmedOrdinary){
     let held=false;try{held=await holdReleaseConflict(a,before,meta,remote)}catch{}
-    if(!held){releaseMessage('تحديث متاح — تعذر تأكيد حفظ الاختلافات، راجع الإعدادات');return;}
-    releaseMessage('تم حفظ نسختي الاختلاف للمراجعة — جارٍ التحديث');
-    if(!await queueReloadSafe(a)){releaseMessage('تحديث متاح — توجد عمليات أو مسودات تحتاج مراجعة');return;}
+    if(!held){releaseMessage(available+' — تعذر تأكيد حفظ الاختلافات، راجع الإعدادات','attention');retry=3500;return;}
+    releaseMessage(available+' — تم حفظ نسختي الاختلافات','available');
+    if(!await queueReloadSafe(a)){releaseMessage(available+' — توجد عمليات أو مسودات تحتاج مراجعة','attention');retry=10000;return;}
    }
-   if(!releaseIdle()||activity!==lastInteraction||revision!==storage.state.revision||before.revision!==revision||!sameOwner(a,await identity()))return;
-   if(!releaseIdle()||activity!==lastInteraction||revision!==storage.state.revision)return;
-   sessionStorage.setItem(key,'1');reloadStarted=true;manualRelease=false;location.reload();
-  }catch{}finally{releaseBusy=false;}
+   if(!releaseIdle()||activity!==lastInteraction||revision!==storage.state.revision||before.revision!==revision||!sameOwner(a,await identity())){retry=2200;return;}
+   if(!releaseIdle()||activity!==lastInteraction||revision!==storage.state.revision){retry=2200;return;}
+   // The navigation retains the exact same origin, role cookie and history
+   // entry. Version-specific URL prevents stale navigation caches; a fresh
+   // header confirms activation, not a guessed displayed version.
+   sessionStorage.setItem(key,JSON.stringify({count:prior.count+1,at:Date.now()}));
+   const destination=new URL(location.href);destination.searchParams.set('_hani_open',next.sha);destination.searchParams.set('_hani_open_attempt',String(Date.now()));
+   releaseMessage('جارٍ تطبيق '+nextLabel+'…','activating');reloadStarted=true;manualRelease=false;
+   try{location.replace(destination.href)}catch(e){reloadStarted=false;throw e;}
+  }catch(e){releaseMessage((nextLabel?'تحديث '+nextLabel+' متاح — ':'')+'تعذر تأكيد الإصدار؛ ستتم إعادة المحاولة','attention');retry=5000;}
+  finally{releaseBusy=false;if(locked){releaseGate=false;if(!reloadStarted){pending=false;queue();}}if(retry&&!reloadStarted)retryRelease(retry);}
  }
- if(loadedRelease){setInterval(()=>void checkRelease(),10000);addEventListener('focus',()=>void checkRelease());addEventListener('online',()=>void checkRelease());document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkRelease()});}
+ if(loadedRelease){setInterval(()=>void checkRelease(),10000);addEventListener('focus',()=>void checkRelease());addEventListener('pageshow',()=>void checkRelease());addEventListener('online',()=>void checkRelease());addEventListener('offline',()=>releaseMessage('غير متصل — سيُفحص الإصدار عند الاتصال','offline'));document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkRelease()});void checkRelease();}
  window.HaniRawCentralSync=Object.freeze({checkRelease,start:()=>tick(true),sync:()=>tick(true),confirmLogout,meetingPressActive:()=>navigationPresses.size>0,pendingSemesterSwitch:()=>pendingMeetingSemester});
 })();

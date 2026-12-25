@@ -66,7 +66,7 @@ async function info(c,a,scope,options){
  // Actual approved timetable is authoritative; canonical bound source IDs are
  // resolved to central accounts, with exact class/subject matching on chosen date.
  const teachers=roster.filter(x=>x.role==='teacher');
-  const unavailableStaff=(stage.staff||[]).filter(p=>p.id!=null&&(stage.staff||[]).filter(x=>String(x.id)===String(p.id)).length===1&&!teachers.some(t=>t.source===String(p.id))).map(p=>({source:String(p.id),name:clean(p.name,150,true)}));
+  const unavailableStaff=(stage.staff||[]).filter(p=>p.id!=null&&(stage.staff||[]).filter(x=>String(x.id)===String(p.id)).length===1&&!teachers.some(t=>t.source===String(p.id))).map(p=>{try{return {source:String(p.id),name:clean(p.name,150,true)}}catch{return {source:String(p.id),name:'ملف معلم يحتاج استكمال الاسم'}}});
  const maps=Object.fromEntries(teachers.map(t=>[t.source,t.account]));
  const query=(await c.query("SELECT DISTINCT ON(grade,section,weekday) grade,section,weekday,periods FROM hani_class_timetable WHERE school=$1 AND effective<=$2 ORDER BY grade,section,weekday,effective DESC",[a.school,scope?.to||new Date().toISOString().slice(0,10)])).rows;
  const assignments=[];for(const cl of query)for(const p of cl.periods||[]){const account=maps[p.teacher]||p.teacher;if(teachers.some(t=>t.account===account)&&typeof p.subject==='string'&&!assignments.some(x=>x.account===account&&x.grade===cl.grade&&x.section===cl.section&&x.subject===p.subject))assignments.push({account,grade:cl.grade,section:cl.section,subject:p.subject});}

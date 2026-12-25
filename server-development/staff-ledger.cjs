@@ -163,8 +163,8 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
   }
   const lessons=[...missing.values()].sort((x,y)=>x.date.localeCompare(y.date)||x.period-y.period||x.teacher.localeCompare(y.teacher));
   if(!lessons.length)return null;
-  const effective=lessons[0].date,approved=row.payload.v5ApprovedTimetableReference,sections=await require('./legacy-stage.cjs').exactActivationSections(c,a.school,ref,approved?.sections);
-  return {revision:row.revision,effective,approvedEffective:approved?.effective||null,sections,lessons,reason:approved?.effective&&effective<approved.effective?'before-effective':!sections?'sections-unverified':null};
+  const effective=lessons[0].date,approved=row.payload.v5ApprovedTimetableReference,sectionChoices=await require('./legacy-stage.cjs').activationSectionChoices(c,a.school,ref,approved?.sections),sections=sectionChoices&&!sectionChoices.some(x=>x.ambiguous||!x.section)?Object.fromEntries(sectionChoices.map(x=>[x.grade,x.section])):null;
+  return {revision:row.revision,effective,approvedEffective:approved?.effective||null,sections,sectionChoices,lessons,reason:approved?.effective&&effective<approved.effective?'before-effective':!sections?'sections-unverified':null};
  }
  async function reviewPlanTx(c,a,b){
   let events=reviewedBatch(a,b);const choices=reviewedChoices(b);

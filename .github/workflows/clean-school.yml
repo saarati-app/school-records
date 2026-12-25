@@ -19,6 +19,7 @@ jobs:
         options: --health-cmd "pg_isready -U hani_test -d hani_clean_school" --health-interval 5s --health-timeout 5s --health-retries 12
     env:
       HANI_CLEAN_SCHOOL_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_clean_school
+      HANI_TIMETABLE_ARTIFACTS: /tmp/hani-timetable-screens
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,3 +30,10 @@ jobs:
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: node --check clean-v5/school.js && node --check server-development/account-admin.cjs && node --check server-development/generated-account.cjs
       - run: node --test tests/clean-school.pg.browser.cjs
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: clean-timetable-screens
+          path: /tmp/hani-timetable-screens/
+          if-no-files-found: ignore

@@ -10,6 +10,11 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
 
  async function tx(session,fn){const c=await pool.connect();try{await c.query('BEGIN');const q=await c.query("SELECT id,school,role FROM hani_sign_accounts WHERE id=$1 AND active=true FOR SHARE",[session.id]);if(!q.rowCount)fail(401,'Unauthorized');const a=q.rows[0];if(!['manager','teacher'].includes(a.role))fail(403,'Forbidden');const r=await fn(c,a);await c.query('COMMIT');return r}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}}
  async function addTx(c,a,b,{review=false}={}){if(a.role!=='manager')fail(403,'Manager only');if(!b||typeof b.key!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(b.key)||typeof b.teacher!=='string'||!['absence','late','early-leave','accountability'].includes(b.kind)||typeof b.note!=='string'||b.note.length>2000)fail(400,'Invalid event');range(b.from,b.to);if(b.kind!=='absence'&&b.from!==b.to)fail(400,'Single day required');const staff=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role='teacher' AND active=true FOR SHARE",[b.teacher,a.school]);if(!staff.rowCount)fail(404,'Teacher unavailable');if(b.kind==='absence'){
+ if(review&&boundRoster){
+  const stage=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1 FOR SHARE',[a.school])).rows[0]?.payload,links=(await c.query('SELECT source_staff_id FROM hani_staff_account_bindings WHERE school=$1 AND account=$2',[a.school,b.teacher])).rows,source=links.length===1?links[0].source_staff_id:null;
+  if(!source||!stage||stage.staff?.filter(x=>String(x.id??'')===source).length!==1||(stage.rawRetiredStaff2026||[]).some(x=>String(x.id)===source))fail(409,'الاسم غير مرتبط بحساب معلم نشط في سجل المدرسة؛ اربطه أولًا');
+ }
+
  await require('./staff-absence-withdrawal.cjs').rejectWithdrawn(c,a,b.key);
  const previous=(await c.query('SELECT teacher,kind,from_day::text AS "from",to_day::text AS "to",note FROM hani_staff_ledger WHERE school=$1 AND event_key=$2',[a.school,b.key])).rows[0];
  if(previous){if(previous.teacher!==b.teacher||previous.kind!==b.kind||previous.from!==b.from||previous.to!==b.to||previous.note!==b.note.trim())fail(409,'Event key conflict');return {key:b.key,created:false};}

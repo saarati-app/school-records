@@ -1,7 +1,7 @@
 name: Clean V5 school and student portal integration
 on:
   push:
-    branches: [task/clean-v5-school-20261225, hani-v5-6-development, task/clean-v5-integrated-20261225]
+    branches: [task/clean-student-daily-20261226, task/clean-v5-school-20261225, hani-v5-6-development, task/clean-v5-integrated-20261225]
 permissions:
   contents: read
 jobs:
@@ -30,6 +30,8 @@ jobs:
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: node --check clean-v5/school.js && node --check server-development/account-admin.cjs && node --check server-development/generated-account.cjs
       - run: node --test tests/clean-school.pg.browser.cjs
+      - run: PGPASSWORD=synthetic_fixture node -e "const {Pool}=require('pg'); const p=new Pool({connectionString:process.env.HANI_CLEAN_SCHOOL_DB}); p.query('CREATE DATABASE hani_clean_task_shell').then(()=>p.end()).catch(e=>{console.error(e);process.exit(1)})"
+      - run: CLEAN_TASK_SHELL_DB=postgresql://hani_test:synthetic_fixture@postgres:5432/hani_clean_task_shell node --test tests/clean-student-entry.pg.browser.cjs
 
       - uses: actions/upload-artifact@v4
         if: always()

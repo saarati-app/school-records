@@ -52,3 +52,5 @@
 /* Keep the approved left signing panel generously sized; preview stays below. */
 .clean-documents .doc-sign-box canvas,.clean-documents .doc-sign-preview .doc-sign-box canvas,.clean-documents .doc-sign-layout .doc-sign-box canvas{height:clamp(280px,43vh,390px)}
 @media(max-width:650px){.clean-documents .doc-sign-box canvas,.clean-documents .doc-sign-preview .doc-sign-box canvas,.clean-documents .doc-sign-layout .doc-sign-box canvas{height:clamp(260px,35vh,320px)}}
+
+.clean-documents .doc-assignment-teachers{max-height:180px;overflow:auto;align-content:start}.clean-documents .doc-assignment-teachers .doc-person{min-height:44px;flex:1 0 130px}.clean-documents .doc-assignment-teachers .doc-person:has(input:checked){background:#dcefe4;border-color:#19824e;color:#164c34}.clean-documents .doc-assignment-teachers input[type=radio]{width:20px;height:20px;flex:none;accent-color:#19824e;padding:0;min-height:0}.clean-documents .doc-unbound-staff{width:100%;font-size:.88rem}.clean-documents .doc-unbound-staff button{display:block;margin:5px 0;min-height:38px}

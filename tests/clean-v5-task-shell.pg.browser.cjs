@@ -39,7 +39,7 @@ test('real clean application entry: direct notification and manager coordination
   const manager=await login('manager',m.id),teacher=await login('teacher',school+'-teacher');
   try{
    const p=teacher.p,mp=manager.p;
-   assert.deepEqual(await p.locator('[data-view=home] .folder').evaluateAll(es=>es.map(e=>e.dataset.folderRoute)),['teacher-work','timetable','messages','portfolio']);await p.locator('[data-folder-route=messages]').click();await p.locator('[data-view=messages]').waitFor();await p.locator('[data-route=home]').click();await p.locator('[data-view=home]').waitFor();console.log('CLEAN_TEACHER_FOUR_DISTINCT_HOME_DESTINATIONS_PASS',key);
+   assert.deepEqual(await p.locator('[data-view=home] .folder').evaluateAll(es=>es.map(e=>e.dataset.folderRoute)),['teacher-work','class-followup','messages','portfolio']);await p.locator('[data-folder-route=messages]').click();await p.locator('[data-view=messages]').waitFor();await p.locator('[data-route=home]').click();await p.locator('[data-view=home]').waitFor();console.log('CLEAN_TEACHER_FOUR_DISTINCT_HOME_DESTINATIONS_PASS',key);
    const homeCount=p.locator('[data-view=home] [data-folder-route=teacher-work]');
    await homeCount.locator('.task-count-number').waitFor();
    await homeCount.locator('.task-count-number').evaluate(el=>{if(!el.textContent)throw Error('number unavailable')});

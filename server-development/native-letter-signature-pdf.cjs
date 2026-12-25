@@ -8,7 +8,7 @@ const logo='data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'..','mo
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const validDate=x=>Number.isFinite(Date.parse(x));
 const roles={manager:'مدير المدرسة',teacher:'المعلم',supervisor:'المشرف التربوي'};
-const methods={remote:'عن بعد','in-person':'حضوري',proxy:'بالنيابة'};
+const methods={remote:'عن بعد','in-person':'حضوري','witnessed-in-person':'حضوري بإثبات المدير',proxy:'بالنيابة'};
 function nativeV2(r){return !!(r?.source?.letterSigningVersion===2&&Array.isArray(r.source.letterSigners)&&/^v5-native-[a-f0-9]{64}$/.test(r.id)&&(r.body.startsWith('تكليف معلم بالقيام بأعمال مدير المدرسة\n')||r.body.startsWith('خطاب رسمي بجدول توقيع\n')));}
 function signingDate(when){if(!validDate(when))throw Error('Invalid actual signing time');const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{calendar:'islamic-umalqura',numberingSystem:'latn',timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(when)).map(z=>[z.type,z.value]));return p.year+'/'+p.month+'/'+p.day;}
 async function dateOnSource(pdf,r){

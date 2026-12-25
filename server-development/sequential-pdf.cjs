@@ -6,7 +6,7 @@ const {PDFDocument,StandardFonts,rgb}=require('pdf-lib');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 async function validateSource(source){try{const raw=Buffer.from(source.pdf,'base64');if(raw.subarray(0,5).toString()!=='%PDF-')throw Error('header');const doc=await PDFDocument.load(raw,{updateMetadata:false});if(doc.getPageCount()>100||source.positions.some(p=>p.page>doc.getPageCount()||doc.getPage(p.page-1).getRotation().angle!==0))throw Error('page');return doc;}catch{fail(400,'Invalid or unsupported source PDF');}}
 function drawInk(page,slot,x,y,width,height){const scale=slot.size||1,blue=rgb(25/255,77/255,166/255),px=q=>x+width*(1-scale)/2+q[0]*width*scale,py=q=>y+height*(1-scale)/2+(1-q[1])*height*scale;for(const stroke of slot.ink.strokes){const radius=stroke.width*width*scale/2;for(let j=0;j<stroke.points.length;j++){const q=stroke.points[j];page.drawCircle({x:px(q),y:py(q),size:radius,color:blue});if(j){const a=stroke.points[j-1];page.drawLine({start:{x:px(a),y:py(a)},end:{x:px(q),y:py(q)},thickness:radius*2,color:blue});}}}}
-async function exportApproved(record,version){
+async function exportApprovedBase(record,version){
  const candidates=[record,...(record.history||[]).map(h=>h.snapshot)];
  const r=version===undefined?record:candidates.find(x=>x.version===version);
  if(!r||!policy.verify(r))fail(409,'Approved snapshot required');
@@ -53,6 +53,23 @@ async function exportApproved(record,version){
   text(page,40,350,accountability?'Signature appendix for the synthetic accountability form.':'This appendix does not replace the original official document.');
  }
  return Buffer.from(await pdf.save({useObjectStreams:false}));
+}
+// Keep ordinary signed archives byte-compatible. New witnessed signatures include
+// explicit receipt metadata; the witness is not an authenticated teacher.
+async function exportApproved(record,version){
+ const r=version===undefined?record:[record,...(record.history||[]).map(h=>h.snapshot)].find(x=>x.version===version);
+ const bytes=await exportApprovedBase(record,version);
+ const witnessed=r.slots.filter(s=>s.method==='witnessed-in-person');
+ if(!witnessed.length)return bytes;
+ const esc=s=>String(s??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[k]);
+ const doc=await PDFDocument.load(bytes,{updateMetadata:false});
+ for(let offset=0;offset<witnessed.length;offset+=8){
+  const rows=witnessed.slice(offset,offset+8).map(s=>'<section><b>المعلم الموقّع: </b><bdi>'+esc(s.account)+'</bdi><br><b>المرحلة: </b><bdi>'+esc(s.id)+'</bdi><br><b>المدير الشاهد: </b><bdi>'+esc(s.witness.manager)+'</bdi><br><b>وقت الإثبات: </b><bdi>'+esc(s.witness.attestedAt)+'</bdi></section>').join('');
+  const html='<!doctype html><html dir="rtl"><meta charset="utf-8"><style>@page{size:A4;margin:18mm}body{font:13pt "Noto Naskh Arabic","DejaVu Sans",sans-serif;color:#173d34}section{border:1px solid #a9c6b4;border-radius:5px;margin:8pt 0;padding:5pt;break-inside:avoid;overflow-wrap:anywhere}h1{font-size:21pt}p{font-size:12pt}</style><h1>إثبات التوقيع الحضوري</h1><p>منظومتي المدرسية · إثبات صادر من حساب المدير الموثق؛ أقر المدير أن المعلم حاضر واطلع على المستند ورسم توقيعه بنفسه. لم يسجّل المعلم الدخول إلكترونيًا في هذا الإجراء.</p><p>رقم المعاملة: '+esc(r.transactionNumber||r.id)+'</p>'+rows+'</html>';
+  const appendix=await PDFDocument.load(await require('./accountability-pdf.cjs').renderHtml(html,{priority:'official'}),{updateMetadata:false});
+  for(const page of await doc.copyPages(appendix,appendix.getPageIndices()))doc.addPage(page);
+ }
+ return Buffer.from(await doc.save({useObjectStreams:false}));
 }
 function nativeAssignment(r){return !!(r?.source&&/^v5-native-[a-f0-9]{64}$/.test(r.id)&&r.body.startsWith('تكليف معلم بالقيام بأعمال مدير المدرسة\n')&&r.slots.length===2&&r.slots[0].id==='manager'&&r.slots[0].role==='manager'&&r.slots[1].id==='teacher'&&r.slots[1].role==='teacher');}
 function nativeTableLetter(r){return !!(r?.source&&/^v5-native-[a-f0-9]{64}$/.test(r.id)&&r.body.startsWith('خطاب رسمي بجدول توقيع\n')&&r.slots?.length>0&&r.slots[0].id==='manager'&&r.slots[0].role==='manager'&&r.slots.slice(1).every(s=>/^cell-[1-9][0-9]*-[1-9][0-9]*$/.test(s.id)));}

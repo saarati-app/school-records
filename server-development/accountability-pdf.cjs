@@ -10,7 +10,7 @@ const isoDay=(d)=>{
  const fields=items=>'<span class="date-numbers">'+items.map(x=>'<span>'+escape(x)+'</span>').join('<span>-</span>')+'</span>';
  return fields([parts.year,parts.month,parts.day])+' هـ / '+fields(d.split('-'))+' م';
 };
-const method={remote:'عن بعد','in-person':'حضوري',proxy:'بالنيابة'};
+const method={remote:'عن بعد','in-person':'حضوري','witnessed-in-person':'حضوري بإثبات المدير',proxy:'بالنيابة'};
 function vectors(slot){
  const scale=slot.size||1; const n=x=>x.toFixed(3);
  const traces=slot.ink.strokes.map(s=>{

@@ -11,7 +11,7 @@ clean_reset_private(){
 }
 clean_reset_base(){
   [[ $# == 3 && "$1" == hani-mrfqy-stage-db && "$2" == "$HOME/.hani-mrfqy-staging" && "$3" =~ ^[0-9a-f]{40}$ ]] || return 1
-  [[ "${HANI_STAGING_CONFIRM:-}" == INITIALIZE_SYNTHETIC_MRFQY_ONLY && "${HANI_CLEAN_RESET_CONFIRM:-}" == RESET_EXCLUSIVE_SYNTHETIC_OWNER_ONLY && "$-" != *x* ]] || return 1
+  [[ "${HANI_STAGING_CONFIRM:-}" == INITIALIZE_SYNTHETIC_MRFQY_ONLY && "${HANI_CLEAN_RESET_CONFIRM:-}" == RESET_EXCLUSIVE_SYNTHETIC_OWNER_ONLY && "$-" != *x* && -o pipefail ]] || return 1
   [[ "$(id -u)" != 0 && "$(podman info --format '{{.Host.Security.Rootless}}')" == true ]] || return 1
   [[ -d "$2" && -f "$2/app.env" && -f "$2/release.sha" ]] && clean_reset_private "$2" && clean_reset_private "$2/app.env" && clean_reset_private "$2/release.sha" || return 1
   CR_DB="$1"; CR_STATE="$2"; CR_SHA="$3"; CR_JOURNAL="$2/clean-reset.journal"
@@ -84,7 +84,7 @@ for line in Path(path).read_text(encoding='utf-8').splitlines(keepends=True):
         assert word.search(line); line=word.sub(target,line,count=1)
     elif re.match(r'^(GRANT |REVOKE |SECURITY LABEL |ALTER ROLE )',line) and re.search(r'\b(?:ON|IN) DATABASE\s+"?'+re.escape(source)+r'"?(?:\s|;)',line):
         line=word.sub(target,line,count=1)
-    elif line.startswith('-- Name: ') and ('Type: DATABASE;' in line or 'Name: DATABASE ' in line):
+    elif line.startswith('-- Name: ') and ('Type: DATABASE' in line or 'Name: DATABASE ' in line):
         line=word.sub(target,line)
     elif word.search(line):
         # Unexpected DB-specific code is not rewritten.
@@ -99,6 +99,16 @@ clean_reset_dump_schema(){
 }
 clean_reset_normal_object_schema(){
   podman exec "$CR_DB" pg_dump -U postgres --no-password --schema-only "$1" 2>>"$CR_LOG" | sed -E '/^\\(un)?restrict[[:space:]]/d' > "$2"
+}
+clean_reset_source_digest(){
+  local database="$1" tables table digest
+  tables=$(clean_reset_sql "$database" "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename") || return 1
+  [[ -n "$tables" ]] || return 1
+  while IFS= read -r table; do
+    [[ "$table" =~ ^hani_[a-z0-9_]+$ ]] || return 1
+    digest=$(clean_reset_sql "$database" "SELECT row_to_json(t)::text FROM public.$table t ORDER BY row_to_json(t)::text" | sha256sum) || return 1
+    printf '%s %s\n' "$table" "${digest%% *}"
+  done <<< "$tables"
 }
 clean_reset_verify_tables(){
   local old="$1" restored="$2" temp="$3" table before after
@@ -156,6 +166,7 @@ clean_reset_prepare(){
   [[ "$term" == 0 || "$term" == 1 ]] || return 1
   [[ "$(clean_reset_sql hani_acceptance "SELECT count(*) FROM hani_academic_terms WHERE school='hani-acceptance-synthetic' AND semester=1 AND reviewed_by='$CR_OWNER'")" == "$term" ]] || return 1
   clean_reset_save_journal PREPARING || return 1
+  echo HANI_CLEAN_RESET_PREFLIGHT_OK
   # Full ownership/ACL backup, independent of upstream no-owner/no-ACL backup.
   podman exec "$CR_DB" pg_dump -U postgres --no-password -Fc --create hani_acceptance > "$CR_BACKUP/archive.dump" 2>>"$CR_LOG" || return 1
   clean_reset_dump_schema hani_acceptance "$CR_BACKUP/schema.sql" || return 1
@@ -169,6 +180,7 @@ clean_reset_prepare(){
   podman exec -i "$CR_DB" pg_restore -U postgres --exit-on-error -d "$CR_VERIFY" < "$CR_BACKUP/archive.dump" >/dev/null 2>>"$CR_LOG" || return 1
   clean_reset_verify_tables hani_acceptance "$CR_VERIFY" "$work" || return 1
   clean_reset_normal_object_schema hani_acceptance "$work/old.objects" && clean_reset_normal_object_schema "$CR_VERIFY" "$work/verify.objects" && cmp -s "$work/old.objects" "$work/verify.objects" || return 1
+  echo HANI_CLEAN_RESET_ACL_BACKUP_RESTORE_OK
   # Fresh schema is generated from the real paused DB, never from no-ACL clone.
   clean_reset_schema_retarget "$CR_BACKUP/schema.sql" hani_acceptance "$CR_FRESH" create > "$work/fresh.schema" 2>>"$CR_LOG" || return 1
   podman exec -i "$CR_DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres -f - < "$work/fresh.schema" >/dev/null 2>>"$CR_LOG" || return 1
@@ -178,6 +190,7 @@ clean_reset_prepare(){
   clean_reset_schema_retarget "$CR_BACKUP/schema.sql" hani_acceptance hani_reset_compare compare > "$work/old.normal" 2>>"$CR_LOG" || return 1
   clean_reset_schema_retarget "$work/fresh.actual.schema" "$CR_FRESH" hani_reset_compare compare > "$work/fresh.normal" 2>>"$CR_LOG" || return 1
   cmp -s "$work/old.normal" "$work/fresh.normal" || return 1
+  echo HANI_CLEAN_RESET_SCHEMA_ACL_PARITY_OK
   clean_reset_copy hani_sign_accounts "id='$CR_OWNER' AND school='hani-acceptance-synthetic' AND active AND role='manager'" || return 1
   clean_reset_copy hani_sign_credentials "account='$CR_OWNER'" || return 1
   clean_reset_copy hani_project_owner_grant "account='$CR_OWNER' AND school='hani-acceptance-synthetic' AND singleton AND enabled" || return 1
@@ -193,7 +206,9 @@ clean_reset_prepare(){
   [[ "$(clean_reset_connections hani_acceptance)" == 0 && "$(clean_reset_oid hani_acceptance)" == "$CR_OLD_OID" ]] || return 1
   podman exec "$CR_DB" dropdb -U postgres "$CR_VERIFY" >/dev/null 2>>"$CR_LOG" || return 1
   CR_VERIFY_OID=0
-  printf '%s\n' "$CR_SHA" "$CR_OLD_OID" "$CR_FRESH_OID" "$expected" > "$CR_BACKUP/RESTORE_VERIFIED" || return 1
+  clean_reset_source_digest hani_acceptance | sha256sum | cut -d' ' -f1 > "$CR_BACKUP/source.rows.sha" || return 1
+  [[ "$(cat "$CR_BACKUP/source.rows.sha")" =~ ^[0-9a-f]{64}$ ]] || return 1
+  printf '%s\n' "$CR_SHA" "$CR_OLD_OID" "$CR_FRESH_OID" "$expected" "$(cat "$CR_BACKUP/source.rows.sha")" > "$CR_BACKUP/RESTORE_VERIFIED" || return 1
   clean_reset_save_journal PREPARED || return 1
   echo HANI_CLEAN_RESET_FRESH_ZERO_WITH_ACL_AND_BACKUP_VERIFIED
 }
@@ -201,15 +216,18 @@ clean_reset_backup_verified(){
   local -a m
   [[ -f "$CR_BACKUP/RESTORE_VERIFIED" && -f "$CR_BACKUP/SHA256SUMS" ]] && clean_reset_private "$CR_BACKUP/RESTORE_VERIFIED" && clean_reset_private "$CR_BACKUP/SHA256SUMS" || return 1
   mapfile -t m < "$CR_BACKUP/RESTORE_VERIFIED"
-  [[ ${#m[@]} == 4 && "${m[0]}" == "$CR_SHA" && "${m[1]}" == "$CR_OLD_OID" && "${m[2]}" == "$CR_FRESH_OID" && "${m[3]}" =~ ^[0-9a-f]{64}$ ]] || return 1
+  [[ ${#m[@]} == 5 && "${m[0]}" == "$CR_SHA" && "${m[1]}" == "$CR_OLD_OID" && "${m[2]}" == "$CR_FRESH_OID" && "${m[3]}" =~ ^[0-9a-f]{64}$ && "${m[4]}" =~ ^[0-9a-f]{64}$ && -f "$CR_BACKUP/source.rows.sha" && "$(cat "$CR_BACKUP/source.rows.sha")" == "${m[4]}" ]] || return 1
   local dump_sha schema_sha
   dump_sha=$(sed -n 's/^\([0-9a-f]\{64\}\)  archive.dump$/\1/p' "$CR_BACKUP/SHA256SUMS")
   schema_sha=$(sed -n 's/^\([0-9a-f]\{64\}\)  schema.sql$/\1/p' "$CR_BACKUP/SHA256SUMS")
-  clean_reset_sha "$CR_BACKUP/archive.dump" "$dump_sha" && clean_reset_sha "$CR_BACKUP/schema.sql" "$schema_sha"
+  clean_reset_sha "$CR_BACKUP/archive.dump" "$dump_sha" && clean_reset_sha "$CR_BACKUP/schema.sql" "$schema_sha" && clean_reset_private "$CR_BACKUP/source.rows.sha"
 }
 clean_reset_swap(){
   clean_reset_base "$@" && clean_reset_read_journal && [[ "$CR_PHASE" == PREPARED ]] && clean_reset_backup_verified || return 1
   [[ "$(clean_reset_oid hani_acceptance)" == "$CR_OLD_OID" && "$(clean_reset_oid "$CR_FRESH")" == "$CR_FRESH_OID" && -z "$(clean_reset_oid "$CR_OLD")" && -z "$(clean_reset_oid "$CR_VERIFY")" && "$(clean_reset_connections hani_acceptance)" == 0 && "$(clean_reset_connections "$CR_FRESH")" == 0 ]] || return 1
+  local current_digest
+  current_digest=$(clean_reset_source_digest hani_acceptance | sha256sum | cut -d' ' -f1) || return 1
+  [[ "$current_digest" == "$(cat "$CR_BACKUP/source.rows.sha")" ]] || { clean_reset_fail 'original changed after backup; no swap performed'; return 1; }
   clean_reset_sql postgres "BEGIN; ALTER DATABASE hani_acceptance RENAME TO $CR_OLD; ALTER DATABASE $CR_FRESH RENAME TO hani_acceptance; COMMIT;" >/dev/null || return 1
   [[ "$(clean_reset_oid hani_acceptance)" == "$CR_FRESH_OID" && "$(clean_reset_oid "$CR_OLD")" == "$CR_OLD_OID" ]] && clean_reset_save_journal SWAPPED || return 1
   echo HANI_CLEAN_RESET_SWAP_OK
@@ -222,7 +240,7 @@ clean_reset_drop_candidate(){
   # If the process died just after CREATE, ID 0 denotes only its own candidate;
   # never use this path for the original/rollback database.
   [[ "$name" == "$CR_FRESH" || "$name" == "$CR_VERIFY" ]] || return 1
-  [[ "$known" == "$found" || ( "$known" == 0 && "$CR_PHASE" == PREPARING && "$(clean_reset_sql postgres "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='$name'")" == hani ) ]] || return 1
+  [[ "$known" == "$found" || ( "$known" == 0 && "$CR_PHASE" == PREPARING && "$(clean_reset_sql postgres "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='$name'")" =~ ^(hani|postgres)$ ) ]] || return 1
   [[ "$found" != "$CR_OLD_OID" && "$(clean_reset_connections "$name")" == 0 ]] || return 1
   podman exec "$CR_DB" dropdb -U postgres "$name" >/dev/null 2>>"$CR_LOG"
 }

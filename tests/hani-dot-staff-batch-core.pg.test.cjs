@@ -47,7 +47,7 @@ test('daily batch creates per-teacher reply, prevents overlapping absence, cover
   assert.equal(payload.results.length,2);assert.ok(payload.results.every(e=>e.created&&e.draft.structured));
   const [r1,r2]=[t1,t2].map(id=>payload.results.find(e=>e.teacher===id).draft.id);
   for(const [teacher,id] of [[t1,r1],[t2,r2]]){
-   const state=await record.read({id:m},id);assert.deepEqual(state.accountability,{schema:1,approvalContract:'classified-signature-v1',teacher,from:fixtureDay,to:fixtureDay,managerName:'مدير تجريبي',teacherName:teacher===t1?'معلم تجريبي أول':'معلم تجريبي ثان'});
+   const state=await record.read({id:m},id);assert.deepEqual(state.accountability,{schema:1,approvalContract:'classified-signature-v2',teacher,from:fixtureDay,to:fixtureDay,managerName:'مدير تجريبي',teacherName:teacher===t1?'معلم تجريبي أول':'معلم تجريبي ثان'});
    assert.equal((await req(foreign,'records/'+id)).status,404);
    assert.equal((await req(cover,'records/'+id)).status,404);
    assert.equal((await req(teacher===t1?t2:t1,'records/'+id)).status,404);

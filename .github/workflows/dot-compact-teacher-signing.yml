@@ -1,7 +1,7 @@
 name: Dot compact teacher signing assurance
 on:
   push:
-    branches: [task/v5-absence-approval-20261224, task/v5-pdf-ci-dependencies-20261224, task/v5-compact-teacher-signing-20261224, hani-v5-6-development, task/v5-absence-complete-20261224]
+    branches: [task/v5-absence-approval-20261224, task/v5-pdf-ci-dependencies-20261224, task/v5-compact-teacher-signing-20261224, hani-v5-6-development, task/v5-absence-complete-20261224, task/v5-absence-rejection-reason-20261225]
     paths: ['hani-sequential-ui.*', 'server-development/accountability-pdf.cjs', 'server-development/sequential-policy.cjs', 'server-development/sequential-http.cjs', 'tests/hani-server-policy.test.cjs', 'tests/hani-compact-teacher-signing.pg.browser.cjs', '.github/workflows/dot-compact-teacher-signing.yml']
 permissions:
   contents: read

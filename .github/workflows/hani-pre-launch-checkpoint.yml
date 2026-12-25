@@ -1,0 +1,25 @@
+name: V5 pre-launch named checkpoint integrity
+on:
+  push:
+    branches: [task/v5-prelaunch-02-checkpoint-20261225, hani-v5-6-development]
+    paths:
+      - 'deploy/pre-launch-checkpoint*'
+      - 'deploy/mrfqy-staging-update.sh'
+      - 'tests/hani-pre-launch-checkpoint.test.py'
+      - '.github/workflows/hani-pre-launch-checkpoint.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integrity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate shell and exact tracked-source archive with private no-overwrite fixture
+        run: |
+          bash -n deploy/mrfqy-staging-update.sh
+          python3 tests/hani-pre-launch-checkpoint.test.py -v
+          echo HANI_NAMED_CHECKPOINT_SOURCE_PRIVACY_AND_IMMUTABILITY_PASS

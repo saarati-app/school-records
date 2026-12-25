@@ -1,7 +1,7 @@
 name: Mrfqy rootless staging rehearsal
 on:
   push:
-    branches: [task/v5-guides-meetings-integrated-20261224, task/v5-student-absence-compact-20261224, task/v5-21-app-shell-notification-integrated-20261224, task/v5-notification-bell-states-20261224, task/v5-role-isolated-sessions-20261224, dot-v5-supervisor-integrated-20261223, task/dot-school-features-letter-isolated-20261222, task/dot-v5-original-mrfqy-20261222, hani-v5-device-tasks-20261220, hani-v5-daily-workflow-20261220, hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219, hani-v5-native-hosted-pilot-20261219, hani-v5-counter-stage-preview, task/v5-absence-complete-20261224, task/v5-academic-terms-deployment-20261224, task/v5-academic-full-integration-20261224, task/v5-bound-release-bootstrap-20261225]
+    branches: [task/v5-guides-meetings-integrated-20261224, task/v5-student-absence-compact-20261224, task/v5-21-app-shell-notification-integrated-20261224, task/v5-notification-bell-states-20261224, task/v5-role-isolated-sessions-20261224, dot-v5-supervisor-integrated-20261223, task/dot-school-features-letter-isolated-20261222, task/dot-v5-original-mrfqy-20261222, hani-v5-device-tasks-20261220, hani-v5-daily-workflow-20261220, hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219, hani-v5-native-hosted-pilot-20261219, hani-v5-counter-stage-preview, task/v5-absence-complete-20261224, task/v5-academic-terms-deployment-20261224, task/v5-academic-full-integration-20261224, task/v5-bound-release-bootstrap-20261225, task/v5-prelaunch-02-checkpoint-20261225]
     paths:
       - 'deploy/mrfqy-staging-first.sh'
       - 'deploy/mrfqy-staging-update.sh'
@@ -195,6 +195,24 @@ jobs:
           grep -qx HANI_STAGE_MAINTENANCE_READY "$RUNNER_TEMP/update.log"
           grep -qx HANI_STAGE_DATABASE_RESTART_PERSISTENCE_OK "$RUNNER_TEMP/update.log"
           grep -qx HANI_STAGE_UPDATE_OK "$RUNNER_TEMP/update.log"
+          if [[ -f deploy/pre-launch-checkpoint.txt ]]; then
+            grep -qx HANI_STAGE_PRELAUNCH_02_SOURCE_AND_PRIVATE_RESTORE_VERIFIED "$RUNNER_TEMP/update.log"
+            grep -qx "HANI_STAGE_PRELAUNCH_02_NAMED_CHECKPOINT_READY $GITHUB_SHA" "$RUNNER_TEMP/update.log"
+            checkpoint="$HOME/.hani-mrfqy-staging/checkpoints/v5-pre-launch-02"
+            python3 deploy/pre-launch-checkpoint.py verify "$checkpoint"
+            count="$(python3 deploy/pre-launch-checkpoint.py source "$checkpoint/source.tar.gz" "$GITHUB_SHA")"
+            jq -e --arg sha "$GITHUB_SHA" --arg number "V5.$((previous_number+1))" --argjson count "$count" '.release_commit==$sha and .release_number==$number and .files==$count and .database_restore_verified==true and .database_scope=="private-post-migration-before-publication" and .database_tables==42 and .pre_update_backup.restore_verified==true' "$checkpoint/manifest.json" >/dev/null
+            # A second publication must be rejected without altering either
+            # original archive or manifest. All duplicates are runner fixtures.
+            before="$(sha256sum "$checkpoint/manifest.json" "$checkpoint/source.tar.gz" "$checkpoint/private-db/post-migration.dump")"
+            duplicate="$(mktemp -d "$HOME/.hani-mrfqy-staging/duplicate-checkpoint.XXXXXX")"
+            cp -al "$checkpoint/." "$duplicate"
+            if python3 deploy/pre-launch-checkpoint.py publish "$duplicate" "$checkpoint"; then echo 'Duplicate named checkpoint was unexpectedly replaced'; exit 8; fi
+            test -d "$duplicate"
+            test "$before" = "$(sha256sum "$checkpoint/manifest.json" "$checkpoint/source.tar.gz" "$checkpoint/private-db/post-migration.dump")"
+            rm -rf -- "$duplicate"
+            echo HANI_STAGE_PRELAUNCH_02_REHEARSAL_IMMUTABLE_OK
+          fi
           if [[ -f deploy/staff-binding-release.txt ]]; then
             grep -qx HANI_STAFF_BINDING_MIGRATION_PRESERVED_ALL_ROWS "$RUNNER_TEMP/update.log"
             if [[ -f deploy/daily-device-release.txt ]]; then

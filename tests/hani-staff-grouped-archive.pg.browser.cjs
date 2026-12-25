@@ -96,6 +96,17 @@ test('manager grouped accountability, dated waiting, and two-sheet cumulative re
  assert.match(report.waitingHtml(summaryInput),/<polyline points="48\.000,17\.600 240\.000,105\.600"/);
  const firstReport=await report.renderWaiting(summaryInput);assert.equal(raster(firstReport,1),raster(termBytes,1),'actual page includes the exact original ink vectors and signed source references');
  assert.equal(hash(await records.pdf(m,signedProof.id,signedProof.version)),signedOriginalHash);
+ // Actual Safari/iPad browser context exercises the same authenticated PDF
+ // raster endpoint used by the clean viewer, including the last term page.
+ const termCtx=await safari.newContext({...devices['iPad Mini']});await termCtx.addCookies([{name:'hani_session_manager',value:await auth.issue(m.id),url:origin,httpOnly:true,sameSite:'Strict'}]);
+ const safariTerm=await termCtx.request.get(origin+'/api/signing/'+termUrl);assert.equal(safariTerm.status(),200);const safariBytes=await safariTerm.body(),safariPages=(await PDFDocument.load(safariBytes)).getPageCount();assert.equal(safariPages,termDoc.getPageCount());
+ for(const pageNo of [1,safariPages,101]){
+  const rasterUrl=origin+'/api/signing/pdf-raster?'+new URLSearchParams({account:m.id,role:'manager',page:String(pageNo),size:'720',sha:hash(safariBytes)});
+  const png=await termCtx.request.post(rasterUrl,{headers:{'content-type':'application/pdf','x-hani-role':'manager'},data:safariBytes});assert.equal(png.status(),pageNo===101?400:200);
+  if(pageNo!==101){assert.match(png.headers()['content-type'],/image\/png/);assert.equal((await png.body()).subarray(0,8).toString('hex'),'89504e470d0a1a0a');}
+ }
+ await termCtx.close();console.log('HANI_TERM_WAITING_WEBKIT_FIRST_LAST_RASTER_VIEWER_LIMIT_PASS');
+
  const dateResponse=await call('staff-ledger/archive.pdf?kind=waiting&date='+fixtureDates[0]+'&expectedAccount='+m.id+'&sessionRole=manager',termHeaders);assert.equal(dateResponse.status,200);const dateBytes=Buffer.from(await dateResponse.arrayBuffer()),datePages=(await PDFDocument.load(dateBytes)).getPageCount();assert.ok(Array.from({length:datePages},(_,i)=>i+1).some(n=>raster(dateBytes,n)===raster(signedOriginal,1)),'date PDF still preserves original visually exact');
  assert.equal((await call('staff-ledger/archive.pdf?kind=waiting&expectedAccount='+tb.id+'&sessionRole=teacher&academicYear=1450&semester=1',teacherHeaders)).status,403);
  assert.equal((await call(termUrl,otherHeaders)).status,409);assert.equal((await call('staff-ledger/archive.pdf?kind=waiting&expectedAccount='+outsider.id+'&sessionRole=manager&academicYear=1450&semester=1',otherHeaders)).status,409);

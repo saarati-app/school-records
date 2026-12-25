@@ -136,6 +136,14 @@ test('actual manager withdraws exact absence and waiting, preserves tombstone an
  const waitRetry=await api('reissue-waiting-document',{...waitInput,confirmed:true});assert.equal(waitRetry.existing,true);assert.equal(waitRetry.record.id,newWait.id);assert.equal((await records.managerTasks(m)).find(x=>x.id===secondDuty.id).canReissueWaitingDocument,false);assert.equal((await records.managerTasks(m)).find(x=>x.id===newWait.id).canFormalCancelWaiting,false);
  await assert.rejects(()=>records.change(m,newWait.id,finalWait.version,'reopen',{reason:'لا يعاد فتح المستند الرسمي'}),{status:409});
  console.log('HANI_FORMAL_WAITING_DOCUMENT_CANCEL_AND_SAME_ASSIGNMENT_SINGLE_SIGNATURE_REISSUE_PASS');
+ const grouped=async(kind,date)=>{const q=new URLSearchParams({kind,expectedAccount:m.id,sessionRole:'manager',...(date?{date}:{})}),response=await page.request.get(origin+'/api/signing/staff-ledger/archive.pdf?'+q);assert.equal(response.status(),200,await response.text().catch(()=>''));return response.body();};
+ const dayBundle=await grouped('day',day),waitingBundle=await grouped('waiting'),pdfLib=require('pdf-lib'),{execFileSync}=require('node:child_process'),rasterPage=(bytes,n)=>createHash('sha256').update(execFileSync('pdftoppm',['-f',String(n),'-l',String(n),'-r','72','-png','-singlefile','-'],{input:bytes,maxBuffer:16*1024*1024})).digest('hex');
+ const dayPageCount=(await pdfLib.PDFDocument.load(dayBundle)).getPageCount(),waitingPageCount=(await pdfLib.PDFDocument.load(waitingBundle)).getPageCount(),dayHashes=new Set(Array.from({length:dayPageCount},(_,i)=>rasterPage(dayBundle,i+1))),waitingHashes=new Set(Array.from({length:waitingPageCount},(_,i)=>rasterPage(waitingBundle,i+1)));
+ for(const original of [waitPdfBefore,cancelWaitPdf,replacementPdf]){const count=(await pdfLib.PDFDocument.load(original)).getPageCount();for(let n=1;n<=count;n++){const digest=rasterPage(original,n);assert.ok(dayHashes.has(digest),'actual exact waiting history/cancellation/replacement visual page in day PDF');assert.ok(waitingHashes.has(digest),'actual exact waiting history/cancellation/replacement visual page in all-days PDF');}}
+ for(const original of [originalApprovedPdf,cancellationPdf]){const count=(await pdfLib.PDFDocument.load(original)).getPageCount();for(let n=1;n<=count;n++)assert.ok(dayHashes.has(rasterPage(original,n)),'formal absence history and original preserved in grouped day PDF');}
+ assert.deepEqual(await records.pdf(m,secondDuty.id,completedWait.version),waitPdfBefore);assert.deepEqual(await records.pdf(m,decision.record.id,decision.record.version),cancellationPdf);
+ console.log('HANI_GROUPED_DAY_AND_ALL_WAITING_REAL_PDF_FORMAL_HISTORY_PAGES_PASS');
+
 
 
 

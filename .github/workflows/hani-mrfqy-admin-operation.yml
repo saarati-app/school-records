@@ -42,7 +42,7 @@ jobs:
             remote "stage-admin public $ip"
             curl --fail --silent --show-error --connect-timeout 10 --max-time 20 "https://$ip/readyz" >/dev/null
             test "$(curl -sS --connect-timeout 10 --max-time 20 -o /dev/null -w '%{http_code}' "https://$ip/api/signing/me")" = 401
-            curl -fsS --max-time 20 "https://$ip/hani-portal.html" >/dev/null
+            if [[ "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "https://$ip/clean-v5/landing.html")" != 200 ]]; then curl -fsS --max-time 20 "https://$ip/hani-portal.html" >/dev/null; fi
             echo HANI_PUBLIC_EXTERNAL_SMOKE_OK
           }
           verify(){
@@ -50,13 +50,30 @@ jobs:
             python3 -c 'import ipaddress,sys; a=ipaddress.IPv4Address(sys.argv[1]); sys.exit(0 if a.is_global and not a.is_multicast and not a.is_reserved else 1)' "$ip"
             echo "::add-mask::$ip"
             test "$(curl -sS --connect-timeout 10 --max-time 20 -o /dev/null -w '%{http_code}' "http://$ip/")" = 308
-            for page in readyz hani-portal.html hani-attendance-ui.html hani-teacher-followup.html hani-parent-day.html hani-sequential-ui.html hani-messages.html hani-notification-inbox.html hani-staff-ledger.html hani-student-history.html hani-student-statistics.html hani-timetable.html hani-account-admin.html hani-archive.html hani-visual-status.js; do
-              curl -fsS --connect-timeout 10 --max-time 20 "https://$ip/$page" >/dev/null
-            done
-            curl -fsS --connect-timeout 10 --max-time 20 "https://$ip/hani-visual-status.js" | grep -F 'إعادة عرض الخطأ' >/dev/null
-            curl -fsS --connect-timeout 10 --max-time 20 "https://$ip/hani-portal.html" -o "$d/portal.html"
-            grep -F 'login-hero' "$d/portal.html" >/dev/null
-            echo HANI_PREMIUM_PORTAL_EXTERNAL_OK
+            if [[ "$(curl -sS --connect-timeout 10 --max-time 20 -o "$d/clean-release.json" -w '%{http_code}' "https://$ip/clean-v5/release.json")" == 200 ]]; then
+              python3 -c 'import json,sys,re;r=json.load(open(sys.argv[1]));assert re.fullmatch("[a-f0-9]{40}",r["sha"]) and re.fullmatch("[a-f0-9]{40}",r["generation"]) and str(r["number"]).isdigit()' "$d/clean-release.json"
+              stage_sha=$(remote stage-status | awk '/^HANI_STAGE_READY [a-f0-9]+$/{print $2}')
+              python3 -c 'import json,sys;assert json.load(open(sys.argv[1]))["sha"]==sys.argv[2]' "$d/clean-release.json" "$stage_sha"
+              for role in manager teacher parent supervisor; do
+                curl -fsS --connect-timeout 10 --max-time 20 "https://$ip/clean-v5/index.html?role=$role" >/dev/null
+                curl -fsS --connect-timeout 10 --max-time 20 "https://$ip/clean-v5/manifest-$role.webmanifest" >/dev/null
+              done
+              curl -fsS --connect-timeout 10 --max-time 20 "https://$ip/clean-v5/landing.html" > "$d/new.html"
+              grep -F '/clean-v5/index.html?role=manager' "$d/new.html" >/dev/null
+              for page in hani-portal.html hani-sequential-ui.html hani-staff-ledger.html hani-teacher-followup.html hani-parent-day.html api/signing/v5-original/index.html api/signing/v5/index.html api/signing/v5-original/ready4998.js api/signing/templates/t01/pdf; do
+                test "$(curl -sS --connect-timeout 10 --max-time 20 -o /dev/null -w '%{http_code}' "https://$ip/$page")" = 410
+              done
+              test "$(curl -sS --connect-timeout 10 --max-time 20 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data '{}' "https://$ip/api/signing/login")" = 409
+              echo HANI_CLEAN_EXTERNAL_ENTRY_OLD_PORTALS_DISABLED_OK
+            else
+              for page in readyz hani-portal.html hani-attendance-ui.html hani-teacher-followup.html hani-parent-day.html hani-sequential-ui.html hani-messages.html hani-notification-inbox.html hani-staff-ledger.html hani-student-history.html hani-student-statistics.html hani-timetable.html hani-account-admin.html hani-archive.html hani-visual-status.js; do
+                curl -fsS --connect-timeout 10 --max-time 20 "https://$ip/$page" >/dev/null
+              done
+              curl -fsS --connect-timeout 10 --max-time 20 "https://$ip/hani-visual-status.js" | grep -F 'إعادة عرض الخطأ' >/dev/null
+              curl -fsS --connect-timeout 10 --max-time 20 "https://$ip/hani-portal.html" -o "$d/portal.html"
+              grep -F 'login-hero' "$d/portal.html" >/dev/null
+              echo HANI_PREMIUM_PORTAL_EXTERNAL_OK
+            fi
             for endpoint in me records staff-directory account-admin archive notification-inbox 'attendance/parent-day?date=2026-12-18'; do
               test "$(curl -sS --connect-timeout 10 --max-time 20 -o /dev/null -w '%{http_code}' "https://$ip/api/signing/$endpoint")" = 401
             done
@@ -85,3 +102,4 @@ jobs:
               ;;
           esac
           remote stage-status
+

@@ -45,7 +45,7 @@ test('real clean school student register and teacher scheduled lesson entry',{ti
   try{
     const p=teacher.p,mp=manager.p;
     const dayParts=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{day:'numeric',month:'numeric',year:'numeric',timeZone:'UTC'}).formatToParts(new Date(date+'T12:00:00Z'));
-    async function chooseDate(page){for(const [type,label] of [['day','اليوم'],['month','الشهر'],['year','السنة']])await page.getByLabel('التاريخ: '+label+' الهجري',{exact:true}).fill(dayParts.find(x=>x.type===type).value);await page.getByRole('button',{name:'عرض التاريخ',exact:true}).click()}
+    async function chooseDate(page){for(const [type,label] of [['day','اليوم'],['month','الشهر'],['year','السنة']])await page.getByLabel('التاريخ: '+label+(type==='year'?' الهجرية':' الهجري'),{exact:true}).fill(dayParts.find(x=>x.type===type).value);await page.getByRole('button',{name:'عرض التاريخ',exact:true}).click()}
     assert.deepEqual(await p.locator('[data-view=home] .folder').evaluateAll(es=>es.map(e=>e.dataset.folderRoute)),['teacher-work','class-followup','messages','portfolio']);
     await p.locator('[data-folder-route=class-followup]').click();await p.getByRole('heading',{name:'حصصي ومتابعة الطلاب'}).waitFor();await chooseDate(p);await p.getByText(/الحصة 1 — علوم/).first().click();await p.getByText(/كشف الطلاب غير مجهز/).waitFor();
     await mp.locator('[data-folder-route=records]').click();await mp.getByText('السجلات اليومية',{exact:true}).click();await mp.getByText('سجل غياب الطلاب',{exact:true}).click();await mp.getByRole('heading',{name:'سجل غياب الطلاب'}).waitFor();await chooseDate(mp);await mp.getByRole('button',{name:'تجهيز كشف اليوم',exact:true}).click();await mp.locator('[data-student="'+pupil+'"] [data-period="1"]').waitFor();assert.equal(await mp.locator('[data-student="'+pupil+'"] [data-period="1"]').isDisabled(),true);assert.equal(await mp.getByRole('button',{name:'توقيت / تذكير',exact:true}).count(),1);
@@ -56,7 +56,7 @@ test('real clean school student register and teacher scheduled lesson entry',{ti
     mp.on('dialog',d=>d.accept());await mp.getByRole('button',{name:'اعتماد وإرسال لولي الأمر',exact:true}).click();await mp.getByText('تم حفظ الإجراء',{exact:true}).waitFor();assert.equal((await students.periodWorkflowList({id:guardian},date)).items.length,1);
     for(const x of [manager,teacher]){const stats=await x.stats();assert.equal(stats.docs,0);assert.deepEqual(stats.legacy,[]);assert.equal(stats.marker,stats.now);}
     console.log('CLEAN_REAL_STUDENT_ENTRY_PERIOD_AND_PARENT_GATE_PASS',key);
-  }finally{await manager.c.close();await teacher.c.close();await browser.close();browsers.pop()}
+  }catch(e){console.log('MANAGER_REAL_VIEW',await manager.p.locator('body').innerText());console.log('TEACHER_REAL_VIEW',await teacher.p.locator('body').innerText());throw e}finally{await manager.c.close();await teacher.c.close();await browser.close();browsers.pop()}
  }
  }finally{for(const b of browsers)await b.close();if(server){server.closeAllConnections();await new Promise(r=>server.close(r))}if(appPool)await appPool.end();await pool.end()}
 });

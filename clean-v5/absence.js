@@ -107,7 +107,7 @@ function renderAbsence(view,data){
  const body=E('div','absence-body'),grid=E('div','grid absence-grid');let title='مساءلات المعلمين',autoPdf=null,pdfOpening=false;
  const openOnce=async(path,title)=>{if(pdfOpening||!view.live())return;pdfOpening=true;try{return await ctx.pdf(path,title)}finally{pdfOpening=false}};
  if(route.name==='absence'){
-  body.append(headerActions(B('تسجيل غياب معلم',()=>ctx.navigate('absence-new'),'btn primary'),B('حسب اليوم',()=>ctx.navigate('absence-days'))));
+  body.append(headerActions(B('تسجيل غياب معلم',()=>ctx.navigate('absence-new'),'btn primary'),B('حسب اليوم',()=>ctx.navigate('absence-days')),B('معاينة نموذج المساءلة الفارغ',()=>ctx.pdf(blankPdf,'نموذج المساءلة الفارغ'))));
   for(const t of roster(data)){const items=events(t).filter(e=>e.draft),sub=items.length?ar(items.length)+' مساءلة · '+ar(items.filter(approved).length)+' مكتملة':'لا توجد مساءلات';grid.append(menuCard(t.name+(t.active?'':' — مؤرشف'),sub,()=>ctx.navigate('absence-teacher',{teacher:t.id}),[['فتح ملف المعلم',()=>ctx.navigate('absence-teacher',{teacher:t.id})],[items.length?'سجل المساءلات PDF':'معاينة النموذج الفارغ',()=>ctx.pdf(items.length?report(ctx,'accountability',{teacher:t.id}):blankPdf,items.length?'مساءلات — '+t.name:'نموذج المساءلة الفارغ')]]));}
   if(!grid.childElementCount)grid.append(empty('لا توجد حسابات معلمين مرتبطة.'));
  }else if(route.name==='absence-days'||route.name==='absence-day'){
@@ -136,8 +136,8 @@ function renderAbsence(view,data){
   if(e.draft?.id&&!e.draft.approved){const s=e.draft.signers?.find(x=>x.role==='teacher');if(s?.next){const a=headerActions(B('توقيع حضوري',()=>ctx.task(e.draft.id,{inPerson:true}),'btn primary'));if(s.canRemind)a.append(B('تذكير المعلم',async()=>{try{await post(ctx,'staff-ledger/remind',{expectedAccount:ctx.me.id,record:e.draft.id,version:e.draft.version,slot:s.slot});ctx.notice('تم تسجيل التذكير','success')}catch(err){ctx.notice(errorText(err),'error')}}));body.append(a)}}
   const waits=section('حصص الانتظار المرتبطة'),wg=E('div','grid absence-grid');for(const w of related)wg.append(waitingCard(view,data,w));if(!related.length)wg.append(empty('لا توجد حصص انتظار مرتبطة.'));waits.append(wg);body.append(waits);
  }else if(route.name==='waiting'||route.name==='waiting-day'){
-  title='سجل حصص الانتظار';const openWaiting=()=>openOnce(report(ctx,'waiting'),'سجل حصص الانتظار الكامل');
-  body.append(headerActions(B('عرض سجل الانتظار الكامل PDF',openWaiting,'btn primary')));
+  title='سجل حصص الانتظار';const openWaiting=()=>openOnce(ctx.term?report(ctx,'waiting'):'staff-ledger/preview-template.pdf?kind=waiting',ctx.term?'سجل حصص الانتظار الكامل':'نموذج الانتظار الفارغ');
+  body.append(headerActions(B(ctx.term?'عرض سجل الانتظار الكامل PDF':'معاينة نموذج الانتظار الفارغ',openWaiting,'btn primary')));
   body.append(E('p','muted','ملف واحد يجمع حصص الانتظار لجميع الأيام والتواقيع المحفوظة. تُعرض الأعمال المعلقة في مهامها أو ملف المعلم.'));
   autoPdf=openWaiting;
  }else if(route.name==='cumulative'){
@@ -226,6 +226,7 @@ async function renderNew(view,data){
 export async function mount(root,ctx,route){
  const view=life(root,ctx,route);ctx.signal?.addEventListener('abort',()=>{for(const d of document.querySelectorAll('dialog.absence-dialog[open]'))d.close()},{once:true});if(ctx.me?.role!=='manager'){display(view,'الغياب والانتظار',empty('هذه الصفحة مخصصة لمدير المدرسة.'));return}
  if(route.name==='waiting'||route.name==='waiting-day'){renderAbsence(view,{waiting:[],roster:[],dates:[]});return;}
+ if(!ctx.term){const body=E('div','absence-body');body.append(empty('اعتمد الفصل الدراسي الأول لإنشاء السجلات؛ النموذج الفارغ متاح للاطلاع.'),headerActions(B('معاينة نموذج المساءلة الفارغ',()=>ctx.pdf(blankPdf,'نموذج المساءلة الفارغ')),B('الفترات الدراسية',()=>ctx.navigate('settings-term'),'btn primary')));display(view,'الغياب والانتظار',body);return;}
  display(view,'الغياب والانتظار',empty('جارٍ التحميل…'));
  try{const data=await ctx.api('staff-ledger/archive');if(!view.live())return;if(route.name==='absence-new')await renderNew(view,data);else renderAbsence(view,data)}
  catch(err){if(view.live()){display(view,'الغياب والانتظار',headerActions(empty(errorText(err)),B('إعادة المحاولة',()=>mount(root,ctx,route),'btn primary')));}}

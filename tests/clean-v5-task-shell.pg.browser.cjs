@@ -23,6 +23,18 @@ test('real clean application entry: direct notification and manager coordination
   await students.profile(m,pupil,'طالب تجريبي',1,'أ');await students.timetable(m,1,'أ',new Date(date+'T12:00:00Z').getUTCDay(),from,[{period:1,start:420,end:455,subject:'علوم',teacher:t.id}]);
   const aid=school+'-absence',seed=policy.sign(m,policy.create(m,aid,'مساءلة غياب المعلم',[{id:'manager',role:'manager',account:m.id},{id:'teacher',role:'teacher',account:t.id}],null,null,{schema:1,teacher:t.id,teacherName:'معلم تجريبي أول',managerName:'مدير تجريبي',from:date,to:date}),1,'manager',ink);
   await pool.query('INSERT INTO hani_sign_records(id,school,version,state) VALUES($1,$2,$3,$4::jsonb)',[seed.id,seed.school,seed.version,JSON.stringify(seed)]);
+  // Historical records may already carry an explicit other-semester tag.
+  // Seed one in this disposable PG fixture only; do NOT activate semester 2.
+  const otherId=school+'-historical-term-2',otherState=policy.create(m,otherId,'من فصل آخر',[{id:'manager',role:'manager',account:m.id},{id:'teacher',role:'teacher',account:t.id}]);otherState.academicScope={academicYear:'1450',semester:2};
+  const otherSigned=policy.sign(m,otherState,1,'manager',ink);
+  await pool.query('INSERT INTO hani_sign_records(id,school,version,state) VALUES($1,$2,$3,$4::jsonb)',[otherSigned.id,otherSigned.school,otherSigned.version,JSON.stringify(otherSigned)]);
+  const teacherToken=await auth.issue(t.id),scopedTeacherHeaders={Authorization:'Bearer '+teacherToken,'x-hani-role':'teacher','x-hani-academic-year':'1450','x-hani-semester':'1','x-hani-clean-client':'1','x-hani-clean-generation':'2'.repeat(40)};
+  const getScoped=async(path)=>{const response=await fetch(api+path,{headers:scopedTeacherHeaders});assert.equal(response.status,200,await response.clone().text());return response.json();};
+  const tasksInTerm=(await getScoped('/teacher-tasks')).items;assert.ok(tasksInTerm.some(x=>x.record===aid));assert.ok(!tasksInTerm.some(x=>x.record===otherId));
+  const noticesInTerm=(await getScoped('/notification-timeline')).items;assert.ok(noticesInTerm.some(x=>x.id===aid));assert.ok(!noticesInTerm.some(x=>x.id===otherId));
+  assert.equal((await fetch(api+'/records/'+otherId,{headers:scopedTeacherHeaders})).status,404);
+  assert.equal((await fetch(api+'/records/'+otherId+'/sign',{method:'POST',headers:{...scopedTeacherHeaders,'content-type':'application/json'},body:JSON.stringify({version:otherSigned.version,slot:'teacher',ink})})).status,404);
+  console.log('CLEAN_EXACT_PG_TERM_ISOLATION_PASS',key);
   async function login(role,account){const c=await browser.newContext(opts),p=await c.newPage();await p.goto(origin+'/clean-v5/index.html?role='+role);await p.locator('input[name=username]').fill(account);await p.locator('input[name=password]').fill(pass);await p.getByRole('button',{name:'دخول',exact:true}).click();await p.locator('[data-view=home]').waitFor();let docs=0,legacy=[];p.on('request',r=>{if(r.isNavigationRequest()&&r.frame()===p.mainFrame())docs++;if(/hani-portal\.html|v5-original\/|hani-role-session\.js|hani-view-guard\.js|hani-sequential-ui/.test(r.url()))legacy.push(r.url())});const marker=await p.evaluate(()=>window.__cleanTaskMarker=Math.random());return {c,p,stats:async()=>({docs,legacy,marker,now:await p.evaluate(()=>window.__cleanTaskMarker)})}}
   const manager=await login('manager',m.id),teacher=await login('teacher',school+'-teacher');
   try{

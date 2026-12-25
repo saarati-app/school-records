@@ -25,7 +25,7 @@ async function authority(c,a,x,periodReady){
     default:return;
   }
 }
-async function timeline(c,a,items,{opened=null,periodReady=false,summary=false}={}){
+async function timeline(c,a,items,{opened=null,periodReady=false,summary=false,inScope=()=>true}={}){
   const ready=(await c.query("SELECT to_regclass('public.hani_notification_receipts') IS NOT NULL AS ready")).rows[0]?.ready===true;
   if(!ready){if(opened)throw Object.assign(Error('Notification receipts unavailable'),{status:503});return {stateAvailable:false,items,unfinishedCount:items.length};}
   const scope=[a.school,a.id,a.role],current=new Map(items.map(x=>[identity(x),x]));
@@ -37,7 +37,7 @@ async function timeline(c,a,items,{opened=null,periodReady=false,summary=false}=
   const completeIds=[],reopenIds=[];
   const rows=[];
   for(const h of history){
-    const currentItem=current.get(h.notification_id),x=currentItem||h.item;
+    const currentItem=current.get(h.notification_id),x=currentItem||h.item;if(!inScope(x))continue;
     const evidence=(!currentItem||x.kind==='day-inquiry'||x.kind==='daily-absence')?await authority(c,a,x,periodReady):null;
     if(!currentItem&&!evidence)continue;
     const info=informational.has(x.kind),completed=evidence==='completed'||info&&!!h.opened_at;

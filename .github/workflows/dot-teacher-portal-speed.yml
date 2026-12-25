@@ -1,7 +1,7 @@
 name: Dot teacher portal measured navigation performance
 on:
   push:
-    branches: [task/v5-21-app-shell-notification-integrated-20261224, task/v5-teacher-home-folders-20261224, task/v5-teacher-portal-navigation-speed-20261224, hani-v5-6-development]
+    branches: [task/v5-36-integrated-refresh-assertions-20261225, task/v5-21-app-shell-notification-integrated-20261224, task/v5-teacher-home-folders-20261224, task/v5-teacher-portal-navigation-speed-20261224, hani-v5-6-development]
 permissions:
   contents: read
 jobs:

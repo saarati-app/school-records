@@ -15,6 +15,7 @@ async function exportApprovedBase(record,version){
  if(/^v5-meeting-[a-f0-9]{64}$/.test(r.id)&&!r.source){const identity=await require('./v5-meeting-identity.cjs').identityPdf(r);return identity||renderOfficial(require('./v5-meeting-pdf.cjs').meetingHtml(r));}
  if(r.appreciation?.schema===1)return renderOfficial(require('./appreciation-preview.cjs').approvedHtml(r));
  if(r.paperAttendance?.schema===1)return renderOfficial(require('./paper-attendance-pdf.cjs').formHtml(r));
+ if(r.formalCancellation?.schema===1)return require('./formal-absence-cancellation-pdf.cjs').render(r);
  if(r.accountability?.schema===1)return require('./accountability-pdf.cjs').renderForm(r,{priority:'official'});
  const accountability=false;
  const nativeLetters=require('./native-letter-signature-pdf.cjs');

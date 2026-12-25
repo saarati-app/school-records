@@ -22,6 +22,7 @@ async function hydrate(c,a,items){
  return items.map(x=>{if(!signature(x)||!byId.has(x.id))return x;const details=byId.get(x.id);return {...x,...details,...(x.remindedAt&&x.kind==='signature-request'&&details.documentTitle?{documentTitle:'تذكير: '+details.documentTitle}:{})};});
 }
 function describeRecord(r){
+ if(r.formalCancellation?.schema===1)return {documentTitle:'قرار إلغاء رسمي للمساءلة',documentDate:r.formalCancellation.from,documentEndDate:r.formalCancellation.to};
  const w=r.waitingDuty,a=r.accountability,p=r.paperAttendance,ap=r.appreciation;
  const mapped=describe({id:r.id,body:String(r.body||''),accountabilitySchema:String(a?.schema||''),accountabilityFrom:a?.from,accountabilityTo:a?.to,paperSchema:String(p?.schema||''),paperDate:p?.date,waitingSchema:String(w?.schema||''),waitingDate:w?.date,appreciationSchema:String(ap?.schema||''),appreciationDate:ap?.date,templateId:r.source?.templateId});
  const title=mapped.documentTitle;

@@ -5956,5 +5956,27 @@
     },
     "scope": "Bound owner snapshot aggregate at 8 MiB and HTTP envelope +64 KiB, retain previous per-file/attachment restrictions, conflict recovery cap rollback test updated. Loaded manager update may proceed only from idle Home after exact authenticated current local and central conflict recovery verified; no resolution choice or overwrite, fail-closed on missing/failed hold or pending offline work. Actual Chromium/WebKit synthetic browser test retained both conflict values, failed recovery blocked update, success reopened exactly once, 2.2 MB sync accepted with recovery retained; over-cap rejected without change. Obsolete hosted manual SQL4986 snapshot controls removed. Actual owner reported older V5.29 detected V5.30 but paused after acknowledged legacy conflict choice and HTTP413; no real school data deleted, physical automatic update and absence test pending. Includes V5.30 waiting/profile activation.",
     "physical_acceptance": false
+  },
+  "v5_exact_selected_teacher_waiting_20261225": {
+    "status": "published externally verified; physical owner waiting acceptance pending",
+    "version": "V5.32",
+    "live_sha": "d0bc4a281bfe7cca400ce91c489e9ca9cbb96846",
+    "full": 51694970703,
+    "rootless": 51694970683,
+    "stage": 51695969515,
+    "external": 51696352606,
+    "deployed_at_utc": "2026-12-25T00:44:56Z",
+    "verified_at_utc": "2026-12-25T00:46:08Z",
+    "focused": {
+      "waiting": 51694970791,
+      "isolated_waiting": 51694652923,
+      "compact_staff": 51694970709,
+      "raw_sync": 51694970749,
+      "native": 51694970826,
+      "academic_mounted": 51694970809,
+      "teacher_settings": 51694970946
+    },
+    "scope": "Authenticated planner matches selected teacher exact account ID, weekday, grade and period from saved weekly reference against actual waiting jobs, independent of subject spelling or metadata equality. Return read-only precise missing selected periods and effective date/section activation, unrelated vacancies do not block selected teacher. Reviewed publication rolls back if selected saved lessons remain absent from actual plan. Browser tests Chromium/WebKit reproduced four grades, stale canonical subject labels and equal approved metadata, 16 residual unrelated vacancies, one selected teacher, signed waiting transfer and actual teacher student followup; historic canonical rows unchanged. V5.31 physically visible on owner device before this release; automatic update followup deferred by owner, no actual school data touched. V5.32 physical waiting verification pending.",
+    "physical_acceptance": false
   }
 }

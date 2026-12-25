@@ -110,14 +110,15 @@ async function verifyModuleActor(role,expected){let who;if(raw.test(location.pat
  who=proof.actor||await currentOwner(expected);
  }else who=await actorRequest('me');
  if(!who?.id||!who?.school||who.role!==role||expected&&!sameActor(who,expected))throw Object.assign(Error('session changed'),{status:403});return who;}
+function focusedRecordTarget(url,role){const q=url.searchParams,id=q.get('record')||'';return url.pathname==='/hani-sequential-ui.html'&&q.get('portal')==='1'&&/^[a-zA-Z0-9_-]{1,128}$/.test(id)&&(['teacher','parent'].includes(role)||role==='manager'&&(q.get('fromTasks')==='1'||/^waiting-[a-f0-9]{64}$/.test(id)))} 
 function inboxPlaceholder(panel,target){
- const url=new URL(target,location.href);panel.placeholder?.remove();panel.placeholder=null;panel.inbox=url.pathname==='/hani-notification-inbox.html';panel.contentReady=!panel.inbox;panel.contentActor=null;
- if(!panel.inbox){panel.dialog.setAttribute('aria-label','السجل داخل منظومتي المدرسية');return;}
- const tasks=panel.role==='manager'&&url.searchParams.get('view')==='tasks',title=tasks?'مهامي':'الإشعارات';
+ const url=new URL(target,location.href);panel.placeholder?.remove();panel.placeholder=null;panel.inbox=url.pathname==='/hani-notification-inbox.html';panel.focusedRecord=focusedRecordTarget(url,panel.role);panel.contentReady=!panel.inbox&&!panel.focusedRecord;panel.contentActor=null;
+ if(!panel.inbox&&!panel.focusedRecord){panel.dialog.setAttribute('aria-label','السجل داخل منظومتي المدرسية');return;}
+ const tasks=panel.inbox&&panel.role==='manager'&&url.searchParams.get('view')==='tasks',title=panel.focusedRecord?'المستند والتوقيع':tasks?'مهامي':'الإشعارات';
  panel.dialog.setAttribute('aria-label',title);
  // Show the requested screen immediately, with no private information or generic
  // interstitial. Keep it visible until the exact authenticated inbox is rendered.
- const shell=doc.createElement('div');shell.className='hani-inbox-placeholder';shell.dataset.view=tasks?'tasks':'notifications';shell.setAttribute('aria-busy','true');
+ const shell=doc.createElement('div');shell.className='hani-inbox-placeholder';shell.dataset.view=panel.focusedRecord?'record':tasks?'tasks':'notifications';shell.setAttribute('aria-busy','true');
  const heading=doc.createElement('h1');heading.textContent=title;shell.append(heading);
  const rows=doc.createElement('div');rows.className=tasks?'hani-inbox-loading-tiles':'hani-inbox-loading-list';rows.setAttribute('aria-hidden','true');
  for(let i=0;i<(tasks?3:2);i++){const block=doc.createElement('span');rows.append(block);}
@@ -128,8 +129,8 @@ function inboxPlaceholder(panel,target){
 }
 function loadModuleFrame(panel,target){
  if(appPanel!==panel)return;clearTimeout(panel.timeout);panel.frame?.remove();panel.ready=false;panel.frameActor=null;panel.path=new URL(target,location.href).pathname;panel.target=target;
- panel.dialog.classList.remove('hani-module-ready');panel.status.classList.remove('hani-module-feedback');inboxPlaceholder(panel,target);moduleStatus(panel,panel.inbox?'':'جارٍ فتح السجل…');
- const frame=doc.createElement('iframe');frame.title=panel.inbox?panel.dialog.getAttribute('aria-label'):'السجل داخل منظومتي المدرسية';frame.hidden=true;frame.referrerPolicy='same-origin';panel.frame=frame;
+ panel.dialog.classList.remove('hani-module-ready');panel.status.classList.remove('hani-module-feedback');inboxPlaceholder(panel,target);moduleStatus(panel,panel.inbox||panel.focusedRecord?'':'جارٍ فتح السجل…');
+ const frame=doc.createElement('iframe');frame.title=panel.inbox||panel.focusedRecord?panel.dialog.getAttribute('aria-label'):'السجل داخل منظومتي المدرسية';frame.hidden=true;frame.referrerPolicy='same-origin';panel.frame=frame;
  frame.addEventListener('load',()=>{if(appPanel!==panel||panel.frame!==frame)return;try{const path=frame.contentWindow.location.pathname;if(path==='about:blank'||path==='blank')return;if(path!==panel.path){frame.hidden=true;moduleSessionLost(panel);}}catch{frame.hidden=true;moduleSessionLost(panel);}});
  frame.src=target;panel.dialog.append(frame);
  panel.timeout=setTimeout(()=>{if(appPanel===panel&&!panel.ready)moduleStatus(panel,'تعذر تأكيد فتح السجل. يمكنك الرجوع بأمان والمحاولة مجددًا.');},15000);
@@ -146,10 +147,12 @@ function openModule(url){
 function markModuleReady(source,actor){
  const panel=appPanel;if(!panel||panel.frame?.contentWindow!==source)return false;
  panel.frameActor=actor;if(!panel.actor)return true;if(!sameActor(panel.actor,actor)||panel.contentActor&&!sameActor(actor,panel.contentActor)){moduleSessionLost(panel);return false;}if(!panel.contentReady)return true;
- try{if(source.location.pathname!==panel.path)throw Error('wrong module');}catch{moduleSessionLost(panel);return false;}try{const requested=new URL(panel.target,location.href),actual=new URL(source.location.href);for(const key of ['academicYear','semester',...(panel.inbox?['view']:[])])if(requested.searchParams.get(key)!==actual.searchParams.get(key)){moduleStatus(panel,'تغير سياق الفصل الدراسي؛ ارجع وافتح السجل من جديد.');return false;}}catch{return false;}
+ try{if(source.location.pathname!==panel.path)throw Error('wrong module');}catch{moduleSessionLost(panel);return false;}try{const requested=new URL(panel.target,location.href),actual=new URL(source.location.href);for(const key of ['academicYear','semester',...(panel.inbox?['view']:[]),...(panel.focusedRecord?['record','role']:[])])if(requested.searchParams.get(key)!==actual.searchParams.get(key)){moduleStatus(panel,'تغير سياق الفصل الدراسي؛ ارجع وافتح السجل من جديد.');return false;}}catch{return false;}
  clearTimeout(panel.timeout);panel.ready=true;panel.status.hidden=true;panel.placeholder?.remove();panel.placeholder=null;panel.frame.hidden=false;panel.dialog.classList.add('hani-module-ready');return true;
 }
-function markInboxPrepared(source,actor){const panel=appPanel;if(!panel?.inbox||panel.frame?.contentWindow!==source)return false;panel.contentReady=true;panel.contentActor=actor||null;if(panel.frameActor)return markModuleReady(source,panel.frameActor);return true;}
+function markPrepared(source,actor,kind){const panel=appPanel;if(!panel?.[kind]||panel.frame?.contentWindow!==source)return false;panel.contentReady=true;panel.contentActor=actor||null;if(panel.frameActor)return markModuleReady(source,panel.frameActor);return true;}
+function markInboxPrepared(source,actor){return markPrepared(source,actor,'inbox');}
+function markRecordPrepared(source,actor){return markPrepared(source,actor,'focusedRecord');}
 function moduleChildDraft(panel){
  try{const child=panel.frame?.contentWindow;if(!child||!panel.ready)return true;const work=child.HaniNavigationDraft?.();if(work?.pending){moduleStatus(panel,'انتظر اكتمال الحفظ قبل الانتقال.');return false;}return child.HaniViewGuard?.prepareDeparture?.()??!work?.dirty;}catch{return false;}
 }
@@ -237,5 +240,5 @@ function start(){const ref=safe(doc.referrer),here=safe(location.href);let cameB
  doc.addEventListener('touchmove',e=>{const current=e.touches[0],last=touch;touch=current?[current.clientX,current.clientY]:null;if(e.cancelable&&active.length&&(!active.at(-1).contains(e.target)||last&&current&&!movement(e.target,last[0]-current.clientX,last[1]-current.clientY)))e.preventDefault()},{capture:true,passive:false});sync();
 }
 function remember(){const here=safe(location.href);if(!here||!authPortal(new URL(here,location.href)))return;const xs=trail();if(xs.at(-1)!==here)xs.push(here);write(xs)}
-window.HaniViewGuard=Object.freeze({back,sync,remember,navigate,openOffline,returnTimetable,markTimetableReady,moduleActive,returnModule,markModuleReady,markInboxPrepared,openModuleFromChild,prepareDeparture:departureAllowed,closeModal:()=>{sync();return closeTop()}});if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',start,{once:true});else start();
+window.HaniViewGuard=Object.freeze({back,sync,remember,navigate,openOffline,returnTimetable,markTimetableReady,moduleActive,returnModule,markModuleReady,markInboxPrepared,markRecordPrepared,openModuleFromChild,prepareDeparture:departureAllowed,closeModal:()=>{sync();return closeTop()}});if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();

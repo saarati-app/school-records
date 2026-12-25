@@ -1,7 +1,7 @@
 name: Dot V5 teacher compact actual task acceptance
 on:
   push:
-    branches: [task/v5-pdf-ci-dependencies-20261224, task/v5-teacher-compact-acceptance-20261224, task/v5-guides-meetings-integrated-20261224]
+    branches: [task/v5-instant-center-nav-20261225, task/v5-pdf-ci-dependencies-20261224, task/v5-teacher-compact-acceptance-20261224, task/v5-guides-meetings-integrated-20261224]
 permissions:
   contents: read
 jobs:

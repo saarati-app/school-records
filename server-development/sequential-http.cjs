@@ -44,6 +44,7 @@ if(cleanAcademic){
 async function guardDates(from,to=from){if(selectedAcademic||cleanAcademic)academic.checkDates(await termScope(),from,to);}
 async function guardEvents(events){if(selectedAcademic||cleanAcademic){if(!Array.isArray(events))fail(400,'Invalid dated events');for(const e of events)await guardDates(e.from||e.date||e.day,e.to||e.from||e.date||e.day);}}
 
+if(p==='/api/signing/manager-identity'&&options.managerIdentity){if(req.method==='GET')return res.end(JSON.stringify(await options.managerIdentity.read(a)));if(req.method==='POST')return res.end(JSON.stringify(await options.managerIdentity.save(a,await body(req,2000000))));fail(405,'Method not supported');}
 if(p==='/api/signing/clean-documents/catalog'&&req.method==='GET')return res.end(JSON.stringify(await store.cleanCatalog(a,await termScope(false))));
 if(p==='/api/signing/clean-documents'&&req.method==='GET')return res.end(JSON.stringify(await store.cleanList(a,await termScope(false))));
 if(p==='/api/signing/clean-documents'&&req.method==='POST'){if((await auth.profile(a)).role!=='manager')fail(403,'Manager only');const result=await store.cleanCreate(a,await body(req,150000),await termScope());res.statusCode=201;return res.end(JSON.stringify(result));}

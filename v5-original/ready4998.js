@@ -103,6 +103,20 @@ function meetingsHome(){
  history('محاضر وتكليفات سابقة غير مرتبطة بفترة',db.meetings.filter(d=>![0,1,2,3].includes(d.period)),db.duties.filter(d=>![0,1,2,3].includes(d.period)));
  const oldMeetings=misplaced('meetings'),oldDuties=misplaced('duties');if(oldMeetings.length||oldDuties.length){app.append(el('h3','محاضر وتكليفات محفوظة من مسار سابق لهذا الفصل'));const archived=grid();for(const [kind,docs] of [['meetings',oldMeetings],['duties',oldDuties]])for(const d of docs)archived.append(btn(d.title||'سجل سابق',()=>archivedStep(kind,d)));app.append(archived)}
 }
+// WebKit can lose the native click after a completed primary press on a
+// period tile (particularly when the authenticated central list settles).
+// A route-only recovery is restricted to the same visible period and school
+// term, with no scrolling, pointer cancellation, dialog, or second click.
+let periodPress=null,periodRecovery=null;
+const periodTarget=e=>e.target instanceof Element?e.target.closest('#app button[data-meeting-period]:not([disabled])'):null;
+function clearPeriodPress(){periodPress=null;clearTimeout(periodRecovery);periodRecovery=null;}
+const samePeriod=(node,press)=>!!node&&node.isConnected&&Number(node.dataset.meetingPeriod)===press.p&&currentSemester()===press.semester&&years()===press.year&&route==='meetings'&&activePeriod(press.p)&&!document.querySelector('dialog[open]');
+document.addEventListener('pointerdown',e=>{clearPeriodPress();const node=periodTarget(e);if(e.isPrimary!==true||e.button!==0||!node||route!=='meetings'||document.querySelector('dialog[open]'))return;periodPress={id:e.pointerId,p:Number(node.dataset.meetingPeriod),semester:currentSemester(),year:years(),x:e.clientX,y:e.clientY};},true);
+document.addEventListener('pointermove',e=>{if(periodPress?.id===e.pointerId&&Math.hypot(e.clientX-periodPress.x,e.clientY-periodPress.y)>10)clearPeriodPress();},true);
+document.addEventListener('pointercancel',e=>{if(periodPress?.id===e.pointerId)clearPeriodPress();},true);
+document.addEventListener('click',clearPeriodPress,true);
+window.addEventListener('blur',clearPeriodPress);
+document.addEventListener('pointerup',e=>{const press=periodPress,node=periodTarget(e);if(!press||press.id!==e.pointerId)return;if(!samePeriod(node,press)||Math.hypot(e.clientX-press.x,e.clientY-press.y)>10){clearPeriodPress();return;}clearTimeout(periodRecovery);const x=e.clientX,y=e.clientY;periodRecovery=setTimeout(()=>{if(periodPress!==press)return;const visible=document.elementFromPoint(x,y)?.closest('#app button[data-meeting-period]:not([disabled])');clearPeriodPress();if(samePeriod(visible,press))go('period'+press.p);},200);},true);
 const combinedLabel='التكليف وتوزيع المهام والوصف الوظيفي واللجان والفرق';
 function packs(p){app.replaceChildren(el('h2',periodName(p)),el('p','اختر الاجتماعات العامة أو الملفات المتكاملة للتكليف والمهام واللجان.'));let g=grid();for(let [k,n] of [['meet','الاجتماعات العامة'],['combined',combinedLabel]]){const b=btn(n,()=>{draft={p,k};go('packs4998')});b.dataset.meetingSection=k;g.append(b);}app.append(g)}
 function unclassifiedPeriod(p){

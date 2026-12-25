@@ -48,6 +48,13 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
      await page.getByRole('button',{name:period,exact:true}).click();
      const target='period'+((semester-1)*2+(period==='الفترة الثانية'?1:0));await page.waitForFunction(r=>route===r&&!!document.querySelector('#app [data-meeting-section=meet]'),target,{timeout:5000}).catch(async e=>{throw Error(e.message+' | '+JSON.stringify(await page.evaluate(()=>({route,semester:db.sem12,trace:window.__meetingRouteTrace,body:document.querySelector('#app')?.innerText.slice(0,450),sync:document.getElementById('hani-central-sync-state')?.textContent}))))});
     };
+    if(ctx===ic&&semester===2){
+     // Reproduce the observed WebKit sequence exactly: down/up, no click.
+     // Moving or cancelling the same press must never activate a tile.
+     const press=async mode=>page.evaluate(mode=>{const b=document.querySelector('#app button[data-meeting-period="2"]'),r=b.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;for(const type of ['pointerdown',mode==='cancel'?'pointercancel':mode==='move'?'pointermove':'pointerup',...(mode==='move'?['pointerup']:[])]){const moved=type==='pointermove';b.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:701,isPrimary:true,pointerType:'touch',button:0,clientX:x+(moved?30:0),clientY:y}));}},mode);
+     for(const mode of ['cancel','move']){await press(mode);await page.waitForTimeout(400);assert.equal(await page.evaluate(()=>route),'meetings','cancelled or scrolling press must not open a period');}
+     await press('drop-click');await page.waitForFunction(()=>route==='period2'&&!!document.querySelector('#app [data-meeting-section=meet]'));await page.evaluate(()=>back());await page.waitForFunction(()=>route==='meetings');console.log('HANI_WEBKIT_PERIOD_LOST_CLICK_RECOVERY_CANCEL_AND_SCROLL_PASS');
+    }
     for(let period of ['الفترة الأولى','الفترة الثانية']){
      await enterPeriod(period);
      assert.deepEqual(await page.locator('#app button.tile').allTextContents(),['الاجتماعات العامة',combined]);

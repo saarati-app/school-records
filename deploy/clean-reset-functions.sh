@@ -253,6 +253,10 @@ clean_reset_rollback(){
   if [[ "$active" == "$CR_FRESH_OID" && "$before" == "$CR_OLD_OID" && "$CR_FRESH_OID" != 0 && -z "$(clean_reset_oid "$CR_FRESH")" ]]; then
     [[ "$(clean_reset_connections hani_acceptance)" == 0 && "$(clean_reset_connections "$CR_OLD")" == 0 ]] || return 1
     clean_reset_sql postgres "BEGIN; ALTER DATABASE hani_acceptance RENAME TO $CR_FRESH; ALTER DATABASE $CR_OLD RENAME TO hani_acceptance; COMMIT;" >/dev/null || return 1
+  elif [[ -z "$active" && "$before" == "$CR_OLD_OID" && "$CR_FRESH_OID" != 0 && "$(clean_reset_oid "$CR_FRESH")" == "$CR_FRESH_OID" ]]; then
+    # Defensive recovery even if a process died after the first rename alone.
+    [[ "$(clean_reset_connections "$CR_OLD")" == 0 ]] || return 1
+    clean_reset_sql postgres "ALTER DATABASE $CR_OLD RENAME TO hani_acceptance" >/dev/null || return 1
   elif [[ "$active" != "$CR_OLD_OID" || -n "$before" ]]; then
     clean_reset_fail 'unexpected database identity; retain every database'; return 1
   fi

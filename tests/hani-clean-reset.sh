@@ -61,17 +61,19 @@ clean_reset_needed "$db" "$state" "$sha"
 orig=$(oid hani_acceptance)
 owner_before=$(sql hani_acceptance "SELECT row_to_json(t)::text FROM hani_sign_credentials t WHERE account='fixture-owner'" | sha256sum)
 term_before=$(sql hani_acceptance "SELECT row_to_json(t)::text FROM hani_academic_terms t WHERE semester=1" | sha256sum)
-db_acl_before=$(sql postgres "SELECT row(datacl,datdba,datcollate,datctype)::text FROM pg_database WHERE datname='hani_acceptance'" | sha256sum)
-object_acl_before=$(sql hani_acceptance "SELECT row(relowner,relacl)::text FROM pg_class WHERE oid='hani_fixture_history'::regclass OR oid='hani_project_owner_grant'::regclass ORDER BY relname" | sha256sum)
+db_acl(){ sql postgres "SELECT row(d.datdba,d.datcollate,d.datctype,x.grantor,x.grantee,x.privilege_type,x.is_grantable)::text FROM pg_database d CROSS JOIN LATERAL aclexplode(coalesce(d.datacl,acldefault('d',d.datdba))) x WHERE d.datname='$1' ORDER BY x.grantor,x.grantee,x.privilege_type,x.is_grantable" | sha256sum; }
+object_acl(){ sql "$1" "SELECT row(c.relname,c.relowner,x.grantor,x.grantee,x.privilege_type,x.is_grantable)::text FROM pg_class c CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) x WHERE c.oid='hani_fixture_history'::regclass OR c.oid='hani_project_owner_grant'::regclass ORDER BY c.relname,x.grantor,x.grantee,x.privilege_type,x.is_grantable" | sha256sum; }
+db_acl_before=$(db_acl hani_acceptance)
+object_acl_before=$(object_acl hani_acceptance)
 old_state(){ [[ "$(oid hani_acceptance)" == "$orig" && "$(sql hani_acceptance 'SELECT count(*) FROM hani_sign_accounts')" == 4 && "$(sql hani_acceptance 'SELECT count(*) FROM hani_sign_records')" == 1 && "$(sql hani_acceptance 'SELECT count(*) FROM hani_sign_sessions')" == 1 && "$(sql hani_acceptance 'SELECT count(*) FROM hani_academic_terms')" == 2 ]]; }
 fresh_state(){
-  [[ "$(sql "$1" 'SELECT count(*) FROM hani_sign_accounts')" == 1 && "$(sql "$1" "SELECT id FROM hani_sign_accounts")" == fixture-owner && "$(sql "$1" 'SELECT count(*) FROM hani_sign_credentials')" == 1 && "$(sql "$1" 'SELECT count(*) FROM hani_project_owner_grant')" == 1 ]]
-  [[ "$(sql "$1" 'SELECT count(*) FROM hani_sign_records')" == 0 && "$(sql "$1" 'SELECT count(*) FROM hani_sign_sessions')" == 0 && "$(sql "$1" 'SELECT count(*) FROM hani_sign_pdf_archive')" == 0 && "$(sql "$1" 'SELECT count(*) FROM hani_fixture_history')" == 0 && "$(sql "$1" 'SELECT count(*) FROM hani_account_recovery_codes')" == 0 ]]
-  [[ "$(sql "$1" "SELECT row_to_json(t)::text FROM hani_sign_credentials t WHERE account='fixture-owner'" | sha256sum)" == "$owner_before" ]]
-  [[ "$(sql "$1" 'SELECT count(*) FROM hani_academic_terms')" == 1 && "$(sql "$1" 'SELECT row_to_json(t)::text FROM hani_academic_terms t WHERE semester=1' | sha256sum)" == "$term_before" ]]
-  [[ "$(sql postgres "SELECT row(datacl,datdba,datcollate,datctype)::text FROM pg_database WHERE datname='$1'" | sha256sum)" == "$db_acl_before" ]]
-  [[ "$(sql "$1" "SELECT row(relowner,relacl)::text FROM pg_class WHERE oid='hani_fixture_history'::regclass OR oid='hani_project_owner_grant'::regclass ORDER BY relname" | sha256sum)" == "$object_acl_before" ]]
-  [[ "$(sql "$1" 'SELECT is_called FROM hani_fixture_history_id_seq')" == f ]]
+  [[ "$(sql "$1" 'SELECT count(*) FROM hani_sign_accounts')" == 1 && "$(sql "$1" "SELECT id FROM hani_sign_accounts")" == fixture-owner && "$(sql "$1" 'SELECT count(*) FROM hani_sign_credentials')" == 1 && "$(sql "$1" 'SELECT count(*) FROM hani_project_owner_grant')" == 1 ]] || { echo FIXTURE_FRESH_ASSERTION_70_FAILED; return 1; }
+  [[ "$(sql "$1" 'SELECT count(*) FROM hani_sign_records')" == 0 && "$(sql "$1" 'SELECT count(*) FROM hani_sign_sessions')" == 0 && "$(sql "$1" 'SELECT count(*) FROM hani_sign_pdf_archive')" == 0 && "$(sql "$1" 'SELECT count(*) FROM hani_fixture_history')" == 0 && "$(sql "$1" 'SELECT count(*) FROM hani_account_recovery_codes')" == 0 ]] || { echo FIXTURE_FRESH_ASSERTION_71_FAILED; return 1; }
+  [[ "$(sql "$1" "SELECT row_to_json(t)::text FROM hani_sign_credentials t WHERE account='fixture-owner'" | sha256sum)" == "$owner_before" ]] || { echo FIXTURE_FRESH_ASSERTION_72_FAILED; return 1; }
+  [[ "$(sql "$1" 'SELECT count(*) FROM hani_academic_terms')" == 1 && "$(sql "$1" 'SELECT row_to_json(t)::text FROM hani_academic_terms t WHERE semester=1' | sha256sum)" == "$term_before" ]] || { echo FIXTURE_FRESH_ASSERTION_73_FAILED; return 1; }
+  [[ "$(db_acl "$1")" == "$db_acl_before" ]] || { echo FIXTURE_DB_ACL_MISMATCH; return 1; }
+  [[ "$(object_acl "$1")" == "$object_acl_before" ]] || { echo FIXTURE_OBJECT_ACL_MISMATCH; return 1; }
+  [[ "$(sql "$1" 'SELECT is_called FROM hani_fixture_history_id_seq')" == f ]] || { echo FIXTURE_FRESH_ASSERTION_76_FAILED; return 1; }
 }
 # Reject running app and another school's rows before creating a journal.
 podman start "$app" >/dev/null
@@ -82,8 +84,20 @@ if clean_reset_prepare "$db" "$state" "$work" "$prior" "$sha"; then exit 1; fi
 [[ ! -e "$state/clean-reset.journal" ]]; sql hani_acceptance "DELETE FROM hani_fixture_history WHERE school='another-school'"
 # Prepare never changes the old DB; swap exposes owner-only zero origin.
 clean_reset_prepare "$db" "$state" "$work" "$prior" "$sha" || { echo 'Prepare failed in synthetic fixture' >&2; if [[ -n "${CR_LOG:-}" && -f "$CR_LOG" ]]; then grep -E '^(ERROR|pg_restore: error|RuntimeError|AssertionError|Traceback)' "$CR_LOG" | sed -E 's/(synthetic-[a-z-]+-(salt|hash)|fixture-owner-login|stale-token)/[fixture-redacted]/g' >&2 || true; fi; if [[ -n "${CR_BACKUP:-}" && -f "$CR_BACKUP/schema.sql" ]]; then grep -E '^(CREATE DATABASE|ALTER DATABASE|\\connect|-- Name: .*Type: DATABASE)' "$CR_BACKUP/schema.sql" >&2 || true; fi; if [[ -f "$work/old.normal" && -f "$work/fresh.normal" ]]; then diff -u "$work/old.normal" "$work/fresh.normal" | grep -E '^(@@|[-+]-- Name:|[-+]ALTER DATABASE|[-+]GRANT |[-+]REVOKE )' | head -80 >&2 || true; fi; exit 1; }
-old_state; fresh_state "$CR_FRESH"; [[ "$(oid "$CR_FRESH")" == "$CR_FRESH_OID" ]]
-clean_reset_swap "$db" "$state" "$sha"; fresh_state hani_acceptance; [[ "$(oid "$CR_OLD")" == "$orig" ]]
+old_state || { echo FIXTURE_OLD_STATE_MISMATCH; exit 1; }
+fresh_state "$CR_FRESH" || { echo FIXTURE_FRESH_STATE_MISMATCH; exit 1; }
+[[ "$(oid "$CR_FRESH")" == "$CR_FRESH_OID" ]]
+echo HANI_CLEAN_RESET_FIXTURE_ORIGIN_AND_ACL_CONFIRMED
+# Verify frozen-source digest rejects any post-prepare write.
+sql hani_acceptance "INSERT INTO hani_fixture_history(school,content) VALUES('hani-acceptance-synthetic','post-prepare mutation')"
+if clean_reset_swap "$db" "$state" "$sha"; then exit 1; fi
+[[ "$(oid hani_acceptance)" == "$orig" ]]
+sql hani_acceptance "DELETE FROM hani_fixture_history WHERE content='post-prepare mutation'"
+# Simulate an interrupted non-atomic first rename, then recover the same DB OID.
+sql postgres "ALTER DATABASE hani_acceptance RENAME TO $CR_OLD"
+clean_reset_rollback "$db" "$state" "$sha"; old_state
+clean_reset_prepare "$db" "$state" "$work" "$prior" "$sha"
+clean_reset_swap "$db" "$state" "$sha" || { echo FIXTURE_SWAP_FAILED; grep -E '^(ERROR|FATAL)' "$CR_LOG" >&2 || true; exit 1; }; fresh_state hani_acceptance; [[ "$(oid "$CR_OLD")" == "$orig" ]]
 # Simulate crash between successful DB transaction and journal phase write.
 sed -i '2s/SWAPPED/PREPARED/' "$state/clean-reset.journal"
 clean_reset_rollback "$db" "$state" "$sha"; old_state

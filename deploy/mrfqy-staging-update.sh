@@ -439,6 +439,35 @@ if [[ -f deploy/manager-identity-release.txt ]]; then
   manager_identity_env=(-e HANI_MANAGER_IDENTITY=ENABLE_MANAGER_IDENTITY_V1)
 fi
 
+# Dedicated director portfolio evidence table, scoped to the authenticated manager.
+director_portfolio_env=()
+director_portfolio_migrate=false
+director_portfolio_prepared=false
+director_portfolio_marker="$state/director-portfolio-stage.sha"
+if [[ -f deploy/director-portfolio-release.txt ]]; then
+  [[ -f deploy/academic-terms-release.txt && -f deploy/clean-application-release.txt && -f deploy/manager-identity-release.txt && -f deploy/school-features-release.txt ]] || exit 8
+  director_portfolio_sql=server-development/director-portfolio.sql
+  director_portfolio_hash=$(sha256sum "$director_portfolio_sql" | cut -d' ' -f1)
+  [[ "$(cat deploy/director-portfolio-release.txt)" == "SYNTHETIC_DIRECTOR_PORTFOLIO_V1 $director_portfolio_hash" ]] || exit 8
+  grep -Fxq "$director_portfolio_hash  ./director-portfolio.sql" "$work/new.schema" || exit 8
+  if grep -Fq '  ./director-portfolio.sql' "$work/old.schema"; then grep -Fxq "$director_portfolio_hash  ./director-portfolio.sql" "$work/old.schema" || exit 8; fi
+  director_portfolio_ready(){
+    [[ "$(account_query "$1" "SELECT to_regclass('public.hani_director_portfolio_evidence') IS NOT NULL AND has_table_privilege('hani','public.hani_director_portfolio_evidence','SELECT') AND has_table_privilege('hani','public.hani_director_portfolio_evidence','INSERT') AND NOT has_table_privilege('hani','public.hani_director_portfolio_evidence','UPDATE') AND NOT has_table_privilege('hani','public.hani_director_portfolio_evidence','DELETE') AND NOT has_table_privilege('hani','public.hani_director_portfolio_evidence','TRUNCATE')")" == t ]]
+  }
+  if [[ -e "$director_portfolio_marker" || -L "$director_portfolio_marker" ]]; then
+    [[ -f "$director_portfolio_marker" && ! -L "$director_portfolio_marker" && "$(cat "$director_portfolio_marker")" == "$director_portfolio_hash" ]] || exit 8
+    director_portfolio_ready hani_acceptance || exit 8
+    director_portfolio_prepared=true
+  else
+    [[ "$(account_query hani_acceptance "SELECT to_regclass('public.hani_director_portfolio_evidence') IS NULL")" == t ]] || exit 8
+    director_portfolio_migrate=true
+  fi
+  for file in "$work/old.schema" "$work/new.schema"; do
+    grep -Fv '  ./director-portfolio.sql' "$file" > "$file.core"; mv "$file.core" "$file"
+  done
+  director_portfolio_env=(-e HANI_DIRECTOR_PORTFOLIO=ENABLE_DIRECTOR_PORTFOLIO_V1)
+fi
+
 # Owner preparation is separate; preserve the exact core digest and private guard.
 owner_prepared=false
 if [[ -f deploy/owner-dashboard-release.txt ]]; then
@@ -863,6 +892,31 @@ if [[ "$manager_identity_migrate" == true ]]; then
   manager_identity_prepared=true
   echo HANI_MANAGER_IDENTITY_MIGRATION_PRESERVED_ALL_42_TABLES
 fi
+if [[ "$director_portfolio_migrate" == true ]]; then
+  [[ "$academic_terms_prepared" == true && "$owner_prepared" == true && "$manager_identity_prepared" == true ]] || exit 8
+  test "${#tables[@]}" = 43
+  [[ "$(account_query hani_acceptance "SELECT count(*)>0 AND bool_and(school='hani-acceptance-synthetic') FROM hani_sign_accounts")" == t ]] || exit 8
+  director_portfolio_apply(){
+    { cat "$director_portfolio_sql"; printf '%s\n' 'GRANT SELECT, INSERT ON public.hani_director_portfolio_evidence TO hani;'; } | podman exec -i "$db" psql -X -1 -v ON_ERROR_STOP=1 -U postgres -d "$1" -f - >/dev/null
+    director_portfolio_ready "$1"
+  }
+  director_portfolio_apply "$verify"
+  director_portfolio_apply "$verify"
+  test "$(account_query "$verify" "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 44
+  test "$(account_query "$verify" "SELECT count(*) FROM public.hani_director_portfolio_evidence")" = 0
+  digest_tables "$verify" director-portfolio-restored "${tables[@]}"
+  for table in "${tables[@]}"; do cmp "$work/hani_acceptance.$table" "$work/director-portfolio-restored.$table"; done
+  director_portfolio_apply hani_acceptance
+  digest_tables hani_acceptance director-portfolio-live "${tables[@]}"
+  for table in "${tables[@]}"; do cmp "$work/hani_acceptance.$table" "$work/director-portfolio-live.$table"; done
+  account_query hani_acceptance "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename" > "$work/hani_acceptance.tables"
+  mapfile -t tables < "$work/hani_acceptance.tables"; test "${#tables[@]}" = 44
+  test "$(account_query hani_acceptance "SELECT count(*) FROM public.hani_director_portfolio_evidence")" = 0
+  account_query hani_acceptance "SELECT row_to_json(t)::text FROM public.hani_director_portfolio_evidence t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/hani_acceptance.hani_director_portfolio_evidence"
+  printf '%s\n' "$director_portfolio_hash" > "$director_portfolio_marker.new"; mv -T "$director_portfolio_marker.new" "$director_portfolio_marker"
+  director_portfolio_prepared=true
+  echo HANI_DIRECTOR_PORTFOLIO_MIGRATION_PRESERVED_ALL_43_TABLES
+fi
 podman exec "$db" dropdb -U postgres "$verify"
 verify_created=false
 echo HANI_STAGE_BACKUP_RESTORE_VERIFIED
@@ -918,7 +972,7 @@ if [[ -e deploy/pre-launch-checkpoint.txt || -L deploy/pre-launch-checkpoint.txt
 fi
 if [[ "$clean_reset_now" == true ]]; then
   [[ "$owner_prepared" == true && "$academic_terms_prepared" == true ]] || exit 8
-  expected_clean_tables=42; [[ "$manager_identity_prepared" != true ]] || expected_clean_tables=43
+  expected_clean_tables=42; [[ "$manager_identity_prepared" != true ]] || expected_clean_tables=43; [[ "$director_portfolio_prepared" != true ]] || expected_clean_tables=44
   [[ "${#tables[@]}" == "$expected_clean_tables" ]] || exit 8
   clean_reset_prepare "$db" "$state" "$work" "$backup" "$1"
   clean_reset_prepared=true
@@ -931,7 +985,7 @@ stop_maintenance
 new_attempted=true
 published_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 podman run -d --init --name "$app" --restart=unless-stopped --pod "$pod" \
-  --env-file "$state/app.env" "${clean_env[@]}" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" "${device_env[@]}" "${period_env[@]}" "${replay_env[@]}" "${school_features_env[@]}" "${academic_terms_env[@]}" "${manager_identity_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" -e "HANI_PILOT_RELEASE_NUMBER=$release_number" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
+  --env-file "$state/app.env" "${clean_env[@]}" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" "${device_env[@]}" "${period_env[@]}" "${replay_env[@]}" "${school_features_env[@]}" "${academic_terms_env[@]}" "${manager_identity_env[@]}" "${director_portfolio_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" -e "HANI_PILOT_RELEASE_NUMBER=$release_number" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
   -v "$state/tls.crt:/app/.hani-tls/cert.pem:ro" --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop=ALL --security-opt=no-new-privileges "$newimage" >/dev/null
 for i in $(seq 1 60); do
@@ -1038,6 +1092,11 @@ if [[ "$manager_identity_prepared" == true ]]; then
   manager_identity_ready hani_acceptance || exit 8
   test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/api/signing/manager-identity")" = 401
   echo HANI_MANAGER_IDENTITY_HOSTED_READY
+fi
+if [[ "$director_portfolio_prepared" == true ]]; then
+  director_portfolio_ready hani_acceptance || exit 8
+  test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/api/signing/director-portfolio")" = 401
+  echo HANI_DIRECTOR_PORTFOLIO_HOSTED_READY
 fi
 printf '%s\n' "$1" > "$state/release.sha.new"
 # Publish only once the exact new application has passed all hosted probes.

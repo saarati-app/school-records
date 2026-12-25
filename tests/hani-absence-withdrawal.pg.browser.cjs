@@ -15,6 +15,10 @@ test('actual manager withdraws exact absence and waiting, preserves tombstone an
  await students.timetable(m,1,'A',4,effective,[p1,p2]);await students.timetable(m,2,'A',4,effective,[p1]);
 
  const events=[ta,tb].map(t=>({key:'ui-absence-'+createHash('sha256').update(JSON.stringify(['staff-absence-ui-v1',m.id,t.id,day,day])).digest('hex'),teacher:t.id,kind:'absence',from:day,to:day,note:''})),ink={version:1,strokes:[{points:[[.1,.1],[.5,.6]],width:.02}]};
+ events[1].note='ملاحظة أصلية محفوظة';
+ const unbound=school+'-unbound';await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[unbound,school,'teacher']);
+ await assert.rejects(()=>staff.waitingPlan(m,{expectedAccount:m.id,events:[{...events[1],teacher:unbound}],createDrafts:true,choices:{}}),{status:409,message:/غير مرتبط/});
+ await assert.rejects(()=>staff.waitingPlan(m,{expectedAccount:m.id,events:[{...events[1],teacher:m.id}],createDrafts:true,choices:{}}),{status:404});
  let plan=await staff.waitingPlan(m,{expectedAccount:m.id,events,createDrafts:true,choices:{}});
  let batch=await staff.batchAbsence(m,{expectedAccount:m.id,events:plan.events,createDrafts:true,waitingPlan:{fingerprint:plan.fingerprint,choices:{}},ink});
  const absence=batch.results.find(x=>x.teacher===ta.id).draft.id,otherAbsence=batch.results.find(x=>x.teacher===tb.id).draft.id;
@@ -64,18 +68,19 @@ test('actual manager withdraws exact absence and waiting, preserves tombstone an
  // the original occurrence, completed waiting, student records and PDF bytes.
  const exactFact=async()=> (await pool.query("SELECT * FROM hani_staff_ledger WHERE school=$1 AND teacher=$2 AND kind='absence' ORDER BY event_key",[school,tb.id])).rows;
  const beforeFact=(await exactFact())[0],priorTasks=await records.teacherTasks(cover),oldAudit=(await pool.query('SELECT * FROM hani_sign_audit WHERE record=$1 ORDER BY version,action',[otherAbsence])).rows;
- const rp=await staff.waitingPlan(m,{expectedAccount:m.id,events:[events[1]],createDrafts:true,choices:{}});
+ const api=async(path,body)=>{const r=await page.evaluate(async({path,body})=>{const res=await fetch('/api/signing/staff-ledger/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),credentials:'same-origin',cache:'no-store'});return {status:res.status,data:await res.json()};},{path,body});assert.equal(r.status,200,JSON.stringify(r.data));return r.data;};
+ const rp=await api('waiting-plan',{expectedAccount:m.id,events:[{...events[1],note:''}],createDrafts:true,choices:{}});assert.equal(rp.events[0].note,'ملاحظة أصلية محفوظة');
  assert.equal(rp.events[0].reissueOf,otherAbsence);assert.notEqual(rp.events[0].key,events[1].key);assert.equal(rp.days.length,1);assert.equal(rp.days[0].jobs.length,0);assert.equal(rp.days[0].unassigned.length,0);assert.equal(rp.days[0].preservedWaiting.length,1);assert.equal(rp.days[0].preservedWaiting[0].recordId,secondDuty.id);assert.equal(rp.days[0].preservedWaiting[0].approved,true);assert.equal(rp.days[0].preservedWaiting[0].signed,true);assert.deepEqual((await exactFact())[0],beforeFact);
  const rpInput={expectedAccount:m.id,events:rp.events,createDrafts:true,waitingPlan:{fingerprint:rp.fingerprint,choices:{}},ink};
  await assert.rejects(()=>staff.batchAbsence(m,{...rpInput,events:[{...rp.events[0],reissueOf:absence}]}),{status:409});
  await assert.rejects(()=>staff.batchAbsence(m,{...rpInput,waitingPlan:{fingerprint:'0'.repeat(64),choices:{}}}),{status:409});assert.deepEqual((await exactFact())[0],beforeFact);
- const resumed=await staff.batchAbsence(m,rpInput),newId=resumed.results[0].draft.id;assert.notEqual(newId,otherAbsence);assert.equal(resumed.waiting[0].preservedWaiting[0].recordId,secondDuty.id);assert.equal(resumed.waiting[0].signatureDrafts.length,0);
+ const resumed=await api('batch-absence',rpInput),newId=resumed.results[0].draft.id;assert.notEqual(newId,otherAbsence);assert.equal(resumed.waiting[0].preservedWaiting[0].recordId,secondDuty.id);assert.equal(resumed.waiting[0].signatureDrafts.length,0);
  const afterFact=await exactFact();assert.equal(afterFact.length,1);assert.deepEqual({...afterFact[0],event_key:beforeFact.event_key},beforeFact);
  assert.equal((await staff.personal(tb)).events.length,1);assert.equal((await staff.personal(tb)).events[0].draft.id,newId);assert.equal((await staff.archive(m)).waiting.filter(w=>w.original===tb.id).length,1);
  assert.deepEqual(await records.read(m,otherAbsence),bTombstone);assert.deepEqual((await pool.query('SELECT * FROM hani_sign_audit WHERE record=$1 ORDER BY version,action',[otherAbsence])).rows,oldAudit);
  assert.deepEqual(await records.read(m,secondDuty.id),beforeWait);assert.deepEqual(await records.pdf(m,secondDuty.id,completedWait.version),originalPdf);assert.deepEqual((await pool.query('SELECT state FROM hani_student_days WHERE school=$1 AND student=$2 AND day=$3',[school,pupil.id,day])).rows[0].state,pupilAfter);
  assert.deepEqual((await records.teacherTasks(cover)).filter(t=>t.record===secondDuty.id),priorTasks.filter(t=>t.record===secondDuty.id));
- const retry=await staff.batchAbsence(m,rpInput);assert.equal(retry.results[0].draft.id,newId);assert.equal(retry.results[0].created,false);
+ const retry=await api('batch-absence',rpInput);assert.equal(retry.results[0].draft.id,newId);assert.equal(retry.results[0].created,false);assert.equal(retry.waiting[0].signatureDrafts.length,0);assert.equal(retry.waiting[0].preservedWaiting[0].recordId,secondDuty.id);
  await assert.rejects(()=>staff.waitingPlan(m,{expectedAccount:m.id,events:[events[1]],createDrafts:true,choices:{}}),{status:409});
  let newDoc=await records.read(m,newId);assert.equal(newDoc.accountability.previousCancelledRecord,otherAbsence);assert.ok(newDoc.slots[0].ink);assert.equal(newDoc.slots[1].ink,null);
  await assert.rejects(()=>records.change(tb,otherAbsence,bTombstone.version,'sign',{slot:'teacher',ink,method:'remote'}),{status:409});

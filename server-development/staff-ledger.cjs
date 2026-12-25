@@ -10,6 +10,11 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
 
  async function tx(session,fn){const c=await pool.connect();try{await c.query('BEGIN');const q=await c.query("SELECT id,school,role FROM hani_sign_accounts WHERE id=$1 AND active=true FOR SHARE",[session.id]);if(!q.rowCount)fail(401,'Unauthorized');const a=q.rows[0];if(!['manager','teacher'].includes(a.role))fail(403,'Forbidden');const r=await fn(c,a);await c.query('COMMIT');return r}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}}
  async function addTx(c,a,b,{review=false}={}){if(a.role!=='manager')fail(403,'Manager only');if(!b||typeof b.key!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(b.key)||typeof b.teacher!=='string'||!['absence','late','early-leave','accountability'].includes(b.kind)||typeof b.note!=='string'||b.note.length>2000)fail(400,'Invalid event');range(b.from,b.to);if(b.kind!=='absence'&&b.from!==b.to)fail(400,'Single day required');const staff=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role='teacher' AND active=true FOR SHARE",[b.teacher,a.school]);if(!staff.rowCount)fail(404,'Teacher unavailable');if(b.kind==='absence'){
+ if(review&&boundRoster){
+  const stage=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1 FOR SHARE',[a.school])).rows[0]?.payload,links=(await c.query('SELECT source_staff_id FROM hani_staff_account_bindings WHERE school=$1 AND account=$2',[a.school,b.teacher])).rows,source=links.length===1?links[0].source_staff_id:null;
+  if(!source||!stage||stage.staff?.filter(x=>String(x.id??'')===source).length!==1||(stage.rawRetiredStaff2026||[]).some(x=>String(x.id)===source))fail(409,'الاسم غير مرتبط بحساب معلم نشط في سجل المدرسة؛ اربطه أولًا');
+ }
+
  await require('./staff-absence-withdrawal.cjs').rejectWithdrawn(c,a,b.key);
  const previous=(await c.query('SELECT teacher,kind,from_day::text AS "from",to_day::text AS "to",note FROM hani_staff_ledger WHERE school=$1 AND event_key=$2',[a.school,b.key])).rows[0];
  if(previous){if(previous.teacher!==b.teacher||previous.kind!==b.kind||previous.from!==b.from||previous.to!==b.to||previous.note!==b.note.trim())fail(409,'Event key conflict');return {key:b.key,created:false};}
@@ -40,7 +45,7 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
  if(old.withdrawnAccountabilityOnly===true&&old.cancelled?.source==='staff-absence-withdrawal')fail(409,'الغياب محفوظ والمساءلة ملغاة؛ يلزم تصحيح مستقل قبل إعادة إصدارها');
  if(!reviewed)return {id,created:false};
  const structured=old.accountability?.schema===1 && old.accountability.teacher===e.teacher && old.accountability.from===e.from && old.accountability.to===e.to;
- if(structured)return {id,created:false,structured:true};
+ if(structured)return {id,created:false,structured:true,...(old.accountability.previousCancelledRecord?{reissueOf:old.accountability.previousCancelledRecord}:{})};
  // Generic historic records are never rewritten once signed, approved, edited,
  // delegated or archived. A pristine version-1 draft may gain its typed reply
  // contract atomically, preserving body, original ID, slots and number.
@@ -113,9 +118,9 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
   const results=[];
   for(const e of events){
    const saved=await addTx(c,a,e,{review:true});const draft=simulate?null:await draftTx(c,a,e.key,true,reviewedCalendar&&!saved.created,saved.reissueOf||null);
-   results.push({...saved,teacher:e.teacher,draft});
+   results.push({...saved,teacher:e.teacher,draft,...(draft?.reissueOf?{reissueOf:draft.reissueOf}:{})});
   }
-  const created=events.filter(e=>results.some(r=>r.key===e.key&&r.created)),fresh=created.filter(e=>!results.find(r=>r.key===e.key).reissueOf),reissued=created.filter(e=>!fresh.includes(e));
+  const created=events.filter(e=>results.some(r=>r.key===e.key&&r.created)),fresh=created.filter(e=>!results.find(r=>r.key===e.key).reissueOf),reissued=events.filter(e=>results.some(r=>r.key===e.key&&r.reissueOf));
   if(created.length>0&&created.length!==events.length)fail(409,'جزء من الغياب محفوظ مسبقًا؛ راجع السجلات قبل إعادة النشر');
   if(created.length&&!fresh.length&&Object.keys(choices).length)fail(409,'لا توجد حصص انتظار جديدة للتعديل؛ أعد عرض الخطة');
   const waiting=await integrateWaiting(c,a,fresh,{review:fresh.length>0,choices,simulate});
@@ -241,13 +246,13 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
    const results=[];for(const e of events){const saved=await addTx(c,a,e),draft=await draftTx(c,a,e.key,true,reviewedCalendar&&!saved.created);results.push({...saved,teacher:e.teacher,draft});}
    return {results,waiting:await integrateWaiting(c,a,events.filter(e=>results.some(r=>r.key===e.key&&r.created)))};
   }
-  const {results,created,fresh,waiting}=await reviewedCycle(c,a,events,choices,false);
+  const {results,created,fresh,reissued,waiting}=await reviewedCycle(c,a,events,choices,false);
   if(created.length&&planDigest(events,waiting)!==b.waitingPlan.fingerprint)fail(409,'تغير الجدول أو إتاحة البدلاء؛ أعد مراجعة خطة الانتظار قبل النشر');
   if(created.length&&await savedAssignmentActivation(c,a,fresh,waiting))fail(409,'حصص المعلم المحفوظة لا تطابق جدول الانتظار المعتمد؛ فعّل الإسناد أولًا. لم يُنشر الغياب.');
   for(const item of results)await signReviewedDraft(c,a,item.draft,item.teacher,b.ink);
   if(!created.length){
    const from=events.map(x=>x.from).sort()[0],to=events.map(x=>x.to).sort().at(-1),duties=await require('./staff-waiting-duty.cjs').read(c,a.school,from,to);
-   for(const d of duties.filter(x=>events.some(e=>e.teacher===x.original&&e.from<=x.date&&x.date<=e.to))){let day=waiting.find(x=>x.date===d.date);if(!day)waiting.push(day={date:d.date,jobs:[],unassigned:[],signatureDrafts:[]});day.signatureDrafts.push({id:d.recordId,created:false,grade:d.grade,section:d.section,period:d.period,original:d.original,cover:d.cover});}
+   for(const d of duties.filter(x=>events.some(e=>!reissued.includes(e)&&e.teacher===x.original&&e.from<=x.date&&x.date<=e.to))){let day=waiting.find(x=>x.date===d.date);if(!day)waiting.push(day={date:d.date,jobs:[],unassigned:[],signatureDrafts:[]});day.signatureDrafts.push({id:d.recordId,created:false,grade:d.grade,section:d.section,period:d.period,original:d.original,cover:d.cover});}
   }
   return {results,waiting};
  })},

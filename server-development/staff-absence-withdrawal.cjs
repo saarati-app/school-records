@@ -20,8 +20,8 @@ async function successorEvents(c,a,events){
   if(rows.length===1){
    const fact=rows[0],oldId=idFor(a.school,fact.event_key),old=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2 FOR UPDATE',[a.school,oldId])).rows[0]?.state;
    if(eligible(old)){
-    if(!sameFact(e,old)||fact.note!==e.note.trim())fail(409,'بيانات الغياب المحفوظ مختلفة؛ افتح الواقعة الأصلية');
-    out.push({...e,key:nextKey(fact.event_key,oldId,old.version),reissueOf:oldId});continue;
+    if(!sameFact(e,old)||e.note.trim()&&fact.note!==e.note.trim())fail(409,'بيانات الغياب المحفوظ مختلفة؛ افتح الواقعة الأصلية');
+    out.push({...e,note:fact.note,key:nextKey(fact.event_key,oldId,old.version),reissueOf:oldId});continue;
    }
   }
   let key=e.key;

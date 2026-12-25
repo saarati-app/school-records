@@ -143,19 +143,16 @@ async function refreshPlan({retain=false}={}){
  if(!day.skipped&&!day.jobs?.length&&!day.unassigned?.length){const p=document.createElement('p');p.textContent='لا توجد حصص جديدة مرتبطة بالغياب في هذا اليوم.';group.append(p);}
  if(day.vacancies?.length){const p=document.createElement('small');p.textContent='حصص تحتاج مراجعة الإسناد: '+day.vacancies.length;group.append(p);}$('waitingPlanRows').append(group);}
  $('waitingPlanStatus').textContent=total?'المعلم الغائب ← البديل المتاح':'لا توجد حصص انتظار جديدة في الفترة المحددة.';$('waitingPlanRefresh').hidden=false;
- // Saved teacher assignments and approved timetable are two different editions.
- // Show a one-time, exact-date activation when the selected teacher has a saved
- // assignment on a still-vacant canonical slot. Never apply an unapproved edit.
- if(days.some(d=>d.vacancies?.length||d.skipped==='no-timetable')){
-  let ref;try{ref=await req('v5-timetable-reference');await check();}catch(e){if(generation!==planGeneration||before!==owner)return;if(total){planReady={key:input.key,events:result.events||events,fingerprint:result.fingerprint,choices:chosen};return;}planReady=null;$('waitingPlanStatus').textContent='تعذر التحقق من إسناد المعلمين؛ أعد حساب البدائل.';return;}
-  if(generation!==planGeneration||before!==owner||planInput().key!==input.key)return;
-  const relevant=ref?.draftPending&&ref.reference?.assignments?.some(a=>input.teachers.includes(a.account)&&days.some(d=>d.skipped==='no-timetable'||d.vacancies?.some(v=>Number(v.grade)===a.grade&&v.subject===ref.reference.subjects?.[a.key]?.name)));
-  if(relevant){
-   const notice=document.createElement('div');notice.id='savedAssignmentActivation';notice.style.cssText='background:#fff8e4;border:1px solid #dfc371;border-radius:10px;padding:8px;margin:6px 0';const line=document.createElement('p');line.textContent='إسناد المعلمين محفوظ ولكنه لم يُفعّل في جدول الحضور والانتظار.';notice.append(line);
-   if(ref.activationSections&&ref.actor===before.id){const detail=document.createElement('small');detail.textContent='تفعيل التوزيع المحفوظ من '+hijri(input.from)+'؛ لا تُغيّر السجلات السابقة وتبقى المواد غير المسندة للمراجعة.';const button=document.createElement('button');button.type='button';button.id='activateSavedAssignments';button.textContent='تفعيل الإسناد المحفوظ';button.onclick=async()=>{if(button.disabled||publicationStarted||generation!==planGeneration||planInput().key!==input.key)return;button.disabled=true;try{await check();await req('v5-timetable-reference/publish',{expectedAccount:before.id,revision:ref.revision,sections:ref.activationSections,effective:input.from,activation:'saved-profile-assignments'});await check();if(before===owner&&planInput().key===input.key){planChoices={};await refreshPlan()}}catch(e){if(before===owner&&generation===planGeneration){line.textContent=e.message;button.disabled=false;}}};notice.append(detail,button);}
-   else{const detail=document.createElement('small');detail.textContent='لم يمكن التحقق من الشعب الفعلية للجدول. راجع بيانات الفصول في الإعدادات أولًا.';notice.append(detail);}
-   $('waitingPlanRows').prepend(notice);$('waitingPlanStatus').textContent='فعّل الإسناد المحفوظ ليظهر الانتظار الصحيح.';planReady=null;return;
-  }
+ // The server matched the selected teacher's exact saved grade/period IDs
+ // against the computed waiting plan. Other unassigned classes do not block.
+ const activation=result.activation;
+ if(activation?.lessons?.length){
+  const notice=document.createElement('div');notice.id='savedAssignmentActivation';notice.style.cssText='background:#fff8e4;border:1px solid #dfc371;border-radius:10px;padding:8px;margin:6px 0';const line=document.createElement('p');line.textContent='للمعلمين المحددين '+activation.lessons.length+' حصص محفوظة لم تصل إلى جدول الانتظار المعتمد.';notice.append(line);
+  for(const lesson of activation.lessons){const row=document.createElement('small');row.style.display='block';row.textContent=hijri(lesson.date)+' · الحصة '+lesson.period+' · '+lesson.subject+' · الصف '+lesson.grades.join(' + ')+' · '+nameOf(lesson.teacher);notice.append(row);}
+  if(activation.reason==='before-effective'){const detail=document.createElement('small');detail.textContent='جدول الإسناد الحالي يبدأ من '+hijri(activation.approvedEffective)+'؛ اختر تاريخًا ضمن سريانه.';notice.append(detail);}
+  else if(activation.sections){const detail=document.createElement('small');detail.textContent='تفعيل الإسناد من '+hijri(activation.effective)+' مرة واحدة؛ بقية المواد غير المسندة لا تمنع الانتظار.';const button=document.createElement('button');button.type='button';button.id='activateSavedAssignments';button.textContent='تفعيل الإسناد المحفوظ';button.onclick=async()=>{if(button.disabled||publicationStarted||generation!==planGeneration||planInput().key!==input.key)return;button.disabled=true;try{await check();await req('v5-timetable-reference/publish',{expectedAccount:before.id,revision:activation.revision,sections:activation.sections,effective:activation.effective,activation:'saved-profile-assignments'});await check();if(before===owner&&planInput().key===input.key){planChoices={};await refreshPlan()}}catch(e){if(before===owner&&generation===planGeneration){line.textContent=e.message;button.disabled=false;}}};notice.append(detail,button);}
+  else{const detail=document.createElement('small');detail.textContent='لم يمكن التحقق من الشعب الفعلية للجدول. راجع بيانات الفصول في الإعدادات.';notice.append(detail);}
+  $('waitingPlanRows').prepend(notice);$('waitingPlanStatus').textContent='حصص المعلم المحفوظة تحتاج تفعيلًا قبل نشر الغياب.';planReady=null;return;
  }
  planReady={key:input.key,events:result.events||events,fingerprint:result.fingerprint,choices:chosen};
  }catch(e){if(generation===planGeneration&&before===owner){$('waitingPlanStatus').textContent=e.message;$('waitingPlanRefresh').hidden=false;planReady=null;}}finally{if(generation===planGeneration)planLoading=null}})();planLoading=work;return work;

@@ -352,4 +352,4 @@ async function exactActivationSections(c,school,reference,approved={}){
  const rows=(await c.query("SELECT grade,section FROM hani_student_profiles WHERE school=$1 UNION SELECT grade,section FROM hani_class_timetable WHERE school=$1",[school])).rows;
  const result={};for(const g of reference.grades){const matches=[...new Set(rows.filter(x=>Number(x.grade)===g.grade).map(x=>x.section))];if(matches.length>1||matches.length===1&&approved?.[g.grade]&&matches[0]!==approved[g.grade])return null;const exact=matches[0]||approved?.[g.grade];if(typeof exact!=='string'||!exact.trim())return null;result[g.grade]=exact;}return result;
 }
-module.exports={open};
+module.exports={open,exactActivationSections};

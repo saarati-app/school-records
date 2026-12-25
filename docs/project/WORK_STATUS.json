@@ -6020,5 +6020,29 @@
     "external": 51704619287,
     "physical": "Teacher waiting received and principal waiting appeared on V5.33; V5.34 physical manager signing pending. No real data modified by rollout.",
     "deferred": "Second semester, automatic update and known unrelated meeting gates remain out of scope."
+  },
+  "v5_tasks_bell_meetings_weekly_20261225": {
+    "status": "live_verified",
+    "release": "V5.35",
+    "sha": "f2b0b03f6507d065ec35d141a857bed48923a280",
+    "verified_at": "2026-12-25T03:07:17Z",
+    "scope": "first-semester task dashboard/notification separation, role-safe document signing and reminder; approved UI design standard; exact meeting route and supervisor open group; weekly compact draft edit/cancel/restore, bound central issuance and official real PDF",
+    "design_standard": "docs/project/UI_STANDARD_AR.md",
+    "full": 51712552420,
+    "rootless": 51712552241,
+    "mounted": 51712552246,
+    "notification": 51712552428,
+    "native": 51712552470,
+    "meetings": 51712552425,
+    "meeting_duplicate_rerun": 51712552526,
+    "teacher_portal": 51712552439,
+    "supervisor": 51712552397,
+    "student_daily": 51712552227,
+    "hodoor": 51712552460,
+    "weekly_isolated": 51710286012,
+    "stage": 51713884483,
+    "external": 51714393648,
+    "physical": "Awaiting physical user acceptance; no school data modified by rollout.",
+    "remaining": "Saved-but-unsent raw meeting atomic correction/cancel not yet implemented; sent preapproval edit/reissue/cancel is verified. Weekly aggregate local model labeled; individual exact official PDF verified. Second semester, automatic update remain deferred."
   }
 }

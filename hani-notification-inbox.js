@@ -33,6 +33,10 @@
     const label=document.createElement('span');label.setAttribute('class','notification-document-date');label.textContent=end?' من ':' بتاريخ ';label.append(numeral(day));if(end){const to=document.createElement('span');to.textContent=' إلى ';label.append(to,numeral(end))}article.append(label);
   }
   const params=new URLSearchParams(location.search),taskMode=params.get('view')==='tasks';
+  // Paint the requested mode, never an unrelated notification heading. The host
+  // retains its own mode-specific skeleton until this authenticated list is ready.
+  $('page-title').textContent=taskMode?'مهامي':'الإشعارات';$('notice-area').hidden=taskMode;
+  function prepared(actor){try{if(window.parent&&window.parent!==window&&window.parent.location.origin===location.origin)window.parent.HaniViewGuard?.markInboxPrepared?.(window,actor);}catch{}}
   let selectedGroup='mine',lastActor=null;
   const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
   const roles={manager:'المدير',teacher:'المعلم',parent:'ولي الأمر'};
@@ -100,24 +104,26 @@
   }
   async function load({quiet=false}={}){
     if(!active||document.hidden)return;
-    if(navigator.onLine===false){invalidate();status('الاتصال غير متاح. سيعاد التحقق عند عودته.','error');return}
+    if(navigator.onLine===false){invalidate();status('الاتصال غير متاح. سيعاد التحقق عند عودته.','error');prepared(null);return}
     if(pending){if(quiet)return;invalidate()}
     const g=++epoch,controller=new AbortController();
     pending=controller;
-    const timeout=window.setTimeout(()=>{if(g===epoch){invalidate();status('انتهت مهلة التحقق من الإشعارات. أعد المحاولة.','error')}},12000);
-    if(!quiet){$('items').replaceChildren();status('جارٍ التحقق من الإشعارات…','pending')}
+    const timeout=window.setTimeout(()=>{if(g===epoch){invalidate();status('انتهت مهلة التحقق من الإشعارات. أعد المحاولة.','error');prepared(null)}},12000);
+    if(!quiet){$('items').replaceChildren();status('','info')}
     $('items').setAttribute('aria-busy','true');
     try{
       const me=await req('me',controller.signal);
       if(!allowed.has(me.role))throw Error('غير مصرح بعرض الإشعارات');
-      const data=await req('notification-inbox',controller.signal);
-      let records=null,workflow=null;if(me.role==='manager'&&$('manager-center')){const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date());[records,workflow]=await Promise.all([req('records?taskView=1',controller.signal).catch(()=>null),taskMode?req('attendance/period-workflow?date='+encodeURIComponent(day),controller.signal).catch(()=>null):Promise.resolve(null)]);}
+      const manager=me.role==='manager'&&!!$('manager-center'),day=manager&&taskMode?new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date()):'';
+      // These read projections are independent. Fetch concurrently only after
+      // identifying the actor; recheck the same actor before rendering anything.
+      const [data,records,workflow]=await Promise.all([req('notification-inbox',controller.signal),manager?req('records?taskView=1',controller.signal).catch(()=>null):Promise.resolve(null),day?req('attendance/period-workflow?date='+encodeURIComponent(day),controller.signal).catch(()=>null):Promise.resolve(null)]);
       const again=await req('me',controller.signal);
       if(g!==epoch||!active||document.hidden)return;
       if(!sameSession(me,again)||!Array.isArray(data.items))throw Error('تغيرت الجلسة أو تعذر التحقق');
-      const renderKey=JSON.stringify([me.id,me.school,me.role,data.items,records,workflow]);if(quiet&&renderKey===lastRenderKey)return;lastRenderKey=renderKey;if(me.role==='manager'&&params.get('v5')==='1')$('back-link').href='/api/signing/v5-original/index.html';const managerTasks=taskMode&&me.role==='manager';$('notice-area').hidden=managerTasks;$('page-title').textContent=managerTasks?'مهامي':'الإشعارات';$('notice-count').textContent=managerTasks?'':(data.unfinishedCount??data.items.length)+' غير منجزة';const count=managerTasks?0:render(data.items,me.role,me.id,records);managerCenter(me,Array.isArray(records)?records:null,workflow,data.items);if(!quiet)status('','info');
+      const renderKey=JSON.stringify([me.id,me.school,me.role,data.items,records,workflow]);if(quiet&&renderKey===lastRenderKey){prepared(again);return;}lastRenderKey=renderKey;if(me.role==='manager'&&params.get('v5')==='1')$('back-link').href='/api/signing/v5-original/index.html';const managerTasks=taskMode&&me.role==='manager';$('notice-area').hidden=managerTasks;$('page-title').textContent=managerTasks?'مهامي':'الإشعارات';$('notice-count').textContent=managerTasks?'':(data.unfinishedCount??data.items.length)+' غير منجزة';const count=managerTasks?0:render(data.items,me.role,me.id,records);managerCenter(me,Array.isArray(records)?records:null,workflow,data.items);if(!quiet)status('','info');prepared(again);
     }catch(e){
-      if(g===epoch&&!controller.signal.aborted){invalidate();status('تعذر التحقق من الإشعارات. أعد المحاولة بعد التحقق من الجلسة.','error')}
+      if(g===epoch&&!controller.signal.aborted){invalidate();status('تعذر التحقق من الإشعارات. أعد المحاولة بعد التحقق من الجلسة.','error');prepared(null)}
     }finally{
       window.clearTimeout(timeout);
       if(g===epoch){pending=null;$('items').setAttribute('aria-busy','false')}

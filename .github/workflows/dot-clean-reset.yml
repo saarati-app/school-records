@@ -1,0 +1,20 @@
+name: Dot isolated clean reset and rollback
+on:
+  push:
+    branches: [task/v5-clean-reset-20261225, hani-v5-6-development]
+    paths: ['deploy/clean-reset-functions.sh', 'tests/hani-clean-reset.sh', '.github/workflows/dot-clean-reset.yml']
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate shell and actual rootless PostgreSQL reset
+        run: |
+          bash -n deploy/clean-reset-functions.sh
+          bash -n tests/hani-clean-reset.sh
+          bash tests/hani-clean-reset.sh

@@ -56,7 +56,10 @@ async function profile(c,a,{requireProfile=true}={}){
 async function info(c,a,scope,options){
  const {stage,school,director:directorName,profileReady}=await profile(c,a,options);
  const roster=[{account:a.id,name:directorName,role:'manager',roles:['مدير المدرسة',...(stage.directorRoles40||[]).filter(x=>typeof x==='string')]}];
- const bound=(await c.query("SELECT b.source_staff_id AS source,b.account FROM hani_staff_account_bindings b JOIN hani_sign_accounts s ON s.id=b.account AND s.school=b.school AND s.active=true AND s.role='teacher' JOIN hani_sign_credentials k ON k.account=s.id WHERE b.school=$1 FOR SHARE OF b,s,k",[a.school])).rows;
+ // Binding rows are immutable: the production role has SELECT/INSERT only.
+ // The school stage FOR SHARE above stabilizes roster edits and binding creation;
+ // lock mutable accounts and credential rows, not the append-only binding table.
+ const bound=(await c.query("SELECT b.source_staff_id AS source,b.account FROM hani_staff_account_bindings b JOIN hani_sign_accounts s ON s.id=b.account AND s.school=b.school AND s.active=true AND s.role='teacher' JOIN hani_sign_credentials k ON k.account=s.id WHERE b.school=$1 FOR SHARE OF s,k",[a.school])).rows;
  for(const x of bound){const candidates=(stage.staff||[]).filter(p=>String(p.id)===x.source);if(candidates.length===1){const p=candidates[0];roster.push({account:x.account,source:x.source,name:clean(p.name,150,true),role:'teacher',roles:(p.roles||[]).filter(x=>typeof x==='string').slice(0,30)});}}
  const supervisors=(await c.query("SELECT s.id FROM hani_sign_accounts s JOIN hani_sign_credentials k ON k.account=s.id WHERE s.school=$1 AND s.role='supervisor' AND s.active=true AND s.id NOT LIKE 'supervisor-shared-%' FOR SHARE OF s,k",[a.school])).rows;
  const students=(await c.query("SELECT p.student AS id,p.name,p.grade,p.section FROM hani_student_profiles p JOIN hani_sign_accounts s ON s.id=p.student AND s.school=p.school AND s.active=true AND s.role='student' WHERE p.school=$1 ORDER BY p.grade,p.name",[a.school])).rows;

@@ -112,7 +112,7 @@ async function publishWeek(c,actor,reference,sections,effective,{allowCoreVacanc
   })};
  });
  for(let weekday=0;weekday<5;weekday++)await c.query('SELECT pg_advisory_xact_lock(hashtext($1),18400+$2::integer)',[actor.school,weekday]);
- const rebases=[],closure=require('./student-day-closure.cjs'),archiveReady=allowCoreVacancies&&await closure.ready(c),workflowReady=allowCoreVacancies&&(await c.query("SELECT to_regclass('public.hani_student_period_work') IS NOT NULL AND to_regclass('public.hani_student_period_alerts') IS NOT NULL AS ready")).rows[0]?.ready===true;
+ const rebases=[],closure=require('./student-day-closure.cjs'),archiveReady=allowCoreVacancies&&await closure.ready(c),workflowTables=allowCoreVacancies?(await c.query("SELECT to_regclass('public.hani_student_period_work') IS NOT NULL AS work,to_regclass('public.hani_student_period_alerts') IS NOT NULL AS alerts")).rows[0]:null;if(workflowTables&&workflowTables.work!==workflowTables.alerts)fail(409,'محرك المتابعة غير مكتمل؛ لم يتم تعديل الكشوف.');const workflowReady=workflowTables?.work===true;
  if(archiveReady){
   const dates=(await c.query("SELECT DISTINCT day::text AS day FROM hani_student_days WHERE school=$1 AND day >= $2::date ORDER BY day LIMIT 501",[actor.school,effective])).rows;
   if(dates.length>500)fail(409,'عدد الأيام كبير؛ راجع فترة سريان الجدول.');

@@ -29,3 +29,11 @@
 .absence-card-shell[data-archive-date]:nth-child(3n)>.absence-card{background:linear-gradient(150deg,#fff,#f7eed7);border-color:#e0cfa1;box-shadow:0 4px 0 #e0cfa1,0 7px 16px #5c481515}
 .absence-card-shell[data-archive-date]>.absence-card small{font-size:.92em;font-weight:650}
 @media(max-width:560px){.absence-card-shell[data-archive-date]>.absence-card{min-height:112px;padding:10px}}
+
+/* Bottom preview is a miniature of the existing blank official template, not another form field. */
+.absence-form-bottom{grid-column:1/-1;display:grid;grid-template-columns:minmax(118px,1fr) minmax(0,2.5fr);gap:8px;align-items:stretch}
+.absence-form-bottom .absence-publish{grid-column:auto;min-height:58px}
+.absence-form-bottom .absence-blank-preview{min-height:58px!important;display:flex;align-items:center;justify-content:center;gap:7px;white-space:normal;text-align:center}
+.absence-form-thumb{display:grid;place-items:center;width:34px;height:46px;background:#fff;border:1px solid #bed7c8;border-radius:4px;flex-shrink:0;color:#547168}
+.absence-form-thumb canvas,.absence-form-thumb img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+@media(max-width:560px){.absence-form-bottom{grid-template-columns:minmax(92px,1fr) minmax(0,1.6fr)}.absence-form-bottom .absence-blank-preview{font-size:.76rem!important;gap:4px}}

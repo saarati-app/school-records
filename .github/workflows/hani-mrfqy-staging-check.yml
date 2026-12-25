@@ -26,6 +26,7 @@ on:
       - 'tests/hani-server-policy.test.cjs'
       - 'tests/hani-deploy-maintenance.test.cjs'
       - 'tests/hani-raw-central-sync*.cjs'
+      - 'tests/hani-raw-central-roster-conflict.pg.browser.cjs'
       - 'tests/hani-account-recovery-tls.cjs'
       - 'tests/hani-account-recovery-browser.cjs'
       - 'tests/hani-device-tasks.pg.test.cjs'

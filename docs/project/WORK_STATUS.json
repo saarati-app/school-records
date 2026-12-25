@@ -6151,5 +6151,39 @@
     },
     "physical": "Actual user iPad acceptance pending; no actual user data changed by deployment; expiration still requires legitimate login. First term only.",
     "workflow_tree": "User now wants Arabic visual flowchart (boxes and down arrows, distinct independent branches and archive outcomes), shown before each implementation, not merely text. Examples for absence/meetings delivered privately; no school data in charts."
+  },
+  "v5_unified_record_menu_20261225": {
+    "status": "live_verified",
+    "release": "V5.39",
+    "sha": "864eaddbeae87a80f6c1f02e6573cf62bd592df1",
+    "verified_at": "2026-12-25T12:09:39Z",
+    "scope": "Fixed contextual three-dot menus for native actual saved meetings/duties/letters, weekly existing actions and custom filled entries, staff absence/waiting/day/teacher archive cards, manager tasks and notifications, and immutable central archive. Open/PDF; eligible versioned correction/withdrawal only. Card size stable; confirmed exact central cancellation and numbered synchronized native draft cancellation, paired duty flow and issuance race guard, stale snapshot cannot resurrect withdrawn record, prior archive bytes untouched. Official templates, historic and unsupported records are read/preview/protected or use native correction; no production data changed. UI standard updated. V5.38 regression fixture alignments carried forward.",
+    "isolated": {
+      "task_and_archive": 51780039561,
+      "staff": 51779654738,
+      "native": 51780841778
+    },
+    "shared": {
+      "full": 51780932805,
+      "rootless": 51780932803,
+      "native": 51780932800,
+      "staff": 51780932891,
+      "task_and_archive": 51780932848,
+      "cancellation": 51780933083,
+      "archive": 51780933053,
+      "reissue": 51780933050,
+      "meetings": 51780932884,
+      "guides": 51780932886,
+      "native_hosted": 51780933075,
+      "hodoor": 51780933055,
+      "offline_retry": 51780933145
+    },
+    "stage": 51782359149,
+    "stage_job": 160084483022,
+    "external": 51782741526,
+    "external_job": 160085722081,
+    "checkpoint": "pre-launch-02 unchanged, pre-update database backup/restore verified",
+    "physical": "Awaiting user actual iPad acceptance; release watcher V5.38 now supports automatic update to V5.39; no session-expiration bypass.",
+    "note": "Recurring test-only chromium offline CDP/stalled public response fixture flake passed exact rerun; optional product-identical fallback harness 37c50b1588dafbb3047877dd1f9674c75c502746 passed prior release; consider incorporating in next test-only update if needed."
   }
 }

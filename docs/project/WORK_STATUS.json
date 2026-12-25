@@ -6103,5 +6103,53 @@
     "raw_meetings_exact_rerun": 51764805518,
     "checkpoint": "v5-pre-launch-02 unchanged; verified pre-update private database backup/restore",
     "physical": "Awaiting user acceptance of actual affected open tasks; no direct data reads or changes from deployment. No need to re-sign. Term 2 and automatic release updater still deferred."
+  },
+  "v5_witness_compact_withdrawal_auto_release_20261225": {
+    "status": "live_verified",
+    "release": "V5.38",
+    "sha": "f4e3eb532932d6801453c0ed3dc764b1bfd2411d",
+    "verified_at": "2026-12-25T11:30:27Z",
+    "scope": "Manager-witnessed exact in-person signature without teacher account login (manager attestation, real ink, provenance and PDF appendix); compact exact pending accountability with actual PDF thumb, no generic login/settings; manager direct pending accountability withdrawal from stable card; document-only fallback preserving absence fact and completed waiting signatures/PDF; safe raw manager automatic release adoption with visible current/available, foreground/manual bounded verification and no logout while session valid; workflow tree rule documented.",
+    "isolated": {
+      "witness": 51774813008,
+      "witness_direct_entry": 51774842938,
+      "compact": 51774686161,
+      "absence_decision": 51774686160,
+      "withdrawal": 51774739883,
+      "auto_release": 51775550231
+    },
+    "shared": {
+      "full": 51775801494,
+      "rootless": 51775801797,
+      "witness": 51775802032,
+      "compact": 51775801761,
+      "compact_teacher": 51775801489,
+      "absence_decision": 51775801832,
+      "withdrawal": 51775802006,
+      "auto_release": 51775802036,
+      "raw_sync_rerun": 51775801945,
+      "offline_rerun": 51775802087,
+      "guide_rerun": 51775801740
+    },
+    "stage": 51777526833,
+    "stage_job": 160069044792,
+    "external": 51778071486,
+    "external_job": 160070848514,
+    "checkpoint": "v5-pre-launch-02 unchanged; pre-update private database backup restore verified.",
+    "regression_fixtures": {
+      "product_identical_native": {
+        "sha": "06b6b8515e98d78c78b9533d491fff3095d73612",
+        "run": 51776793945
+      },
+      "product_identical_hodoor": {
+        "sha": "d36915f2cd90ca4c9c58ade28ce57e1cd84d14d6",
+        "run": 51776790954
+      },
+      "combined_test_only_successor": "c1983a4b42082684de1696499329f569465d4402",
+      "branch": "task/v5-38-regression-fixture-alignment-20261225",
+      "note": "Source runtime unchanged; stale test-only wording/nav count corrected in separate branch and passed; include test-only aligned delta before next release."
+    },
+    "physical": "Actual user iPad acceptance pending; no actual user data changed by deployment; expiration still requires legitimate login. First term only.",
+    "workflow_tree": "User now wants Arabic visual flowchart (boxes and down arrows, distinct independent branches and archive outcomes), shown before each implementation, not merely text. Examples for absence/meetings delivered privately; no school data in charts."
   }
 }

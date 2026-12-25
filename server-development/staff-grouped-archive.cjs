@@ -76,7 +76,7 @@ async function grouped(staff,store,actor,q,scope=null){
   for(const date of dates){const rows=dutyRows.filter(w=>w.date===date),proofsById=new Map();
    for(const w of rows)if(w.draft&&!proofsById.has(w.draft.id)){
     const r=await store.read(actor,w.draft.id);
-    if(!r.id.startsWith('waiting-')||r.cancelled||r.version!==w.draft.version||r.slots.length!==2||r.slots[0].account!==w.cover||r.slots.some(s=>s.ink&&!require('./sequential-policy.cjs').validInk(s.ink)))fail(409,'تغير مستند الانتظار؛ أعد فتح المعاينة.');
+    if(!r.id.startsWith('waiting-')||r.cancelled||r.version!==w.draft.version||r.slots.length!==(require('./staff-waiting-duty.cjs').coverOnly(r)?1:2)||r.slots[0].account!==w.cover||r.slots.some(s=>s.ink&&!require('./sequential-policy.cjs').validInk(s.ink)))fail(409,'تغير مستند الانتظار؛ أعد فتح المعاينة.');
     if(r.approval)await store.pdf(actor,r.id,r.version); // exact archived original verified, not rewritten
     proofsById.set(r.id,{slots:r.slots});
    }

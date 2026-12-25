@@ -1,0 +1,34 @@
+name: Dot classified absence decision and rejection reason
+on:
+  push:
+    branches: [task/v5-absence-rejection-integration-20261225, task/v5-absence-rejection-reason-20261225, hani-v5-6-development]
+    paths: ['hani-sequential-ui.*','server-development/sequential-policy.cjs','server-development/staff-ledger.cjs','server-development/record-reissue.cjs','server-development/accountability-pdf.cjs','tests/hani-absence-decision-reason.pg.browser.cjs','.github/workflows/dot-absence-decision-reason.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_absence_decision
+        options: --health-cmd "pg_isready -U hani_test -d hani_absence_decision" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_DECISION_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_absence_decision
+      HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_PDF_TIMEOUT_MS: '30000'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
+      - run: node --test tests/hani-absence-decision-reason.pg.browser.cjs

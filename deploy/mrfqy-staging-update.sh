@@ -797,6 +797,45 @@ for table in "${tables[@]}"; do
   cmp "$work/hani_acceptance.$table" "$work/postrestart.$table"
 done
 echo HANI_STAGE_DATABASE_RESTART_PERSISTENCE_OK
+# One explicitly requested, named rollback checkpoint. Do not export private
+# state or database bytes into the portable tracked-source archive. All DB
+# reads/restore checks run before serving the new application, still under the
+# existing restricted deployment lock. Only the final verified hosted release
+# publishes the new directory; later releases never overwrite it.
+checkpoint_pending=''
+checkpoint_final=''
+if [[ -e deploy/pre-launch-checkpoint.txt || -L deploy/pre-launch-checkpoint.txt ]]; then
+  [[ -f deploy/pre-launch-checkpoint.txt && ! -L deploy/pre-launch-checkpoint.txt && "$(cat deploy/pre-launch-checkpoint.txt)" == v5-pre-launch-02 ]] || { echo 'Invalid named checkpoint marker'; exit 8; }
+  checkpoint_root="$state/checkpoints"
+  if [[ ! -e "$checkpoint_root" && ! -L "$checkpoint_root" ]]; then mkdir -m 700 "$checkpoint_root"; fi
+  [[ -d "$checkpoint_root" && ! -L "$checkpoint_root" && -O "$checkpoint_root" && "$(stat -c %a "$checkpoint_root")" == 700 ]] || { echo 'Private checkpoint directory needs review'; exit 8; }
+  checkpoint_final="$checkpoint_root/v5-pre-launch-02"
+  if [[ -e "$checkpoint_final" || -L "$checkpoint_final" ]]; then
+    python3 deploy/pre-launch-checkpoint.py verify "$checkpoint_final"
+    echo HANI_STAGE_PRELAUNCH_02_EXISTING_UNCHANGED
+  else
+    checkpoint_pending="$work/v5-pre-launch-02"
+    mkdir -m 700 "$checkpoint_pending" "$checkpoint_pending/private-db"
+    git archive --format=tar --prefix=school-records/ "$1" | gzip -n > "$checkpoint_pending/source.tar.gz"
+    checkpoint_files="$(python3 deploy/pre-launch-checkpoint.py source "$checkpoint_pending/source.tar.gz" "$1")"
+    [[ "$checkpoint_files" =~ ^[1-9][0-9]*$ ]] || exit 8
+    (cd "$checkpoint_pending"; sha256sum source.tar.gz > source.tar.gz.sha256; sha256sum -c source.tar.gz.sha256 >/dev/null)
+    checkpoint_snapshot_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    podman exec "$db" pg_dump -U postgres -Fc --no-owner --no-acl hani_acceptance > "$checkpoint_pending/private-db/post-migration.dump"
+    test -s "$checkpoint_pending/private-db/post-migration.dump"
+    (cd "$checkpoint_pending/private-db"; sha256sum post-migration.dump > post-migration.dump.sha256; sha256sum -c post-migration.dump.sha256 >/dev/null)
+    podman exec "$db" createdb -U postgres "$verify"
+    verify_created=true
+    podman exec -i "$db" pg_restore -U postgres --exit-on-error --no-owner --no-acl -d "$verify" < "$checkpoint_pending/private-db/post-migration.dump"
+    podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d "$verify" -Atc "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename" > "$work/checkpoint-restored.tables"
+    cmp "$work/hani_acceptance.tables" "$work/checkpoint-restored.tables"
+    digest_tables "$verify" checkpoint-restored "${tables[@]}"
+    for table in "${tables[@]}"; do cmp "$work/hani_acceptance.$table" "$work/checkpoint-restored.$table"; done
+    podman exec "$db" dropdb -U postgres "$verify"
+    verify_created=false
+    echo HANI_STAGE_PRELAUNCH_02_SOURCE_AND_PRIVATE_RESTORE_VERIFIED
+  fi
+fi
 podman rename "$app" "$rollback"
 renamed=true
 stop_maintenance
@@ -888,6 +927,39 @@ if [[ "$academic_terms_prepared" == true ]]; then
   echo HANI_ACADEMIC_TERMS_HOSTED_READY
 fi
 printf '%s\n' "$1" > "$state/release.sha.new"
+# Publish only once the exact new application has passed all hosted probes.
+if [[ -n "$checkpoint_pending" ]]; then
+  checkpoint_tree="$(git rev-parse "$1^{tree}")"
+  checkpoint_source_sha="$(cut -d' ' -f1 "$checkpoint_pending/source.tar.gz.sha256")"
+  checkpoint_db_sha="$(cut -d' ' -f1 "$checkpoint_pending/private-db/post-migration.dump.sha256")"
+  checkpoint_pre_sha="$(cut -d' ' -f1 "$backup.sha256")"
+  python3 - "$checkpoint_pending/manifest.json" "$1" "$checkpoint_tree" "$release_number" "$published_at" "$checkpoint_snapshot_at" "$checkpoint_files" "$checkpoint_source_sha" "$checkpoint_db_sha" "${#tables[@]}" "$old" "$(basename "$backup")" "$checkpoint_pre_sha" <<'PY'
+import json
+import sys
+path, commit, tree, version, published, snapshot, count, source_sha, database_sha, table_count, old, old_file, old_sha = sys.argv[1:]
+with open(path, 'x', encoding='utf-8') as out:
+    json.dump({
+        "checkpoint": "v5-pre-launch-02",
+        "release_commit": commit,
+        "source_tree": tree,
+        "release_number": "V5." + version,
+        "published_at_utc": published,
+        "files": int(count),
+        "source_sha256": source_sha,
+        "source_scope": "exact-public-Git-tracked-source-only",
+        "database_scope": "private-post-migration-before-publication",
+        "database_snapshot_at_utc": snapshot,
+        "database_tables": int(table_count),
+        "database_sha256": database_sha,
+        "database_restore_verified": True,
+        "pre_update_backup": {"release_commit": old, "protected_filename": old_file, "sha256": old_sha, "restore_verified": True},
+        "includes_runtime_state_files": False,
+    }, out, indent=2)
+    out.write("\n")
+PY
+  python3 deploy/pre-launch-checkpoint.py publish "$checkpoint_pending" "$checkpoint_final"
+  echo "HANI_STAGE_PRELAUNCH_02_NAMED_CHECKPOINT_READY $1"
+fi
 mv -T "$state/release.sha.new" "$state/release.sha"
 committed=true
 podman rm "$rollback" >/dev/null || echo 'Previous stopped container retained for review'

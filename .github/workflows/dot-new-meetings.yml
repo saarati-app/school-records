@@ -1,7 +1,7 @@
 name: V5 new meeting extensions acceptance
 on:
   push:
-    branches: [task/v5-new-meetings-20261224]
+    branches: [task/v5-meetings-signature-only-20261225, task/v5-new-meetings-20261224]
 permissions:
   contents: read
 jobs:
@@ -26,7 +26,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2 jsqr@1.4.0
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: node --test tests/hani-raw-template-previews.test.cjs tests/hani-meeting-identity.test.cjs tests/hani-new-meetings.test.cjs tests/hani-record-reminders.test.cjs tests/hani-template-previews.test.cjs
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils

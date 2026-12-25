@@ -1,7 +1,8 @@
 name: Dot actual teacher task state lists
 on:
   push:
-    branches: [task/v5-teacher-task-lists-20261224]
+    branches: [task/v5-teacher-task-lists-20261224, task/v5-status-card-clarity-20261225, hani-v5-6-development]
+    paths: ['hani-portal.html', 'hani-portal.js', 'tests/hani-teacher-task-lists.pg.browser.cjs', '.github/workflows/dot-teacher-task-lists.yml']
 permissions:
   contents: read
 jobs:

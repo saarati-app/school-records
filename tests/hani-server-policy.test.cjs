@@ -18,7 +18,7 @@ test('source PDF and placement share the approval digest and reject tampering',(
 const reviewed=()=>p.create(manager,'reviewed','reviewed draft',[{id:'manager',account:'m',role:'manager'},{id:'teacher',account:'t',role:'teacher'}],null,null,{schema:1,teacher:'t',from:'2026-12-13',to:'2026-12-13'});
 test('reviewed absence requires the assigned teacher signature; written response is optional and atomic',()=>{
  let r=reviewed();
- assert.deepEqual(r.accountability,{schema:1,approvalContract:'classified-signature-v1',teacher:'t',from:'2026-12-13',to:'2026-12-13'});
+ assert.deepEqual(r.accountability,{schema:1,approvalContract:'classified-signature-v2',teacher:'t',from:'2026-12-13',to:'2026-12-13'});
  r=p.sign(manager,r,1,'manager',ink,'remote',1,'must be ignored');
  assert.equal(r.accountability.reply,undefined);
  assert.throws(()=>p.delegate(teacher,r,2,'teacher','m','reason'),{status:403});

@@ -1,7 +1,7 @@
 name: V5 notification document details real browser and PostgreSQL
 on:
   push:
-    branches: [task/v5-manager-matters-and-notices-20261225, task/v5-notification-document-details-20261224, hani-v5-6-development]
+    branches: [task/v5-status-card-clarity-20261225, task/v5-manager-matters-and-notices-20261225, task/v5-notification-document-details-20261224, hani-v5-6-development]
     paths: ['hani-notification-inbox.*', 'server-development/notification*', 'server-development/sequential-http.cjs', 'tests/hani-notification-document-details.pg.browser.cjs', '.github/workflows/dot-notification-document-details.yml']
 permissions:
   contents: read

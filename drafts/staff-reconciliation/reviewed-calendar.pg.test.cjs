@@ -63,8 +63,8 @@ test('approved calendar protects canonical staff records and class waiting by sc
   await page.locator('#batchTeachers input[value="'+t+'"]').check();
   await page.waitForFunction(()=>document.getElementById('waitingPlanStatus').textContent.includes('تقويم'));
   const pad=page.locator('#batchInk');await pad.scrollIntoViewIfNeeded();const b=await pad.boundingBox();assert.ok(b);await page.mouse.move(b.x+b.width*.2,b.y+b.height*.25);await page.mouse.down();await page.mouse.move(b.x+b.width*.7,b.y+b.height*.65,{steps:8});await page.mouse.up();
-  let submitted=0;page.on('request',r=>{if(r.method()==='POST'&&r.url().endsWith('/staff-ledger/batch-absence'))submitted++});await page.locator('#batchSave').click();
-  await page.waitForFunction(()=>document.getElementById('status').textContent.includes('لم تتأكد خطة الانتظار'));
+  let submitted=0;page.on('request',r=>{if(r.method()==='POST'&&r.url().endsWith('/staff-ledger/batch-absence'))submitted++});assert.equal(await page.locator('#batchSave').isDisabled(),true);await page.locator('#batchSave').evaluate(b=>b.click());
+  assert.match(await page.locator('#waitingPlanStatus').textContent(),/تقويم/);
   assert.equal(submitted,0,'closed calendar must never publish a batch after planning fails');
   assert.equal((await ledger.list(m,t,staffDay,staffDay)).events.length,0);
   assert.deepEqual((await pool.query('SELECT state,version FROM hani_student_days WHERE school=$1 AND day=$2',[school,historic])).rows,before.rows);

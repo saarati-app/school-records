@@ -64,6 +64,7 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    assert.match(await page.locator('#app').innerText(),/محضر الفصل الأول المحفوظ سابقًا بمسار آخر/);
    assert.equal(await page.evaluate(()=>db.semStore12?.[2]?.meetings?.find(x=>x.id==='misfiled-first-term')?.agenda),'محضر تاريخي لا يُنقل');
    await page.getByRole('button',{name:'الفترة الأولى',exact:true}).click();
+   await page.waitForFunction(()=>route==='period0'&&!!document.querySelector('#app [data-meeting-section=meet]'),{},{timeout:10000});
    assert.equal(await page.locator('#app button.tile').count(),2);
    await page.getByRole('button',{name:'الاجتماعات العامة',exact:true}).click();
    assert.match(await page.locator('#app').innerText(),/اجتماع الاختبارات النهائية/);

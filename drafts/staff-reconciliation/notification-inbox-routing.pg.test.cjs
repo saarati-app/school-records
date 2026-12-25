@@ -26,11 +26,11 @@ test('WebKit notification center scopes before limiting and opens historical att
   const open=async(id,viewport)=>{const c=await browser.newContext({viewport,hasTouch:true});await c.addCookies([{name:'hani_session',value:await auth.issue(id),url:base,httpOnly:true,sameSite:'Strict'}]);const p=await c.newPage();await p.goto(base+'/hani-notification-inbox.html?portal=1');return p};
   const t=await open(teacher,{width:390,height:844});const target=t.locator('#items a[href$="record=notice-z-target"]');await target.waitFor();
   assert.equal(await t.locator('#items article').count(),1);
-  assert.equal(await t.locator('#items').getByText('مستند ينتظر توقيعك',{exact:false}).count(),1);
+  assert.equal(await t.locator('#items').getByText('ينتظر توقيعك',{exact:true}).count(),1);
   const family=await open(parent,{width:1024,height:768});
   const link=family.locator('#items a[href*="hani-parent-day.html"]');
   await link.click();
-  await family.waitForURL('**/hani-parent-day.html?portal=1&date='+day);
+  await family.waitForURL(u=>u.pathname==='/hani-parent-day.html'&&u.searchParams.get('portal')==='1'&&u.searchParams.get('role')==='parent'&&u.searchParams.get('date')===day);
   await family.locator('#portal').waitFor({state:'visible'});
   assert.equal(await family.locator('#date').inputValue(),day);
   await family.locator('#children').getByText('غياب اليوم الكامل',{exact:true}).waitFor();
@@ -40,7 +40,7 @@ test('WebKit notification center scopes before limiting and opens historical att
   await family.getByText('الإفادة بانتظار اعتماد المدير').waitFor();
   const mgr=await open(manager,{width:1024,height:768});
   await mgr.locator('#items a[href*="hani-attendance-ui.html"]').click();
-  await mgr.waitForURL('**/hani-attendance-ui.html?portal=1&date='+day+'&review=1');
+  await mgr.waitForURL(u=>u.pathname==='/hani-attendance-ui.html'&&u.searchParams.get('portal')==='1'&&u.searchParams.get('role')==='manager'&&u.searchParams.get('date')===day&&u.searchParams.get('review')==='1');
   await mgr.locator('#reviews [data-reply-student=notice-child]').waitFor();
   assert.equal(await mgr.locator('#date').inputValue(),day);
   await mgr.getByRole('button',{name:'اعتماد الإفادة'}).waitFor();

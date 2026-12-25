@@ -231,7 +231,7 @@ async function portfolio(root,ctx,route){
  const cards=[];
  function renderEvidence(box,rows){
   if(!rows.length){box.replaceChildren(el('small','muted','لا توجد شواهد بعد'));return}
-  box.replaceChildren(...rows.map(r=>{const row=el('div','portfolio-evidence-row'),caption=el('span','portfolio-evidence-title',entryTitle(r));if(r.annual)caption.append(el('small','muted','شاهد سنوي محفوظ'));row.append(caption,button('عرض الملف',()=>ctx.pdf('teacher-portfolio/files/'+encodeURIComponent(r.id),entryTitle(r)),'btn portfolio-view'));row.dataset.evidenceId=r.id;return row}));
+  box.replaceChildren(...rows.map(r=>{const row=el('div','portfolio-evidence-row'),caption=el('span','portfolio-evidence-title');caption.append(el('span','',entryTitle(r)));if(r.annual)caption.append(el('small','muted','شاهد سنوي محفوظ'));row.append(caption,button('عرض الملف',()=>ctx.pdf('teacher-portfolio/files/'+encodeURIComponent(r.id),entryTitle(r)),'btn portfolio-view'));row.dataset.evidenceId=r.id;return row}));
  }
  function paint(){
   const total=catalog.reduce((n,g)=>n+g.length-1,0),withEvidence=new Set(all.map(r=>r.category+':'+r.subcategory)).size;

@@ -13,7 +13,7 @@ const defaultParents=Object.freeze({
 });
 const containers=['home','records','absence-folder','other-files','favorites'];
 const folderNames=new Set(Object.keys(defaultParents));
-const routeParams={absence:['teacher','date'],'absence-new':['teacher','from','to'],'absence-teacher':['teacher'],'absence-event':['teacher','key'],'absence-day':['date'],'waiting-day':['date'],meeting:['id','template'],weekly:['id'],letters:['id'],portfolio:['teacher','category'],notices:['edit','before'],'class-followup':['teacher','class','date','period'],hodoor:['id'],tasks:['id'],'documents-archive':['id']};
+const routeParams={absence:['teacher','date'],'absence-new':['teacher','from','to'],'absence-teacher':['teacher'],'absence-event':['teacher','key'],'absence-day':['date'],'waiting-day':['date'],meeting:['id','template'],weekly:['id','date'],letters:['id'],portfolio:['teacher','category'],notices:['edit','before'],'class-followup':['teacher','class','date','period'],hodoor:['id'],tasks:['id'],'documents-archive':['id']};
 const safeRoute=r=>{
  if(!r||typeof r.name!=='string'||!Object.hasOwn(labels,r.name)||r.name==='home')return null;
  const allowed=routeParams[r.name]||[],params=Object.fromEntries(Object.entries(r.params||{}).filter(([k,v])=>allowed.includes(k)&&typeof v==='string'&&v.length<=160&&!/[\x00-\x1f\x7f]/.test(v)));
@@ -123,7 +123,7 @@ export function folderMenu(ctx,route,{parent}={}){
 const today=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day};
 const hparts=d=>Object.fromEntries(new Intl.DateTimeFormat('en-GB-u-ca-islamic-umalqura-nu-latn',{timeZone:'Asia/Riyadh',day:'2-digit',month:'2-digit',year:'numeric'}).formatToParts(new Date(d+'T12:00:00Z')).map(p=>[p.type,p.value]));const ar=s=>String(s).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);const hijri=d=>{if(!legitimateDate(d))return 'غير محدد';const p=hparts(d);return '\u2066'+ar([p.year,p.month,p.day].join('/'))+'\u2069 هـ'};
 export function due(r,date){if(!legitimateDate(date)||!legitimateDate(r.start)||date<r.start)return false;const d=new Date(date+'T12:00:00Z');return r.frequency==='daily'||r.frequency==='weekly'&&d.getUTCDay()===Number(r.weekday)||r.frequency==='monthly'&&Number(hparts(date).day)===Number(r.day)||r.frequency==='date'&&date===r.start}
-export async function dueReminders(ctx){if(ctx.me.role!=='manager')return [];const {data}=await prefs(ctx);return data.reminders.filter(r=>due(r,today())).map(r=>({id:r.id,name:routeTitle(data,r.target),route:r.target,day:today()}))}
+export async function dueReminders(ctx){if(ctx.me.role!=='manager')return [];const {data}=await prefs(ctx),day=today();return data.reminders.filter(r=>due(r,day)).map(r=>({id:r.id,name:routeTitle(data,r.target),route:r.target.name==='weekly'?{name:'weekly',params:{...r.target.params,date:day}}:r.target,day}))}
 const line=(parent,label,input)=>{const l=el('label','extra-label',label);l.append(input);parent.append(l);return input};
 const input=(type,value='')=>{const i=el('input');i.type=type;i.value=value;return i};
 function dateField(parent,label,value){

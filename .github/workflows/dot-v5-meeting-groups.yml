@@ -8,6 +8,10 @@ jobs:
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [tests/hani-native-record-card-menu.pg.browser.cjs, tests/dot-meeting-groups.pg.browser.cjs]
     container: mcr.microsoft.com/playwright:v1.58.2-noble
     services:
       postgres:
@@ -29,5 +33,4 @@ jobs:
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: node --test tests/hani-raw-template-previews.test.cjs tests/hani-meeting-identity.test.cjs
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
-      - run: node --test tests/hani-native-record-card-menu.pg.browser.cjs
-      - run: node --test tests/dot-meeting-groups.pg.browser.cjs
+      - run: node --test ${{ matrix.suite }}

@@ -7,7 +7,7 @@ const hijri=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-arab',{timeZ
 const weekday=new Intl.DateTimeFormat('ar-SA',{weekday:'long',timeZone:'Asia/Riyadh'});
 const date=d=>esc(weekday.format(new Date(d+'T12:00:00Z')))+' — <bdi dir="ltr">'+esc(d)+'</bdi> م / '+esc(hijri.format(new Date(d+'T12:00:00Z')));
 const title=(daily)=>daily?'سجل توزيع الانتظار اليومي':'سجل حصص الانتظار — العرض العام';
-const label=r=>r.calendarConflict?'تعارض تقويمي — للمراجعة':r.documentConflict?'مستند سابق — للمراجعة':r.draft?.approved?'معتمدة':r.draft?'التوقيعات '+r.draft.signed+'/'+r.draft.total:'لم يصدر مستند توقيع';
+const label=r=>r.calendarConflict?'تعارض تقويمي — للمراجعة':r.documentConflict?'مستند سابق — للمراجعة':r.draft?.approved?(r.draft.signatureOnly?'مكتملة بالتوقيع':'معتمدة'):r.draft?'التوقيعات '+r.draft.signed+'/'+r.draft.total:'لم يصدر مستند توقيع';
 const tr=cells=>'<tr>'+cells.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
 // A joint waiting job exists only when every canonical discriminator matches.
 function groupAssignments(rows){

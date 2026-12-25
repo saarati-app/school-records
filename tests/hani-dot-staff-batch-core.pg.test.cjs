@@ -72,20 +72,19 @@ test('daily batch creates per-teacher reply, prevents overlapping absence, cover
   const fallback=generated.find(d=>d.cover===m);assert.ok(fallback,'free manager is fallback');
   const teacherWaiting=generated.find(d=>d.cover===cover);assert.ok(teacherWaiting);
   const managerRecord=await record.read({id:m},fallback.id);
-  assert.deepEqual(managerRecord.slots.map(s=>[s.id,s.account,s.role,s.ink]),[['cover',m,'manager',null],['manager',m,'manager',null]]);
+  assert.deepEqual(managerRecord.slots.map(s=>[s.id,s.account,s.role,s.ink]),[['cover',m,'manager',null]]);
   const inbox=require('../server-development/notification-inbox.cjs').open(pool);
   const managerInbox=await inbox.list({id:m}),coverInbox=await inbox.list({id:cover});
   assert.ok(managerInbox.items.some(x=>x.id===fallback.id&&x.slot==='cover'&&x.kind==='signature-request'),'director receives personal waiting request');
   assert.ok(coverInbox.items.some(x=>x.id===teacherWaiting.id&&x.slot==='cover'&&x.kind==='signature-request'),'assigned teacher receives own waiting request');
   assert.ok(!coverInbox.items.some(x=>x.id===fallback.id),'waiting is not misrouted to other teacher');
+  const exporter=require('../server-development/sequential-pdf.cjs'),originalExport=exporter.exportApproved;try{exporter.exportApproved=async()=>{throw Error('synthetic archive failure')};assert.equal((await req(m,'records/'+fallback.id+'/sign',{version:managerRecord.version,slot:'cover',ink})).status,500);}finally{exporter.exportApproved=originalExport;}assert.deepEqual(await record.read({id:m},fallback.id),managerRecord,'archive failure rolls back signature and completed state');assert.equal((await pool.query('SELECT count(*)::int AS n FROM hani_sign_pdf_archive WHERE record=$1',[fallback.id])).rows[0].n,0);
   const managerFirst=await req(m,'records/'+fallback.id+'/sign',{version:managerRecord.version,slot:'cover',ink});assert.equal(managerFirst.status,200);
-  const firstState=await managerFirst.json();assert.equal(firstState.slots[0].signedBy,m);assert.equal(firstState.slots[1].ink,null);
-  assert.equal((await req(m,'records/'+fallback.id+'/approve',{version:firstState.version})).status,409,'manager cannot skip second personal signature');
-  const managerSecond=await req(m,'records/'+fallback.id+'/sign',{version:firstState.version,slot:'manager',ink});assert.equal(managerSecond.status,200);
-  const managerSigned=await managerSecond.json();
-  const managerApproval=await req(m,'records/'+fallback.id+'/approve',{version:managerSigned.version});assert.equal(managerApproval.status,200);
-  const managerApproved=await managerApproval.json();assert.ok(managerApproved.approval&&managerApproved.slots.every(s=>s.signedBy===m));
+  const managerApproved=await managerFirst.json();assert.equal(managerApproved.slots[0].signedBy,m);assert.equal(managerApproved.slots.length,1);assert.equal(managerApproved.approval.method,'cover-signature-v1');assert.equal(managerApproved.approval.by,m);
+  assert.equal((await req(m,'records/'+fallback.id+'/approve',{version:managerApproved.version})).status,409,'automatic completion must not expose a second approval');
+  assert.equal((await req(m,'records/'+fallback.id+'/sign',{version:managerRecord.version,slot:'cover',ink})).status,409,'duplicate request cannot reissue the archive');
   assert.equal((await req(m,'records/'+fallback.id+'/pdf?version='+managerApproved.version)).status,200);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM hani_sign_pdf_archive WHERE record=$1',[fallback.id])).rows[0].n,1);
   assert.ok(rows.every(w=>![t1,t2].includes(w.cover)),'no absent teacher is assigned to coverage');
   assert.equal(new Set(rows.map(w=>w.cover)).size,2,'no simultaneous cover conflict');
   for(const teacher of [t1,t2]){
@@ -137,11 +136,12 @@ test('daily batch creates per-teacher reply, prevents overlapping absence, cover
   await wPage.locator('#token').fill(tokens.get(row.cover));await wPage.locator('#record').fill(w.id);await wPage.locator('#open').click();
   await wPage.locator('#sign-area').waitFor({state:'visible'});
   if(artifactDir)await wPage.screenshot({path:path.join(artifactDir,'synthetic-waiting-cover.png'),fullPage:true});
-  await wPage.locator('#pad').scrollIntoViewIfNeeded();const wb=await wPage.locator('#pad').boundingBox();await wPage.mouse.move(wb.x+wb.width*.2,wb.y+wb.height*.25);await wPage.mouse.down();await wPage.mouse.move(wb.x+wb.width*.6,wb.y+wb.height*.6,{steps:5});await wPage.mouse.up();await wPage.locator('#sign').click();await wPage.waitForFunction(()=>document.querySelector('#status')?.textContent==='تم حفظ التوقيع في الخادم');
-  const coverSigned=await record.read({id:m},w.id);assert.equal(coverSigned.slots[0].signedBy,row.cover);
-  const second=await req(m,'records/'+w.id+'/sign',{version:coverSigned.version,slot:'manager',ink});assert.equal(second.status,200);
-  const waitingSigned=await second.json();const wApproved=await req(m,'records/'+w.id+'/approve',{version:waitingSigned.version});assert.equal(wApproved.status,200);
-  const wFinal=await wApproved.json();const wPdf=await req(m,'records/'+w.id+'/pdf?version='+wFinal.version);assert.equal(wPdf.status,200);const waitingPdf=Buffer.from(await wPdf.arrayBuffer());assert.ok((await PDFDocument.load(waitingPdf)).getPageCount()>=3);if(artifactDir)fs.writeFileSync(path.join(artifactDir,'synthetic-approved-waiting.pdf'),waitingPdf);
+  await wPage.locator('#pad').scrollIntoViewIfNeeded();const wb=await wPage.locator('#pad').boundingBox();await wPage.mouse.move(wb.x+wb.width*.2,wb.y+wb.height*.25);await wPage.mouse.down();await wPage.mouse.move(wb.x+wb.width*.6,wb.y+wb.height*.6,{steps:5});await wPage.mouse.up();await wPage.locator('#sign').click();await wPage.waitForFunction(()=>document.querySelector('#status')?.textContent==='تم التوقيع والحفظ — مكتمل');assert.equal(await wPage.locator('#approve').isVisible(),false);
+  const wFinal=await record.read({id:m},w.id);assert.equal(wFinal.slots[0].signedBy,row.cover);assert.equal(wFinal.slots.length,1);assert.equal(wFinal.approval.by,row.cover);assert.equal(wFinal.approval.method,'cover-signature-v1');assert.ok(require('../server-development/sequential-policy.cjs').verify(wFinal));
+  assert.equal((await req(m,'records/'+w.id+'/approve',{version:wFinal.version})).status,409);
+  const wPdf=await req(m,'records/'+w.id+'/pdf?version='+wFinal.version);assert.equal(wPdf.status,200);const waitingPdf=Buffer.from(await wPdf.arrayBuffer());assert.equal((await PDFDocument.load(waitingPdf)).getPageCount(),1,'single signed official waiting page');if(artifactDir)fs.writeFileSync(path.join(artifactDir,'synthetic-approved-waiting.pdf'),waitingPdf);
+  assert.ok((await record.teacherTasks({id:row.cover})).some(t=>t.record===w.id&&t.state==='completed'&&!t.detail.includes('اعتمد المدير')));
+  const afterTaskInbox=await inbox.list({id:m});assert.ok(!afterTaskInbox.items.some(x=>[w.id,fallback.id].includes(x.id)&&x.kind==='signature-approval'));
   const waitingReportRoute=(actor,view='daily',from=fixtureDay,to=fixtureDay)=>'staff-ledger/waiting-report.pdf?'+new URLSearchParams({from,to,view,expectedAccount:actor});
   assert.equal((await req(t1,waitingReportRoute(t1))).status,403);
   assert.equal((await req(foreign,waitingReportRoute(foreign))).status,403);
@@ -274,7 +274,7 @@ test('generated linked accounts: stale canonical slot does not roll back real ab
   assert.equal(waiting.signatureDrafts.length,2);assert.deepEqual(waiting.vacancies.map(x=>[x.grade,x.period,x.reason]).sort((x,y)=>x[0]-y[0]),[[1,3,'unavailable-canonical-teacher'],[4,1,'existing-day-needs-review']]);assert.deepEqual(waiting.repairs.map(x=>[x.grade,x.period]),[[2,3]]);
   await managerPage.locator('#status').filter({hasText:'إرسال 1 إفادات'}).waitFor();assert.match(await managerPage.locator('#waitingRows').textContent(),/حساب المعلم في الجدول المعتمد غير متاح/);assert.match(await managerPage.locator('#waitingRows').textContent(),/سجل اليوم السابق محفوظ ولم يُعدّل/);assert.match(await managerPage.locator('#status').textContent(),/حصص تحتاج مراجعة الإسناد: 2/);
   const id=out.results[0].draft.id,issued=await record.read({id:manager},id);assert.equal(issued.slots[0].signedBy,manager);assert.equal(issued.slots[1].account,a.target);assert.equal(issued.accountability.teacherName,'وهمي 1');
-  for(const x of waiting.signatureDrafts){const doc=await record.read({id:manager},x.id);assert.equal(doc.slots[0].account,x.cover);assert.equal(doc.slots[1].account,manager);if(x.cover===b.target){assert.equal((await req(b.target,'records/'+x.id)).status,200);assert.equal((await req(third,'records/'+x.id)).status,404)}}
+  for(const x of waiting.signatureDrafts){const doc=await record.read({id:manager},x.id);assert.equal(doc.slots[0].account,x.cover);assert.equal(doc.slots.length,1);assert.equal(doc.waitingDuty.completion,'cover-signature-v1');if(x.cover===b.target){assert.equal((await req(b.target,'records/'+x.id)).status,200);assert.equal((await req(third,'records/'+x.id)).status,404)}}
   const current=(await pool.query('SELECT student,state FROM hani_student_days WHERE school=$1 AND day=$2 ORDER BY student',[school,day])).rows;const gradeOne=current.find(r=>r.student===studentIds[0]).state,gradeTwo=current.find(r=>r.student===studentIds[1]).state;
   assert.deepEqual(gradeOne.slots.map(p=>p.teacher),[b.target,manager,null]);assert.equal(gradeOne.slots[2].scheduleVacancy,true);assert.equal(gradeOne.slots[2].status,'unrecorded');assert.equal(gradeOne.slots[2].waiting,undefined);assert.equal(gradeTwo.slots[2].teacher,b.target);assert.deepEqual(current.find(r=>r.student===studentIds[3]).state,historical);assert.deepEqual((await pool.query('SELECT grade,weekday,periods FROM hani_class_timetable WHERE school=$1 ORDER BY grade,weekday',[school])).rows,frozen);
   // Same idempotency key: no duplicate ledger, waiting, or sequential records.

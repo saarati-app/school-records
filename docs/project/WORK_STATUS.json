@@ -5935,5 +5935,26 @@
     "scope": "Saved profile assignments now have a same-absence-screen explicit one-time effective-date activation when selected teacher has a matching vacant canonical slot or missing timetable. Only actual bound active account identifiers and unambiguous sections; partial core vacancies remain marked, no fictitious teacher. Preserve previous canonical editions, student attendance and staff absence records; no actual live school data altered by deployment. Actual Chromium and WebKit synthetic browser flow: manager profile assignment save, old unassigned schedule, activation, canonical timetable, teacher own schedule and daily student follow-up, signed absence, available replacement and cover teacher's daily waiting lesson. Existing compact interface retained. Real owner test and first term acceptance pending; no second term/meetings changes.",
     "supplemental_unresolved": "Teacher home supplemental case date-dependent Friday fixture invalid weekday, deferred meeting aliases/meeting navigation; required checks and relevant timetable/waiting/daily/absence gates passed. Raw sync passed exact rerun following transient context loss.",
     "physical_acceptance": false
+  },
+  "v5_bounded_snapshot_and_conflict_safe_release_20261225": {
+    "status": "published externally verified; actual owner automatic update pending",
+    "version": "V5.31",
+    "live_sha": "000cc0c87d53b846577e0efe5022428f08cf0274",
+    "full": 51691341382,
+    "rootless": 51691341475,
+    "stage": 51692476753,
+    "external": 51692951958,
+    "deployed_at_utc": "2026-12-25T00:18:17Z",
+    "verified_at_utc": "2026-12-25T00:20:09Z",
+    "focused": {
+      "native": 51691341416,
+      "raw_sync": 51691341412,
+      "product_identical_academic": 51690234367,
+      "product_identical_teacher_settings": 51690234353,
+      "product_identical_waiting": 51690234617,
+      "product_identical_absence": 51690234527
+    },
+    "scope": "Bound owner snapshot aggregate at 8 MiB and HTTP envelope +64 KiB, retain previous per-file/attachment restrictions, conflict recovery cap rollback test updated. Loaded manager update may proceed only from idle Home after exact authenticated current local and central conflict recovery verified; no resolution choice or overwrite, fail-closed on missing/failed hold or pending offline work. Actual Chromium/WebKit synthetic browser test retained both conflict values, failed recovery blocked update, success reopened exactly once, 2.2 MB sync accepted with recovery retained; over-cap rejected without change. Obsolete hosted manual SQL4986 snapshot controls removed. Actual owner reported older V5.29 detected V5.30 but paused after acknowledged legacy conflict choice and HTTP413; no real school data deleted, physical automatic update and absence test pending. Includes V5.30 waiting/profile activation.",
+    "physical_acceptance": false
   }
 }

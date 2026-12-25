@@ -7,6 +7,18 @@ test('clean reminder recurrence uses Riyadh day and Hijri monthly, rejects malfo
  const rows=[reminder('weekly',{name:'weekly',params:{id:'old-private-id',date:'2030-12-31'}},'weekly','2031-01-01',{weekday:2}),reminder('monthly',{name:'letters'},'monthly','2031-01-01',{day:h.day}),reminder('daily',{name:'absence-new'},'daily','2031-01-01'),reminder('exact',{name:'meetings'},'date','2031-01-07'),reminder('future',{name:'weekly'},'daily','2031-01-08'),reminder('invalid',{name:'https://evil.invalid'},'daily','2031-01-01'),reminder('weekday',{name:'weekly'},'weekly','2031-01-01',{weekday:1})];
  const p=reminders.project(rows,now,{weekly:{label:'المتابعة الأسبوعية الخاصة'}});assert.equal(p.items[0].name,'المتابعة الأسبوعية الخاصة');assert.deepEqual(p.items.map(x=>x.id),['weekly','monthly','daily','exact']);assert.deepEqual(p.items[0].route,{name:'weekly',params:{new:true,date:'2031-01-07'}});assert.deepEqual(reminders.pushTarget([p.items[0]]),{view:'weekly',date:'2031-01-07'});assert.deepEqual(reminders.pushTarget(p.items),{view:'reminders'});assert.ok(!JSON.stringify(reminders.pushTarget([p.items[0]])).includes('private'));assert.equal(reminders.dayAt(new Date('2031-01-06T21:01:00Z')),'2031-01-07');
 });
+test('term-start reminders use only reviewed school boundaries, exact meeting params, current year and persisted removal',()=>{
+ const terms=[{academicYear:'1451',semester:1,from:'2030-01-07',to:'2030-06-01'},{academicYear:'1452',semester:1,from:'2031-01-07',to:'2031-06-01'},{academicYear:'1452',semester:2,from:'2031-07-07',to:'2031-11-01'}];
+ const roles={name:'meeting',params:{templateId:'14',roleName:'وكيل المدرسة'}},r=reminder('role-first',roles,'term-start','2030-01-01',{title:'وصف الوكيل'}),k=JSON.stringify([roles.name,Object.entries(roles.params).sort()]);
+ const rows=reminders.withDefaults([r],false);assert.equal(rows.length,6);assert.deepEqual(reminders.project(rows,new Date('2031-01-06T08:00:00+03:00'),null,terms).items,[]);
+ const first=reminders.project(rows,new Date('2031-01-07T08:00:00+03:00'),null,terms,{[k]:{label:'التكليف الإداري'}}).items;
+ assert.equal(first.length,6);assert.equal(first[0].name,'التكليف الإداري');assert.deepEqual(first[0].route,roles);assert.equal(first.find(x=>x.id==='term-start-15').route.params.templateId,'15');
+ assert.equal(reminders.project(rows,new Date('2031-07-07T08:00:00+03:00'),null,terms).items.length,6);
+ assert.equal(reminders.project(rows,new Date('2031-07-07T08:00:00+03:00'),null,terms.slice(0,2)).items.length,0);
+ assert.equal(reminders.project(rows,new Date('2030-01-07T08:00:00+03:00'),null,terms).items.length,0);
+ assert.equal(reminders.withDefaults([],true).length,0);
+ const bad=reminder('bad',{name:'meeting',params:{templateId:'13'}},'term-start','2030-01-01');assert.equal(reminders.project([bad],new Date('2031-01-07T08:00:00+03:00'),null,terms).items.length,0);
+});
 test('worker dispatches a validated weekly reminder into the same app or exact direct entry URL',async()=>{
  const events={},notifications=[],messages=[],windows=[],opened=[];const self={location:{origin:'https://fixture.invalid'},addEventListener:(k,v)=>events[k]=v,registration:{showNotification:async(title,opts)=>notifications.push({title,opts})},clients:{matchAll:async()=>windows,openWindow:async url=>opened.push(url)}};
  vm.runInNewContext(fs.readFileSync(path.join(root,'clean-v5/worker.js'),'utf8'),{self,location:self.location,URL,Date,Promise,Set,Number,String,JSON,fetch:async()=>{throw Error('not invoked')},Response});

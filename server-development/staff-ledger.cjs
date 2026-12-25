@@ -196,7 +196,7 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
  async personalPdf(session,expectedAccount){const data=await tx(session,async(c,a)=>{if(expectedAccount!==a.id)fail(409,'Session account changed');return personalData(c,a)});return require('./v5-staff-rolling-pdf.cjs').renderLedger(data);},
  archive(session,scope=null){return tx(session,async(c,a)=>{
   if(a.role!=='manager')fail(403,'Manager only');
-  const term=require('./academic-terms.cjs');if(scope)term.checkDates(scope,scope.from,scope.to);
+  const term=require('./academic-terms.cjs');if(scope)term.checkDates(scope,scope.from,scope.to);await require('./waiting-signature-recovery.cjs').reconcileWaiting(c,a,null,scope);
   const datesArgs=[a.school,scope?.from||null,scope?.to||null];
   const events=(await c.query("SELECT a.id AS teacher,a.active,min(l.from_day)::text AS first,max(l.to_day)::text AS last FROM hani_sign_accounts a LEFT JOIN hani_staff_ledger l ON l.school=a.school AND l.teacher=a.id AND ($2::date IS NULL OR l.from_day>=$2 AND l.to_day<=$3) WHERE a.school=$1 AND a.role='teacher' GROUP BY a.id,a.active HAVING a.active OR count(l.event_key)>0 ORDER BY a.id",datesArgs)).rows;
   const names=Object.create(null),roster=[];
@@ -252,12 +252,12 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
   if(pushReady)await c.query("UPDATE hani_push_devices SET next_at=LEAST(next_at,now()) WHERE account=$1 AND school=$2",[next.account,a.school]);
   return {remindedAt:audit.at,queued:true,duplicate:false};
  })},
- list(session,teacher,from,to,view,scope=null){return tx(session,async(c,a)=>{if(scope)require('./academic-terms.cjs').checkDates(scope,from,to);const result=await listTx(c,a,teacher,from,to,view!=='cumulative');if(scope)result.events=result.events.filter(e=>require('./academic-terms.cjs').contained(scope,e.from,e.to));return result;})},
+ list(session,teacher,from,to,view,scope=null){return tx(session,async(c,a)=>{if(scope)require('./academic-terms.cjs').checkDates(scope,from,to);if(view!=='cumulative')await require('./waiting-signature-recovery.cjs').reconcileWaiting(c,a,null,{from,to});const result=await listTx(c,a,teacher,from,to,view!=='cumulative');if(scope)result.events=result.events.filter(e=>require('./academic-terms.cjs').contained(scope,e.from,e.to));return result;})},
  async waitingPdf(session,from,to,expectedAccount,daily){
   const data=await tx(session,async(c,a)=>{
    if(a.role!=='manager')fail(403,'Manager only');
    if(expectedAccount!==a.id)fail(409,'Session account changed');
-   range(from,to);if(daily&&from!==to)fail(400,'Daily report requires one date');
+   range(from,to);if(daily&&from!==to)fail(400,'Daily report requires one date');await require('./waiting-signature-recovery.cjs').reconcileWaiting(c,a,null,{from,to});
    const q=await c.query('SELECT day::text AS date,state FROM hani_student_days WHERE school=$1 AND day BETWEEN $2 AND $3 ORDER BY day,student',[a.school,from,to]);
    const unique=new Map();
    for(const {date:day,state:r} of q.rows)for(const p of r.slots||[]){

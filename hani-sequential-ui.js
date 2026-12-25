@@ -9,7 +9,7 @@ const recordQuery=taskParams.get('record')||'',requestedTaskRole=taskParams.get(
  if(focusedHint){document.body.classList.add('hani-exact-record-route');$('#connection').hidden=true;}
  else $('#connection').hidden=false;
  function recordPrepared(who){try{if(window.parent!==window&&window.parent.location.origin===location.origin)window.parent.HaniViewGuard?.markRecordPrepared?.(window,who);}catch{}}
-const waitingCoverOnly=r=>r?.waitingDuty?.schema===1&&r.waitingDuty.completion==='cover-signature-v1';
+const waitingCoverOnly=r=>r?.waitingDuty?.schema===1&&['cover-signature-v1','legacy-cover-signature-v1'].includes(r.waitingDuty.completion);
 const managerWaiting=r=>actor?.role==='manager'&&!!(r?.waitingDuty||/^waiting-/.test(r?.id||''));
 const managerTaskCompact=r=>actor?.role==='manager'&&r&&(managerWaiting(r)||exactWaitingManager&&!absenceReview(r)&&!absenceApproved(r));
 function waitingDescription(r){const w=r?.waitingDuty;if(w?.schema!==1||!Number.isInteger(w.period)||!Number.isInteger(w.grade))return '';const grades=['','الأول','الثاني','الثالث','الرابع','الخامس','السادس'],periods=['','الأولى','الثانية','الثالثة','الرابعة','الخامسة','السادسة','السابعة'];return 'الحصة '+(periods[w.period]||w.period)+' · الصف '+(grades[w.grade]||w.grade)+' / '+w.section+' · '+w.subject;}

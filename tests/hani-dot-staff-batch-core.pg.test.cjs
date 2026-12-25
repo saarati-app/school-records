@@ -300,3 +300,66 @@ test('generated linked accounts: stale canonical slot does not roll back real ab
   console.log('HANI_GENERATED_ID_ABSENCE_WEBKIT_CHROMIUM_STALE_SLOT_REPAIR_AND_WAITING_FALLBACK_PASS');
  }finally{if(apple)await apple.close();if(windows)await windows.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
 });
+
+test('unfinished V5.35 waiting duties close on genuine cover signature; signed historical archives stay immutable',{timeout:120000},async()=>{
+ const db=new URL(process.env.HANI_TEST_DB);assert.ok(['localhost','127.0.0.1'].includes(db.hostname)&&db.pathname==='/hani_test'&&db.username==='hani_test');
+ const pool=new Pool({connectionString:db.href}),school='waiting-upgrade-'+randomUUID(),manager=school+'-m',cover=school+'-c',original=school+'-a',other=school+'-b',foreign=school+'-foreign';
+ let server,apple,win;
+ const actor=(id,role)=>({id,role,school}),m=actor(manager,'manager'),c=actor(cover,'teacher'),p=require('../server-development/sequential-policy.cjs'),wm=require('../server-development/staff-waiting-duty.cjs'),pdf=require('../server-development/sequential-pdf.cjs'),PDFDocument=require('pdf-lib').PDFDocument,sha=x=>require('node:crypto').createHash('sha256').update(x).digest('hex');
+ try{
+  for(const [id,role,s] of [[manager,'manager',school],[cover,'teacher',school],[original,'teacher',school],[other,'teacher',school],[foreign,'teacher',school+'-other']])await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[id,s,role]);
+  const model=recordOpen(pool),auth=sessions(pool),inbox=require('../server-development/notification-inbox.cjs').open(pool),staff=ledgerOpen(pool);
+  const make=async(period,who,priorSignatures=0,final=false,auditSign=true)=>{
+   const row={date:'2027-02-14',period,grade:2,section:'أ',subject:'رياضيات',start:400+45*period,end:440+45*period,original,cover:who.id,reference:'test-legacy-'+period};
+   const id=wm.id(school,row),source=await require('../server-development/v5-waiting-identity.cjs').sourceFor({...row,originalName:'معلم غائب تجريبي',coverName:'منتظر تجريبي'},'مدير تجريبي');
+   // Recreate the prior release: no completion marker yet; both original slots.
+   let r=p.create(m,id,wm.body(row),[{id:'cover',account:who.id,role:who.role},{id:'manager',account:manager,role:'manager'}],source);
+   const audits=[{actor:manager,action:'create',version:r.version}];
+   if(priorSignatures){r=p.sign(who,r,r.version,'cover',ink);if(auditSign)audits.push({actor:who.id,action:'sign',version:r.version});}
+   if(priorSignatures===2){r=p.sign(m,r,r.version,'manager',ink);audits.push({actor:m.id,action:'sign',version:r.version});}
+   r.waitingDuty=wm.meta(row,manager);delete r.waitingDuty.completion;
+   if(final){r=p.approve(m,r,r.version);audits.push({actor:m.id,action:'approve',version:r.version});}
+   await pool.query('INSERT INTO hani_sign_records(id,school,version,state) VALUES($1,$2,$3,$4)',[id,school,r.version,r]);
+   for(const x of audits)await pool.query('INSERT INTO hani_sign_audit(record,school,actor,action,version) VALUES($1,$2,$3,$4,$5)',[id,school,x.actor,x.action,x.version]);
+   if(final){const bytes=await pdf.exportApproved(r);await pool.query('INSERT INTO hani_sign_pdf_archive(record,version,approval_digest,byte_digest,pdf) VALUES($1,$2,$3,$4,$5)',[id,r.version,r.approval.digest,sha(bytes),bytes]);return {r,bytes};}
+   return {r};
+  };
+  const before=await make(1,c,1),after=await make(2,c),both=await make(3,c,2),old=await make(4,c,2,true),principal=await make(5,m),ambiguous=await make(6,c,1,false,false);
+  const stored=async id=>(await pool.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2',[school,id])).rows[0].state;
+  const originalPdf=await model.pdf({id:manager},old.r.id,old.r.version);assert.deepEqual(originalPdf,old.bytes);
+  const tokens=new Map();for(const id of [manager,cover,original,other,foreign])tokens.set(id,await auth.issue(id));
+  const assets=require('../server-development/start.cjs').assets(project);server=serve(model,auth,assets,{staffLedger:staff,notificationInbox:inbox,allowInsecureDevelopment:true});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
+  const req=async(id,path,body)=>fetch(origin+'/api/signing/'+path,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+tokens.get(id),'content-type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
+  assert.equal((await req(other,'records/'+before.r.id)).status,404);assert.equal((await req(foreign,'records/'+before.r.id)).status,404);assert.deepEqual(await stored(before.r.id),before.r);
+  // Exact record route opened by cover teacher reconciles a genuinely signed,
+  // previously pending record with preserved original ink and source bytes.
+  const direct=await (await req(cover,'records/'+before.r.id)).json();assert.equal(direct.approval.method,wm.LEGACY_COMPLETE);assert.equal(direct.approval.by,cover);
+  assert.deepEqual(direct.slots,[before.r.slots[0]]);assert.equal(direct.source.pdf,before.r.source.pdf);assert.deepEqual(direct.waitingDuty.retiredManagerPosition,before.r.source.positions[1]);assert.equal(direct.approval.at,before.r.slots[0].signedAt);
+  // Manager inbox resolves the two historically genuine ink slots without
+  // deleting either. Unverified state does not receive an archive.
+  const feed=await inbox.list({id:manager});assert.ok(!feed.items.some(x=>x.kind==='signature-approval'&&[before.r.id,both.r.id].includes(x.id)));
+  const double=await stored(both.r.id);assert.equal(double.approval.method,wm.LEGACY_COMPLETE);assert.deepEqual(double.slots,both.r.slots);assert.equal(double.source.pdf,both.r.source.pdf);assert.deepEqual(await stored(ambiguous.r.id),ambiguous.r);
+  const exercise=async (engine,id,role,fixture)=>{
+   const ctx=await engine.newContext(role==='teacher'?{...devices['iPhone 13']}:{...devices['iPad Mini']});await ctx.addCookies([{name:'hani_session_'+role,value:tokens.get(id),url:origin,httpOnly:true},{name:'hani_session',value:tokens.get(id),url:origin,httpOnly:true}]);const page=await ctx.newPage();
+   await page.goto(origin+'/hani-sequential-ui.html?portal=1&role='+role+'&record='+fixture.id+'&fromTasks=1');
+   await page.locator('#sign-area').waitFor({state:'visible',timeout:15000});await page.locator('#pad').scrollIntoViewIfNeeded();const b=await page.locator('#pad').boundingBox();await page.mouse.move(b.x+b.width*.2,b.y+b.height*.25);await page.mouse.down();await page.mouse.move(b.x+b.width*.7,b.y+b.height*.7,{steps:6});await page.mouse.up();
+   const post=page.waitForResponse(r=>r.url().endsWith('/records/'+fixture.id+'/sign')&&r.request().method()==='POST');await page.locator('#sign').click();const response=await post;assert.equal(response.status(),200,await response.text());
+   const saved=await response.json();assert.equal(saved.approval.method,wm.LEGACY_COMPLETE);assert.equal(saved.approval.by,id);assert.equal(saved.slots.length,1);assert.equal(saved.source.pdf,fixture.source.pdf);assert.equal(saved.slots[0].signedBy,id);await page.waitForFunction(()=>document.querySelector('#status')?.textContent==='تم التوقيع والحفظ — مكتمل');assert.equal(await page.locator('#approve').isVisible(),false);
+   await ctx.close();return saved;
+  };
+  apple=await webkit.launch();win=await chromium.launch();const afterSigned=await exercise(apple,cover,'teacher',after.r),principalSigned=await exercise(win,manager,'manager',principal.r);
+  for(const rec of [direct,double,afterSigned,principalSigned]){
+   assert.ok(p.verify(rec));let bytes=await model.pdf({id:manager},rec.id,rec.version);assert.equal((await PDFDocument.load(bytes)).getPageCount(),1);
+   assert.equal((await pool.query('SELECT count(*)::int n FROM hani_sign_pdf_archive WHERE record=$1',[rec.id])).rows[0].n,1);
+   assert.equal((await pool.query("SELECT count(*)::int n FROM hani_sign_audit WHERE record=$1 AND action='complete-legacy-waiting-signature'",[rec.id])).rows[0].n,1);
+   assert.equal((await req(manager,'records/'+rec.id+'/approve',{version:rec.version})).status,409);
+  }
+  const managerTasks=await model.managerTasks({id:manager});for(const rec of [direct,double,afterSigned,principalSigned])assert.ok(managerTasks.some(x=>x.id===rec.id&&x.group==='completed'&&x.signed===1&&x.participantCount===1));
+  const teacherTasks=await model.teacherTasks({id:cover});for(const rec of [direct,double,afterSigned])assert.ok(teacherTasks.some(x=>x.record===rec.id&&x.state==='completed'));
+  const dayReport=await req(manager,'staff-ledger/waiting-report.pdf?from=2027-02-14&to=2027-02-14&view=daily&expectedAccount='+encodeURIComponent(manager));assert.equal(dayReport.status,200);
+  assert.deepEqual(await stored(old.r.id),old.r);assert.deepEqual(await model.pdf({id:manager},old.r.id,old.r.version),old.bytes);
+  await Promise.all([model.managerTasks({id:manager}),model.teacherTasks({id:cover})]);
+  for(const rec of [direct,double,afterSigned,principalSigned])assert.deepEqual(await stored(rec.id),rec);
+  console.log('HANI_LEGACY_WAITING_REAL_UPGRADE_SIGNED_BEFORE_AFTER_PRESERVED_ARCHIVE_PASS');
+ }finally{if(apple)await apple.close();if(win)await win.close();if(server)await new Promise(r=>server.close(r));await pool.end();}
+});

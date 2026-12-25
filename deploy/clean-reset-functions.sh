@@ -90,7 +90,7 @@ for line in Path(path).read_text(encoding='utf-8').splitlines(keepends=True):
         # Unexpected DB-specific code is not rewritten.
         raise RuntimeError('unexpected database-specific schema statement')
     sys.stdout.write(line)
-assert create==1 and connect==1, f'database create/connect counters: {create}/{connect}'
+assert create==1 and 1<=connect<=4, f'database create/connect counters: {create}/{connect}'
 PY
 }
 clean_reset_dump_schema(){

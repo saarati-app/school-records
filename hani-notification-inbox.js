@@ -80,7 +80,7 @@
     const detail=waitingInfo(r);if(detail)info.append(el('small',detail,'task-detail'));
     if(r.participants?.length===1)info.append(el('small',r.participants[0].name,'task-detail'));else if(r.nextLabel&&r.group!=='completed')info.append(el('small','المطلوب الآن: '+r.nextLabel,'task-detail'));
     if(r.participantCount>0){const progress=el('div',undefined,'task-progress'),bar=el('i');bar.style.width=Math.min(100,100*r.signed/r.participantCount)+'%';progress.append(bar);info.append(el('small',r.signed+' من '+r.participantCount+' توقيع','task-detail'),progress)}
-    if(r.participants?.length>1){const details=el('details'),summary=el('summary','الموقعون والمتبقون');details.append(summary);for(const p of r.participants){const row=el('div',undefined,'participant');row.append(el('span',p.name),badge(p.signed?'وقّع':'لم يوقّع',p.signed?'completed':'pending'));details.append(row)}info.append(details)}
+    if(r.participants?.length>1){const details=el('details'),summary=el('summary','الموقعون والمتبقون');details.append(summary);for(const p of r.participants){const row=el('div',undefined,'participant');row.append(el('span',p.name+(p.purpose?' — '+p.purpose:'')),badge(p.signed?'وقّع':'لم يوقّع',p.signed?'completed':'pending'));details.append(row)}info.append(details)}
     const actions=el('div',undefined,'task-actions'),open=el('a',r.group==='completed'?'عرض PDF':'فتح','open-task');open.href=exactLink(r.id,me.role)+(r.group==='completed'?'&viewPDF=1':'');actions.append(badge(r.group==='completed'?'مكتملة':r.group==='mine'?'تنتظرني':'بانتظار '+(roles[r.nextRole]||'طرف آخر'),r.group==='completed'?'completed':r.group==='mine'?'pending':'new'),open);
     if(r.canRemind){const b=el('button','🔔 تذكير','secondary-task');b.type='button';b.onclick=()=>void remind(me,r,b);if(r.remindedAt)b.title='تم تسجيل تذكير سابق';actions.append(b)}
     if(r.canSignInPerson){const a=el('a','توقيع حضوري','secondary-task');a.href=exactLink(r.id,me.role,true);actions.append(a)}
@@ -91,7 +91,7 @@
     if(lastActor!==me.id){lastActor=me.id;selectedGroup='mine'}
     $('page-title').textContent='مهامي';$('notice-area').hidden=true;
     const byGroup={mine:[],outgoing:[],completed:[]};
-    for(const r of records||[])if(Object.hasOwn(byGroup,r.group))byGroup[r.group].push(()=>recordCard(me,r));
+    for(const r of [...(records||[])].sort((a,b)=>String(b.documentDate||'').localeCompare(String(a.documentDate||''))||(Number(b.recordNumber)||0)-(Number(a.recordNumber)||0)))if(Object.hasOwn(byGroup,r.group))byGroup[r.group].push(()=>recordCard(me,r));
     for(const i of items.filter(x=>!['signature-request','signature-approval'].includes(x.kind)&&x.actionRequired)){const group=i.state==='completed'?'completed':'mine';byGroup[group].push(()=>noticeCard(i,me.role,me.id))}
     for(const x of workflow?.items||[])if(x.status==='parent-notified'){byGroup.outgoing.push(()=>{const article=el('article',undefined,'transaction-card'),info=el('div',undefined,'task-info'),link=el('a','فتح','open-task');info.append(el('strong','متابعة طالب — طلب رد ولي الأمر'),el('small','الحصة '+x.period+' · '+hijriDay(x.date)+' هـ'));link.href='/hani-student-communications.html?portal=1&role=manager&date='+encodeURIComponent(x.date);article.append(el('span','▤','task-icon'),info,link);return article})}
     const tiles=$('manager-tiles');tiles.replaceChildren();const out=$('outgoing-items');

@@ -45,10 +45,16 @@ const catalogTemplates=()=>templates.map(t=>{const p=data.prepared.find(x=>x.id=
 function available(a,r){return !r.cleanDocument||a.role==='manager'||(r.cleanDocument.completion==='all-signatures'?!!r.slots[0]?.ink:r.cleanDocument.published===true);}
 function eligible(r,slot){if(!r.cleanDocument||r.cleanDocument.completion!=='all-signatures'||!r.slots[0]?.ink)return r.slots.find(s=>!s.ink);return slot?r.slots.find(s=>s.id===slot&&!s.ink):r.slots.find(s=>!s.ink);}
 function ownsNext(r,a){const s=r.cleanDocument?.completion==='all-signatures'&&r.slots[0]?.ink?r.slots.find(s=>!s.ink&&s.account===a.id&&s.role===a.role):r.slots.find(s=>!s.ink);return s;}
-async function info(c,a,scope){
+async function profile(c,a,{requireProfile=true}={}){
  if(a.role!=='manager')fail(403,'المدير فقط');
  const stage=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1 FOR SHARE',[a.school])).rows[0]?.payload||{};
- const school=clean(String(stage.school||''),150,true),directorName=clean(String(stage.director||''),150,true);
+ const school=clean(String(stage.school||''),150),director=clean(String(stage.director||''),150);
+ const profileReady=!!school&&!!director;
+ if(requireProfile&&!profileReady)fail(409,'أكمل اسم المدرسة واسم المدير في الإعدادات قبل إصدار المعاملة.');
+ return {stage,school,director,profileReady};
+}
+async function info(c,a,scope,options){
+ const {stage,school,director:directorName,profileReady}=await profile(c,a,options);
  const roster=[{account:a.id,name:directorName,role:'manager',roles:['مدير المدرسة',...(stage.directorRoles40||[]).filter(x=>typeof x==='string')]}];
  const bound=(await c.query("SELECT b.source_staff_id AS source,b.account FROM hani_staff_account_bindings b JOIN hani_sign_accounts s ON s.id=b.account AND s.school=b.school AND s.active=true AND s.role='teacher' JOIN hani_sign_credentials k ON k.account=s.id WHERE b.school=$1 FOR SHARE OF b,s,k",[a.school])).rows;
  for(const x of bound){const candidates=(stage.staff||[]).filter(p=>String(p.id)===x.source);if(candidates.length===1){const p=candidates[0];roster.push({account:x.account,source:x.source,name:clean(p.name,150,true),role:'teacher',roles:(p.roles||[]).filter(x=>typeof x==='string').slice(0,30)});}}
@@ -60,7 +66,7 @@ async function info(c,a,scope){
  const maps=Object.fromEntries(teachers.map(t=>[t.source,t.account]));
  const query=(await c.query("SELECT DISTINCT ON(grade,section,weekday) grade,section,weekday,periods FROM hani_class_timetable WHERE school=$1 AND effective<=$2 ORDER BY grade,section,weekday,effective DESC",[a.school,scope?.to||new Date().toISOString().slice(0,10)])).rows;
  const assignments=[];for(const cl of query)for(const p of cl.periods||[]){const account=maps[p.teacher]||p.teacher;if(teachers.some(t=>t.account===account)&&typeof p.subject==='string'&&!assignments.some(x=>x.account===account&&x.grade===cl.grade&&x.section===cl.section&&x.subject===p.subject))assignments.push({account,grade:cl.grade,section:cl.section,subject:p.subject});}
- const guides=require('../official-guides/manifest.json');return {school,director:directorName,roster,students,assignments,supervisors:supervisors.map(x=>({account:x.id,name:'المشرف التربوي',role:'supervisor'})),meetingTemplates:catalogTemplates(),roles:Object.entries(data.role).map(([name,[page,tasks]])=>({name,page,tasks:lineList(tasks),templateId:roleRefs[name]||14})),committees:Object.entries(committees).map(([name,p])=>({name,...p,templateId:committeeRefs[name],tasks:lineList(data.committees[name]?.[1])})),guides:{documents:guides.documents.map(({id,title,edition,category,pages})=>({id,title,edition,category,pages})),unavailable:guides.unavailable}};
+ const guides=require('../official-guides/manifest.json');return {school,director:directorName,profileReady,roster,students,assignments,supervisors:supervisors.map(x=>({account:x.id,name:'المشرف التربوي',role:'supervisor'})),meetingTemplates:catalogTemplates(),roles:Object.entries(data.role).map(([name,[page,tasks]])=>({name,page,tasks:lineList(tasks),templateId:roleRefs[name]||14})),committees:Object.entries(committees).map(([name,p])=>({name,...p,templateId:committeeRefs[name],tasks:lineList(data.committees[name]?.[1])})),guides:{documents:guides.documents.map(({id,title,edition,category,pages})=>({id,title,edition,category,pages})),unavailable:guides.unavailable}};
 }
 function people(ids,roster){if(!Array.isArray(ids)||ids.length>30||new Set(ids).size!==ids.length)fail(400,'حدد الموقعين دون تكرار');return ids.map(id=>{const p=roster.find(x=>x.account===id);if(!p)fail(409,'حساب موقع غير مرتبط أو غير متاح');return p;});}
 function reserved(v){if(/^(?:بداية الاختبارات(?: الشهرية)?|جدول الأعمال|التوصيات المقترحة|القرارات المعتمدة|موعد الاجتماع القادم|مسار التوقيعات|الحاضرون|المقرون بالمهام والمسؤوليات|الملف المتكامل للقرار والتكليف والمهام|محضر الاجتماع العام)(?:$|[ :])/m.test(v))fail(400,'لا تدخل عناوين القالب داخل حقل النص');return v;}
@@ -137,4 +143,4 @@ async function footer(c,a,input,scope,number,id){
  r.cleanDocument={schema:1,kind:'weekly-footer',title,date,school:doc.school,director:doc.director,participants,completion:'all-signatures',issuer:a.id,fields,requestHash:sha(JSON.stringify(canonical(input)))};r.transactionNumber=number;r.academicScope=term.selection(scope.academicYear,scope.semester);return r;
 }
 
-module.exports={info,build,reference,shape,isClean,available,eligible,ownsNext,sourceBytes,weeklyRows,rowData,footer,requestHash:input=>sha(JSON.stringify(canonical(input)))};
+module.exports={info,profile,templateIds:()=>templates.map(t=>t.id),build,reference,shape,isClean,available,eligible,ownsNext,sourceBytes,weeklyRows,rowData,footer,requestHash:input=>sha(JSON.stringify(canonical(input)))};

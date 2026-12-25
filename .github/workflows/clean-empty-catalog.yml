@@ -1,0 +1,22 @@
+name: Clean empty school catalog acceptance
+on:
+  push:
+    branches: [task/clean-empty-catalog-20261225, task/clean-v5-integrated-20261225, hani-v5-6-development]
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker build -f Dockerfile.clean -t hani-clean-fixture .
+      - name: Test real clean image with disposable database
+        run: |
+          docker network create clean-empty-fixture
+          docker run -d --rm --name clean-empty-pg --network clean-empty-fixture -e POSTGRES_USER=hani_test -e POSTGRES_PASSWORD=synthetic_fixture -e POSTGRES_DB=hani_clean_empty postgres:16
+          trap 'docker stop clean-empty-pg || true; docker network rm clean-empty-fixture || true' EXIT
+          for i in $(seq 1 30); do if docker exec clean-empty-pg pg_isready -U hani_test -d hani_clean_empty; then break; fi; sleep 2; done
+          docker run --rm --network clean-empty-fixture --entrypoint node -e HANI_DATABASE_URL=postgresql://hani_test:synthetic_fixture@clean-empty-pg:5432/hani_clean_empty -e HANI_LOCAL_ACCEPTANCE=1 -e HANI_CLEAN_APPLICATION=1 -e HANI_ACADEMIC_TERMS=ENABLE_ACADEMIC_TERMS_V1 -e PORT=0 -e HANI_PILOT_RELEASE_SHA=1111111111111111111111111111111111111111 -e HANI_PILOT_RELEASE_NUMBER=910 -e HANI_PILOT_DEPLOYED_AT=2028-01-01T00:00:00Z -v "$PWD/tests/clean-empty-catalog-image.cjs:/tmp/clean-empty-catalog-image.cjs:ro" hani-clean-fixture /tmp/clean-empty-catalog-image.cjs

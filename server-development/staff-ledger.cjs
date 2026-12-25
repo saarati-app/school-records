@@ -45,7 +45,7 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
  if(old.withdrawnAccountabilityOnly===true&&old.cancelled?.source==='staff-absence-withdrawal')fail(409,'الغياب محفوظ والمساءلة ملغاة؛ يلزم تصحيح مستقل قبل إعادة إصدارها');
  if(!reviewed)return {id,created:false};
  const structured=old.accountability?.schema===1 && old.accountability.teacher===e.teacher && old.accountability.from===e.from && old.accountability.to===e.to;
- if(structured)return {id,created:false,structured:true};
+ if(structured)return {id,created:false,structured:true,...(old.accountability.previousCancelledRecord?{reissueOf:old.accountability.previousCancelledRecord}:{})};
  // Generic historic records are never rewritten once signed, approved, edited,
  // delegated or archived. A pristine version-1 draft may gain its typed reply
  // contract atomically, preserving body, original ID, slots and number.
@@ -118,9 +118,9 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
   const results=[];
   for(const e of events){
    const saved=await addTx(c,a,e,{review:true});const draft=simulate?null:await draftTx(c,a,e.key,true,reviewedCalendar&&!saved.created,saved.reissueOf||null);
-   results.push({...saved,teacher:e.teacher,draft});
+   results.push({...saved,teacher:e.teacher,draft,...(draft?.reissueOf?{reissueOf:draft.reissueOf}:{})});
   }
-  const created=events.filter(e=>results.some(r=>r.key===e.key&&r.created)),fresh=created.filter(e=>!results.find(r=>r.key===e.key).reissueOf),reissued=created.filter(e=>!fresh.includes(e));
+  const created=events.filter(e=>results.some(r=>r.key===e.key&&r.created)),fresh=created.filter(e=>!results.find(r=>r.key===e.key).reissueOf),reissued=events.filter(e=>results.some(r=>r.key===e.key&&r.reissueOf));
   if(created.length>0&&created.length!==events.length)fail(409,'جزء من الغياب محفوظ مسبقًا؛ راجع السجلات قبل إعادة النشر');
   if(created.length&&!fresh.length&&Object.keys(choices).length)fail(409,'لا توجد حصص انتظار جديدة للتعديل؛ أعد عرض الخطة');
   const waiting=await integrateWaiting(c,a,fresh,{review:fresh.length>0,choices,simulate});
@@ -246,13 +246,13 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false}={}
    const results=[];for(const e of events){const saved=await addTx(c,a,e),draft=await draftTx(c,a,e.key,true,reviewedCalendar&&!saved.created);results.push({...saved,teacher:e.teacher,draft});}
    return {results,waiting:await integrateWaiting(c,a,events.filter(e=>results.some(r=>r.key===e.key&&r.created)))};
   }
-  const {results,created,fresh,waiting}=await reviewedCycle(c,a,events,choices,false);
+  const {results,created,fresh,reissued,waiting}=await reviewedCycle(c,a,events,choices,false);
   if(created.length&&planDigest(events,waiting)!==b.waitingPlan.fingerprint)fail(409,'تغير الجدول أو إتاحة البدلاء؛ أعد مراجعة خطة الانتظار قبل النشر');
   if(created.length&&await savedAssignmentActivation(c,a,fresh,waiting))fail(409,'حصص المعلم المحفوظة لا تطابق جدول الانتظار المعتمد؛ فعّل الإسناد أولًا. لم يُنشر الغياب.');
   for(const item of results)await signReviewedDraft(c,a,item.draft,item.teacher,b.ink);
   if(!created.length){
    const from=events.map(x=>x.from).sort()[0],to=events.map(x=>x.to).sort().at(-1),duties=await require('./staff-waiting-duty.cjs').read(c,a.school,from,to);
-   for(const d of duties.filter(x=>events.some(e=>e.teacher===x.original&&e.from<=x.date&&x.date<=e.to))){let day=waiting.find(x=>x.date===d.date);if(!day)waiting.push(day={date:d.date,jobs:[],unassigned:[],signatureDrafts:[]});day.signatureDrafts.push({id:d.recordId,created:false,grade:d.grade,section:d.section,period:d.period,original:d.original,cover:d.cover});}
+   for(const d of duties.filter(x=>events.some(e=>!reissued.includes(e)&&e.teacher===x.original&&e.from<=x.date&&x.date<=e.to))){let day=waiting.find(x=>x.date===d.date);if(!day)waiting.push(day={date:d.date,jobs:[],unassigned:[],signatureDrafts:[]});day.signatureDrafts.push({id:d.recordId,created:false,grade:d.grade,section:d.section,period:d.period,original:d.original,cover:d.cover});}
   }
   return {results,waiting};
  })},

@@ -80,7 +80,7 @@ test('actual manager withdraws exact absence and waiting, preserves tombstone an
  assert.deepEqual(await records.read(m,otherAbsence),bTombstone);assert.deepEqual((await pool.query('SELECT * FROM hani_sign_audit WHERE record=$1 ORDER BY version,action',[otherAbsence])).rows,oldAudit);
  assert.deepEqual(await records.read(m,secondDuty.id),beforeWait);assert.deepEqual(await records.pdf(m,secondDuty.id,completedWait.version),originalPdf);assert.deepEqual((await pool.query('SELECT state FROM hani_student_days WHERE school=$1 AND student=$2 AND day=$3',[school,pupil.id,day])).rows[0].state,pupilAfter);
  assert.deepEqual((await records.teacherTasks(cover)).filter(t=>t.record===secondDuty.id),priorTasks.filter(t=>t.record===secondDuty.id));
- const retry=await api('batch-absence',rpInput);assert.equal(retry.results[0].draft.id,newId);assert.equal(retry.results[0].created,false);
+ const retry=await api('batch-absence',rpInput);assert.equal(retry.results[0].draft.id,newId);assert.equal(retry.results[0].created,false);assert.equal(retry.waiting[0].signatureDrafts.length,0);assert.equal(retry.waiting[0].preservedWaiting[0].recordId,secondDuty.id);
  await assert.rejects(()=>staff.waitingPlan(m,{expectedAccount:m.id,events:[events[1]],createDrafts:true,choices:{}}),{status:409});
  let newDoc=await records.read(m,newId);assert.equal(newDoc.accountability.previousCancelledRecord,otherAbsence);assert.ok(newDoc.slots[0].ink);assert.equal(newDoc.slots[1].ink,null);
  await assert.rejects(()=>records.change(tb,otherAbsence,bTombstone.version,'sign',{slot:'teacher',ink,method:'remote'}),{status:409});

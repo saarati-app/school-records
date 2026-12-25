@@ -79,11 +79,17 @@ for(const [name,engine] of browserEngines)test(name+' returning role: encrypted 
  // End that synthetic server connection before a distinct offline reload so a
  // permanently open artificial HTTP socket does not contaminate Chromium reload.
  if(stalledResponse&&!stalledResponse.destroyed)stalledResponse.destroy();
- // WebKit and actual Edge use a real TCP shutdown for the full reload. CDP
- // offline emulation after the intentionally stalled response can itself leave
- // an Edge navigation uncommitted. The worker still has to deliver the real
- // cached public shell; no server response is possible during these reloads.
- const realReloadOutage=name==='webkit'||edge;
+ // Keep the deliberately stalled-body regression separate from the subsequent
+ // cold offline document reload. Chromium can hang a reload of the particular
+ // page that consumed a cancelled body, even after cache repair. Use a fresh
+ // page in the SAME role/device context, retaining the actual encrypted vault,
+ // worker and CacheStorage. Verify the worker controls the online reopen first.
+ await p.close();p=await context.newPage();p.on('request',r=>reopenEvents.push('request '+new URL(r.url()).pathname));p.on('response',r=>reopenEvents.push('response '+r.status()+' '+new URL(r.url()).pathname));p.on('requestfailed',r=>reopenEvents.push('failed '+new URL(r.url()).pathname+' '+r.failure()?.errorText));p.on('pageerror',e=>reopenEvents.push('pageerror '+e.message));
+ await p.goto(url+'/hani-offline.html');await p.locator('#offlineNav').waitFor({state:'visible'});await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ // Test actual TCP unavailability on every engine rather than CDP emulation.
+ // The next full page.reload must obtain the verified public shell from the
+ // worker, since the synthetic server has stopped accepting connections.
+ const realReloadOutage=true;
  async function disconnectReload(){if(realReloadOutage){await new Promise(r=>{server.close(r);server.closeAllConnections()});assert.equal(server.listening,false);if(edge)console.log('HANI_EDGE_REAL_TRANSPORT_DOWN');}else await context.setOffline(true);}
  async function reconnectReload(){if(realReloadOutage){await new Promise((r,j)=>{server.once('error',j);server.listen(port,'127.0.0.1',()=>{server.removeListener('error',j);r();})});}else await context.setOffline(false);}
  async function reloadOffline(){try{await p.reload({waitUntil:'domcontentloaded'});}catch(e){const state=await Promise.race([p.evaluate(async()=>({ready:document.readyState,url:location.href,state:document.getElementById('state')?.textContent,worker:navigator.serviceWorker?.controller?.scriptURL,network:document.documentElement.dataset.haniNetwork,active:(await navigator.serviceWorker?.getRegistration('/'))?.active?.scriptURL})).catch(()=>null),new Promise(r=>setTimeout(()=>r(null),2000))]);console.log('HANI_OFFLINE_RELOAD_DIAG',name,JSON.stringify({edge,realReloadOutage,listening:server.listening,events:reopenEvents.slice(-35),state}));throw e;}}

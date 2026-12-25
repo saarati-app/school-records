@@ -81,6 +81,18 @@ function formation(committee,roster,chosen){
  return {matched,missing,nominees:nominees.length,expected:spec.nominees,page:spec.page};
 }
 function reference(a,input){if(!uuid.test(input?.requestId||'')||!['meeting','letter','assignment','weekly'].includes(input?.kind))fail(400,'Invalid clean document request');return (input.kind==='meeting'?'v5-meeting-':input.kind==='weekly'?'v5-editorial-':'clean-document-')+sha(a.school+'\nclean-v1\n'+input.kind+'\n'+input.requestId);}
+// A stamp is copied once from the authenticated manager's own saved identity.
+/// The client chooses a revision explicitly; it never supplies image bytes.
+async function assignmentStamp(c,a,fields){
+ if(Object.hasOwn(fields,'stamp')||Object.hasOwn(fields,'stampData'))fail(400,'اختر ختم المدرسة المحفوظ من إعدادات المدير.');
+ const revision=fields.stampRevision;
+ if(revision===undefined||revision===null)return {};
+ if(!Number.isSafeInteger(revision)||revision<1)fail(400,'اختر الختم المحفوظ قبل إرسال الخطاب.');
+ const saved=(await c.query('SELECT revision,stamp_png FROM public.hani_manager_identity WHERE account=$1 AND school=$2',[a.id,a.school])).rows[0];
+ if(!saved||saved.revision!==revision||!saved.stamp_png)fail(409,'تغير ختم المدرسة أو أزيل. اختر الختم المحفوظ مرة أخرى.');
+ const stamp=require('./manager-identity.cjs').safeStamp({type:'image/png',data:saved.stamp_png.toString('base64')});
+ return {stampRevision:revision,stamp:'data:image/png;base64,'+stamp.toString('base64')};
+}
 async function build(c,a,input,scope,number,recordId){
  if(!scope||scope.semester!==1)fail(409,'اعتمد حدود الفصل الأول قبل إنشاء المعاملة');
  const doc=await info(c,a,scope),kind=input.kind,manager=doc.roster[0],fields=input.fields||{},date=day(fields.date);await term.lockCurrent(c,a,scope,date,date);
@@ -106,7 +118,7 @@ async function build(c,a,input,scope,number,recordId){
   if(fields.table!==undefined){if(!Array.isArray(fields.table)||fields.table.some(row=>!Array.isArray(row)))fail(400,'جدول الخطاب غير صحيح');const normalized=require('./native-letter-table.cjs').normalize({version:1,rows:fields.table.map(row=>row.map(cell=>({text:cell.text, ...(cell.account?{signer:(()=>{const p=[...doc.roster,...doc.supervisors].find(x=>x.account===cell.account);if(!p)fail(409,'الموقع غير متاح');return {account:p.account,role:p.role,...(p.source?{sourceStaff:p.source}:{})};})()}: {})})))});table=normalized.rows.map((row,i)=>row.map((cell,j)=>{if(cell.signer){const p=[...doc.roster,...doc.supervisors].find(x=>x.account===cell.signer.account);participants.push(person('cell-'+(i+1)+'-'+(j+1),p,'توقيع الخطاب'));}return {text:cell.text,...(cell.signer?{account:cell.signer.account}:{})};}));}
   const quick=people(fields.signers||[],doc.roster).filter(p=>p.account!==a.id);participants.push(...quick.map((p,i)=>person('signer-'+(i+1),p,'إقرار الاطلاع على الخطاب')));participants.unshift(managerEntry);title='خطاب رسمي — '+topic;body=title+'\nتاريخ الخطاب: '+date+'\nمن: مدير '+school+'\nإلى: '+recipient+'\n'+content;details={recipient,topic,content,table,signers:quick.map(x=>x.account)};
  }else if(kind==='assignment'){
-  const p=people([fields.teacher],doc.roster)[0];if(p.role!=='teacher')fail(400,'اختر المعلم المكلف');const from=day(fields.from),to=day(fields.to);term.checkDates(scope,from,to);const reason=clean(fields.reason,300,true),content=text(fields.content||'',3000);title='تكليف معلم بالقيام بأعمال مدير المدرسة';body=title+'\nتاريخ الخطاب: '+date+'\nالمعلم: '+p.name+'\nمن: '+from+'\nإلى: '+to+'\n'+reason+'\n'+content;participants.push(managerEntry,person('teacher',p,'إقرار استلام التكليف'));details={teacher:p.account,from,to,reason,content};
+  const p=people([fields.teacher],doc.roster)[0];if(p.role!=='teacher')fail(400,'اختر المعلم المكلف');const from=day(fields.from),to=day(fields.to);term.checkDates(scope,from,to);const reason=clean(fields.reason,300,true),content=text(fields.content||'',3000);title='تكليف معلم بالقيام بأعمال مدير المدرسة';body=title+'\nتاريخ الخطاب: '+date+'\nالمعلم: '+p.name+'\nمن: '+from+'\nإلى: '+to+'\n'+reason+'\n'+content;participants.push(managerEntry,person('teacher',p,'إقرار استلام التكليف'));details={teacher:p.account,from,to,reason,content,...await assignmentStamp(c,a,fields)};
  }else {
   const p=people([fields.teacher],doc.roster)[0];if(p.role!=='teacher')fail(400,'اختر المعلم');const student=doc.students.find(x=>x.id===fields.student),subject=clean(fields.subject,100,true);if(!student)fail(409,'الطالب غير موجود');const matches=(await c.query("SELECT DISTINCT ON(weekday) periods FROM hani_class_timetable WHERE school=$1 AND grade=$2 AND section=$3 AND effective<=$4 ORDER BY weekday,effective DESC",[a.school,student.grade,student.section,date])).rows.flatMap(x=>x.periods||[]).filter(x=>x.subject===subject);
   if(!matches.length||matches.some(x=>x.teacher!==p.account&&x.teacher!==p.source))fail(409,'الطالب والمادة خارج الإسناد المعتمد للمعلم');

@@ -1,7 +1,7 @@
 name: V5 new meeting extensions acceptance
 on:
   push:
-    branches: [task/v5-new-meetings-20261224]
+    branches: [task/v5-meetings-signature-only-20261225, task/v5-new-meetings-20261224]
 permissions:
   contents: read
 jobs:

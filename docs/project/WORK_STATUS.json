@@ -6044,5 +6044,46 @@
     "external": 51714393648,
     "physical": "Awaiting physical user acceptance; no school data modified by rollout.",
     "remaining": "Saved-but-unsent raw meeting atomic correction/cancel not yet implemented; sent preapproval edit/reissue/cancel is verified. Weekly aggregate local model labeled; individual exact official PDF verified. Second semester, automatic update remain deferred."
+  },
+  "v5_direct_tasks_sign_only_prelaunch02_20261225": {
+    "status": "live_verified",
+    "release": "V5.36",
+    "sha": "fd0b624ac29ccf400d9ae55fc4ec33da87c80e65",
+    "verified_at": "2026-12-25T09:15:01Z",
+    "scope": "Direct role-safe raw manager tasks/bell and exact teacher signing; full-card touch, colored task state and prominent count; bounded inline coalesced portal refresh; new typed sign-only waiting and meetings autoarchive with real ink; new classified absence reason/acceptance and final signature; guarded WebKit meeting navigation recovery; immutable checkpoint 02.",
+    "full": 51759783093,
+    "rootless": 51759782984,
+    "stage": 51760774587,
+    "stage_job": 160015220264,
+    "external": 51761252922,
+    "external_job": 160016762250,
+    "guide_exact_rerun": 51759782976,
+    "isolated": {
+      "status_cards": 51754724933,
+      "direct_navigation": 51756561716,
+      "teacher_actual_task": 51756561724,
+      "waiting_atomic": 51754753561,
+      "meeting_group": 51759338016,
+      "absence_rejection": 51756524954,
+      "windows_offline": 51758393861,
+      "checkpoint_fixture": 51756665879
+    },
+    "shared_exact": "20 passed, 2 cancelled (owner workspace/private recovery and native hosted preview; previous e98 native 51758707454 passed; mandatory and exact relevant meeting tests passed).",
+    "checkpoint": {
+      "name": "v5-pre-launch-02",
+      "branch": "backup/v5-pre-launch-02",
+      "source_tree": "06940eb3d319d08e8ad791a5705086282f26a136",
+      "files": 966,
+      "pdfs_checked": 217,
+      "portable_zip_bytes": 148333377,
+      "portable_zip_sha256": "0764b040a4532885ef037363c73129838257f92ef0905318044e98964289f38f",
+      "source_blob_check": "pass",
+      "zip_crc_extract_readback": "pass",
+      "mrfqy_named_checkpoint_ready": "2026-12-25T09:13:27Z",
+      "private_post_migration_db_restore_verified": true,
+      "portable_scope": "Git tracked source templates guides instructions; no credentials or live private data."
+    },
+    "physical": "Awaiting physical user acceptance on V5.36; no existing school records were edited. New signed paths apply only to newly issued typed records. Term 2 and automatic release updater still deferred.",
+    "remaining": "Do not touch historic records. Product-identical test-only bounded DOM wait on isolated branch 447b9713 not required for deployment; exact guide rerun green."
   }
 }

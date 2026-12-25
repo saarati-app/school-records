@@ -1,7 +1,7 @@
 /* Fresh shared workflow components; no dependency on previous screens. */
 .clean-task-heading{display:flex;gap:.55rem;align-items:center;flex-wrap:wrap;margin:0 0 .9rem;min-width:0}.clean-task-heading h2{font-size:clamp(1.3rem,2.8vw,2rem);margin:0;flex:1 1 12rem}.clean-task-heading p{flex-basis:100%;margin:.15rem 0}
 .clean-task-list,.clean-task-form,.clean-task-people,.clean-task-signature{display:grid;gap:.75rem;min-width:0}
-.clean-task-card{position:relative;min-width:0;display:flex;align-items:center;flex-wrap:wrap;gap:.6rem;padding:.75rem 1rem;border:1px solid #c4dcd0;border-radius:18px;background:#fff;box-shadow:0 2px 4px #173d2e0e;cursor:pointer}
+.clean-task-card{position:relative;min-width:0;display:flex;align-items:center;flex-wrap:wrap;gap:.6rem;padding:.75rem 1rem;border:1px solid #c4dcd0;border-radius:18px;background:#fff;box-shadow:0 4px 0 #c6dcd0,0 7px 14px #254e3916;cursor:pointer}
 .clean-task-card .clean-task-open{flex:1 1 16rem;text-align:right;color:#204d3f;font-weight:750;font-size:1.05rem;background:transparent;border:0;min-height:42px;padding:.3rem .1rem}
 .clean-task-card>small,.clean-task-card>p{flex-basis:100%;margin:0}.clean-task-badge{font-weight:650;border-radius:999px;padding:.38rem .75rem;white-space:nowrap;background:#f2e8be;color:#70460c;font-size:.85rem}.clean-task-badge.complete{background:#d9efe4;color:#176342}.clean-task-badge.new{background:#dceee6;color:#216844}.clean-task-badge.pending{background:#fbe5e0;color:#8d352c}
 .clean-task-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem;margin:.5rem 0 1rem}

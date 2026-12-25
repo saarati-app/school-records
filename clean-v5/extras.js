@@ -1,5 +1,5 @@
 // Clean, same-document ancillary views. No inherited UI or external frames.
-const labels={home:'الرئيسية',records:'سجلاتي المدرسية','absence-folder':'الغياب والانتظار','absence-days':'الغياب حسب اليوم','absence-event':'مساءلة الغياب','waiting-day':'انتظار اليوم',messages:'المراسلات',reminders:'التذكيرات',absence:'مساءلات المعلمين','absence-new':'تسجيل غياب معلم','absence-teacher':'ملف غياب المعلم','absence-day':'غياب حسب اليوم',waiting:'حصص الانتظار',cumulative:'السجل التراكمي',meetings:'الاجتماعات',meeting:'الاجتماع',letters:'خطاباتي','blank-letter':'خطاب فارغ','assignment-letter':'خطاب تكليف',weekly:'متابعة الأعمال التحريرية',guides:'الأدلة',timetable:'الجدول المدرسي','student-attendance':'حضور وغياب الطلاب','class-followup':'متابعة الطلاب',hodoor:'تعطل حضوري',portfolio:'ملف الإنجاز',notices:'إعلانات المدرسة',tasks:'المهام','documents-archive':'السجلات المحفوظة','other-files':'ملفات أخرى'};
+const labels={home:'الرئيسية',records:'سجلاتي المدرسية','records-daily':'السجلات اليومية','records-weekly':'السجلات الأسبوعية','records-monthly':'السجلات الشهرية','records-annual':'السجلات السنوية','records-general':'السجلات العامة','student-review':'متابعات الطلاب وإفاداتهم','absence-folder':'الغياب والانتظار','absence-days':'الغياب حسب اليوم','absence-event':'مساءلة الغياب','waiting-day':'انتظار اليوم',messages:'المراسلات',reminders:'التذكيرات',absence:'مساءلات المعلمين','absence-new':'تسجيل غياب معلم','absence-teacher':'ملف غياب المعلم','absence-day':'غياب حسب اليوم',waiting:'حصص الانتظار',cumulative:'السجل التراكمي',meetings:'الاجتماعات',meeting:'الاجتماع',letters:'خطاباتي','blank-letter':'خطاب فارغ','assignment-letter':'خطاب تكليف',weekly:'متابعة الأعمال التحريرية',guides:'الأدلة',timetable:'الجدول المدرسي','student-attendance':'حضور وغياب الطلاب','class-followup':'متابعة الطلاب',hodoor:'تعطل حضوري',portfolio:'ملف الإنجاز',notices:'إعلانات المدرسة',tasks:'المهام','documents-archive':'السجلات المحفوظة','other-files':'ملفات أخرى'};
 const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
 const button=(title,fn,cls='btn')=>{const b=el('button',cls,title);b.type='button';b.addEventListener('click',async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){b.dispatchEvent(new CustomEvent('clean-error',{detail:e.message,bubbles:true}));}finally{b.disabled=false;}});return b};
 const title=(root,t,sub)=>{root.append(el('h1','',t));if(sub)root.append(el('p','muted',sub))};
@@ -7,11 +7,12 @@ const tile=(t,fn,sub)=>{const b=button('',fn,'card extra-tile');b.append(el('str
 // Organizer metadata never changes the underlying route, record, template or account IDs.
 const defaultParents=Object.freeze({
  records:'home','absence-folder':'home',letters:'home',timetable:'home','other-files':'home',
- absence:'records',weekly:'records',meetings:'records','student-attendance':'records','documents-archive':'records',messages:'records',
+ 'records-daily':'records','records-weekly':'records','records-monthly':'records','records-annual':'records','records-general':'records',
+ absence:'records-daily',weekly:'records-weekly',meetings:'records-annual','student-attendance':'records-daily','student-review':'records-daily','documents-archive':'records-general',messages:'records-general',
  'absence-new':'absence-folder','absence-days':'absence-folder',waiting:'absence-folder',cumulative:'absence-folder',
  guides:'other-files',hodoor:'other-files',notices:'other-files',portfolio:'other-files',reminders:'other-files'
 });
-const containers=['home','records','absence-folder','other-files','favorites'];
+const containers=['home','records','records-daily','records-weekly','records-monthly','records-annual','records-general','absence-folder','other-files','favorites'];
 const folderNames=new Set(Object.keys(defaultParents));
 const routeParams={absence:['teacher','date'],'absence-new':['teacher','from','to'],'absence-teacher':['teacher'],'absence-event':['teacher','key'],'absence-day':['date'],'waiting-day':['date'],meeting:['id','template'],weekly:['id','date'],letters:['id'],portfolio:['teacher','category'],notices:['edit','before'],'class-followup':['teacher','class','date','period'],hodoor:['id'],tasks:['id'],'documents-archive':['id']};
 const safeRoute=r=>{

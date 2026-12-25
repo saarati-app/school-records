@@ -2,14 +2,14 @@
 .clean-documents .doc-heading h1{font-size:clamp(1.3rem,2.6vw,2rem);margin:.25rem 0}
 .clean-documents .doc-heading p{margin:.3rem 0 .8rem}
 .clean-documents .doc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px;margin-block:12px}
-.clean-documents .doc-record{position:relative;min-width:0;min-height:108px;background:#fff;border:1px solid var(--doc-border);border-radius:18px;box-shadow:0 4px 0 #dbe8df;padding:0;overflow:visible}
-.clean-documents .doc-record-main{padding:18px 46px 16px 14px;width:100%;min-height:108px;border:0;background:transparent;color:inherit;border-radius:18px;font-size:1.12rem;font-weight:700;text-align:center;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:7px}
-.clean-documents .doc-record-main small{display:block;font-weight:400;font-size:.82rem}
-.clean-documents .doc-menu{position:absolute;top:7px;right:8px;z-index:3}
+.clean-documents .doc-record{position:relative;min-width:0;min-height:156px;background:var(--tile-fill,#eef6f2);color:var(--tile-ink,#174c43);border:1px solid var(--tile-edge,#c6dcd0);border-radius:19px;box-shadow:0 5px 0 var(--tile-edge,#c6dcd0),0 9px 17px #254e3920,inset 0 1px 0 #ffffffc9;padding:0;overflow:visible}
+.clean-documents .doc-record-main{padding:16px 21px;width:100%;min-height:156px;border:0;background:transparent;color:inherit;border-radius:18px;font-size:clamp(18px,2vw,24px);font-weight:800;text-align:center;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:7px}
+.clean-documents .doc-record-main small{display:block;font-weight:550;font-size:.9rem;text-align:center;color:inherit}.clean-documents .doc-card-thumb{display:grid;place-items:center;flex:none;width:68px;height:88px;border-radius:6px;border:1px solid var(--tile-edge,#c6dcd0);background:#fff;color:var(--tile-ink,#174c43);font-size:.8rem;line-height:1.1;overflow:hidden}.clean-documents .doc-card-thumb canvas,.clean-documents .doc-card-thumb img{width:100%;height:100%;object-fit:contain;display:block}
+.clean-documents .doc-menu{position:absolute;top:5px;inset-inline-end:5px;z-index:3}
 .clean-documents .doc-menu summary{display:grid;place-items:center;width:34px;height:34px;background:#edf4ef;border-radius:10px;cursor:pointer;list-style:none;line-height:1;font-size:1.5rem;font-weight:bold}
 .clean-documents .doc-menu summary::-webkit-details-marker{display:none}
 .clean-documents .doc-menu[open]{z-index:10}
-.clean-documents .doc-menu-pop{position:absolute;top:40px;right:0;width:190px;background:#fff;border:1px solid var(--doc-border);box-shadow:0 8px 20px #254a3533;border-radius:12px;padding:6px}
+.clean-documents .doc-menu-pop{position:absolute;top:40px;inset-inline-end:0;width:190px;background:#fff;border:1px solid var(--doc-border);box-shadow:0 8px 20px #254a3533;border-radius:12px;padding:6px}
 .clean-documents .doc-menu-pop button{display:block;width:100%;margin:3px 0;text-align:right}
 .clean-documents .doc-tabs,.clean-documents .doc-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .clean-documents .doc-tabs button[aria-pressed=true]{background:var(--doc-green);color:#fff}

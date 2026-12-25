@@ -1,0 +1,38 @@
+name: Teacher portfolio PDF (private)
+on:
+  push:
+    branches:
+      - task/clean-portfolio-pdf-20261226
+      - task/clean-v5-integrated-20261225
+      - hani-v5-6-development
+jobs:
+  portfolio:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_test
+          POSTGRES_DB: hani_portfolio_pdf
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hani_test -d hani_portfolio_pdf"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      HANI_PORTFOLIO_PDF_DB: postgres://hani_test:synthetic_test@127.0.0.1:5432/hani_portfolio_pdf
+      HANI_PDF_PYTHON: /usr/bin/python3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update -qq && sudo apt-get install -y weasyprint fonts-noto-core poppler-utils python3-pil
+      - run: npm install --ignore-scripts --no-audit --no-fund --package-lock=false
+      - run: node --test tests/teacher-portfolio-pdf.pg.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-teacher-portfolio
+          path: test-artifacts/portfolio-pdf

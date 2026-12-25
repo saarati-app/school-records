@@ -24,6 +24,7 @@ sql postgres "CREATE DATABASE hani_acceptance OWNER hani;"
 sql postgres "REVOKE TEMPORARY ON DATABASE hani_acceptance FROM PUBLIC; ALTER DATABASE hani_acceptance SET timezone='UTC';"
 { printf '%s\n' 'SET ROLE hani;'; cat server-development/schema.sql server-development/sessions.sql server-development/account-recovery.sql server-development/academic-terms.sql server-development/legacy-stage.sql; } | podman exec -i "$db" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -f - >/dev/null
 podman exec -i "$db" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -f - < server-development/migrations/project-owner-grant.sql >/dev/null
+podman exec -i "$db" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -f - < server-development/director-portfolio.sql >/dev/null
 podman exec -i "$db" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -f - >/dev/null <<'SQL'
 ALTER TABLE hani_sign_accounts ADD COLUMN login_name text;
 GRANT SELECT,INSERT,UPDATE ON hani_academic_terms TO hani;
@@ -31,11 +32,13 @@ REVOKE DELETE,TRUNCATE ON hani_academic_terms FROM hani;
 CREATE TABLE hani_fixture_history(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,school text NOT NULL,content text NOT NULL);
 REVOKE ALL ON hani_fixture_history FROM PUBLIC;
 GRANT SELECT ON hani_fixture_history TO hani;
+GRANT SELECT,INSERT ON hani_director_portfolio_evidence TO hani;
 INSERT INTO hani_sign_accounts(id,school,role,login_name) VALUES
  ('fixture-owner','hani-acceptance-synthetic','manager','fixture-owner-login'),
  ('acceptance-manager','hani-acceptance-synthetic','manager','old-manager'),
  ('fixture-teacher','hani-acceptance-synthetic','teacher','old-teacher'),
  ('fixture-student','hani-acceptance-synthetic','student','old-pupil');
+INSERT INTO hani_director_portfolio_evidence(id,school,director,school_year,academic_year,semester,category,subcategory,title,name,mime,sha256,content) VALUES('00000000-0000-4000-8000-000000000001','hani-acceptance-synthetic','fixture-owner','2000-2001','1400',1,1,1,'fixture witness','fixture.pdf','application/pdf',repeat('a',64),decode('25504446','hex'));
 INSERT INTO hani_sign_credentials(account,salt,secret_hash,failures,blocked_until) VALUES
  ('fixture-owner','synthetic-owner-salt','synthetic-owner-hash',2,'2027-01-01T00:00:00Z'),
  ('fixture-teacher','synthetic-teacher-salt','synthetic-teacher-hash',0,null);
@@ -62,11 +65,12 @@ orig=$(oid hani_acceptance)
 owner_before=$(sql hani_acceptance "SELECT row_to_json(t)::text FROM hani_sign_credentials t WHERE account='fixture-owner'" | sha256sum)
 term_before=$(sql hani_acceptance "SELECT row_to_json(t)::text FROM hani_academic_terms t WHERE semester=1" | sha256sum)
 db_acl(){ sql postgres "SELECT row(d.datdba,d.datcollate,d.datctype,x.grantor,x.grantee,x.privilege_type,x.is_grantable)::text FROM pg_database d CROSS JOIN LATERAL aclexplode(coalesce(d.datacl,acldefault('d',d.datdba))) x WHERE d.datname='$1' ORDER BY x.grantor,x.grantee,x.privilege_type,x.is_grantable" | sha256sum; }
-object_acl(){ sql "$1" "SELECT row(c.relname,c.relowner,x.grantor,x.grantee,x.privilege_type,x.is_grantable)::text FROM pg_class c CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) x WHERE c.oid='hani_fixture_history'::regclass OR c.oid='hani_project_owner_grant'::regclass ORDER BY c.relname,x.grantor,x.grantee,x.privilege_type,x.is_grantable" | sha256sum; }
+object_acl(){ sql "$1" "SELECT row(c.relname,c.relowner,x.grantor,x.grantee,x.privilege_type,x.is_grantable)::text FROM pg_class c CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) x WHERE c.oid='hani_fixture_history'::regclass OR c.oid='hani_project_owner_grant'::regclass OR c.oid='hani_director_portfolio_evidence'::regclass ORDER BY c.relname,x.grantor,x.grantee,x.privilege_type,x.is_grantable" | sha256sum; }
 db_acl_before=$(db_acl hani_acceptance)
 object_acl_before=$(object_acl hani_acceptance)
-old_state(){ [[ "$(oid hani_acceptance)" == "$orig" && "$(sql hani_acceptance 'SELECT count(*) FROM hani_sign_accounts')" == 4 && "$(sql hani_acceptance 'SELECT count(*) FROM hani_sign_records')" == 1 && "$(sql hani_acceptance 'SELECT count(*) FROM hani_sign_sessions')" == 1 && "$(sql hani_acceptance 'SELECT count(*) FROM hani_academic_terms')" == 2 ]]; }
+old_state(){ [[ "$(sql hani_acceptance 'SELECT count(*) FROM hani_director_portfolio_evidence')" == 1 ]] && [[ "$(oid hani_acceptance)" == "$orig" && "$(sql hani_acceptance 'SELECT count(*) FROM hani_sign_accounts')" == 4 && "$(sql hani_acceptance 'SELECT count(*) FROM hani_sign_records')" == 1 && "$(sql hani_acceptance 'SELECT count(*) FROM hani_sign_sessions')" == 1 && "$(sql hani_acceptance 'SELECT count(*) FROM hani_academic_terms')" == 2 ]]; }
 fresh_state(){
+  [[ "$(sql "$1" 'SELECT count(*) FROM hani_director_portfolio_evidence')" == 0 ]] || return 1
   [[ "$(sql "$1" 'SELECT count(*) FROM hani_sign_accounts')" == 1 && "$(sql "$1" "SELECT id FROM hani_sign_accounts")" == fixture-owner && "$(sql "$1" 'SELECT count(*) FROM hani_sign_credentials')" == 1 && "$(sql "$1" 'SELECT count(*) FROM hani_project_owner_grant')" == 1 ]] || { echo FIXTURE_FRESH_ASSERTION_70_FAILED; return 1; }
   [[ "$(sql "$1" 'SELECT count(*) FROM hani_sign_records')" == 0 && "$(sql "$1" 'SELECT count(*) FROM hani_sign_sessions')" == 0 && "$(sql "$1" 'SELECT count(*) FROM hani_sign_pdf_archive')" == 0 && "$(sql "$1" 'SELECT count(*) FROM hani_fixture_history')" == 0 && "$(sql "$1" 'SELECT count(*) FROM hani_account_recovery_codes')" == 0 ]] || { echo FIXTURE_FRESH_ASSERTION_71_FAILED; return 1; }
   [[ "$(sql "$1" "SELECT row_to_json(t)::text FROM hani_sign_credentials t WHERE account='fixture-owner'" | sha256sum)" == "$owner_before" ]] || { echo FIXTURE_FRESH_ASSERTION_72_FAILED; return 1; }

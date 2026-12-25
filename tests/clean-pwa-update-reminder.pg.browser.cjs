@@ -64,7 +64,7 @@ test('production-like restricted reminder receipts, foreground teacher update an
   console.log('CLEAN_REPEAT_WHILE_UNREAD_COOLDOWN_STABLE_TASK_PASS',key);
   console.log('CLEAN_RESTRICTED_RECEIPTS_REAL_REMINDER_FOREGROUND_AND_PUSH_CUE_PASS',key);
   // Preserve a signed-in teacher and a draft during discovery of a new release.
-  await p.locator('#bell').click();await p.locator('[data-record-id="'+waiting.id+'"]').locator('.clean-task-open').click();const pad=p.locator('canvas.clean-task-ink');await pad.waitFor();const box=await pad.boundingBox();await p.mouse.move(box.x+20,box.y+20);await p.mouse.down();await p.mouse.move(box.x+100,box.y+65);await p.mouse.up();await p.locator('.clean-task-ink-hint[hidden]').waitFor();
+  await p.locator('#bell').click();await p.locator('[data-record-id="'+waiting.id+'"]').locator('.clean-task-open').click();const pad=p.locator('canvas.clean-task-ink');await pad.waitFor();const box=await pad.boundingBox();await p.mouse.move(box.x+20,box.y+20);await p.mouse.down();await p.mouse.move(box.x+100,box.y+65);await p.mouse.up();await p.locator('.clean-task-ink-hint[hidden]').waitFor({state:'attached'});
   Object.assign(assets,makeAssets(949));await p.locator('#refresh').click();await p.locator('#release-label').filter({hasText:'تحديث متاح V5.949'}).waitFor();assert.equal(await p.locator('html').getAttribute('data-release-number'),'946');assert.equal(await pad.count(),1);
   p.once('dialog',d=>d.accept());await p.locator('[data-route=home]').click();await p.locator('html[data-release-number="949"]').waitFor({timeout:25000});await p.locator('[data-view=home]').waitFor();assert.equal(await p.locator('input[name=username]').count(),0);
   // Simulate a slow read on home exactly as a PWA foreground/manual check. A

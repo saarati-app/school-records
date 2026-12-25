@@ -102,7 +102,8 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonic
   await page.bringToFront();
   const openDraft=page.locator('#transferDocuments a'),draftURL=new URL(await openDraft.getAttribute('href'),url);assert.equal(draftURL.pathname,'/hani-sequential-ui.html');assert.equal(draftURL.searchParams.get('portal'),'1');assert.equal(draftURL.searchParams.get('record'),id);assert.equal(draftURL.searchParams.get('role'),'manager');await page.goto(draftURL.href);
   const waitText=(p,selector,value)=>p.waitForFunction(({selector,value})=>document.querySelector(selector).textContent===value,{selector,value});
-  await waitText(page,'#state','بانتظار المدير');
+  await waitText(page,'#state','بانتظار توقيع المدير لإرسال المساءلة');
+  assert.equal(await page.locator('body.manager-accountability-pending').count(),1);for(const selector of ['#connection','main>header','#body','#grant-area','#receipts-area','#refresh','#logout','#cancel-area'])assert.equal(await page.locator(selector).isVisible(),false,selector);
   for(const selector of ['#accountability-origin-from','#accountability-origin-to']){const displayed=await page.locator(selector).textContent();assert.match(displayed,/١٤٤٨\/٠٧\/٠٥/);assert.match(displayed,/٢٠٢٦\/١٢\/١٤/);}const originalRecord=await signing.read(actor,id);assert.equal(originalRecord.accountability.from,day2);assert.equal(originalRecord.accountability.to,day2);
   assert.equal(await page.locator('#sign.accountability-required').isVisible(),true);
   assert.equal(await page.locator('#approve').isVisible(),false);
@@ -112,7 +113,7 @@ test('WebKit reviewed transfer: explicit confirmation, stale revocation, canonic
    await p.mouse.move(b.x+b.width*.2,b.y+b.height*.3);await p.mouse.down();await p.mouse.move(b.x+b.width*.6,b.y+b.height*.6,{steps:9});await p.mouse.up();
    await p.locator('#sign').click();await waitText(p,'#status','تم حفظ التوقيع في الخادم');
   };
-  await sign(page);await waitText(page,'#state','بانتظار المعلم');
+  await sign(page);await waitText(page,'#state','بانتظار إفادة المعلم وتوقيعه');
   assert.equal(await page.locator('.accountability-required').count(),0);
   assert.equal((await inboxFor(teacherPage)).some(x=>x.id===id&&x.kind==='signature-request'),true);
   assert.equal((await inboxFor(otherPage)).some(x=>x.id===id),false);

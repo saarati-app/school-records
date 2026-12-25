@@ -15,10 +15,11 @@ const defaultParents=Object.freeze({
 });
 const containers=['home','records','records-daily','records-weekly','records-monthly','records-annual','records-general','absence-folder','other-files','favorites'];
 const folderNames=new Set(Object.keys(defaultParents));
-const routeParams={absence:['teacher','date'],'absence-new':['teacher','from','to'],'absence-teacher':['teacher'],'absence-event':['teacher','key'],'absence-day':['date'],'waiting-day':['date'],meeting:['id','template'],weekly:['id','date'],letters:['id'],portfolio:['teacher','category'],notices:['edit','before'],'class-followup':['teacher','class','date','period'],hodoor:['id'],tasks:['id'],'documents-archive':['id']};
+const routeParams={absence:['teacher','date'],'absence-new':['teacher','from','to'],'absence-teacher':['teacher'],'absence-event':['teacher','key'],'absence-day':['date'],'waiting-day':['date'],meeting:['id','template','templateId','roleName','committee'],weekly:['id','date'],letters:['id'],portfolio:['teacher','category'],notices:['edit','before'],'class-followup':['teacher','class','date','period'],hodoor:['id'],tasks:['id'],'documents-archive':['id']};
 const safeRoute=r=>{
  if(!r||typeof r.name!=='string'||!Object.hasOwn(labels,r.name)||r.name==='home')return null;
- const allowed=routeParams[r.name]||[],params=Object.fromEntries(Object.entries(r.params||{}).filter(([k,v])=>allowed.includes(k)&&typeof v==='string'&&v.length<=160&&!/[\x00-\x1f\x7f]/.test(v)));
+ const allowed=routeParams[r.name]||[],params=Object.fromEntries(Object.entries(r.params||{}).map(([k,v])=>[k,k==='templateId'&&Number.isInteger(v)?String(v):v]).filter(([k,v])=>allowed.includes(k)&&typeof v==='string'&&v.length<=160&&!/[\x00-\x1f\x7f]/.test(v)));
+ if(r.name==='meeting'&&(params.templateId||params.template)){const t=Number(params.templateId||params.template);if(![12,14,15,16,17,18,19,20,21,22,23,24,25,26,27,39,40,41,42].includes(t)||params.roleName&&params.committee)return null;delete params.template;params.templateId=String(t);}
  return {name:r.name,params};
 };
 const key=r=>JSON.stringify([r.name,Object.entries(r.params||{}).sort()]);
@@ -45,10 +46,18 @@ function cleanOrganizer(x){
  for(const [name,value] of Object.entries(out))if(value.parent&&!canPlace(out,name,value.parent))delete value.parent;
  return out;
 }
+const timingLabels={daily:'يومي',weekly:'أسبوعي',monthly:'شهري هجري',date:'تاريخ محدد','term-start':'بداية كل فصل دراسي'};
+const defaultTermReminders=[['15','اجتماع التهيئة وبداية الفصل الدراسي'],['14','اجتماع التعريف بالأوصاف الوظيفية'],['20','اجتماع توزيع المهام الإدارية'],['18','اجتماع تشكيل اللجان المدرسية'],['19','اجتماع تشكيل فرق العمل']].map(([templateId,title])=>({id:'term-start-'+templateId,target:{name:'meeting',params:{templateId}},title,frequency:'term-start',start:'1970-01-01'}));
+const templateContainers=[...containers,'meetings','letters'];
+const displayName=(v,n=160)=>typeof v==='string'&&v.trim().length>0&&v.trim().length<=n&&!/[\x00-\x1f\x7f]/.test(v)?v.trim():null;
+const templateOrigin=r=>r?.name==='meeting'&&r.params?.templateId&&!r.params.id?'meetings':['blank-letter','assignment-letter'].includes(r?.name)&&Object.keys(r.params||{}).length===0?'letters':null;
+function cleanShortcuts(raw){const out=Object.create(null);for(const v of Object.values(raw||{}).slice(0,100)){const target=safeRoute(v?.target),origin=templateOrigin(target),title=displayName(v?.title);if(!origin||!title||!templateContainers.includes(v.parent))continue;out[key(target)]={target,title,origin,parent:v.parent,...(displayName(v.label,48)?{label:displayName(v.label,48)}:{})};}return out}
+function templateView(shortcuts,route,title,origin){const target=safeRoute(route);if(!target||templateOrigin(target)!==origin)return null;const stored=shortcuts[key(target)];return {target,origin,key:key(target),title:stored?.title||title,label:stored?.label||title,parent:stored?.parent||origin};}
 const norm=x=>{
  const favorites=Array.isArray(x?.favorites)?x.favorites.map(safeRoute).filter(Boolean).slice(0,80):[];
- const reminders=Array.isArray(x?.reminders)?x.reminders.flatMap(r=>{const t=safeRoute(r?.target);if(!t||typeof r.id!=='string'||r.id.length>80||!['daily','weekly','monthly','date'].includes(r.frequency)||!legitimateDate(r.start))return[];if(r.frequency==='weekly'&&(!Number.isInteger(r.weekday)||r.weekday<0||r.weekday>6))return[];if(r.frequency==='monthly'&&(!Number.isInteger(r.day)||r.day<1||r.day>30))return[];return [{id:r.id,target:t,frequency:r.frequency,start:r.start,weekday:r.weekday,day:r.day}]}).slice(0,100):[];
- return {favorites:[...new Map(favorites.map(f=>[key(f),f])).values()],reminders,organizer:cleanOrganizer(x?.organizer)};
+ const reminders=Array.isArray(x?.reminders)?x.reminders.flatMap(r=>{const t=safeRoute(r?.target);if(!t||typeof r.id!=='string'||r.id.length>80||!Object.hasOwn(timingLabels,r.frequency)||!legitimateDate(r.start))return[];if(r.frequency==='weekly'&&(!Number.isInteger(r.weekday)||r.weekday<0||r.weekday>6))return[];if(r.frequency==='monthly'&&(!Number.isInteger(r.day)||r.day<1||r.day>30))return[];return [{id:r.id,target:t,frequency:r.frequency,start:r.start,weekday:r.weekday,day:r.day,...(displayName(r.title)?{title:displayName(r.title)}:{})}]}).slice(0,100):[];
+ if(x?.termRemindersInitialized!==true)for(const r of defaultTermReminders){if(!reminders.some(v=>v.id===r.id||v.frequency==='term-start'&&key(v.target)===key(r.target)))reminders.push(r);}
+ return {...(x&&typeof x==='object'&&!Array.isArray(x)?x:{}),favorites:[...new Map(favorites.map(f=>[key(f),f])).values()],reminders:reminders.slice(0,100),termRemindersInitialized:true,organizer:cleanOrganizer(x?.organizer),shortcuts:cleanShortcuts(x?.shortcuts)};
 };
 const storageKey=ctx=>'manzoomati.clean.preferences.'+ctx.me.id;
 async function prefs(ctx){
@@ -66,11 +75,11 @@ async function mutate(ctx,fn){
   try{await ctx.api('legacy-stage',{method:'POST',term:false,body:{revision:snapshot.revision||0,expectedAccount:ctx.me.id,payload}});return next}catch(e){if(e.status!==409||attempt===3)throw e}
  }
 }
-const routeTitle=(data,r)=>data.organizer[r.name]?.label||labels[r.name]||r.name;
+const routeTitle=(data,r,fallback)=>data.shortcuts?.[key(r)]?.label||data.shortcuts?.[key(r)]?.title||fallback||data.organizer[r.name]?.label||labels[r.name]||r.name;
 export async function toggleFavorite(ctx,route){
  const r=safeRoute(route);if(!r){ctx.notice('هذا القسم لا يُضاف للمفضلة.','error');return false}
  if(ctx.me.role!=='manager')r.params={};
- let added=false;await mutate(ctx,p=>{const old=p.favorites.some(x=>key(x)===key(r));added=!old;p.favorites=old?p.favorites.filter(x=>key(x)!==key(r)):[...p.favorites,r];if(old&&p.organizer[r.name]?.parent==='favorites'&&!Object.keys(r.params).length)delete p.organizer[r.name].parent;return p});
+ let added=false;await mutate(ctx,p=>{const old=p.favorites.some(x=>key(x)===key(r));added=!old;p.favorites=old?p.favorites.filter(x=>key(x)!==key(r)):[...p.favorites,r];if(old&&p.organizer[r.name]?.parent==='favorites'&&!Object.keys(r.params).length)delete p.organizer[r.name].parent;if(old&&p.shortcuts[key(r)]?.parent==='favorites')p.shortcuts[key(r)].parent=p.shortcuts[key(r)].origin;return p});
  ctx.notice(added?'أضيف إلى المفضلة':'أزيل من المفضلة');return added;
 }
 export async function loadOrganizer(ctx){return (await prefs(ctx)).data.organizer}
@@ -79,9 +88,10 @@ export async function organizeCards(ctx,parent,items){
  const {data}=await prefs(ctx),organizer=data.organizer,seen=new Set(),out=[];
  for(const item of items){if(seen.has(item.name))continue;seen.add(item.name);const placement=organizer[item.name]?.parent;if(!placement||placement===parent)out.push({...item,title:organizer[item.name]?.label||item.title});}
  for(const [name,value] of Object.entries(organizer))if(value.parent===parent&&!seen.has(name)){out.push({name,title:value.label||labels[name],subtitle:'قسم من أقسام المنظومة'});seen.add(name)}
- return out.map((x,i)=>({...x,order:i+(organizer[x.name]?.rank||0)})).sort((a,b)=>a.order-b.order).map(({order,...rest})=>rest);
+ for(const v of Object.values(data.shortcuts||{}))if(v.parent===parent&&v.origin!==parent)out.push({name:v.target.name,params:v.target.params,key:key(v.target),title:v.label||v.title,originalTitle:v.title,subtitle:'نموذج معتمد',template:true,origin:v.origin});
+ return out.map((x,i)=>({...x,order:i+(x.template?0:organizer[x.name]?.rank||0)})).sort((a,b)=>a.order-b.order).map(({order,...rest})=>rest);
 }
-const dialog=(heading,ctx)=>{const d=el('dialog','extra-organizer-dialog');d.append(el('h2','',heading));document.body.append(d);d.addEventListener('close',()=>d.remove(),{once:true});ctx.signal?.addEventListener('abort',()=>{if(d.open)d.close()},{once:true});return d};
+const dialog=(heading,ctx)=>{if(!document.querySelector('link[data-module="extras"]')){const style=el('link');style.rel='stylesheet';style.href='/clean-v5/extras.css'+new URL(import.meta.url).search;style.dataset.module='extras';document.head.append(style)}const d=el('dialog','extra-organizer-dialog');d.append(el('h2','',heading));document.body.append(d);d.addEventListener('close',()=>d.remove(),{once:true});ctx.signal?.addEventListener('abort',()=>{if(d.open)d.close()},{once:true});return d};
 const error=(box,e)=>{box.textContent=e.message||'تعذر تنفيذ العملية';};
 function preferenceDialog(ctx,route,parent,action){
  const back=()=>ctx.navigate(parent||route.name,parent?{}:route.params||{});
@@ -107,10 +117,11 @@ function preferenceDialog(ctx,route,parent,action){
   }catch(e){ctx.notice(e.message,'error')}
  })();
 }
-export function folderMenu(ctx,route,{parent}={}){
+export function folderMenu(ctx,route,{parent,title,origin}={}){
  if(!safeRoute(route))return null;
  const details=el('details','extra-folder-menu'),summary=el('summary','','⋮'),menu=el('div','extra-folder-options');summary.setAttribute('aria-label','خيارات '+(labels[route.name]||'القسم'));details.append(summary,menu);
  const add=(label,fn)=>menu.append(button(label,async()=>{details.open=false;try{await fn()}catch(e){ctx.notice(e.message,'error')}}));
+ if(ctx.me.role==='manager'&&origin&&templateOrigin(safeRoute(route))===origin){for(const [name,fn] of templateActions(ctx,route,title||labels[route.name],origin,parent))add(name,fn);return details;}
  add('المفضلة',()=>toggleFavorite(ctx,route));
  if(ctx.me.role==='manager'){
   add('توقيت / تذكير',()=>ctx.navigate('reminders',{targetView:route.name,...(route.params&&Object.keys(route.params).length?{targetParams:JSON.stringify(safeRoute(route).params)}:{})}));
@@ -121,6 +132,20 @@ export function folderMenu(ctx,route,{parent}={}){
   }
  }
  return details;
+}
+export async function loadTemplatePreferences(ctx){return (await prefs(ctx)).data.shortcuts;}
+export function resolveTemplateView(prefs,route,title,origin){return templateView(prefs||{},route,title,origin);}
+export function relocatedTemplates(prefs,parent){return Object.values(prefs||{}).filter(v=>v.parent===parent&&v.origin!==parent);}
+function templatePreferenceDialog(ctx,route,title,origin,parent,kind){
+ void(async()=>{try{const {data}=await prefs(ctx);if(ctx.signal?.aborted)return;const v=templateView(data.shortcuts,route,title,origin);if(!v)throw Error('النموذج غير متاح');
+ const d=dialog(kind==='rename'?'إعادة تسمية النموذج':'نقل النموذج',ctx),status=el('p','muted');
+ const control=kind==='rename'?line(d,'اسم العرض',input('text',v.label)):line(d,'المجلد',select(templateContainers.map(k=>[k,labels[k]||(k==='favorites'?'المفضلة':'ملفات أخرى')]),v.parent));if(kind==='rename')control.maxLength=48;
+ d.append(status,el('p','muted','يتغير مكان عرض النموذج أو اسمه فقط، ولا يتغير المستند الرسمي أو السجل المحفوظ.'),button('حفظ',async()=>{try{if(kind==='rename'&&!displayName(control.value,48))throw Error('اكتب اسمًا واضحًا لا يتجاوز ٤٨ حرفًا');if(kind==='move'&&!templateContainers.includes(control.value))throw Error('حدد المجلد');await mutate(ctx,p=>{const current=templateView(p.shortcuts,route,title,origin),entry={target:current.target,origin,title:current.title,parent:kind==='move'?control.value:current.parent,label:kind==='rename'?control.value.trim():current.label};p.shortcuts[key(current.target)]=entry;if(entry.parent==='favorites'&&!p.favorites.some(f=>key(f)===key(current.target)))p.favorites.push(current.target);else if(current.parent==='favorites'&&entry.parent!=='favorites')p.favorites=p.favorites.filter(f=>key(f)!==key(current.target));return p});d.close();ctx.notice(kind==='rename'?'تم تحديث اسم العرض':'تم نقل النموذج');ctx.navigate(parent||origin,parent==='meetings'&&origin==='meetings'?{tab:route.params?.roleName?'role':route.params?.committee?'committee':[14,18,19,20].includes(Number(route.params?.templateId))?'role':'general'}:{})}catch(e){error(status,e)}},'btn primary'),button('تراجع',()=>d.close()));d.showModal();
+ }catch(e){ctx.notice(e.message,'error')}})();
+}
+export function templateActions(ctx,route,title,origin,parent=origin){
+ const target=safeRoute(route);if(!target||templateOrigin(target)!==origin)return [];
+ return [['المفضلة',async()=>{let added=false;await mutate(ctx,p=>{const current=templateView(p.shortcuts,target,title,origin);if(!p.shortcuts[key(target)])p.shortcuts[key(target)]={target,origin,title:current.title,parent:current.parent};const old=p.favorites.some(f=>key(f)===key(target));added=!old;p.favorites=old?p.favorites.filter(f=>key(f)!==key(target)):[...p.favorites,target];if(old&&p.shortcuts[key(target)]?.parent==='favorites')p.shortcuts[key(target)].parent=origin;return p});ctx.notice(added?'أضيف إلى المفضلة':'أزيل من المفضلة');if(parent==='favorites')ctx.navigate('favorites');}],['توقيت / تذكير',()=>ctx.navigate('reminders',{targetView:target.name,targetParams:JSON.stringify(target.params),targetTitle:title})],['إعادة التسمية',()=>templatePreferenceDialog(ctx,target,title,origin,parent,'rename')],['نقل القسم',()=>templatePreferenceDialog(ctx,target,title,origin,parent,'move')]];
 }
 const today=todayISO;
 const ar=s=>String(s).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
@@ -141,18 +166,23 @@ function dateField(parent,label,value){
 const select=(opts,value)=>{const s=el('select');for(const [k,l] of opts){const o=el('option','',l);o.value=k;s.append(o)}if(value!==undefined)s.value=value;return s};
 async function encode(file){if(!file)return null;if(!['image/png','image/jpeg','application/pdf'].includes(file.type)||file.size>5*1024*1024)throw Error('اختر صورة أو ملف PDF بحجم لا يتجاوز ٥ ميغابايت');const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(file)});return {name:file.name,type:file.type,data}}
 function attachmentPicker(parent){const box=el('input');box.type='file';box.accept='image/png,image/jpeg,application/pdf';box.setAttribute('aria-label','إضافة مرفق أو صورة');return line(parent,'إضافة مرفق أو صورة',box)}
-async function favorites(root,ctx){title(root,'المفضلة');const {data}=await prefs(ctx);const grid=el('div','grid');root.append(grid);if(!data.favorites.length)grid.append(el('p','muted','لا توجد سجلات مفضلة. أضف سجلًا من خياراته.'));for(const r of data.favorites){const item=el('article','card extra-fav');item.append(tile(routeTitle(data,r),()=>ctx.navigate(r.name,r.params)),button('إزالة',async()=>{await toggleFavorite(ctx,r);ctx.navigate('favorites')},'btn'));grid.append(item)}}
+async function favorites(root,ctx){title(root,'المفضلة');const {data}=await prefs(ctx);const grid=el('div','grid');root.append(grid);if(!data.favorites.length)grid.append(el('p','muted','لا توجد سجلات مفضلة. أضف سجلًا من خياراته.'));for(const r of data.favorites){const item=el('article','card extra-fav'),t=data.shortcuts?.[key(r)];item.append(tile(routeTitle(data,r),()=>ctx.navigate(r.name,r.params)),button('إزالة',async()=>{await toggleFavorite(ctx,r);ctx.navigate('favorites')},'btn'));if(ctx.me.role==='manager'&&t){const menu=folderMenu(ctx,r,{parent:'favorites',title:t.title,origin:t.origin});if(menu)item.append(menu)}grid.append(item)}}
 async function reminders(root,ctx,route){
- title(root,'تذكيرات السجلات','تظهر التذكيرات في أعمال اليوم تلقائيًا عند موعدها.');
+ title(root,'تذكيرات السجلات','تظهر التذكيرات في مهامي اليومية تلقائيًا عند موعدها.');
  if(ctx.me.role!=='manager'){root.append(el('p','muted','تذكيرات الإدارة متاحة للمدير.'));return}
- const {data}=await prefs(ctx),dueItems=await dueReminders(ctx).catch(()=>[]);if(ctx.signal?.aborted)return;if(dueItems.length){const todayBox=el('section','panel home-reminders');todayBox.setAttribute('aria-label','تذكيرات اليوم');todayBox.append(el('h2','','أعمالي اليوم'));const actions=el('div','row');for(const item of dueItems)actions.append(button(item.name+' — '+hijri(item.day),()=>ctx.navigate(item.route.name,item.route.params),'btn due-reminder'));todayBox.append(actions);root.append(todayBox);}const panel=el('section','panel extra-form'),selectedRoute=safeRoute({name:route.params?.targetView||'absence-new',params:(()=>{try{return JSON.parse(route.params?.targetParams||'{}')}catch{return {}}})()}),s=line(panel,'السجل',select(Object.keys(labels).filter(k=>k!=='home').map(k=>[k,routeTitle(data,{name:k})]),selectedRoute?.name||'absence-new')),f=line(panel,'التكرار',select([['daily','يومي'],['weekly','أسبوعي'],['monthly','شهري هجري'],['date','تاريخ محدد']],selectedRoute?.name==='weekly'?'weekly':'daily')),start=dateField(panel,'التاريخ',today()),w=line(panel,'اليوم الأسبوعي',select([[0,'الأحد'],[1,'الاثنين'],[2,'الثلاثاء'],[3,'الأربعاء'],[4,'الخميس'],[5,'الجمعة'],[6,'السبت']].map(([v,l])=>[String(v),l]),'0')),day=line(panel,'اليوم من الشهر الهجري',input('number','1'));
- day.min='1';day.max='30';const visibility=()=>{w.parentElement.hidden=f.value!=='weekly';day.parentElement.hidden=f.value!=='monthly'};f.addEventListener('change',visibility);visibility();
- panel.append(button('حفظ التذكير',async()=>{if(!legitimateDate(start.value)||f.value==='monthly'&&(!Number.isInteger(+day.value)||+day.value<1||+day.value>30))throw Error('حدد التاريخ واليوم الصحيح');
-  const target=safeRoute({name:s.value,params:s.value===selectedRoute?.name?selectedRoute.params:{}}),item={id:crypto.randomUUID(),target,frequency:f.value,start:start.value,weekday:+w.value,day:+day.value};
+ const {data}=await prefs(ctx),dueItems=await dueReminders(ctx).catch(()=>[]);if(ctx.signal?.aborted)return;if(dueItems.length){const todayBox=el('section','panel home-reminders');todayBox.setAttribute('aria-label','تذكيرات اليوم');todayBox.append(el('h2','','مهامي اليومية'));const actions=el('div','row');for(const item of dueItems)actions.append(button(item.name+' — '+hijri(item.day),()=>ctx.navigate(item.route.name,item.route.params),'btn due-reminder'));todayBox.append(actions);root.append(todayBox);}
+ const panel=el('section','panel extra-form'),selectedRoute=safeRoute({name:route.params?.targetView||'absence-new',params:(()=>{try{return JSON.parse(route.params?.targetParams||'{}')}catch{return {}}})()}),existing=data.reminders.find(r=>r.id===route.params?.editReminder)||((route.params?.targetView&&selectedRoute)?data.reminders.find(r=>key(r.target)===key(selectedRoute)):null),targetRoute=existing?.target||selectedRoute||{name:'absence-new',params:{}},targetTitle=routeTitle(data,targetRoute,existing?.title||displayName(route.params?.targetTitle)),hasSpecific=targetRoute&&Object.keys(targetRoute.params||{}).length>0;
+ const choices=Object.keys(labels).filter(k=>k!=='home'&&k!=='meeting').map(k=>[k,routeTitle(data,{name:k})]);if(hasSpecific)choices.unshift(['@selected',targetTitle]);
+ const s=line(panel,'السجل',select(choices,hasSpecific?'@selected':targetRoute?.name||'absence-new')),f=line(panel,'التكرار',select(Object.entries(timingLabels),existing?.frequency||(targetRoute?.name==='weekly'?'weekly':'daily'))),start=dateField(panel,'التاريخ',existing?.frequency==='term-start'?today():existing?.start||today()),w=line(panel,'اليوم الأسبوعي',select([[0,'الأحد'],[1,'الاثنين'],[2,'الثلاثاء'],[3,'الأربعاء'],[4,'الخميس'],[5,'الجمعة'],[6,'السبت']].map(([v,l])=>[String(v),l]),String(existing?.weekday??0))),day=line(panel,'اليوم من الشهر الهجري',input('number',String(existing?.day??1))),termHelp=el('p','muted','يظهر في بداية كل فصل من المواعيد المعتمدة في الإعدادات فقط. لا يفعّل أي فصل ولا ينشئ محضرًا تلقائيًا.');
+ panel.append(termHelp);day.min='1';day.max='30';const visibility=()=>{w.parentElement.hidden=f.value!=='weekly';day.parentElement.hidden=f.value!=='monthly';start.parentElement.hidden=f.value==='term-start';termHelp.hidden=f.value!=='term-start'};f.addEventListener('change',visibility);visibility();
+ panel.append(button(existing?'حفظ تعديل التذكير':'حفظ التذكير',async()=>{
+  if(f.value!=='term-start'&&!legitimateDate(start.value)||f.value==='monthly'&&(!Number.isInteger(+day.value)||+day.value<1||+day.value>30)||f.value==='weekly'&&(!Number.isInteger(+w.value)||+w.value<0||+w.value>6))throw Error('حدد التاريخ واليوم الصحيح');
+  const target=s.value==='@selected'?targetRoute:safeRoute({name:s.value,params:{}}),item={id:existing?.id||crypto.randomUUID(),target,frequency:f.value,start:f.value==='term-start'?(existing?.frequency==='term-start'?existing.start:today()):start.value,weekday:+w.value,day:+day.value,...(s.value==='@selected'&&displayName(targetTitle)?{title:targetTitle}:{})};
   if(!target)throw Error('اختر سجلًا صالحًا');await mutate(ctx,d=>({...d,reminders:[...d.reminders.filter(x=>x.id!==item.id),item]}));ctx.notice('تم حفظ التذكير');ctx.navigate('reminders')
  },'btn primary'));root.append(panel);
  const list=el('section','grid');root.append(list);if(!data.reminders.length)list.append(el('p','muted','لا توجد تذكيرات.'));
- for(const r of data.reminders){const c=el('article','card');c.append(el('strong','',routeTitle(data,r.target)),el('p','muted',hijri(r.start)+' · '+({daily:'يومي',weekly:'أسبوعي',monthly:'شهري هجري',date:'تاريخ محدد'}[r.frequency])),button('حذف التذكير',async()=>{if(!confirm('حذف هذا التذكير؟'))return;await mutate(ctx,d=>({...d,reminders:d.reminders.filter(x=>x.id!==r.id)}));ctx.navigate('reminders')}));list.append(c)}
+ const days=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+ for(const r of data.reminders){const c=el('article','card');c.append(el('strong','',routeTitle(data,r.target,r.title)),el('p','muted',[timingLabels[r.frequency],r.frequency==='weekly'?days[r.weekday]:r.frequency==='monthly'?ar(r.day):'',r.frequency==='term-start'?'':hijri(r.start)].filter(Boolean).join(' · ')),button('تعديل التذكير',()=>ctx.navigate('reminders',{editReminder:r.id})),button('حذف التذكير',async()=>{if(!confirm('حذف هذا التذكير؟'))return;await mutate(ctx,d=>({...d,reminders:d.reminders.filter(x=>x.id!==r.id)}));ctx.navigate('reminders')}));list.append(c)}
 }
 function renderNoticeCard(root,ctx,row,date,before){
  const c=el('article','card extra-notice'),h=el('h2','',row.title),status=ctx.me.role==='manager'?(row.published?(date>row.through?'انتهى العرض':date<row.from?'مجدول للنشر':'منشور'):'مسودة / موقوف'):'';
@@ -201,5 +231,5 @@ async function portfolio(root,ctx,route){
   p.append(button('رفع الشاهد',async()=>{const f=await encode(file.files[0]);if(!f)throw Error('اختر المرفق');const exact=JSON.stringify([year,cat,sub.value,name.value,f.name,f.type,f.data]);if(priorKey!==exact){priorKey=exact;uploadId=crypto.randomUUID()}await ctx.api('teacher-portfolio',{method:'POST',body:{id:uploadId,expectedAccount:ctx.me.id,year,category:cat,subcategory:+sub.value,title:name.value,file:f}});ctx.setDirty?.(false);ctx.notice('تم حفظ الشاهد');ctx.navigate('portfolio',{teacher:data.teacher,category:String(cat)})},'btn primary'));root.append(p)
  }
 }
-async function others(root,ctx){title(root,'ملفات أخرى');const g=el('div','grid');root.append(g);const defaults=['guides','hodoor','notices','portfolio','reminders','documents-archive'].map(name=>({name,title:labels[name],subtitle:''}));let items=defaults;try{items=await organizeCards(ctx,'other-files',defaults)}catch(e){ctx.notice('تعذر تحميل ترتيب الأقسام؛ تُعرض أماكنها الأصلية.','warning')}if(ctx.signal?.aborted)return;for(const r of items){const wrap=el('div','extra-tile-shell');wrap.append(tile(r.title,()=>ctx.navigate(r.name),r.subtitle),folderMenu(ctx,{name:r.name,params:{}},{parent:'other-files'}));g.append(wrap)}}
+async function others(root,ctx){title(root,'ملفات أخرى');const g=el('div','grid');root.append(g);const defaults=['guides','hodoor','notices','portfolio','reminders','documents-archive'].map(name=>({name,title:labels[name],subtitle:''}));let items=defaults;try{items=await organizeCards(ctx,'other-files',defaults)}catch(e){ctx.notice('تعذر تحميل ترتيب الأقسام؛ تُعرض أماكنها الأصلية.','warning')}if(ctx.signal?.aborted)return;for(const r of items){const wrap=el('div','extra-tile-shell');wrap.append(tile(r.title,()=>ctx.navigate(r.name,r.params||{}),r.subtitle),folderMenu(ctx,{name:r.name,params:r.params||{}},{parent:'other-files',title:r.originalTitle||r.title,origin:r.origin}));g.append(wrap)}}
 export async function mount(root,ctx,route){root.replaceChildren();if(root.__cleanExtraError)root.removeEventListener('clean-error',root.__cleanExtraError);root.__cleanExtraError=e=>ctx.notice(e.detail||'تعذر الإجراء','error');root.addEventListener('clean-error',root.__cleanExtraError);if(route.name==='favorites')return favorites(root,ctx);if(route.name==='reminders')return reminders(root,ctx,route);if(route.name==='notices')return notices(root,ctx,route);if(route.name==='portfolio')return portfolio(root,ctx,route);if(route.name==='other-files')return others(root,ctx);throw Error('القسم غير متاح')}

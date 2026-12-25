@@ -394,6 +394,7 @@
  calendar:()=>void showPlanner(null,todayISO())
  };
  async function showEditorial(anchor,date){
+  if(isHosted&&window.HaniRecordMenu494?.open){await window.HaniRecordMenu494.open('writing');return;}
   if(!account||!await sameAccount(account))return;
   const owner=account,d=pnode('dialog');d.dir='rtl';d.style.cssText='width:min(96vw,900px);max-height:88vh;overflow:auto;padding:16px;border-radius:16px;border:1px solid #cde1d7';
   const h=pnode('h2','سجل متابعة الأعمال التحريرية'),msg=pnode('p');msg.setAttribute('role','status');const form=pnode('div'),close=pbutton('إغلاق المتابعة',()=>d.close());d.append(h,pnode('p',date),msg,form,close);document.body.append(d);d.addEventListener('close',()=>{d.remove();anchor?.focus()});d.showModal();

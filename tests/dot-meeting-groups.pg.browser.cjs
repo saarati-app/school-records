@@ -15,7 +15,10 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
   const generated=async source=>stage.bindTeacher(owner,{expectedAccount:owner.id,revision:(await stage.read(owner)).revision,source,generate:true});const teacher=await generated('teacher-b'),invited=await generated('teacher-c');const teacherId=teacher.target,invitedId=invited.target;let deputyId;assert.match(teacherId,/^teacher-[a-f0-9]{16}$/);assert.notEqual(teacherId,'teacher-b');assert.equal((await auth.verify(await auth.login(teacherId,teacher.password))).id,teacherId);
   const assets=originalV5Assets();Object.assign(assets,require('../server-development/pdf-preview-vendor-assets.cjs').pdfPreviewVendorAssets(path.resolve(__dirname,'..')));
   for(const name of ['hani-role-session.js','hani-view-guard.js','hani-push-client.js','hani-visual-status.js','hani-push-worker.js','ink496.js','hani-pdf-preview.js','hani-sequential-ui.js','hani-password-visibility.js','hani-sequential-ui.html'])assets['/'+name]={type:name.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(__dirname,'..',name))};
-  assets['/hani-school-notices-runtime.json']={type:'application/json',body:Buffer.from(JSON.stringify({enabled:true}))};
+  // Use the exact production-injected central signing surface in this raw fixture.
+   const productionAssets=require('../server-development/start.cjs').assets();
+   for(const name of ['/hani-sequential-ui.html','/hani-hijri-date.js'])assets[name]=productionAssets[name];
+   assets['/hani-school-notices-runtime.json']={type:'application/json',body:Buffer.from(JSON.stringify({enabled:true}))};
   server=serve(signOpen(pool,{numbering:true}),auth,assets,{academicTerms,numbers:require('../server-development/document-numbers.cjs').open(pool),teacherPortfolio:{},legacyStage:stage,ownerDashboard:{allowed:async a=>a.id===owner.id},ownerProtectedAssets:new Set(Object.keys(assets).filter(x=>x.startsWith('/api/signing/v5-original/'))),legacyOwnerOnly:true,allowInsecureDevelopment:true});
   await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port,entry=origin+'/api/signing/v5-original/index.html';
   win=await chromium.launch();ipad=await webkit.launch();const wc=await win.newContext({viewport:{width:1280,height:800}}),ic=await ipad.newContext({...devices['iPad Mini']});
@@ -80,9 +83,11 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    assert.equal(await page.getByRole('button',{name:'معاينة وتصدير الملف المتكامل',exact:true}).count(),1);
    assert.equal(await page.getByRole('button',{name:'حفظ وفتح الملف المتكامل',exact:true}).count(),0);
    await page.evaluate(()=>back());await page.locator('.tile[data-meeting-group]').filter({hasText:/الموجه الطلابي — جاهز للتعبئة/}).click();
+    await page.waitForFunction(name=>route==='pack4998'&&draft?.n===name&&!!document.querySelector('#app .meeting4998-form input[name=groupAssignee4998]'),"الموجه الطلابي",{timeout:5000}).catch(async e=>{throw Error(e.message+' | '+JSON.stringify(await page.evaluate(()=>({route,draft,semester:db.sem12,trace:window.__meetingRouteTrace,body:document.querySelector('#app')?.innerText.slice(0,450),sync:document.getElementById('hani-central-sync-state')?.textContent}))))});
    assert.deepEqual(await page.locator('#app input[name=groupAssignee4998]:checked').evaluateAll(x=>x.map(y=>y.value)),['teacher-b']);
    assert.equal(await page.getByText('٣. المهام والاختصاصات',{exact:true}).count(),1);
    await page.evaluate(()=>back());await page.locator('.tile[data-meeting-group]').filter({hasText:/مدير المدرسة — جاهز للتعبئة/}).click();
+    await page.waitForFunction(name=>route==='pack4998'&&draft?.n===name&&!!document.querySelector('#app .meeting4998-form input[name=groupAssignee4998]'),"مدير المدرسة",{timeout:5000}).catch(async e=>{throw Error(e.message+' | '+JSON.stringify(await page.evaluate(()=>({route,draft,semester:db.sem12,trace:window.__meetingRouteTrace,body:document.querySelector('#app')?.innerText.slice(0,450),sync:document.getElementById('hani-central-sync-state')?.textContent}))))});
    assert.deepEqual(await page.locator('#app input[name=groupAssignee4998]:checked').evaluateAll(x=>x.map(y=>y.value)),['principal']);
    await page.evaluate(()=>back());
    assert.equal(await page.locator('.tile[data-meeting-group]').filter({hasText:/وكيل المدرسة — محفوظ/}).count(),1);
@@ -134,9 +139,18 @@ test('actual raw V5 annual meetings route groups roles committees and preserves 
    const req=created.getByRole('button',{name:'إرسال ومتابعة التوقيع التتابعي المركزي',exact:true});
    await req.click();await created.getByRole('button',{name:'إنشاء طلب التوقيع التتابعي',exact:true}).click().catch(async e=>{throw Error(e.message+' | central signing status: '+await created.locator('dialog[open] [role=status]').allTextContents())});
    await created.getByText('تم حفظ طلب التوقيع التتابعي — بانتظار التوقيعات',{exact:true}).waitFor();
-   const getRecord=async id=>{const crypto=require('node:crypto'),ref='v5-meeting-'+crypto.createHash('sha256').update(owner.id+'\n'+id).digest('hex');const r=await created.request.get(origin+'/api/signing/records/'+ref);assert.equal(r.status(),200);return r.json()};
+   const getRecord=async id=>{const crypto=require('node:crypto'),ref='v5-meeting-'+crypto.createHash('sha256').update(owner.id+'\n'+id).digest('hex');const r=await created.request.get(origin+'/api/signing/records/'+ref,{headers:{'X-Hani-Role':'manager'}});assert.equal(r.status(),200);return r.json()};
    let record=await getRecord(fresh.m.id);assert.match(String(record.transactionNumber),/^[1-9][0-9]*$/);const confirmedNumber=(await pool.query('SELECT number::text AS number FROM hani_document_numbers WHERE school=$1 AND reference=$2',['raw-sync-fixture',record.id])).rows[0].number;assert.equal(String(record.transactionNumber),confirmedNumber);assert.ok(record.body.includes('رقم الاجتماع: '+confirmedNumber));assert.deepEqual(record.slots.map(x=>[x.id,x.role,x.account]),[['duty-1','manager',owner.id],['manager','manager',owner.id]]);assert.match(record.body,/القرارات والتكليفات المرتبطة/);
-   await created.locator('dialog[open]').getByRole('button',{name:'إغلاق',exact:true}).click();await created.locator('[data-meeting-sign-dialog]').waitFor({state:'detached'});
+   // Open the actual raw manager meeting request through the same protected module
+   // as the tasks centre, without opening another tab or a generic login.
+   const rawURL=created.url(),rawTabs=wc.pages().length;
+   await created.getByRole('button',{name:'فتح الطلب والتوقيعات والتصدير',exact:true}).click();
+   const mounted=created.locator('#hani-app-module-panel iframe');
+   await mounted.waitFor({state:'visible',timeout:30000});const target=new URL(await mounted.getAttribute('src'),origin);
+   assert.equal(target.pathname,'/hani-sequential-ui.html');assert.equal(target.searchParams.get('role'),'manager');assert.equal(target.searchParams.get('fromTasks'),'1');assert.equal(target.searchParams.get('record'),record.id);
+   const exactManager=created.frameLocator('#hani-app-module-panel iframe');
+   await exactManager.locator('#source-preview').waitFor({state:'visible',timeout:30000});assert.equal(await exactManager.locator('#connection').isVisible(),false);assert.equal(created.url(),rawURL);assert.equal(wc.pages().length,rawTabs);
+   await exactManager.locator('.hani-floating-back').click();await mounted.waitFor({state:'detached',timeout:20000});await created.locator('[data-meeting-sign-dialog]').waitFor({state:'detached'});console.log('HANI_RAW_MEETING_EXACT_MANAGER_TASK_ROUTE_PASS');
    await req.click();await created.getByText(/الطلب محفوظ في المحرك المركزي/).waitFor().catch(async e=>{throw Error(e.message+' | status: '+await created.locator('dialog[open] [role=status]').allTextContents())});assert.equal(await created.getByRole('button',{name:'إنشاء طلب التوقيع التتابعي',exact:true}).count(),0);assert.equal((await pool.query('SELECT count(*)::int AS n FROM hani_sign_records WHERE id=$1',[record.id])).rows[0].n,1);assert.equal((await getRecord(fresh.m.id)).transactionNumber,confirmedNumber);console.log('HANI_NUMBERED_MEETING_EXACT_IDEMPOTENT_SEND_PASS');
    await created.locator('dialog[open]').getByRole('button',{name:'إغلاق',exact:true}).click();await created.locator('[data-meeting-sign-dialog]').waitFor({state:'detached'});
    await created.evaluate(()=>HaniMeetingGroups.open({year:db.year,p:0,k:'role',n:'الموجه الطلابي'}));

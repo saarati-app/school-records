@@ -15,7 +15,7 @@
   }
   async function req(path,signal,body){
     const r=await fetch('/api/signing/'+path,{cache:'no-store',credentials:'same-origin',signal,...(body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:path==='notification-inbox'?{headers:{'X-Hani-Notification-State':'1'}}:{})});
-    if(!r.ok){const v=await r.json().catch(()=>({}));throw Object.assign(Error(v.error||'تعذر التحقق من الجلسة'),{status:r.status});}
+    if(!r.ok){const v=await r.json().catch(()=>({}));const message=typeof v.error==='string'&&/[\u0600-\u06ff]/.test(v.error)?v.error:({401:'انتهت الجلسة؛ أعد الدخول من البوابة الصحيحة.',403:'لا توجد صلاحية لهذا الإجراء.',404:'المعاملة غير متاحة.',409:'تغيرت حالة المعاملة؛ حدّث القائمة وحاول مجددًا.'}[r.status]||'تعذر إكمال الإجراء؛ حاول مرة أخرى.');throw Object.assign(Error(message),{status:r.status});}
     return r.json();
   }
   function safeIdentity(item){
@@ -76,7 +76,7 @@
   }
   function recordCard(me,r){
     const article=el('article',undefined,'transaction-card');article.dataset.recordId=r.id;article.dataset.taskGroup=r.group;const icon=el('span',r.group==='completed'?'✓':'▤','task-icon'),info=el('div',undefined,'task-info');
-    info.append(el('strong',r.documentTitle||'مستند مدرسي','task-title'));addDocumentDate(info,r);
+    info.append(el('strong',r.documentTitle||'مستند مدرسي','task-title'));addDocumentDate(info,r);if(r.recordNumber)info.append(el('small','المعاملة رقم '+r.recordNumber,'task-detail'));
     const detail=waitingInfo(r);if(detail)info.append(el('small',detail,'task-detail'));
     if(r.participants?.length===1)info.append(el('small',r.participants[0].name,'task-detail'));else if(r.nextLabel&&r.group!=='completed')info.append(el('small','المطلوب الآن: '+r.nextLabel,'task-detail'));
     if(r.participantCount>0){const progress=el('div',undefined,'task-progress'),bar=el('i');bar.style.width=Math.min(100,100*r.signed/r.participantCount)+'%';progress.append(bar);info.append(el('small',r.signed+' من '+r.participantCount+' توقيع','task-detail'),progress)}

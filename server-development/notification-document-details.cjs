@@ -6,7 +6,7 @@ const iso=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite
 const signature=x=>['signature-request','signature-approval'].includes(x.kind);
 const clean=v=>typeof v==='string'?v.replace(/[\p{Cc}\p{Cf}]/gu,' ').replace(/(?:[0-9٠-٩۰-۹][\s-]*){10,}/gu,'').trim().slice(0,160):'';
 function describe(r){
- const body=r.body||'',lines=body.split('\n'),first=clean(lines[0]),labelDate=lines.slice(1,10).map(x=>x.match(/^التاريخ: (\d{4}-\d{2}-\d{2})(?:\s|$)/)?.[1]).find(iso);
+ const body=r.body||'',lines=body.split('\n'),first=clean(lines[0]),labelDate=lines.slice(1,10).map(x=>x.match(/^(?:التاريخ|تاريخ المتابعة|تاريخ الاجتماع|تاريخ الخطاب):\s*(\d{4}-\d{2}-\d{2})(?:\s|$)/)?.[1]).find(iso);
  let title,day,end;
  if(r.accountabilitySchema==='1'){title='مساءلة غياب';day=r.accountabilityFrom;end=r.accountabilityTo}
  else if(r.paperSchema==='1'){title='تعطل حضوري للمعلم';day=r.paperDate}

@@ -24,7 +24,7 @@ const formalAbsence=r=>/^absence-[a-f0-9]{64}$/.test(r.id)&&approved(r)&&!cancel
 const pdfPath=r=>r.cleanDocument?.kind==='weekly'&&r.cleanDocument?.completion==='weekly-row-signature'?'clean-documents/weekly/'+enc(r.id)+'/cumulative.pdf?version='+enc(r.version):base(r)+'/'+(approved(r)?'pdf':'preview-pdf')+'?version='+enc(r.version);
 const taskTitle=r=>r.cleanDocument?.title||r.documentTitle||r.title||(r.accountability?'مساءلة غياب المعلم':(r.waitingDuty||r.waitingReissue)?'حصة انتظار':r.paperAttendance?'تعطل حضوري للمعلم':String(r.body||'مستند مدرسي').split('\n')[0].slice(0,120));
 const taskDate=r=>r.cleanDocument?.date||r.documentDate||r.date||r.accountability?.from||r.waitingDuty?.date||r.waitingReissue?.waiting?.date||r.paperAttendance?.date||String(r.body||'').match(/\b\d{4}-\d\d-\d\d\b/)?.[0];
-const dutyText=r=>{const w=r.waitingDuty||r.waitingReissue?.waiting||r.waiting;if(!w||!w.period)return '';return 'الحصة '+w.period+' · الصف '+w.grade+(w.section?' / '+w.section:'')+(w.subject?' · '+w.subject:'')};
+const dutyText=r=>{const w=r.waitingDuty||r.waitingReissue?.waiting||r.waiting||(r.documentPeriod?{period:r.documentPeriod,grade:r.documentGrade,section:r.documentSection,subject:r.documentSubject}:null);if(!w||!w.period)return '';return 'الحصة '+w.period+' · الصف '+w.grade+(w.section?' / '+w.section:'')+(w.subject?' · '+w.subject:'')};
 const special=r=>r.cleanDocument?.schema===1;
 const missing=r=>(r.slots||[]).filter(s=>!s.ink);
 function eligible(r){const slots=missing(r);if(!special(r))return slots.slice(0,1);const manager=r.slots.find(s=>s.role==='manager');if(r.cleanDocument.kind!=='weekly'){if(manager&&!manager.ink)return [manager];return slots.filter(s=>s.role!=='manager')}return slots.slice(0,1)}

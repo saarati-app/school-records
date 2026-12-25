@@ -1,0 +1,31 @@
+# Fresh production runtime: only the clean portal's browser files, approved
+# PDF source data and central services. The previous deployment remains in its
+# separately verified backup; no legacy UI is copied into the final image.
+FROM node:22-bookworm-slim AS clean-sources
+WORKDIR /prepare
+COPY server-development/ ./server-development/
+RUN rm -f server-development/legacy-review.html server-development/legacy-review.js server-development/legacy-session-preview.js
+COPY v5-original/raw-central-sync-model.js v5-original/records494.js ./v5-original/
+# Preserve only the exact pure recurrence engine used by push-notifications.
+# The source's browser implementation never enters the final runtime image.
+RUN node -e "const fs=require('node:fs'),f='v5-original/records494.js',s=fs.readFileSync(f,'utf8'),marker='module.exports=HaniReminderRules494;else';const n=s.indexOf(marker);if(n<0||s.indexOf(marker,n+1)!==-1)throw Error('Unexpected reminder extraction boundary');const pure=s.slice(0,n)+'module.exports=HaniReminderRules494;';if(pure.includes('document.')||pure.includes('window.'))throw Error('Browser code in reminder model');fs.writeFileSync(f,pure);if(typeof require('./'+f).due!=='function')throw Error('Reminder model missing');"
+
+FROM node:22-bookworm-slim
+WORKDIR /app
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends weasyprint fonts-noto-core poppler-utils \
+ && rm -rf /var/lib/apt/lists/*
+COPY package.json ./
+RUN npm install --omit=dev --no-audit --no-fund && npm cache clean --force
+COPY --chown=node:node --from=clean-sources /prepare/server-development/ ./server-development/
+COPY --chown=node:node --from=clean-sources /prepare/v5-original/ ./v5-original/
+COPY --chown=node:node drafts/staff-reconciliation/absence-report-xlsx.cjs drafts/staff-reconciliation/hodoor-import.cjs drafts/staff-reconciliation/hodoor-store.cjs drafts/staff-reconciliation/hodoor-workbook-service.cjs drafts/staff-reconciliation/hodoor-xlsx.cjs drafts/staff-reconciliation/staff-evidence-contract.cjs drafts/staff-reconciliation/staff-evidence-http.cjs drafts/staff-reconciliation/staff-evidence-store.cjs drafts/staff-reconciliation/staff-reconciliation.cjs ./drafts/staff-reconciliation/
+COPY --chown=node:node hani-v6-catalog.json moe-logo4955.png school-icon5000.png icon.png robots.txt ./
+COPY --chown=node:node official-guides/ ./official-guides/
+COPY --chown=node:node templates-v6/ ./templates-v6/
+COPY --chown=node:node templates4985/ ./templates4985/
+COPY --chown=node:node clean-v5/ ./clean-v5/
+USER node
+ENV NODE_ENV=production HANI_CLEAN_APPLICATION=1
+EXPOSE 8443
+CMD ["node","server-development/start.cjs"]

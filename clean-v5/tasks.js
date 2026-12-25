@@ -119,7 +119,7 @@ function listView(root,ctx,route){
 async function recordView(root,ctx,route){
  const id=route.params?.id||route.params?.record;if(!validId(id))throw Error('مرجع المعاملة غير صحيح.');
  let current=await ctx.api('records/'+enc(id));await verify(ctx);if(current.id!==id)throw Error('المعاملة غير مطابقة.');if(route.params?.notificationId)void ctx.api('notification-opened',{method:'POST',body:{account:ctx.me.id,notificationId:route.params.notificationId}}).catch(()=>{});
- let active=true,dirtyForm=false,witness=null,autoWitness=[true,'true','1'].includes(route.params?.inPerson),polling=false;
+ let active=true,dirtyForm=false,witness=null,autoWitness=[true,'true','1'].includes(route.params?.inPerson),polling=false,autoFormal=[true,'true','1'].includes(route.params?.formalCancel);
  const markDraft=e=>{if(e.type!=='pointerdown'||e.target.tagName==='CANVAS')dirtyForm=true};root.addEventListener('input',markDraft);root.addEventListener('change',markDraft);root.addEventListener('pointerdown',markDraft);
  const errors=elem('p',null,'clean-task-error');errors.setAttribute('role','alert');
  const err=m=>{errors.textContent=m;ctx.notice(m,'error')};
@@ -189,7 +189,7 @@ async function recordView(root,ctx,route){
   }
   root.append(elem('p','تم تنفيذ المطلوب منك، وبانتظار المرحلة التالية.','muted'))
  }
- render(current);const timer=setInterval(async()=>{if(!active||polling||dirtyForm||document.hidden||!navigator.onLine||document.querySelector('dialog[open]')||root.querySelector('button:disabled'))return;polling=true;try{const fresh=await ctx.api(base(current));await verify(ctx);if(active&&root.isConnected&&!dirtyForm&&fresh.id===id&&fresh.version!==current.version&&!document.querySelector('dialog[open]')&&!root.querySelector('button:disabled'))render(fresh)}catch(e){if(active&&!dirtyForm&&[401,403,404].includes(e.status)){root.replaceChildren(heading('المعاملة غير متاحة'),button('رجوع',()=>ctx.back()));active=false}}finally{polling=false}},10000);
+ render(current);if(autoFormal&&ctx.me.role==='manager'){autoFormal=false;if(formalAbsence(current))void formalCancel(root,ctx,current,refresh);else ctx.notice('لا يتاح الإلغاء الرسمي لهذه النسخة.','warning')}const timer=setInterval(async()=>{if(!active||polling||dirtyForm||document.hidden||!navigator.onLine||document.querySelector('dialog[open]')||root.querySelector('button:disabled'))return;polling=true;try{const fresh=await ctx.api(base(current));await verify(ctx);if(active&&root.isConnected&&!dirtyForm&&fresh.id===id&&fresh.version!==current.version&&!document.querySelector('dialog[open]')&&!root.querySelector('button:disabled'))render(fresh)}catch(e){if(active&&!dirtyForm&&[401,403,404].includes(e.status)){root.replaceChildren(heading('المعاملة غير متاحة'),button('رجوع',()=>ctx.back()));active=false}}finally{polling=false}},10000);
  return()=>{active=false;clearInterval(timer);root.removeEventListener('input',markDraft);root.removeEventListener('change',markDraft);root.removeEventListener('pointerdown',markDraft);if(witness){const x=witness;witness=null;try{x.dialog.close()}catch{}if(x.challenge)void ctx.api(x.closePath,{method:'POST',body:{challenge:x.challenge}}).catch(()=>{})}}
 }
 

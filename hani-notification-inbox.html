@@ -29,4 +29,18 @@
 .transaction-card .task-progress{background:#fff9}
 .transaction-card .task-progress i{background:#326e9c}
 @media(max-width:520px){.center-actions{gap:10px;margin-bottom:18px}.summary-tile{min-height:68px;grid-template-columns:32px 44px minmax(0,1fr);padding:11px 13px;font-size:20px}.summary-tile strong{font-size:32px}.summary-tile .summary-icon{font-size:24px}.transaction-card{padding:10px;gap:8px}.transaction-card .task-title{font-size:18px}.transaction-card .status-pill{font-size:14px;padding:5px 8px}.transaction-card .task-actions{gap:6px}}
-</style><main><a id="back-link" href="/hani-portal.html">الرجوع</a><header><div><h1 id="page-title">الإشعارات</h1><span id="notice-count"></span></div><button id="refresh" type="button" aria-label="تحديث" title="تحديث">↻</button></header><output id="status" role="status"></output><section id="manager-center" hidden><div class="center-actions" id="manager-tiles"></div><h2 id="task-heading"></h2><div id="outgoing-items"></div></section><section id="notice-area"><div id="items" aria-busy="false"></div><p id="empty-notice" class="empty-state" hidden>لا توجد إشعارات.</p></section></main><script src="/hani-visual-status.js"></script><script src="/hani-notification-inbox.js"></script></html>
+
+/* A three-dot pill sits outside the full-card link; overlay space never changes card height. */
+.transaction-card.has-record-menu{padding-inline-end:60px}
+.task-record-menu{position:absolute;inset-inline-end:8px;top:8px;z-index:4}
+.task-menu-trigger{width:44px;height:44px;border:1px solid var(--edge,#bdd7c7);border-radius:11px;background:#fff9;color:#174c43;font-size:26px;font-weight:bold;line-height:1}
+.task-menu-popover{position:absolute;inset-inline-end:0;top:48px;width:min(210px,65vw);padding:5px;background:white;border:1px solid #bdcfbf;border-radius:11px;box-shadow:0 7px 18px #183b2240;z-index:5;display:grid;gap:3px}
+.task-menu-popover button{color:#174c43;background:#eef6ef;min-height:44px;text-align:right;border-radius:8px;padding:7px 10px}
+.task-menu-popover .task-delete-option{color:#922d2d;background:#fae6e4}
+.task-menu-note{padding:5px 8px;color:#516b60}
+#task-delete-dialog{width:min(440px,93vw);border:1px solid #d7b7b1;border-radius:17px;padding:18px;color:#174c43}
+#task-delete-dialog::backdrop{background:#24392d80}
+#task-delete-dialog p{padding:12px 0}
+.task-delete-controls{display:flex;gap:8px}.task-delete-controls button{padding:10px 15px;border-radius:9px;min-height:44px}
+#task-delete-confirm{background:#a53d36;color:white}#task-delete-confirm:disabled{opacity:.5}
+</style><main><a id="back-link" href="/hani-portal.html">الرجوع</a><header><div><h1 id="page-title">الإشعارات</h1><span id="notice-count"></span></div><button id="refresh" type="button" aria-label="تحديث" title="تحديث">↻</button></header><output id="status" role="status"></output><section id="manager-center" hidden><div class="center-actions" id="manager-tiles"></div><h2 id="task-heading"></h2><div id="outgoing-items"></div></section><section id="notice-area"><div id="items" aria-busy="false"></div><p id="empty-notice" class="empty-state" hidden>لا توجد إشعارات.</p></section></main><dialog id="task-delete-dialog" dir="rtl" aria-labelledby="task-delete-heading"><h2 id="task-delete-heading">حذف المعاملة</h2><p id="task-delete-message" role="status"></p><div class="task-delete-controls"><button id="task-delete-confirm" type="button" disabled>حذف</button><button id="task-delete-back" type="button">رجوع</button></div></dialog><script src="/hani-visual-status.js"></script><script src="/hani-notification-inbox.js"></script></html>

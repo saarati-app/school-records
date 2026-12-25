@@ -1,7 +1,7 @@
 name: Hani native V5 hosted synthetic preview
 on:
   push:
-    branches: [task/v5-manager-matters-and-notices-20261225, task/v5-weekly-compact-20261225, task/v5-release-conflict-hold-20261225, task/v5-legacy-native-appreciation-20261224, hani-v5-native-hosted-pilot-20261219, hani-v5-6-development, hani-v5-counter-stage-preview, task/v5-academic-full-integration-20261224, task/v5-safe-release-refresh-20261224, task/v5-bound-release-bootstrap-20261225]
+    branches: [task/v5-release-activation-navigation-test-20261225, task/v5-manager-matters-and-notices-20261225, task/v5-weekly-compact-20261225, task/v5-release-conflict-hold-20261225, task/v5-legacy-native-appreciation-20261224, hani-v5-native-hosted-pilot-20261219, hani-v5-6-development, hani-v5-counter-stage-preview, task/v5-academic-full-integration-20261224, task/v5-safe-release-refresh-20261224, task/v5-bound-release-bootstrap-20261225]
 permissions:
   contents: read
 jobs:

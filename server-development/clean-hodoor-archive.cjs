@@ -10,7 +10,7 @@ async function index(store,a,scope){
  if(raw.length>500)fail(413,'اختر السجلات الفردية؛ عدد الملفات كبير جدًا.');
  const records=[];for(const ref of raw){const r=await store.read(a,ref.id);const p=r.paperAttendance;if(!p||r.school!==a.school||r.cancelled||r.version!==ref.version)fail(409,'تغير السجل؛ أعد فتح القائمة.');records.push({id:r.id,version:r.version,teacher:p.teacher,name:p.displayName,date:p.date,approved:!!r.approval,arrival:!!p.arrival,departure:!!p.departure});}
  records.sort((x,y)=>x.date.localeCompare(y.date)||x.name.localeCompare(y.name)||x.id.localeCompare(y.id));
- const by=new Map();for(const r of records){if(!by.has(r.teacher))by.set(r.teacher,{teacher:r.teacher,name:r.name,dates:[],count:0,pending:0});const item=by.get(r.teacher);if(r.approved){item.count++;item.dates.push(r.date)}else item.pending++}
+ const directory=await store.paperDirectory(a),by=new Map((directory.teachers||[]).map(t=>[t.id,{teacher:t.id,name:t.name,dates:[],count:0,pending:0}]));for(const r of records){if(!by.has(r.teacher))by.set(r.teacher,{teacher:r.teacher,name:r.name,dates:[],count:0,pending:0});const item=by.get(r.teacher);if(r.approved){item.count++;item.dates.push(r.date)}else item.pending++}
  return {records,teachers:[...by.values()].sort((a,b)=>a.name.localeCompare(b.name)),count:records.filter(r=>r.approved).length};
 }
 async function archive(store,a,scope,teacher){

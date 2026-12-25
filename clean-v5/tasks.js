@@ -149,7 +149,7 @@ function listView(root,ctx,route){
   tabs.replaceChildren();for(const [g,name] of Object.entries(groupNames)){const b=button('',()=>{selected=g;render(data,rs,workflow)});b.setAttribute('aria-pressed',String(selected===g));b.append(elem('strong',gg[g].length),elem('span',name));tabs.append(b)}const rows=gg[selected]||gg.mine;list.replaceChildren(...(ctx.me.role==='manager'&&selected==='outgoing'?outgoingList(rows):rows.map(r=>r._notice?notificationCard(r):taskCard(r))));if(!list.childElementCount)list.append(elem('p','لا توجد معاملات في هذه القائمة.','muted'));
  }
  async function load(force=false){if(!active||busy||document.hidden||!navigator.onLine||(!force&&root.querySelector('details[open],dialog[open]')))return;busy=true;try{const {data,rs,workflow}=await loadTaskData(ctx,isBell);const next=JSON.stringify([data,rs,workflow]);if(next!==fp||force||!last){fp=next;render(data,rs,workflow)}}catch(e){if(e.name!=='AbortError'&&force)ctx.notice(e.message||'تعذر تحديث القائمة','error')}finally{busy=false}}
- void load(true);nextTimer=setInterval(()=>load(false),10000);return()=>{active=false;clearInterval(nextTimer)}
+ const synced=()=>void load(false);document.addEventListener('hani-clean-sync',synced);void load(true);nextTimer=setInterval(synced,10000);return()=>{active=false;clearInterval(nextTimer);document.removeEventListener('hani-clean-sync',synced)}
 }
 async function recordView(root,ctx,route){
  const id=route.params?.id||route.params?.record;if(!validId(id))throw Error('مرجع المعاملة غير صحيح.');

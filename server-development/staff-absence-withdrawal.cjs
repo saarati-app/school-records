@@ -7,7 +7,45 @@ const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 const idFor=(school,key)=>'absence-'+createHash('sha256').update(JSON.stringify([school,key])).digest('hex');
 const validReason=v=>typeof v==='string'&&v.trim()&&v.trim().length<=500&&!/[\u0000-\u001f\u007f]/u.test(v.trim());
 async function rejectWithdrawn(c,a,key){const r=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2',[a.school,idFor(a.school,key)])).rows[0]?.state;if(r?.cancelled)fail(409,'هذا الغياب ألغي سابقًا؛ أنشئ واقعة جديدة من شاشة التسجيل');}
-async function successorEvents(c,a,events){const out=[];for(const e of events){let key=e.key;for(let i=0;i<50;i++){const id=idFor(a.school,key),r=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2',[a.school,id])).rows[0]?.state;if(!r?.cancelled){out.push({...e,key});break;}if(r.withdrawnAccountabilityOnly===true)fail(409,'الغياب محفوظ والمساءلة ملغاة؛ يلزم تصحيح مستقل قبل إعادة إصدارها');if(r.withdrawnAbsence?.event_key!==key||r.accountability?.teacher!==e.teacher||r.accountability.from!==e.from||r.accountability.to!==e.to)fail(409,'تعارض هوية واقعة ملغاة؛ راجع الأرشيف');key='ui-absence-'+createHash('sha256').update(JSON.stringify([key,id,r.version])).digest('hex');if(i===49)fail(409,'عدد كبير من الإلغاءات؛ راجع الأرشيف');}}return out.sort((a,b)=>a.key.localeCompare(b.key));}
+const nextKey=(key,id,version)=>'ui-absence-'+createHash('sha256').update(JSON.stringify([key,id,version])).digest('hex');
+const sameFact=(e,r)=>r?.accountability?.schema===1&&r.accountability.teacher===e.teacher&&r.accountability.from===e.from&&r.accountability.to===e.to;
+const eligible=r=>r?.withdrawnAccountabilityOnly===true&&r.cancelled?.source==='staff-absence-withdrawal'&&!r.approval&&!r.history?.some(x=>x.snapshot?.approval);
+async function currentExact(c,a,e){return (await c.query("SELECT event_key,teacher,kind,from_day::text AS \"from\",to_day::text AS \"to\",note FROM hani_staff_ledger WHERE school=$1 AND teacher=$2 AND kind='absence' AND from_day=$3 AND to_day=$4 FOR UPDATE",[a.school,e.teacher,e.from,e.to])).rows;}
+async function successorEvents(c,a,events){
+ const out=[];
+ for(const supplied of events){
+  // Never interpret a client-supplied predecessor as authoritative.
+  const {reissueOf:_ignored,...e}=supplied,rows=await currentExact(c,a,e);
+  if(rows.length>1)fail(409,'تعارض أكثر من واقعة غياب؛ راجع الأرشيف');
+  if(rows.length===1){
+   const fact=rows[0],oldId=idFor(a.school,fact.event_key),old=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2 FOR UPDATE',[a.school,oldId])).rows[0]?.state;
+   if(eligible(old)){
+    if(!sameFact(e,old)||fact.note!==e.note.trim())fail(409,'بيانات الغياب المحفوظ مختلفة؛ افتح الواقعة الأصلية');
+    out.push({...e,key:nextKey(fact.event_key,oldId,old.version),reissueOf:oldId});continue;
+   }
+  }
+  let key=e.key;
+  for(let i=0;i<50;i++){
+   const id=idFor(a.school,key),r=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2',[a.school,id])).rows[0]?.state;
+   if(!r?.cancelled){out.push({...e,key});break;}
+   if(!sameFact(e,r)||(!eligible(r)&&r.withdrawnAbsence?.event_key!==key))fail(409,'تعارض هوية واقعة ملغاة؛ راجع الأرشيف');
+   key=nextKey(key,id,r.version);
+   if(i===49)fail(409,'عدد كبير من الإلغاءات؛ راجع الأرشيف');
+  }
+ }
+ return out.sort((a,b)=>a.key.localeCompare(b.key));
+}
+// A document-only cancellation retained the event and all other derivatives.
+// Reissue moves ONLY the active ledger's key, preserving its original timestamp,
+// author, teacher, dates and note. The old record is never changed or reopened.
+async function reissueLedger(c,a,e){
+ const rows=await currentExact(c,a,e);if(rows.length!==1)fail(409,'لم تعد واقعة الغياب الأصلية موجودة؛ أعد مراجعة خطة الغياب');
+ const fact=rows[0],id=idFor(a.school,fact.event_key),r=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2 FOR UPDATE',[a.school,id])).rows[0]?.state;
+ if(e.reissueOf!==id||!eligible(r)||!sameFact(e,r)||fact.note!==e.note.trim()||nextKey(fact.event_key,id,r.version)!==e.key)fail(409,'تغيرت المساءلة الملغاة؛ أعد مراجعة خطة الغياب');
+ if((await c.query('SELECT 1 FROM hani_sign_pdf_archive WHERE record=$1 LIMIT 1',[id])).rowCount)fail(409,'المساءلة الأصلية لها أصل معتمد؛ يلزم تصحيح رسمي');
+ const q=await c.query("UPDATE hani_staff_ledger SET event_key=$3 WHERE school=$1 AND event_key=$2 AND kind='absence' RETURNING event_key",[a.school,fact.event_key,e.key]);if(q.rowCount!==1)fail(409,'تغيرت واقعة الغياب؛ أعد مراجعتها');
+ return {key:e.key,created:true,reissueOf:id};
+}
 async function mark(c,a,r,reason,stamp,extra,action){const n={...r,...extra,version:r.version+1,cancelled:{by:a.id,at:stamp,reason,source:'staff-absence-withdrawal'}};const q=await c.query('UPDATE hani_sign_records SET version=$1,state=$2::jsonb WHERE id=$3 AND school=$4 AND version=$5',[n.version,JSON.stringify(n),r.id,a.school,r.version]);if(q.rowCount!==1)fail(409,'تغير المستند أثناء الإلغاء');await c.query('INSERT INTO hani_sign_audit(record,school,actor,action,version) VALUES($1,$2,$3,$4,$5)',[r.id,a.school,a.id,action,n.version]);return n;}
 async function withdraw(c,a,b){
  if(a.role!=='manager'||b?.expectedAccount!==a.id)fail(403,'Manager only');
@@ -60,4 +98,4 @@ async function withdraw(c,a,b){
  const removed=await c.query('DELETE FROM hani_staff_ledger WHERE school=$1 AND event_key=$2',[a.school,event.event_key]);if(removed.rowCount!==1)fail(409,'تغيرت واقعة الغياب أثناء الإلغاء');
  return {record,waiting:ids,restoredSlots:restored,existing:false};
 }
-module.exports={rejectWithdrawn,successorEvents,withdraw};
+module.exports={rejectWithdrawn,successorEvents,reissueLedger,withdraw};

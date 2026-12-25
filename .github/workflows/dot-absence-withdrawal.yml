@@ -1,7 +1,7 @@
 name: Dot exact absence withdrawal and preserved history
 on:
   push:
-    branches: [task/v5-staff-card-menu-20261225, task/v5-absence-card-delete-20261225, task/v5-absence-withdrawal-20261224, task/v5-manager-archive-plan-withdrawal-integrated-20261224, task/v5-revision-supervisor-renderer-identity-integrated-20261224, hani-v5-6-development, task/v5-absence-complete-20261224]
+    branches: [task/v5-clean-absence-engine-20261225, task/v5-staff-card-menu-20261225, task/v5-absence-card-delete-20261225, task/v5-absence-withdrawal-20261224, task/v5-manager-archive-plan-withdrawal-integrated-20261224, task/v5-revision-supervisor-renderer-identity-integrated-20261224, hani-v5-6-development, task/v5-absence-complete-20261224]
     paths: ['hani-staff-ledger.*', 'server-development/**', 'tests/hani-absence-withdrawal.pg.browser.cjs', '.github/workflows/dot-absence-withdrawal.yml']
 permissions:
   contents: read

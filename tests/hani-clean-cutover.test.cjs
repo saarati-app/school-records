@@ -5,10 +5,11 @@ function run(path,method='GET',headers={},assets={}){
  const res={headers:{},setHeader(k,v){this.headers[k]=v},end(s){this.body=s}};
  return {handled:handle({method,headers},res,new URL(path,'https://example.test'),assets),...res};
 }
-test('old entrance goes directly to new role, exact task no old UI',()=>{
- assert.equal(run('/hani-portal.html?role=teacher').headers.Location,'/clean-v5/index.html?role=teacher');
- assert.equal(run('/api/signing/v5-original/index.html').headers.Location,'/clean-v5/index.html?role=manager');
- assert.equal(run('/hani-sequential-ui.html?role=teacher&record=absence-123').headers.Location,'/clean-v5/index.html?role=teacher&view=task&id=absence-123');
+test('new entrance independent, old role or task links retired',()=>{
+ assert.equal(run('/hani-portal.html?role=teacher').statusCode,410);
+ assert.equal(run('/api/signing/v5-original/index.html').statusCode,410);
+ assert.equal(run('/hani-sequential-ui.html?role=teacher&record=absence-123').statusCode,410);
+ assert.equal(run('/clean-v5/').headers.Location,'/clean-v5/landing.html');
  assert.equal(run('/hani-sequential-ui.html?role=manager&record=https://evil.test').statusCode,410);
  assert.equal(run('/hani-portfolio-old.html').statusCode,410);
  assert.equal(run('/api/signing/v5-original/ready4998.js').statusCode,410);

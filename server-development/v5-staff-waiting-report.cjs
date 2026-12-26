@@ -36,7 +36,9 @@ function compactReferences(values,max=30){
 // Formal derived archive: one date, one intact table per absent teacher.  The
 // signatures are the actual verified source vectors passed by grouped(), never
 // a generated mark.  No duplicate source pages, references or technical totals.
-function compactDayHtml({schoolName='',day,rows,names={},proofsById=new Map(),directorProofs=new Map()}){
+function compactDense(grouped,names,proofsById){return [...grouped.values()].some(lessons=>lessons.length>7||lessons.some(r=>String(r.subject).length>32||String(names[r.cover]||'').length>45||r.classes.length>2||r.classes.some(c=>proofsById.get(c.draft?.id)?.slots?.[1]?.ink)));}
+function compactSheetCount({rows,names={},proofsById=new Map(),forceSingle=false}){const groups=new Map();for(const r of groupAssignments(rows)){if(!groups.has(r.original))groups.set(r.original,[]);groups.get(r.original).push(r);}return Math.max(1,Math.ceil(groups.size/(forceSingle||compactDense(groups,names,proofsById)?1:2)));}
+function compactDayHtml({schoolName='',day,rows,names={},proofsById=new Map(),directorProofs=new Map(),forceSingle=false}){
  const name=id=>esc(names[id]||'المعلم غير محدد الاسم');
  const grouped=new Map();
  for(const r of groupAssignments(rows)){if(r.date!==day)throw Error('Unexpected waiting day');if(!grouped.has(r.original))grouped.set(r.original,[]);grouped.get(r.original).push(r);}
@@ -50,24 +52,24 @@ function compactDayHtml({schoolName='',day,rows,names={},proofsById=new Map(),di
    return tr([esc(r.period),r.classes.map(c=>esc(c.grade)+' / '+esc(c.section)).join('، '),esc(r.subject),name(r.cover),cover]);
   });
   const p=directorProofs.get(id);let director='';
-  if(p?.slot?.ink){let who=esc(p.managerName||'');
-   if(p.authority){const caption=require('./staff-absence-authority.cjs').signatureCaption(p.authority);who=esc(caption.principal||'')+' <span class="proxy">'+esc(caption.proxy||'')+'</span>';}
-   director='<div class="director"><div><b>توقيع إصدار طلب المساءلة</b><br>'+who+'</div>'+ink(p.slot)+'</div>';
+  if(p?.slot?.ink){let who=esc(p.managerName||''),heading='توقيع مدير المدرسة (إصدار المساءلة)';
+   if(p.authority){const caption=require('./staff-absence-authority.cjs').signatureCaption(p.authority);who=esc(caption.principal||'')+' <span class="proxy">'+esc(caption.proxy||'')+'</span>';if(!caption.principal)heading='توقيع المكلّف بإصدار المساءلة';}
+   director='<div class="director"><div><b>'+heading+'</b><br>'+who+'</div>'+ink(p.slot)+'</div>';
   }
   return '<section class="card"><h2>المعلم الغائب: '+name(id)+'</h2><p>بسبب غياب المعلم الموضح أعلاه في '+date(day)+'، تم تكليفكم بحصص الانتظار الموضحة في الجدول.</p><table><colgroup><col style="width:10%"><col style="width:15%"><col style="width:22%"><col style="width:28%"><col style="width:25%"></colgroup><thead><tr><th>الحصة</th><th>الفصل</th><th>المادة</th><th>المعلم المنتظر</th><th>التوقيع</th></tr></thead><tbody>'+lines.join('')+'</tbody></table>'+director+'</section>';
  });
  // Two compact teacher tables side by side where schedules fit. Longer names
  // or multiple classes are allotted full width. Never intentionally split a
  // teacher's table into two different pages.
- const dense=[...grouped.values()].some(lessons=>lessons.length>7||lessons.some(r=>String(r.subject).length>32||String(names[r.cover]||'').length>45||r.classes.length>2||r.classes.some(c=>proofsById.get(c.draft?.id)?.slots?.[1]?.ink)));
+ const dense=forceSingle||compactDense(grouped,names,proofsById);
  const chunk=dense?1:2;
  let body='';
  for(let i=0;i<cards.length;i+=chunk){const group=cards.slice(i,i+chunk);body+='<div class="sheet'+(i?' next':'')+'"><h1>سجل حصص الانتظار</h1><p class="date">'+date(day)+'</p>'+(group.length===1?group[0]:'<table class="layout"><tr><td>'+group[0]+'</td><td>'+group[1]+'</td></tr></table>')+'</div>';}
  if(!body)body='<h1>سجل حصص الانتظار</h1><p class="date">'+date(day)+'</p><p>لا توجد حصص انتظار مسجلة لهذا اليوم.</p>';
  return '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><style>@page{size:A4 landscape;margin:32mm 10mm 11mm}html{direction:rtl;color:#173d34;font:11pt/1.25 "Noto Naskh Arabic","DejaVu Sans",sans-serif}body{margin:0}.ministry{position:fixed;top:-26mm;right:0;left:0;width:100%;display:table;border-bottom:1pt solid #8ab5a7;padding-bottom:2mm}.ministry>div{display:table-cell;width:33.33%;vertical-align:middle;font-size:10pt;line-height:1.35}.ministry .logo{text-align:center}.ministry img{width:33mm;height:auto}h1{font-size:21pt;margin:0 0 1mm;color:#185c4d;text-align:center}.date{text-align:center;margin:0 0 3mm}.card{border:.7pt solid #87ac9f;break-inside:avoid;page-break-inside:avoid;margin:0;padding:1.5mm}.card h2{font-size:12pt;color:#1b6352;background:#dbece5;padding:1mm 2mm;margin:0}.card p{font-size:10pt;margin:1mm 0 2mm}table{width:100%;table-layout:fixed;border-collapse:collapse}th,td{border:.55pt solid #a7c7bb;text-align:center;padding:1mm;font-size:9pt;line-height:1.1;overflow-wrap:anywhere;vertical-align:middle}th{background:#e5f2ee}tr{break-inside:avoid}.signature small{font-size:8pt;display:block}.signature svg{width:21mm;height:7mm;display:block;margin:auto;direction:ltr}.director{display:table;width:100%;margin:2mm 0 0;border-top:.6pt solid #a7c7bb;font-size:10pt;break-inside:avoid}.director>div{display:table-cell;vertical-align:middle}.director svg{display:table-cell;width:31mm;height:11mm;direction:ltr}.proxy{color:#194da6}.layout,.layout>tbody>tr>td,.layout>tr>td{border:0;padding:0 1mm;vertical-align:top;width:50%;background:white}.next{break-before:page;page-break-before:always}</style><body><header class="ministry"><div>المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء<br>'+esc(schoolName||'المدرسة')+'</div><div class="logo"><img src="'+logo+'" alt="شعار وزارة التعليم"></div><div></div></header>'+body+'</body></html>';
 }
-function waitingHtml({schoolName='',day,from,to,rows,names={},daily=true,blankTemplate=false,proofsById=new Map(),termSummary=false,globalRefs=null,totalAssignments=null,directorProofs=new Map(),compactArchive=false}){
- if(compactArchive){if(!daily)throw Error('Compact archive requires one day');return compactDayHtml({schoolName,day,rows,names,proofsById,directorProofs});}
+function waitingHtml({schoolName='',day,from,to,rows,names={},daily=true,blankTemplate=false,proofsById=new Map(),termSummary=false,globalRefs=null,totalAssignments=null,directorProofs=new Map(),compactArchive=false,forceSingle=false}){
+ if(compactArchive){if(!daily)throw Error('Compact archive requires one day');return compactDayHtml({schoolName,day,rows,names,proofsById,directorProofs,forceSingle});}
  if(blankTemplate&&rows.length)throw Error('Blank template cannot include waiting assignments');
  const refs=globalRefs||compactReferences(rows.map(c=>c.draft?.shortRef||c.draft?.id||c.previousDocument));
  const accountRefs=compactReferences(rows.flatMap(r=>[r.original,r.cover]),25);
@@ -117,4 +119,4 @@ async function renderCompactWaiting(dates){
  if(Buffer.byteLength(merged)>900000)throw Object.assign(Error('الفترة كبيرة للتصدير؛ اختر فترة أصغر دون حذف الحصص.'),{status:413});
  return renderHtml(merged);
 }
-module.exports={renderWaiting,renderCompactWaiting,waitingHtml,groupAssignments,compactReferences};
+module.exports={renderWaiting,renderCompactWaiting,compactSheetCount,waitingHtml,groupAssignments,compactReferences};

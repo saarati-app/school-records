@@ -111,7 +111,17 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
    return proof;
   }
   let dateBatch=[],batchBytes=0;
-  async function flush(){if(!dateBatch.length)return;await copy(await waiting.renderCompactWaiting(dateBatch));dateBatch=[];batchBytes=0;}
+  async function renderIntact(batch){
+   const bytes=await waiting.renderCompactWaiting(batch),actual=(await PDFDocument.load(bytes,{updateMetadata:false})).getPageCount(),expected=batch.reduce((n,x)=>n+waiting.compactSheetCount(x),0);
+   if(actual===expected){await copy(bytes);return;}
+   // A row with unusually long authentic text/ink may need full-width layout.
+   // Isolate dates and switch to one whole teacher table per page; fail rather
+   // than silently accept a split or truncated table.
+   if(batch.length>1){for(const item of batch)await renderIntact([item]);return;}
+   if(!batch[0].forceSingle){await renderIntact([{...batch[0],forceSingle:true}]);return;}
+   fail(413,'جدول انتظار هذا اليوم يتجاوز الصفحة؛ راجع الأصول الفردية دون حذفها.');
+  }
+  async function flush(){if(!dateBatch.length)return;await renderIntact(dateBatch);dateBatch=[];batchBytes=0;}
   for(const date of dates){
    const rows=dutyRows.filter(w=>w.date===date),proofsById=new Map(),directorProofs=new Map();
    for(const w of rows){

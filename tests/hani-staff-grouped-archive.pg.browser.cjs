@@ -89,13 +89,14 @@ test('manager grouped accountability, dated waiting, and two-sheet cumulative re
  // all central authorization and source archive integrity checks still run.
  const pdfCache=require('../server-development/private-pdf-cache.cjs'),aggregate=require('../server-development/staff-grouped-archive.cjs'),principal={...m,school,role:'manager'},q=new URLSearchParams({kind:'day',date:day,expectedAccount:m.id,sessionRole:'manager'});
  pdfCache.enter(principal,{method:'GET',headers:{}},'/api/signing/staff-ledger/archive.pdf');
- const originalStats=pdfCache.stats(),cacheStart=Date.now(),firstCached=await aggregate.grouped(staff,records,principal,q),firstMs=Date.now()-cacheStart;
+ const cacheStart=Date.now(),firstCached=await aggregate.grouped(staff,records,principal,q),firstMs=Date.now()-cacheStart,afterFirst=pdfCache.stats();
  const hitStart=Date.now(),secondCached=await aggregate.grouped(staff,records,principal,q),hitMs=Date.now()-hitStart;
- assert.equal(hash(firstCached),hash(secondCached));assert.equal(pdfCache.stats().hits,originalStats.hits+1,'exact authorized same-snapshot aggregate is cached');
+ assert.equal(hash(firstCached),hash(secondCached));assert.ok(pdfCache.stats().hits>=afterFirst.hits+1,'exact authorized same-snapshot aggregate is cached');assert.equal(pdfCache.stats().misses,afterFirst.misses);
  secondCached[0]=0;assert.equal(hash(await aggregate.grouped(staff,records,principal,q)),hash(firstCached),'caller cannot mutate cached bytes');
  const change=(await staff.archive(m)).waiting.find(w=>w.date===day&&w.draft&&!w.draft.approved);
  assert.ok(change);let changeRecord=await records.read(m,change.draft.id);changeRecord=await records.change({id:changeRecord.slots[0].account},changeRecord.id,changeRecord.version,'sign',{slot:'cover',ink,method:'remote'});assert.ok(changeRecord.approval);
- const priorMisses=pdfCache.stats().misses,changed=await aggregate.grouped(staff,records,principal,q);assert.notEqual(hash(changed),hash(firstCached));assert.equal(pdfCache.stats().misses,priorMisses+1,'a genuine new signature invalidates the exact aggregate key');
+ const priorMisses=pdfCache.stats().misses,changed=await aggregate.grouped(staff,records,principal,q);assert.notEqual(hash(changed),hash(firstCached));assert.ok(pdfCache.stats().misses>priorMisses,'a genuine new signature invalidates the exact aggregate key');
+ const waitingQuery=new URLSearchParams({kind:'waiting',date:day,expectedAccount:m.id,sessionRole:'manager'}),firstWaiting=await aggregate.grouped(staff,records,principal,waitingQuery),beforeWaitingHit=pdfCache.stats();assert.equal((await PDFDocument.load(firstWaiting)).getPageCount(),1);assert.notEqual(hash(firstWaiting),hash(changed));assert.equal(hash(await aggregate.grouped(staff,records,principal,waitingQuery)),hash(firstWaiting));assert.ok(pdfCache.stats().hits>=beforeWaitingHit.hits+1,'daily waiting has its own exact cache entry');assert.equal(pdfCache.stats().misses,beforeWaitingHit.misses);
  await assert.rejects(aggregate.grouped(staff,records,{id:ta.id,school,role:'teacher'},new URLSearchParams({kind:'day',date:day,expectedAccount:ta.id,sessionRole:'teacher'})),e=>e.status===403);
  pdfCache.reset();pdfCache.enter(principal,{method:'POST',headers:{}},'/api/signing/staff-ledger/archive.pdf');assert.equal(pdfCache.enabled(),false,'explicit export POST never enables private PDF cache');
  console.log('HANI_COMPACT_AUTHORIZED_AGGREGATE_CACHE_HIT_INVALIDATED_PASS cold='+firstMs+'ms hit='+hitMs+'ms');

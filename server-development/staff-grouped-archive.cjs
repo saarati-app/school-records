@@ -63,7 +63,7 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
   await verifyRecord({id:decision.id,version:decision.version});await verifyRecord({id:m.originalRecord,version:m.originalVersion});
  }
  async function readRecord(id){const r=verifiedRecords.get(id)||await store.read(actor,id),prior=recordDigests.get(id);if(prior&&(r.version!==prior.version||digest(JSON.stringify(r))!==prior.hash))fail(409,'تغير السجل؛ أعد فتح المعاينة.');return r;}
- async function approvedPdf(id,version){const bytes=verifiedPdfs.get(id)||await store.pdf(actor,id,version),prior=pdfDigests.get(id);if(prior&&digest(bytes)!==prior)fail(409,'تغير أصل المستند؛ أعد فتح المعاينة.');return bytes;}
+ async function approvedPdf(id,version){if(recordDigests.has(id)&&recordDigests.get(id).version!==version)fail(409,'تغيرت نسخة المستند؛ أعد فتح المعاينة.');const bytes=verifiedPdfs.get(id)||await store.pdf(actor,id,version),prior=pdfDigests.get(id);if(prior&&digest(bytes)!==prior)fail(409,'تغير أصل المستند؛ أعد فتح المعاينة.');return bytes;}
  async function verifyCurrent(){
   for(const ref of recordRefs.values()){const r=await store.read(actor,ref.id);if(r.version!==ref.version||r.cancelled||recordDigests.has(r.id)&&digest(JSON.stringify(r))!==recordDigests.get(r.id).hash)fail(409,'تغير السجل؛ أعد فتح المعاينة.');}
   if(fingerprint(await staff.archive(actor,scope))!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');

@@ -13,7 +13,8 @@ function svg(slot){
 const num=(items,sep)=>'<bdi class="digits" dir="ltr">'+escape(items.join(sep).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))))+'</bdi>';
 const weekday=new Intl.DateTimeFormat('ar-SA',{weekday:'long',timeZone:'Asia/Riyadh'});
 const logo=require('./accountability-pdf.cjs').logo;
-function formHtml(record,{preview=false}={}){
+function formHtml(record,{preview=false,includeCivilId=false,civilId=null}={}){
+ if(includeCivilId&&(preview||!record.approval))throw Error('Official identity export requires an approved record');
  const a=record.paperAttendance;
  if(a?.schema!==1||record.slots.length!==3||(!preview&&(!a.arrival||!a.departure||!record.approval||record.slots.some(s=>!s.ink))))throw Error('Incomplete paper attendance');
  const date=Object.fromEntries(hijri.formatToParts(new Date(a.date+'T12:00:00Z')).map(p=>[p.type,p.value]));
@@ -24,7 +25,7 @@ function formHtml(record,{preview=false}={}){
  '<header class="ministry"><div>المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء<br>'+escape(a.schoolName||'المدرسة')+'</div><div class="logo"><img alt="شعار وزارة التعليم" src="'+logo+'"></div><div class="meta">الرقم: <bdi>'+escape(record.transactionNumber||'—')+'</bdi><br>التاريخ: '+hijriDate+'<br>المرفقات: ٠</div></header>'+
  '<div class="title"><h1>سجل حضور وانصراف المعلم عند تعطل نظام حضوري</h1></div><p class="pilot">'+(preview?'معاينة قبل الاعتماد · غير صالح للإرسال الرسمي':'')+'</p>'+
  '<p class="correspondence"><b>من:</b> مدير '+escape(a.schoolName||'المدرسة')+'<br><b>إلى:</b> '+escape(a.recipient||'—')+'</p><p class="subtitle">إثبات الحضور والانصراف عند تعذر التسجيل الإلكتروني</p>'+
- '<table class="metadata"><tr><th>اسم المعلم</th><td>'+escape(a.displayName)+'</td><th>اليوم</th><td>'+escape(weekday.format(new Date(a.date+'T12:00:00Z')))+'</td></tr><tr><th>التاريخ الهجري</th><td>'+hijriDate+'</td><th>التاريخ الميلادي</th><td>'+gregorianDate+'</td></tr></table>'+
+ '<table class="metadata"><tr><th>اسم المعلم</th><td>'+escape(a.displayName)+'</td><th>اليوم</th><td>'+escape(weekday.format(new Date(a.date+'T12:00:00Z')))+'</td></tr><tr><th>التاريخ الهجري</th><td>'+hijriDate+'</td><th>التاريخ الميلادي</th><td>'+gregorianDate+'</td></tr><tr><th>السجل المدني</th><td colspan="3">'+escape(includeCivilId&&/^[12][0-9]{9}$/.test(civilId||'')?civilId:'')+'</td></tr></table>'+
  '<p class="prose">أقرّ بأنني باشرت العمل في المدرسة في اليوم والتاريخ الموضحين أعلاه، وتعذر عليّ إثبات الحضور أو الانصراف عبر نظام حضوري. وأثبت فيما يلي وقت حضوري وانصرافي الفعليين.</p>'+
  '<table><thead><tr><th style="width:25%">الإجراء</th><th style="width:24%">الوقت الفعلي</th><th>توقيع المعلم</th></tr></thead><tbody><tr><td>الحضور</td><td>'+(a.arrival?num(a.arrival.split(':'),':'):'—')+'</td><td class="signature">'+sign(record.slots[0])+'</td></tr><tr><td>الانصراف</td><td>'+(a.departure?num(a.departure.split(':'),':'):'—')+'</td><td class="signature">'+sign(record.slots[1])+'</td></tr></tbody></table>'+
  '<div class="band">الملاحظات والمرفقات (اختياري)</div><div class="notes">'+escape(a.notes||'—')+'</div>'+

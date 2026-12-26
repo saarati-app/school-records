@@ -468,6 +468,39 @@ if [[ -f deploy/director-portfolio-release.txt ]]; then
   director_portfolio_env=(-e HANI_DIRECTOR_PORTFOLIO=ENABLE_DIRECTOR_PORTFOLIO_V1)
 fi
 
+# Private official identities: dedicated export-only service, never general JSON.
+official_identity_env=()
+official_identity_migrate=false
+official_identity_prepared=false
+official_identity_marker="$state/official-identity-stage.sha"
+if [[ -f deploy/official-identity-release.txt ]]; then
+  [[ -f deploy/director-portfolio-release.txt && -f deploy/clean-application-release.txt ]] || exit 8
+  official_identity_sql=server-development/student-official-identity.sql
+  official_identity_hash=$(sha256sum "$official_identity_sql" | cut -d' ' -f1)
+  [[ "$(cat deploy/official-identity-release.txt)" == "SYNTHETIC_OFFICIAL_IDENTITY_V1 $official_identity_hash" ]] || exit 8
+  grep -Fxq "$official_identity_hash  ./student-official-identity.sql" "$work/new.schema" || exit 8
+  if grep -Fq '  ./student-official-identity.sql' "$work/old.schema"; then grep -Fxq "$official_identity_hash  ./student-official-identity.sql" "$work/old.schema" || exit 8; fi
+  official_identity_ready(){
+    [[ "$(account_query "$1" "SELECT (SELECT count(*) FROM public.hani_official_identity_migration WHERE version=1)=1 AND (SELECT bool_and(has_table_privilege('hani',t,'SELECT') AND has_table_privilege('hani',t,'INSERT') AND NOT has_table_privilege('hani',t,'UPDATE') AND NOT has_table_privilege('hani',t,'DELETE') AND has_column_privilege('hani',t,'civil_id','UPDATE') AND has_column_privilege('hani',t,'revision','UPDATE') AND has_column_privilege('hani',t,'updated_by','UPDATE') AND has_column_privilege('hani',t,'updated_at','UPDATE') AND NOT has_table_privilege('hani',t,'TRUNCATE')) FROM unnest(ARRAY['public.hani_teacher_official_identity','public.hani_student_official_identity']) t) AND (SELECT bool_and(has_table_privilege('hani',t,'INSERT') AND NOT has_table_privilege('hani',t,'SELECT') AND NOT has_table_privilege('hani',t,'UPDATE') AND NOT has_table_privilege('hani',t,'DELETE') AND NOT has_table_privilege('hani',t,'TRUNCATE')) FROM unnest(ARRAY['public.hani_teacher_official_identity_audit','public.hani_student_official_identity_audit']) t) AND has_table_privilege('hani','public.hani_official_identity_migration','SELECT') AND NOT has_table_privilege('hani','public.hani_official_identity_migration','INSERT') AND NOT has_table_privilege('hani','public.hani_official_identity_migration','UPDATE') AND NOT has_table_privilege('hani','public.hani_official_identity_migration','DELETE') AND NOT has_table_privilege('hani','public.hani_official_identity_migration','TRUNCATE')")" == t ]]
+  }
+  official_identity_apply(){
+    { cat "$official_identity_sql"; printf '%s\n' 'GRANT SELECT,INSERT,UPDATE(civil_id,revision,updated_by,updated_at) ON public.hani_teacher_official_identity,public.hani_student_official_identity TO hani;' 'GRANT INSERT ON public.hani_teacher_official_identity_audit,public.hani_student_official_identity_audit TO hani;' 'GRANT SELECT ON public.hani_official_identity_migration TO hani;'; } | podman exec -i "$db" psql -X -1 -v ON_ERROR_STOP=1 -U postgres -d "$1" -f - >/dev/null
+    official_identity_ready "$1"
+  }
+  if [[ -e "$official_identity_marker" || -L "$official_identity_marker" ]]; then
+    [[ -f "$official_identity_marker" && ! -L "$official_identity_marker" && "$(cat "$official_identity_marker")" == "$official_identity_hash" ]] || exit 8
+    official_identity_ready hani_acceptance || exit 8
+    official_identity_prepared=true
+  else
+    [[ "$(account_query hani_acceptance "SELECT count(*)=0 FROM pg_tables WHERE schemaname='public' AND tablename IN ('hani_teacher_official_identity','hani_teacher_official_identity_audit','hani_student_official_identity','hani_student_official_identity_audit','hani_official_identity_migration')")" == t ]] || exit 8
+    official_identity_migrate=true
+  fi
+  for file in "$work/old.schema" "$work/new.schema"; do
+    grep -Fv '  ./student-official-identity.sql' "$file" > "$file.core"; mv "$file.core" "$file"
+  done
+  official_identity_env=(-e HANI_OFFICIAL_IDENTITY=ENABLE_OFFICIAL_IDENTITY_V1)
+fi
+
 # Owner preparation is separate; preserve the exact core digest and private guard.
 owner_prepared=false
 if [[ -f deploy/owner-dashboard-release.txt ]]; then
@@ -518,7 +551,7 @@ if [[ -f deploy/reconciliation-preview-release.txt ]]; then
   if [[ "$table_count" == 18 ]]; then
     [[ "$old" == 60949786a8c7a8827c86985c142b4f39e11478d6 ]] || { echo 'Unsupported original staging release'; exit 8; }
     HANI_RECONCILIATION_MIGRATE_CONFIRM=MIGRATE_SYNTHETIC_RECONCILIATION_ONLY bash deploy/mrfqy-reconciliation-migration.sh "$1"
-  elif [[ ! -f "$state/reconciliation-migration.sha" ]] || { [[ "$table_count" != 23 ]] && ! { [[ "$table_count" == 24 && "$owner_prepared" == true ]] || [[ "$table_count" == 26 && "$owner_prepared" == true && "$native_prepared" == true ]] || [[ "$table_count" == 28 && "$account_prepared" == true ]] || [[ "$table_count" == 29 && "$binding_prepared" == true && "$account_prepared" == true ]] || [[ "$table_count" == 32 && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 34 && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 35 && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 37 && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 38 && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 39 && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 40 && "$student_day_archive_prepared" == true && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 42 && "$academic_terms_prepared" == true && "$student_day_archive_prepared" == true && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 43 && "$manager_identity_prepared" == true && "$academic_terms_prepared" == true && "$student_day_archive_prepared" == true && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 44 && "$director_portfolio_prepared" == true && "$manager_identity_prepared" == true && "$academic_terms_prepared" == true && "$student_day_archive_prepared" == true && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]]; }; }; then
+  elif [[ ! -f "$state/reconciliation-migration.sha" ]] || { [[ "$table_count" != 23 ]] && ! { [[ "$table_count" == 24 && "$owner_prepared" == true ]] || [[ "$table_count" == 26 && "$owner_prepared" == true && "$native_prepared" == true ]] || [[ "$table_count" == 28 && "$account_prepared" == true ]] || [[ "$table_count" == 29 && "$binding_prepared" == true && "$account_prepared" == true ]] || [[ "$table_count" == 32 && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 34 && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 35 && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 37 && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 38 && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 39 && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 40 && "$student_day_archive_prepared" == true && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 42 && "$academic_terms_prepared" == true && "$student_day_archive_prepared" == true && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 43 && "$manager_identity_prepared" == true && "$academic_terms_prepared" == true && "$student_day_archive_prepared" == true && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 44 && "$director_portfolio_prepared" == true && "$manager_identity_prepared" == true && "$academic_terms_prepared" == true && "$student_day_archive_prepared" == true && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 49 && "$official_identity_prepared" == true && "$director_portfolio_prepared" == true && "$manager_identity_prepared" == true && "$academic_terms_prepared" == true && "$student_day_archive_prepared" == true && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]]; }; }; then
     echo 'Unexpected reconciliation migration state; refusal'; exit 8
   fi
   reconciliation_env=(-e HANI_STAFF_RECONCILIATION_SYNTHETIC=ENABLE_SYNTHETIC_RECONCILIATION_PREVIEW)
@@ -917,6 +950,29 @@ if [[ "$director_portfolio_migrate" == true ]]; then
   director_portfolio_prepared=true
   echo HANI_DIRECTOR_PORTFOLIO_MIGRATION_PRESERVED_ALL_43_TABLES
 fi
+if [[ "$official_identity_migrate" == true ]]; then
+  [[ "$director_portfolio_prepared" == true && "$academic_terms_prepared" == true && "$owner_prepared" == true ]] || exit 8
+  test "${#tables[@]}" = 44
+  [[ "$(account_query hani_acceptance "SELECT count(*)>0 AND bool_and(school='hani-acceptance-synthetic') FROM hani_sign_accounts")" == t ]] || exit 8
+  official_identity_apply "$verify"
+  official_identity_apply "$verify"
+  test "$(account_query "$verify" "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 49
+  digest_tables "$verify" official-identity-restored "${tables[@]}"
+  for table in "${tables[@]}"; do cmp "$work/hani_acceptance.$table" "$work/official-identity-restored.$table"; done
+  official_identity_apply hani_acceptance
+  digest_tables hani_acceptance official-identity-live "${tables[@]}"
+  for table in "${tables[@]}"; do cmp "$work/hani_acceptance.$table" "$work/official-identity-live.$table"; done
+  for database in "$verify" hani_acceptance; do
+    account_query "$database" "SELECT school_id,source_staff_id,civil_id,revision FROM public.hani_teacher_official_identity ORDER BY school_id,source_staff_id" | sha256sum | cut -d' ' -f1 > "$work/$database.official-identity-private.sha"
+  done
+  cmp "$work/$verify.official-identity-private.sha" "$work/hani_acceptance.official-identity-private.sha"
+  account_query hani_acceptance "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename" > "$work/hani_acceptance.tables"
+  mapfile -t tables < "$work/hani_acceptance.tables"; test "${#tables[@]}" = 49
+  digest_tables hani_acceptance hani_acceptance hani_teacher_official_identity hani_teacher_official_identity_audit hani_student_official_identity hani_student_official_identity_audit hani_official_identity_migration
+  printf '%s\n' "$official_identity_hash" > "$official_identity_marker.new"; mv -T "$official_identity_marker.new" "$official_identity_marker"
+  official_identity_prepared=true
+  echo HANI_OFFICIAL_IDENTITY_MIGRATION_PRESERVED_ALL_44_TABLES
+fi
 podman exec "$db" dropdb -U postgres "$verify"
 verify_created=false
 echo HANI_STAGE_BACKUP_RESTORE_VERIFIED
@@ -972,11 +1028,12 @@ if [[ -e deploy/pre-launch-checkpoint.txt || -L deploy/pre-launch-checkpoint.txt
 fi
 if [[ "$clean_reset_now" == true ]]; then
   [[ "$owner_prepared" == true && "$academic_terms_prepared" == true ]] || exit 8
-  expected_clean_tables=42; [[ "$manager_identity_prepared" != true ]] || expected_clean_tables=43; [[ "$director_portfolio_prepared" != true ]] || expected_clean_tables=44
+  expected_clean_tables=42; [[ "$manager_identity_prepared" != true ]] || expected_clean_tables=43; [[ "$director_portfolio_prepared" != true ]] || expected_clean_tables=44; [[ "$official_identity_prepared" != true ]] || expected_clean_tables=49
   [[ "${#tables[@]}" == "$expected_clean_tables" ]] || exit 8
   clean_reset_prepare "$db" "$state" "$work" "$backup" "$1"
   clean_reset_prepared=true
   clean_reset_swap "$db" "$state" "$1"
+  if [[ "$official_identity_prepared" == true ]]; then official_identity_apply hani_acceptance; fi
   echo HANI_CLEAN_DATABASE_SWITCHED
 fi
 podman rename "$app" "$rollback"
@@ -985,7 +1042,7 @@ stop_maintenance
 new_attempted=true
 published_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 podman run -d --init --name "$app" --restart=unless-stopped --pod "$pod" \
-  --env-file "$state/app.env" "${clean_env[@]}" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" "${device_env[@]}" "${period_env[@]}" "${replay_env[@]}" "${school_features_env[@]}" "${academic_terms_env[@]}" "${manager_identity_env[@]}" "${director_portfolio_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" -e "HANI_PILOT_RELEASE_NUMBER=$release_number" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
+  --env-file "$state/app.env" "${clean_env[@]}" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" "${device_env[@]}" "${period_env[@]}" "${replay_env[@]}" "${school_features_env[@]}" "${academic_terms_env[@]}" "${manager_identity_env[@]}" "${director_portfolio_env[@]}" "${official_identity_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" -e "HANI_PILOT_RELEASE_NUMBER=$release_number" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
   -v "$state/tls.crt:/app/.hani-tls/cert.pem:ro" --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop=ALL --security-opt=no-new-privileges "$newimage" >/dev/null
 for i in $(seq 1 60); do
@@ -1097,6 +1154,13 @@ if [[ "$director_portfolio_prepared" == true ]]; then
   director_portfolio_ready hani_acceptance || exit 8
   test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/api/signing/director-portfolio")" = 401
   echo HANI_DIRECTOR_PORTFOLIO_HOSTED_READY
+fi
+if [[ "$official_identity_prepared" == true ]]; then
+  official_identity_ready hani_acceptance || exit 8
+  for endpoint in teacher-official-identity student-official-identity; do
+    test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/api/signing/$endpoint")" = 401
+  done
+  echo HANI_OFFICIAL_IDENTITY_HOSTED_READY
 fi
 printf '%s\n' "$1" > "$state/release.sha.new"
 # Publish only once the exact new application has passed all hosted probes.

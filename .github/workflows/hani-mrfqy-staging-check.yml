@@ -199,7 +199,7 @@ jobs:
             grep -qx HANI_ACADEMIC_TERMS_MIGRATION_PRESERVED_ALL_40_TABLES "$RUNNER_TEMP/update.log"
             grep -qx HANI_ACADEMIC_TERMS_HOSTED_READY "$RUNNER_TEMP/update.log"
             test "$(cat "$HOME/.hani-mrfqy-staging/academic-terms-stage.sha")" = "$(sha256sum server-development/academic-terms.sql | cut -d' ' -f1)"
-            expected_identity_tables=42; [[ ! -f deploy/manager-identity-release.txt ]] || expected_identity_tables=43; [[ ! -f deploy/director-portfolio-release.txt ]] || expected_identity_tables=44
+            expected_identity_tables=42; [[ ! -f deploy/manager-identity-release.txt ]] || expected_identity_tables=43; [[ ! -f deploy/director-portfolio-release.txt ]] || expected_identity_tables=44; [[ ! -f deploy/official-identity-release.txt ]] || expected_identity_tables=49
             test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = "$expected_identity_tables"
             test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT (SELECT count(*) FROM public.hani_academic_terms)+(SELECT count(*) FROM public.hani_academic_object_scope)")" = 0
             test "$(podman inspect --format '{{range .Config.Env}}{{println .}}{{end}}' hani-mrfqy-stage-app | sed -n 's/^HANI_ACADEMIC_TERMS=//p')" = ENABLE_ACADEMIC_TERMS_V1
@@ -238,7 +238,7 @@ jobs:
             checkpoint="$HOME/.hani-mrfqy-staging/checkpoints/v5-pre-launch-02"
             python3 deploy/pre-launch-checkpoint.py verify "$checkpoint"
             count="$(python3 deploy/pre-launch-checkpoint.py source "$checkpoint/source.tar.gz" "$GITHUB_SHA")"
-            checkpoint_tables=42; [[ ! -f deploy/manager-identity-release.txt ]] || checkpoint_tables=43; [[ ! -f deploy/director-portfolio-release.txt ]] || checkpoint_tables=44
+            checkpoint_tables=42; [[ ! -f deploy/manager-identity-release.txt ]] || checkpoint_tables=43; [[ ! -f deploy/director-portfolio-release.txt ]] || checkpoint_tables=44; [[ ! -f deploy/official-identity-release.txt ]] || checkpoint_tables=49
             jq -e --arg sha "$GITHUB_SHA" --arg number "V5.$((previous_number+1))" --argjson count "$count" --argjson tables "$checkpoint_tables" '.release_commit==$sha and .release_number==$number and .files==$count and .database_restore_verified==true and .database_scope=="private-post-migration-before-publication" and .database_tables==$tables and .pre_update_backup.restore_verified==true' "$checkpoint/manifest.json" >/dev/null
             # A second publication must be rejected without altering either
             # original archive or manifest. All duplicates are runner fixtures.
@@ -280,6 +280,7 @@ jobs:
             if [[ -f deploy/academic-terms-release.txt ]]; then expected=42; fi
             if [[ -f deploy/manager-identity-release.txt ]]; then expected=43; fi
             if [[ -f deploy/director-portfolio-release.txt ]]; then expected=44; fi
+            if [[ -f deploy/official-identity-release.txt ]]; then expected=49; fi
             test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = "$expected"
           fi
           test "$(cat "$HOME/.hani-mrfqy-staging/release.sha")" = "$GITHUB_SHA"
@@ -305,6 +306,7 @@ jobs:
             if [[ -f deploy/academic-terms-release.txt ]]; then expected_tables=42; grep -qx HANI_ACADEMIC_TERMS_HOSTED_READY "$RUNNER_TEMP/update.log"; fi
             if [[ -f deploy/manager-identity-release.txt ]]; then expected_tables=43; grep -qx HANI_MANAGER_IDENTITY_HOSTED_READY "$RUNNER_TEMP/update.log"; fi
             if [[ -f deploy/director-portfolio-release.txt ]]; then expected_tables=44; grep -qx HANI_DIRECTOR_PORTFOLIO_HOSTED_READY "$RUNNER_TEMP/update.log"; fi
+            if [[ -f deploy/official-identity-release.txt ]]; then expected_tables=49; grep -qx HANI_OFFICIAL_IDENTITY_HOSTED_READY "$RUNNER_TEMP/update.log"; fi
             if grep -qx HANI_ACCOUNT_HOSTED_MIGRATION_PRESERVED_ALL_ROWS "$RUNNER_TEMP/update.log"; then echo "Refuse repeated account migration"; exit 8; fi
             grep -qx HANI_ACCOUNT_HOSTED_READY "$RUNNER_TEMP/update.log"
           fi

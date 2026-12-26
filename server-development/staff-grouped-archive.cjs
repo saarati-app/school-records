@@ -11,9 +11,10 @@ const fmt=d=>esc(dayFormat.format(new Date(d+'T12:00:00Z')))+' هـ / <bdi dir="
 function noteHtml(title,rows,schoolName=''){
  return '<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><style>@page{size:A4;margin:20mm}body{font:15pt/1.7 "Noto Naskh Arabic";color:#173d34}header{border-bottom:2px solid #478b7d;display:flex;align-items:center;gap:20px}img{width:40mm}h1{font-size:24pt;color:#185c4d}section{border:1px solid #9dbeb3;padding:3mm;margin:3mm 0;break-inside:avoid}p{margin:2mm 0}</style><header><img src="'+pdf.logo+'"><div>المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء<br>'+esc(schoolName||'المدرسة')+'</div></header><h1>'+esc(title)+'</h1>'+rows.map(r=>'<section>'+r+'</section>').join('')+'</html>';
 }
-async function grouped(staff,store,actor,q,scope=null){
+async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false}={}){
  const names=[...q.keys()],kind=q.get('kind'),teacher=q.get('teacher'),day=q.get('date');
  if(!['accountability','day','waiting','cumulative'].includes(kind)||names.some(k=>!['kind','teacher','date','expectedAccount','sessionRole','academicYear','semester'].includes(k)||q.getAll(k).length!==1))fail(400,'Invalid archive query');
+ if(includeIdentity&&!['accountability','day'].includes(kind))fail(400,'التصدير بالهوية متاح للمساءلات وملف اليوم فقط.');
  if(q.get('expectedAccount')!==actor.id)fail(409,'Session account changed');
  if(actor.role!=='manager')fail(403,'Manager only');
  if(['accountability','cumulative'].includes(kind)?!teacher||day!==null:teacher!==null||kind==='day'&&!validDay(day)||day!==null&&!validDay(day))fail(400,'Invalid archive selection');
@@ -63,9 +64,10 @@ async function grouped(staff,store,actor,q,scope=null){
   remember(ref);const r=await store.read(actor,ref.id);
   if(r.cancelled||r.version!==ref.version)fail(409,'تغير السجل؛ أعد فتح المعاينة.');
   if(type==='absence'&&!r.id.startsWith('absence-')||type==='waiting'&&!r.id.startsWith('waiting-'))fail(409,'تعارض مصدر المستند');
-  if(r.approval)await copy(await store.pdf(actor,r.id,r.version));
+  if(r.approval)await copy(await (includeIdentity&&type==='absence'?store.exportAccountabilityIdentity(actor,r.id,r.version,scope):store.pdf(actor,r.id,r.version)));
   else if(type==='waiting'&&r.source){const w=r.waitingDuty||r.waitingReissue?.waiting;await copy(await pdf.renderHtml(note('مستند انتظار قيد التوقيع — معاينة غير معتمدة',[w?fmt(w.date)+' · الحصة '+esc(w.period)+' · الفصل '+esc(w.grade)+' / '+esc(w.section):'تواقيع غير مكتملة','رقم المستند: '+esc(r.transactionNumber||'—')])));await copy(await seq.previewSourceRecord(r));}
   else if(r.accountability?.schema===1)await copy(typeof store.accountabilityPreview==='function'?await store.accountabilityPreview(actor,r.id,r.version):await pdf.renderHtml(pdf.formHtml(r,{preview:true})));
+  else if(type==='absence')fail(409,'تعذر عرض نموذج المساءلة السابق بأمان.');
   else if(r.source)await copy(await seq.previewSourceRecord(r));
   else await copy(await pdf.renderHtml(require('./plain-request-preview.cjs').requestHtml(r)));
   if(type==='absence')for(const attachment of r.accountability?.attachments||[])await evidence(attachment);

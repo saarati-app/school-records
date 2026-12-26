@@ -23,3 +23,12 @@
 /* One compact student register, with visible period state and review details. */
 .school-attendance-summary{margin:.45rem 0;font-weight:700;color:#28524c;background:#eef8f5;border-radius:10px;padding:.5rem .7rem}
 .school-attendance-table{max-width:100%;overflow:auto}.school-attendance-table table{width:100%;min-width:760px}.school-attendance-table[data-single-period=true] table{min-width:410px}.school-attendance-table td[data-status=present]{background:#e8f7ed}.school-attendance-table td[data-status=absent]{background:#fcecec}.school-attendance-table td[data-status=excused-leave]{background:#e7f1fc}.school-attendance-table td[data-status=unrecorded]{background:#f5f6f7}.school-attendance-table td small{display:block}.school-attendance-table .school-readonly select{opacity:1;color:#34495b}.school-attendance-table td button{white-space:normal;font-size:.85rem;padding:.4rem}.school-review-grid{display:grid;gap:.6rem}.school-review-card{padding:.8rem 1rem;border:1px solid #cdded9;border-radius:14px;background:white}.school-review-card summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}.school-review-card[open] summary{padding-bottom:.5rem;border-bottom:1px solid #e5eae8}.school-review-status{background:#eaf3f8;border-radius:9px;padding:.25rem .5rem;color:#36556b;font-weight:700}.school-review-card p{margin:.45rem 0}
+
+
+/* Compact existing daily-close action; no extra navigation or approval stage. */
+.school-day-seal-dialog{width:min(92vw,740px);border:1px solid #b8d0c2;border-radius:18px;padding:16px;background:white;color:inherit;max-height:90dvh;overflow:auto}
+.school-day-seal-dialog::backdrop{background:#123b3680}.school-day-seal-dialog h2{margin:0 0 6px}.school-day-seal-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px}
+.school-day-seal-grid .school-panel{min-width:0;padding:10px;display:grid;gap:6px}.school-day-seal-grid .school-panel h2{font-size:1.1rem}
+.school-day-seal-canvas{width:100%;height:clamp(190px,32vh,280px);border:1px dashed #8ab3a0;border-radius:12px;background:#f6fbf8;touch-action:none}
+.school-day-seal-image{width:90px;height:80px;object-fit:contain;margin:auto}.school-day-seal-dialog>.school-row{justify-content:space-between;margin-bottom:0}
+@media(max-width:620px){.school-day-seal-grid{grid-template-columns:1fr}.school-day-seal-dialog{padding:10px}.school-day-seal-canvas{height:190px}}

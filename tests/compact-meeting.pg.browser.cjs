@@ -53,6 +53,20 @@ test('Compact meeting author to actual teacher signatures and stamped PDF',{time
   assert.ok(policy.verify(rec));assert.equal(rec.approval.method,'clean-all-signatures-v1');const final=await store.pdf(m,id),html=meetingHtml(rec);assert.ok(html.indexOf('توقيع مدير المدرسة على المحضر')<html.indexOf('توقيعات الحضور الفعلي'));if(spec.duties.length)assert.ok(html.indexOf('توقيع مدير المدرسة على المحضر')<html.indexOf('توقيعات المقرّين بالمهام والمسؤوليات'));assert.match(html,/hani-pdf-stamp:school/);fs.writeFileSync(path.join(folder,'05-official.pdf'),final);await manager.goto(origin+'/clean-v5/index.html?role=manager&view=task&id='+id);await manager.getByText('مكتمل',{exact:true}).waitFor();await snap(manager,folder,'04-manager-completed');await manager.locator('.clean-task-pdf').click();await manager.locator('dialog .pdf-stage [data-pdf-page="1"][data-rendered=true] canvas').waitFor({timeout:60000});await snap(manager,folder,'06-manager-pdf');console.log('HANI_COMPACT_MEETING_COMPLETE',spec.name,rec.slots.length,(await PDFDocument.load(final)).getPageCount());
   await manager.getByRole('button',{name:'رجوع',exact:true}).click();
  }
+ // Issuing a letter or acting-principal assignment is equally sealed; no second manager approval.
+ for(const [kind,fields,route] of [['letter',{date:'2026-12-24',recipient:'قسم تجريبي',topic:'خطاب تجريبي',content:'محتوى رسمي تجريبي',signers:[]},'blank-letter'],['assignment',{date:'2026-12-24',teacher:b.id,from:'2026-12-24',to:'2026-12-25',reason:'تكليف تجريبي',content:'متابعة العمل'},'assignment-letter']]){
+  const draft=await json('m','clean-documents',{kind,requestId:randomUUID(),expectedAccount:m.id,fields},201);
+  assert.equal((await call('m','records/'+draft.id+'/sign',{version:draft.version,slot:'manager',ink,method:'remote',size:1})).status,409);
+  await manager.goto(origin+'/clean-v5/index.html?role=manager&view='+route);const v=manager.locator('[data-view='+route+']');await v.locator('.doc-sign-box canvas').waitFor();
+  await v.getByLabel('تاريخ الخطاب').fill('15/07/1448');
+  if(kind==='letter'){await v.getByLabel('إلى',{exact:true}).fill(fields.recipient);await v.getByLabel('الموضوع').fill(fields.topic);await v.getByLabel('نص الخطاب').fill(fields.content);}
+  else{await v.locator('input[type=radio][value="'+b.id+'"]').check();await v.getByLabel('من',{exact:true}).fill('15/07/1448');await v.getByLabel('إلى',{exact:true}).fill('16/07/1448');await v.getByLabel('سبب التكليف').fill(fields.reason);}
+  await draw(manager,v.locator('.doc-sign-box canvas'));await v.getByRole('button',{name:'تأكيد وإرسال'}).click();await manager.waitForFunction(()=>document.querySelector('.doc-form-status')?.textContent==='اختر ختم المدرسة قبل إرسال المستند.');
+  await v.getByRole('button',{name:'استخدام ختم المدرسة المحفوظ',exact:true}).click();await v.locator('.doc-assignment-stamp img:not([hidden])').waitFor();
+  const send=manager.waitForResponse(r=>r.url().endsWith('/sign')&&r.request().method()==='POST');await v.getByRole('button',{name:'تأكيد وإرسال'}).click();const response=await send;assert.equal(response.status(),200,await response.text());let issued=await response.json();assert.equal(issued.cleanDocument.fields.stampRevision,saved.revision);
+  if(kind==='assignment')issued=await json('b','records/'+issued.id+'/sign',{version:issued.version,slot:'teacher',ink,method:'remote',size:1});
+  assert.ok(policy.verify(issued));assert.equal(issued.approval.method,'clean-all-signatures-v1');const doc=await store.pdf(m,issued.id);assert.ok((await PDFDocument.load(doc)).getPageCount()>=1);console.log('HANI_ISSUER_STAMP_LETTER_ASSIGNMENT_PASS',kind);
+ }
  await require('./helpers/clean-meeting-preview-bundle.cjs').generate({pool,auth,stage,m,t,b,school,origin,tokens,store,root,stampRevision:saved.revision});
  }finally{await browser.close()}
  }finally{if(server)await new Promise(resolve=>server.close(resolve));await pool.end()}

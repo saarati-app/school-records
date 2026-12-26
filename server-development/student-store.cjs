@@ -3,7 +3,7 @@ const attendance=require('./student-attendance.cjs'),{randomUUID,createHash}=req
 const {parentState,parentEvents,approvedDaily}=require('./parent-release.cjs');const closure=require('./student-day-closure.cjs');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 const calendar=require('./reviewed-calendar.cjs'),{findConflict}=require('./timetable-conflicts.cjs');
-function open(pool,{reviewedCalendar=false,boundRoster=false}={}){
+function open(pool,{reviewedCalendar=false,boundRoster=false,requireApprovalStamp=false}={}){
  async function tx(fn){const c=await pool.connect();try{await c.query('BEGIN');const result=await fn(c);await c.query('COMMIT');return result}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}}
  async function actor(c,session){const q=await c.query('SELECT id,school,role FROM hani_sign_accounts WHERE id=$1 AND active=true FOR SHARE',[session?.id||'']);if(!q.rowCount)fail(401,'Unauthorized');return q.rows[0]}
  async function read(c,a,student,date,lock=false){const q=await c.query('SELECT d.state,d.version FROM hani_student_days d JOIN hani_sign_accounts s ON s.id=d.student AND s.active=true AND s.role=\'student\' AND s.school=d.school WHERE d.school=$1 AND d.student=$2 AND d.day=$3'+(lock?' FOR UPDATE OF d':''),[a.school,student,date]);if(!q.rowCount)fail(404,'Not found');return q.rows[0]}
@@ -48,7 +48,7 @@ function open(pool,{reviewedCalendar=false,boundRoster=false}={}){
    periods=periods.map(slot=>{if(slot.teacher==null){if(boundRoster&&require('./v5-timetable-reference.cjs').assignableSubject(slot.subject)){unknownPeriods.add(slot.period);vacancies.push({grade:p.grade,section:p.section,period:slot.period,subject:slot.subject,reason:'missing-core-assignment'});}return {...slot,teacher:null};}const account=directory.resolve(slot.teacher);if(account&&!retired.has(account)){if(account!==slot.teacher)repairs.push({grade:p.grade,section:p.section,period:slot.period,subject:slot.subject});return {...slot,teacher:account}}unknownPeriods.add(slot.period);vacancies.push({grade:p.grade,section:p.section,period:slot.period,subject:slot.subject,reason:'unavailable-canonical-teacher'});return {...slot,teacher:null};});
   }else{const vacant=periods.filter(x=>retired.has(x.teacher));if(vacant.length){missing.push(p.student);for(const x of vacant)vacancies.push({grade:p.grade,section:p.section,period:x.period,subject:x.subject,teacher:x.teacher});continue}}
   await teacherCheck(c,a,periods.filter(p=>p.teacher!==null));const r=attendance.dayRecord(p.student,date,periods);if(unknownPeriods.size)r.slots=r.slots.map(slot=>unknownPeriods.has(slot.period)?{...slot,scheduleVacancy:true}:slot);for(const d of classDuties){const slot=r.slots.find(x=>x.period===d.period);if(!matchDuty(slot,d)||!safeCover(d)){dutyReview(p,d);if(slot)r.slots=r.slots.map(x=>x.period===d.period?{...x,teacher:null,scheduleVacancy:true}:x);continue;}r.slots=r.slots.map(x=>x.period===d.period?{...x,teacher:d.cover,waiting:{original:d.original,cover:d.cover,reference:d.reference,assignedBy:d.assignedBy,assignedAt:d.assignedAt}}:x);}r.profile={name:p.name,grade:p.grade,section:p.section};if(archiveEnabled)r.dailyApprovalRequired=true;const inserted=await c.query('INSERT INTO hani_student_days(school,student,day,state) VALUES($1,$2,$3,$4::jsonb) ON CONFLICT DO NOTHING',[a.school,p.student,date,JSON.stringify(r)]);if(inserted.rowCount){created++;await audit(c,a,r,action,1)}else existing++}return {created,existing,missing,...(vacancies.length?{vacancies:[...new Map(vacancies.map(x=>[JSON.stringify(x),x])).values()]}:{}),...(repairs.length?{repairs:[...new Map(repairs.map(x=>[JSON.stringify(x),x])).values()]}:{})}}
- const workflow=require('./student-period-workflow.cjs').build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory:boundRoster?waitingDirectory:null});
+ const workflow=require('./student-period-workflow.cjs').build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory:boundRoster?waitingDirectory:null,requireApprovalStamp});
  return {
  teacherPeriodTasks:workflow.teacherTasks,periodWorkflowReview:workflow.review,periodWorkflowList:workflow.list,managerPendingPeriodWorkflow:workflow.managerPending,periodWorkflowAction:workflow.action,periodWorkflowFile:workflow.file,async periodWorkflowTick(){
   const date=new Date(Date.now()+3*3600000).toISOString().slice(0,10);
@@ -180,3 +180,4 @@ periodWorkflowDailyReport:workflow.dailyReport,periodWorkflowHistory:workflow.hi
  }
 }
 module.exports={open};
+

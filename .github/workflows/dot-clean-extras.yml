@@ -1,7 +1,7 @@
 name: Clean V5 extras authenticated assurance
 on:
   push:
-    branches: [task/clean-pdf-upright-visual-20261226, task/clean-all-pdf-scroll-20261226, task/clean-portfolio-continuous-scroll-20261226, task/clean-task-popup-witness-width-20261226, task/clean-portfolio-unified-pdf-20261226, task/clean-portfolio-grouped-20261226, task/clean-manager-reminders-20261225, task/clean-v5-extras-20261225, task/clean-v5-integrated-20261225, hani-v5-6-development]
+    branches: [task/final-clean-extras-shell-regression-20261226, task/clean-pdf-upright-visual-20261226, task/clean-all-pdf-scroll-20261226, task/clean-portfolio-continuous-scroll-20261226, task/clean-task-popup-witness-width-20261226, task/clean-portfolio-unified-pdf-20261226, task/clean-portfolio-grouped-20261226, task/clean-manager-reminders-20261225, task/clean-v5-extras-20261225, task/clean-v5-integrated-20261225, hani-v5-6-development]
 permissions:
   contents: read
 jobs:

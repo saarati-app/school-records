@@ -230,7 +230,7 @@ async function pdfBytes(path,actor,signal,{manifest=false}={}){
 async function canvasFromPng(png){if(png.type!=='image/png')throw Error('الصفحة غير متاحة.');const url=URL.createObjectURL(png);try{const im=await new Promise((resolve,reject)=>{const image=el('img');image.onload=()=>resolve(image);image.onerror=reject;image.src=url;});const c=el('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);return c;}finally{URL.revokeObjectURL(url);}}
 const rasterSessions=new WeakMap();
 function seedRaster(bytes,digest,ticket){if(/^[a-f0-9]{64}$/.test(digest||'')&&/^[a-f0-9-]{36}$/.test(ticket||''))rasterSessions.set(bytes,{digest,ticket,ready:true});}
-function readerScale(){return window.innerWidth<600?1200:window.innerWidth<1200?1440:1800;}
+function readerScale(){return window.innerWidth<600?1200:window.innerWidth<1440?1440:1800;}
 async function rasterRequest(bytes,page,size,actor,signal,record,version,{last=null,count=false}={}){
  if(signal?.aborted||!actor||sessionKey(actor)!==sessionKey(me))throw new DOMException('Route changed','AbortError');
  let cached=rasterSessions.get(bytes);if(!cached){if(bytes.manifest)throw Error('انتهت معاينة المستند؛ افتحه مرة أخرى.');cached={digest:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join(''),ticket:crypto.randomUUID(),ready:false};rasterSessions.set(bytes,cached);}
@@ -238,11 +238,11 @@ async function rasterRequest(bytes,page,size,actor,signal,record,version,{last=n
  if(bytes.manifest){const source=relativePath(bytes.path),exact=pdfContext(bytes.path);record=exact.record;version=exact.version;if(source.searchParams.has('academicYear')&&source.searchParams.has('semester')){q.set('academicYear',source.searchParams.get('academicYear'));q.set('semester',source.searchParams.get('semester'));}}
  if(!actor.authorityGrant&&record&&version!==null&&version!==undefined&&Number.isSafeInteger(Number(version))&&Number(version)>=1){q.set('record',record);q.set('version',String(version));}
  if(last!==null)q.set('last',String(last));if(count)q.set('count','1');
- for(let n=0;n<4;n++){try{
-  if(last!==null&&!cached.ready){await rasterRequest(bytes,page,size,actor,signal,record,version);if(signal?.aborted)throw new DOMException('Route changed','AbortError');}
+ for(let n=0;n<6;n++){try{
+  if(signal?.aborted)throw new DOMException('Route changed','AbortError');if(last!==null&&!cached.ready){await rasterRequest(bytes,page,size,actor,signal,record,version);if(signal?.aborted)throw new DOMException('Route changed','AbortError');}
   q.set('reuse',cached.ready?'1':'0');const response=await request('pdf-raster?'+q,{method:'POST',body:cached.ready?undefined:bytes,headers:{'Content-Type':'application/pdf'},signal},actor);
   cached.ready=true;return response;
- }catch(e){if(e.status===404&&cached.ready&&n<3){if(bytes.manifest){const next=await pdfBytes(bytes.path,actor,signal,{manifest:true});if(!next.bytes.manifest||next.bytes.digest!==bytes.digest)throw Error('تغير المستند؛ افتحه مرة أخرى.');const seed=rasterSessions.get(next.bytes);cached.ticket=seed.ticket;cached.ready=true;q.set('ticket',cached.ticket);}else cached.ready=false;continue;}if(e.status!==503||n===3)throw e;await new Promise(r=>setTimeout(r,150*(n+1)));}}
+ }catch(e){if(e.status===404&&cached.ready&&n<5){if(bytes.manifest){const next=await pdfBytes(bytes.path,actor,signal,{manifest:true});if(!next.bytes.manifest||next.bytes.digest!==bytes.digest)throw Error('تغير المستند؛ افتحه مرة أخرى.');const seed=rasterSessions.get(next.bytes);cached.ticket=seed.ticket;cached.ready=true;q.set('ticket',cached.ticket);}else cached.ready=false;continue;}if(e.status!==503||n===5)throw e;await new Promise(r=>setTimeout(r,150*(n+1)));}}
 }
 async function rasterPage(bytes,page,size,actor,signal,record,version,options={}){const r=await rasterRequest(bytes,page,size,actor,signal,record,version,options),png=await r.blob(),canvas=await canvasFromPng(png);png.haniWidth=canvas.width;png.haniHeight=canvas.height;canvas.haniPng=png;canvas.haniPages=Number(r.headers.get('x-hani-pdf-pages'))||null;return canvas;}
 async function rasterBatch(bytes,from,to,size,actor,signal,record,version){
@@ -283,11 +283,11 @@ function makeContinuousPdf({doc,stage,content,controls,raw,actor,signal,context,
   desired=new Set(ranked.slice(0,MAX_NEARBY).map(r=>r.s.n));
   for(const s of slots)if(!desired.has(s.n)){releasePage(s);s.failed=false;s.place.textContent='الصفحة '+s.n;}
   if(job&&!desired.has(job.s.n)){job.cancelled=true;job.abort?.abort();job.task?.cancel();}
-  if(!job){const next=ranked.find(r=>desired.has(r.s.n)&&!r.s.canvas&&!r.s.failed)?.s;if(next)void draw(next);}
-  if(!prefetchJob&&prefetchEnabled&&!prefetchSaturated&&slots.some(s=>s.png))prefetch(ranked);
+  if(!job){const next=ranked.find(r=>r.visible&&!r.s.canvas&&!r.s.failed)?.s;if(next)void draw(next);}
+  if(!prefetchJob&&prefetchEnabled&&!prefetchSaturated&&slots.some(s=>s.png))prefetch(ranked,new Set(ranked.filter(r=>r.visible).map(r=>r.s.n)));
  }
  function schedule(){if(!stopped&&!frame)frame=requestAnimationFrame(refresh);}
- function prefetch(ranked){const start=ranked.find(r=>!desired.has(r.s.n)&&!r.s.png&&!r.s.prefetch&&!r.s.prefetchFailed&&job?.s!==r.s)?.s;if(!start)return;let end=start.n;while(end<slots.length&&end-start.n<5){const next=slots[end];if(next.png||next.prefetch||next.prefetchFailed||desired.has(next.n)||job?.s===next)break;end++;}const group=slots.slice(start.n-1,end);const pending=(async()=>{try{const images=await rasterBatch(raw,start.n,end,rasterSize,actor,local.signal,context.record,context.version);if(!stopped)images.forEach((png,i)=>keepBitmap(group[i],png,true));}catch(e){if(!stopped)group.forEach(s=>s.prefetchFailed=true);}finally{group.forEach(s=>s.prefetch=null);if(prefetchJob===pending)prefetchJob=null;schedule();}})();prefetchJob=pending;group.forEach(s=>s.prefetch=pending);}
+ function prefetch(ranked,visible){const start=ranked.find(r=>!visible.has(r.s.n)&&!r.s.png&&!r.s.prefetch&&!r.s.prefetchFailed&&job?.s!==r.s)?.s;if(!start)return;let end=start.n;while(end<slots.length&&end-start.n<5){const next=slots[end];if(next.png||next.prefetch||next.prefetchFailed||visible.has(next.n)||job?.s===next)break;end++;}const group=slots.slice(start.n-1,end);const pending=(async()=>{try{const images=await rasterBatch(raw,start.n,end,rasterSize,actor,local.signal,context.record,context.version);if(!stopped)images.forEach((png,i)=>keepBitmap(group[i],png,true));}catch(e){if(!stopped)group.forEach(s=>s.prefetchFailed=true);}finally{group.forEach(s=>s.prefetch=null);if(prefetchJob===pending)prefetchJob=null;schedule();}})();prefetchJob=pending;group.forEach(s=>s.prefetch=pending);}
  async function draw(s){
   const work={s,cancelled:false,task:null,abort:new AbortController()};job=work;const abortDraw=()=>work.abort.abort();local.signal.addEventListener('abort',abortDraw,{once:true});let page=null,canvas=null;
   const stale=()=>stopped||local.signal.aborted||work.cancelled;
@@ -297,7 +297,7 @@ function makeContinuousPdf({doc,stage,content,controls,raw,actor,signal,context,
    // paint inverted without rejecting the render promise. Never mark a
    // broken official preview as viewed or silently substitute it.
    const eligibleRaster=raw.byteLength<=ordinaryPdfLimit&&s.n<=250;
-   if(stale())return;
+   if(s.prefetch&&!s.png)await Promise.race([s.prefetch,new Promise(r=>setTimeout(r,120))]);if(stale())return;
    if(s.png){canvas=await canvasFromPng(s.png);if(stale())return;}
    else if(eligibleRaster){canvas=await rasterPage(raw,s.n,rasterSize,actor,work.abort.signal,context.record,context.version);if(stale())return;keepBitmap(s,canvas.haniPng);}
    else{

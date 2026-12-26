@@ -8,7 +8,7 @@ test('actual HTTP + PG delegated official document issue, exact rights, revision
  const school='doc-authority-fixture',m={id:'authority-owner'},t={id:'authority-delegate'},b={id:'authority-attendee'},foreign={id:'authority-foreign'};
  fs.mkdirSync(proofDir,{recursive:true});
  try{
-  for(const n of ['schema','sessions','student-schema','legacy-stage','staff-account-binding','daily-device','academic-terms','notification-receipts','manager-identity','school-authority'])await pool.query(fs.readFileSync(path.join(root,'server-development',n+'.sql'),'utf8'));
+  for(const n of ['schema','sessions','student-schema','legacy-stage','staff-account-binding','daily-device','academic-terms','notification-receipts','manager-identity','school-authority','authority-review'])await pool.query(fs.readFileSync(path.join(root,'server-development',n+'.sql'),'utf8'));
   await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ($1,$5,'manager'),($2,$5,'teacher'),($3,$5,'teacher'),($4,'foreign-fixture','teacher')",[m.id,t.id,b.id,foreign.id,school]);
   const auth=sessions(pool),store=require('../server-development/sequential-store.cjs').open(pool,{numbering:true,documentAuthority:true}),stage=require('../server-development/legacy-stage.cjs').open(pool,{numbering:true}),academicTerms=require('../server-development/academic-terms.cjs').open(pool),managerIdentity=require('../server-development/manager-identity.cjs').open(pool);
   await auth.provision(t.id,'FixtureTeacher-A123');await auth.provision(b.id,'FixtureTeacher-B123');
@@ -67,6 +67,9 @@ test('actual HTTP + PG delegated official document issue, exact rights, revision
   await json('t',letters+'issue','POST',{input:{...letter,fields:{...letter.fields,signers:[t.id]}},ink},gl.id,409);
   const issued=await json('t',letters+'issue','POST',{input:letter,ink},gl.id);const other=await json('b','records/'+issued.id+'/sign','POST',{version:issued.version,slot:'signer-1',ink,method:'remote',size:1});assert.ok(other.approval);
   const oldPdf=Buffer.from(await (await call('t',letters+'pdf?id='+issued.id,'GET',undefined,gl.id)).arrayBuffer());fs.writeFileSync(path.join(proofDir,'responsibility-letter.pdf'),oldPdf);
+  const reviewService=require('../server-development/authority-review.cjs').open(pool);
+  async function principalReview(record,original,name){const request={expectedAccount:m.id,sourceKind:'record',sourceKey:record.id,sourceVersion:record.version};assert.deepEqual(await reviewService.metadata(m,request,scope),{eligible:true,review:null});const review=await reviewService.issue(m,{...request,ink,stampRevision:saved.revision},scope);assert.ok(review.id);await assert.rejects(()=>reviewService.issue(m,{...request,ink,stampRevision:saved.revision},scope),e=>e.status===409);assert.equal((await reviewService.metadata(m,request,scope)).review.id,review.id);const pdf=await reviewService.pdf(m,request,scope);assert.equal((await PDFDocument.load(pdf)).getPageCount(),1);fs.writeFileSync(path.join(proofDir,name),pdf);assert.deepEqual(await store.pdf(m,record.id,record.version),original);await assert.rejects(()=>reviewService.metadata(t,{...request,expectedAccount:t.id},scope),e=>e.status===403);}
+  await principalReview(other,oldPdf,'responsibility-letter-principal-review.pdf');
   await json('m','clean-documents/'+issued.id+'/modify','POST',{action:'edit',version:other.version,expectedAccount:m.id,requestId:randomUUID(),fields:letter.fields,reason:'test'},undefined,409);
   const revised=await json('t',letters+'reissue','POST',{id:issued.id,version:other.version,reason:'تصحيح تجريبي',input:{...letter,requestId:randomUUID(),fields:{...letter.fields,topic:'عنوان مصحح'}},ink},gl.id);assert.ok(revised.version>other.version);
   const prior=Buffer.from(await (await call('t',letters+'pdf?id='+issued.id+'&version='+other.version,'GET',undefined,gl.id)).arrayBuffer());assert.deepEqual(prior,oldPdf);
@@ -79,7 +82,7 @@ test('actual HTTP + PG delegated official document issue, exact rights, revision
   const cr=await json('t',prefix+'catalog?id='+r.id,'GET',undefined,gr.id);assert.equal(cr.forms.length,1);
   await json('t',prefix+'catalog','GET',undefined,gr.id,403);
   await json('t',prefix+'issue','POST',{input:makeInput('meeting',fields),ink},gr.id,403);
-  const repeated=await json('t',prefix+'reissue','POST',{id:r.id,version:signed.version,reason:'تصحيح موثق',input:makeInput('meeting',{...fields,decisions:'قرار مصحح للاختبار'}),ink},gr.id);assert.ok(repeated.version>signed.version);
+  const repeated=await json('t',prefix+'reissue','POST',{id:r.id,version:signed.version,reason:'تصحيح موثق',input:makeInput('meeting',{...fields,decisions:'قرار مصحح للاختبار'}),ink},gr.id);assert.ok(repeated.version>signed.version);const repeatDone=await json('b','records/'+r.id+'/sign','POST',{version:repeated.version,slot:'attendance-1',ink,method:'remote',size:1});const repeatBytes=await store.pdf(m,r.id,repeatDone.version);await principalReview(repeatDone,repeatBytes,'responsibility-meeting-principal-review.pdf');
   // Exact actual app route. Login remains the teacher's own session.
   await context.addCookies([{name:'hani_session_teacher',value:tokens.t,url:origin,httpOnly:true,sameSite:'Strict'}]);await page.goto(origin+'/clean-v5/index.html?role=teacher');
   const tile=page.getByText('التكليفات المحددة',{exact:true}).first();await tile.waitFor({timeout:30000});await tile.click();
@@ -98,7 +101,7 @@ test('actual HTTP + PG delegated official document issue, exact rights, revision
   const wp='authority-workspace/weekly-editorial/',weeklyInput=makeInput('weekly',{date:days.today,teacher:b.id,student,subject:'علوم',homeworkCount:3,checks:[true,true,false,true,true],notes:'متابعة تجريبية'});
   await json('m','clean-documents','POST',{...weeklyInput,expectedAccount:m.id},undefined,409);
   const wcat=await json('t',wp+'catalog?teacher='+b.id,'GET',undefined,gw.id);assert.deepEqual(wcat.roster.map(x=>x.account),[b.id]);assert.deepEqual(wcat.students.map(x=>x.id),[student]);assert.equal(wcat.stamp.revision,saved.revision);
-  await json('t',wp+'issue','POST',{...weeklyInput,fields:{...weeklyInput.fields,teacher:t.id}},gw.id,409);
+  await json('t',wp+'issue','POST',{...weeklyInput,fields:{...weeklyInput.fields,teacher:t.id}},gw.id,403);
   const wpv=await json('t',wp+'preview','POST',weeklyInput,gw.id);assert.ok((await PDFDocument.load(Buffer.from(wpv.previewPdf,'base64'))).getPageCount()>0);
   const row=await json('t',wp+'issue','POST',weeklyInput,gw.id);assert.equal(row.cleanDocument.published,true);assert.equal(row.slots[0].account,b.id);assert.equal(row.slots[0].ink,false);
   const rowDone=await json('b','records/'+row.id+'/sign','POST',{version:row.version,slot:'teacher-1',ink,method:'remote',size:1});assert.ok(rowDone.approval);assert.equal(rowDone.approval.method,'clean-weekly-row-signature-v1');
@@ -106,7 +109,7 @@ test('actual HTTP + PG delegated official document issue, exact rights, revision
   await json('m','clean-documents/weekly/footer','POST',{requestId:randomUUID(),expectedAccount:m.id,teacher:b.id,stampRevision:saved.revision},undefined,409);
   const footer=await json('t',wp+'footer','POST',{requestId:randomUUID(),expectedAccount:t.id,teacher:b.id,stampRevision:saved.revision,ink},gw.id);assert.ok(footer.approval);
   const fStored=await json('m','records/'+footer.id);assert.equal(fStored.slots[0].signedBy,t.id);assert.equal(fStored.cleanDocument.authority.mode,'responsibility');assert.equal(fStored.cleanDocument.fields.stampRevision,saved.revision);assert.equal(fStored.cleanDocument.fields.rows.length,1);
-  const fpdf=await call('t',wp+'pdf?id='+footer.id,'GET',undefined,gw.id);assert.equal(fpdf.status,200);fs.writeFileSync(path.join(proofDir,'weekly-responsibility-signed.pdf'),Buffer.from(await fpdf.arrayBuffer()));
+  const fpdf=await call('t',wp+'pdf?id='+footer.id,'GET',undefined,gw.id);assert.equal(fpdf.status,200);const fBytes=Buffer.from(await fpdf.arrayBuffer());fs.writeFileSync(path.join(proofDir,'weekly-responsibility-signed.pdf'),fBytes);await principalReview(fStored,fBytes,'weekly-footer-principal-review.pdf');
   console.log('HANI_WEEKLY_AUTHORITY_ACTUAL_PG_HTTP_ROW_FOOTER_NO_REDUNDANT_APPROVAL_PASS');
   const wpPage=await context.newPage();await wpPage.goto(origin+'/clean-v5/index.html?role=teacher');
   await wpPage.getByText('التكليفات المحددة',{exact:true}).first().waitFor({timeout:30000});await wpPage.getByText('التكليفات المحددة',{exact:true}).first().click();
@@ -116,5 +119,14 @@ test('actual HTTP + PG delegated official document issue, exact rights, revision
   await wview.getByRole('button',{name:'متابعة جديدة',exact:true}).click();await wview.getByLabel('الطالب',{exact:true}).waitFor();assert.equal(await wview.locator('.doc-sign-box').count(),0);await wpPage.screenshot({path:path.join(proofDir,'ipad-weekly-author.png')});
   await json('m','authority-grants/'+gw.id+'/revoke','POST',{expectedAccount:m.id,revision:1});await json('t',wp+'catalog?teacher='+b.id,'GET',undefined,gw.id,403);
   console.log('HANI_WEEKLY_AUTHORITY_ACTUAL_WEBKIT_COMPACT_WORKFLOW_PASS');
+  const oldRow=await store.pdf(m,row.id,rowDone.version);
+  const gwr=(await json('m','authority-grants','POST',grantReq([{kind:'record',key:row.id,module:'weekly-editorial',actions:['read','fill','issue']}]),undefined,201)).grant;
+  const exactCat=await json('t',wp+'catalog?id='+row.id,'GET',undefined,gwr.id);assert.equal(exactCat.roster.length,1);
+  const corrected=await json('t',wp+'reissue','POST',{id:row.id,version:rowDone.version,reason:'تصحيح ملاحظة',input:{...weeklyInput,requestId:randomUUID(),fields:{...weeklyInput.fields,notes:'متابعة مصححة'}}},gwr.id);assert.ok(corrected.version>rowDone.version);assert.equal(corrected.slots[0].ink,false);const reSigned=await json('b','records/'+row.id+'/sign','POST',{version:corrected.version,slot:'teacher-1',ink,method:'remote',size:1});assert.ok(reSigned.approval);
+  const oldAgain=Buffer.from(await (await call('t',wp+'pdf?id='+row.id+'&version='+rowDone.version,'GET',undefined,gwr.id)).arrayBuffer());assert.deepEqual(oldAgain,oldRow);
+  await json('m','clean-documents/'+row.id+'/modify','POST',{expectedAccount:m.id,version:reSigned.version,action:'cancel',reason:'محاولة غير مصرح بها'},undefined,409);
+  const voided=await json('t',wp+'cancel','POST',{id:row.id,version:reSigned.version,reason:'إلغاء موثق'},gwr.id);assert.ok(voided.cancelled);
+  assert.deepEqual(Buffer.from(await (await call('t',wp+'pdf?id='+row.id+'&version='+rowDone.version,'GET',undefined,gwr.id)).arrayBuffer()),oldRow);
+  console.log('HANI_WEEKLY_RECORD_REISSUE_CANCEL_AND_OPTIONAL_PRINCIPAL_REVIEW_IMMUTABLE_PASS');
  }finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));await pool.end();}
 });

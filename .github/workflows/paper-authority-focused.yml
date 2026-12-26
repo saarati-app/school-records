@@ -1,0 +1,38 @@
+name: Isolated delegated paper attendance PG HTTP
+on:
+  push:
+    branches: [task/paper-authority-pg-20261226, task/school-authority-unified-backend-20261226]
+permissions:
+  contents: read
+jobs:
+  pg-http:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_paper_authority
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U hani_test -d hani_paper_authority" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_PAPER_AUTHORITY_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_paper_authority
+      HANI_PDF_PYTHON: /usr/bin/python3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund pg pdf-lib
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends weasyprint fonts-noto-core poppler-utils
+      - run: node --test tests/paper-authority.pg.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-paper-authority-pdf-previews
+          path: /tmp/hani-paper-authority-samples/
+          retention-days: 3

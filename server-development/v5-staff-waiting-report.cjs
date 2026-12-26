@@ -33,25 +33,25 @@ function compactReferences(values,max=30){
  }
  return result;
 }
-function waitingHtml({day,from,to,rows,names={},daily=true,blankTemplate=false,proofsById=new Map(),termSummary=false,globalRefs=null,totalAssignments=null}){
+function waitingHtml({schoolName='',day,from,to,rows,names={},daily=true,blankTemplate=false,proofsById=new Map(),termSummary=false,globalRefs=null,totalAssignments=null}){
  if(blankTemplate&&rows.length)throw Error('Blank template cannot include waiting assignments');
  const refs=globalRefs||compactReferences(rows.map(c=>c.draft?.shortRef||c.draft?.id||c.previousDocument));
  const accountRefs=compactReferences(rows.flatMap(r=>[r.original,r.cover]),25);
- const rawName=id=>names[id]||'حساب غير مرتبط: '+(accountRefs.get(id)||id);
+ const rawName=id=>names[id]||'المعلم غير محدد الاسم';
  const name=id=>esc(rawName(id));
- const rawRef=c=>{const reference=c.draft?.shortRef||c.draft?.id||c.previousDocument;return reference?refs.get(reference):'—';};
+ const rawRef=c=>/^(?:[A-Z]{1,5}-)?\d+(?:-\d+)?$/.test(String(c.draft?.shortRef||''))?c.draft.shortRef:'—';
  const sorted=groupAssignments(rows);
  const cls=c=>esc(c.grade)+' / '+esc(c.section),classLabels=r=>r.classes.map(c=>'<span class="class-label">'+cls(c)+'</span>').join(' + ');
- const signatures=c=>{if(c.documentCancelled)return '';const proof=proofsById.get(c.draft?.id);if(!proof)return '';return '<div class="proof-inks">'+proof.slots.map((s,i)=>'<div><small>'+(i===0?'المنتظر':'المدير')+(s.method==='witnessed-in-person'?' · حضوري بإثبات المدير':'')+'</small>'+(s.ink?require('./accountability-pdf.cjs').vectors(s):'<small>لم يوقع</small>')+'</div>').join('')+'</div>';};
+ const signatures=c=>{if(c.documentCancelled)return '';const proof=proofsById.get(c.draft?.id);if(!proof)return '';return '<div class="proof-inks">'+proof.slots.map((s,i)=>'<div><small>'+(i===0?'المنتظر':'المدير')+'</small>'+(s.ink?require('./accountability-pdf.cjs').vectors(s):'<small>لم يوقع</small>')+'</div>').join('')+'</div>';};
  const statuses=r=>r.classes.map(c=>(r.classes.length>1?cls(c)+': ':'')+esc(label(c))+signatures(c)).join('<br>');
  const referenceSpan=r=>termSummary?'<bdi dir="ltr" class="document-ref">'+esc(r)+'</bdi>':esc(r);
  const references=r=>r.classes.map(c=>{
-  const history=termSummary&&c.formalCancellation?'<small class="history-ref">الأصل: '+referenceSpan(refs.get(c.originalDocument?.id||c.formalCancellation.original)||c.originalDocument?.id||c.formalCancellation.original)+'<br>قرار الإلغاء: '+referenceSpan(refs.get(c.formalCancellation.id)||c.formalCancellation.id)+'</small>':'';
-  const actual=termSummary&&c.draft?.id&&c.draft.shortRef&&c.draft.shortRef!==c.draft.id?'<small class="history-ref">مرجع الملف: '+referenceSpan(refs.get(c.draft.id)||c.draft.id)+'</small>':'';
+  const history=termSummary&&c.formalCancellation?'<small>صدر قرار إلغاء رسمي</small>':'';
+  const actual='';
   return (r.classes.length>1?cls(c)+': ':'')+referenceSpan(rawRef(c))+actual+history;
  }).join('<br>');
- const summary='<p class="summary">'+(termSummary?'إجمالي حصص الفترة: '+totalAssignments+' • الحصص في هذا الجزء: ':'عدد الحصص المسجلة: ')+sorted.length+' • المستندات المعتمدة: '+rows.filter(x=>x.draft?.approved&&!x.calendarConflict&&!x.documentConflict&&!x.documentCancelled).length+' • هذه قائمة متابعة؛ المرجع يشير إلى المستند الفردي الأصلي الموقّع دون تغييره. الرمز (…) اختصار فريد للمرجع داخل هذا الكشف؛ '+(termSummary?'المستندات الفردية وقرارات الإلغاء والشواهد محفوظة في ملف اليوم؛ هذا الكشف يعرض التوقيع الحقيقي المحفوظ دون تكرار صفحات الأصول.':'الأصل متاح من رابط الموقع.')+'</p>';
- const pageHeader='<div class="ministry"><div>المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء</div><div class="logo"><img src="'+logo+'" alt="شعار وزارة التعليم"></div><div class="meta">النموذج الوزاري للانتظار<br>متابعة توزيع الحصص</div></div>';
+ const summary='<p class="summary">'+(termSummary?'إجمالي حصص الفترة: '+totalAssignments+' • الحصص في هذا الجزء: ':'عدد الحصص المسجلة: ')+sorted.length+' • المستندات المعتمدة: '+rows.filter(x=>x.draft?.approved&&!x.calendarConflict&&!x.documentConflict&&!x.documentCancelled).length+' • هذه قائمة متابعة؛ المرجع يشير إلى المستند الفردي الأصلي الموقّع دون تغييره. '+(termSummary?'المستندات الفردية وقرارات الإلغاء والشواهد محفوظة في ملف اليوم؛ هذا الكشف يعرض التوقيع الحقيقي المحفوظ دون تكرار صفحات الأصول.':'الأصل متاح من رابط الموقع.')+'</p>';
+ const pageHeader='<div class="ministry"><div>المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء<br>'+esc(schoolName||'المدرسة')+'</div><div class="logo"><img src="'+logo+'" alt="شعار وزارة التعليم"></div><div class="meta">النموذج الوزاري للانتظار<br>متابعة توزيع الحصص</div></div>';
  const head='<h1>'+title(daily)+'</h1><p class="period">'+(blankTemplate?'النموذج الفارغ — دون إنشاء سجل':daily?date(day):date(from)+' إلى '+date(to))+'</p>'+(blankTemplate?'':summary);
  let body='';
  if(daily){

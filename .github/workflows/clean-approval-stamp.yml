@@ -1,7 +1,7 @@
 name: Clean final director approval and stamp
 on:
   push:
-    branches: [task/clean-final-approval-stamp-20261226, hani-v5-6-development]
+    branches: [task/absence-official-redesign-20261226, task/clean-final-approval-stamp-20261226, hani-v5-6-development]
     paths: ['clean-v5/tasks.js','clean-v5/documents.js','server-development/**','tests/clean-approval-stamp.pg.browser.cjs','.github/workflows/clean-approval-stamp.yml']
 permissions:
   contents: read
@@ -32,3 +32,10 @@ jobs:
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
       - run: node --test tests/clean-approval-stamp.pg.browser.cjs
+
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: synthetic-official-absence-preview
+          path: /tmp/hani-official-absence-samples/
+          retention-days: 3

@@ -10,7 +10,7 @@ async function render(req,query,actor,auth,store,reverify){
  const profile=await auth.profile(actor);
  if(!account||profile.id!==account||profile.role!==role)throw err(409,'Session changed');
  if(!/^[a-f0-9]{64}$/.test(sha||'')||!Number.isInteger(page)||page<1||page>250||![720,1800].includes(scale))throw err(400,'Invalid page request');
- async function scope(){if(id!==null||v!==null){if(!/^[a-zA-Z0-9_-]{1,128}$/.test(id||'')||!/^\d{1,12}$/.test(v||''))throw err(400,'Invalid record context');const r=await store.read(actor,id);if(r.cancelled||r.version!==Number(v))throw err(409,'Document version changed');}}
+ async function scope(){if(id!==null||v!==null){if(!/^[a-zA-Z0-9_-]{1,128}$/.test(id||'')||!/^\d{1,12}$/.test(v||''))throw err(400,'Invalid record context');const r=await store.read(actor,id);if(r.cancelled||r.version!==Number(v)){const archived=await store.pdf(actor,id,Number(v));if(createHash('sha256').update(archived).digest('hex')!==sha)throw err(409,'Document version changed');}}}
  await scope();
  if(Number(req.headers['content-length']||0)>MAX)throw err(413,'PDF too large');
  if(active>=ACTIVE)throw err(503,'PDF page rendering busy; retry shortly');

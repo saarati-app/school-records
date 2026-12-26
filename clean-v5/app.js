@@ -206,7 +206,7 @@ async function renderPage(doc,n,maxWidth){const page=await doc.getPage(n),vp0=pa
 const ordinaryPdfLimit=16*1024*1024,portfolioPdfLimit=64*1024*1024;
 async function pdfBytes(path,actor,signal){const r=await request(path,{signal},actor),mime=(r.headers.get('content-type')||'').split(';')[0],limit=pdfContext(path).portfolio?portfolioPdfLimit:ordinaryPdfLimit;if(!['application/pdf','image/png','image/jpeg'].includes(mime))throw Error('هذا الملف ليس مستندًا قابلًا للمعاينة.');if(Number(r.headers.get('content-length'))>limit)throw Error('الملف أكبر من حد المعاينة.');const bytes=await r.arrayBuffer();if(bytes.byteLength>limit)throw Error('الملف أكبر من حد المعاينة.');return {bytes,mime};}
 async function canvasFromPng(png){if(png.type!=='image/png')throw Error('الصفحة غير متاحة.');const url=URL.createObjectURL(png);try{const im=await new Promise((resolve,reject)=>{const image=el('img');image.onload=()=>resolve(image);image.onerror=reject;image.src=url;});const c=el('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);return c;}finally{URL.revokeObjectURL(url);}}
-async function rasterPage(bytes,page,size,actor,signal,record,version){if(signal?.aborted||!actor||sessionKey(actor)!==sessionKey(me))throw new DOMException('Route changed','AbortError');const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');const q=new URLSearchParams({account:actor.id,role:actor.role,sha:digest,page:String(page),size:String(size)});if(record&&Number.isSafeInteger(Number(version))){q.set('record',record);q.set('version',String(version));}for(let n=0;n<3;n++){try{const png=await api('pdf-raster?'+q,{method:'POST',body:bytes,response:'blob',headers:{'Content-Type':'application/pdf'},signal},actor);return await canvasFromPng(png);}catch(e){if(e.status!==503||n===2)throw e;await new Promise(r=>setTimeout(r,250*(n+1)));}}}
+async function rasterPage(bytes,page,size,actor,signal,record,version){if(signal?.aborted||!actor||sessionKey(actor)!==sessionKey(me))throw new DOMException('Route changed','AbortError');const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');const q=new URLSearchParams({account:actor.id,role:actor.role,sha:digest,page:String(page),size:String(size)});if(record&&version!==null&&version!==undefined&&Number.isSafeInteger(Number(version))&&Number(version)>=1){q.set('record',record);q.set('version',String(version));}for(let n=0;n<3;n++){try{const png=await api('pdf-raster?'+q,{method:'POST',body:bytes,response:'blob',headers:{'Content-Type':'application/pdf'},signal},actor);return await canvasFromPng(png);}catch(e){if(e.status!==503||n===2)throw e;await new Promise(r=>setTimeout(r,250*(n+1)));}}}
 function pdfContext(path,opts={}){try{const u=relativePath(path),m=u.pathname.match(/^\/api\/signing\/records\/([a-zA-Z0-9_-]{1,128})\//);return {record:opts.record||m?.[1],version:opts.version||Number(u.searchParams.get('version'))||null,sourceTemplate:/^\/api\/signing\/clean-documents\/templates\/\d+$/.test(u.pathname),portfolio:/^\/api\/signing\/(teacher|director|supervisor)-portfolio\/pdf$/.test(u.pathname)};}catch{return {};}}
 async function thumbnail(path,actor,signal,options={}){const context=pdfContext(path,options),source=String(path).match(/^clean-documents\/templates\/(\d+)$/);if(source){try{const png=await api('clean-documents/templates/'+source[1]+'/thumbnail.png',{response:'blob',signal,term:false},actor);return await canvasFromPng(png);}catch(e){if(e.name==='AbortError'||signal?.aborted||e.status===401||e.status===403)throw e;}}
  const {bytes,mime}=await pdfBytes(path,actor,signal);if(mime!=='application/pdf')throw Error('ليس PDF');if(context.sourceTemplate){return await rasterPage(bytes,1,720,actor,signal);}
@@ -224,7 +224,7 @@ function freezePreviewBackground(){
 // remains independent; no signature task is verified until a real canvas paints.
 function makeContinuousPdf({doc,stage,content,controls,raw,actor,signal,context,download}){
  if(!Number.isSafeInteger(doc.numPages)||doc.numPages<1||doc.numPages>1000)throw Object.assign(Error('تعذر إعداد كل صفحات الملف للمعاينة الآمنة. احفظ النسخة الأصلية للقراءة.'),{previewMessage:true});
- const local=new AbortController(),slots=[],MAX_NEARBY=5;let stopped=false,frame=0,job=null,desired=new Set(),firstResolve=null,resizeObserver=null;
+ const local=new AbortController(),slots=[],MAX_NEARBY=raw.byteLength<=ordinaryPdfLimit?3:5;let stopped=false,frame=0,job=null,desired=new Set(),firstResolve=null,resizeObserver=null;
  const first=new Promise(resolve=>{firstResolve=resolve});const settle=value=>{if(firstResolve){firstResolve(value);firstResolve=null;}};
  const freeCanvas=canvas=>{if(canvas){canvas.width=0;canvas.height=0;canvas.remove();}};
  stage.classList.add('continuous-pdf');stage.replaceChildren();controls.replaceChildren(download,el('span','عدد الصفحات: '+doc.numPages,'pdf-page-total'));
@@ -241,24 +241,32 @@ function makeContinuousPdf({doc,stage,content,controls,raw,actor,signal,context,
  }
  function schedule(){if(!stopped&&!frame)frame=requestAnimationFrame(refresh);}
  async function draw(s){
-  const work={s,cancelled:false,task:null};job=work;let page=null,canvas=null,triedRaster=false;
+  const work={s,cancelled:false,task:null};job=work;let page=null,canvas=null;
   const stale=()=>stopped||local.signal.aborted||work.cancelled||!desired.has(s.n);
   try{
-   page=await doc.getPage(s.n);if(stale())return;
-   const base=page.getViewport({scale:1});if(!Number.isFinite(base.width)||!Number.isFinite(base.height)||base.width<=0||base.height<=0)throw Error('Invalid PDF page dimensions');
-   s.slot.style.aspectRatio=base.width+' / '+base.height;
-   // Ministry source templates keep their proven private Poppler rendering
-   // to preserve fonts/official layout; use the same bounded reader per page.
-   if(context.sourceTemplate&&raw.byteLength<=ordinaryPdfLimit&&s.n<=250){triedRaster=true;try{canvas=await rasterPage(raw,s.n,1800,actor,local.signal,context.record,context.version);}catch{}if(stale()||canvas)return;}
-   const target=Math.min(1800,Math.max(720,Math.ceil(s.slot.clientWidth*Math.min(2,window.devicePixelRatio||1))));
-   const scale=Math.min(target/base.width,3,4096/base.width,4096/base.height,Math.sqrt(3500000/(base.width*base.height))),vp=page.getViewport({scale});
-   canvas=el('canvas');canvas.width=Math.max(1,Math.ceil(vp.width));canvas.height=Math.max(1,Math.ceil(vp.height));
-   work.task=page.render({canvas,canvasContext:canvas.getContext('2d'),viewport:vp});await work.task.promise;if(stale())return;
+   // Poppler is authoritative for every bounded private document. Some
+   // generated Arabic PDFs contain transforms which PDF.js/WebKit can
+   // paint inverted without rejecting the render promise. Never mark a
+   // broken official preview as viewed or silently substitute it.
+   const eligibleRaster=raw.byteLength<=ordinaryPdfLimit&&s.n<=250;
+   if(eligibleRaster){canvas=await rasterPage(raw,s.n,1800,actor,local.signal,context.record,context.version);if(stale())return;}
+   else{
+    page=await doc.getPage(s.n);if(stale())return;
+    const base=page.getViewport({scale:1});if(!Number.isFinite(base.width)||!Number.isFinite(base.height)||base.width<=0||base.height<=0)throw Error('Invalid PDF page dimensions');
+    s.slot.style.aspectRatio=base.width+' / '+base.height;
+    const target=Math.min(1800,Math.max(720,Math.ceil(s.slot.clientWidth*Math.min(2,window.devicePixelRatio||1))));
+    const scale=Math.min(target/base.width,3,4096/base.width,4096/base.height,Math.sqrt(3500000/(base.width*base.height))),vp=page.getViewport({scale});
+    canvas=el('canvas');canvas.width=Math.max(1,Math.ceil(vp.width));canvas.height=Math.max(1,Math.ceil(vp.height));
+    work.task=page.render({canvas,viewport:vp,background:'#ffffff'});await work.task.promise;if(stale())return;
+   }
+   if(!canvas||!canvas.width||!canvas.height)throw Error('Invalid PDF bitmap');
   }catch(e){
    freeCanvas(canvas);canvas=null;
    if(stale()||e?.name==='RenderingCancelledException')return;
-   if(!triedRaster&&raw.byteLength<=ordinaryPdfLimit&&s.n<=250)try{canvas=await rasterPage(raw,s.n,1800,actor,local.signal,context.record,context.version);}catch{}
-   if(!canvas&&!stale()){s.failed=true;s.place.textContent='تعذر عرض الصفحة '+s.n+'. يمكنك حفظ الملف الأصلي.';settle(false);return;}
+   // For unbounded pages/files there is no authorized raster substitute.
+   // Report a real rendering failure and retain exact original Save.
+   if(!stale()){s.failed=true;s.place.textContent='تعذر عرض الصفحة '+s.n+'. يمكنك حفظ الملف الأصلي.';settle(false);return;}
+
   }finally{
    try{page?.cleanup();}catch{}
    if(canvas&&!stale()){if(canvas.width>0&&canvas.height>0)s.slot.style.aspectRatio=canvas.width+' / '+canvas.height;s.canvas=canvas;s.place.hidden=true;s.slot.append(canvas);s.slot.dataset.rendered='true';settle(true);}else freeCanvas(canvas);

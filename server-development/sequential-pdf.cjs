@@ -62,7 +62,7 @@ async function exportApprovedBase(record,version){
 async function exportApproved(record,version){
  const r=version===undefined?record:[record,...(record.history||[]).map(h=>h.snapshot)].find(x=>x.version===version);
  const bytes=await exportApprovedBase(record,version);
- if(/^v5-meeting-[a-f0-9]{64}$/.test(r.id))return bytes; // Official meeting already renders every exact signature; witness evidence remains internal.
+ if(r.cleanDocument||r.accountability||r.paperAttendance||r.formalCancellation||r.appreciation||r.waitingReissue||require('./staff-waiting-duty.cjs').coverOnly(r)||/^v5-meeting-[a-f0-9]{64}$|^v5-editorial-[a-f0-9]{64}$/.test(r.id))return bytes; // Official renderers already show real signatures; audit evidence stays internal.
  const witnessed=r.slots.filter(s=>s.method==='witnessed-in-person');
  const appendDirector=!!r.directorApproval&&!r.accountability&&!r.paperAttendance&&!r.formalCancellation&&!/^v5-editorial-[a-f0-9]{64}$/.test(r.id);if(!witnessed.length&&!appendDirector)return bytes;
  const esc=s=>String(s??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[k]);

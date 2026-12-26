@@ -102,14 +102,14 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false,req
   const text='سجل توزيع الانتظار اليومي\nالتاريخ: '+w.date+'\nالحصة: '+w.period+'\nالفصل: '+w.grade+' / '+w.section+'\nالمادة: '+w.subject+'\nالغائب: '+w.original+'\nالمنتظر: '+w.cover;
   const old=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2 FOR UPDATE',[a.school,id])).rows[0]?.state;
   if(old){if(old.body!==text||old.slots[0]?.account!==w.cover||old.waitingDuty&&!dutyModule.same(dutyModule.row(a.school,old),w))fail(409,'يوجد أصل انتظار بتكليف سابق؛ راجعه قبل إنشاء مستند آخر');return {id,created:false};}
-  const originalNames=await accountabilityNames(c,a,w.original),coverNames=await accountabilityNames(c,a,w.cover);const source=await require('./v5-waiting-identity.cjs').sourceFor({...w,originalName:originalNames.teacherName,coverName:account.role==='manager'?coverNames.managerName:coverNames.teacherName},coverNames.managerName||a.id,{coverOnly:true});
+  const originalNames=await accountabilityNames(c,a,w.original),coverNames=await accountabilityNames(c,a,w.cover);const source=await require('./v5-waiting-identity.cjs').sourceFor({...w,originalName:originalNames.teacherName,coverName:account.role==='manager'?coverNames.managerName:coverNames.teacherName},coverNames.managerName||'مدير المدرسة',{coverOnly:true,schoolName:(await require('./school-profile-pdf.cjs').profile(c,a)).schoolName});
   const r=require('./sequential-policy.cjs').create(a,id,text,[{id:'cover',account:w.cover,role:account.role}],source);r.waitingDuty=dutyModule.meta(w,a.id);dutyModule.shape(a.school,r);
   if(numbering)r.transactionNumber=await require('./document-numbers.cjs').assign(c,a,id);
   await c.query('INSERT INTO hani_sign_records(id,school,version,state) VALUES($1,$2,$3,$4::jsonb)',[id,a.school,r.version,JSON.stringify(r)]);
   await c.query('INSERT INTO hani_sign_audit(record,school,actor,action,version) VALUES($1,$2,$3,$4,$5)',[id,a.school,a.id,'create',r.version]);
   return {id,created:true};
  }
- async function personalData(c,a){if(a.role!=='teacher')fail(403,'Teacher only');const bounds=(await c.query('SELECT min(from_day)::text AS "from",max(to_day)::text AS "to" FROM hani_staff_ledger WHERE school=$1 AND teacher=$2',[a.school,a.id])).rows[0],today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date()),from=bounds.from||today,to=bounds.to||today,names=Object.create(null);if(boundRoster){const stage=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1',[a.school])).rows[0]?.payload,bind=(await c.query('SELECT source_staff_id FROM hani_staff_account_bindings WHERE school=$1 AND account=$2',[a.school,a.id])).rows;if(bind.length===1){const matches=(stage?.staff||[]).filter(x=>String(x.id??'')===bind[0].source_staff_id),name=matches.length===1&&typeof matches[0].name==='string'?matches[0].name.trim():'';if(name&&name.length<=150&&!/[\p{Cc}\p{Cf}]/u.test(name))names[a.id]=name;}}return {teacher:a.id,from,to,fullHistory:true,displayName:names[a.id]||null,names,...await listTx(c,a,a.id,from,to,false,true)};}
+ async function personalData(c,a){if(a.role!=='teacher')fail(403,'Teacher only');const bounds=(await c.query('SELECT min(from_day)::text AS "from",max(to_day)::text AS "to" FROM hani_staff_ledger WHERE school=$1 AND teacher=$2',[a.school,a.id])).rows[0],today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date()),from=bounds.from||today,to=bounds.to||today,names=Object.create(null);if(boundRoster){const stage=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1',[a.school])).rows[0]?.payload,bind=(await c.query('SELECT source_staff_id FROM hani_staff_account_bindings WHERE school=$1 AND account=$2',[a.school,a.id])).rows;if(bind.length===1){const matches=(stage?.staff||[]).filter(x=>String(x.id??'')===bind[0].source_staff_id),name=matches.length===1&&typeof matches[0].name==='string'?matches[0].name.trim():'';if(name&&name.length<=150&&!/[\p{Cc}\p{Cf}]/u.test(name))names[a.id]=name;}}return {schoolName:(await require('./school-profile-pdf.cjs').profile(c,a)).schoolName,teacher:a.id,from,to,fullHistory:true,displayName:names[a.id]||null,names,...await listTx(c,a,a.id,from,to,false,true)};}
 
  function reviewedBatch(a,b){if(a.role!=='manager')fail(403,'Manager only');if(!b||!Array.isArray(b.events)||b.events.length<1||b.events.length>30||new Set(b.events.map(e=>e?.key)).size!==b.events.length||new Set(b.events.map(e=>e?.teacher)).size!==b.events.length||typeof b.createDrafts!=='boolean')fail(400,'Invalid absence batch');return [...b.events].sort((x,y)=>String(x?.key).localeCompare(String(y?.key)));}
  function reviewedChoices(b){const choices=b?.choices??{};if(!choices||typeof choices!=='object'||Array.isArray(choices)||Object.keys(choices).length>2000||Object.entries(choices).some(([k,v])=>!(/^[a-f0-9]{64}$/).test(k)||typeof v!=='string'||!v||v.length>200))fail(400,'Invalid waiting choices');return choices;}
@@ -338,7 +338,7 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false,req
   const dates=[...new Set(waiting.map(w=>w.date))].sort();if(reviewedCalendar&&dates.length){const closed=await calendar.closures(c,a.school,dates[0],dates.at(-1));for(const w of waiting)w.calendarConflict=closed.some(x=>calendar.matches(x,'waiting')&&calendar.overlaps(x,w.date,w.date));}
   const allDates=new Set(dates);for(const teacher of teachers)for(const e of teacher.events){for(let t=Date.parse(e.from+'T12:00:00Z');t<=Date.parse(e.to+'T12:00:00Z');t+=86400000){const d=new Date(t);if(d.getUTCDay()<5||e.calendarConflict)allDates.add(d.toISOString().slice(0,10));}}
   const crossing=scope?(await c.query("SELECT count(*)::int AS n FROM hani_staff_ledger WHERE school=$1 AND from_day<=$3 AND to_day>=$2 AND NOT(from_day>=$2 AND to_day<=$3)",datesArgs)).rows[0].n:0;
-  return {teachers,roster,waiting,names,dates:[...allDates].sort().reverse(),waitingFrom:dates[0]||null,waitingTo:dates.at(-1)||null,...(scope?{academicTerm:scope,unclassifiedCrossing:crossing}:{})};
+  return {schoolName:(await require('./school-profile-pdf.cjs').profile(c,a)).schoolName,teachers,roster,waiting,names,dates:[...allDates].sort().reverse(),waitingFrom:dates[0]||null,waitingTo:dates.at(-1)||null,...(scope?{academicTerm:scope,unclassifiedCrossing:crossing}:{})};
  })},
  remind(session,b){return tx(session,async(c,a)=>{
   if(a.role!=='manager')fail(403,'Manager only');
@@ -392,7 +392,7 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false,req
      const director=valid(stage.payload?.director);if(director&&director!=='مدير المدرسة'&&stage.updated_by===a.id&&managers.length===1&&managers[0].id===a.id)names[a.id]=director;
     }
    }
-   return {day:from,from,to,rows,names,daily};
+   return {schoolName:(await require('./school-profile-pdf.cjs').profile(c,a)).schoolName,day:from,from,to,rows,names,daily};
   });
   return require('./v5-staff-waiting-report.cjs').renderWaiting(data);
  },
@@ -415,7 +415,7 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false,req
      for(const row of bound){const matches=[...(stage.staff||[]),...(stage.rawRetiredStaff2026||[]).map(x=>x.profile).filter(Boolean)].filter(x=>String(x.id??'')===row.source_staff_id),name=matches.length===1&&typeof matches[0].name==='string'?matches[0].name.trim():'';if(name&&name.length<=150&&!/[\p{Cc}\p{Cf}]/u.test(name))names[row.account]=name;}
     }
    }
-   return {teacher,from,to,...result,names};
+   return {schoolName:(await require('./school-profile-pdf.cjs').profile(c,a)).schoolName,teacher,from,to,...result,names};
   });
   return require('./v5-staff-rolling-pdf.cjs').renderLedger(data);
  }

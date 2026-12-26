@@ -307,7 +307,7 @@ async function recordView(root,ctx,route){
   try{
    const x=await ctx.api(qpath);await verify(ctx);if(witness!==state||!active)return;
    if(!x.ready||x.version!==r.version||x.slot!==s.id||x.teacher!==s.account||!/^[a-f0-9]{64}$/.test(x.challenge))throw Error('تعذر مطابقة المعلم المطلوب.');
-   state.challenge=x.challenge;info.textContent=taskTitle(r)+' · '+dateLabel(taskDate(r));const pv=preview(ctx,r),material=elem('div',null,'clean-task-material');material.append(pv,elem('strong',slotPurpose(r,s),'clean-task-purpose'));
+   state.challenge=x.challenge;info.textContent=[taskTitle(r),taskWhen(r),dutyText(r)].filter(Boolean).join(' • ');const pv=preview(ctx,r),material=elem('div',null,'clean-task-material');material.append(pv,elem('strong',slotPurpose(r,s),'clean-task-purpose'));
    const form=elem('div',null,'clean-task-form');let reply,files,time;
    if(r.accountability){reply=dirty(ctx,area(2000,'إفادة المعلم'));files=fileControl(ctx);material.append(label('الإفادة (اختياري)',reply),files.root)}
    if(r.paperAttendance&&['arrival','departure'].includes(s.id)){time=dirty(ctx,input('time'));material.append(label('وقت '+(s.id==='arrival'?'الحضور':'الانصراف'),time))}

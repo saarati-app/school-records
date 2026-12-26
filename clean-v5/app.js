@@ -220,9 +220,10 @@ function freezePreviewBackground(){
  Object.assign(body.style,{position:'fixed',top:rect.top+'px',left:rect.left+'px',right:'auto',width:rect.width+'px',overflow:'hidden',overscrollBehavior:'none'});Object.assign(html.style,{overflow:'hidden',overscrollBehavior:'none'});
  let released=false;return (restore=true)=>{if(released)return;released=true;for(const [k,v] of beforeBody)body.style[k]=v;for(const [k,v] of beforeHtml)html.style[k]=v;window.scrollTo({left:restore?x:0,top:restore?y:0,behavior:'instant'});};
 }
-// Only portfolio documents use continuous reading; existing one-page
-// thumbnails and ordinary record/signature previews retain their contracts.
+// All PDF previews share one bounded continuous reader. Thumbnail generation
+// remains independent; no signature task is verified until a real canvas paints.
 function makeContinuousPdf({doc,stage,content,controls,raw,actor,signal,context,download}){
+ if(!Number.isSafeInteger(doc.numPages)||doc.numPages<1||doc.numPages>1000)throw Object.assign(Error('تعذر إعداد كل صفحات الملف للمعاينة الآمنة. احفظ النسخة الأصلية للقراءة.'),{previewMessage:true});
  const local=new AbortController(),slots=[],MAX_NEARBY=5;let stopped=false,frame=0,job=null,desired=new Set(),firstResolve=null,resizeObserver=null;
  const first=new Promise(resolve=>{firstResolve=resolve});const settle=value=>{if(firstResolve){firstResolve(value);firstResolve=null;}};
  const freeCanvas=canvas=>{if(canvas){canvas.width=0;canvas.height=0;canvas.remove();}};
@@ -240,12 +241,15 @@ function makeContinuousPdf({doc,stage,content,controls,raw,actor,signal,context,
  }
  function schedule(){if(!stopped&&!frame)frame=requestAnimationFrame(refresh);}
  async function draw(s){
-  const work={s,cancelled:false,task:null};job=work;let page=null,canvas=null;
+  const work={s,cancelled:false,task:null};job=work;let page=null,canvas=null,triedRaster=false;
   const stale=()=>stopped||local.signal.aborted||work.cancelled||!desired.has(s.n);
   try{
    page=await doc.getPage(s.n);if(stale())return;
    const base=page.getViewport({scale:1});if(!Number.isFinite(base.width)||!Number.isFinite(base.height)||base.width<=0||base.height<=0)throw Error('Invalid PDF page dimensions');
    s.slot.style.aspectRatio=base.width+' / '+base.height;
+   // Ministry source templates keep their proven private Poppler rendering
+   // to preserve fonts/official layout; use the same bounded reader per page.
+   if(context.sourceTemplate&&raw.byteLength<=ordinaryPdfLimit&&s.n<=250){triedRaster=true;try{canvas=await rasterPage(raw,s.n,1800,actor,local.signal,context.record,context.version);}catch{}if(stale()||canvas)return;}
    const target=Math.min(1800,Math.max(720,Math.ceil(s.slot.clientWidth*Math.min(2,window.devicePixelRatio||1))));
    const scale=Math.min(target/base.width,3,4096/base.width,4096/base.height,Math.sqrt(3500000/(base.width*base.height))),vp=page.getViewport({scale});
    canvas=el('canvas');canvas.width=Math.max(1,Math.ceil(vp.width));canvas.height=Math.max(1,Math.ceil(vp.height));
@@ -253,27 +257,24 @@ function makeContinuousPdf({doc,stage,content,controls,raw,actor,signal,context,
   }catch(e){
    freeCanvas(canvas);canvas=null;
    if(stale()||e?.name==='RenderingCancelledException')return;
-   if(raw.byteLength<=ordinaryPdfLimit)try{canvas=await rasterPage(raw,s.n,1400,actor,local.signal,context.record,context.version);}catch{}
+   if(!triedRaster&&raw.byteLength<=ordinaryPdfLimit&&s.n<=250)try{canvas=await rasterPage(raw,s.n,1800,actor,local.signal,context.record,context.version);}catch{}
    if(!canvas&&!stale()){s.failed=true;s.place.textContent='تعذر عرض الصفحة '+s.n+'. يمكنك حفظ الملف الأصلي.';settle(false);return;}
   }finally{
    try{page?.cleanup();}catch{}
-   if(canvas&&!stale()){s.canvas=canvas;s.place.hidden=true;s.slot.append(canvas);s.slot.dataset.rendered='true';settle(true);}else freeCanvas(canvas);
+   if(canvas&&!stale()){if(canvas.width>0&&canvas.height>0)s.slot.style.aspectRatio=canvas.width+' / '+canvas.height;s.canvas=canvas;s.place.hidden=true;s.slot.append(canvas);s.slot.dataset.rendered='true';settle(true);}else freeCanvas(canvas);
    if(job===work)job=null;schedule();
   }
  }
  const stop=()=>{if(stopped)return;stopped=true;local.abort();if(frame)cancelAnimationFrame(frame);frame=0;content.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);signal?.removeEventListener('abort',stop);resizeObserver?.disconnect();if(job){job.cancelled=true;job.task?.cancel();}for(const s of slots)releasePage(s);settle(false);};
  content.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule,{passive:true});signal?.addEventListener('abort',stop,{once:true});if(typeof ResizeObserver==='function'){resizeObserver=new ResizeObserver(schedule);resizeObserver.observe(content);}schedule();return {first,stop};
 }
-async function previewBytes(bytes,title='معاينة المستند',mime='application/pdf',signal,context={}){const actor=me;if(signal?.aborted)return;const raw=bytes instanceof ArrayBuffer?bytes:new Uint8Array(bytes).slice().buffer;if(raw.byteLength>(context.portfolio?portfolioPdfLimit:ordinaryPdfLimit)||!['application/pdf','image/png','image/jpeg'].includes(mime))throw Error('الملف غير متاح للمعاينة.');closePreview();const modal=el('dialog',undefined,'clean-modal'),head=el('div',undefined,'modal-head'),content=el('section',undefined,'modal-content'),controls=el('div',undefined,'pdf-controls'),stage=el('div',undefined,'pdf-stage');head.append(el('strong',title),button('رجوع',()=>finish()),button('الرئيسية',()=>{finish(false);nav('home');}));if(context.portfolio&&mime==='application/pdf')modal.classList.add('portfolio-reader');content.append(controls,stage);modal.append(head,content);document.body.append(modal);previewDialog=modal;let doc=null,current=1,dead=false,generation=0,url=null,reader=null;const releaseScroll=freezePreviewBackground();
- const cleanup=(restore=true)=>{if(dead)return;dead=true;generation++;reader?.stop();void doc?.destroy();if(url)URL.revokeObjectURL(url);modal.remove();if(previewDialog===modal)previewDialog=null;signal?.removeEventListener('abort',abort);releaseScroll(restore);};const finish=(restore=true)=>{if(modal.open)modal.close();cleanup(restore);};const abort=()=>finish(false);modal.haniFinishPreview=finish;modal.addEventListener('close',()=>cleanup(),{once:true});modal.addEventListener('cancel',e=>{e.preventDefault();finish();});signal?.addEventListener('abort',abort,{once:true});try{modal.showModal();}catch(e){cleanup();throw e;}stage.textContent='جارٍ عرض الملف…';
+async function previewBytes(bytes,title='معاينة المستند',mime='application/pdf',signal,context={}){const actor=me;if(signal?.aborted)return;const raw=bytes instanceof ArrayBuffer?bytes:new Uint8Array(bytes).slice().buffer;if(raw.byteLength>(context.portfolio?portfolioPdfLimit:ordinaryPdfLimit)||!['application/pdf','image/png','image/jpeg'].includes(mime))throw Error('الملف غير متاح للمعاينة.');closePreview();const modal=el('dialog',undefined,'clean-modal'),head=el('div',undefined,'modal-head'),content=el('section',undefined,'modal-content'),controls=el('div',undefined,'pdf-controls'),stage=el('div',undefined,'pdf-stage');head.append(el('strong',title),button('رجوع',()=>finish()),button('الرئيسية',()=>{finish(false);nav('home');}));if(mime==='application/pdf'){modal.classList.add('pdf-reader');if(context.portfolio)modal.classList.add('portfolio-reader');}content.append(controls,stage);modal.append(head,content);document.body.append(modal);previewDialog=modal;let doc=null,dead=false,url=null,reader=null;const releaseScroll=freezePreviewBackground();
+ const cleanup=(restore=true)=>{if(dead)return;dead=true;reader?.stop();void doc?.destroy();if(url)URL.revokeObjectURL(url);modal.remove();if(previewDialog===modal)previewDialog=null;signal?.removeEventListener('abort',abort);releaseScroll(restore);};const finish=(restore=true)=>{if(modal.open)modal.close();cleanup(restore);};const abort=()=>finish(false);modal.haniFinishPreview=finish;modal.addEventListener('close',()=>cleanup(),{once:true});modal.addEventListener('cancel',e=>{e.preventDefault();finish();});signal?.addEventListener('abort',abort,{once:true});try{modal.showModal();}catch(e){cleanup();throw e;}stage.textContent='جارٍ عرض الملف…';
  const download=button('حفظ الملف',()=>{const a=el('a');if(!url)url=URL.createObjectURL(new Blob([raw],{type:mime}));a.href=url;a.download=mime==='application/pdf'?(context.portfolio?String(title).replace(/[\\/:*?"<>|\u0000-\u001f]/g,' ').slice(0,140)+'.pdf':'مستند.pdf'):mime==='image/png'?'مرفق.png':'مرفق.jpg';a.click();});
  try{if(mime!=='application/pdf'){url=URL.createObjectURL(new Blob([raw],{type:mime}));const im=el('img');im.src=url;im.alt=title;stage.replaceChildren(im);controls.append(download);return true;}
  doc=await documentFrom(raw.slice(0));if(dead||signal?.aborted){await doc.destroy();return;}
- if(context.portfolio){reader=makeContinuousPdf({doc,stage,content,controls,raw,actor,signal,context,download});return await reader.first;}
- const prev=button('السابق',()=>{if(current>1){current--;void draw();}}),next=button('التالي',()=>{if(current<doc.numPages){current++;void draw();}}),label=el('span');
- async function draw(){const gen=++generation;prev.disabled=current<=1;next.disabled=current>=doc.numPages;label.textContent='الصفحة '+current+' من '+doc.numPages;try{const can=context.sourceTemplate?await rasterPage(raw,current,1800,actor,signal).catch(()=>renderPage(doc,current,1800)):await renderPage(doc,current,1800).catch(e=>{if(context.portfolio&&raw.byteLength>ordinaryPdfLimit)throw e;return rasterPage(raw,current,1800,actor,signal,context.record,context.version)});if(!dead&&gen===generation){stage.replaceChildren(can);return true;}return false;}catch{if(!dead&&gen===generation)stage.textContent='تعذر عرض الصفحة. يمكنك حفظ الملف الأصلي.';return false;}}
- controls.append(prev,label,next,download);return await draw();
- }catch{if(!dead){stage.textContent='تعذر عرض الملف داخل التطبيق. احفظ النسخة الأصلية للقراءة.';controls.replaceChildren(download);}return false;}}
+ reader=makeContinuousPdf({doc,stage,content,controls,raw,actor,signal,context,download});return await reader.first;
+ }catch(e){if(!dead){stage.textContent=e?.previewMessage?e.message:'تعذر عرض الملف داخل التطبيق أو تحديد صفحاته. احفظ النسخة الأصلية للقراءة.';controls.replaceChildren(download);}return false;}}
 async function workerRegistration(){if(!('serviceWorker'in navigator)||!isSecureContext)throw Error('الإشعارات غير مدعومة على هذا الجهاز.');return workerPromise||=(navigator.serviceWorker.register(ROOT+'worker.js',{scope:ROOT,updateViaCache:'none'}).catch(e=>{workerPromise=null;throw e;}));}
 const base64url=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
 async function notificationStatus(actor){if(!('Notification'in window)||!('PushManager'in window)||!('serviceWorker'in navigator))return {supported:false,registered:false};const reg=await workerRegistration(),subscription=await reg.pushManager.getSubscription();const registered=subscription?((await api('push/status',{method:'POST',body:{expectedAccount:actor.id,subscription:subscription.toJSON()}},actor)).registered===true):false;return {supported:true,permission:Notification.permission,registered};}

@@ -1,7 +1,7 @@
 name: V5 focused Hodoor teacher failure
 on:
   push:
-    branches: [task/v5-ipad-feedback-20261223, task/v5-hodoor-focused-20261222, task/v5-approved-admin-models-20261222, hani-v5-6-development]
+    branches: [task/human-pdf-regressions-20261226, task/v5-ipad-feedback-20261223, task/v5-hodoor-focused-20261222, task/v5-approved-admin-models-20261222, hani-v5-6-development]
   pull_request:
     paths: [hani-sequential-ui.html, hani-sequential-ui.js, drafts/staff-reconciliation/paper-attendance-ui.pg.test.cjs]
 permissions:

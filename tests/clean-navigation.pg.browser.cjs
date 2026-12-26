@@ -31,9 +31,9 @@ test('mobile and desktop navigation: natural back, direct waiting PDF, immediate
   // Count and delay requests at the real HTTP server. Safari may route
   // service worker requests outside Playwright page.route interception.
   const handlers=server.listeners('request');assert.equal(handlers.length,1);
-  server.removeAllListeners('request');let waitingRequests=0,catalogRequests=0,holdWaiting=null,blockCatalog=false;
+  server.removeAllListeners('request');let waitingRequests=0,catalogRequests=0,holdWaiting=null,blockCatalog=false,dropBatch=false;
   server.on('request',(req,res)=>{const u=new URL(req.url,origin),api=u.pathname.startsWith('/api/signing/'),waiting=req.method==='GET'&&u.pathname==='/api/signing/staff-ledger/archive.pdf'&&u.searchParams.get('kind')==='waiting',catalog=req.method==='GET'&&u.pathname==='/api/signing/clean-documents/catalog';if(waiting)waitingRequests++;if(catalog)catalogRequests++;
-   const finish=()=>{if(catalog&&blockCatalog){res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'navigation test intentionally blocks catalog'}));return;}handlers[0].call(server,req,res);};
+   const finish=()=>{if(dropBatch&&req.method==='POST'&&u.pathname==='/api/signing/staff-ledger/batch-absence'){req.socket.destroy();return;}if(catalog&&blockCatalog){res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'navigation test intentionally blocks catalog'}));return;}handlers[0].call(server,req,res);};
    const delayed=()=>api?setTimeout(finish,240):finish();if(waiting&&holdWaiting)void holdWaiting.then(delayed);else delayed();
   });
   for(const [engine,opts] of [[chromium,{viewport:{width:1280,height:800}}],[webkit,{viewport:{width:390,height:844},isMobile:true,hasTouch:true}]]){
@@ -69,6 +69,17 @@ test('mobile and desktop navigation: natural back, direct waiting PDF, immediate
     const actions=[];const observer=req=>{if(req.method()==='POST'&&req.url().includes('staff-ledger/withdraw-absence'))actions.push(req.postDataJSON())};page.on('request',observer);await tap(dialog.getByRole('button',{name:'حذف المساءلة',exact:true}));await page.locator('[data-view=tasks]').waitFor({timeout:30000});await page.locator('[data-view=tasks] .clean-task-tabs button[aria-pressed=true]').waitFor({timeout:30000});page.off('request',observer);
     assert.equal(new URL(page.url()).searchParams.get('view'),'tasks');assert.equal(new URL(page.url()).searchParams.get('group'),'outgoing');assert.equal(actions.length,1);assert.equal(actions[0].simple,true);assert.equal(actions[0].confirmed,true);assert.equal(actions[0].ink,undefined);assert.equal(await targetCard.count(),0);assert.ok(!(await store.managerTasks(m)).some(r=>r.id===target));
     console.log('HANI_NAV_REAL_'+engine.name().toUpperCase()+'_CANCEL_SOURCE_TAB_PASS');
+    // Start the real form from a teacher card, not the top-level absence folder.
+    await page.goto(origin+'/clean-v5/index.html?role=manager&view=absence');const teacherCard=page.locator('[data-view=absence] .absence-card').filter({hasText:'معلم تجريبي أ'});await teacherCard.waitFor({timeout:30000});await tap(teacherCard);await page.locator('[data-view=absence-teacher]').waitFor();
+    const teacherSource=page.url(),unexpectedDialogs=[];const unexpected=d=>{unexpectedDialogs.push(d.message());void d.dismiss()};page.on('dialog',unexpected);
+    async function prepareFromTeacher(date){await page.clock.setFixedTime(new Date(date+'T06:00:00Z'));await tap(page.getByRole('button',{name:'تسجيل غياب جديد',exact:true}));await page.locator('.absence-plan-job select').waitFor({timeout:30000});assert.equal(await page.locator('input[value="'+t.id+'"]').isChecked(),true);assert.equal(await page.locator('.absence-date-button').first().getAttribute('data-value'),date);const pad=page.locator('canvas.absence-canvas');await pad.scrollIntoViewIfNeeded();const rect=await pad.boundingBox();await page.mouse.move(rect.x+rect.width*.2,rect.y+rect.height*.3);await page.mouse.down();await page.mouse.move(rect.x+rect.width*.6,rect.y+rect.height*.65,{steps:5});await page.mouse.up();}
+    await prepareFromTeacher(date);await tap(page.getByRole('button',{name:'نشر الغياب وإرسال المساءلات',exact:true}));await page.getByText('تم حفظ الغياب وإرسال المساءلات',{exact:true}).waitFor({timeout:45000});await page.locator('[data-view=absence-teacher] .absence-transaction').first().waitFor({timeout:30000});assert.equal(page.url(),teacherSource);assert.equal(unexpectedDialogs.length,0,'successful signed publish must not prompt to abandon dirty form');
+    const offlineDate=engine===chromium?'2027-01-18':'2027-01-25';await prepareFromTeacher(offlineDate);
+    try{
+     // Abort only the publication HTTP connection (not the local queue module), exercising the actual transport-failure queue; all preceding plan/signature calls were real.
+     dropBatch=true;await tap(page.getByRole('button',{name:'نشر الغياب وإرسال المساءلات',exact:true}));await page.getByText('حُفظت المسودة الموقعة محليًا، وسترسل بعد عودة الاتصال.',{exact:true}).waitFor({timeout:30000});await page.locator('[data-view=absence-teacher]').waitFor({timeout:30000});assert.equal(page.url(),teacherSource);assert.equal(unexpectedDialogs.length,0,'queued signed publication returned without a dirty-form guard');assert.equal((await pool.query("SELECT count(*)::int AS n FROM hani_staff_ledger WHERE school=$1 AND teacher=$2 AND from_day=$3",[school,t.id,offlineDate])).rows[0].n,0,'failed transport did not create a server absence');
+    }finally{dropBatch=false;page.off('dialog',unexpected)}
+    console.log('HANI_NAV_REAL_'+engine.name().toUpperCase()+'_PUBLISH_ONLINE_AND_QUEUED_SOURCE_TEACHER_PASS');
     await ctx.close();
   }
  }finally{for(const b of browsers)await b.close();if(server){server.closeAllConnections?.();await new Promise(r=>server.close(r));}await pool.end();}

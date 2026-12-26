@@ -244,9 +244,9 @@ async function renderNew(view,data){
   try{
    const result=await post(ctx,'staff-ledger/batch-absence',retry);
    if(!view.live())return;
-   if(result?.queued===true){committed=true;ctx.setDirty?.(false);ctx.notice('حُفظت المسودة الموقعة محليًا، وسترسل بعد عودة الاتصال.','warning');ctx.navigate('absence');return;}
+   if(result?.queued===true){committed=true;ctx.setDirty?.(false);ctx.notice('حُفظت المسودة الموقعة محليًا، وسترسل بعد عودة الاتصال.','warning');ctx.back();return;}
    if(result.results?.length!==retry.events.length||result.results.some(i=>!i.draft?.id))throw Error('لم يتأكد إرسال جميع المساءلات؛ أعد المحاولة بالطلب نفسه.');
-   committed=true;ctx.setDirty?.(false);ctx.notice('تم حفظ الغياب وإرسال المساءلات','success');ctx.navigate('absence');
+   committed=true;ctx.setDirty?.(false);ctx.notice('تم حفظ الغياب وإرسال المساءلات','success');ctx.back();
   }catch(err){if(!view.live())return;ctx.notice(errorText(err),'error');if([400,403,404,409,422,428].includes(err.status)){retry=null;disableInputs(false);void compute()}else{publish.textContent='إعادة محاولة النشر';planStatus.textContent='تعذر تأكيد الاستجابة. أعد المحاولة بنفس الطلب دون تكرار الغياب.'}}
   finally{busy=false;if(view.live()&&!committed){if(!retry){publish.textContent='نشر الغياب وإرسال المساءلات';disableInputs(false)}paintPublish()}}
  }

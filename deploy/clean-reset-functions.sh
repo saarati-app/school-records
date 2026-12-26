@@ -195,10 +195,14 @@ clean_reset_prepare(){
   clean_reset_copy hani_sign_credentials "account='$CR_OWNER'" || return 1
   clean_reset_copy hani_project_owner_grant "account='$CR_OWNER' AND school='hani-acceptance-synthetic' AND singleton AND enabled" || return 1
   clean_reset_copy hani_academic_terms "school='hani-acceptance-synthetic' AND semester=1 AND reviewed_by='$CR_OWNER'" || return 1
+  if grep -Fxq hani_official_identity_migration "$work/old.tables"; then
+    [[ "$(clean_reset_sql hani_acceptance "SELECT count(*) FROM public.hani_official_identity_migration WHERE version=1")" == 1 ]] || return 1
+    clean_reset_copy hani_official_identity_migration "version=1" || return 1
+  fi
   while IFS= read -r table; do
     [[ "$table" =~ ^hani_[a-z0-9_]+$ ]] || return 1
     n=0
-    case "$table" in hani_sign_accounts|hani_sign_credentials|hani_project_owner_grant) n=1;; hani_academic_terms) n=$term;; esac
+    case "$table" in hani_sign_accounts|hani_sign_credentials|hani_project_owner_grant) n=1;; hani_academic_terms) n=$term;; hani_official_identity_migration) n=1;; esac
     [[ "$(clean_reset_sql "$CR_FRESH" "SELECT count(*) FROM public.$table")" == "$n" ]] || return 1
   done < "$work/old.tables"
   clean_reset_owner_fingerprint hani_acceptance > "$work/old.owner" && clean_reset_owner_fingerprint "$CR_FRESH" > "$work/fresh.owner" && cmp -s "$work/old.owner" "$work/fresh.owner" || return 1

@@ -1033,7 +1033,7 @@ if [[ "$clean_reset_now" == true ]]; then
   clean_reset_prepare "$db" "$state" "$work" "$backup" "$1"
   clean_reset_prepared=true
   clean_reset_swap "$db" "$state" "$1"
-  if [[ "$official_identity_prepared" == true ]]; then official_identity_apply hani_acceptance; fi
+  if [[ "$official_identity_prepared" == true ]]; then official_identity_ready hani_acceptance || exit 8; fi
   echo HANI_CLEAN_DATABASE_SWITCHED
 fi
 podman rename "$app" "$rollback"

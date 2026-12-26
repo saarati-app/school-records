@@ -24,7 +24,7 @@ async function record(c,a,scope,id,lock=false){
 }
 async function rows(c,a,scope,module){
  const list=(await c.query("SELECT state FROM hani_sign_records WHERE school=$1 AND state->'cleanDocument'->>'schema'='1' AND state->'academicScope'->>'academicYear'=$2 AND state->'academicScope'->>'semester'=$3 ORDER BY id",[a.school,String(scope.academicYear),String(scope.semester)])).rows.map(x=>x.state);
- return list.filter(r=>['meeting','letter','assignment'].includes(r.cleanDocument?.kind)&&W.recordChain(r)[0].module===module).filter(r=>!r.approval||policy.verify(r));
+ return list.filter(r=>{try{return ['meeting','letter','assignment'].includes(r.cleanDocument?.kind)&&W.recordChain(r)[0].module===module&&(!r.approval||policy.verify(r));}catch(e){if(e.status===400||e.status===403||e.status===409)return false;throw e;}});
 }
 async function authTarget(c,a,scope,id,target,validate=async()=>true,action='read'){
  const proof=await A.authorize(c,a,scope,id,target,action,{validateTarget:validate});
@@ -67,7 +67,7 @@ function capability(module){
   const recs=(await rows(c,a,scope,module)).flatMap(r=>{
     const chain=W.recordChain(r),t=chain.at(-1),lineage=chain[1];
     if(grants!==null&&!grants.some(g=>chain.some(t=>matches(g,t))))return [];
-    return [{kind:'record',key:r.id,title:r.cleanDocument.title,module,lineage:[{kind:lineage.kind,key:lineage.key}],route:{name:'authority-document',params:{module,id:r.id}}}];
+    return [{kind:'record',key:r.id,title:String(r.cleanDocument.title||'سجل مدرسي').slice(0,150),module,lineage:[{kind:lineage.kind,key:lineage.key}],route:{name:'authority-document',params:{module,id:r.id}}}];
   });
   return [...forms,...recs];
  }};
@@ -142,7 +142,9 @@ function handlers(module){
   'GET template':{action:'read',handle:ctx=>tx(ctx.pool,ctx.a,async(c,a)=>{
    const t=forms(module).find(x=>x.key===ctx.url.searchParams.get('key'));
    if(!t)fail(404,'القالب غير موجود.');
-   const proof=await authTarget(c,a,ctx.scope,ctx.grantId,t,async()=>forms(module).some(x=>same(x,t)));
+   const id=ctx.url.searchParams.get('id');let proof;
+   if(id){const x=await authorizedRecord(c,a,ctx.scope,ctx.grantId,id,module);if(!same(W.recordChain(x.r)[1],t))fail(403,'القالب خارج نطاق المعاملة.');proof=x.proof;}
+   else proof=await authTarget(c,a,ctx.scope,ctx.grantId,t,async()=>forms(module).some(x=>same(x,t)));
    return {pdf:t.documentKind==='meeting'?docs.sourceBytes(t.fields.templateId):await require('./clean-document-pdf.cjs').blank(t.documentKind,proof.schoolName,proof.principalName)};
   })},
   'POST preview':{action:'fill',handle:async ctx=>{

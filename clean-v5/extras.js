@@ -215,7 +215,18 @@ async function notices(root,ctx,route){
  for(const row of data.items||[])renderNoticeCard(root,ctx,row,data.date,route.params?.before);
  if(data.next)root.append(button('الإعلانات الأقدم',()=>ctx.navigate('notices',{before:data.next})));
 }
+async function supervisorPortfolio(root,ctx,route){
+ const from=ctx.term?.from||today(),year=String(from.slice(0,4))+'-'+(Number(from.slice(0,4))+1),data=await ctx.api('supervisor-portfolio?'+new URLSearchParams({year}));
+ if(ctx.signal?.aborted)return;
+ title(root,'ملفات الإنجاز','عرض الملفات المصرح بها فقط');
+ const owners=Array.isArray(data.owners)?data.owners.filter(o=>['teacher','director'].includes(o.kind)&&typeof o.id==='string'&&typeof o.name==='string'):[],selected=owners.find(o=>o.id===route.params?.owner&&o.kind===route.params?.kind)||owners.find(o=>o.kind==='director')||owners[0];
+ if(!selected){root.append(el('p','muted','لا توجد ملفات إنجاز مصرح بعرضها.'));return;}
+ const key=o=>o.kind+':'+o.id,chooser=select(owners.map(o=>[key(o),(o.kind==='director'?'مدير المدرسة — ':'المعلم — ')+o.name]),key(selected));chooser.setAttribute('aria-label','اختر ملف الإنجاز');root.append(chooser);
+ chooser.addEventListener('change',()=>{const owner=owners.find(o=>key(o)===chooser.value);if(owner)ctx.navigate('portfolio',{owner:owner.id,kind:owner.kind})});
+ const actions=el('section','portfolio-actions');actions.setAttribute('aria-label','ملف الإنجاز');const hint=el('small','','ملف واحد بجميع البنود والشواهد'),b=button('',async()=>{hint.textContent='جارٍ تجهيز الملف الكامل…';try{await ctx.pdf('supervisor-portfolio/pdf?'+new URLSearchParams({year,owner:selected.id,kind:selected.kind}),'ملف الإنجاز — '+selected.name)}finally{hint.textContent='ملف واحد بجميع البنود والشواهد'}},'card portfolio-command');b.dataset.portfolioAction='pdf';b.setAttribute('aria-label','عرض ملف الإنجاز الكامل');const icon=el('span','portfolio-command-icon','PDF');icon.setAttribute('aria-hidden','true');b.append(icon,el('strong','','عرض ملف الإنجاز الكامل'),hint);actions.append(b);root.append(actions);
+}
 async function portfolio(root,ctx,route){
+ if(ctx.me.role==='supervisor')return supervisorPortfolio(root,ctx,route);
  const from=ctx.term?.from||today(),year=String(from.slice(0,4))+'-'+(Number(from.slice(0,4))+1),manager=ctx.me.role==='manager',ownDirector=manager&&(!route.params?.teacher||route.params.teacher===ctx.me.id),endpoint=ownDirector?'director-portfolio':'teacher-portfolio',q=new URLSearchParams({year,...(!ownDirector&&route.params?.teacher?{teacher:route.params.teacher}:{})}),data=await ctx.api(endpoint+'?'+q);
  if(ctx.signal?.aborted)return;
  if(!data.teacher){title(root,'ملف الإنجاز');root.append(el('p','muted',ownDirector?'تعذر تحديد ملف المدير.':'لا يوجد معلم مسجل.'));return}

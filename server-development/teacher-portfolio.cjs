@@ -22,27 +22,40 @@ function open(pool,{boundRoster=false}={}){
   if(explicit&&a.role==='manager'&&!teacher)fail(400,'اختر المعلم أولًا.');
   const selected=a.role==='teacher'?a.id:teacher||teachers[0]?.id||null;
   if(selected&&!teachers.some(x=>x.id===selected))fail(404,'Teacher unavailable');
+  return {...await evidence(c,a,selected,schoolYear,scope),teachers};
+ }
+ async function evidence(c,a,selected,schoolYear,scope){
   const rows=selected?(await c.query('SELECT '+meta+' FROM hani_teacher_portfolio_evidence WHERE school=$1 AND teacher=$2 AND school_year=$3 ORDER BY category,created_at,id',[a.school,selected,schoolYear])).rows:[];
-  if(!scope)return {account:a.id,role:a.role,teachers,teacher:selected,year:schoolYear,catalog,rows};
+  if(!scope)return {account:a.id,role:a.role,teacher:selected,year:schoolYear,catalog,rows};
   const tags=rows.length?(await c.query("SELECT object_id::text AS id,academic_year AS \"academicYear\",semester FROM hani_academic_object_scope WHERE school=$1 AND object_kind='portfolio' AND object_id=ANY($2::uuid[])",[a.school,rows.map(r=>r.id)])).rows:[],byId=new Map(tags.map(({id,...tag})=>[id,tag]));
   const sharedRows=rows.filter(r=>!byId.has(r.id)),selectedRows=rows.filter(r=>academic.sameTerm(byId.get(r.id),scope)).map(r=>({...r,academicScope:byId.get(r.id)}));
-  return {account:a.id,role:a.role,teachers,teacher:selected,year:schoolYear,catalog,rows:selectedRows,sharedRows,annualSource:true};
+  return {account:a.id,role:a.role,teacher:selected,year:schoolYear,catalog,rows:selectedRows,sharedRows,annualSource:true};
+ }
+ async function pdfInput(c,a,data,owner,schoolYear,scope,schoolName){
+    const {LIMITS}=require('./teacher-portfolio-pdf.cjs');
+    const rows=[...(data.rows||[]),...(data.sharedRows||[]).map(r=>({...r,source:'شاهد من المصدر السنوي'}))].sort((a,b)=>a.category-b.category||a.subcategory-b.subcategory||new Date(a.createdAt)-new Date(b.createdAt)||a.id.localeCompare(b.id));
+    if(rows.length>LIMITS.rows||rows.reduce((n,r)=>n+Number(r.size),0)>LIMITS.inputBytes)fail(413,'ملف الإنجاز أكبر من حد التصدير الآمن. لم يُقتطع أي شاهد؛ جميع الأصول محفوظة.');
+    const raw=rows.length?(await c.query('SELECT id::text,content FROM hani_teacher_portfolio_evidence WHERE school=$1 AND teacher=$2 AND school_year=$3 AND id=ANY($4::uuid[])',[a.school,data.teacher,schoolYear,rows.map(r=>r.id)])).rows:[];
+    const byId=new Map(raw.map(r=>[r.id,r.content]));if(raw.length!==rows.length||rows.some(r=>!Buffer.isBuffer(byId.get(r.id))))fail(409,'تعذر مطابقة الشواهد المحفوظة؛ أعد المحاولة.');
+    return {title:'ملف إنجاز المعلم',ownerName:owner.name,schoolName,year:schoolYear,scope,catalog,rows:rows.map(r=>({...r,content:byId.get(r.id)}))};
  }
  return {
   list(session,teacher,schoolYear,scope=null){return tx(session,(c,a)=>select(c,a,teacher,schoolYear,scope));},
   async pdf(session,teacher,schoolYear,scope=null){
-   const {renderPortfolio,LIMITS}=require('./teacher-portfolio-pdf.cjs');
    const input=await tx(session,async(c,a)=>{
     const data=await select(c,a,teacher,schoolYear,scope,true),owner=data.teachers.find(t=>t.id===data.teacher);if(!owner)fail(404,'Teacher unavailable');
-    const rows=[...(data.rows||[]),...(data.sharedRows||[]).map(r=>({...r,source:'شاهد من المصدر السنوي'}))].sort((a,b)=>a.category-b.category||a.subcategory-b.subcategory||new Date(a.createdAt)-new Date(b.createdAt)||a.id.localeCompare(b.id));
-    // Check the immutable byte sizes before reading binary evidence into memory.
-    if(rows.length>LIMITS.rows||rows.reduce((n,r)=>n+Number(r.size),0)>LIMITS.inputBytes)fail(413,'ملف الإنجاز أكبر من حد التصدير الآمن. لم يُقتطع أي شاهد؛ جميع الأصول محفوظة.');
-    const raw=rows.length?(await c.query('SELECT id::text,content FROM hani_teacher_portfolio_evidence WHERE school=$1 AND teacher=$2 AND school_year=$3 AND id=ANY($4::uuid[])',[a.school,data.teacher,schoolYear,rows.map(r=>r.id)])).rows:[];
-    const byId=new Map(raw.map(r=>[r.id,r.content]));if(raw.length!==rows.length||rows.some(r=>!Buffer.isBuffer(byId.get(r.id))))fail(409,'تعذر مطابقة الشواهد المحفوظة؛ أعد المحاولة.');
     const stage=boundRoster?(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1',[a.school])).rows[0]?.payload:null;
-    return {title:'ملف إنجاز المعلم',ownerName:owner.name,schoolName:stage?.school||stage?.schoolName||'المدرسة',year:schoolYear,scope,catalog,rows:rows.map(r=>({...r,content:byId.get(r.id)}))};
-   });
-   return renderPortfolio(input);
+    return pdfInput(c,a,data,owner,schoolYear,scope,stage?.school||stage?.schoolName||'المدرسة');
+   });return require('./teacher-portfolio-pdf.cjs').renderPortfolio(input);
+  },
+  async supervisorPdf(session,teacher,schoolYear,scope){
+   const p=require('./supervisor-portfolio-policy.cjs');
+   const input=await p.tx(pool,session,scope,schoolYear,async(c,a)=>{
+    const target=await p.selected(c,a,teacher,'teacher');
+    // Use the same evidence selection as the teacher's own dated portfolio.
+    const data=await evidence(c,a,teacher,schoolYear,scope);
+    return pdfInput(c,a,data,target.owner,schoolYear,scope,target.schoolName);
+   });return require('./teacher-portfolio-pdf.cjs').renderPortfolio(input);
   },
   upload(session,b,scope=null){return tx(session,async(c,a)=>{
     if(a.role!=='teacher')fail(403,'Teacher only');

@@ -1,7 +1,7 @@
 name: Clean V5 actual application task smoke
 on:
   push:
-    branches: [task/clean-task-popup-witness-width-20261226, task/clean-rebuild-teacher-sign-return-20261226, task/clean-v5-task-shell-smoke-20261225,task/clean-v5-integrated-20261225, hani-v5-6-development]
+    branches: [task/teacher-awaiting-stage-smoke-20261226, task/teacher-awaiting-stage-20261226, task/clean-task-popup-witness-width-20261226, task/clean-rebuild-teacher-sign-return-20261226, task/clean-v5-task-shell-smoke-20261225,task/clean-v5-integrated-20261225, hani-v5-6-development]
 permissions:
   contents: read
 jobs:

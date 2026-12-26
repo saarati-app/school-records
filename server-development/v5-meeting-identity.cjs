@@ -56,7 +56,7 @@ async function identityPdf(r,{preview=false}={}){
  if(source.getPageCount()!==templatePages||source.getPages().some(p=>Math.abs(p.getWidth()-595)>1||Math.abs(p.getHeight()-842)>1))throw Error('Unexpected identity dimensions');
  // Render the complete official flow once; only genuine guide references
  // survive as a distinct source page. Never append legacy duplicate minutes.
- const rendered=await PDFDocument.load(await renderHtml(meetingHtml(r,{preview}),{priority:preview?'normal':'official'}),{updateMetadata:false});
+ const rendered=await PDFDocument.load(await renderHtml(meetingHtml(r,{preview}),{priority:preview?'normal':'official',schoolStamp:r.cleanDocument?.kind==='meeting'?require('./clean-document-pdf.cjs').storedStampResource(r):null}),{updateMetadata:false});
  if(templatePages===3){const [reference]=await rendered.copyPages(source,[2]);rendered.addPage(reference);}
  rendered.setTitle(d.title);rendered.setSubject(preview?'Unapproved preview identity '+d.id+' · version '+r.version:'Approved identity '+d.id+' · '+r.approval.digest);if(!preview){rendered.setCreationDate(new Date(r.approval.at));rendered.setModificationDate(new Date(r.approval.at));}
  return Buffer.from(await rendered.save());

@@ -4,7 +4,7 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
  const dsn=new URL(process.env.HANI_AUTHORITY_TEST_DB);assert.ok(dsn.pathname==='/hani_authority_test'&&dsn.username==='hani_test'&&(dsn.hostname==='127.0.0.1'||process.env.GITHUB_ACTIONS==='true'&&dsn.hostname==='postgres'));
  const pool=new Pool({connectionString:dsn.toString()});
  try{
-  for(const f of ['schema.sql','sessions.sql','legacy-stage.sql','staff-account-binding.sql','academic-terms.sql','school-authority.sql'])await pool.query(fs.readFileSync(__dirname+'/../server-development/'+f,'utf8'));
+  for(const f of ['schema.sql','sessions.sql','legacy-stage.sql','staff-account-binding.sql','academic-terms.sql','manager-identity.sql','school-authority.sql'])await pool.query(fs.readFileSync(__dirname+'/../server-development/'+f,'utf8'));
   const school='synthetic-school',m={id:'m'},t={id:'t'},other={id:'other'},foreign={id:'foreign'};
   await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ('m',$1,'manager'),('t',$1,'teacher'),('other',$1,'teacher'),('foreign','foreign-school','teacher'),('outside','foreign-school','manager')",[school]);
   await pool.query("INSERT INTO hani_sign_credentials(account,salt,secret_hash) VALUES ('t','synthetic','synthetic'),('other','synthetic','synthetic'),('foreign','synthetic','synthetic')");
@@ -27,7 +27,7 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
   const {randomBytes,createHash}=require('node:crypto');
   const tokens={};
   for(const acct of ['m','t','other','foreign']){const token=randomBytes(32).toString('hex');tokens[acct]=token;await pool.query("INSERT INTO hani_sign_sessions VALUES($1,$2,now()+interval '1 hour')",[createHash('sha256').update(token).digest('hex'),acct]);}
-  const registry=H.buildRegistry([{module:'teacher-absence',modes:['acting','responsibility'],kinds:['module'],actions:['read','fill','issue','approve'],validateScope:async(c,a,s,x)=>x.key==='teacher-absence',listTargets:async()=>[{kind:'module',key:'teacher-absence',title:'غياب المعلمين',route:{name:'teacher-absence',params:{}}}]}]);
+  const registry=H.buildRegistry([{module:'teacher-absence',modes:['acting','responsibility'],kinds:['module'],actions:['read','fill','issue','approve'],validateScope:async(c,a,s,x)=>x.key==='teacher-absence',listTargets:async(c,a)=>{assert.equal(a.school,school);assert.ok(['manager','teacher'].includes(a.role));return [{kind:'module',key:'teacher-absence',title:'غياب المعلمين',route:{name:'teacher-absence',params:{}}}]}}]);
   async function httpVerify(reg,fn){const server=serve({},sessions(pool),null,{allowInsecureDevelopment:true,academicTerms:terms.open(pool),schoolAuthority:reg.dispatch?reg:H.open(pool,{registry:reg})});await new Promise(r=>server.listen(0,'127.0.0.1',r));try{
    const origin='http://127.0.0.1:'+server.address().port;
    await fn(async(who,path,method='GET',b,more={})=>{const res=await fetch(origin+'/api/signing/'+path,{method,headers:{'Cookie':'hani_session_'+(who==='m'?'manager':'teacher')+'='+tokens[who],'X-Hani-Role':who==='m'?'manager':'teacher','X-Hani-Expected-Account':who,'X-Hani-Academic-Year':'1448','X-Hani-Semester':'1','Content-Type':'application/json',...more},...(b?{body:JSON.stringify(b)}:{})});assert.equal(res.headers.get('cache-control'),'no-store');return {status:res.status,payload:await res.json()};});
@@ -50,7 +50,8 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
   console.log('HANI_AUTHORITY_HTTP_SESSION_ROLE_CAPABILITY_REVOKE_PASS');
   // Actual common runtime dispatch and transaction-bound authorization. This
   // synthetic module is registered ONLY in the isolated test, not in startup.
-  const R=require('../server-development/school-authority-runtime.cjs');
+  const R=require('../server-development/school-authority-runtime.cjs'),S=require('../server-development/approval-stamp.cjs');
+  const sealFixture=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAE8AAABTCAIAAABRQs0xAAACxUlEQVR4nO2cMU7DMBSG/0CXsrCVjSPAzFARhnZkoxfgIGywcQCGnqBSLwGMXCJbJZgrFjM4lJI4zrPz4tqOP3WIqsTv/f1tx3biZkIIDIajQyfglKQ2XoalduQmTJa1nOCmr+xRbavCppP7U86v1kikvgR22ZxqNTpb81ZeK79k1JyxjC6UuVoXzFvav5I7qq1nxmkFd+Gd1Fay6al3YYxif791I7Vecpde0NJbNzcM9qDGap1Z2kd0M7UHsZQxDct2e9hJsXV0A7X9DXEs2OVg1GlR1XolVWIhmKS2+9C3b4gZtqv1pGdSsp8PRbBBu/VNqoSzT/awudahN+BhrdTo1AZhrIRob/IWQFDGSij2Jm8DNFbSam/yNl4UagOtxhJ9ZR68t0TWa+Q58hyjUXmwWuHkpDzOczw/A8DHB+Zz3NxgNkNRqK9yh6gBlB8ip6fqY8nlpSgKIYRYrcRioTuTC03+1Scj7FPZzQbbLQDc3mIyYS5cT5ZVu57GmszVRT0+YjrF/T1eXzGd8pSpR5c5vRo0sV8nx2NxfV1+3t/LL7++xHIpLi7Ew4P6KnaaVDCrrWjYbMTb29/x2Vnjmbw0qej3DpRlWCxQFADw+Ynz816jtcP8tPr7G3leHl9d4ekJLy+4u8N4jONjLJe80YypPisIeiC1o0lFGkvFS1IbL0ktgBCe/TRhsAoX9I2nQl1LqsnxMni1dg/5PUE/8h28txGjVhtoZW6dwCVvAQRoL2Vmnrz9JSB7iUsuyds9grCXvpZm81anVzC/1Wn6dp1LTN9KJHnr/6SXmCG1JnvYgC2Wvm3e6vRBsN0qv+Ud6LCCraOnPSOGUWPeD6SMbR3ecSz7kSPjhjM9jD9r2qNpUcpA9t/+K4t7bzXxWjqcassS+Rqw1/vmJd2HXCH9J8IOo8lT8P93sY8ns6i0UhMvSW28/ACeL3vj7YJqZwAAAABJRU5ErkJggg==','base64');await pool.query('INSERT INTO hani_manager_identity(account,school,revision,signature,stamp_png) VALUES($1,$2,1,NULL,$3)',[m.id,school,sealFixture]);
   // Re-run exact additive SQL; limited app role gets precisely the release GRANT.
   await pool.query(fs.readFileSync(__dirname+'/../server-development/school-authority.sql','utf8'));
   await pool.query('CREATE ROLE hani_authority_app_fixture NOLOGIN');
@@ -66,7 +67,8 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
    const id=ctx.req.method==='GET'?ctx.url.searchParams.get('id'):(await ctx.body()).id;
    const target={kind:'record',module:ctx.module,key:id};
    const proof=await A.authorize(c,ctx.a,ctx.scope,ctx.grantId,target,action,{validateTarget:async(c,a,s,target)=>target.key==='sample-record'});
-   assert.ok(await A.isAuthorized(proof,c,ctx.a,action));assert.equal(await A.isAuthorized({...proof},c,ctx.a,action),false);
+   assert.ok(await A.isAuthorized(proof,c,ctx.a,action));assert.equal(await A.isAuthorized({...proof},c,ctx.a,action),false);const receipt=A.snapshot(proof);assert.ok(A.validReceipt(receipt));assert.equal(A.validReceipt({...receipt,unexpected:true}),false);assert.deepEqual(await S.authorityStampMeta(c,ctx.a,proof),{revision:1,available:true});
+   if(action==='approve'){const seal=await S.savedForAuthority(c,ctx.a,{stampRevision:1},proof);assert.equal(seal.account,'m');assert.ok(S.validAuthoritySeal({school},seal,receipt));await assert.rejects(S.savedForAuthority(c,ctx.a,{stampRevision:1},receipt),e=>e.status===403);await assert.rejects(S.savedForAuthority(c,ctx.a,{stampRevision:2},proof),e=>e.status===409);await assert.rejects(S.savedForAuthority(c,ctx.a,{stampRevision:null},proof),e=>e.status===400);assert.equal(await S.savedForAuthority(c,ctx.a,{stampRevision:null},proof,{required:false}),null);}
    if(action!=='read')await c.query('INSERT INTO authority_fixture_writes VALUES($1,$2,$3)',[ctx.a.id,proof.grantId,action]);
    return {record:target.key,actor:proof.actorAccount,principal:proof.principalAccount,mode:proof.mode};
   });

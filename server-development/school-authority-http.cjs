@@ -42,7 +42,8 @@ function open(pool,{registry=buildRegistry()}={}){
  const checkTerm=scope=>{if(!scope||scope.semester!==1||!scope.from||!scope.to||!Number.isSafeInteger(scope.revision))fail(409,'الفصل الدراسي غير مفعل للتكليف.');};
  async function teachers(c,a){return A.directory(c,a);}
  return {
-  async list(a,scope,role){checkTerm(scope);return tx(async c=>{
+  async list(session,scope,role){checkTerm(scope);return tx(async c=>{
+   const a=await A.profile(c,session,role);
    let grants=(enabled||role==='manager'&&(await c.query("SELECT to_regclass('hani_school_authority_grants') IS NOT NULL AS ready")).rows[0].ready)?(await A.list(c,a,scope,role)).filter(g=>role==='manager'||g.scopes.every(s=>registry.supports(g.mode,s))):[];
    // listTargets must itself be actor/tenant/term-filtered; teacher calls are
    // restricted further to exact active scope, never expose unrelated projections.
@@ -71,9 +72,9 @@ async function handle({req,res,p,a,auth,selectedAcademic,termScope,body,authorit
  const scope=await termScope();
  if(work){if(typeof authority.dispatch!=='function')fail(404,'هذا المسار غير متاح للتكليف.');await authority.dispatch({req,res,actor,scope,grantId:req.headers['x-hani-authority-grant'],module:work[1],suffix:work[2],body});return true;}
  let out;
- if((manager||teacher)&&req.method==='GET')out=await authority.list(a,scope,role);
- else if(manager&&req.method==='POST'){out=await authority.create(a,scope,await body(req,32768));res.statusCode=201;}
- else if(revoke&&req.method==='POST')out=await authority.revoke(a,scope,revoke[1],await body(req,4096));
+ if((manager||teacher)&&req.method==='GET')out=await authority.list(actor,scope,role);
+ else if(manager&&req.method==='POST'){out=await authority.create(actor,scope,await body(req,32768));res.statusCode=201;}
+ else if(revoke&&req.method==='POST')out=await authority.revoke(actor,scope,revoke[1],await body(req,4096));
  else fail(405,'الطريقة غير متاحة.');
  res.setHeader('Cache-Control','no-store');res.end(JSON.stringify(out));return true;
 }

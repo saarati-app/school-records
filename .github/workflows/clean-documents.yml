@@ -29,7 +29,7 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
-      - run: node --test tests/private-pdf-cache.test.cjs tests/clean-documents.pg.browser.cjs
+      - run: node --test tests/private-pdf-cache.test.cjs tests/private-pdf-performance.pg.browser.cjs
 
       - uses: actions/upload-artifact@v4
         if: always()

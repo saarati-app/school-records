@@ -111,7 +111,7 @@ canvas.clean-task-ink,.clean-task-sign-side canvas.clean-task-ink{height:clamp(2
 .clean-teacher-task-tabs span{font-size:.82rem;line-height:1.25}
 .clean-teacher-task-list{gap:6px}
 .clean-teacher-task-list>.clean-task-card{display:grid;direction:rtl;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;column-gap:12px;row-gap:3px;padding:6px 11px;min-height:58px;box-sizing:border-box;border-radius:13px;box-shadow:0 2px 0 #c6dcd0,0 4px 7px #254e3910}
-.clean-teacher-task-list .clean-task-open{grid-column:1;grid-row:1;min-height:24px;padding:0;text-align:right;font-size:1rem;font-weight:800;line-height:1.3;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.clean-teacher-task-list .clean-task-open{grid-column:1;grid-row:1;justify-content:flex-start;min-height:24px;padding:0;text-align:right;font-size:1rem;font-weight:800;line-height:1.3;min-width:0;white-space:normal;overflow-wrap:anywhere}
 .clean-teacher-task-list>.clean-task-card>.clean-task-badge{grid-column:2;grid-row:1;justify-self:end;padding:3px 8px;font-size:.78rem}
 .clean-teacher-task-list .clean-task-card>.clean-task-intent{grid-column:1;grid-row:2;gap:3px 7px;min-width:0}
 .clean-teacher-task-list .clean-task-type{font-size:.75rem;padding:2px 6px;border-radius:7px;background:#e2f1e9;white-space:normal}
@@ -130,3 +130,8 @@ canvas.clean-task-ink,.clean-task-sign-side canvas.clean-task-ink{height:clamp(2
  .clean-teacher-task-list>.clean-task-card>small{grid-column:1/-1;grid-row:3;max-width:none;justify-self:start;text-align:right}
  .clean-teacher-task-list .clean-task-card>.clean-task-signature-plan{grid-row:4}
 }
+
+.clean-teacher-task-list .clean-task-type[data-type="مساءلة غياب"],.clean-teacher-task-list .clean-task-type[data-type="تعطل حضوري"]{background:#fff0da;border-color:#dfbb84;color:#78521b}
+.clean-teacher-task-list .clean-task-type[data-type="اجتماع مدرسي"],.clean-teacher-task-list .clean-task-type[data-type="لجنة مدرسية"],.clean-teacher-task-list .clean-task-type[data-type="فريق عمل"]{background:#e5edfa;border-color:#bacfe9;color:#31578b}
+.clean-teacher-task-list .clean-task-type[data-type="توزيع مهام"],.clean-teacher-task-list .clean-task-type[data-type="تكليف معلم"]{background:#f0e9fa;border-color:#d3c4e9;color:#67458a}
+.clean-teacher-task-list .clean-task-type[data-type="حصة انتظار"]{background:#f9ecd5;border-color:#e1c48d;color:#79541b}

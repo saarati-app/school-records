@@ -62,3 +62,5 @@ canvas.clean-task-ink,.clean-task-sign-side canvas.clean-task-ink{height:clamp(2
 @media(max-width:650px){canvas.clean-task-ink,.clean-task-sign-side canvas.clean-task-ink{height:clamp(260px,35vh,320px)}}
 
 .clean-task-category{display:grid;gap:7px;min-width:0}.clean-task-category h3{margin:7px 0 0;font-size:1.04rem;color:#315b49}.clean-task-category .clean-task-card{padding:.55rem .75rem;gap:.38rem}.clean-task-category .clean-task-card .clean-task-open{min-height:36px}.clean-task-category .clean-task-card>p,.clean-task-category .clean-task-card>small{flex-basis:auto;font-size:.86rem}.clean-task-category .clean-task-card>p{margin-inline-start:auto;font-weight:700}
+
+.clean-task-signature-plan{display:grid;gap:4px;padding:8px 10px;border:1px solid #d8e7e2;border-radius:12px;background:#f7fbf9;color:#21483e}.clean-task-signature-plan .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.clean-task-signature-plan .row>span:first-child{font-size:.92rem;font-weight:600}.clean-task-signature-plan .clean-task-badge{white-space:nowrap}

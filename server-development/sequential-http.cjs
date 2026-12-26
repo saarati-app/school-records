@@ -48,6 +48,20 @@ if(['/api/signing/student-official-identity','/api/signing/teacher-official-iden
  if(p.endsWith('/export.pdf')){if(req.method!=='POST')fail(405,'Method not allowed');const input=await body(req,10000),bytes=await service.export(a,input,input.kind==='daily'?await termScope():null);const current=await auth.profile(await checkRole(await auth.verify(token)));if(current.id!==manager.id||current.school!==manager.school||current.role!=='manager')fail(403,'تغير الحساب.');res.setHeader('Content-Type','application/pdf');res.setHeader('Content-Disposition','attachment; filename="official-student-register.pdf"');return res.end(bytes);}
  const isTeacher=p.endsWith('teacher-official-identity');let value;if(req.method==='GET'){const key=isTeacher?'source':'student';if(parsedUrl.searchParams.getAll(key).length!==1)fail(400,'حدد السجل.');value=await (isTeacher?service.teacherMetadata(a,parsedUrl.searchParams.get(key)):service.metadata(a,parsedUrl.searchParams.get(key)));}else if(req.method==='POST'){const input=await body(req,10000);value=await (isTeacher?service.teacherUpdate(a,input):service.update(a,input));}else fail(405,'Method not allowed');return res.end(JSON.stringify(value));}
 if(await require('./school-authority-http.cjs').handle({req,res,p,a,auth,selectedAcademic,termScope,body,authority:options.schoolAuthority}))return;
+if(['/api/signing/authority-review','/api/signing/authority-review/pdf'].includes(p)){
+ const principal=await auth.profile(a);if(principal.role!=='manager'||req.headers['x-hani-expected-account']!==a.id||!selectedAcademic)fail(403,'مدير المدرسة فقط.');
+ if(!options.authorityReview)fail(503,'الاعتماد اللاحق غير متاح.');
+ const scope=await termScope(),svc=options.authorityReview;
+ res.setHeader('Cache-Control','no-store');
+ if(req.method==='POST'&&p==='/api/signing/authority-review'){const result=await svc.issue(principal,await body(req,1500000),scope);res.statusCode=201;return res.end(JSON.stringify(result));}
+ if(req.method!=='GET')fail(405,'Method not allowed');
+ const q=parsedUrl.searchParams;if(['sourceKind','sourceKey','sourceVersion'].some(k=>q.getAll(k).length!==1)||q.getAll('expectedAccount').length>1||q.has('expectedAccount')&&q.get('expectedAccount')!==a.id||!/^\d{1,9}$/.test(q.get('sourceVersion')||''))fail(400,'حدد السجل والإصدار.');
+ const input={expectedAccount:a.id,sourceKind:q.get('sourceKind'),sourceKey:q.get('sourceKey'),sourceVersion:Number(q.get('sourceVersion'))};
+ if(p==='/api/signing/authority-review')return res.end(JSON.stringify(await svc.metadata(principal,input,scope)));
+ const bytes=await svc.pdf(principal,input,scope),live=await auth.profile(await auth.verify(token));if(live.role!=='manager'||live.id!==principal.id||live.school!==principal.school)fail(403,'تغير الحساب.');
+ res.setHeader('Content-Type','application/pdf');res.setHeader('Content-Disposition','inline');return res.end(bytes);
+}
+
 if((p==='/api/signing/supervisor-portfolio'||p.startsWith('/api/signing/supervisor-portfolio/'))&&options.directorPortfolio&&options.teacherPortfolio){
  const supervisor=await auth.profile(a);if(supervisor.role!=='supervisor')fail(403,'المشرف التربوي فقط');
  if(req.method!=='GET')fail(405,'Method not allowed');

@@ -37,6 +37,7 @@ on:
       - 'deploy/director-portfolio-release.txt'
       - 'deploy/official-identity-release.txt'
       - 'deploy/school-authority-release.txt'
+      - 'deploy/authority-review-release.txt'
       - 'hani-messages.*'
       - 'hani-school-notices.*'
       - 'hani-teacher-portfolio.*'
@@ -203,11 +204,17 @@ jobs:
             test "$(cat "$HOME/.hani-mrfqy-staging/school-authority-stage.sha")" = "$(sha256sum server-development/school-authority.sql | cut -d' ' -f1)"
             test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM public.hani_school_authority_grants")" = 0
           fi
+          if [[ -f deploy/authority-review-release.txt ]]; then
+            grep -qx HANI_AUTHORITY_REVIEW_MIGRATION_PRESERVED_ALL_50_TABLES "$RUNNER_TEMP/update.log"
+            grep -qx HANI_AUTHORITY_REVIEW_HOSTED_SCHEMA_READY "$RUNNER_TEMP/update.log"
+            test "$(cat "$HOME/.hani-mrfqy-staging/authority-review-stage.sha")" = "$(sha256sum server-development/authority-review.sql | cut -d' ' -f1)"
+            test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM public.hani_authority_reviews")" = 0
+          fi
           if [[ -f deploy/academic-terms-release.txt ]]; then
             grep -qx HANI_ACADEMIC_TERMS_MIGRATION_PRESERVED_ALL_40_TABLES "$RUNNER_TEMP/update.log"
             grep -qx HANI_ACADEMIC_TERMS_HOSTED_READY "$RUNNER_TEMP/update.log"
             test "$(cat "$HOME/.hani-mrfqy-staging/academic-terms-stage.sha")" = "$(sha256sum server-development/academic-terms.sql | cut -d' ' -f1)"
-            expected_identity_tables=42; [[ ! -f deploy/manager-identity-release.txt ]] || expected_identity_tables=43; [[ ! -f deploy/director-portfolio-release.txt ]] || expected_identity_tables=44; [[ ! -f deploy/official-identity-release.txt ]] || expected_identity_tables=49; [[ ! -f deploy/school-authority-release.txt ]] || expected_identity_tables=50
+            expected_identity_tables=42; [[ ! -f deploy/manager-identity-release.txt ]] || expected_identity_tables=43; [[ ! -f deploy/director-portfolio-release.txt ]] || expected_identity_tables=44; [[ ! -f deploy/official-identity-release.txt ]] || expected_identity_tables=49; [[ ! -f deploy/school-authority-release.txt ]] || expected_identity_tables=50; [[ ! -f deploy/authority-review-release.txt ]] || expected_identity_tables=51
             test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = "$expected_identity_tables"
             test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT (SELECT count(*) FROM public.hani_academic_terms)+(SELECT count(*) FROM public.hani_academic_object_scope)")" = 0
             test "$(podman inspect --format '{{range .Config.Env}}{{println .}}{{end}}' hani-mrfqy-stage-app | sed -n 's/^HANI_ACADEMIC_TERMS=//p')" = ENABLE_ACADEMIC_TERMS_V1
@@ -253,7 +260,7 @@ jobs:
             checkpoint="$HOME/.hani-mrfqy-staging/checkpoints/v5-pre-launch-02"
             python3 deploy/pre-launch-checkpoint.py verify "$checkpoint"
             count="$(python3 deploy/pre-launch-checkpoint.py source "$checkpoint/source.tar.gz" "$GITHUB_SHA")"
-            checkpoint_tables=42; [[ ! -f deploy/manager-identity-release.txt ]] || checkpoint_tables=43; [[ ! -f deploy/director-portfolio-release.txt ]] || checkpoint_tables=44; [[ ! -f deploy/official-identity-release.txt ]] || checkpoint_tables=49; [[ ! -f deploy/school-authority-release.txt ]] || checkpoint_tables=50
+            checkpoint_tables=42; [[ ! -f deploy/manager-identity-release.txt ]] || checkpoint_tables=43; [[ ! -f deploy/director-portfolio-release.txt ]] || checkpoint_tables=44; [[ ! -f deploy/official-identity-release.txt ]] || checkpoint_tables=49; [[ ! -f deploy/school-authority-release.txt ]] || checkpoint_tables=50; [[ ! -f deploy/authority-review-release.txt ]] || checkpoint_tables=51
             jq -e --arg sha "$GITHUB_SHA" --arg number "V5.$((previous_number+1))" --argjson count "$count" --argjson tables "$checkpoint_tables" '.release_commit==$sha and .release_number==$number and .files==$count and .database_restore_verified==true and .database_scope=="private-post-migration-before-publication" and .database_tables==$tables and .pre_update_backup.restore_verified==true' "$checkpoint/manifest.json" >/dev/null
             # A second publication must be rejected without altering either
             # original archive or manifest. All duplicates are runner fixtures.
@@ -297,6 +304,7 @@ jobs:
             if [[ -f deploy/director-portfolio-release.txt ]]; then expected=44; fi
             if [[ -f deploy/official-identity-release.txt ]]; then expected=49; fi
             if [[ -f deploy/school-authority-release.txt ]]; then expected=50; fi
+            if [[ -f deploy/authority-review-release.txt ]]; then expected=51; fi
             test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = "$expected"
           fi
           test "$(cat "$HOME/.hani-mrfqy-staging/release.sha")" = "$GITHUB_SHA"
@@ -324,6 +332,7 @@ jobs:
             if [[ -f deploy/director-portfolio-release.txt ]]; then expected_tables=44; grep -qx HANI_DIRECTOR_PORTFOLIO_HOSTED_READY "$RUNNER_TEMP/update.log"; fi
             if [[ -f deploy/official-identity-release.txt ]]; then expected_tables=49; grep -qx HANI_OFFICIAL_IDENTITY_HOSTED_READY "$RUNNER_TEMP/update.log"; fi
             if [[ -f deploy/school-authority-release.txt ]]; then expected_tables=50; grep -qx HANI_SCHOOL_AUTHORITY_HOSTED_SCHEMA_READY "$RUNNER_TEMP/update.log"; fi
+            if [[ -f deploy/authority-review-release.txt ]]; then expected_tables=51; grep -qx HANI_AUTHORITY_REVIEW_HOSTED_SCHEMA_READY "$RUNNER_TEMP/update.log"; fi
             if grep -qx HANI_ACCOUNT_HOSTED_MIGRATION_PRESERVED_ALL_ROWS "$RUNNER_TEMP/update.log"; then echo "Refuse repeated account migration"; exit 8; fi
             grep -qx HANI_ACCOUNT_HOSTED_READY "$RUNNER_TEMP/update.log"
           fi

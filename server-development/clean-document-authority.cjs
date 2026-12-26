@@ -11,8 +11,10 @@ function snapshot(ctx){
  return authority.snapshot(ctx);
 }
 function shape(r){
- const d=r.cleanDocument,p=d.authority,s=r.slots[0];
- if(!authority.validReceipt(p)||!['meeting','letter','assignment'].includes(d.kind)||!['acting','responsibility'].includes(p.mode)||p.school!==r.school||p.actorAccount!==d.issuer||p.actorAccount!==s.account||p.actorAccount===p.principalAccount||s.role!=='teacher'||s.id!=='manager'||p.principalName!==d.director||p.schoolName!==d.school||p.academicYear!==r.academicScope?.academicYear||p.semester!==r.academicScope?.semester||r.slots.slice(1).some(x=>x.account===p.actorAccount||p.mode==='acting'&&x.account===p.principalAccount))fail(409,'هوية جهة الإصدار لا تطابق السجل.');
+ const d=r.cleanDocument,p=d.authority,s=r.slots[0],weekly=d.kind==='weekly',footer=d.kind==='weekly-footer';
+ if(!authority.validReceipt(p)||!['meeting','letter','assignment','weekly','weekly-footer'].includes(d.kind)||!['acting','responsibility'].includes(p.mode)||p.school!==r.school||p.actorAccount!==d.issuer||p.actorAccount===p.principalAccount||p.principalName!==d.director||p.schoolName!==d.school||p.academicYear!==r.academicScope?.academicYear||p.semester!==r.academicScope?.semester||r.slots.slice(1).some(x=>x.account===p.actorAccount||p.mode==='acting'&&x.account===p.principalAccount))fail(409,'هوية جهة الإصدار لا تطابق السجل.');
+ if(weekly){if(s.role!=='teacher'||s.id!=='teacher-1'||s.account!==d.fields.teacher||s.account===p.actorAccount||p.target.module!=='weekly-editorial')fail(409,'هوية متابع الأعمال التحريرية غير مطابقة.');return;}
+ if(s.account!==p.actorAccount||s.role!=='teacher'||s.id!=='manager'||footer&&p.target.module!=='weekly-editorial')fail(409,'هوية جهة التوقيع لا تطابق السجل.');
  const f=d.fields;
  if(s.ink||f.stamp||f.authoritySeal){
   const seal=f.authoritySeal&&typeof f.stamp==='string'?{...f.authoritySeal,data:f.stamp.replace(/^data:image\/png;base64,/,'')}:null;
@@ -110,11 +112,12 @@ async function managerRecord(c,a,scope,id,action,replacement){
 }
 async function managerBeforeRecord(c,a,id,action,input){
  const r=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2',[a.school,id])).rows[0]?.state;
- if(!['meeting','letter','assignment'].includes(r?.cleanDocument?.kind))return false;
+ if(!['meeting','letter','assignment','weekly','weekly-footer'].includes(r?.cleanDocument?.kind))return false;
  const scope=(await c.query('SELECT academic_year AS "academicYear",semester,from_day::text AS "from",to_day::text AS "to",revision FROM hani_academic_terms WHERE school=$1 AND academic_year=$2 AND semester=$3',[a.school,r.academicScope.academicYear,r.academicScope.semester])).rows[0];
  if(!scope)fail(409,'حدود الفصل غير متاحة.');
+ if(['weekly','weekly-footer'].includes(r.cleanDocument.kind)){const weekly=require('./weekly-editorial-authority.cjs');await weekly.managerGuard(c,a,scope,r.cleanDocument.fields.teacher,id,r.cleanDocument.kind==='weekly-footer'&&action==='issue'?'approve':action);if(input?.teacher&&input.teacher!==r.cleanDocument.fields.teacher)await weekly.managerGuard(c,a,scope,input.teacher,null,action);return true;}
  await managerRecord(c,a,scope,id,action,input);
  return true;
 }
-async function markProof(proof,c,a){if(!await authority.isAuthorized(proof,c,a,['read','fill','issue']))fail(403,'غير مصرح.');proved.add(proof);return proof;}
+async function markProof(proof,c,a){if(!await authority.isAuthorized(proof,c,a,['read','fill','issue','approve']))fail(403,'غير مصرح.');proved.add(proof);return proof;}
 module.exports={managerBeforeRecord,markProof,checked,managerCreate,managerRecord,recordChain,issue,allows,snapshot,shape,signatureLabel,chain,checkedIssue};

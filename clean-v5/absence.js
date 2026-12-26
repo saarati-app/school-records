@@ -149,7 +149,7 @@ function waitingCard(view,data,w,compact=false){
 }
 function renderAbsence(view,data){
  const {ctx,route}=view,params=route.params||{},teacher=roster(data).find(t=>t.id===params.teacher);
- const body=E('div','absence-body'),grid=E('div','grid absence-grid');const assigned=assignment(ctx);if(assigned?.exclusive)body.append(E('p','authority-assigned',(assigned.grant?.mode==='acting'?'مناب عنه: ':'مسند إلى ')+(assigned.teacher?.name||assigned.grant?.roleLabel||'المكلّف')+' — يمكنك الاطلاع وإلغاء التكليف عند الحاجة'));let title='مساءلات المعلمين',autoPdf=null,pdfOpening=false;
+ const body=E('div','absence-body'),grid=E('div','grid absence-grid');let title='مساءلات المعلمين',autoPdf=null,pdfOpening=false;
  const openOnce=async(path,title)=>{if(pdfOpening||!view.live())return;pdfOpening=true;try{return await ctx.pdf(path,title)}finally{pdfOpening=false}};
  if(route.name==='absence'){
   body.append(headerActions(...(mayFill(ctx)?[B('تسجيل غياب معلم',()=>ctx.navigate('absence-new'),'btn primary')]:[]),B('حسب اليوم',()=>ctx.navigate('absence-days')),B('المعاملات غير المكتملة ('+ar(openDays(data).length)+' أيام)',()=>ctx.navigate('absence-open'),'btn absence-open-entry'),B('معاينة نموذج المساءلة الفارغ',()=>ctx.pdf(blankPdf,'نموذج المساءلة الفارغ')),...(!ctx.authority?[B('توقيت / تذكير',()=>ctx.navigate('reminders',{targetView:'absence-new'}),'btn absence-reminder')]:[])));

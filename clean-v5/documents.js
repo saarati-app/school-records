@@ -1,3 +1,4 @@
+import {positionPopup} from './popup.js';
 import {hijriInput as hijri,isolatedDate,todayISO} from './dates.js';
 // Clean document authoring. Single route/screen, no historical scripts or iframes.
 const DOC='clean-documents',KIND_NAMES={meeting:'الاجتماعات المدرسية',letter:'الخطابات',assignment:'خطاب تكليف معلم',weekly:'متابعة الأعمال التحريرية','weekly-footer':'السجل التراكمي الموقع'};
@@ -19,7 +20,7 @@ const previewPath=(r)=>r.cleanDocument.kind==='weekly'?weeklyPath(r):pathPDF(r);
 const routeFor=k=>({meeting:'meeting',letter:'blank-letter',assignment:'assignment-letter',weekly:'weekly'}[k]);
 const listFor=k=>k==='meeting'?'meetings':k==='weekly'?'weekly':'letters';
 const lastSigned=r=>r.slots.filter(x=>x.ink).length;
-function menu(parent,items){const details=make('details',undefined,'doc-menu'),s=make('summary','⋮');s.setAttribute('aria-label','خيارات المعاملة');const options=make('div',undefined,'doc-menu-pop');for(const [title,fun] of items){options.append(button(title,()=>{details.open=false;fun();}));}append(details,s,options);parent.append(details);}
+function menu(parent,items){const details=make('details',undefined,'doc-menu'),s=make('summary','⋮');s.setAttribute('aria-label','خيارات المعاملة');const options=make('div',undefined,'doc-menu-pop');for(const [title,fun] of items){options.append(button(title,()=>{details.open=false;fun();}));}append(details,s,options);positionPopup(details,s,options,{width:190});parent.append(details);}
 function statusText(r){if(r.cancelled)return 'ملغاة';if(r.approval)return 'مكتمل';if(r.cleanDocument.kind==='weekly'&&!r.cleanDocument.published||r.cleanDocument.kind!=='weekly'&&!r.slots[0]?.ink)return 'مسودة';return 'بانتظار التوقيع';}
 // Render actual first pages lazily, using the current authorized document context.
 // Cache only this route's rendered canvas; never persist private PDF data.

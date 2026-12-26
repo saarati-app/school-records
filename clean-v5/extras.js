@@ -1,3 +1,4 @@
+import {positionPopup} from './popup.js';
 import {calendarParts,hijriInput,isolatedDate,todayISO} from './dates.js';
 // Clean, same-document ancillary views. No inherited UI or external frames.
 const labels={home:'الرئيسية',records:'سجلاتي المدرسية','records-daily':'السجلات اليومية','records-weekly':'السجلات الأسبوعية','records-monthly':'السجلات الشهرية','records-annual':'السجلات السنوية','records-general':'السجلات العامة','student-review':'متابعات الطلاب وإفاداتهم','absence-folder':'الغياب والانتظار','absence-days':'الغياب حسب اليوم','absence-event':'مساءلة الغياب','waiting-day':'انتظار اليوم',messages:'المراسلات',reminders:'التذكيرات',absence:'مساءلات المعلمين','absence-new':'تسجيل غياب معلم','absence-teacher':'ملف غياب المعلم','absence-day':'غياب حسب اليوم',waiting:'حصص الانتظار',cumulative:'السجل التراكمي',meetings:'الاجتماعات',meeting:'الاجتماع',letters:'خطاباتي','blank-letter':'خطاب فارغ','assignment-letter':'خطاب تكليف',weekly:'متابعة الأعمال التحريرية',guides:'الأدلة',timetable:'الجدول المدرسي','student-attendance':'سجل غياب الطلاب','student-review':'سجل أداء الطلاب','class-followup':'حصصي ومتابعة الطلاب',hodoor:'تعطل حضوري',portfolio:'ملف الإنجاز',notices:'إعلانات المدرسة',tasks:'المهام','documents-archive':'السجلات المحفوظة','other-files':'ملفات أخرى'};
@@ -119,7 +120,7 @@ function preferenceDialog(ctx,route,parent,action){
 }
 export function folderMenu(ctx,route,{parent,title,origin}={}){
  if(!safeRoute(route))return null;
- const details=el('details','extra-folder-menu'),summary=el('summary','','⋮'),menu=el('div','extra-folder-options');summary.setAttribute('aria-label','خيارات '+(labels[route.name]||'القسم'));details.append(summary,menu);
+ const details=el('details','extra-folder-menu'),summary=el('summary','','⋮'),menu=el('div','extra-folder-options');summary.setAttribute('aria-label','خيارات '+(labels[route.name]||'القسم'));details.append(summary,menu);positionPopup(details,summary,menu,{width:220});
  const add=(label,fn)=>menu.append(button(label,async()=>{details.open=false;try{await fn()}catch(e){ctx.notice(e.message,'error')}}));
  if(ctx.me.role==='manager'&&origin&&templateOrigin(safeRoute(route))===origin){for(const [name,fn] of templateActions(ctx,route,title||labels[route.name],origin,parent))add(name,fn);return details;}
  add('المفضلة',()=>toggleFavorite(ctx,route));

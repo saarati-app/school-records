@@ -41,7 +41,7 @@ function open(pool,{registry=buildRegistry()}={}){
  async function tx(fn){const c=await pool.connect();try{await c.query('BEGIN');const result=await fn(c);await c.query('COMMIT');return result}catch(e){await c.query('ROLLBACK');throw e}finally{c.release();}}
  const enabled=registry.capabilities.length>0;
  const checkTerm=scope=>{if(!scope||scope.semester!==1||!scope.from||!scope.to||!Number.isSafeInteger(scope.revision))fail(409,'الفصل الدراسي غير مفعل للتكليف.');};
- async function teachers(c,a){return A.directory(c,a);}
+ async function teachers(c,a,scope){return A.directory(c,a,scope);}
  return {
   async list(session,scope,role){checkTerm(scope);return tx(async c=>{
    const a=await A.profile(c,session,role);
@@ -50,7 +50,7 @@ function open(pool,{registry=buildRegistry()}={}){
    // restricted further to exact active scope, never expose unrelated projections.
    const projected=enabled&&(role==='manager'||grants.length)?await registry.project(c,a,scope,role==='teacher'?grants:null):[];
    if(role==='teacher')grants=grants.map(g=>({...g,targets:projected.flatMap(cap=>cap.targets.filter(t=>g.scopes.some(s=>s.module===cap.module&&(s.kind==='module'||s.kind===t.kind&&s.key===t.key||t.lineage.some(x=>x.kind===s.kind&&x.key===s.key)))).map(t=>({...t,module:cap.module,actions:t.actions.filter(action=>g.scopes.some(s=>s.module===cap.module&&s.actions.includes(action)&&(s.kind==='module'||s.kind===t.kind&&s.key===t.key||t.lineage.some(x=>x.kind===s.kind&&x.key===s.key))))})))})).filter(g=>g.targets.length);
-   return {enabled,capabilities:role==='manager'?projected:undefined,term:scope,grants,...(role==='manager'?{teachers:enabled?await teachers(c,a):[]}:{} )};
+   return {enabled,capabilities:role==='manager'?projected:undefined,term:scope,grants,...(role==='manager'?{teachers:enabled?await teachers(c,a,scope):[]}:{} )};
   });},
   async create(a,scope,b){checkTerm(scope);if(!enabled)fail(503,'لم تُفعّل مسارات التكليف بعد.');return tx(async c=>{
    const scopes=A.normalizeScopes(b.mode,b.scopes);

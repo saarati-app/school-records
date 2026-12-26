@@ -20,5 +20,9 @@ if(a.role==='teacher'&&scope&&(await c.query("SELECT to_regclass('public.hani_sc
  const grants=await require('./school-authority.cjs').list(c,a,scope,'teacher');
  authorityNotices=grants.map(g=>({kind:g.mode==='acting'?'authority-acting':'authority-responsibility',id:g.id,version:g.revision,date:g.from,status:'active',documentTitle:g.mode==='acting'?'إنابة مؤقتة عن مدير المدرسة':'تكليف مسؤولية سجل أو فريق'}));
 }
+if(a.role==='manager'&&scope&&(await c.query("SELECT to_regclass('public.hani_school_authority_grants') IS NOT NULL AS ready")).rows[0]?.ready===true){
+ const grants=await require('./school-authority.cjs').list(c,a,scope,'manager');
+ authorityNotices=grants.filter(g=>!g.revokedAt&&!g.replacementFor).flatMap(g=>(g.absences||[]).map(abs=>({kind:'authority-absence',id:g.id,version:g.revision,date:abs.from<scope.from?scope.from:abs.from,status:'active',documentTitle:'غياب المكلّف — '+(abs.status==='approved'?'معتمد':'مسجل')+'؛ راجع الصلاحيات والتكليفات'})));
+}
 const items=[...signing,...messages,...replies,...reviews,...alerts,...periodWorkflow,...authorityNotices].filter(inScope);const result=opts.timeline?await states.timeline(c,a,items,{...opts,periodReady,inScope}):{items};if(!opts.summary)result.items=await details.hydrate(c,a,result.items);await c.query('COMMIT');return {channel:'internal',externalDelivery:false,...(opts.timeline?{legacyCount:items.length}:{}),...result,items:result.items.map(({parent,...item})=>notificationIdentity(item))}}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}}}}
 module.exports={open};

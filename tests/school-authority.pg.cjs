@@ -152,6 +152,7 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
   await deny(c=>A.authorize(c,t,scope,replaced.id,paperTarget,'approve',allowTarget),403);
   assert.equal(await tx(c=>A.managerWrite(c,m,scope,[paperTarget],'approve',allowTargets)),true);
   const managerList=await tx(c=>A.list(c,m,scope,'manager'));assert.equal(managerList.find(x=>x.id===replaced.id).available,false);assert.equal(managerList.find(x=>x.id===replaced.id).absences[0].status,'pending');
+  const managerBell=await require('../server-development/notification-inbox.cjs').open(pool).timeline(m,{academicScope:scope});assert.ok(managerBell.items.some(x=>x.kind==='authority-absence'&&x.id===replaced.id&&x.current===true));
   const coveredGrant={...multi,teacherAccount:'other',roleLabel:'معلم',to:dates.today,scopes:[multi.scopes[0]],replacementFor:replaced.id};
   await deny(c=>A.create(c,m,scope,{...coveredGrant,to:dates.end}),409);
   const substitute=await tx(c=>A.create(c,m,scope,coveredGrant));

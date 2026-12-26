@@ -1,6 +1,6 @@
 'use strict';
 const {createHash}=require('node:crypto');
-const informational=new Set(['message','period-absence','leave','period-followup-reply','authority-acting','authority-responsibility']);
+const informational=new Set(['message','period-absence','leave','period-followup-reply','authority-acting','authority-responsibility','authority-absence']);
 const identity=x=>createHash('sha256').update(JSON.stringify([x.kind,x.id??null,x.slot??null,x.student??null,x.date??null,String(x.period??''),x.grade??null,x.section??null,x.teacher??null,x.parent??null,x.noticeId??null])).digest('hex');
 const reference=x=>Object.fromEntries(Object.entries(x).filter(([k])=>['kind','id','slot','student','date','period','grade','section','teacher','parent','noticeId'].includes(k)));
 const linked=(s,p)=>`EXISTS(SELECT 1 FROM hani_sign_parent_links l JOIN hani_sign_accounts a ON a.id=l.parent AND a.active AND a.school=l.school JOIN hani_sign_accounts s ON s.id=l.student AND s.active AND s.school=l.school AND s.role='student' WHERE l.school=$1 AND l.student=${s} AND l.parent=${p})`;
@@ -8,6 +8,7 @@ async function authority(c,a,x,periodReady){
   const q=async(sql,args=[])=> (await c.query(sql,[a.school,...args])).rows[0]?.state;
   const {kind,id,slot,student,date,period,grade,section,teacher,parent,noticeId}=x;
   switch(kind){
+    case 'authority-absence': return a.role==='manager'&&(await c.query("SELECT to_regclass('public.hani_school_authority_grants') IS NOT NULL AS ready")).rows[0]?.ready===true&&q("SELECT 'completed' AS state FROM hani_school_authority_grants WHERE school=$1 AND id::text=$2 AND issuer=$3",[id,a.id]);
     case 'authority-acting': case 'authority-responsibility': {
       if(a.role!=='teacher'||(await c.query("SELECT to_regclass('public.hani_school_authority_grants') IS NOT NULL AS ready")).rows[0]?.ready!==true)return;
       // Only historical receipts for the same genuine grantee, school and mode.

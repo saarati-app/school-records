@@ -133,3 +133,6 @@ body[data-authority-workspace] .topbar{background:#155440}
 .authority-target-rights .authority-check{padding:.2rem .35rem;min-height:26px;font-size:.72rem;background:#f2f8f5;border:1px solid #dcebe4}
 .authority-return{margin:.5rem 0;color:#155b69;border-color:#a8d4d8}
 @media(max-width:600px){.authority-target-list{max-height:200px}.authority-selected{max-height:65px}}
+
+.authority-absence-warning{margin:0;padding:.35rem .55rem;color:#90451c;background:#fff1da;border:1px solid #e9ce9e;border-radius:8px;font-size:.8rem}
+.authority-absence-warning[hidden]{display:none}

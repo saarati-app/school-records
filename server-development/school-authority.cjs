@@ -157,5 +157,5 @@ async function managerWrite(c,session,scope,targets,action,{validateTargets}={})
  }
  return true;
 }
-async function directory(c,session){const a=await actor(c,session,'manager');const rows=(await c.query("SELECT id FROM hani_sign_accounts WHERE school=$1 AND role='teacher' AND active ORDER BY id",[a.school])).rows;const out=[];for(const r of rows){try{const x=await verifiedTeacher(c,a,r.id);out.push({account:x.id,name:x.name,roles:x.roles});}catch(e){if(![403,409,400].includes(e.status))throw e;}}return out;}
+async function directory(c,session,scope=null){const a=await actor(c,session,'manager');const rows=(await c.query("SELECT id FROM hani_sign_accounts WHERE school=$1 AND role='teacher' AND active ORDER BY id",[a.school])).rows;const out=[];for(const r of rows){try{const x=await verifiedTeacher(c,a,r.id);out.push({account:x.id,name:x.name,roles:x.roles,...(scope?{absences:await absenceRanges(c,a.school,x.id,scope.from,scope.to)}:{})});}catch(e){if(![403,409,400].includes(e.status))throw e;}}return out;}
 module.exports={snapshot,validReceipt,profile:actor,isAuthorized,directory,MODULES,moduleList,normalizeScopes,permits,create,revoke,replace,authorize,list,managerWrite,absenceRanges};

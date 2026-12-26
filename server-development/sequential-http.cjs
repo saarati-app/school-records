@@ -44,6 +44,7 @@ if(cleanAcademic){
 async function guardDates(from,to=from){if(selectedAcademic||cleanAcademic)academic.checkDates(await termScope(),from,to);}
 async function guardEvents(events){if(selectedAcademic||cleanAcademic){if(!Array.isArray(events))fail(400,'Invalid dated events');for(const e of events)await guardDates(e.from||e.date||e.day,e.to||e.from||e.date||e.day);}}
 
+if(await require('./school-authority-http.cjs').handle({req,res,p,a,auth,selectedAcademic,termScope,body,authority:options.schoolAuthority}))return;
 if((p==='/api/signing/supervisor-portfolio'||p.startsWith('/api/signing/supervisor-portfolio/'))&&options.directorPortfolio&&options.teacherPortfolio){
  const supervisor=await auth.profile(a);if(supervisor.role!=='supervisor')fail(403,'المشرف التربوي فقط');
  if(req.method!=='GET')fail(405,'Method not allowed');

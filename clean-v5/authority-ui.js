@@ -14,7 +14,7 @@ const modeName={acting:'الإنابة المؤقتة',responsibility:'التك�
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined&&text!==null)n.textContent=String(text);if(cls)n.className=cls;return n};
 const button=(text,fn,cls='btn')=>{const b=el('button',text,cls);b.type='button';b.onclick=fn;return b};
 const card=(title,subtitle,fn,tone='green')=>{const b=button('',fn,'authority-tile authority-'+tone);b.append(el('strong',title),el('small',subtitle));return b};
-const line=(title,input)=>{const n=el('label',undefined,'authority-field');n.append(el('span',title),input);return n};
+const line=(title,input)=>{const n=el('label',undefined,'authority-field');input.setAttribute('aria-label',title);n.append(el('span',title),input);return n};
 const select=(choices)=>{const n=el('select');for(const [v,title] of choices){const o=el('option',title);o.value=v;n.append(o)}return n};
 const validId=v=>typeof v==='string'&&/^[a-zA-Z0-9_:-]{1,180}$/.test(v);
 const permittedKind=v=>['module','template','team','record'].includes(v);

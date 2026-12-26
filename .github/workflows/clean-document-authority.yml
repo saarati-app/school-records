@@ -1,7 +1,7 @@
 name: Delegated clean document acceptance
 on:
   push:
-    branches: [task/clean-document-authority-integrated-ui-20261226]
+    branches: [task/clean-document-responsibility-sender-20261226]
 permissions:
   contents: read
 jobs:

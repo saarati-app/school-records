@@ -1,0 +1,91 @@
+name: V5.57 PDF latency baseline and candidate
+on:
+  push:
+    branches: [task/v557-pdf-latency, hani-v5-6-development]
+    paths:
+      - 'clean-v5/**'
+      - 'server-development/**'
+      - 'tests/**'
+      - '.github/workflows/v557-pdf-latency.yml'
+permissions:
+  contents: read
+jobs:
+  syntax:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: bash -n deploy/mrfqy-staging-update.sh && find server-development -maxdepth 1 -name '*.cjs' -print0 | xargs -0 -n1 node --check
+      - run: find clean-v5 -maxdepth 1 -name '*.js' -print0 | xargs -0 -n1 node --check
+  actual-pg-browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: pdf
+            database: hani_clean_docs
+          - suite: documents
+            database: hani_clean_docs
+          - suite: extras
+            database: hani_extras
+          - suite: paper
+            database: hani_paper_authority
+          - suite: grouped
+            database: hani_group_archive
+          - suite: task-shell
+            database: hani_clean_task_shell
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: ${{ matrix.database }}
+        options: --health-cmd "pg_isready -U hani_test" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_PDF_TIMEOUT_MS: '30000'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
+      - name: Verify actual application
+        shell: bash
+        env:
+          TEST_SUITE: ${{ matrix.suite }}
+          TEST_DB: ${{ matrix.database }}
+        run: |
+          set -euo pipefail
+          export PG_TEST="postgresql://hani_test:synthetic_fixture@postgres:5432/$TEST_DB"
+          case "$TEST_SUITE" in
+            calendar) HANI_PAPER_AUTHORITY_DB="$PG_TEST" node --test tests/school-date-calendar.pg.browser.cjs ;;
+            tasks) HANI_V555_TASK_DB="$PG_TEST" node --test tests/v555-compact-task-ink.pg.browser.cjs ;;
+            pdf) HANI_CLEAN_DOC_DB="$PG_TEST" node --test tests/private-pdf-cache.test.cjs tests/v557-pdf-latency.pg.browser.cjs ;;
+            documents) HANI_CLEAN_DOC_DB="$PG_TEST" node --test tests/clean-documents.pg.browser.cjs ;;
+            extras) HANI_EXTRAS_DB="$PG_TEST" node --test tests/hani-clean-extras.pg.browser.cjs ;;
+            paper) HANI_PAPER_AUTHORITY_DB="$PG_TEST" node --test tests/paper-authority.ui.pg.browser.cjs ;;
+            grouped) HANI_GROUP_ARCHIVE_DB="$PG_TEST" node --test tests/hani-staff-grouped-archive.pg.browser.cjs ;;
+            task-shell) CLEAN_TASK_SHELL_DB="$PG_TEST" node --test tests/clean-v5-task-shell.pg.browser.cjs ;;
+            *) exit 2 ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v556-review-${{ matrix.suite }}
+          path: |
+            /tmp/hani-date-test/
+            /tmp/hani-v555-task/
+            test-artifacts/clean-visual/
+          retention-days: 3

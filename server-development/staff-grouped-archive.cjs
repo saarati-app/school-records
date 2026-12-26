@@ -4,6 +4,7 @@
 const {PDFDocument,PDFName}=require('pdf-lib'),{createHash}=require('node:crypto');
 const pdf=require('./accountability-pdf.cjs'),seq=require('./sequential-pdf.cjs'),waiting=require('./v5-staff-waiting-report.cjs');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
+async function boundedMap(items,fn,limit=4){let index=0;const result=new Array(items.length);await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{for(;;){const i=index++;if(i>=items.length)return;result[i]=await fn(items[i]);}}));return result;}
 const validDay=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&!Number.isNaN(Date.parse(d))&&new Date(d+'T12:00:00Z').toISOString().slice(0,10)===d;
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const dayFormat=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-arab',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -33,7 +34,7 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  const fingerprint=x=>JSON.stringify({teachers:(x.roster||x.teachers).filter(t=>!teacher||t.id===teacher).map(t=>({id:t.id,name:t.name,events:(kind==='cumulative'?ledgerEvents(t.allEvents):kind==='accountability'?approvedAbsences(t.events):kind==='day'?t.events.filter(e=>e.from<=day&&e.to>=day):[]).map(documentState)})),waiting:['day','waiting'].includes(kind)?x.waiting.filter(w=>!day||w.date===day).map(documentState):[]});
  if(kind==='cumulative'){
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date()),events=ledgerEvents(person.allEvents),from=events.map(e=>e.from).sort()[0]||scope?.from||today,to=events.map(e=>e.to).sort().at(-1)||scope?.to||today;
-  const bytes=await require('./v5-staff-rolling-pdf.cjs').renderLedger({schoolName:data.schoolName,teacher,from,to,events,names:data.names,twoSheets:true,approvedOnly:true});
+  const cache=require('./private-pdf-cache.cjs'),input={schoolName:data.schoolName,teacher,from,to,events,names:data.names,twoSheets:true,approvedOnly:true};const produce=()=>require('./v5-staff-rolling-pdf.cjs').renderLedger(input);const bytes=!includeIdentity&&!delegatedModule&&cache.enabled()?await cache.render(['staff-cumulative-v2',input,scope||null],produce):await produce();
   if(fingerprint(await staff.archive(actor,scope))!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
   return bytes;
  }
@@ -42,20 +43,21 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  // their approved archives have been checked. The key holds digests, never
  // raw ink, attachments or identity values. Explicit identity exports and
  // delegated requests bypass the cache entirely.
- const cache=require('./private-pdf-cache.cjs'),cacheable=!includeIdentity&&!delegatedModule&&['day','waiting'].includes(kind)&&cache.enabled();
- const verifiedRecords=new Map(),verifiedPdfs=new Map(),recordDigests=new Map(),pdfDigests=new Map(),digest=x=>createHash('sha256').update(x).digest('hex');
+ const cache=require('./private-pdf-cache.cjs'),cacheable=!includeIdentity&&!delegatedModule&&['accountability','day','waiting'].includes(kind)&&cache.enabled();
+ const verifiedRecords=new Map(),verifiedPdfs=new Map(),recordDigests=new Map(),pdfDigests=new Map(),checking=new Map(),digest=x=>createHash('sha256').update(x).digest('hex');
  // Bounded transient retention even for a term with hundreds of duties.
  const retainLimit=8*1024*1024;let retained=0;
  async function verifyRecord(ref){
   remember(ref);const seen=recordDigests.get(ref.id);
   if(seen){if(seen.version!==ref.version)fail(409,'تغير السجل؛ أعد فتح المعاينة.');return;}
-  const r=await store.read(actor,ref.id);
+  if(checking.has(ref.id))return checking.get(ref.id);
+  const job=(async()=>{const r=await store.read(actor,ref.id);
   if(r.cancelled||r.version!==ref.version)fail(409,'تغير السجل؛ أعد فتح المعاينة.');
   const raw=JSON.stringify(r),size=Buffer.byteLength(raw);recordDigests.set(r.id,{version:r.version,hash:digest(raw)});
   if(retained+size<=retainLimit){verifiedRecords.set(r.id,r);retained+=size;}
   if(r.approval){const bytes=await store.pdf(actor,r.id,r.version);pdfDigests.set(r.id,digest(bytes));
    if(retained+bytes.length<=retainLimit){verifiedPdfs.set(r.id,bytes);retained+=bytes.length;}
-  }
+  }})();checking.set(ref.id,job);try{await job;}finally{checking.delete(ref.id);}
  }
  async function verifyHistory(ref,type){
   if(!ref)return;const id=typeof ref==='string'?ref:ref.id,decision=await store.read(actor,id),m=decision.formalCancellation;
@@ -65,12 +67,12 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  async function readRecord(id){const r=verifiedRecords.get(id)||await store.read(actor,id),prior=recordDigests.get(id);if(prior&&(r.version!==prior.version||digest(JSON.stringify(r))!==prior.hash))fail(409,'تغير السجل؛ أعد فتح المعاينة.');return r;}
  async function approvedPdf(id,version){const bytes=verifiedPdfs.get(id)||await store.pdf(actor,id,version),prior=pdfDigests.get(id);if(prior&&digest(bytes)!==prior)fail(409,'تغير أصل المستند؛ أعد فتح المعاينة.');return bytes;}
  async function verifyCurrent(){
-  for(const ref of recordRefs.values()){const r=await store.read(actor,ref.id);if(r.version!==ref.version||r.cancelled||recordDigests.has(r.id)&&digest(JSON.stringify(r))!==recordDigests.get(r.id).hash)fail(409,'تغير السجل؛ أعد فتح المعاينة.');}
+  await boundedMap([...recordRefs.values()],async ref=>{const r=await store.read(actor,ref.id);if(r.version!==ref.version||r.cancelled||recordDigests.has(r.id)&&digest(JSON.stringify(r))!==recordDigests.get(r.id).hash)fail(409,'تغير السجل؛ أعد فتح المعاينة.');});
   if(fingerprint(await staff.archive(actor,scope))!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
  }
  let cacheInput=null;
  if(cacheable){
-  for(const ref of recordRefs.values())await verifyRecord(ref);
+  await boundedMap([...recordRefs.values()],verifyRecord);
   for(const e of selected){await verifyHistory(e.formalCancellation,'absence');await verifyHistory(e.previousFormalCancellation,'absence');}
   for(const w of dutyRows){
    await verifyHistory(w.formalCancellation,'waiting');
@@ -82,9 +84,9 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  async function build(){
  const output=await PDFDocument.create({updateMetadata:false}),max=(termWaiting?32:16)*1024*1024;
  let inputBytes=0;
- async function copy(bytes,{untrusted=false}={}){
+ async function copy(bytes,{untrusted=false,loaded=null}={}){
   if((inputBytes+=bytes.length)>max)fail(413,'حجم المستندات المجمعة كبير؛ راجع الأصول الفردية.');
-  let source;try{source=await PDFDocument.load(bytes,{updateMetadata:false});}catch{fail(409,'تعذر قراءة مستند أو مرفق؛ راجع أصله دون فقد البيانات.');}
+  let source;try{source=loaded||await PDFDocument.load(bytes,{updateMetadata:false});}catch{fail(409,'تعذر قراءة مستند أو مرفق؛ راجع أصله دون فقد البيانات.');}
   if(output.getPageCount()+source.getPageCount()>pageLimit)fail(413,'عدد صفحات السجل المجمعة كبير؛ راجع الأصول الفردية.');
   for(const page of await output.copyPages(source,source.getPageIndices())){
    // Evidence remains byte-for-byte in its original record. The aggregate
@@ -154,8 +156,8 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
   }
   let dateBatch=[],batchBytes=0;
   async function renderIntact(batch){
-   const bytes=await waiting.renderCompactWaiting(batch),actual=(await PDFDocument.load(bytes,{updateMetadata:false})).getPageCount(),expected=batch.reduce((n,x)=>n+waiting.compactSheetCount(x),0);
-   if(actual===expected){await copy(bytes);return;}
+   const bytes=await waiting.renderCompactWaiting(batch),loaded=await PDFDocument.load(bytes,{updateMetadata:false}),actual=loaded.getPageCount(),expected=batch.reduce((n,x)=>n+waiting.compactSheetCount(x),0);
+   if(actual===expected){await copy(bytes,{loaded});return;}
    // A row with unusually long authentic text/ink may need full-width layout.
    // Isolate dates and switch to one whole teacher table per page; fail rather
    // than silently accept a split or truncated table.
@@ -180,14 +182,14 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
     if(proof.slots[0].account!==w.cover)fail(409,'تعارض اسم المنتظر مع المستند');
    }
    const params={schoolName:data.schoolName,day:date,from:date,to:date,rows,names:data.names,daily:true,proofsById,directorProofs,compactArchive:true},size=Buffer.byteLength(waiting.waitingHtml(params));
-   if(dateBatch.length>=10||batchBytes+size>850000)await flush();
+   if(dateBatch.length>=20||batchBytes+size>850000)await flush();
    if(size>850000)fail(413,'توقيعات هذا اليوم كبيرة؛ راجع الأصول الفردية دون حذفها.');
    dateBatch.push(params);batchBytes+=size;
   }
   await flush();
  }
  if(kind==='day'&&!selected.length&&!dutyRows.length)await copy(await pdf.renderHtml(note('غياب المعلمين حسب اليوم',[fmt(day),'لا توجد وقائع غياب أو حصص انتظار مسجلة لهذا اليوم.'])));
- await verifyCurrent();
+ if(!cacheInput)await verifyCurrent();
  output.setTitle(title);output.setCreator('منظومتي المدرسية');const bytes=Buffer.from(await output.save({useObjectStreams:false,updateFieldAppearances:false}));
  if(bytes.length>16*1024*1024)fail(413,'حجم السجل المجمعة كبير؛ راجع الأصول الفردية.');
  return bytes;

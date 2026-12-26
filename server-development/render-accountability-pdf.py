@@ -21,33 +21,46 @@ def no_external_resources(url, *args, **kwargs):
         return {"string": logo_bytes, "mime_type": "image/png"}
     if stamp_bytes is not None and url == stamp_url:
         return {"string": stamp_bytes, "mime_type": stamp_type}
+    if issuer_bytes is not None and url == "hani-pdf-stamp:issuer":
+        return {"string": issuer_bytes, "mime_type": issuer_type}
     raise ValueError("External PDF resources are disabled")
 
 
-data = sys.stdin.buffer.read(1_048_577)
-if len(data) > 1_048_576:
+# Only two named immutable raster resources are accepted. The old envelope remains valid.
+data = sys.stdin.buffer.read(1_500_001)
+if len(data) > 1_500_000:
     sys.exit(2)
 
 stamp_bytes = None
 stamp_type = None
-if sys.argv[1:] == ["--school-stamp"]:
-    envelope = json.loads(data.decode("utf-8"))
-    if set(envelope) != {"html", "stamp"} or not isinstance(envelope["html"], str) or not isinstance(envelope["stamp"], dict):
+issuer_bytes = None
+issuer_type = None
+
+def validated_stamp(stamp):
+    if not isinstance(stamp, dict) or set(stamp) != {"type", "data"} or stamp["type"] not in ("image/png", "image/jpeg") or not isinstance(stamp["data"], str):
         sys.exit(2)
-    stamp = envelope["stamp"]
-    if set(stamp) != {"type", "data"} or stamp["type"] not in ("image/png", "image/jpeg") or not isinstance(stamp["data"], str):
+    content = base64.b64decode(stamp["data"], validate=True)
+    if not 45 <= len(content) <= 320000:
         sys.exit(2)
-    stamp_bytes = base64.b64decode(stamp["data"], validate=True)
-    if not 45 <= len(stamp_bytes) <= 320000:
-        sys.exit(2)
-    stamp_type = stamp["type"]
-    expected_format = "PNG" if stamp_type == "image/png" else "JPEG"
-    # Strictly decode only a bounded raster image, never an SVG or an arbitrary URL.
+    mime = stamp["type"]
+    expected_format = "PNG" if mime == "image/png" else "JPEG"
     Image.MAX_IMAGE_PIXELS = 4_194_304
-    with Image.open(BytesIO(stamp_bytes)) as picture:
+    with Image.open(BytesIO(content)) as picture:
         if picture.format != expected_format or not 1 <= picture.width <= 2048 or not 1 <= picture.height <= 2048:
             sys.exit(2)
         picture.verify()
+    return content, mime
+
+if sys.argv[1:] in (["--school-stamp"], ["--issuer-stamp"]):
+    envelope = json.loads(data.decode("utf-8"))
+    dual = sys.argv[1:] == ["--issuer-stamp"]
+    expected = {"html", "stamp", "issuerStamp"} if dual else {"html", "stamp"}
+    if set(envelope) != expected or not isinstance(envelope["html"], str):
+        sys.exit(2)
+    if envelope["stamp"] is not None or not dual:
+        stamp_bytes, stamp_type = validated_stamp(envelope["stamp"])
+    if dual:
+        issuer_bytes, issuer_type = validated_stamp(envelope["issuerStamp"])
     html = envelope["html"]
 elif sys.argv[1:]:
     sys.exit(2)
@@ -56,3 +69,4 @@ else:
 
 pdf = HTML(string=html, url_fetcher=no_external_resources).write_pdf()
 sys.stdout.buffer.write(pdf)
+

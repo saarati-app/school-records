@@ -36,7 +36,7 @@ function formHtml(r,{preview=false,blankTemplate=false,printProfile={}}={}){
  '<div class="title"><h1>مساءلة غياب معلم</h1><div class="subtitle">قسم الرواتب والبدلات · نموذج رقم <bdi dir="ltr">01/008</bdi> · الهوية الوزارية الحديثة'+(blankTemplate?' · النموذج الفارغ دون إنشاء سجل':preview?' · معاينة قبل الاعتماد، ليست مستندًا معتمدًا':r.id.startsWith('demo-')?' · معاينة تصميم ببيانات افتراضية':'')+'</div></div>'+
  fields([['اسم المعلم الرباعي',display(a.teacher,teacherName)],['السجل المدني',escape(printProfile.civilId||'—')],...(a.jobCadre?[['الكادر الوظيفي',escape(a.jobCadre)]]:[]),...(a.rankLevel?[['المرتبة / المستوى',escape(a.rankLevel)]]:[]),['جهة العمل',schoolName],['الفترة من',showDay(a.from)],['إلى',showDay(a.to)],['عدد أيام الغياب المحتسبة',blankTemplate?'—':days+' يوم']])+
  '<h2 class="section-title">١. طلب الإفادة من مدير المدرسة</h2><p class="instruction">المكرم / '+display(a.teacher,teacherName)+' وفقه الله، السلام عليكم ورحمة الله وبركاته وبعد:</p><p class="instruction">من خلال متابعة سجل الدوام تبين غيابكم خلال الفترة الموضحة أعلاه، آمل الإفادة عن أسباب ذلك وعليكم تقديم ما يؤيد عذركم خلال أسبوع من تاريخه، علمًا بأنه في حالة عدم الالتزام سيتم اتخاذ اللازم حسب التعليمات.</p>'+
- (a.correctionNote?'<p class="field"><b>إيضاح مدير المدرسة بعد التصحيح:</b> '+escape(a.correctionNote)+'</p>':'')+signature(manager,managerName,'توقيع مدير المدرسة')+
+ (a.correctionNote?'<p class="field"><b>إيضاح مدير المدرسة بعد التصحيح:</b> '+escape(a.correctionNote)+'</p>':'')+(a.issuerStamp?'<div style="display:table;width:100%;table-layout:fixed;break-inside:avoid"><div style="display:table-cell;width:68%;vertical-align:middle">'+signature(manager,managerName,'توقيع مدير المدرسة')+'</div><div style="display:table-cell;width:32%;text-align:center;vertical-align:middle"><b>ختم المدرسة</b><br><img alt="ختم المدرسة عند الإصدار" src="hani-pdf-stamp:issuer" style="width:30mm;height:12mm;object-fit:contain"></div></div>':signature(manager,managerName,'توقيع مدير المدرسة'))+
  '<h2 class="section-title">٢. إفادة المعلم</h2><p class="instruction">عائد مع التحية والتقدير لمدير '+schoolName+'، وأفيدكم بأن غيابي كان للأسباب التالية:</p><p class="field" dir="auto">'+escape(a.reply||(r.slots[1]?.ink?'لم يضف إفادة':'')||'')+'</p>'+
  '<p class="instruction">وسأقوم بتقديم ما يثبت لكم خلال المدة المحددة.</p><div class="attachments"><b>المرفقات ('+(a.attachments?.length||0)+'):</b> '+((a.attachments||[]).map(f=>escape(f.name)).join(' · ')||'لا توجد')+'</div>'+
  signature(teacher,teacherName,'اسم المعلم وتوقيعه')+
@@ -52,19 +52,19 @@ function drain(){
  while(active<maxActive&&waiting.length){
   const official=waiting.findIndex(x=>x.official),job=waiting.splice(official<0?0:official,1)[0];
   clearTimeout(job.timer);active++;
-  runHtml(job.html,job.schoolStamp).then(job.resolve,job.reject).finally(()=>{active--;drain()});
+  runHtml(job.html,job.schoolStamp,job.issuerStamp).then(job.resolve,job.reject).finally(()=>{active--;drain()});
  }
 }
-function renderHtml(html,{priority='normal',schoolStamp=null}={}){
+function renderHtml(html,{priority='normal',schoolStamp=null,issuerStamp=null}={}){
  const official=priority==='official';return new Promise((resolve,reject)=>{
   if(waiting.length>=maxTotal||!official&&waiting.filter(x=>!x.official).length>=maxNormal){reject(busyError());return}
-  const job={html,official,schoolStamp,resolve,reject,timer:null};
+  const job={html,official,schoolStamp,issuerStamp,resolve,reject,timer:null};
   job.timer=setTimeout(()=>{const i=waiting.indexOf(job);if(i>=0){waiting.splice(i,1);reject(busyError())}},official?20000:12000);
   waiting.push(job);drain();
  });
 }
-function runHtml(html,schoolStamp){return new Promise((resolve,reject)=>{
-  const c=spawn(process.env.HANI_PDF_PYTHON||'python3',[path.join(__dirname,'render-accountability-pdf.py'),...(schoolStamp?['--school-stamp']:[])],{stdio:['pipe','pipe','pipe'],shell:false});const chunks=[];let total=0,closed=false;
+function runHtml(html,schoolStamp,issuerStamp){return new Promise((resolve,reject)=>{
+  const c=spawn(process.env.HANI_PDF_PYTHON||'python3',[path.join(__dirname,'render-accountability-pdf.py'),...(issuerStamp?['--issuer-stamp']:schoolStamp?['--school-stamp']:[])],{stdio:['pipe','pipe','pipe'],shell:false});const chunks=[];let total=0,closed=false;
   c.stderr.resume();c.stdin.on('error',()=>{});
   const done=(err,b)=>{if(closed)return;closed=true;clearTimeout(timer);err?reject(err):resolve(b)};
   const fail=()=>Object.assign(Error('Arabic accountability PDF could not be generated'),{status:503});
@@ -72,7 +72,7 @@ function runHtml(html,schoolStamp){return new Promise((resolve,reject)=>{
   c.once('error',()=>done(fail()));
   c.stdout.on('data',chunk=>{total+=chunk.length;if(total>5*1024*1024){c.kill('SIGKILL');done(fail());return}if(!closed)chunks.push(chunk)});
   c.once('close',code=>{const pdf=Buffer.concat(chunks);if(code!==0||pdf.subarray(0,5).toString()!=='%PDF-')return done(fail());done(null,pdf)});
-  c.stdin.end(schoolStamp?JSON.stringify({html,stamp:schoolStamp}):html);
+  c.stdin.end(issuerStamp?JSON.stringify({html,stamp:schoolStamp,issuerStamp}):schoolStamp?JSON.stringify({html,stamp:schoolStamp}):html);
  });
 }
-module.exports={formHtml,renderHtml,vectors,logo,renderForm:(r,options)=>renderHtml(formHtml(r,{printProfile:options?.printProfile||{}}),{...options,schoolStamp:require('./approval-stamp.cjs').resource(r)})};
+module.exports={formHtml,renderHtml,vectors,logo,renderForm:(r,options)=>renderHtml(formHtml(r,{printProfile:options?.printProfile||{}}),{...options,schoolStamp:require('./approval-stamp.cjs').resource(r),issuerStamp:require('./approval-stamp.cjs').issuerResource(r)})};

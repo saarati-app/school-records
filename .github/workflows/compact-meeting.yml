@@ -35,4 +35,6 @@ jobs:
         if: always()
         with:
           name: compact-meeting-three-workflows
-          path: test-artifacts/compact-meetings/
+          path: |
+            test-artifacts/compact-meetings/
+            test-artifacts/clean-meeting-preview-bundle/Meeting-Previews-Synthetic.zip

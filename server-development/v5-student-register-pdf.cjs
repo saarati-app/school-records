@@ -68,7 +68,7 @@ function registerHtml(data,model=prepare(data)){
  const gradeName=s=>esc(s.gradeLabel||s.grade||data.gradeLabel||data.grade||'—')+(s.section?' / '+esc(s.section):'');
  const section=data.gradeLabel||data.grade?esc(data.gradeLabel||data.grade)+(data.section?' / '+esc(data.section):''):'جميع الصفوف';
  const pageHeader='<header class="ministry"><div>المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء<br>'+esc(data.school||'المدرسة')+'</div><div class="logo"><img src="'+logo+'" alt="شعار وزارة التعليم"></div><div class="meta">سجل الطلاب'+(data.synthetic?'<br>معاينة ببيانات اصطناعية':'')+'</div></header>';
- const directorProof=data.directorProof,approval=directorProof?'<div class="day-director-proof" style="display:table;width:100%;table-layout:fixed;border:1px solid #8ab5a7;margin-top:3mm;break-inside:avoid;text-align:center"><div style="display:table-cell;width:45%;vertical-align:middle;padding:1mm"><b>توقيع مدير المدرسة</b><br>'+esc(directorProof.name)+'</div><div style="display:table-cell;width:30%;vertical-align:middle;padding:1mm">'+safeInk(directorProof.ink)+'</div><div style="display:table-cell;width:25%;vertical-align:middle;padding:1mm"><b>ختم المدرسة</b><br><img alt="ختم المدرسة" src="hani-pdf-stamp:school" style="width:30mm;height:14mm;object-fit:contain"></div></div>':'';
+ const directorProof=data.directorProof,approval=directorProof?'<div class="day-director-proof" style="display:table;width:100%;table-layout:fixed;border:1px solid #8ab5a7;margin-top:3mm;break-inside:avoid;text-align:center"><div style="display:table-cell;width:45%;vertical-align:middle;padding:1mm">'+(directorProof.authority?(directorProof.authority.mode==='acting'?'<b>مدير المدرسة</b><br>'+esc(directorProof.name)+'<br><b style="color:#194da6">عنه '+esc(directorProof.authority.actorRole)+' — '+esc(directorProof.authority.actorName)+'</b>':'<b>المسؤول المكلّف بالسجل</b><br><b style="color:#194da6">'+esc(directorProof.authority.actorRole)+' — '+esc(directorProof.authority.actorName)+'</b>'):'<b>توقيع مدير المدرسة</b><br>'+esc(directorProof.name))+'</div><div style="display:table-cell;width:30%;vertical-align:middle;padding:1mm">'+safeInk(directorProof.ink)+'</div><div style="display:table-cell;width:25%;vertical-align:middle;padding:1mm"><b>ختم المدرسة</b><br><img alt="ختم المدرسة" src="hani-pdf-stamp:school" style="width:30mm;height:14mm;object-fit:contain"></div></div>':'';
  const dayPages=(data.blankTemplate?[data.from]:model.dates).map((d,index)=>{
   let totals={present:0,absent:0,'excused-leave':0,partial:0,unrecorded:0,vacancies:0,late:0};
   const rows=data.blankTemplate?tr(Array.from({length:10},()=> '—')):model.students.map(s=>{const state=model.days.get(key(s.id,d)),slots=new Map((state?.slots||[]).map(p=>[p.period,p]));
@@ -137,4 +137,5 @@ async function renderStudentRegister(data){
  return bytes;
 }
 module.exports={renderStudentRegister,registerHtml,prepare};
+
 

@@ -120,6 +120,20 @@ test('actual delegated teacher absence issuance/independent waiting/final princi
       assert.deepEqual(errors,[]);console.log('HANI_DELEGATED_ABSENCE_ACTUAL_BROWSER_PASS',extra.key);
      }finally{await tc.close();await managerContext.close()}
     }
+    if(process.env.HANI_ABSENCE_DECISION_UI==='1'){
+     await runtime.revoke(m,scope,bid,{expectedAccount:m.id,revision:1});
+     const responsibilityEvent={key:'browser-specific-responsibility',kind:'absence',teacher:extras[0].id,from:day(date,7),to:day(date,7),note:''};
+     const rp=await staff.waitingPlan(m,{expectedAccount:m.id,events:[responsibilityEvent],createDrafts:true,choices:{}},scope),ri=await staff.batchAbsence(m,{expectedAccount:m.id,events:rp.events,createDrafts:true,waitingPlan:{fingerprint:rp.fingerprint,choices:{}},ink},scope),id2=ri.results[0].draft.id;
+     let p2=await records.read(m,id2);p2=await records.change(extras[0],id2,p2.version,'sign',{slot:'teacher',ink,method:'remote',reply:'إفادة المسؤولية'});
+     const rg2=(await runtime.create(m,scope,{...grantBody,mode:'responsibility',scopes:[{kind:'record',module:'teacher-absence',key:id2,actions:['read','approve']}]})).grant;
+     const c2=await chrome.newContext({viewport:{width:1180,height:820}});try{
+      await c2.addCookies([{name:'hani_session_teacher',value:tokens[d.id],url:browserOrigin,httpOnly:true,sameSite:'Strict'}]);const p=await c2.newPage();await p.goto(browserOrigin+'/clean-v5/index.html?role=teacher&view=authority-workspace&authorityMode=responsibility');
+      await p.getByRole('button',{name:/مساءلة غياب/}).first().click({timeout:45000});await p.getByText('قرار المسؤول المكلّف',{exact:true}).waitFor({timeout:45000});await p.locator('.clean-task-pdf[data-actual-pdf=true]').waitFor({timeout:45000});
+      await p.getByRole('button',{name:'رفض العذر',exact:true}).click();await p.getByPlaceholder('سبب الرفض',{exact:true}).fill('سبب تجريبي في المسؤولية');const cv=p.locator('canvas.clean-task-ink');await cv.scrollIntoViewIfNeeded();const b=await cv.boundingBox();await p.mouse.move(b.x+b.width*.2,b.y+b.height*.3);await p.mouse.down();await p.mouse.move(b.x+b.width*.6,b.y+b.height*.7,{steps:12});await p.mouse.up();await p.getByRole('button',{name:'استخدام ختم المدرسة المأذون به',exact:true}).click();
+      await p.screenshot({path:'/tmp/hani-delegation-absence-browser/responsibility-decision.png'});const response=p.waitForResponse(x=>x.url().includes('/authority-workspace/teacher-absence/approve')&&x.request().method()==='POST');await p.getByRole('button',{name:'حفظ القرار واعتماد المساءلة',exact:true}).click();const got=await response;assert.equal(got.status(),200,await got.text());
+      const rr2=(await pool.query('SELECT state FROM hani_sign_records WHERE id=$1 AND school=$2',[id2,school])).rows[0].state;assert.ok(policy.verify(rr2));assert.equal(rr2.accountability.decisionAuthority.mode,'responsibility');assert.equal(rr2.accountability.decisionAuthority.grantId,rg2.id);assert.equal(rr2.approval.by,d.id);console.log('HANI_DELEGATED_ABSENCE_ACTUAL_BROWSER_RESPONSIBILITY_PASS');
+     }finally{await c2.close()}
+    }
    }finally{await chrome.close();await safari.close();}
   }
  }finally{if(server)await new Promise(r=>server.close(r));await pool.end()}

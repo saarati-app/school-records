@@ -4,7 +4,7 @@ const {serve,sessions}=require('../server-development/sequential-http.cjs'),H=re
 const ink={version:1,strokes:[{width:.02,points:[[.1,.2],[.6,.5],[.9,.2]]}]};
 const syntheticCivil='1000000000';
 const day=(d,days)=>new Date(Date.parse(d+'T12:00:00Z')+days*86400000).toISOString().slice(0,10);
-test('actual delegated teacher absence issuance/independent waiting/final principal stamp and exclusive manager write', {timeout:180000},async()=>{
+test('actual delegated teacher absence issuance/independent waiting/final principal stamp and exclusive manager write', {timeout:process.env.HANI_ABSENCE_BROWSER==='1'?420000:180000},async()=>{
  const dsn=new URL(process.env.HANI_ABSENCE_AUTHORITY_DB);assert.equal(dsn.pathname,'/hani_absence_authority');assert.equal(dsn.username,'hani_test');assert.ok(dsn.hostname==='127.0.0.1'||process.env.GITHUB_ACTIONS==='true'&&dsn.hostname==='postgres');
  const pool=new Pool({connectionString:dsn.href});let server;
  try{
@@ -50,7 +50,7 @@ test('actual delegated teacher absence issuance/independent waiting/final princi
   const saved=await identity.save(m,{expectedAccount:m.id,revision:0,signature:ink,stamp:{type:'image/png',data:stampPng}});
   const stampInfo=await ws(d,'authority-stamp?id='+id,'GET',null,gid);assert.deepEqual(stampInfo.payload,{revision:saved.revision,available:true});
   const input={id,expectedAccount:d.id,version:r.version,decision};assert.equal((await ws(d,'approve','POST',input,gid)).status,400);
-  const final=await ws(d,'approve','POST',{...input,stampRevision:saved.revision},gid);assert.equal(final.status,200,JSON.stringify(final.payload));assert.equal(final.payload.directorApproval.data,undefined);
+  const final=await ws(d,'approve','POST',{...input,stampRevision:saved.revision},gid);assert.equal(final.status,200,JSON.stringify(final.payload));assert.equal(final.payload.directorApproval.data,undefined);assert.equal(final.payload.accountability.finalInk,true);assert.ok(final.payload.slots.every(s=>s.ink===true));
   r=await raw();assert.ok(policy.verify(r));assert.equal(r.approval.by,d.id);assert.equal(r.directorApproval.account,m.id);assert.equal(r.accountability.decisionAuthority.actorAccount,d.id);assert.equal(r.accountability.issuerStamp,undefined);
   const archived=(await pool.query('SELECT pdf FROM hani_sign_pdf_archive WHERE record=$1 AND version=$2',[id,r.version])).rows[0].pdf;assert.ok(!execFileSync('pdftotext',['-layout','-','-'],{input:archived,encoding:'utf8'}).includes(syntheticCivil));
   assert.match(require('../server-development/accountability-pdf.cjs').formHtml(r),/عنه وكيل المدرسة/);
@@ -72,5 +72,43 @@ test('actual delegated teacher absence issuance/independent waiting/final princi
   const acted=await ws(d,'approve','POST',{id:rid,expectedAccount:d.id,version:pending.version,decision:{accepted:false,classification:'غياب دون عذر',reason:'سبب تجريبي',ink},stampRevision:saved.revision},rg);assert.equal(acted.status,200,JSON.stringify(acted.payload));
   const rr=(await pool.query('SELECT state FROM hani_sign_records WHERE id=$1 AND school=$2',[rid,school])).rows[0].state;assert.ok(policy.verify(rr));assert.equal(rr.accountability.decisionAuthority.mode,'responsibility');assert.equal(rr.approval.by,d.id);assert.equal(rr.directorApproval.account,m.id);assert.match(require('../server-development/accountability-pdf.cjs').formHtml(rr),/توقيع المكلّف/);
   console.log('HANI_ACTUAL_DELEGATED_ABSENCE_ISSUE_WAITING_DECISION_ARCHIVE_EXCLUSION_PASS');
+  if(process.env.HANI_ABSENCE_BROWSER==='1'){
+   assert.equal((await call(m,'authority-grants/'+rg+'/revoke','POST',{expectedAccount:m.id,revision:1})).status,200);
+   const extras=['desktop','ipad','phone'].map(key=>({id:'browser-'+key,school,role:'teacher',key}));
+   const prior=await stage.read(m);await stage.write(m,{expectedAccount:m.id,revision:prior.revision,payload:{...prior.payload,staff:[...prior.payload.staff,...extras.map(x=>({id:'raw-'+x.id,name:'معلم اختبار '+x.key,roles:['معلم']}))]}});
+   for(const x of extras){await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[x.id,school,x.role]);await auth.provision(x.id,'SyntheticProof1234');await pool.query('INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,$2,$3,$4)',[school,'raw-'+x.id,x.id,m.id]);}
+   const again=await call(m,'authority-grants','POST',grantBody);assert.equal(again.status,201);const bid=again.payload.grant.id;
+   await new Promise(r=>server.close(r));const generation='2'.repeat(40),assets=require('../server-development/start.cjs').cleanPublicAssets(require('node:path').join(__dirname,'..'),{HANI_PILOT_RELEASE_SHA:'1'.repeat(40),HANI_PILOT_RELEASE_NUMBER:'952',HANI_CLEAN_GENERATION:generation,HANI_PILOT_DEPLOYED_AT:today+'T00:00:00Z'});
+   server=serve(records,auth,assets,{cleanCutover:true,cleanGeneration:generation,allowInsecureDevelopment:true,academicTerms:terms,legacyStage:stage,staffLedger:staff,studentStore:students,managerIdentity:identity,schoolAuthority:runtime,accountAdmin:require('../server-development/account-admin.cjs').open(pool),notificationInbox:require('../server-development/notification-inbox.cjs').open(pool),supervisorReviews:require('../server-development/supervisor-reviews.cjs').open(pool)});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+   const browserOrigin='http://127.0.0.1:'+server.address().port,{chromium,webkit,devices}=require('playwright'),chrome=await chromium.launch(),safari=await webkit.launch();
+   try{
+    for(const [extra,engine,opts] of [[extras[0],chrome,{viewport:{width:1180,height:820}}],[extras[1],safari,{...devices['iPad Mini'],viewport:{width:1024,height:768}}],[extras[2],safari,{...devices['iPhone 13']}]]) {
+     const tc=await engine.newContext(opts),managerContext=await engine.newContext(opts);
+     try{
+      await tc.addCookies([{name:'hani_session_teacher',value:tokens[d.id],url:browserOrigin,httpOnly:true,sameSite:'Strict'}]);await managerContext.addCookies([{name:'hani_session_manager',value:tokens[m.id],url:browserOrigin,httpOnly:true,sameSite:'Strict'}]);
+      const page=await tc.newPage(),managerPage=await managerContext.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));managerPage.on('pageerror',e=>errors.push(e.message));
+      await managerPage.goto(browserOrigin+'/clean-v5/index.html?role=manager&view=absence');await managerPage.locator('[data-view=absence]').waitFor({timeout:45000});await managerPage.getByText(/مسند إلى/).first().waitFor({timeout:45000});assert.equal(await managerPage.getByRole('button',{name:'تسجيل غياب معلم',exact:true}).count(),0);
+      await page.goto(browserOrigin+'/clean-v5/index.html?role=teacher&view=authority-workspace&authorityMode=acting');
+      await page.getByRole('button',{name:/الغياب والانتظار/}).first().click({timeout:45000});
+      await page.getByRole('button',{name:'تسجيل غياب معلم',exact:true}).click({timeout:45000});
+      await page.locator('input[value="'+extra.id+'"]').check({timeout:45000});
+      assert.equal(await page.locator('input[value="'+d.id+'"]').count(),0);
+      assert.equal(await page.getByRole('button',{name:'استخدام ختم المدرسة المحفوظ',exact:true}).count(),0);
+      const canvas=page.locator('canvas.absence-canvas');await canvas.scrollIntoViewIfNeeded();const box=await canvas.boundingBox();assert.ok(box&&box.width>150&&box.height>70);
+      await page.mouse.move(box.x+box.width*.2,box.y+box.height*.3);await page.mouse.down();await page.mouse.move(box.x+box.width*.6,box.y+box.height*.6,{steps:12});await page.mouse.up();
+      const send=page.getByRole('button',{name:'نشر الغياب وإرسال المساءلات',exact:true});await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent==='نشر الغياب وإرسال المساءلات'&&!b.disabled),null,{timeout:45000});
+      const sent=page.waitForResponse(x=>x.url().includes('/authority-workspace/teacher-absence/batch-absence')&&x.request().method()==='POST');await send.click();const response=await sent;assert.equal(response.status(),200,await response.text());const created=await response.json(),recordId=created.results[0].draft.id;
+      let rr=await records.read(m,recordId);assert.equal(rr.slots[0].signedBy,d.id);assert.equal(rr.accountability.issuerStamp,undefined);
+      rr=await records.change(extra,recordId,rr.version,'sign',{slot:'teacher',ink,method:'remote',reply:'إفادة اختبار من المعلم'});
+      await page.goto(browserOrigin+'/clean-v5/index.html?role=teacher&view=task&id='+recordId+'&authorityGrant='+bid+'&authorityScope='+encodeURIComponent('teacher-absence|module|teacher-absence'));
+      await page.getByRole('button',{name:'قبول العذر',exact:true}).click({timeout:45000});await page.getByLabel('تصنيف الغياب',{exact:true}).selectOption('إجازة مرضية');
+      const finalCanvas=page.locator('canvas.clean-task-ink');await finalCanvas.scrollIntoViewIfNeeded();const f=await finalCanvas.boundingBox();assert.ok(f&&f.width>150&&f.height>50);await page.mouse.move(f.x+f.width*.2,f.y+f.height*.3);await page.mouse.down();await page.mouse.move(f.x+f.width*.6,f.y+f.height*.7,{steps:12});await page.mouse.up();
+      await page.getByRole('button',{name:'استخدام ختم المدرسة المحفوظ',exact:true}).click();const approval=page.waitForResponse(x=>x.url().includes('/authority-workspace/teacher-absence/approve')&&x.request().method()==='POST');await page.getByRole('button',{name:'حفظ القرار واعتماد المساءلة',exact:true}).click();const ar=await approval;assert.equal(ar.status(),200,await ar.text());const savedRecord=(await pool.query('SELECT state FROM hani_sign_records WHERE id=$1 AND school=$2',[recordId,school])).rows[0].state;assert.ok(policy.verify(savedRecord));assert.equal(savedRecord.approval.by,d.id);
+      await page.goto(browserOrigin+'/clean-v5/index.html?role=teacher&view=home&personal=true');await page.locator('[data-view=home]').waitFor({timeout:45000});assert.equal(await page.getByRole('button',{name:'تسجيل غياب معلم',exact:true}).count(),0);
+      assert.deepEqual(errors,[]);console.log('HANI_DELEGATED_ABSENCE_ACTUAL_BROWSER_PASS',extra.key);
+     }finally{await tc.close();await managerContext.close()}
+    }
+   }finally{await chrome.close();await safari.close();}
+  }
  }finally{if(server)await new Promise(r=>server.close(r));await pool.end()}
 });

@@ -11,6 +11,9 @@ function view(r){
  if(copy.accountability?.issuerStamp)delete copy.accountability.issuerStamp.data;
  delete copy.history;
  copy.approvalStampRequired=!copy.approval&&copy.slots.every(s=>s.ink);
+ for(const slot of copy.slots)slot.ink=!!slot.ink;
+ if(copy.accountability?.finalInk)copy.accountability.finalInk=true;
+ if(copy.source)delete copy.source.pdf;
  return copy;
 }
 function open(pool){

@@ -1,7 +1,7 @@
 name: Dot daily student closure and guardian approval
 on:
   push:
-    branches: [task/v5-guides-meetings-integrated-20261224, task/v5-student-absence-compact-20261224]
+    branches: [task/clean-official-pdf-human-20261226, task/v5-guides-meetings-integrated-20261224, task/v5-student-absence-compact-20261224]
 permissions:
   contents: read
 jobs:
@@ -34,6 +34,7 @@ jobs:
       - shell: bash
         run: |
           for file in hani-attendance-ui.js hani-parent-day.js hani-notification-inbox.js server-development/{student-day-closure,student-store,student-period-workflow,sequential-http,notification-inbox,notification-state,parent-release,v5-student-register-pdf,staff-absence-withdrawal}.cjs; do node --check "$file"; done
+          node --test tests/hani-student-register-pdf.test.cjs
           node --test tests/hani-student-day-closure.pg.browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()

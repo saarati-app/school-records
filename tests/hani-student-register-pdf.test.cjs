@@ -22,7 +22,7 @@ test('actual PDF opens directly on daily table with vector fonts, preserves embe
  const bytes=Buffer.from(await proof.save());
  // One-pixel verified PNG, preview source's dimensions are retained.
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==','base64');
- const data=fixture();data.students[0].days[0].parentEvidence.signature={version:1,strokes:[{width:.02,points:[[.1,.2],[.4,.5]]}]};assert.match(registerHtml(data),/التوقيع الفعلي المحفوظ/);assert.match(registerHtml(data),/<polyline/);data.evidence=[attach('e1','إثبات تجريبي.pdf','application/pdf',bytes),attach('e2','صورة تجريبية.png','image/png',png)];
+ const data=fixture();data.students[0].days[0].parentEvidence.signature={version:1,strokes:[{width:.02,points:[[.1,.2],[.4,.5]]}]};assert.match(registerHtml(data),/<b>التوقيع<\/b>/);assert.match(registerHtml(data),/<polyline/);data.evidence=[attach('e1','إثبات تجريبي.pdf','application/pdf',bytes),attach('e2','صورة تجريبية.png','image/png',png)];
  const output=await renderStudentRegister(data),doc=await PDFDocument.load(output,{throwOnInvalidObject:true});
  assert.equal(doc.getPageCount(),4,'one daily table, one approved evidence page, original PDF page, original image page: no separate cover');
  const resources=doc.getPage(0).node.Resources();assert.ok(resources.lookup(PDFName.of('Font')).keys().length>0,'first daily table uses embedded vector fonts');

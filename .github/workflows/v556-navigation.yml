@@ -1,7 +1,7 @@
 name: V5 direct archive navigation
 on:
   push:
-    branches: [task/v556-navigation, hani-v5-6-development]
+    branches: [task/v558-cancel-return, task/v556-navigation, hani-v5-6-development]
 
 permissions:
   contents: read

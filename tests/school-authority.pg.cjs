@@ -8,7 +8,7 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
   const school='synthetic-school',m={id:'m'},t={id:'t'},other={id:'other'},foreign={id:'foreign'};
   await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ('m',$1,'manager'),('t',$1,'teacher'),('other',$1,'teacher'),('foreign','foreign-school','teacher'),('outside','foreign-school','manager')",[school]);
   await pool.query("INSERT INTO hani_sign_credentials(account,salt,secret_hash) VALUES ('t','synthetic','synthetic'),('other','synthetic','synthetic'),('foreign','synthetic','synthetic')");
-  await pool.query("INSERT INTO hani_legacy_stage(school,revision,payload,updated_by) VALUES($1,1,$2::jsonb,'m')",[school,JSON.stringify({staff:[{id:'s1',name:'معلم تجريبي',roles:['وكيل المدرسة']},{id:'s2',name:'معلم ثان'}]})]);
+  await pool.query("INSERT INTO hani_legacy_stage(school,revision,payload,updated_by) VALUES($1,1,$2::jsonb,'m')",[school,JSON.stringify({school:'مدرسة اختبار',director:'مدير تجريبي',staff:[{id:'s1',name:'معلم تجريبي',roles:['وكيل المدرسة']},{id:'s2',name:'معلم ثان'}]})]);
   await pool.query("INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,'s1','t','m'),($1,'s2','other','m')",[school]);
   const dates=(await pool.query("SELECT (now() AT TIME ZONE 'Asia/Riyadh')::date::text AS today,((now() AT TIME ZONE 'Asia/Riyadh')::date+1)::text AS future,((now() AT TIME ZONE 'Asia/Riyadh')::date+2)::text AS end,((now() AT TIME ZONE 'Asia/Riyadh')::date-1)::text AS past")).rows[0];
   const scope={academicYear:'1448',semester:1,revision:1,from:dates.past,to:dates.end};
@@ -25,7 +25,7 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
   await deny(c=>A.create(c,m,scope,{...base,teacherAccount:'other',roleLabel:'معلم'}),409);
   const target={kind:'record',module:'teacher-absence',key:'absence-synthetic'};
   const valid={validateTarget:async(c,a,s,x)=>x.key==='absence-synthetic'};
-  const proof=await tx(c=>A.authorize(c,t,scope,g.id,target,'approve',valid));assert.equal(proof.actorAccount,'t');assert.equal(proof.principalAccount,'m');assert.equal(proof.actorRole,'وكيل المدرسة');assert.equal(proof.mode,'acting');
+  const proof=await tx(c=>A.authorize(c,t,scope,g.id,target,'approve',valid));assert.equal(proof.actorAccount,'t');assert.equal(proof.principalAccount,'m');assert.equal(proof.actorRole,'وكيل المدرسة');assert.equal(proof.principalName,'مدير تجريبي');assert.equal(proof.mode,'acting');
   await deny(c=>A.authorize(c,other,scope,g.id,target,'approve',valid),403);
   await deny(c=>A.authorize(c,foreign,scope,g.id,target,'approve',valid),403);
   await deny(c=>A.authorize(c,t,scope,g.id,target,'approve'),403);
@@ -33,7 +33,11 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
   await deny(c=>A.authorize(c,t,scope,g.id,{kind:'module',module:'letters',key:'letters'},'issue',valid),403);
   assert.equal((await tx(c=>A.list(c,t,scope,'teacher'))).length,1);assert.equal((await tx(c=>A.list(c,other,scope,'teacher'))).length,0);
   await deny(c=>A.revoke(c,t,scope,g.id,{expectedAccount:'t',revision:1}),403);
-  await tx(c=>A.revoke(c,m,scope,g.id,{expectedAccount:'m',revision:1}));
+  // A revoke cannot race between authority validation and the caller's write transaction.
+  const held=await pool.connect();await held.query('BEGIN');await A.authorize(held,t,scope,g.id,target,'approve',valid);
+  let revoked=false;const revocation=tx(c=>A.revoke(c,m,scope,g.id,{expectedAccount:'m',revision:1})).then(v=>{revoked=true;return v});
+  try{await new Promise(resolve=>setTimeout(resolve,70));assert.equal(revoked,false);}finally{await held.query('COMMIT');held.release();}
+  await revocation;assert.equal(revoked,true);
   await deny(c=>A.authorize(c,t,scope,g.id,target,'approve',valid),403);
   assert.equal((await tx(c=>A.list(c,t,scope,'teacher'))).length,0);
   const scoped={...base,mode:'responsibility',scopes:[{kind:'team',module:'meetings',key:'team-1',actions:['read','fill','issue']}]};
@@ -45,6 +49,8 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
   await deny(c=>A.authorize(c,t,{...scope,revision:2},s.id,{kind:'team',module:'meetings',key:'team-1'},'issue',{validateTarget:async()=>true}),403);
   const f=await tx(c=>A.create(c,m,{...scope,revision:2},{...base,termRevision:2,from:dates.future,scopes:[{kind:'module',module:'letters',key:'letters',actions:['read','issue']}]}));
   await deny(c=>A.authorize(c,t,{...scope,revision:2},f.id,{kind:'module',module:'letters',key:'letters'},'issue',{validateTarget:async()=>true}),403);
+  const expired=(await pool.query("INSERT INTO hani_school_authority_grants(id,school,issuer,grantee,role_label,mode,academic_year,semester,term_revision,from_day,to_day,scopes,reason) VALUES('b79ab759-1b0a-42a1-95f3-94115fddc693',$1,'m','t','وكيل المدرسة','acting','1448',1,2,$2,$2,$3::jsonb,'synthetic expired') RETURNING id",[school,dates.past,JSON.stringify(base.scopes)])).rows[0];
+  await deny(c=>A.authorize(c,t,{...scope,revision:2},expired.id,target,'approve',valid),403);
   console.log('HANI_AUTHORITY_SCOPE_REVOKE_RIYADH_TERM_ISOLATION_PASS');
  }finally{await pool.end();}
 });

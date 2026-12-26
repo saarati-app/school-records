@@ -39,7 +39,7 @@ const cols='id,school,issuer,grantee,role_label,mode,academic_year,semester,term
 async function actor(c,session,role){const a=(await c.query('SELECT id,school,role FROM hani_sign_accounts WHERE id=$1 AND active FOR SHARE',[session?.id||''])).rows[0];if(!a||a.role!==role)fail(403,'غير مصرح.');return a;}
 async function schoolLock(c,school){await c.query("SELECT pg_advisory_xact_lock(hashtextextended('school-authority:'||$1,0))",[school]);}
 async function localDay(c){return (await c.query("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Riyadh')::date::text AS day")).rows[0].day;}
-async function verifiedTeacher(c,a,id){const t=(await c.query("SELECT a.id,a.school,a.role,b.source_staff_id FROM hani_sign_accounts a JOIN hani_staff_account_bindings b ON b.school=a.school AND b.account=a.id JOIN hani_sign_credentials k ON k.account=a.id WHERE a.school=$1 AND a.id=$2 AND a.active AND a.role='teacher' FOR SHARE OF a,k",[a.school,id])).rows[0];if(!t)fail(403,'المعلم غير مرتبط بهذه المدرسة أو غير نشط.');const stage=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1 FOR SHARE',[a.school])).rows[0]?.payload;const matches=(stage?.staff||[]).filter(p=>String(p.id??'')===t.source_staff_id);if(matches.length!==1)fail(409,'تعذر التحقق من هوية المعلم في سجل المدرسة.');return {...t,name:string(matches[0].name),roles:['معلم',...(Array.isArray(matches[0].roles)?matches[0].roles.filter(x=>typeof x==='string'&&x.trim()&&x.length<=150):[])]};}
+async function verifiedTeacher(c,a,id){const t=(await c.query("SELECT a.id,a.school,a.role,b.source_staff_id FROM hani_sign_accounts a JOIN hani_staff_account_bindings b ON b.school=a.school AND b.account=a.id JOIN hani_sign_credentials k ON k.account=a.id WHERE a.school=$1 AND a.id=$2 AND a.active AND a.role='teacher' FOR SHARE OF a,k",[a.school,id])).rows[0];if(!t)fail(403,'المعلم غير مرتبط بهذه المدرسة أو غير نشط.');const stage=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1 FOR SHARE',[a.school])).rows[0]?.payload;const matches=(stage?.staff||[]).filter(p=>String(p.id??'')===t.source_staff_id);if(matches.length!==1)fail(409,'تعذر التحقق من هوية المعلم في سجل المدرسة.');return {...t,name:string(matches[0].name),principalName:string(stage?.director),schoolName:string(stage?.school),roles:['معلم',...(Array.isArray(matches[0].roles)?matches[0].roles.filter(x=>typeof x==='string'&&x.trim()&&x.length<=150):[])]};}
 async function create(c,session,scope,b,{validateScope}={}){
  const a=await actor(c,session,'manager');
  exactKeys(b,['expectedAccount','mode','teacherAccount','roleLabel','from','to','scopes','reason','academicYear','semester','termRevision']);
@@ -66,13 +66,15 @@ async function revoke(c,session,scope,id,b){
 // Do not use HTTP parameters as trusted targets; an adapter must lock the actual object in this transaction.
 async function authorize(c,session,scope,grantId,target,action,{validateTarget}={}){
  const a=await actor(c,session,'teacher');if(!scope||typeof validateTarget!=='function'||!target||!allowed(target.module,action))fail(403,'الإجراء غير مصرح.');
- await schoolLock(c,a.school);await term.lockCurrent(c,a,scope,scope.from,scope.to);
+ await schoolLock(c,a.school);
  const now=await localDay(c);
  const g=(await c.query('SELECT '+cols+' FROM hani_school_authority_grants WHERE id=$1 AND school=$2 AND grantee=$3 AND academic_year=$4 AND semester=$5 AND term_revision=$6 AND revoked_at IS NULL AND from_day<=$7 AND to_day>=$7 FOR SHARE',[uuid(grantId),a.school,a.id,scope.academicYear,scope.semester,scope.revision,now])).rows[0];
- if(!g||!permits(g.scopes,target,action)||await validateTarget(c,a,scope,target,action)!==true)fail(403,'الصلاحية منتهية أو خارج نطاق التكليف.');
+ if(!g||!permits(g.scopes,target,action))fail(403,'الصلاحية منتهية أو خارج نطاق التكليف.');
+ await term.lockCurrent(c,a,scope,scope.from,scope.to);
+ if(await validateTarget(c,a,scope,target,action)!==true)fail(403,'الصلاحية منتهية أو خارج نطاق التكليف.');
  const owner=(await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND active AND role='manager' FOR SHARE",[g.issuer,a.school])).rows[0];if(!owner)fail(403,'انتهت صلاحية المدير المفوّض.');
  const teacher=await verifiedTeacher(c,a,a.id);if(!teacher.roles.includes(g.role_label))fail(403,'تغير المسمى الوظيفي للمكلّف.');
- return Object.freeze({grantId:g.id,grantRevision:g.revision,mode:g.mode,school:a.school,principalAccount:owner.id,actorAccount:a.id,actorName:teacher.name,actorRole:g.role_label,academicYear:scope.academicYear,semester:scope.semester,action,target:Object.freeze({...target}),effectiveDay:now});
+ return Object.freeze({grantId:g.id,grantRevision:g.revision,mode:g.mode,school:a.school,principalAccount:owner.id,principalName:teacher.principalName,schoolName:teacher.schoolName,actorAccount:a.id,actorName:teacher.name,actorRole:g.role_label,academicYear:scope.academicYear,semester:scope.semester,action,target:Object.freeze({...target}),effectiveDay:now});
 }
 async function list(c,session,scope,role){
  const a=await actor(c,session,role);if(!scope||!['manager','teacher'].includes(role))fail(403,'غير مصرح.');

@@ -1,7 +1,7 @@
 name: V5.57 PDF latency baseline and candidate
 on:
   push:
-    branches: [task/v557-pdf-latency, hani-v5-6-development]
+    branches: [task/v557-pdf-latency, task/v557-pdf-latency-baseline-arabic, hani-v5-6-development]
     paths:
       - 'clean-v5/**'
       - 'server-development/**'

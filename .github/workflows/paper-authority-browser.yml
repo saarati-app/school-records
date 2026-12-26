@@ -1,0 +1,39 @@
+name: Isolated paper authority compact portal browser
+on:
+  push:
+    branches: [task/paper-authority-browser-final-20261226]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_paper_authority
+        options: --health-cmd "pg_isready -U hani_test -d hani_paper_authority" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      HANI_PAPER_AUTHORITY_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_paper_authority
+      HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_PDF_TIMEOUT_MS: '30000'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2 pg pdf-lib
+      - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
+      - run: node --test tests/paper-authority.ui.pg.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-paper-authority-browser-screens
+          path: /tmp/hani-paper-browser/
+          retention-days: 3

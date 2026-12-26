@@ -1,0 +1,28 @@
+'use strict';
+// Read-only derivative cache. The calling route has already authenticated;
+// every subsequent GET still executes its normal data/record authorization.
+// A digest includes exact renderer input, stamp, school, actor, audience,
+// term and route. No browser storage, no explicit identity export, no POST.
+const {AsyncLocalStorage}=require('node:async_hooks'),{createHash}=require('node:crypto');
+const scope=new AsyncLocalStorage(),cache=new Map(),pending=new Map();
+const TTL=20*60*1000,MAX_BYTES=48*1024*1024,MAX_COUNT=128,MAX_ENTRY=5*1024*1024;let used=0,hits=0,misses=0,joined=0;
+const hash=x=>createHash('sha256').update(x).digest('hex');
+function enter(actor,req,pathname){
+ if(req.method!=='GET'||req.headers['x-hani-authority-grant']!==undefined||req.headers['x-hani-official-export']!==undefined)return;
+ if(!/^(?:\/api\/signing\/(?:records\/[a-zA-Z0-9_-]{1,128}\/(?:pdf|preview-pdf)|(?:teacher|director|supervisor)-portfolio\/pdf|staff-ledger\/archive\.pdf|clean-hodoor\/archive\.pdf|clean-documents\/(?:templates\/[a-zA-Z0-9_-]+|weekly\/(?:[a-zA-Z0-9_-]+\/)?cumulative\.pdf)|authority-review\/pdf))$/.test(pathname))return;
+ if(!actor?.school||!actor?.role||!actor?.id)return;
+ scope.enterWith([actor.school,actor.id,actor.role,pathname,req.headers['x-hani-academic-year']||null,req.headers['x-hani-semester']||null]);
+}
+function drop(k){const x=cache.get(k);if(x){used-=x.bytes.length;cache.delete(k);}}
+function sweep(){for(const [k,x] of cache)if(x.until<=Date.now())drop(k);}
+async function render(input,produce){
+ const context=scope.getStore();if(!context)return produce();
+ const key=hash(JSON.stringify([context,input]));
+ sweep();const existing=cache.get(key);
+ if(existing){cache.delete(key);cache.set(key,existing);hits++;return Buffer.from(existing.bytes);}
+ if(pending.has(key)){joined++;return Buffer.from(await pending.get(key));}
+ misses++;async function run(){const b=await produce();if(Buffer.isBuffer(b)&&b.length<=MAX_ENTRY&&b.subarray(0,5).toString()==='%PDF-'){drop(key);while(cache.size>=MAX_COUNT||used+b.length>MAX_BYTES)drop(cache.keys().next().value);cache.set(key,{bytes:Buffer.from(b),until:Date.now()+TTL});used+=b.length;}return b;}
+ if(pending.size>=8)return run();const job=run();pending.set(key,job);try{return Buffer.from(await job);}finally{pending.delete(key);}
+}
+function stats(){sweep();return {entries:cache.size,bytes:used,pending:pending.size,hits,misses,joined};}
+module.exports={enter,render,stats,reset:()=>scope.enterWith(null)};

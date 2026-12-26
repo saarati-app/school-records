@@ -60,7 +60,8 @@ function drain(){
   runHtml(job.html,job.schoolStamp,job.issuerStamp).then(job.resolve,job.reject).finally(()=>{active--;drain()});
  }
 }
-function renderHtml(html,{priority='normal',schoolStamp=null,issuerStamp=null}={}){
+function renderHtml(html,{priority='normal',schoolStamp=null,issuerStamp=null}={}){return require('./private-pdf-cache.cjs').render([html,schoolStamp,issuerStamp],()=>queueHtml(html,{priority,schoolStamp,issuerStamp}));}
+function queueHtml(html,{priority='normal',schoolStamp=null,issuerStamp=null}={}){
  const official=priority==='official';return new Promise((resolve,reject)=>{
   if(waiting.length>=maxTotal||!official&&waiting.filter(x=>!x.official).length>=maxNormal){reject(busyError());return}
   const job={html,official,schoolStamp,issuerStamp,resolve,reject,timer:null};

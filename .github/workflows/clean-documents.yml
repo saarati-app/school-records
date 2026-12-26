@@ -1,7 +1,7 @@
 name: Clean document workflows
 on:
   push:
-    branches: [task/clean-pdf-upright-visual-20261226, task/clean-official-pdf-human-20261226, task/clean-all-pdf-scroll-20261226, task/clean-task-popup-witness-width-20261226, task/clean-documents-20261225, hani-v5-6-development, 'task/clean-rebuild-*', task/clean-v5-integrated-20261225]
+    branches: [task/pdf-performance-v555-20261226, task/clean-pdf-upright-visual-20261226, task/clean-official-pdf-human-20261226, task/clean-all-pdf-scroll-20261226, task/clean-task-popup-witness-width-20261226, task/clean-documents-20261225, hani-v5-6-development, 'task/clean-rebuild-*', task/clean-v5-integrated-20261225]
 
 permissions:
   contents: read
@@ -29,7 +29,7 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
-      - run: node --test tests/clean-documents.pg.browser.cjs
+      - run: node --test tests/private-pdf-cache.test.cjs tests/clean-documents.pg.browser.cjs
 
       - uses: actions/upload-artifact@v4
         if: always()

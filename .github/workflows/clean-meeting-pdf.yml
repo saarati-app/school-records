@@ -20,6 +20,7 @@ jobs:
     env:
       HANI_CLEAN_MEETING_PDF_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_clean_meeting_pdf
       HANI_MEETING_REAL_PDF: '1'
+      HANI_CLEAN_MEETING_PREVIEW_BUNDLE: '1'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,4 +35,6 @@ jobs:
         if: always()
         with:
           name: synthetic-clean-committee-official-pdf
-          path: test-artifacts/clean-meeting-pdf/
+          path: |
+            test-artifacts/clean-meeting-pdf/
+            test-artifacts/clean-meeting-preview-bundle/Meeting-Previews-Synthetic.zip

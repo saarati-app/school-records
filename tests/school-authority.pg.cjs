@@ -1,0 +1,135 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),{Pool}=require('pg'),A=require('../server-development/school-authority.cjs');
+test('isolated authority: actual PG grants, own sessions, exact scopes, no impersonation, expiry and revocation',async()=>{
+ const dsn=new URL(process.env.HANI_AUTHORITY_TEST_DB);assert.ok(dsn.pathname==='/hani_authority_test'&&dsn.username==='hani_test'&&(dsn.hostname==='127.0.0.1'||process.env.GITHUB_ACTIONS==='true'&&dsn.hostname==='postgres'));
+ const pool=new Pool({connectionString:dsn.toString()});
+ try{
+  for(const f of ['schema.sql','sessions.sql','legacy-stage.sql','staff-account-binding.sql','academic-terms.sql','school-authority.sql'])await pool.query(fs.readFileSync(__dirname+'/../server-development/'+f,'utf8'));
+  const school='synthetic-school',m={id:'m'},t={id:'t'},other={id:'other'},foreign={id:'foreign'};
+  await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ('m',$1,'manager'),('t',$1,'teacher'),('other',$1,'teacher'),('foreign','foreign-school','teacher'),('outside','foreign-school','manager')",[school]);
+  await pool.query("INSERT INTO hani_sign_credentials(account,salt,secret_hash) VALUES ('t','synthetic','synthetic'),('other','synthetic','synthetic'),('foreign','synthetic','synthetic')");
+  await pool.query("INSERT INTO hani_legacy_stage(school,revision,payload,updated_by) VALUES($1,1,$2::jsonb,'m')",[school,JSON.stringify({school:'مدرسة اختبار',director:'مدير تجريبي',staff:[{id:'s1',name:'معلم تجريبي',roles:['وكيل المدرسة']},{id:'s2',name:'معلم ثان'}]})]);
+  await pool.query("INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,'s1','t','m'),($1,'s2','other','m')",[school]);
+  const dates=(await pool.query("SELECT (now() AT TIME ZONE 'Asia/Riyadh')::date::text AS today,((now() AT TIME ZONE 'Asia/Riyadh')::date+1)::text AS future,((now() AT TIME ZONE 'Asia/Riyadh')::date+2)::text AS end,((now() AT TIME ZONE 'Asia/Riyadh')::date-1)::text AS past")).rows[0];
+  const scope={academicYear:'1448',semester:1,revision:1,from:dates.past,to:dates.end};
+  await pool.query("INSERT INTO hani_academic_terms(school,academic_year,semester,from_day,to_day,revision,reviewed_by) VALUES($1,'1448',1,$2,$3,1,'m')",[school,scope.from,scope.to]);
+  async function tx(fn){const c=await pool.connect();try{await c.query('BEGIN');const x=await fn(c);await c.query('COMMIT');return x}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}}
+  const base={expectedAccount:'m',academicYear:'1448',semester:1,termRevision:1,mode:'acting',teacherAccount:'t',roleLabel:'وكيل المدرسة',from:dates.today,to:dates.end,scopes:[{kind:'module',module:'teacher-absence',key:'teacher-absence',actions:['read','fill','issue','approve']}],reason:'غياب المدير'};
+  const deny=async(fn,status)=>assert.rejects(tx(fn),e=>e.status===status);
+  await deny(c=>A.create(c,t,scope,base),403);
+  await deny(c=>A.create(c,m,scope,{...base,teacherAccount:'foreign',roleLabel:'معلم'}),403);
+  await deny(c=>A.create(c,m,scope,{...base,roleLabel:'مدير المدرسة'}),400);
+  await deny(c=>A.create(c,m,scope,{...base,from:dates.past}),400);
+  await deny(c=>A.create(c,m,scope,{...base,scopes:[{kind:'module',module:'waiting',key:'waiting',actions:['read','approve']}]}),400);
+  // Actual HTTP entry point with real PG session verification, not a mocked auth function.
+  const {serve,sessions}=require('../server-development/sequential-http.cjs');
+  const H=require('../server-development/school-authority-http.cjs'),terms=require('../server-development/academic-terms.cjs');
+  const {randomBytes,createHash}=require('node:crypto');
+  const tokens={};
+  for(const acct of ['m','t','other','foreign']){const token=randomBytes(32).toString('hex');tokens[acct]=token;await pool.query("INSERT INTO hani_sign_sessions VALUES($1,$2,now()+interval '1 hour')",[createHash('sha256').update(token).digest('hex'),acct]);}
+  const registry=H.buildRegistry([{module:'teacher-absence',modes:['acting','responsibility'],kinds:['module'],actions:['read','fill','issue','approve'],validateScope:async(c,a,s,x)=>x.key==='teacher-absence',listTargets:async()=>[{kind:'module',key:'teacher-absence',title:'غياب المعلمين',route:{name:'teacher-absence',params:{}}}]}]);
+  async function httpVerify(reg,fn){const server=serve({},sessions(pool),null,{allowInsecureDevelopment:true,academicTerms:terms.open(pool),schoolAuthority:reg.dispatch?reg:H.open(pool,{registry:reg})});await new Promise(r=>server.listen(0,'127.0.0.1',r));try{
+   const origin='http://127.0.0.1:'+server.address().port;
+   await fn(async(who,path,method='GET',b,more={})=>{const res=await fetch(origin+'/api/signing/'+path,{method,headers:{'Cookie':'hani_session_'+(who==='m'?'manager':'teacher')+'='+tokens[who],'X-Hani-Role':who==='m'?'manager':'teacher','X-Hani-Expected-Account':who,'X-Hani-Academic-Year':'1448','X-Hani-Semester':'1','Content-Type':'application/json',...more},...(b?{body:JSON.stringify(b)}:{})});assert.equal(res.headers.get('cache-control'),'no-store');return {status:res.status,payload:await res.json()};});
+  }finally{await new Promise(r=>server.close(r));}}
+  await httpVerify(H.buildRegistry(),async call=>{const x=await call('m','authority-grants');assert.equal(x.status,200);assert.equal(x.payload.enabled,false);assert.deepEqual(x.payload.capabilities,[]);assert.equal((await call('m','authority-grants','POST',base)).status,503);});
+  await httpVerify(registry,async call=>{
+   const x=await call('m','authority-grants');assert.equal(x.status,200);assert.equal(x.payload.teachers.length,2);assert.equal(x.payload.capabilities[0].targets[0].key,'teacher-absence');assert.equal(x.payload.teachers.some(t=>Object.hasOwn(t,'password')||Object.hasOwn(t,'secret_hash')),false);
+   assert.equal((await call('t','authority-grants')).status,403);
+   assert.equal((await call('m','my-authority')).status,403);
+   assert.equal((await call('m','authority-grants','POST',base,{'X-Hani-Expected-Account':'t'})).status,409);
+   assert.equal((await call('m','authority-grants','POST',base,{'Sec-Fetch-Site':'cross-site'})).status,403);
+   assert.equal((await call('m','authority-grants','POST',{...base,scopes:[{kind:'module',module:'letters',key:'letters',actions:['read','issue']}]})).status,409);
+   const created=await call('m','authority-grants','POST',base);assert.equal(created.status,201);const id=created.payload.grant.id;
+   const t=await call('t','my-authority');assert.equal(t.status,200);assert.equal(t.payload.grants.length,1);assert.equal(t.payload.grants[0].id,id);assert.equal(t.payload.grants[0].targets[0].key,'teacher-absence');
+   assert.equal((await call('other','my-authority')).payload.grants.length,0);
+   assert.equal((await call('t','authority-grants/'+id+'/revoke','POST',{expectedAccount:'t',revision:1})).status,403);
+   assert.equal((await call('m','authority-grants/'+id+'/revoke','POST',{expectedAccount:'m',revision:1})).status,200);
+   assert.equal((await call('t','my-authority')).payload.grants.length,0);
+  });
+  console.log('HANI_AUTHORITY_HTTP_SESSION_ROLE_CAPABILITY_REVOKE_PASS');
+  // Actual common runtime dispatch and transaction-bound authorization. This
+  // synthetic module is registered ONLY in the isolated test, not in startup.
+  const R=require('../server-development/school-authority-runtime.cjs');
+  // Re-run exact additive SQL; limited app role gets precisely the release GRANT.
+  await pool.query(fs.readFileSync(__dirname+'/../server-development/school-authority.sql','utf8'));
+  await pool.query('CREATE ROLE hani_authority_app_fixture NOLOGIN');
+  await pool.query('GRANT SELECT,INSERT,UPDATE(revoked_at,revoked_by,revision) ON public.hani_school_authority_grants TO hani_authority_app_fixture');
+  const limited=await pool.connect();
+  try{await limited.query('SET ROLE hani_authority_app_fixture');assert.equal(await R.ready(limited,{required:true}),true);
+   await assert.rejects(limited.query('DELETE FROM public.hani_school_authority_grants'),e=>e.code==='42501');
+   await assert.rejects(limited.query("UPDATE public.hani_school_authority_grants SET scopes='[]'::jsonb"),e=>e.code==='42501');
+  }finally{await limited.query('RESET ROLE');limited.release();}
+  await pool.query('CREATE TABLE authority_fixture_writes(actor text,grant_id uuid,operation text)');
+  const cap={module:'teacher-absence',modes:['acting','responsibility'],kinds:['module','record'],actions:['read','fill','issue','approve'],validateScope:async(c,a,s,x)=>x.key===x.module||x.key==='sample-record',listTargets:async()=>[{kind:'module',key:'teacher-absence',title:'غياب المعلمين',route:{name:'teacher-absence',params:{}}},{kind:'record',key:'sample-record',title:'سجل اختبار',route:{name:'authority-record',params:{id:'sample-record'}},lineage:[{kind:'module',key:'teacher-absence'}]}]};
+  const handler=action=>async ctx=>tx(async c=>{
+   const id=ctx.req.method==='GET'?ctx.url.searchParams.get('id'):(await ctx.body()).id;
+   const target={kind:'record',module:ctx.module,key:id};
+   const proof=await A.authorize(c,ctx.a,ctx.scope,ctx.grantId,target,action,{validateTarget:async(c,a,s,target)=>target.key==='sample-record'});
+   assert.ok(await A.isAuthorized(proof,c,ctx.a,action));assert.equal(await A.isAuthorized({...proof},c,ctx.a,action),false);
+   if(action!=='read')await c.query('INSERT INTO authority_fixture_writes VALUES($1,$2,$3)',[ctx.a.id,proof.grantId,action]);
+   return {record:target.key,actor:proof.actorAccount,principal:proof.principalAccount,mode:proof.mode};
+  });
+  const runtime=R.open(pool,{adapters:[{capabilities:()=>[cap],routes:{'GET read':{action:'read',handle:handler('read')},'POST fill':{action:'fill',handle:handler('fill')},'POST issue':{action:'issue',handle:handler('issue')},'POST approve':{action:'approve',handle:handler('approve')}}}]});
+  assert.throws(()=>R.open(pool,{adapters:[{capabilities:()=>[cap],routes:{}}]}),/Unimplemented/);
+  await httpVerify(runtime,async call=>{
+   const cr=await call('m','authority-grants','POST',base);assert.equal(cr.status,201);const id=cr.payload.grant.id,header={'X-Hani-Authority-Grant':id};
+   assert.equal(await R.ready(pool,{capabilities:runtime.capabilities}),true);
+   await assert.rejects(R.ready(pool),/incompatible/);
+   assert.equal((await call('m','authority-workspace/teacher-absence/read?id=sample-record','GET',null,header)).status,403);
+   assert.equal((await call('t','authority-workspace/teacher-absence/read?id=sample-record')).status,403);
+   assert.equal((await call('other','authority-workspace/teacher-absence/read?id=sample-record','GET',null,header)).status,403);
+   assert.equal((await call('t','authority-workspace/teacher-absence/read?id=sample-record','GET',null,header)).payload.actor,'t');
+   assert.equal((await call('t','authority-workspace/teacher-absence/approve','POST',{id:'wrong'},header)).status,403);
+   assert.equal((await call('t','records/sample-record/pdf','GET',null,header)).status,403);
+   assert.equal((await call('m','records/sample-record/official-pdf','GET',null,header)).status,403);
+   const ok=await call('t','authority-workspace/teacher-absence/approve','POST',{id:'sample-record'},header);assert.equal(ok.status,200);assert.equal(ok.payload.principal,'m');
+   assert.deepEqual((await pool.query('SELECT actor,operation FROM authority_fixture_writes')).rows,[{actor:'t',operation:'approve'}]);
+   await assert.rejects(pool.query("UPDATE hani_school_authority_grants SET scopes='[]'::jsonb WHERE id=$1",[id]),e=>e.code==='23514');
+   assert.equal((await call('m','authority-grants/'+id+'/revoke','POST',{expectedAccount:'m',revision:1})).status,200);
+   assert.equal((await call('t','authority-workspace/teacher-absence/approve','POST',{id:'sample-record'},header)).status,403);
+   await assert.rejects(pool.query("UPDATE hani_school_authority_grants SET revoked_at=clock_timestamp() WHERE id=$1",[id]),e=>e.code==='23514');
+   assert.equal(await R.ready(pool),true);
+  });
+  console.log('HANI_AUTHORITY_RUNTIME_REAL_PG_ROUTE_AND_PROOF_PASS');
+
+  const g=await tx(c=>A.create(c,m,scope,base));assert.equal(g.teacherAccount,'t');assert.equal(g.roleLabel,'وكيل المدرسة');
+  await deny(c=>A.create(c,m,scope,{...base,teacherAccount:'other',roleLabel:'معلم'}),409);
+  const target={kind:'record',module:'teacher-absence',key:'absence-synthetic'};
+  const valid={validateTarget:async(c,a,s,x)=>x.key==='absence-synthetic'};
+  const canonical={validateTargets:async(c,a,s,targets)=>targets.length===1&&targets[0].key==='absence-synthetic'};
+  await deny(c=>A.managerWrite(c,m,scope,[target],'approve',canonical),409);
+  await deny(c=>A.managerWrite(c,t,scope,[target],'approve',canonical),403);
+  assert.equal(await tx(c=>A.managerWrite(c,m,scope,[{kind:'module',module:'letters',key:'letters'}],'issue',{validateTargets:async()=>true})),true);
+  const proof=await tx(c=>A.authorize(c,t,scope,g.id,target,'approve',valid));assert.equal(await tx(c=>A.isAuthorized(proof,c,{...t,school,role:'teacher'},'approve')),false);assert.equal(proof.actorAccount,'t');assert.equal(proof.principalAccount,'m');assert.equal(proof.actorRole,'وكيل المدرسة');assert.equal(proof.principalName,'مدير تجريبي');assert.equal(proof.mode,'acting');
+  await deny(c=>A.authorize(c,other,scope,g.id,target,'approve',valid),403);
+  await deny(c=>A.authorize(c,foreign,scope,g.id,target,'approve',valid),403);
+  await deny(c=>A.authorize(c,t,scope,g.id,target,'approve'),403);
+  await deny(c=>A.authorize(c,t,scope,g.id,{...target,key:'forged-record'},'approve',valid),403);
+  await deny(c=>A.authorize(c,t,scope,g.id,{kind:'module',module:'letters',key:'letters'},'issue',valid),403);
+  assert.equal((await tx(c=>A.list(c,t,scope,'teacher'))).length,1);assert.equal((await tx(c=>A.list(c,other,scope,'teacher'))).length,0);
+  await deny(c=>A.revoke(c,t,scope,g.id,{expectedAccount:'t',revision:1}),403);
+  // A revoke cannot race between authority validation and the caller's write transaction.
+  const held=await pool.connect();await held.query('BEGIN');await A.authorize(held,t,scope,g.id,target,'approve',valid);
+  let revoked=false;const revocation=tx(c=>A.revoke(c,m,scope,g.id,{expectedAccount:'m',revision:1})).then(v=>{revoked=true;return v});
+  try{await new Promise(resolve=>setTimeout(resolve,70));assert.equal(revoked,false);}finally{await held.query('COMMIT');held.release();}
+  await revocation;assert.equal(revoked,true);assert.equal(await tx(c=>A.managerWrite(c,m,scope,[target],'approve',canonical)),true);
+  await deny(c=>A.authorize(c,t,scope,g.id,target,'approve',valid),403);
+  assert.equal((await tx(c=>A.list(c,t,scope,'teacher'))).length,0);
+  const scoped={...base,mode:'responsibility',scopes:[{kind:'team',module:'meetings',key:'team-1',actions:['read','fill','issue']}]};
+  await deny(c=>A.create(c,m,scope,scoped),409);
+  const s=await tx(c=>A.create(c,m,scope,scoped,{validateScope:async(c,a,scope,x)=>x.key==='team-1'}));
+  await deny(c=>A.create(c,m,scope,{...scoped,scopes:[{kind:'record',module:'meetings',key:'record-1',actions:['read','issue']}]},{validateScope:async()=>true}),409);
+  await deny(c=>A.authorize(c,t,scope,s.id,{kind:'team',module:'meetings',key:'team-2'},'issue',{validateTarget:async()=>true}),403);
+  assert.equal((await tx(c=>A.authorize(c,t,scope,s.id,{kind:'team',module:'meetings',key:'team-1'},'issue',{validateTarget:async()=>true}))).mode,'responsibility');
+  await deny(c=>A.managerWrite(c,m,scope,[{kind:'record',module:'meetings',key:'record-1'},{kind:'team',module:'meetings',key:'team-1'}],'issue',{validateTargets:async()=>true}),409);
+  assert.equal(await tx(c=>A.managerWrite(c,m,scope,[{kind:'team',module:'meetings',key:'team-2'}],'issue',{validateTargets:async()=>true})),true);
+  await pool.query("UPDATE hani_academic_terms SET revision=2 WHERE school=$1",[school]);
+  await deny(c=>A.authorize(c,t,{...scope,revision:2},s.id,{kind:'team',module:'meetings',key:'team-1'},'issue',{validateTarget:async()=>true}),403);
+  const f=await tx(c=>A.create(c,m,{...scope,revision:2},{...base,termRevision:2,from:dates.future,scopes:[{kind:'module',module:'letters',key:'letters',actions:['read','issue']}]}));
+  await deny(c=>A.authorize(c,t,{...scope,revision:2},f.id,{kind:'module',module:'letters',key:'letters'},'issue',{validateTarget:async()=>true}),403);
+  const expired=(await pool.query("INSERT INTO hani_school_authority_grants(id,school,issuer,grantee,role_label,mode,academic_year,semester,term_revision,from_day,to_day,scopes,reason) VALUES('b79ab759-1b0a-42a1-95f3-94115fddc693',$1,'m','t','وكيل المدرسة','acting','1448',1,2,$2,$2,$3::jsonb,'synthetic expired') RETURNING id",[school,dates.past,JSON.stringify(base.scopes)])).rows[0];
+  await deny(c=>A.authorize(c,t,{...scope,revision:2},expired.id,target,'approve',valid),403);
+  console.log('HANI_AUTHORITY_SCOPE_REVOKE_RIYADH_TERM_ISOLATION_PASS');
+ }finally{await pool.end();}
+});

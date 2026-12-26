@@ -1,0 +1,36 @@
+name: Clean authority workspace UI proof
+on:
+  push:
+    branches: [task/authority-unified-browser-proof-20261226]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_authority_test
+        options: --health-cmd "pg_isready -U hani_test -d hani_authority_test" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      HANI_AUTHORITY_TEST_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_authority_test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: node --test tests/authority-workspace-ui.pg.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: authority-workspace-ui-proof
+          path: /tmp/hani-authority-ui/
+          retention-days: 3

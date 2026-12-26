@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{Pool}=require('pg'),{PDFDocument,StandardFonts}=require('pdf-lib'),{randomUUID,createHash}=require('node:crypto'),{execFileSync}=require('node:child_process');
-const base=path.join(__dirname,'..'),{serve,sessions}=require('../server-development/sequential-http.cjs'),{renderPortfolio}=require('../server-development/teacher-portfolio-pdf.cjs'),catalog=require('../server-development/teacher-portfolio-catalog.cjs');
+const base=path.join(__dirname,'..'),{serve,sessions}=require('../server-development/sequential-http.cjs'),{renderPortfolio,makeStructure,PALETTE}=require('../server-development/teacher-portfolio-pdf.cjs'),catalog=require('../server-development/teacher-portfolio-catalog.cjs');
 test('real private portfolio PDF contains actual evidence pages and exact authorized teacher/term scope',{timeout:120000},async()=>{
  const db=new URL(process.env.HANI_PORTFOLIO_PDF_DB);assert.equal(db.pathname,'/hani_portfolio_pdf');assert.equal(db.username,'hani_test');assert.ok(db.hostname==='127.0.0.1'||process.env.GITHUB_ACTIONS==='true'&&db.hostname==='postgres');
  const pool=new Pool({connectionString:db.href}),auth=sessions(pool),stage=require('../server-development/legacy-stage.cjs').open(pool),academicTerms=require('../server-development/academic-terms.cjs').open(pool);let restricted,server;
@@ -24,16 +24,21 @@ test('real private portfolio PDF contains actual evidence pages and exact author
  server=serve(records,auth,null,{academicTerms,legacyStage:stage,teacherPortfolio,allowInsecureDevelopment:true});await new Promise((res,rej)=>{server.once('error',rej);server.listen(0,'127.0.0.1',res)});
  const origin='http://127.0.0.1:'+server.address().port, route='/api/signing/teacher-portfolio/pdf?year=2026-2027',req=async(actor,role,suffix='',scoped=true)=>fetch(origin+route+suffix,{headers:{Cookie:'hani_session_'+role+'='+await auth.issue(actor.id),'X-Hani-Role':role,...(scoped?{'X-Hani-Academic-Year':'1448','X-Hani-Semester':'1'}:{})}});
  const response=await req(t,'teacher');assert.equal(response.status,200,await response.clone().text().catch(()=>''));assert.match(response.headers.get('content-type'),/application\/pdf/);assert.match(response.headers.get('cache-control'),/no-store/);
- const bytes=Buffer.from(await response.arrayBuffer()),doc=await PDFDocument.load(bytes);assert.equal(doc.getPageCount(),19);
+ const bytes=Buffer.from(await response.arrayBuffer()),doc=await PDFDocument.load(bytes);assert.equal(doc.getPageCount(),31);
  const dir=path.join(base,'test-artifacts','portfolio-pdf');fs.mkdirSync(dir,{recursive:true});const sample=path.join(dir,'teacher-complete.pdf');fs.writeFileSync(sample,bytes);
  const text=execFileSync('pdftotext',['-layout',sample,'-'],{encoding:'utf8'});assert.match(text,/FIXTURE_EVIDENCE_A_PAGE_1/);assert.match(text,/FIXTURE_EVIDENCE_A_PAGE_2/);assert.ok(text.indexOf('FIXTURE_EVIDENCE_A_PAGE_1')<text.indexOf('FIXTURE_EVIDENCE_A_PAGE_2'));
  assert.match(execFileSync('pdfimages',['-list',sample],{encoding:'utf8'}),/\b320\s+180\b/);
- for(const [page,name] of [[1,'cover'],[4,'populated-heading']])execFileSync('pdftoppm',['-f',String(page),'-l',String(page),'-r','110','-png',sample,path.join(dir,name)]);
- execFileSync('pdftoppm',['-f','10','-l','10','-r','72','-png',sample,path.join(dir,'orientation')]);
+ const groups=catalog.flatMap((g,i)=>g.slice(1).map((label,j)=>({category:i+1,subcategory:j+1,label,sources:i===0&&j===0?[{row:a,pages:2}]:i===1&&j===0?[{row:b,pages:1},{row:c,pages:1}]:[]})));
+ const plan=makeStructure({title:'ملف إنجاز المعلم',ownerName:'معلم تجريبي',schoolName:'مدرسة الاختبار',year:'2026-2027',scope,catalog},groups);
+ const {physical,dividers}=require('./portfolio-layout-assert.cjs').verify(sample,catalog,plan,dir,'teacher');
+ assert.equal(dividers[0].pageNumber,3);assert.equal(dividers[1].pageNumber,9);assert.match(physical(5),/FIXTURE_EVIDENCE_A_PAGE_1/);assert.match(physical(6),/FIXTURE_EVIDENCE_A_PAGE_2/);
+ assert.equal(new Set(PALETTE.map(p=>p[0])).size,19);
+ for(const [page,name] of [[4,'populated-heading']])execFileSync('pdftoppm',['-f',String(page),'-l',String(page),'-r','110','-png',sample,path.join(dir,name)]);
+ execFileSync('pdftoppm',['-f','12','-l','12','-r','72','-png',sample,path.join(dir,'orientation')]);
  const oriented=fs.readdirSync(dir).find(n=>/^orientation-.*\.png$/.test(n));assert.ok(oriented);
  execFileSync('/usr/bin/python3',['-c','from PIL import Image; import sys; im=Image.open(sys.argv[1]).convert("RGB"); pts=[(x,y) for y in range(im.height) for x in range(im.width) if max(im.getpixel((x,y)))-min(im.getpixel((x,y)))>130]; xs=[x for x,y in pts]; ys=[y for x,y in pts]; assert max(xs)-min(xs)>(max(ys)-min(ys))*1.8; mid=im.height//2; left=im.getpixel((min(xs)+30,mid)); right=im.getpixel((max(xs)-30,mid)); assert left[2]>180 and left[0]<60 and right[0]>180 and right[2]<60',(path.join(dir,oriented))]);
- const manager=await req(m,'manager','&teacher='+t.id);assert.equal(manager.status,200);assert.equal((await PDFDocument.load(await manager.arrayBuffer())).getPageCount(),19);
- const empty=await req(m,'manager','&teacher='+o.id);assert.equal(empty.status,200);assert.equal((await PDFDocument.load(await empty.arrayBuffer())).getPageCount(),13);
+ const manager=await req(m,'manager','&teacher='+t.id);assert.equal(manager.status,200);assert.equal((await PDFDocument.load(await manager.arrayBuffer())).getPageCount(),31);
+ const empty=await req(m,'manager','&teacher='+o.id);assert.equal(empty.status,200);assert.equal((await PDFDocument.load(await empty.arrayBuffer())).getPageCount(),25);
  assert.equal((await req(m,'manager')).status,400);
  assert.equal((await req(t,'teacher','&teacher='+o.id)).status,404);
  assert.equal((await req(m,'manager','&teacher='+f.id)).status,404);

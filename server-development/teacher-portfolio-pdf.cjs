@@ -13,28 +13,57 @@ const clean=(v,n=200)=>String(v??'').replace(/[\p{Cc}\p{Cf}]/gu,' ').trim().slic
 const titleOf=r=>clean(r.title||r.name||'شاهد مرفق',160)||'شاهد مرفق';
 const broken=r=>fail(422,'تعذر دمج شاهد «'+titleOf(r)+'». الأصل محفوظ؛ راجع المرفق قبل إعادة التصدير.');
 const css='@page{size:A4 portrait;margin:15mm}html{direction:rtl;font:11.5pt/1.38 "Noto Naskh Arabic","DejaVu Sans",sans-serif;color:#173d34}body{margin:0}.sheet{break-after:page}.sheet:last-child{break-after:auto}.cover{min-height:260mm;border:1.2pt solid #a9c8bd;padding:17mm 12mm;box-sizing:border-box;text-align:center;background:linear-gradient(180deg,#f3faf6 0%,#fff 58%)}.cover-logo{width:55mm;height:auto;margin:5mm auto 10mm}.ministry{font-size:12pt;line-height:1.5;color:#41655c}.cover h1{font-size:35pt;color:#174e42;margin:14mm 0 4mm}.cover h2{font-size:22pt;color:#1b7860;margin:0 0 8mm;overflow-wrap:anywhere}.year{font-size:13pt;margin:4mm 0}.stats{width:100%;table-layout:fixed;border-collapse:collapse;margin:12mm 0 8mm}.stats td{border:.6pt solid #adcec2;background:#e7f3ee;padding:5mm;font-size:11pt}.stats strong{display:block;font-size:19pt}.school{margin:0;color:#2d6b5a;font-size:12pt}.brand{font-size:10pt;color:#58796e;margin:13mm 0 0}.head{border-bottom:1.5pt solid #158675;padding:0 0 2mm;margin:0 0 4mm;color:#54786d;display:table;width:100%;font-size:10pt}.head span{display:table-cell;width:50%;overflow-wrap:anywhere}.head span+span{text-align:left}.section-badge{color:#51796d;font-size:11pt;margin:3mm 0 0}.section-title{font-size:21pt;color:#17584b;margin:0 0 4mm;line-height:1.25}.overview{width:100%;table-layout:fixed;border-collapse:collapse;font-size:11pt}.overview th,.overview td{border:.6pt solid #bfd7cd;padding:1.65mm 2.2mm;vertical-align:middle;overflow-wrap:anywhere}.overview th{background:#dfefe7}.overview .num{width:13%;text-align:center}.overview .count{width:18%;text-align:center}.overview tr{break-inside:avoid}.muted{color:#607c73;font-size:10pt}.lead{font-size:13pt;margin:6mm 0}.source-list{list-style:none;padding:0;margin:8mm 0}.source-list li{background:#f0f7f3;border:.65pt solid #bad6c8;border-radius:2mm;padding:4mm 5mm;margin:3mm 0;overflow-wrap:anywhere;break-inside:avoid}.source-list b{display:block;font-size:13pt}.source-list small{display:block;color:#577970}.item-title{font-size:18pt;color:#1a725c;margin:4mm 0}.badge{display:inline-block;background:#e6f3ed;padding:1.5mm 4mm;border-radius:2mm;color:#1b604d}';
+// Dark foregrounds and pale backgrounds maintain contrast across all 19
+// principal sections. Original evidence pages are never tinted or altered.
+const PALETTE=Object.freeze([
+ ['#155A48','#E5F3EC'],['#234A78','#E7EFF9'],['#76521B','#F7F0DF'],['#6B3D78','#F3EAF7'],['#8C3D48','#FAEBEE'],
+ ['#236A79','#E1F3F3'],['#4E6530','#EDF4E4'],['#884625','#FAEFE6'],['#3E4D90','#EDEFFA'],['#635246','#F4EFEB'],
+ ['#8A3567','#F9EAF3'],['#155F67','#E3F2F4'],['#595C28','#F1F2E2'],['#3F7960','#E5F4EA'],['#794C93','#F1EAF7'],
+ ['#9B4B35','#FBEDE7'],['#325F9B','#EAF1FA'],['#675F80','#F0EDF5'],['#385D53','#E8F1EE']
+]);
+const structureCss='.toc-title{font-size:25pt;color:#174e42;margin:3mm 0 1mm}.toc-grid{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:5mm;font-size:13pt}.toc-grid th{background:#e5f3ec;padding:3mm;color:#155a48;text-align:right}.toc-grid td{padding:2.6mm 2mm;border-bottom:.6pt solid #d6e5dd;vertical-align:middle;line-height:1.25}.toc-grid .toc-no{width:17mm;text-align:center}.toc-grid .toc-page{width:25mm;text-align:center;font-weight:bold}.toc-marker{display:inline-block;width:3mm;height:7mm;vertical-align:middle;margin-left:2mm}.divider{height:250mm;box-sizing:border-box;border-left:4mm solid;padding:10mm;border-radius:3mm;position:relative;text-align:center}.divider-top{font-size:12pt;line-height:1.5}.divider-number{font-size:35pt;line-height:1.2;margin:22mm auto 10mm;font-weight:bold}.divider h1{font-size:30pt;line-height:1.35;margin:10mm auto 8mm;max-width:152mm;overflow-wrap:anywhere}.divider-rule{width:42mm;border-top:2pt solid;margin:10mm auto}.divider-count{font-size:13pt;margin:9mm auto}.divider-page{font-size:11pt;margin:16mm auto 0}.section-heading{padding:4mm 5mm;border-right:3mm solid;margin-bottom:6mm;border-radius:2mm}.section-heading .section-badge{margin:0 0 1mm}.section-heading h2{font-size:17pt;line-height:1.3;margin:0;color:inherit}.rubric{table-layout:fixed;width:100%;border-collapse:collapse;margin-top:5mm;font-size:12pt}.rubric td{border-bottom:.6pt solid #d7e4de;padding:3mm 2mm;vertical-align:middle;line-height:1.3;overflow-wrap:anywhere}.rubric .num{width:14%;text-align:center;font-weight:bold}.rubric .count{width:18%;text-align:center;color:#64746c;font-size:10pt}.item-title{font-size:21pt;line-height:1.4;margin:6mm 0}.item-number{font-size:12pt;display:inline-block;padding:1.5mm 4mm;border-radius:2mm;font-weight:bold}.section-foot{font-size:10pt;color:#62746b;margin:6mm 0}.source-list li{border-color:inherit}.source-list small{color:inherit}';
 function makeStructure(input,groups){
  const {title,ownerName,schoolName,year,scope,catalog}=input;
  const total=catalog.reduce((n,g)=>n+g.length-1,0),filled=groups.filter(g=>g.sources.length).length,count=groups.reduce((n,g)=>n+g.sources.length,0);
  const yearText=arab(year),termText=scope?.academicYear?' · العام الهجري '+arab(scope.academicYear)+' هـ · الفصل الدراسي '+(Number(scope.semester)===2?'الثاني':'الأول'):'';
  const header=()=>'<div class="head"><span>منظومتي المدرسية | '+esc(schoolName)+'</span><span>'+esc(ownerName)+' · <bdi>'+esc(yearText)+'</bdi></span></div>';
- const pages=[{html:'<section class="sheet"><div class="cover"><p class="ministry">المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء</p><img class="cover-logo" alt="شعار وزارة التعليم" src="'+logo+'"><p class="school">'+esc(schoolName)+'</p><h1>'+esc(title)+'</h1><h2>'+esc(ownerName)+'</h2><p class="year">العام الدراسي <bdi>'+esc(yearText)+'</bdi>'+esc(termText)+'</p><table class="stats"><tr><td><strong>'+arab(catalog.length)+'</strong>أقسام</td><td><strong>'+arab(total)+'</strong>بنود</td><td><strong>'+arab(filled)+'</strong>بنود لها شواهد</td><td><strong>'+arab(count)+'</strong>شواهد</td></tr></table><p class="lead">ملف موحد مرتب وفق البنود المحددة</p><p class="muted">تظهر جميع البنود، وتندرج صفحات الشواهد الأصلية بعد عنوان البند الموافق لها.</p><p class="brand">منظومتي المدرسية · ملف إنجاز تجميعي</p></div></section>',sources:[]}];
+ const color=cat=>PALETTE[(cat-1)%PALETTE.length];
+ const tone=cat=>{const [ink,pale]=color(cat);return 'color:'+ink+';background-color:'+pale+';border-color:'+ink};
+ const sheet=(html,sources=[],metadata={})=>({html:'<section class="sheet">'+html+'</section>',sources,...metadata});
+ const cover=sheet('<div class="cover"><p class="ministry">المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء</p><img class="cover-logo" alt="شعار وزارة التعليم" src="'+logo+'"><p class="school">'+esc(schoolName)+'</p><h1>'+esc(title)+'</h1><h2>'+esc(ownerName)+'</h2><p class="year">العام الدراسي <bdi>'+esc(yearText)+'</bdi>'+esc(termText)+'</p><table class="stats"><tr><td><strong>'+arab(catalog.length)+'</strong>أقسام</td><td><strong>'+arab(total)+'</strong>بنود</td><td><strong>'+arab(filled)+'</strong>بنود لها شواهد</td><td><strong>'+arab(count)+'</strong>شواهد</td></tr></table><p class="lead">ملف موحد مرتب وفق البنود المحددة</p><p class="muted">تظهر جميع البنود، وتندرج صفحات الشواهد الأصلية بعد عنوان البند الموافق لها.</p><p class="brand">منظومتي المدرسية · ملف إنجاز تجميعي</p></div>',[],{kind:'cover',pageNumber:1});
+ const content=[],index=[],tocSize=12,tocCount=Math.ceil(catalog.length/tocSize);
+ let pageNumber=2+tocCount;
+ const add=(html,sources,meta)=>{content.push(sheet(html,sources,{...meta,pageNumber}));pageNumber+=1+sources.reduce((n,s)=>n+s.pages,0)};
  for(let cat=1;cat<=catalog.length;cat++){
-  const category=groups.filter(g=>g.category===cat),heading=catalog[cat-1][0];
-  for(let o=0;o<category.length;o+=12){
-   const portion=category.slice(o,o+12);
-   pages.push({html:'<section class="sheet">'+header()+'<p class="section-badge">القسم '+arab(cat)+' من '+arab(catalog.length)+(o?' · تابع':'')+'</p><h2 class="section-title">'+esc(heading)+'</h2><table class="overview"><thead><tr><th class="num">البند</th><th>العنوان</th><th class="count">الشواهد</th></tr></thead><tbody>'+portion.map(g=>'<tr><td class="num">'+arab(cat)+'.'+arab(g.subcategory)+'</td><td>'+esc(g.label)+'</td><td class="count">'+(g.sources.length?arab(g.sources.length)+' شاهد':'—')+'</td></tr>').join('')+'</tbody></table><p class="muted">البنود التي لم ترفق لها شواهد تبقى ظاهرة في هذا السجل.</p></section>',sources:[]});
-  }
+  const category=groups.filter(g=>g.category===cat),heading=catalog[cat-1][0],style=tone(cat),[ink,pale]=color(cat);
+  const sourceCount=category.reduce((n,g)=>n+g.sources.length,0);
+  const sectionPage=pageNumber;
+  index.push({cat,heading,page:sectionPage});
+  add('<div class="divider" style="'+style+'"><p class="divider-top">منظومتي المدرسية<br>'+esc(title)+' · '+esc(ownerName)+'</p><p class="divider-number">القسم '+arab(cat)+'</p><div class="divider-rule" style="border-color:'+ink+'"></div><h1>'+esc(heading)+'</h1><div class="divider-rule" style="border-color:'+ink+'"></div><p class="divider-count">'+arab(category.length)+' بنود · '+arab(sourceCount)+' شواهد</p><p class="divider-page">الصفحة <bdi>'+arab(sectionPage)+'</bdi></p></div>',[],{kind:'divider',category:cat});
+  const sectionHead=()=>'<div class="section-heading" style="'+style+'"><p class="section-badge" style="color:'+ink+'">القسم '+arab(cat)+'</p><h2>'+esc(heading)+'</h2></div>';
+  // Consecutive empty items share one page, while populated items are
+  // inserted at their exact ordinal, followed immediately by their evidence.
+  // Thus every subitem appears once in order, including empty headings.
+  let pending=[];
+  const flush=()=>{if(!pending.length)return;const portion=pending;pending=[];
+   add(header()+sectionHead()+'<table class="rubric"><tbody>'+portion.map(g=>'<tr><td class="num" style="'+style+'">'+arab(cat)+'.'+arab(g.subcategory)+'</td><td style="color:'+ink+'">'+esc(g.label)+'</td><td class="count">—</td></tr>').join('')+'</tbody></table><p class="section-foot">لم ترفق شواهد لهذه البنود بعد.</p>',[],{kind:'rubric',category:cat,subitems:portion.map(g=>g.subcategory)});
+  };
   for(const g of category){
-   // A short, exact item heading and witness index, followed by the original
-   // pages in this same order, never scattered into another category.
+   if(!g.sources.length){pending.push(g);if(pending.length===10)flush();continue;}
+   flush();
    for(let i=0;i<g.sources.length;i+=5){
     const chunk=g.sources.slice(i,i+5);
-    pages.push({html:'<section class="sheet">'+header()+'<p class="section-badge">القسم '+arab(cat)+' · '+esc(heading)+'</p><h2 class="item-title">'+esc(g.label)+'</h2><span class="badge">البند '+arab(cat)+'.'+arab(g.subcategory)+'</span><p class="lead">الشواهد المرفقة لهذا البند'+(i?' — تابع':'')+'</p><ol class="source-list">'+chunk.map((s,j)=>'<li><b>'+arab(i+j+1)+'. '+esc(titleOf(s.row))+'</b><small>'+arab(s.pages)+' صفحة'+(s.row.source?' · '+esc(clean(s.row.source,120)):'')+'</small></li>').join('')+'</ol><p class="muted">صفحات الشواهد تلي هذا الفهرس بالترتيب الموضح.</p></section>',sources:chunk});
+    add(header()+sectionHead()+'<span class="item-number" style="'+style+'">البند '+arab(cat)+'.'+arab(g.subcategory)+'</span><h2 class="item-title" style="color:'+ink+'">'+esc(g.label)+'</h2><p class="lead">الشواهد المرفقة لهذا البند'+(i?' — تابع':'')+'</p><ol class="source-list" style="border-color:'+ink+'">'+chunk.map((s,j)=>'<li style="'+style+'"><b>'+arab(i+j+1)+'. '+esc(titleOf(s.row))+'</b><small>'+arab(s.pages)+' صفحة'+(s.row.source?' · '+esc(clean(s.row.source,120)):'')+'</small></li>').join('')+'</ol><p class="section-foot">صفحات الشواهد تلي هذا الفهرس بالترتيب الموضح.</p>',chunk,{kind:'item',category:cat,subitems:i?[]:[g.subcategory]});
    }
   }
+  flush();
  }
- return pages;
+ const toc=[];
+ for(let i=0;i<index.length;i+=tocSize){
+  const rows=index.slice(i,i+tocSize);
+  toc.push(sheet(header()+'<h1 class="toc-title">فهرس المحتويات</h1><p class="muted">عناوين الأقسام الرئيسية وأرقام صفحاتها في هذا الملف'+(i?' · تابع':'')+'</p><table class="toc-grid"><thead><tr><th class="toc-no">القسم</th><th>العنوان</th><th class="toc-page">الصفحة</th></tr></thead><tbody>'+rows.map(r=>{const [ink,pale]=color(r.cat);return '<tr><td class="toc-no" style="color:'+ink+'"><bdi>'+arab(r.cat)+'</bdi></td><td style="color:'+ink+'"><span class="toc-marker" style="background:'+ink+'"></span>'+esc(r.heading)+'</td><td class="toc-page" style="background:'+pale+';color:'+ink+'"><bdi>'+arab(r.page)+'</bdi></td></tr>'}).join('')+'</tbody></table>',[],{kind:'toc',pageNumber:2+toc.length,index:rows}));
+ }
+ return [cover,...toc,...content];
 }
 function stripActions(page){
  // Keep copied visual page and annotations, but no embedded annotation action,
@@ -117,7 +146,7 @@ async function renderPortfolio(args){
  }
  const structure=makeStructure({title,ownerName,schoolName,year,scope,catalog},groups);
  if(structure.length+sourcePages>LIMITS.pages)tooLarge();
- const html='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+css+'</style></head><body>'+structure.map(s=>s.html).join('')+'</body></html>';
+ const html='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+css+structureCss+'</style></head><body>'+structure.map(s=>s.html).join('')+'</body></html>';
  // Every structural page is explicitly bounded to one A4 page. Fail closed
  // rather than misassociate a witness if text ever spills across a page.
  const structurePdf=await PDFDocument.load(await renderHtml(html),{updateMetadata:false});
@@ -140,4 +169,4 @@ async function renderPortfolio(args){
  const bytes=Buffer.from(await output.save());if(bytes.length>LIMITS.outputBytes)tooLarge();return bytes;
  }finally{active--;}
 }
-module.exports={renderPortfolio,LIMITS};
+module.exports={renderPortfolio,LIMITS,makeStructure,PALETTE};

@@ -1,0 +1,83 @@
+'use strict';
+// This foundation is intentionally NOT wired to HTTP, stores, migrations or PDF rendering.
+// Tests use synthetic accounts only. Caller must use same transaction for grant validation and write.
+const {randomUUID}=require('node:crypto');
+const term=require('./academic-terms.cjs');
+const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
+const MODULES=Object.freeze({
+ 'teacher-absence':['read','fill','issue','approve'],
+ 'student-attendance':['read','fill','issue'],
+ 'paper-attendance':['read','fill','approve'],
+ 'weekly-editorial':['read','fill','issue','approve'],
+ 'meetings':['read','fill','issue'],
+ 'letters':['read','fill','issue'],
+ 'waiting':['read'] // No second approval/signature; wait cover remains personal.
+});
+const moduleList=Object.freeze(Object.keys(MODULES));
+const allowed=(module,action)=>Object.hasOwn(MODULES,module)&&MODULES[module].includes(action);
+const day=term.day;
+function string(v,max=150){if(typeof v!=='string'||!v.trim()||v.trim()!==v||v.length>max||/[\p{Cc}\p{Cf}]/u.test(v))fail(400,'بيانات الصلاحية غير صحيحة.');return v;}
+function exactKeys(o,keys){if(!o||typeof o!=='object'||Array.isArray(o)||Object.keys(o).some(k=>!keys.includes(k)))fail(400,'بيانات التكليف غير معروفة.');}
+function normalizeScopes(mode,input){
+ if(!['acting','responsibility'].includes(mode)||!Array.isArray(input)||!input.length||input.length>20)fail(400,'حدّد نطاق التكليف.');
+ const scopes=input.map(s=>{
+  exactKeys(s,['kind','module','key','actions']);
+  if(!Object.hasOwn(MODULES,s.module)||!['module','team','template','record'].includes(s.kind)||mode==='acting'&&s.kind!=='module'||s.kind==='team'&&s.module!=='meetings')fail(400,'نطاق غير مدعوم.');
+  const key=string(s.key,128);
+  if(s.kind==='module'?key!==s.module:!/^[a-zA-Z0-9_.:-]{1,128}$/.test(key))fail(400,'معرّف نطاق غير صالح.');
+  if(!Array.isArray(s.actions)||!s.actions.length||new Set(s.actions).size!==s.actions.length||!s.actions.includes('read')||s.actions.some(a=>!allowed(s.module,a)))fail(400,'الإجراء غير مسموح به في هذا النطاق.');
+  return {kind:s.kind,module:s.module,key,actions:[...s.actions].sort()};
+ });
+ const unique=new Set(scopes.map(s=>JSON.stringify([s.kind,s.module,s.key])));if(unique.size!==scopes.length)fail(400,'النطاق مكرر.');
+ return scopes;
+}
+function overlaps(a,b){return a.module===b.module&&(a.kind==='module'||b.kind==='module'||a.kind===b.kind&&a.key===b.key);}
+function permits(scopes,target,action){return allowed(target.module,action)&&scopes.some(s=>s.module===target.module&&s.actions.includes(action)&&(s.kind==='module'||s.kind===target.kind&&s.key===target.key));}
+function dto(r){return {id:r.id,mode:r.mode,teacherAccount:r.grantee,roleLabel:r.role_label,academicYear:r.academic_year,semester:r.semester,termRevision:r.term_revision,from:r.from_day,to:r.to_day,scopes:r.scopes,reason:r.reason,revision:r.revision,revokedAt:r.revoked_at};}
+const uuid=v=>{if(typeof v!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v))fail(400,'معرّف تكليف غير صالح.');return v;};
+const cols='id,school,issuer,grantee,role_label,mode,academic_year,semester,term_revision,from_day::text,to_day::text,scopes,reason,revision,revoked_at';
+async function actor(c,session,role){const a=(await c.query('SELECT id,school,role FROM hani_sign_accounts WHERE id=$1 AND active FOR SHARE',[session?.id||''])).rows[0];if(!a||a.role!==role)fail(403,'غير مصرح.');return a;}
+async function schoolLock(c,school){await c.query("SELECT pg_advisory_xact_lock(hashtextextended('school-authority:'||$1,0))",[school]);}
+async function localDay(c){return (await c.query("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Riyadh')::date::text AS day")).rows[0].day;}
+async function verifiedTeacher(c,a,id){const t=(await c.query("SELECT a.id,a.school,a.role,b.source_staff_id FROM hani_sign_accounts a JOIN hani_staff_account_bindings b ON b.school=a.school AND b.account=a.id JOIN hani_sign_credentials k ON k.account=a.id WHERE a.school=$1 AND a.id=$2 AND a.active AND a.role='teacher' FOR SHARE OF a,k",[a.school,id])).rows[0];if(!t)fail(403,'المعلم غير مرتبط بهذه المدرسة أو غير نشط.');const stage=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1 FOR SHARE',[a.school])).rows[0]?.payload;const matches=(stage?.staff||[]).filter(p=>String(p.id??'')===t.source_staff_id);if(matches.length!==1)fail(409,'تعذر التحقق من هوية المعلم في سجل المدرسة.');return {...t,name:string(matches[0].name),roles:['معلم',...(Array.isArray(matches[0].roles)?matches[0].roles.filter(x=>typeof x==='string'&&x.trim()&&x.length<=150):[])]};}
+async function create(c,session,scope,b,{validateScope}={}){
+ const a=await actor(c,session,'manager');
+ exactKeys(b,['expectedAccount','mode','teacherAccount','roleLabel','from','to','scopes','reason','academicYear','semester','termRevision']);
+ if(b.expectedAccount!==a.id||!scope||scope.academicYear!==b.academicYear||scope.semester!==b.semester||scope.revision!==b.termRevision)fail(409,'تغير الحساب أو الفصل.');
+ await schoolLock(c,a.school);
+ await term.lockCurrent(c,a,scope,b.from,b.to);
+ if(!day(b.from)||!day(b.to)||b.from>b.to||b.from<await localDay(c))fail(400,'لا يجوز إصدار تكليف بأثر رجعي.');
+ if(b.mode==='acting'&&(Date.parse(b.to)-Date.parse(b.from))/86400000>90)fail(400,'فترة الإنابة تتجاوز 91 يومًا.');
+ const scopes=normalizeScopes(b.mode,b.scopes);
+ const grantee=await verifiedTeacher(c,a,string(b.teacherAccount,128)),reason=string(b.reason,500),roleLabel=string(b.roleLabel||'معلم');if(!grantee.roles.includes(roleLabel))fail(400,'المسمى غير مسند للمعلم في السجل.');
+ for(const s of scopes)if(s.kind!=='module'&&(typeof validateScope!=='function'||await validateScope(c,a,scope,s)!==true))fail(409,'تعذر التحقق من السجل أو الفريق المطلوب.');
+ const conflicts=(await c.query('SELECT '+cols+' FROM hani_school_authority_grants WHERE school=$1 AND academic_year=$2 AND semester=$3 AND revoked_at IS NULL AND from_day<=$4 AND to_day>=$5 FOR UPDATE',[a.school,scope.academicYear,scope.semester,b.to,b.from])).rows;
+ // Acting director is exclusive. Explicit overlapping responsibilities are rejected, not silently overridden.
+ if(conflicts.some(g=>g.mode==='acting'&&b.mode==='acting'||g.scopes.some(x=>scopes.some(y=>overlaps(x,y)))))fail(409,'يوجد تكليف متداخل؛ ألغِه أو حدّد نطاقًا أو فترة أخرى.');
+ const row=(await c.query('INSERT INTO hani_school_authority_grants(id,school,issuer,grantee,role_label,mode,academic_year,semester,term_revision,from_day,to_day,scopes,reason) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13) RETURNING '+cols,[randomUUID(),a.school,a.id,grantee.id,roleLabel,b.mode,scope.academicYear,scope.semester,scope.revision,b.from,b.to,JSON.stringify(scopes),reason])).rows[0];return dto(row);
+}
+async function revoke(c,session,scope,id,b){
+ const a=await actor(c,session,'manager');exactKeys(b,['expectedAccount','revision']);if(b.expectedAccount!==a.id||!scope)fail(403,'غير مصرح.');
+ await schoolLock(c,a.school);
+ const row=(await c.query('UPDATE hani_school_authority_grants SET revoked_at=clock_timestamp(),revoked_by=$2,revision=2 WHERE id=$1 AND issuer=$2 AND school=$3 AND academic_year=$4 AND semester=$5 AND revision=$6 AND revoked_at IS NULL RETURNING '+cols,[uuid(id),a.id,a.school,scope.academicYear,scope.semester,b.revision])).rows[0];
+ if(!row)fail(409,'التكليف غير صالح أو تغيّر.');return dto(row);
+}
+// target must be produced by a trusted adapter after checking its existing record/module/term binding.
+// Do not use HTTP parameters as trusted targets; an adapter must lock the actual object in this transaction.
+async function authorize(c,session,scope,grantId,target,action,{validateTarget}={}){
+ const a=await actor(c,session,'teacher');if(!scope||typeof validateTarget!=='function'||!target||!allowed(target.module,action))fail(403,'الإجراء غير مصرح.');
+ await schoolLock(c,a.school);await term.lockCurrent(c,a,scope,scope.from,scope.to);
+ const now=await localDay(c);
+ const g=(await c.query('SELECT '+cols+' FROM hani_school_authority_grants WHERE id=$1 AND school=$2 AND grantee=$3 AND academic_year=$4 AND semester=$5 AND term_revision=$6 AND revoked_at IS NULL AND from_day<=$7 AND to_day>=$7 FOR SHARE',[uuid(grantId),a.school,a.id,scope.academicYear,scope.semester,scope.revision,now])).rows[0];
+ if(!g||!permits(g.scopes,target,action)||await validateTarget(c,a,scope,target,action)!==true)fail(403,'الصلاحية منتهية أو خارج نطاق التكليف.');
+ const owner=(await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND active AND role='manager' FOR SHARE",[g.issuer,a.school])).rows[0];if(!owner)fail(403,'انتهت صلاحية المدير المفوّض.');
+ const teacher=await verifiedTeacher(c,a,a.id);if(!teacher.roles.includes(g.role_label))fail(403,'تغير المسمى الوظيفي للمكلّف.');
+ return Object.freeze({grantId:g.id,grantRevision:g.revision,mode:g.mode,school:a.school,principalAccount:owner.id,actorAccount:a.id,actorName:teacher.name,actorRole:g.role_label,academicYear:scope.academicYear,semester:scope.semester,action,target:Object.freeze({...target}),effectiveDay:now});
+}
+async function list(c,session,scope,role){
+ const a=await actor(c,session,role);if(!scope||!['manager','teacher'].includes(role))fail(403,'غير مصرح.');
+ await term.lockCurrent(c,a,scope,scope.from,scope.to);
+ const rows=(await c.query('SELECT '+cols+' FROM hani_school_authority_grants WHERE school=$1 AND academic_year=$2 AND semester=$3 AND '+(role==='manager'?'issuer=$4':"grantee=$4 AND revoked_at IS NULL AND term_revision=$5 AND from_day<=(clock_timestamp() AT TIME ZONE 'Asia/Riyadh')::date AND to_day>=(clock_timestamp() AT TIME ZONE 'Asia/Riyadh')::date")+' ORDER BY created_at DESC',role==='manager'?[a.school,scope.academicYear,scope.semester,a.id]:[a.school,scope.academicYear,scope.semester,a.id,scope.revision])).rows;
+ return rows.map(dto);
+}
+module.exports={MODULES,moduleList,normalizeScopes,permits,create,revoke,authorize,list};

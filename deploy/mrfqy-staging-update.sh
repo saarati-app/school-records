@@ -566,7 +566,7 @@ if [[ -f deploy/school-authority-operational.txt ]]; then
   authority_operational_files=(
     server-development/school-authority.cjs server-development/school-authority-http.cjs
     server-development/school-authority-runtime.cjs server-development/school-authority-adapters.cjs
-    server-development/approval-stamp.cjs server-development/authority-review.cjs
+    server-development/approval-stamp.cjs server-development/authority-review.cjs server-development/redacted-approved-pdf.cjs
     server-development/delegated-paper-attendance.cjs server-development/paper-attendance-pdf.cjs
     server-development/student-attendance-authority.cjs server-development/student-store.cjs
     server-development/student-period-workflow.cjs server-development/v5-student-register-pdf.cjs

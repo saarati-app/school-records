@@ -37,7 +37,7 @@ function open(pool){
   const row=(await c.query('SELECT approval_digest,byte_digest,pdf FROM hani_sign_pdf_archive WHERE record=$1 AND version=$2',[id,version])).rows[0];if(!row||row.approval_digest!==r.approval.digest||row.byte_digest!==sha(row.pdf))fail(409,'تعارض سلامة الأرشيف');
   // Absence archived bytes may include historic identity numbers; always
   // return a redacted rendering. Waiting/cancellation are typed records only.
-  return r.accountability?renderer.renderForm(r,{priority:'official',printProfile}):row.pdf;
+  return r.accountability?require('./redacted-approved-pdf.cjs').approved(r,row,{printProfile}):row.pdf;
  }
  return {
   async grouped(staff,session,scope,grant,query){
@@ -57,7 +57,7 @@ function open(pool){
    if(!policy.verify(n))fail(409,'تعارض اعتماد المكلّف');
    // Generic archive stays identity-redacted, including older role viewers.
    const profile=await require('./school-profile-pdf.cjs').profile(c,a);
-   const pdf=await require('./accountability-pdf.cjs').renderForm(n,{priority:'official',printProfile:{schoolName:profile.schoolName,teacherName:n.accountability.teacherName}});
+   const pdf=await require('./redacted-approved-pdf.cjs').renderFresh(n,{printProfile:{schoolName:profile.schoolName,teacherName:n.accountability.teacherName}});
    const updated=await c.query('UPDATE hani_sign_records SET version=$1,state=$2::jsonb WHERE id=$3 AND school=$4 AND version=$5',[n.version,JSON.stringify(n),id,a.school,r.version]);if(updated.rowCount!==1)fail(409,'تغيرت المساءلة');
    await c.query('INSERT INTO hani_sign_pdf_archive(record,version,approval_digest,byte_digest,pdf) VALUES($1,$2,$3,$4,$5)',[id,n.version,n.approval.digest,sha(pdf),pdf]);
    await c.query('INSERT INTO hani_sign_audit(record,school,actor,action,version) VALUES($1,$2,$3,$4,$5)',[id,a.school,a.id,'approve',n.version]);
@@ -66,7 +66,7 @@ function open(pool){
   pdf(session,scope,grant,id,version){return tx(session,async(c,a)=>{
    if(!id.startsWith('absence-'))return modulePdf(c,a,session,scope,grant,id,version);const {record:r}=await auth.read(c,session,scope,grant,id);if(r.version!==version)fail(409,'تغيرت نسخة المساءلة');
    const renderer=require('./accountability-pdf.cjs'),profile=await require('./school-profile-pdf.cjs').profile(c,a),printProfile={schoolName:profile.schoolName,teacherName:r.accountability.teacherName};
-   if(r.approval){if(!policy.verify(r))fail(409,'تعارض سلامة المساءلة');const row=(await c.query('SELECT approval_digest,byte_digest,pdf FROM hani_sign_pdf_archive WHERE record=$1 AND version=$2',[id,version])).rows[0];if(!row||row.approval_digest!==r.approval.digest||row.byte_digest!==sha(row.pdf))fail(409,'تعارض سلامة الأرشيف');return renderer.renderForm(r,{priority:'official',printProfile});}
+   if(r.approval){if(!policy.verify(r))fail(409,'تعارض سلامة المساءلة');const row=(await c.query('SELECT approval_digest,byte_digest,pdf FROM hani_sign_pdf_archive WHERE record=$1 AND version=$2',[id,version])).rows[0];if(!row||row.approval_digest!==r.approval.digest||row.byte_digest!==sha(row.pdf))fail(409,'تعارض سلامة الأرشيف');return require('./redacted-approved-pdf.cjs').approved(r,row,{printProfile});}
    return renderer.renderHtml(renderer.formHtml(r,{preview:true,printProfile}));
   });}
  };

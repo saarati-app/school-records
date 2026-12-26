@@ -1,7 +1,7 @@
 name: Clean final director approval and stamp
 on:
   push:
-    branches: [task/v5-final-clean-release-20261226, hani-v5-6-development, task/school-authority-identity-integration-20261226, task/official-identity-privacy-20261226, task/teacher-compact-list-20261226, task/teacher-task-clarity-20261226, task/compact-meeting-20261226, task/global-issuer-stamp-20261226, task/absence-official-redesign-20261226, task/clean-final-approval-stamp-20261226]
+    branches: [task/v5-final-clean-release-20261226, hani-v5-6-development, task/school-authority-identity-integration-20261226, task/official-identity-privacy-20261226, task/teacher-compact-list-20261226, task/teacher-task-clarity-20261226, task/compact-meeting-20261226, task/global-issuer-stamp-20261226, task/absence-official-redesign-20261226, task/clean-final-approval-stamp-20261226, task/redacted-pdf-preview-cache-20261226]
     paths: ['clean-v5/tasks.js','clean-v5/tasks.css','clean-v5/documents.js','server-development/**','tests/clean-approval-stamp.pg.browser.cjs','.github/workflows/clean-approval-stamp.yml']
 permissions:
   contents: read

@@ -1,0 +1,23 @@
+name: V5 public shell latency baseline
+on:
+  push:
+    branches: ['task/v556-host-perf-probe']
+    paths: ['.github/workflows/v556-host-perf-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Measure public shell without accessing records
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://91.226.221.62
+          for n in 1 2 3; do
+            for p in /readyz /clean-v5/release.json /clean-v5/index.html /clean-v5/app.css /clean-v5/app.js /hani-pdf-engine/pdf.mjs /hani-pdf-engine/pdf.worker.mjs; do
+              printf '%s %s ' "$n" "$p"
+              curl --fail --silent --show-error --compressed --connect-timeout 5 --max-time 20 -o /dev/null -w 'HTTP=%{http_code} TLS=%{time_appconnect}s TTFB=%{time_starttransfer}s total=%{time_total}s bytes=%{size_download}\n' "$base$p"
+            done
+          done

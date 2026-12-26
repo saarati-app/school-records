@@ -249,7 +249,7 @@ jobs:
             checkpoint="$HOME/.hani-mrfqy-staging/checkpoints/v5-pre-launch-03"
             python3 deploy/pre-launch-checkpoint.py verify "$checkpoint"
             count="$(python3 deploy/pre-launch-checkpoint.py source "$checkpoint/source.tar.gz" "$GITHUB_SHA")"
-            checkpoint_tables="$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc \"SELECT count(*) FROM pg_tables WHERE schemaname='public'\")"
+            checkpoint_tables="$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")"
             [[ "$checkpoint_tables" =~ ^[1-9][0-9]*$ ]]
             jq -e --arg sha "$GITHUB_SHA" --arg number "V5.$((previous_number+1))" --argjson count "$count" --argjson tables "$checkpoint_tables" '.checkpoint=="v5-pre-launch-03" and .release_commit==$sha and .release_number==$number and .files==$count and .database_restore_verified==true and .database_scope=="private-post-migration-before-publication" and .database_tables==$tables and .pre_update_backup.restore_verified==true' "$checkpoint/manifest.json" >/dev/null
             # Source-only user ZIP from the already verified source tar; no second database snapshot.

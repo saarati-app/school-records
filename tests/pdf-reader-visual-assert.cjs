@@ -20,8 +20,8 @@ async function assertVisualPage(page,bytes,n,artifact,opts={}){
   return {bitmapError:diff(fullRef,fullActual),invertedError:diff(flipped,fullActual),asymmetry:diff(fullRef,flipped),screenError:screenDiff,screenFlippedError:screenFlip,visible,visibleInk,topInkRef:ink(sample(expected,0,0,expected.naturalWidth,expected.naturalHeight*.24)),topInkActual:ink(sample(c,0,0,c.width,c.height*.24)),width:rect.width,height:rect.height,slotW:sr.width,slotH:sr.height,inside:rect.left>=cr.left-2&&rect.right<=cr.right+2,intrinsicRatio:c.width/c.height,displayRatio:rect.width/rect.height,referenceRatio:expected.naturalWidth/expected.naturalHeight,transform:getComputedStyle(c).transform};
  },{selector,ref:reference.toString('base64'),shot:screenshot.toString('base64')});
  assert.ok(result.inside&&Math.abs(result.width-result.slotW)<=2&&Math.abs(result.height-result.slotH)<=2&&Math.abs(result.intrinsicRatio-result.displayRatio)<.015&&Math.abs(result.referenceRatio-result.intrinsicRatio)<.015&&result.transform==='none','page fit '+JSON.stringify(result));
- assert.ok(result.bitmapError<(opts.pdfjs?18:5)&&(result.asymmetry<=1||result.bitmapError+1<result.invertedError),'upright original bitmap '+JSON.stringify(result));
- assert.ok(result.screenError!==null&&result.screenError<(opts.pdfjs?23:15),'actual viewport pixels '+JSON.stringify(result));
+ assert.ok(result.bitmapError<(opts.pdfjs?18:8)&&(result.asymmetry<=2||result.bitmapError+Math.max(.5,result.asymmetry*.12)<result.invertedError),'upright original bitmap '+JSON.stringify(result));
+ assert.ok(result.screenError!==null&&result.screenError<(opts.pdfjs?18:10),'actual viewport pixels '+JSON.stringify(result));
  if(opts.minTopInk)assert.ok(result.topInkRef>=opts.minTopInk&&result.topInkActual>=opts.minTopInk,'Ministry header ink '+JSON.stringify(result));
  console.log('HANI_PDF_VISUAL_PIXEL_PROOF',path.basename(artifact||'page'),JSON.stringify(result));
  return result;

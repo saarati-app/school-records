@@ -12,7 +12,7 @@ async function forActor(pool,actor,now=new Date()){
  const t=found.terms?(await pool.query("SELECT academic_year AS year,from_day::text AS \"from\",to_day::text AS \"to\" FROM hani_academic_terms WHERE school=$1 AND semester=1 ORDER BY academic_year DESC LIMIT 1",[actor.school])).rows[0]:null;
  const schoolDay=!!t&&day>=t.from&&day<=t.to&&new Date(day+'T12:00:00Z').getUTCDay()<5;
  const checks=(Array.isArray(q.rows[0].checks?.[day])?q.rows[0].checks[day]:[]).filter(x=>typeof x==='string'&&x.length<=120).slice(0,120),items=[];
- const publishedMeetings=t&&day>=t.from&&day<=t.to?(await pool.query(`SELECT state->'cleanDocument'->'fields'->>'templateId' AS template,state->'cleanDocument'->'fields'->>'roleName' AS role,state->'cleanDocument'->'fields'->>'committee' AS committee FROM hani_sign_records WHERE school=$1 AND state->'cleanDocument'->>'kind'='meeting' AND state->'cleanDocument'->>'date'=$2 AND state->'academicScope'->>'academicYear'=$3 AND state->'academicScope'->>'semester'='1' AND NOT(state?'cancelled') AND state->'slots'->0->'ink' IS NOT NULL AND state->'slots'->0->'ink'<>'null'::jsonb`,[actor.school,day,t.year])).rows:[];
+ const publishedMeetings=t&&day>=t.from&&day<=t.to?(await pool.query(`SELECT state->'cleanDocument'->'fields'->>'templateId' AS template,state->'cleanDocument'->'fields'->>'roleName' AS role,state->'cleanDocument'->'fields'->>'committee' AS committee,state->'cleanDocument'->'fields'->>'period' AS period FROM hani_sign_records WHERE school=$1 AND state->'cleanDocument'->>'kind'='meeting' AND state->'cleanDocument'->>'date'=$2 AND state->'academicScope'->>'academicYear'=$3 AND state->'academicScope'->>'semester'='1' AND NOT(state?'cancelled') AND state->'slots'->0->'ink' IS NOT NULL AND state->'slots'->0->'ink'<>'null'::jsonb`,[actor.school,day,t.year])).rows:[];
  if(!schoolDay)return {day,schoolDay,termReady:!!t,checks,items,publishedMeetings};
  const [absences,students]=await Promise.all([found.staff?pool.query("SELECT count(*)::int AS count FROM hani_staff_ledger WHERE school=$1 AND kind='absence' AND from_day<=$2 AND to_day>=$2",[actor.school,day]):null,found.pupils?pool.query("SELECT 1 FROM hani_student_day_archive WHERE school=$1 AND day=$2 AND reopened_at IS NULL LIMIT 1",[actor.school,day]):null]);
  const absCount=absences?.rows[0]?.count??null,reviewed=checks.includes('daily:teacher-absence'),teacherState=absCount===null?'unavailable':absCount>0||reviewed?'completed':'pending';
@@ -21,3 +21,4 @@ async function forActor(pool,actor,now=new Date()){
  return {day,schoolDay,termReady:true,checks,items,publishedMeetings};
 }
 module.exports={forActor,validDate};
+

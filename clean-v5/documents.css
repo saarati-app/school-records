@@ -120,3 +120,5 @@
 
 
 .clean-documents .doc-status.not-started{background:#eef0f1;color:#52635c}.clean-documents .doc-letter-archive .doc-record-main{min-height:94px;padding:10px 14px}.clean-documents .doc-letter-archive{min-height:0}
+
+.clean-documents .doc-period-label{font-weight:800;color:#176b50;background:#e5f3eb;border-radius:.65rem;padding:.45rem .7rem;margin:0}

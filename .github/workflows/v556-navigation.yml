@@ -1,30 +1,33 @@
 name: V5 direct archive navigation
 on:
   push:
-    branches: ['task/v556-navigation', 'hani-v5-6-development']
+    branches: [task/v556-navigation, hani-v5-6-development]
+
+permissions:
+  contents: read
 jobs:
-  browser:
-    runs-on: ubuntu-latest
+  pg-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
     services:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_DB: hani_clean_docs
           POSTGRES_USER: hani_test
-          POSTGRES_PASSWORD: hani_fixture
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_clean_docs
+        options: --health-cmd "pg_isready -U hani_test -d hani_clean_docs" --health-interval 5s --health-timeout 5s --health-retries 12
     env:
-      HANI_CLEAN_DOC_DB: postgresql://hani_test:hani_fixture@127.0.0.1:5432/hani_clean_docs
+      HANI_CLEAN_DOC_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_clean_docs
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
-      - run: sudo apt-get update && sudo apt-get install -y weasyprint fonts-noto-core poppler-utils
+      - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
       - run: node --test tests/clean-navigation.pg.browser.cjs
+

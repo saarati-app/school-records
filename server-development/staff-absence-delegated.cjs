@@ -73,7 +73,7 @@ function open(pool){
 }
 function registryEntry(){
  const target={kind:'module',key:'teacher-absence',title:'الغياب والانتظار',route:{name:'absence',params:{}}};
- return {module:'teacher-absence',modes:['acting','responsibility'],kinds:['module','record'],actions:['read','issue','approve'],
+ return {module:'teacher-absence',modes:['acting','responsibility'],kinds:['module','record'],actions:['read','fill','issue','approve'],
   async validateScope(c,a,s,t){if(t.kind==='module')return t.key==='teacher-absence';if(t.kind!=='record'||t.actions.some(x=>!['read','approve'].includes(x)))return false;try{await auth.canonicalRecord(c,a,s,t.key);return true}catch(e){if(e.status===403)return false;throw e}},
   async listTargets(c,a,s,grants){
    const all=grants===null||grants.some(g=>g.scopes.some(x=>x.module==='teacher-absence'&&x.kind==='module'));
@@ -90,6 +90,7 @@ function adapter(pool,staff){
  return {capabilities:()=>[registryEntry()],routes:{
   'GET archive':{action:'read',handle:x=>staff.archive(x.a,x.scope,x.grantId)},
   'POST waiting-plan':{action:'issue',handle:async x=>staff.waitingPlan(x.a,await x.body(150000),x.scope,x.grantId)},
+  'POST prepare':{action:'fill',handle:async x=>staff.waitingPlan(x.a,await x.body(150000),x.scope,x.grantId,'fill')},
   'POST batch-absence':{action:'issue',handle:async x=>staff.batchAbsence(x.a,await x.body(600000),x.scope,x.grantId)},
   'GET archive.pdf':{action:'read',handle:async x=>({pdf:await service.grouped(staff,x.a,x.scope,x.grantId,x.url.searchParams)})},
   'GET preview-template.pdf':{action:'read',handle:async x=>{await staff.archive(x.a,x.scope,x.grantId);const kind=x.url.searchParams.get('kind');if(!['accountability','waiting','cumulative'].includes(kind))fail(400,'نوع النموذج غير مدعوم');return {pdf:await require('./staff-preview-templates.cjs').renderTemplate(kind)}}},

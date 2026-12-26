@@ -46,12 +46,12 @@ function makeReceipt(c,context,target,action){
 }
 // The adapter must call this inside its actual transaction before ledger/waiting
 // writes. Preview may use the same authorization but must not retain receipts.
-async function issue(c,session,scope,grantId,event){
- let target;
- const ctx=await authority.authorize(c,session,scope,grantId,moduleTarget,'issue',{validateTarget:async(db,a,s)=>{
+async function issue(c,session,scope,grantId,event,action='issue'){
+ let target;if(!['issue','fill'].includes(action))fail();
+ const ctx=await authority.authorize(c,session,scope,grantId,moduleTarget,action,{validateTarget:async(db,a,s)=>{
   target=await canonicalEvent(db,a,s,event,true);return true;
  }});
- return makeReceipt(c,ctx,target,'issue');
+ return makeReceipt(c,ctx,target,action);
 }
 // Existing facts/records are derived and locked *after* the school-authority
 // lock, not based on a target key or teacher supplied by the client.
@@ -105,10 +105,10 @@ async function readModule(c,session,scope,grantId){
 // Each saved event has its own single-use provenance receipt; derived waiting
 // is permitted only for actually selected absent teacher + date, never by a
 // module-wide generic teacher operation.
-async function beginBatch(c,a,session,scope,grantId,events){
+async function beginBatch(c,a,session,scope,grantId,events,action='issue'){
  if(a.role!=='teacher'||a.id!==session.id||batches.has(c)||!Array.isArray(events)||!events.length||events.length>30)fail();
  const rs=new Map();
- for(const e of events){const r=await issue(c,session,scope,grantId,e);if(rs.has(r.target.id))fail();rs.set(r.target.id,r);}
+ for(const e of events){const r=await issue(c,session,scope,grantId,e,action);if(rs.has(r.target.id))fail();rs.set(r.target.id,r);}
  const first=[...rs.values()][0];
  if([...rs.values()].some(r=>r.principalAccount!==first.principalAccount||r.school!==first.school||r.grantId!==first.grantId||r.grantRevision!==first.grantRevision))fail();
  batches.set(c,{actor:a.id,school:a.school,principal:first.principalAccount,principalName:first.principalName,rs});
@@ -153,12 +153,12 @@ async function currentScope(c,a,from,to,selected=null){
  if(selected){term.checkDates(selected,from,to);return selected;}
  const rows=(await c.query('SELECT academic_year AS "academicYear",semester,from_day::text AS "from",to_day::text AS "to",revision FROM hani_academic_terms WHERE school=$1 AND from_day<=$2 AND to_day>=$3',[a.school,from,to])).rows;if(rows.length>1)fail();return rows[0]||null;
 }
-async function guardManagerEvent(c,a,scope,event){
+async function guardManagerEvent(c,a,scope,event,action='issue'){
  if(a.role!=='manager'||event?.kind!=='absence')return;
  const s=await currentScope(c,a,event.from,event.to,scope);if(!s)return;
  // New issue targets module; a record-specific decision grant cannot prevent
  // unrelated new factual absences.
- return authority.managerWrite(c,a,s,[moduleTarget],'issue',{validateTargets:async()=>true});
+ return authority.managerWrite(c,a,s,[moduleTarget],action,{validateTargets:async()=>true});
 }
 async function guardManagerRecord(c,a,scope,id,actions=['approve']){
  if(a.role!=='manager'||!validId(id))return;

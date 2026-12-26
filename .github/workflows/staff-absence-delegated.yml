@@ -47,7 +47,7 @@ jobs:
       HANI_ABSENCE_AUTHORITY_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_absence_authority
       HANI_PDF_PYTHON: /usr/bin/python3
       HANI_ABSENCE_BROWSER: '1'
-      HANI_ABSENCE_DECISION_UI: '0'
+      HANI_ABSENCE_DECISION_UI: '1'
     steps:
       - uses: actions/checkout@v4
         with:

@@ -57,10 +57,12 @@ test('paper attendance binds the two typed teacher times and three personal sign
  r=p.sign(manager,r,3,'manager',ink);r=p.approve(manager,r,4);
  assert.equal(p.verify(r),true);
  assert.equal(p.verify({...r,paperAttendance:{...r.paperAttendance,departure:'10:27'}}),false);
- const newDraft=p.reopen(manager,r,5,'سبب تجريبي');
- assert.equal(newDraft.paperAttendance.arrival,undefined);
- assert.equal(newDraft.history[0].snapshot.paperAttendance.departure,'10:26');
- assert.equal(p.verify(newDraft.history[0].snapshot),true);
+ // Paper corrections now use clean-hodoor's dedicated immutable archive path.
+ // Actual delegated paper PG tests cover new-version correction and original bytes.
+ assert.throws(()=>p.reopen(manager,r,5,'سبب تجريبي'),{status:409});
+ assert.equal(r.paperAttendance.arrival,'06:45');
+ assert.equal(r.paperAttendance.departure,'10:26');
+ assert.equal(p.verify(r),true);
 });
 
 test('accountability reply attachments are signer-scoped, hashed into approval and retained in reopened history',()=>{

@@ -1,7 +1,7 @@
 name: Isolated paper authority compact portal browser
 on:
   push:
-    branches: [task/v5-final-clean-release-20261226, hani-v5-6-development, task/paper-authority-browser-20261226]
+    branches: [task/v5-final-clean-release-20261226, hani-v5-6-development, task/paper-authority-browser-final-20261226]
 permissions:
   contents: read
 jobs:

@@ -80,7 +80,7 @@ const assignedAction=(ctx,action,id)=>assignment(ctx,id)?.scope?.actions?.includ
 const mayIssue=ctx=>ctx.authority?ctx.authority.scope?.actions?.includes('issue'):!assignedAction(ctx,'issue');
 const mayFill=ctx=>ctx.authority?mayIssue(ctx)||ctx.authority.scope?.actions?.includes('fill'):mayIssue(ctx)&&!assignedAction(ctx,'fill');
 const mayApprove=(ctx,id)=>ctx.authority?ctx.authority.scope?.actions?.includes('approve'):!assignedAction(ctx,'approve',id);
-const recordLocked=(ctx,id)=>!ctx.authority&&(assignedAction(ctx,'issue',id)||assignedAction(ctx,'approve',id));
+const recordLocked=(ctx,id)=>!ctx.authority&&(assignedAction(ctx,'fill',id)||assignedAction(ctx,'issue',id)||assignedAction(ctx,'approve',id));
 function authorityPath(path,ctx){
  const u=new URL(path,'http://authority.local/'),p=u.pathname.replace(/^\//,'');
  if(p.startsWith('staff-ledger/')){const action=p.slice('staff-ledger/'.length);if(!['archive','archive.pdf','waiting-plan','batch-absence','preview-template.pdf'].includes(action))throw Error('هذا الإجراء غير متاح للتكليف');return 'authority-workspace/teacher-absence/'+(action==='waiting-plan'&&!mayIssue(ctx)?'prepare':action)+(u.search||'');}
@@ -219,6 +219,7 @@ async function renderNew(view,data){
  const now=today(),fallback=defaultAbsenceDay(now,term),selection=new Set(),active=roster(data).filter(t=>t.active&&(!ctx.authority||t.id!==ctx.me.id)),initialFrom=validDay(p.from)?p.from:fallback,initialTo=validDay(p.to)?p.to:initialFrom;
  if(active.some(t=>t.id===p.teacher))selection.add(p.teacher);
  const body=E('div','absence-form'),left=E('div','absence-fields'),right=E('div','panel absence-signature'),teachers=E('div','grid absence-teachers'),dateRow=E('div','absence-date-row'),hint=E('p','muted absence-date-hint'),planBox=section('حصص الانتظار المقترحة'),planStatus=E('p','muted'),planRows=E('div','absence-plan-rows'),refresh=B('إعادة المحاولة',()=>void compute(),'btn'),note=E('textarea',''),optional=E('details','absence-note'),signCanvas=E('canvas','absence-canvas'),publish=B('نشر الغياب وإرسال المساءلات',()=>void publishAbsence(),'btn primary absence-publish');
+ if(ctx.authority){body.dataset.authority='true';planBox.classList.add('authority-absence-plan');}
  let ready=null,sequence=0,choices={},busy=false,committed=false,retry=null;
  publish.disabled=true;if(!mayIssue(ctx))publish.textContent='التحضير فقط — النشر غير مشمول بالتكليف';planStatus.setAttribute('role','status');hint.setAttribute('role','status');note.maxLength=2000;note.placeholder='ملاحظات اختيارية';optional.append(E('summary','','ملاحظات اختيارية'),note);
  const from=dateButton('من',initialFrom,term,val=>{if(val>to.value||!validDay(to.value))to.set(val);changed()}),to=dateButton('إلى',initialTo,term,changed);dateRow.append(from.node,to.node);

@@ -578,6 +578,7 @@ if [[ -f deploy/school-authority-operational.txt ]]; then
     server-development/clean-weekly-pdf.cjs server-development/sequential-policy.cjs
     server-development/sequential-store.cjs server-development/sequential-http.cjs
     server-development/document-numbers.cjs server-development/start.cjs
+    server-development/redacted-approved-pdf.cjs
   )
   authority_operational_hash=$(sha256sum "${authority_operational_files[@]}" | sha256sum | cut -d' ' -f1)
   [[ "$(cat deploy/school-authority-operational.txt)" == "SYNTHETIC_SCHOOL_AUTHORITY_OPERATIONAL_V1 $authority_operational_hash" ]] || exit 8

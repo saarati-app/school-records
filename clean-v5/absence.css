@@ -45,3 +45,29 @@
 
 /* Only unfinished transaction lists use the compact coordination rows; archives keep their document tiles. */
 .absence-open-entry{background:#fff3ee;border-color:#e5b8ae;color:#8d2930;font-weight:850!important}.absence-open-summary{font-weight:800;color:#8d2930;margin:0}.absence-transaction-list{display:grid;gap:7px;min-width:0;margin-top:6px}.absence-transaction{position:relative;min-width:0}.absence-transaction-button{display:flex;align-items:center;justify-content:space-between;gap:9px;width:100%;text-align:right;min-height:64px;padding:9px 15px 9px 56px;border-radius:13px;background:#f7fbf8;border-color:#bfd7c8;box-shadow:0 2px 0 #d6e6db}.absence-transaction-copy{flex:1;min-width:0;overflow-wrap:anywhere}.absence-transaction-copy strong{font-size:clamp(1rem,1.5vw,1.12rem);font-weight:800}.absence-transaction-copy small{display:block;margin-top:3px;font-size:.85rem}.absence-transaction-state{flex:0 1 auto;background:#fce7e4;color:#922d31;border-radius:13px;padding:5px 10px;font-size:.8rem;font-weight:750;text-align:center;max-width:42%;overflow-wrap:anywhere}.absence-transaction[data-status=done] .absence-transaction-state{background:#d8f0df;color:#18613b}.absence-transaction[data-status=signed] .absence-transaction-state{background:#e2edff;color:#254d8e}.absence-transaction[data-status=cancelled] .absence-transaction-state{background:#eee;color:#635b5b}.absence-transaction>.absence-actions{inset-inline-start:auto;inset-inline-end:7px;inset-block-start:calc(50% - 18px)}.absence-teacher-archives{grid-template-columns:repeat(2,minmax(0,1fr))}.absence-teacher-archives .absence-card{min-height:170px}.absence-page[data-absence-view=absence-open] .absence-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}@media(max-width:560px){.absence-transaction-button{padding:8px 9px 8px 44px;gap:6px;min-height:72px}.absence-transaction-state{max-width:40%;padding:4px 6px;font-size:.75rem}.absence-transaction>.absence-actions{inset-inline-end:3px}.absence-page[data-absence-view=absence-open] .absence-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Only the scoped delegated landscape form: preserve the established direct
+   manager layout, but keep signature and primary action visible on an iPad. */
+@media(min-width:700px) and (max-height:850px){
+ .absence-page:has(.absence-form[data-authority=true]){gap:5px}
+ [data-view=absence-new]:has(.absence-form[data-authority=true])>.authority-route-banner{padding:5px 9px;gap:3px;margin:0 0 4px}
+ .absence-form[data-authority=true]{grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:6px}
+ .absence-form[data-authority=true] .absence-fields,.absence-form[data-authority=true] .absence-signature{gap:5px}
+ .absence-form[data-authority=true] h2{font-size:1rem;margin:0}
+ .absence-form[data-authority=true] .absence-teachers{grid-template-columns:repeat(auto-fit,minmax(min(100%,122px),1fr));gap:4px;max-height:90px;overflow:auto;overscroll-behavior:contain;padding-bottom:4px}
+ .absence-form[data-authority=true] .absence-teacher-option{min-height:40px;padding:5px 7px;gap:5px;font-size:.91rem}
+ .absence-form[data-authority=true] .absence-teacher-option input{width:20px;height:20px}
+ .absence-form[data-authority=true] .absence-date-row{gap:6px}
+ .absence-form[data-authority=true] .absence-date{gap:2px}
+ .absence-form[data-authority=true] .absence-date-button{min-height:38px;padding:5px 7px}
+ .absence-form[data-authority=true] .absence-date-hint,.absence-form[data-authority=true] .absence-note{font-size:.8rem}
+ .absence-form[data-authority=true] .panel{padding:6px}
+ .absence-form[data-authority=true] .authority-absence-plan .absence-plan-rows{max-height:90px;overflow:auto;overscroll-behavior:contain}
+ .absence-form[data-authority=true] .authority-absence-plan .absence-plan-day{padding:4px;margin:2px 0;gap:3px}
+ .absence-form[data-authority=true] .authority-absence-plan .absence-plan-job{gap:4px}
+ .absence-form[data-authority=true] .absence-signature canvas.absence-canvas{height:clamp(185px,27vh,220px);min-height:185px}
+ .absence-form[data-authority=true] .manager-ink-actions .btn{min-height:36px;padding:5px 8px}
+ .absence-form[data-authority=true] .absence-form-bottom{gap:6px}
+ .absence-form[data-authority=true] .absence-form-bottom .absence-publish,.absence-form[data-authority=true] .absence-form-bottom .absence-blank-preview{min-height:48px!important}
+ .absence-form[data-authority=true] .absence-form-thumb{width:27px;height:37px}
+}

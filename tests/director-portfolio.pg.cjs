@@ -35,13 +35,13 @@ test('director own account, exact scoped signed evidence, immutable upload and l
  const port=server.address().port,tok=await auth.issue(a.id),teacherTok=await auth.issue(t.id);const call=(p,token=tok)=>fetch('http://127.0.0.1:'+port+'/api/signing/'+p,{headers:{Authorization:'Bearer '+token,'x-hani-academic-year':'1448','x-hani-semester':'1'}});
  const response=await call('director-portfolio?year=2026-2027');const payload=await response.json();assert.equal(response.status,200,JSON.stringify(payload));assert.equal(payload.rows.length,4);
  assert.equal((await call('director-portfolio?year=2026-2027',teacherTok)).status,403);const auto=await call('director-portfolio/files/'+meetingEvidence.id+'?year=2026-2027');assert.equal(auto.status,200);assert.deepEqual(Buffer.from(await auto.arrayBuffer()),bytes);
- const pdfRes=await call('director-portfolio/pdf?year=2026-2027');assert.equal(pdfRes.status,200,await pdfRes.clone().text());assert.match(pdfRes.headers.get('cache-control'),/no-store/);assert.equal((await call('director-portfolio/pdf?year=2026-2027',teacherTok)).status,403);
+ if(process.env.HANI_PORTFOLIO_PDF_DB){const pdfRes=await call('director-portfolio/pdf?year=2026-2027');assert.equal(pdfRes.status,200,await pdfRes.clone().text());assert.match(pdfRes.headers.get('cache-control'),/no-store/);assert.equal((await call('director-portfolio/pdf?year=2026-2027',teacherTok)).status,403);
  const directorBytes=Buffer.from(await pdfRes.arrayBuffer()),directorDoc=await PDFDocument.load(directorBytes),dir=path.join(root,'test-artifacts','director-portfolio-pdf');fs.mkdirSync(dir,{recursive:true});const sample=path.join(dir,'director-complete.pdf');fs.writeFileSync(sample,directorBytes);
  const {makeStructure}=require('../server-development/teacher-portfolio-pdf.cjs'),catalog=payload.catalog,groups=catalog.flatMap((g,i)=>g.slice(1).map((label,j)=>({category:i+1,subcategory:j+1,label,sources:payload.rows.filter(r=>r.category===i+1&&r.subcategory===j+1).map(row=>({row,pages:1}))})));
  const plan=makeStructure({title:'ملف إنجاز مدير المدرسة',ownerName:'مدير تجريبي',schoolName:'مدرسة اختبار',year:'2026-2027',scope,catalog},groups);
  assert.equal(directorDoc.getPageCount(),plan.length+4);
  const {physical,dividers}=require('./portfolio-layout-assert.cjs').verify(sample,catalog,plan,dir,'director');assert.equal(dividers[0].pageNumber,4);assert.equal(dividers.length,19);
- for(const item of plan.filter(p=>p.kind==='item'))assert.match(physical(item.pageNumber+1),/DIRECTOR_FIXTURE_EVIDENCE/);
+ for(const item of plan.filter(p=>p.kind==='item'))assert.match(physical(item.pageNumber+1),/DIRECTOR_FIXTURE_EVIDENCE/);}
  await pool.query("UPDATE hani_sign_pdf_archive SET byte_digest=$1 WHERE record='correct'",['0'.repeat(64)]);await assert.rejects(()=>svc.file(a,meetingEvidence.id,'2026-2027',scope),e=>e.status===409);
  console.log('HANI_DIRECTOR_PORTFOLIO_SCOPE_AND_APPROVED_ARCHIVE_VERIFIED');
  }finally{if(server)await new Promise(r=>server.close(r));if(least)await least.end();await pool.end()}

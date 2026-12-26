@@ -120,7 +120,7 @@ async function renderPortfolio(args){
  const catalog=args.catalog,rows=args.rows;
  if(!title||!ownerName||!year||!Array.isArray(catalog)||!catalog.length||catalog.length>30||catalog.some(g=>!Array.isArray(g)||g.length<2||g.some(x=>typeof x!=='string'||!x.trim()||x.length>500))||catalog.reduce((n,g)=>n+g.length-1,0)>200||!Array.isArray(rows))fail(422,'تعذر مطابقة بنود ملف الإنجاز.');
  if(rows.length>LIMITS.rows||rows.reduce((sum,r)=>sum+(Buffer.isBuffer(r.content)?r.content.length:0),0)>LIMITS.inputBytes)tooLarge();
- const output=await PDFDocument.create();
+ const validationDoc=await PDFDocument.create();
  const groups=Array.from(catalog.entries()).flatMap(([i,g])=>g.slice(1).map((label,j)=>({category:i+1,subcategory:j+1,label,sources:[]})));
  const byGroup=new Map(groups.map(g=>[g.category+':'+g.subcategory,g]));
  let sourcePages=0;
@@ -137,9 +137,9 @@ async function renderPortfolio(args){
     if(row.mime==='image/png'){
      if(bytes.length<24||!bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||bytes.readUInt32BE(16)*bytes.readUInt32BE(20)>LIMITS.imagePixels)broken(row);
     }
-    const image=await (row.mime==='image/png'?output.embedPng(bytes):output.embedJpg(Uint8Array.from(bytes)));
+    const image=await (row.mime==='image/png'?validationDoc.embedPng(bytes):validationDoc.embedJpg(Uint8Array.from(bytes)));
     if(!image.width||!image.height||image.width*image.height>LIMITS.imagePixels)broken(row);
-    source={row,image,pages:1,orientation:row.mime==='image/jpeg'?jpegOrientation(bytes):1};
+    source={row,pages:1,orientation:row.mime==='image/jpeg'?jpegOrientation(bytes):1};
    }else broken(row);
   }catch(e){if(e?.status)throw e;broken(row)}
   sourcePages+=source.pages;if(sourcePages>LIMITS.pages)tooLarge();group.sources.push(source);
@@ -149,17 +149,19 @@ async function renderPortfolio(args){
  const html='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+css+structureCss+'</style></head><body>'+structure.map(s=>s.html).join('')+'</body></html>';
  // Every structural page is explicitly bounded to one A4 page. Fail closed
  // rather than misassociate a witness if text ever spills across a page.
- const structurePdf=await PDFDocument.load(await renderHtml(html),{updateMetadata:false});
- if(structurePdf.getPageCount()!==structure.length)fail(422,'تعذر ضبط صفحات فهرس ملف الإنجاز؛ لم يُحذف أي شاهد.');
- const coverPages=await output.copyPages(structurePdf,structure.map((_,i)=>i));
- for(const [i,page] of coverPages.entries()){
-  output.addPage(page);
-  for(const s of structure[i].sources){
+ const output=await PDFDocument.load(await renderHtml(html),{updateMetadata:false});
+ if(output.getPageCount()!==structure.length)fail(422,'تعذر ضبط صفحات فهرس ملف الإنجاز؛ لم يُحذف أي شاهد.');
+ // Keep WeasyPrint's original Arabic font resources as the master document.
+ // Only the evidence pages are copied; do not duplicate structural fonts.
+ let inserted=0;
+ for(const [i,struct] of structure.entries()){
+  for(const s of struct.sources){
    try{
     if(s.doc){
-     const copies=await output.copyPages(s.doc,s.doc.getPageIndices());for(const p of copies){stripActions(p);output.addPage(p);}
+     const copies=await output.copyPages(s.doc,s.doc.getPageIndices());for(const p of copies){stripActions(p);output.insertPage(i+1+inserted,p);inserted++;}
     }else{
-     const p=output.addPage([595.28,841.89]);placeImage(p,s.image,s.orientation);
+     const image=await (s.row.mime==='image/png'?output.embedPng(s.row.content):output.embedJpg(Uint8Array.from(s.row.content)));
+     const p=output.insertPage(i+1+inserted,[595.28,841.89]);inserted++;placeImage(p,image,s.orientation);
     }
    }catch(e){if(e?.status)throw e;broken(s.row)}
   }

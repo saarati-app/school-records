@@ -12,6 +12,8 @@ function verify(sample,catalog,plan,artifactDir,prefix){
  // Actual text extraction includes blank original evidence pages, so use page-local
  // extraction rather than dropping those blank pages from the indexing.
  const physical=page=>normalize(execFileSync('pdftotext',['-f',String(page),'-l',String(page),'-layout',sample,'-'],{encoding:'utf8'}));
+ const first=dividers[0].pageNumber,second=dividers[1].pageNumber;
+ for(const [page,name] of [[1,'cover'],[2,'contents'],[first,'section-one'],[second,'section-two']])execFileSync('pdftoppm',['-f',String(page),'-l',String(page),'-r','100','-png',sample,path.join(artifactDir,prefix+'-'+name)]);
  for(const t of toc){const actual=physical(t.pageNumber);assert.ok(titleFound(actual,'فهرس المحتويات'),actual);
   for(const row of t.index){
    const longest=(normalize(row.heading).match(/\p{L}+/gu)||[]).sort((a,b)=>b.length-a.length)[0];
@@ -22,8 +24,6 @@ function verify(sample,catalog,plan,artifactDir,prefix){
   }
  }
  for(const d of dividers){assert.ok(titleFound(physical(d.pageNumber),catalog[d.category-1][0]));}
- const first=dividers[0].pageNumber,second=dividers[1].pageNumber;
- for(const [page,name] of [[1,'cover'],[2,'contents'],[first,'section-one'],[second,'section-two']])execFileSync('pdftoppm',['-f',String(page),'-l',String(page),'-r','100','-png',sample,path.join(artifactDir,prefix+'-'+name)]);
  const named=n=>path.join(artifactDir,fs.readdirSync(artifactDir).find(f=>f.startsWith(prefix+'-'+n+'-')&&f.endsWith('.png')));
  // Actual rendered section background, not CSS declaration alone.
  const palette=require('../server-development/teacher-portfolio-pdf.cjs').PALETTE;

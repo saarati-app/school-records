@@ -1,0 +1,9 @@
+'use strict';
+const names={manager:'المدير التجريبي',t1:'المعلم التجريبي ١',t2:'المعلم التجريبي ٢',t3:'المعلم التجريبي ٣',t4:'المعلم التجريبي ٤',parent:'ولي الأمر التجريبي',supervisor:'المشرف التجريبي'};
+const roles={manager:'manager',t1:'teacher',t2:'teacher',t3:'teacher',t4:'teacher',parent:'parent',supervisor:'supervisor'},cards={},root=document.getElementById('panels');
+const path=slot=>`/lab/${slot}/clean-v5/index.html?role=${roles[slot]}`;
+function open(slot){if(cards[slot])return;const a=document.getElementById('panel').content.firstElementChild.cloneNode(true);a.dataset.slot=slot;a.querySelector('b').textContent=names[slot];const frame=a.querySelector('iframe');frame.title=names[slot];frame.src=path(slot);a.querySelector('.reload').onclick=()=>{if(confirm('إعادة فتح شاشة '+names[slot]+'؟ لن تُحذف المعاملات المحفوظة.'))frame.src=path(slot)};a.querySelector('.expand').onclick=()=>{show([slot]);document.querySelectorAll('nav button').forEach(b=>b.classList.remove('selected'))};cards[slot]=a;root.append(a)}
+const layouts={pair:['manager','t1'],all:Object.keys(names),teachers:['t1','t2','t3','t4'],parent:['manager','parent'],supervisor:['manager','supervisor'],manager:['manager']};
+function show(slots){for(const s of slots)open(s);for(const [s,a] of Object.entries(cards))a.hidden=!slots.includes(s);for(const s of slots)root.append(cards[s]);root.className=slots.length===1?'single':slots.length>2?'all':'';}
+for(const b of document.querySelectorAll('nav button'))b.onclick=()=>{for(const x of document.querySelectorAll('nav button'))x.classList.toggle('selected',x===b);show(layouts[b.dataset.view]);};
+document.getElementById('layout').onclick=e=>{const phone=document.body.classList.toggle('phone');e.target.textContent=phone?'عرض الآيباد':'عرض الآيفون'};show(layouts.pair);

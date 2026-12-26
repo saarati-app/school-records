@@ -1,7 +1,7 @@
 name: Dot clean shell acceptance
 on:
   push:
-    branches: [task/clean-v5-shell-20261225, hani-v5-6-development, task/clean-v5-integrated-20261225]
+    branches: [task/clean-all-pdf-scroll-20261226, task/clean-v5-shell-20261225, hani-v5-6-development, task/clean-v5-integrated-20261225]
 permissions:
   contents: read
 jobs:

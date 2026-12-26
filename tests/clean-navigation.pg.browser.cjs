@@ -1,0 +1,60 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{Pool}=require('pg'),{chromium,webkit}=require('playwright'),{PDFDocument}=require('pdf-lib');
+const root=path.join(__dirname,'..'),{serve,sessions}=require('../server-development/sequential-http.cjs');
+const {createHash}=require('node:crypto');
+const ink={version:1,strokes:[{width:.014,points:[[.12,.15],[.45,.55],[.88,.2]]}]};
+test('mobile and desktop navigation: natural back, direct waiting PDF, immediate meeting periods', {timeout:180000},async()=>{
+ const dsn=process.env.HANI_CLEAN_DOC_DB;assert.ok(dsn);const u=new URL(dsn);assert.equal(u.pathname,'/hani_clean_docs');assert.ok(['localhost','127.0.0.1'].includes(u.hostname)||(process.env.GITHUB_ACTIONS==='true'&&u.hostname==='postgres'));const pool=new Pool({connectionString:dsn});let server,browsers=[];
+ const m={id:'clean-owner'},t={id:'clean-teacher-a'},b={id:'clean-teacher-b'},foreign={id:'clean-foreign'},student='clean-pupil',school='clean-fixture';
+ try{
+  for(const n of ['schema','sessions','student-schema','legacy-stage','staff-account-binding','daily-device','student-period-workflow','academic-terms','notification-receipts','manager-identity'])await pool.query(fs.readFileSync(path.join(root,'server-development',n+'.sql'),'utf8'));
+  await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ($1,$5,'manager'),($2,$5,'teacher'),($3,$5,'teacher'),($4,'foreign-fixture','teacher'),($6,$5,'student')",[m.id,t.id,b.id,foreign.id,school,student]);
+  const auth=sessions(pool),store=require('../server-development/sequential-store.cjs').open(pool,{numbering:true,requireApprovalStamp:true}),stage=require('../server-development/legacy-stage.cjs').open(pool,{numbering:true}),academicTerms=require('../server-development/academic-terms.cjs').open(pool),managerIdentity=require('../server-development/manager-identity.cjs').open(pool);
+  await auth.provision(t.id,'FixtureTeacher-A123');await auth.provision(b.id,'FixtureTeacher-B123');
+  await academicTerms.save(m,{academicYear:'1448',semester:1,from:'2026-08-01',to:'2027-01-31',expectedAccount:m.id,expectedRevision:0,reviewed:true});
+  await stage.write(m,{revision:0,expectedAccount:m.id,payload:{schema:1,school:'مدرسة اختبار',director:'مدير تجريبي',year:'١٤٤٨',sem12:1,staff:[{id:'src-a',name:'معلم تجريبي أ',roles:['معلم','الموجه الطلابي']},{id:'src-b',name:'معلم تجريبي ب',roles:['معلم','وكيل المدرسة']},{id:'src-unbound',name:'معلم غير مرتبط',roles:['معلم']}],events:[],late:[],letters:[],meetings:[],duties:[],plans:{},serial:1,archives:[],lastSync:null,dirty:true}});
+  await pool.query('INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,$2,$3,$4),($1,$5,$6,$4)',[school,'src-a',t.id,m.id,'src-b',b.id]);
+  await pool.query('INSERT INTO hani_student_profiles(school,student,name,grade,section) VALUES($1,$2,$3,1,$4)',[school,student,'طالب اختبار','أ']);
+  const students=require('../server-development/student-store.cjs').open(pool,{boundRoster:true});await students.timetable(m,1,'أ',1,'2026-08-01',[{period:1,subject:'علوم',teacher:t.id,start:420,end:465}]);
+
+  const raw=require('../server-development/start.cjs').cleanPublicAssets(root,{HANI_PILOT_RELEASE_SHA:'1'.repeat(40),HANI_PILOT_RELEASE_NUMBER:'911',HANI_CLEAN_GENERATION:'2'.repeat(40),HANI_PILOT_DEPLOYED_AT:'2028-01-01T00:00:00Z'});
+  const notification=require('../server-development/notification-inbox.cjs').open(pool),staff=require('../server-development/staff-ledger.cjs').open(pool,{boundRoster:true});
+  server=serve(store,auth,raw,{legacyStage:stage,academicTerms,staffLedger:staff,notificationInbox:notification,managerIdentity,allowInsecureDevelopment:true});
+  await new Promise((y,n)=>{server.once('error',n);server.listen(0,'127.0.0.1',y)});const origin='http://127.0.0.1:'+server.address().port;
+  const token=await auth.issue(m.id);
+  const call=(p,data)=>fetch(origin+'/api/signing/'+p,{method:data===undefined?'GET':'POST',headers:{Authorization:'Bearer '+token,'x-hani-academic-year':'1448','x-hani-semester':'1','Content-Type':'application/json'},...(data===undefined?{}:{body:JSON.stringify(data)})});
+  const day='2026-12-28',ev={key:'ui-absence-'+createHash('sha256').update(JSON.stringify(['staff-absence-ui-v1',m.id,t.id,day,day])).digest('hex'),teacher:t.id,kind:'absence',from:day,to:day,note:''};
+  // Real persisted absence and waiting: use the current scoped HTTP planning and publication path.
+  const planReply=await call('staff-ledger/waiting-plan',{expectedAccount:m.id,events:[ev],createDrafts:true,choices:{}});assert.equal(planReply.status,200,await planReply.clone().text());const plan=await planReply.json();
+  const issued=await call('staff-ledger/batch-absence',{expectedAccount:m.id,events:plan.events,createDrafts:true,waitingPlan:{fingerprint:plan.fingerprint,choices:{}},ink});assert.equal(issued.status,200,await issued.clone().text());
+  const expected=await call('staff-ledger/archive.pdf?kind=waiting&expectedAccount='+m.id);assert.equal(expected.status,200);assert.equal((await PDFDocument.load(await expected.arrayBuffer())).getPageCount(),1);
+  for(const [engine,opts] of [[chromium,{viewport:{width:1280,height:800}}],[webkit,{viewport:{width:390,height:844},isMobile:true,hasTouch:true}]]){
+    const browser=await engine.launch();browsers.push(browser);const ctx=await browser.newContext(opts);await ctx.addCookies([{name:'hani_session_manager',value:token,url:origin,httpOnly:true,sameSite:'Strict'}]);const page=await ctx.newPage();
+    await page.route('**/api/signing/**',async route=>{await new Promise(r=>setTimeout(r,240));await route.continue()});
+    await page.goto(origin+'/clean-v5/index.html?role=manager');await page.locator('[data-view=home]').waitFor();
+    const tap=async locator=>opts.hasTouch?locator.tap():locator.click();
+    await tap(page.locator('[data-folder-route=records]'));await page.locator('[data-view=records]').waitFor();
+    const dailyStart=Date.now();await tap(page.locator('[data-folder-route=records-daily]'));await page.locator('[data-view=records-daily] [data-folder-route=waiting]').waitFor();const dailyMs=Date.now()-dailyStart;assert.ok(dailyMs<1000,'daily cards are visible before secondary PDF network '+dailyMs+'ms');
+    const bg=await page.locator('#section-back').evaluate(e=>getComputedStyle(e).backgroundColor);assert.equal(bg,'rgb(40, 101, 84)');
+    await tap(page.locator('#section-back'));await page.locator('[data-view=records]').waitFor();
+    assert.equal(await page.locator('#section-back').evaluate(e=>getComputedStyle(e).backgroundColor),bg,'back button restores original green despite touch hover');
+    await tap(page.locator('[data-folder-route=records-daily]'));await page.locator('[data-view=records-daily]').waitFor();
+    const source=page.url();let requested=0,release;
+    const gate=new Promise(resolve=>release=resolve);
+    await page.route('**/staff-ledger/archive.pdf?*',async(route)=>{requested++;await gate;await route.continue();});
+    await tap(page.locator('[data-folder-route=waiting]'));
+    await page.waitForFunction(()=>!!document.querySelector('[data-view=records-daily]'));
+    assert.equal(page.url(),source);assert.equal(await page.getByText('عرض سجل الانتظار الكامل PDF',{exact:true}).count(),0);assert.equal(await page.locator('[data-view=waiting]').count(),0);
+    release();await page.locator('dialog.pdf-reader[open] [data-rendered=true]').first().waitFor({timeout:30000});assert.equal(requested,1);assert.equal(page.url(),source);
+    await tap(page.locator('dialog.pdf-reader[open]').getByRole('button',{name:'رجوع',exact:true}));await page.locator('dialog.pdf-reader[open]').waitFor({state:'hidden'});assert.equal(page.url(),source);assert.equal(await page.locator('[data-view=records-daily]').count(),1);
+    await page.unroute('**/staff-ledger/archive.pdf?*');
+    await tap(page.locator('#section-back'));await page.locator('[data-view=records]').waitFor();await tap(page.locator('[data-folder-route=records-annual]'));await page.locator('[data-view=records-annual]').waitFor();
+    let blocked=0;await page.route('**/clean-documents/catalog',async route=>{blocked++;await route.abort()});
+    const start=Date.now();await tap(page.locator('[data-folder-route=meetings]'));await page.locator('[data-meeting-period="1"] .doc-record-main').waitFor({timeout:2000});assert.equal(blocked,0,'period chooser must not fetch a catalog');assert.equal(await page.locator('[data-meeting-period="2"] .doc-record-main').count(),1);
+    console.log('HANI_NAV_REAL_'+engine.name().toUpperCase()+'_PASS back=green waiting=direct artificialRTT=240ms daily='+dailyMs+'ms periodPicker='+ (Date.now()-start)+'ms');
+    await page.unroute('**/clean-documents/catalog');await tap(page.locator('[data-meeting-period="1"] .doc-record-main'));await page.locator('[data-view=meetings] .doc-status').first().waitFor({timeout:20000});
+    await page.goto(origin+'/clean-v5/index.html?role=manager&view=waiting');await page.locator('dialog.pdf-reader[open] [data-rendered=true]').first().waitFor({timeout:30000});assert.equal(await page.locator('[data-view=records-daily]').count(),1);assert.equal(new URL(page.url()).searchParams.get('view'),'records-daily','old deep link opens from actual daily view without old page');
+    await ctx.close();
+  }
+ }finally{for(const b of browsers)await b.close();if(server){server.closeAllConnections?.();await new Promise(r=>server.close(r));}await pool.end();}
+});

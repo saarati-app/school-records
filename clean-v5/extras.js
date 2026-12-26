@@ -88,7 +88,7 @@ export async function toggleFavorite(ctx,route){
 export async function loadOrganizer(ctx){return (await prefs(ctx)).data.organizer}
 export async function organizeCards(ctx,parent,items){
  if(ctx.me.role!=='manager')return items;
- const {data}=await prefs(ctx),organizer=data.organizer,seen=new Set(),out=[];
+ const data=ctx.readPresentationPreferences?norm(await ctx.readPresentationPreferences()):(await prefs(ctx)).data,organizer=data.organizer,seen=new Set(),out=[];
  for(const item of items){if(seen.has(item.name))continue;seen.add(item.name);const placement=organizer[item.name]?.parent;if(!placement||placement===parent)out.push({...item,title:organizer[item.name]?.label||item.title});}
  for(const [name,value] of Object.entries(organizer))if(value.parent===parent&&!seen.has(name)){out.push({name,title:value.label||labels[name],subtitle:'قسم من أقسام المنظومة'});seen.add(name)}
  for(const v of Object.values(data.shortcuts||{}))if(v.parent===parent&&v.origin!==parent)out.push({name:v.target.name,params:v.target.params,key:key(v.target),title:v.label||v.title,originalTitle:v.title,subtitle:'نموذج معتمد',template:true,origin:v.origin});
@@ -137,7 +137,7 @@ export function folderMenu(ctx,route,{parent,title,origin}={}){
  }
  return details;
 }
-export async function loadTemplatePreferences(ctx){return (await prefs(ctx)).data.shortcuts;}
+export async function loadTemplatePreferences(ctx){return (ctx.readPresentationPreferences?norm(await ctx.readPresentationPreferences()):(await prefs(ctx)).data).shortcuts;}
 export function resolveTemplateView(prefs,route,title,origin){return templateView(prefs||{},route,title,origin);}
 export function relocatedTemplates(prefs,parent){return Object.values(prefs||{}).filter(v=>v.parent===parent&&v.origin!==parent);}
 function templatePreferenceDialog(ctx,route,title,origin,parent,kind){

@@ -1,0 +1,31 @@
+name: V5 direct archive navigation
+on:
+  push:
+    branches: ['task/v556-navigation']
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: hani_clean_docs
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: hani_fixture
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      HANI_CLEAN_DOC_DB: postgresql://hani_test:hani_fixture@127.0.0.1:5432/hani_clean_docs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: sudo apt-get update && sudo apt-get install -y weasyprint fonts-noto-core poppler-utils
+      - run: npx playwright install --with-deps chromium webkit
+      - run: node --test tests/clean-navigation.pg.browser.cjs

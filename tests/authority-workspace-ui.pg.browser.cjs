@@ -15,7 +15,7 @@ test('clean UI: real registry grants, same teacher session, restricted workspace
  ]);
  const generation='2'.repeat(40),assets=require('../server-development/start.cjs').cleanPublicAssets(root,{HANI_PILOT_RELEASE_SHA:'1'.repeat(40),HANI_PILOT_RELEASE_NUMBER:'952',HANI_CLEAN_GENERATION:generation,HANI_PILOT_DEPLOYED_AT:'2026-12-24T00:00:00Z'});
  // Route-bound transport probe only in this disposable browser fixture. The production absence.js retains its guard until operational adapter acceptance.
- assets['/clean-v5/absence.js'].body=Buffer.from(`export async function mount(root,ctx){root.dataset.fixtureActorRole=ctx.me.role;root.dataset.fixtureActorAccount=ctx.me.id;root.dataset.fixtureGrant=ctx.authority?.grant.id||'';root.textContent='مسار اختباري للتحقق من هوية الحساب فقط';try{await ctx.api('authority-fixture-probe')}catch{}}
+ assets['/clean-v5/absence.js'].body=Buffer.from(`export async function mount(root,ctx){root.dataset.fixtureActorRole=ctx.me.role;root.dataset.fixtureActorAccount=ctx.me.id;root.dataset.fixtureGrant=ctx.authority?.grant.id||'';root.textContent='مسار اختباري للتحقق من هوية الحساب فقط';try{await ctx.api('authority-workspace/teacher-absence/probe')}catch{}}
 `);
  server=serve(records,auth,assets,{allowInsecureDevelopment:true,cleanCutover:true,cleanGeneration:generation,academicTerms:terms,legacyStage:stage,schoolAuthority:H.open(pool,{registry}),accountAdmin:require('../server-development/account-admin.cjs').open(pool)});await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port;chrome=await chromium.launch();safari=await webkit.launch();
  fs.mkdirSync('/tmp/hani-authority-ui',{recursive:true});

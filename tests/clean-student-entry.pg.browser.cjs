@@ -44,8 +44,8 @@ test('real clean school student register and teacher scheduled lesson entry',{ti
   const manager=await login('manager',m.id),teacher=await login('teacher',school+'-teacher');
   try{
     const p=teacher.p,mp=manager.p;
-    const dayParts=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{day:'numeric',month:'numeric',year:'numeric',timeZone:'UTC'}).formatToParts(new Date(date+'T12:00:00Z'));
-    async function chooseDate(page){for(const [type,label] of [['day','اليوم'],['month','الشهر'],['year','السنة']])await page.getByLabel('التاريخ: '+label+(type==='year'?' الهجرية':' الهجري'),{exact:true}).fill(dayParts.find(x=>x.type===type).value);await page.getByRole('button',{name:'عرض التاريخ',exact:true}).click()}
+    async function chooseDate(page){const picker=page.getByRole('button',{name:'التاريخ — اختيار التاريخ الهجري',exact:true});await picker.click();const cal=page.locator('dialog.school-hijri-calendar[open]'),cell=cal.locator('[data-date="'+date+'"]');for(let step=0;step<15&&!(await cell.count());step++){const first=await cal.locator('[data-date]').first().getAttribute('data-date');await cal.getByRole('button',{name:date<first?'الشهر السابق':'الشهر التالي',exact:true}).click();}assert.equal(await cell.count(),1);assert.equal(await cell.isDisabled(),false);await cell.click();await page.getByRole('button',{name:'التاريخ — اختيار التاريخ الهجري',exact:true}).waitFor();await page.waitForFunction(d=>document.querySelector('.school-date-control')?.dataset.date===d,date);}
+
     assert.deepEqual(await p.locator('[data-view=home] .folder').evaluateAll(es=>es.map(e=>e.dataset.folderRoute)),['teacher-work','class-followup','messages','portfolio']);
     await p.locator('[data-folder-route=class-followup]').click();await p.getByRole('heading',{name:'حصصي ومتابعة الطلاب'}).waitFor();await chooseDate(p);await p.getByText(/الحصة 1 — علوم/).first().click();await p.getByText(/كشف الطلاب غير مجهز/).waitFor();
     await mp.locator('[data-folder-route=records]').click();await mp.getByText('السجلات اليومية',{exact:true}).click();await mp.getByText('سجل غياب الطلاب',{exact:true}).click();await mp.getByRole('heading',{name:'سجل غياب الطلاب'}).waitFor();await chooseDate(mp);await mp.locator('[data-student="'+pupil+'"] [data-period="1"]').waitFor();assert.equal(await mp.locator('[data-student="'+pupil+'"] [data-period="1"]').isDisabled(),true);assert.equal(await mp.getByRole('button',{name:'توقيت / تذكير',exact:true}).count(),1);assert.equal(await mp.getByRole('button',{name:'تجهيز كشف اليوم',exact:true}).count(),0);assert.equal((await students.list(m,date))[0].version,1);await mp.screenshot({path:path.join(root,'test-artifacts/clean-task-shell','student-auto-'+key+'.png')});
@@ -60,4 +60,5 @@ test('real clean school student register and teacher scheduled lesson entry',{ti
  }
  }finally{for(const b of browsers)await b.close();if(server){server.closeAllConnections();await new Promise(r=>server.close(r))}if(appPool)await appPool.end();await pool.end()}
 });
+
 

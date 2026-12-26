@@ -253,7 +253,7 @@ canvas.clean-task-ink,.clean-task-sign-side canvas.clean-task-ink{height:clamp(2
 @media(max-width:649px){.clean-manager-task-list .clean-task-card>.clean-task-meta{gap:3px 7px}.clean-manager-task-list .clean-task-row-action{font-size:.91rem}.clean-manager-task-list .clean-task-row-controls{margin-inline-start:0}}
 /* Larger normal task ink, bounded by the viewport; no cyclic percent-height canvas layout. */
 @media(min-width:700px){
- [data-view=task]:not(.paper-authority-surface):not(.clean-authority-absence-decision):not(.clean-task-meeting) .clean-task-signature canvas.clean-task-ink{height:clamp(280px,46vh,410px)}
+ [data-view=task]:not(.paper-authority-surface):not(.clean-authority-absence-decision):not(.clean-task-meeting):not(.clean-task-signature-only) .clean-task-signature canvas.clean-task-ink{height:clamp(280px,46vh,410px)}
 }
 
 /* Manager task heading and large counters fit without wasting a line on duplicate totals. */
@@ -270,3 +270,34 @@ canvas.clean-task-ink,.clean-task-sign-side canvas.clean-task-ink{height:clamp(2
 .clean-manager-task-tabs button:nth-child(2)[aria-pressed=true]{background:#fff3d7;border-color:#d6ad63;color:#78520f}
 .clean-manager-task-tabs button:nth-child(3)[aria-pressed=true]{background:#d6efe1;border-color:#86b69b;color:#215e42}
 @media(max-width:649px){.clean-manager-task-tabs button{display:grid;gap:2px;padding:5px 3px;min-height:51px}.clean-manager-task-tabs span{font-size:.76rem}.clean-manager-task-tabs strong{font-size:1.5rem}}
+
+/* Signature-only tasks have no data-entry column: one wide ink surface and
+   a small summary above it, with preview and submit immediately below. */
+[data-view=task].clean-task-signature-only .clean-task-heading{margin:0 0 4px;gap:4px 9px;align-items:center}
+[data-view=task].clean-task-signature-only .clean-task-heading h2{font-size:clamp(1.25rem,2.1vw,1.65rem);line-height:1.2;margin:0}
+[data-view=task].clean-task-signature-only .clean-task-heading p{font-size:.9rem;line-height:1.35;margin:0;flex-basis:100%}
+[data-view=task].clean-task-signature-only>.clean-task-error:empty{display:none}
+[data-view=task].clean-task-signature-only .clean-task-split{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin:4px 0;min-width:0}
+[data-view=task].clean-task-signature-only .clean-task-split>.clean-task-material{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding:3px 8px;min-height:0;border:0;background:transparent;box-shadow:none}
+[data-view=task].clean-task-signature-only .clean-task-material>.clean-task-intent{margin:0;gap:4px 8px;font-size:.94rem}
+[data-view=task].clean-task-signature-only .clean-task-material>.clean-task-purpose{margin:0;font-size:1rem}
+[data-view=task].clean-task-signature-only .clean-task-signature-plan{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;padding:4px 7px;margin:0;font-size:.8rem;min-width:0;flex:1 1 100%}
+[data-view=task].clean-task-signature-only .clean-task-signature-plan .row{min-height:0;display:flex;gap:3px;padding:2px 5px;margin:0}
+[data-view=task].clean-task-signature-only .clean-task-signature-plan .row>span:first-child{font-size:.82rem}
+[data-view=task].clean-task-signature-only .clean-task-signature-plan .clean-task-badge{padding:2px 5px;font-size:.76rem}
+[data-view=task].clean-task-signature-only .clean-task-split>.clean-task-sign-side{padding:8px;gap:4px;min-height:0;border-radius:15px}
+[data-view=task].clean-task-signature-only .clean-task-signature{display:grid;gap:5px;padding:0}
+[data-view=task].clean-task-signature-only .clean-task-signature .signature-heading{min-height:27px}
+[data-view=task].clean-task-signature-only .clean-task-signature canvas.clean-task-ink{height:clamp(230px,34vh,300px);width:100%;max-height:none;min-height:0}
+[data-view=task].clean-task-signature-only .manager-ink-actions{margin:0;gap:4px}
+[data-view=task].clean-task-signature-only .manager-ink-actions button{min-height:34px;padding:4px 9px}
+[data-view=task].clean-task-signature-only .clean-task-footer{margin:5px 0 0;gap:6px}
+[data-view=task].clean-task-signature-only .clean-task-footer-actions>.primary,[data-view=task].clean-task-signature-only .clean-task-footer-previews .clean-task-pdf{min-height:53px;padding:5px 10px;line-height:1.2}
+@media(min-width:700px) and (max-height:850px){
+ [data-view=task].clean-task-signature-only .clean-task-signature canvas.clean-task-ink{height:clamp(220px,32vh,270px)}
+}
+@media(max-width:649px){
+ [data-view=task].clean-task-signature-only .clean-task-heading p{font-size:.86rem}
+ [data-view=task].clean-task-signature-only .clean-task-signature canvas.clean-task-ink{height:clamp(235px,33vh,292px)}
+ [data-view=task].clean-task-signature-only .clean-task-footer{grid-template-columns:minmax(0,1fr)}
+}

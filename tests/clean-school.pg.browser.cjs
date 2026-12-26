@@ -3,7 +3,8 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{Pool}=require('pg'),{chromium,webkit,devices}=require('playwright');
 const {serve,sessions}=require('../server-development/sequential-http.cjs');
 const root=path.join(__dirname,'..'),source=file=>fs.readFileSync(path.join(root,file)),artifact=process.env.HANI_TIMETABLE_ARTIFACTS;if(artifact)fs.mkdirSync(artifact,{recursive:true});
-async function fillHijri(page,title,iso){const parts=new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'numeric',year:'numeric',timeZone:'Asia/Riyadh'}).formatToParts(new Date(iso+'T12:00:00Z'));for(const [part,ar] of [['day','اليوم الهجري'],['month','الشهر الهجري'],['year','السنة الهجرية']])await page.getByLabel(title+': '+ar,{exact:true}).fill(parts.find(p=>p.type===part).value)}
+async function fillHijri(page,title,iso){const picker=page.getByRole('button',{name:title+' — اختيار التاريخ الهجري',exact:true});await picker.click();const cal=page.locator('dialog.school-hijri-calendar[open]'),cell=cal.locator('[data-date="'+iso+'"]');for(let step=0;step<18&&!(await cell.count());step++){const first=await cal.locator('[data-date]').first().getAttribute('data-date');await cal.getByRole('button',{name:iso<first?'الشهر السابق':'الشهر التالي',exact:true}).click();}assert.equal(await cell.count(),1);assert.equal(await cell.isDisabled(),false);await cell.click();assert.equal(await picker.getAttribute('data-date'),iso)}
+
 test('clean school setup, teacher and parent credentials, schedule linkage and daily attendance through one document',{timeout:240000},async()=>{
  const u=new URL(process.env.HANI_CLEAN_SCHOOL_DB);assert.equal(u.pathname,'/hani_clean_school');assert.equal(u.username,'hani_test');assert.ok(u.hostname==='127.0.0.1'||process.env.GITHUB_ACTIONS==='true'&&u.hostname==='postgres');
  const pool=new Pool({connectionString:u.href});let server;const browsers=[];
@@ -56,5 +57,6 @@ test('clean school setup, teacher and parent credentials, schedule linkage and d
   }
  }finally{for(const b of browsers)await b.close();if(server)await new Promise(r=>server.close(r));await pool.end()}
 });
+
 
 

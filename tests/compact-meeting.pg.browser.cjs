@@ -21,10 +21,12 @@ test('Compact meeting author to actual teacher signatures and stamped PDF',{time
  const contexts={};const pages={};
  for(const [who,role] of [['m','manager'],['t','teacher'],['b','teacher']]){const cx=await browser.newContext({viewport:{width:1024,height:768},isMobile:true,hasTouch:true});await cx.addCookies([{name:'hani_session_'+role,value:tokens[who],url:origin,httpOnly:true,sameSite:'Strict'}]);contexts[who]=cx;pages[who]=await cx.newPage();await pages[who].goto(origin+'/clean-v5/index.html?role='+role);await pages[who].locator('[data-view=home]').waitFor();}
  const manager=pages.m;
+ const chooseSchoolDate=async(view,label,date)=>{const picker=view.getByRole('button',{name:label+' — اختيار التاريخ الهجري',exact:true});await picker.click();const cal=manager.locator('dialog.school-hijri-calendar[open]'),cell=cal.locator('[data-date="'+date+'"]');for(let step=0;step<15&&!(await cell.count());step++){const first=await cal.locator('[data-date]').first().getAttribute('data-date');await cal.getByRole('button',{name:date<first?'الشهر السابق':'الشهر التالي',exact:true}).click();}assert.equal(await cell.count(),1);const weekends=cal.locator('[data-date="2026-12-25"],[data-date="2026-12-26"]');for(const node of await weekends.all())assert.equal(await node.isDisabled(),true);await cell.click();assert.equal(await picker.getAttribute('data-date'),date);};
+
  const png=await manager.evaluate(()=>{const c=document.createElement('canvas');c.width=96;c.height=96;const x=c.getContext('2d');x.strokeStyle='#194da6';x.lineWidth=4;x.beginPath();x.arc(48,48,40,0,2*Math.PI);x.stroke();x.font='bold 16px sans-serif';x.fillStyle='#194da6';x.textAlign='center';x.fillText('TEST',48,52);return c.toDataURL('image/png').split(',')[1]});
  const saved=await managerIdentity.save(m,{expectedAccount:m.id,revision:0,signature:null,stamp:{type:'image/png',data:png}});
  const snap=async(p,folder,name)=>{await p.screenshot({path:path.join(folder,name+'.png'),animations:'disabled'});};
- const draw=async(p,canvas)=>{await canvas.scrollIntoViewIfNeeded();const d=await canvas.boundingBox();assert.ok(d&&d.height>=180);await p.mouse.move(d.x+30,d.y+35);await p.mouse.down();await p.mouse.move(d.x+105,d.y+80,{steps:5});await p.mouse.move(d.x+170,d.y+25,{steps:5});await p.mouse.up();};
+ const draw=async(p,canvas)=>{await p.locator('dialog.pdf-reader[open]').waitFor({state:'hidden'});await canvas.evaluate(c=>c.scrollIntoView({block:'center',inline:'nearest'}));const el=await canvas.elementHandle();await p.waitForFunction(c=>{const r=c.getBoundingClientRect();return [[.25,.45],[.45,.6],[.64,.4]].every(([x,y])=>document.elementFromPoint(r.left+r.width*x,r.top+r.height*y)===c)},el,{timeout:10000});const d=await canvas.boundingBox();assert.ok(d&&d.height>=180);await p.mouse.move(d.x+d.width*.25,d.y+d.height*.45);await p.mouse.down();await p.mouse.move(d.x+d.width*.45,d.y+d.height*.6,{steps:5});await p.mouse.move(d.x+d.width*.64,d.y+d.height*.4,{steps:5});await p.mouse.up();assert.ok(await canvas.evaluate(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(let i=0;i<d.length;i+=4)if(d[i+3]>100&&d[i+2]>d[i]+30&&d[i+2]>d[i+1]+30)return true;return false;}),'real pointer must leave blue ink');};
  const cases=[{name:'01-general',templateId:12,duties:[],title:'اجتماع استراتيجيات التعليم والتعلم'},{name:'02-committee',templateId:16,committee:'اللجنة الإدارية',duties:[m.id,t.id,b.id],title:'اللجنة الإدارية'},{name:'03-role',templateId:20,roleName:'وكيل المدرسة',duties:[b.id],title:'توزيع مهام'}];
  const cat=await json('m','clean-documents/catalog');cases[2].templateId=cat.roles.find(x=>x.name==='وكيل المدرسة').templateId;
  // Direct API cannot publish an unsealed new meeting in the production mode.
@@ -32,7 +34,7 @@ test('Compact meeting author to actual teacher signatures and stamped PDF',{time
  const denied=await call('m','records/'+unstamped.id+'/sign',{version:unstamped.version,slot:'manager',ink,method:'remote',size:1});assert.equal(denied.status,409);assert.equal((await call('t','records/'+unstamped.id)).status,404);
  for(const spec of cases){
   const folder=path.join(proof,spec.name);fs.mkdirSync(folder,{recursive:true});const params=new URLSearchParams({role:'manager',view:'meeting',templateId:String(spec.templateId),...(spec.committee?{committee:spec.committee}:{}),...(spec.roleName?{roleName:spec.roleName}:{})});await manager.goto(origin+'/clean-v5/index.html?'+params);const view=manager.locator('[data-view=meeting]');await view.locator('.doc-meeting-content>summary').waitFor();assert.equal(await view.getByLabel('محاور الاجتماع').isVisible(),false);assert.ok((await view.getByLabel('القرارات المعتمدة').inputValue()).length>10);
-  await view.getByLabel('تاريخ الاجتماع',{exact:true}).fill('15/07/1448');await view.getByLabel('وقت الاجتماع').fill('09:00');
+  await chooseSchoolDate(view,'تاريخ الاجتماع','2026-12-24');await view.getByLabel('وقت الاجتماع').fill('09:00');
   if(spec.duties.length){const duties=await view.locator('.doc-meeting-duties input:checked').evaluateAll(nodes=>nodes.map(n=>n.value));assert.deepEqual(new Set(duties),new Set(spec.duties));}
   await view.locator('.doc-meeting-people').last().locator('input[value="'+t.id+'"]').check();await view.locator('.doc-meeting-people').last().locator('input[value="'+b.id+'"]').check();
   await view.locator('.doc-meeting-content>summary').click();assert.ok(await view.getByLabel('محاور الاجتماع').isVisible());await view.locator('.doc-meeting-content>summary').click();
@@ -54,13 +56,13 @@ test('Compact meeting author to actual teacher signatures and stamped PDF',{time
   await manager.getByRole('button',{name:'رجوع',exact:true}).click();
  }
  // Issuing a letter or acting-principal assignment is equally sealed; no second manager approval.
- for(const [kind,fields,route] of [['letter',{date:'2026-12-24',recipient:'قسم تجريبي',topic:'خطاب تجريبي',content:'محتوى رسمي تجريبي',signers:[]},'blank-letter'],['assignment',{date:'2026-12-24',teacher:b.id,from:'2026-12-24',to:'2026-12-25',reason:'تكليف تجريبي',content:'متابعة العمل'},'assignment-letter']]){
+ for(const [kind,fields,route] of [['letter',{date:'2026-12-24',recipient:'قسم تجريبي',topic:'خطاب تجريبي',content:'محتوى رسمي تجريبي',signers:[]},'blank-letter'],['assignment',{date:'2026-12-24',teacher:b.id,from:'2026-12-24',to:'2026-12-27',reason:'تكليف تجريبي',content:'متابعة العمل'},'assignment-letter']]){
   const draft=await json('m','clean-documents',{kind,requestId:randomUUID(),expectedAccount:m.id,fields},201);
   assert.equal((await call('m','records/'+draft.id+'/sign',{version:draft.version,slot:'manager',ink,method:'remote',size:1})).status,409);
   await manager.goto(origin+'/clean-v5/index.html?role=manager&view='+route);const v=manager.locator('[data-view='+route+']');await v.locator('.doc-sign-box canvas').waitFor();
-  await v.getByLabel('تاريخ الخطاب').fill('15/07/1448');
+  await chooseSchoolDate(v,'تاريخ الخطاب','2026-12-24');
   if(kind==='letter'){await v.getByLabel('إلى',{exact:true}).fill(fields.recipient);await v.getByLabel('الموضوع').fill(fields.topic);await v.getByLabel('نص الخطاب').fill(fields.content);}
-  else{await v.locator('input[type=radio][value="'+b.id+'"]').check();await v.getByLabel('من',{exact:true}).fill('15/07/1448');await v.getByLabel('إلى',{exact:true}).fill('16/07/1448');await v.getByLabel('سبب التكليف').fill(fields.reason);}
+  else{await v.locator('input[type=radio][value="'+b.id+'"]').check();await chooseSchoolDate(v,'من','2026-12-24');await chooseSchoolDate(v,'إلى','2026-12-27');await v.getByLabel('سبب التكليف').fill(fields.reason);}
   await draw(manager,v.locator('.doc-sign-box canvas'));await v.getByRole('button',{name:'تأكيد وإرسال'}).click();await manager.waitForFunction(()=>document.querySelector('.doc-form-status')?.textContent==='اختر ختم المدرسة قبل إرسال المستند.');
   await v.getByRole('button',{name:'استخدام ختم المدرسة المحفوظ',exact:true}).click();await v.locator('.doc-assignment-stamp img:not([hidden])').waitFor();
   const send=manager.waitForResponse(r=>r.url().endsWith('/sign')&&r.request().method()==='POST');await v.getByRole('button',{name:'تأكيد وإرسال'}).click();const response=await send;assert.equal(response.status(),200,await response.text());let issued=await response.json();assert.equal(issued.cleanDocument.fields.stampRevision,saved.revision);
@@ -71,3 +73,4 @@ test('Compact meeting author to actual teacher signatures and stamped PDF',{time
  }finally{await browser.close()}
  }finally{if(server)await new Promise(resolve=>server.close(resolve));await pool.end()}
 });
+

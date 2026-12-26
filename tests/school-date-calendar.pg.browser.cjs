@@ -23,6 +23,9 @@ test('shared Hijri school calendar actual clean portal Chromium/WebKit and schoo
  const weekend=Array.from({length:12},(_,i)=>dayPlus(today,i)).find(x=>calendar.weeklyOff(x)),thu=Array.from({length:7},(_,i)=>dayPlus(today,i)).find(x=>new Date(x+'T12:00:00Z').getUTCDay()===4),sun=dayPlus(thu,3);
  assert.doesNotThrow(()=>calendar.assertStaffRange([],thu,sun));
  assert.throws(()=>calendar.assertStaffRange([],weekend,weekend),e=>e.status===409);
+ const staffTest=require('../server-development/staff-ledger.cjs').open(pool,{reviewedCalendar:true,boundRoster:true,numbering:true});
+ await assert.rejects(staffTest.add(m,{key:'bad-weekend',teacher:o.id,kind:'absence',from:weekend,to:weekend,note:''},scope),e=>e.status===409);
+ const cross=await staffTest.add(m,{key:'cross-weekend',teacher:o.id,kind:'absence',from:thu,to:sun,note:'اختبار يومي دوام'},scope);assert.equal(cross.created,true);assert.deepEqual(cross.waiting.map(x=>x.date),[thu,sun]);
  await assert.rejects(records.createPaperAttendance(m,{teacher:t.id,date:weekend},scope),e=>e.status===409);
  // Administrative permission windows may begin on a holiday; work dates still cannot.
  const grant=await tx(c=>A.create(c,m,scope,grantInput,{validateScope:P.capabilities()[0].validateScope,validateAllScopes:true}));assert.equal(grant.from,today);assert.equal((await http(d,'create','POST',{expectedAccount:d.id,teacher:t.id,date:weekend},grant.id)).status,409);await tx(c=>A.revoke(c,m,scope,grant.id,{expectedAccount:m.id,revision:grant.revision}));
@@ -36,7 +39,7 @@ test('shared Hijri school calendar actual clean portal Chromium/WebKit and schoo
  fs.mkdirSync('/tmp/hani-date-test',{recursive:true});
  for(const [engine,opts,key] of devicesUnderTest){
   const context=await engine.newContext(opts);await context.addCookies([{name:'hani_session_manager',value:tokens[m.id],url:origin,httpOnly:true,sameSite:'Strict'}]);const page=await context.newPage();
-  for(const [view,extra] of [['hodoor','&mode=new'],['absence-new',''],['blank-letter',''],['meeting','&templateId=15'],['reminders',''],['authority-create','&mode=acting']]){
+  for(const [view,extra] of [['hodoor','&mode=new'],['absence-new',''],['blank-letter',''],['assignment-letter',''],['weekly','&new=true'],['meeting','&templateId=15'],['reminders',''],['authority-create','&mode=acting']]){
    await page.goto(origin+'/clean-v5/index.html?role=manager&view='+view+extra);
    const control=page.locator('.school-date-control').first();await control.waitFor({timeout:25000});assert.equal(await page.locator('input[type=date]').count(),0);
    await control.click();const dialog=page.locator('dialog.school-hijri-calendar[open]');await dialog.waitFor();assert.ok(await dialog.locator('.school-calendar-day:disabled').count()>0);

@@ -1,0 +1,31 @@
+name: Supervisor portfolio PDF scope
+on:
+  push:
+    branches: [task/supervisor-portfolio-20261226, 'task/clean-rebuild-*', task/clean-v5-integrated-20261225, hani-v5-6-development]
+permissions:
+  contents: read
+jobs:
+  supervisor-pg:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_supervisor_portfolio
+        ports: [5432:5432]
+        options: --health-cmd "pg_isready -U hani_test -d hani_supervisor_portfolio" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_SUPERVISOR_PORTFOLIO_DB: postgresql://hani_test:synthetic_fixture@127.0.0.1:5432/hani_supervisor_portfolio
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund
+      - run: sudo apt-get update && sudo apt-get install -y weasyprint fonts-noto-core poppler-utils
+      - run: node --test tests/supervisor-portfolio.pg.cjs

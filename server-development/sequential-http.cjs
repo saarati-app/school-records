@@ -44,6 +44,19 @@ if(cleanAcademic){
 async function guardDates(from,to=from){if(selectedAcademic||cleanAcademic)academic.checkDates(await termScope(),from,to);}
 async function guardEvents(events){if(selectedAcademic||cleanAcademic){if(!Array.isArray(events))fail(400,'Invalid dated events');for(const e of events)await guardDates(e.from||e.date||e.day,e.to||e.from||e.date||e.day);}}
 
+if((p==='/api/signing/supervisor-portfolio'||p.startsWith('/api/signing/supervisor-portfolio/'))&&options.directorPortfolio&&options.teacherPortfolio){
+ const supervisor=await auth.profile(a);if(supervisor.role!=='supervisor')fail(403,'المشرف التربوي فقط');
+ if(req.method!=='GET')fail(405,'Method not allowed');
+ const q=parsedUrl.searchParams;if(q.getAll('year').length!==1)fail(400,'حدد العام الدراسي.');
+ const scope=await termScope(),year=q.get('year'),director=options.directorPortfolio;
+ res.setHeader('Cache-Control','no-store');res.setHeader('Pragma','no-cache');
+ if(p==='/api/signing/supervisor-portfolio'){if(q.has('owner')||q.has('kind'))fail(400,'Invalid selection');const data=await director.supervisorDirectory(supervisor,year,scope);return res.end(JSON.stringify(data));}
+ if(p!=='/api/signing/supervisor-portfolio/pdf')fail(404,'Not found');
+ if(q.getAll('owner').length!==1||q.getAll('kind').length!==1||!['teacher','director'].includes(q.get('kind'))||!q.get('owner'))fail(400,'اختر ملف الإنجاز.');
+ const owner=q.get('owner'),kind=q.get('kind'),bytes=kind==='teacher'?await options.teacherPortfolio.supervisorPdf(supervisor,owner,year,scope):await director.supervisorPdf(supervisor,owner,year,scope);
+ const live=await auth.profile(await checkRole(await auth.verify(token)));if(live.id!==supervisor.id||live.school!==supervisor.school||live.role!=='supervisor')fail(403,'Account changed');
+ await director.supervisorAuthorize(live,owner,kind,year,scope);res.setHeader('Content-Type','application/pdf');res.setHeader('Content-Disposition','inline; filename="school-portfolio.pdf"');return res.end(bytes);
+}
 if(p==='/api/signing/teacher-portfolio/pdf'&&options.teacherPortfolio){
  if(req.method!=='GET')fail(405,'Method not allowed');
  const q=parsedUrl.searchParams;if(q.getAll('year').length!==1||q.getAll('teacher').length>1)fail(400,'حدد العام الدراسي والمعلم.');

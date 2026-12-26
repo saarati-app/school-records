@@ -253,7 +253,7 @@ canvas.clean-task-ink,.clean-task-sign-side canvas.clean-task-ink{height:clamp(2
 @media(max-width:649px){.clean-manager-task-list .clean-task-card>.clean-task-meta{gap:3px 7px}.clean-manager-task-list .clean-task-row-action{font-size:.91rem}.clean-manager-task-list .clean-task-row-controls{margin-inline-start:0}}
 /* Larger normal task ink, bounded by the viewport; no cyclic percent-height canvas layout. */
 @media(min-width:700px){
- [data-view=task]:not(.paper-authority-surface):not(.clean-authority-absence-decision):not(.clean-task-meeting) .clean-task-signature canvas.clean-task-ink{height:clamp(280px,46vh,410px)}
+ [data-view=task]:not(.paper-authority-surface):not(.clean-authority-absence-decision):not(.clean-task-meeting):not(.clean-task-signature-only) .clean-task-signature canvas.clean-task-ink{height:clamp(280px,46vh,410px)}
 }
 
 /* Manager task heading and large counters fit without wasting a line on duplicate totals. */

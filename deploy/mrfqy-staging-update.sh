@@ -571,14 +571,14 @@ if [[ -f deploy/school-authority-coverage-release.txt ]]; then
   grep -Fxq "$coverage_hash  ./school-authority-coverage.sql" "$work/new.schema" || exit 8
   if grep -Fq '  ./school-authority-coverage.sql' "$work/old.schema"; then grep -Fxq "$coverage_hash  ./school-authority-coverage.sql" "$work/old.schema" || exit 8; fi
   coverage_ready(){
-    [[ "$(account_query "$1" "SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='hani_school_authority_grants' AND column_name='replacement_for' AND data_type='uuid' AND is_nullable='YES') AND EXISTS(SELECT 1 FROM pg_constraint c JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=ANY(c.conkey) WHERE c.conrelid='public.hani_school_authority_grants'::regclass AND c.confrelid=c.conrelid AND c.contype='f' AND a.attname='replacement_for') AND EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.hani_school_authority_grants'::regclass AND conname='hani_authority_replacement_not_self' AND contype='c' AND convalidated) AND to_regclass('public.hani_authority_replacement') IS NOT NULL AND has_table_privilege('hani','public.hani_school_authority_grants','SELECT') AND has_table_privilege('hani','public.hani_school_authority_grants','INSERT') AND NOT has_column_privilege('hani','public.hani_school_authority_grants','replacement_for','UPDATE') AND NOT has_table_privilege('hani','public.hani_school_authority_grants','DELETE')")" == t ]]
+    [[ "$(account_query "$1" "SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='hani_school_authority_grants' AND column_name='replacement_for' AND data_type='uuid' AND is_nullable='YES') AND EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='hani_school_authority_grants' AND column_name='replacement_absence_fingerprints' AND data_type='ARRAY' AND udt_name='_text' AND is_nullable='YES') AND EXISTS(SELECT 1 FROM pg_constraint c JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=ANY(c.conkey) WHERE c.conrelid='public.hani_school_authority_grants'::regclass AND c.confrelid=c.conrelid AND c.contype='f' AND a.attname='replacement_for') AND EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.hani_school_authority_grants'::regclass AND conname='hani_authority_replacement_not_self' AND contype='c' AND convalidated) AND EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.hani_school_authority_grants'::regclass AND conname='hani_authority_replacement_source' AND contype='c' AND convalidated) AND to_regclass('public.hani_authority_replacement') IS NOT NULL AND has_table_privilege('hani','public.hani_school_authority_grants','SELECT') AND has_table_privilege('hani','public.hani_school_authority_grants','INSERT') AND NOT has_column_privilege('hani','public.hani_school_authority_grants','replacement_for','UPDATE') AND NOT has_column_privilege('hani','public.hani_school_authority_grants','replacement_absence_fingerprints','UPDATE') AND NOT has_table_privilege('hani','public.hani_school_authority_grants','DELETE')")" == t ]]
   }
   if [[ -e "$coverage_marker" || -L "$coverage_marker" ]]; then
     [[ -f "$coverage_marker" && ! -L "$coverage_marker" && "$(cat "$coverage_marker")" == "$coverage_hash" ]] || exit 8
     coverage_ready hani_acceptance || exit 8
     coverage_prepared=true
   else
-    [[ "$(account_query hani_acceptance "SELECT NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='hani_school_authority_grants' AND column_name='replacement_for')")" == t ]] || exit 8
+    [[ "$(account_query hani_acceptance "SELECT NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='hani_school_authority_grants' AND column_name IN ('replacement_for','replacement_absence_fingerprints'))")" == t ]] || exit 8
     coverage_migrate=true
   fi
   for file in "$work/old.schema" "$work/new.schema"; do
@@ -1149,7 +1149,7 @@ if [[ "$coverage_migrate" == true ]]; then
   # Compare exact pre-existing ledger rows excluding only the newly nullable column;
   # additionally compare every other table's full contents. No grants created.
   coverage_old_digest(){
-    account_query "$1" "SELECT (to_jsonb(t)-'replacement_for')::text FROM public.hani_school_authority_grants t ORDER BY (to_jsonb(t)-'replacement_for')::text" | sha256sum | cut -d' ' -f1
+    account_query "$1" "SELECT (to_jsonb(t)-'replacement_for'-'replacement_absence_fingerprints')::text FROM public.hani_school_authority_grants t ORDER BY (to_jsonb(t)-'replacement_for'-'replacement_absence_fingerprints')::text" | sha256sum | cut -d' ' -f1
   }
   coverage_apply(){
     { cat "$coverage_sql"; printf '%s\n' 'GRANT SELECT, INSERT, UPDATE(revoked_at,revoked_by,revision) ON public.hani_school_authority_grants TO hani;'; } | podman exec -i "$db" psql -X -1 -v ON_ERROR_STOP=1 -U postgres -d "$1" -f - >/dev/null
@@ -1161,7 +1161,7 @@ if [[ "$coverage_migrate" == true ]]; then
     coverage_apply "$database"
     if [[ "$database" == "$verify" ]]; then coverage_apply "$database"; fi
     test "$(account_query "$database" "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 51
-    test "$(account_query "$database" "SELECT count(*) FROM public.hani_school_authority_grants WHERE replacement_for IS NOT NULL")" = 0
+    test "$(account_query "$database" "SELECT count(*) FROM public.hani_school_authority_grants WHERE replacement_for IS NOT NULL OR replacement_absence_fingerprints IS NOT NULL")" = 0
     coverage_old_digest "$database" > "$work/coverage-after.$database"; cmp "$work/coverage-before.$database" "$work/coverage-after.$database"
     digest_tables "$database" "coverage-after-$database" "${tables[@]}"
     for table in "${tables[@]}"; do

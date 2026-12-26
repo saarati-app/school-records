@@ -36,3 +36,32 @@ dialog.pdf-reader .pdf-page-slot{position:relative;display:block;width:100%;aspe
 dialog.pdf-reader .pdf-page-slot canvas{position:static;width:100%;max-width:100%;height:auto;object-fit:contain;display:block;margin:0;transform:none}
 dialog.pdf-reader .pdf-page-placeholder{position:absolute;inset:0;display:grid;place-items:center;font-weight:650;color:var(--muted);padding:16px}dialog.pdf-reader .pdf-page-placeholder[hidden]{display:none}
 @media(max-width:600px){dialog.pdf-reader .pdf-stage.continuous-pdf{padding:5px;gap:8px}dialog.pdf-reader .modal-head strong{max-width:45%}}
+
+/* Shared Hijri calendar: one compact control and one modal across school records. */
+.school-date-picker{display:grid;gap:3px;min-width:0;width:100%;align-content:start}
+.school-date-caption{font-weight:650;color:var(--ink)}
+.school-date-picker .school-date-control{display:flex;justify-content:space-between;align-items:center;gap:.6rem;width:100%;min-height:42px;padding:.35rem .65rem;background:var(--paper);border:1px solid var(--line);border-radius:12px;text-align:start;font-size:inherit}
+.school-date-weekday{font-size:1rem;color:var(--ink)}
+.school-date-number{font-weight:700;white-space:nowrap}
+.school-date-hint{font-size:.76rem;line-height:1.4}
+.school-hijri-calendar{max-width:min(420px,calc(100vw - 20px));width:420px;max-height:calc(100dvh - 24px);overflow:auto;border:1px solid var(--line);border-radius:20px;background:var(--paper);padding:16px;color:var(--ink);overscroll-behavior:contain;direction:rtl}
+.school-hijri-calendar::backdrop{background:rgba(14,52,43,.58)}
+body:has(.school-hijri-calendar[open]){overflow:hidden}
+.school-hijri-calendar h2{margin:0 0 10px}
+.school-calendar-nav,.school-calendar-footer{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.school-calendar-nav strong{font-size:1.1rem;text-align:center}
+.school-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:12px 0}
+.school-calendar-dow{font-size:clamp(.62rem,2.8vw,.8rem);text-align:center;overflow:hidden;white-space:nowrap}
+.school-calendar-day{min-width:0!important;min-height:38px!important;padding:4px!important;border-radius:9px!important;font-weight:700}
+.school-calendar-day[aria-pressed=true]{background:var(--primary);color:white}
+.school-calendar-day.today{border:2px solid var(--primary)}
+.school-calendar-day:disabled{background:#eef0ef;border-color:transparent;opacity:.42}
+.school-calendar-footer{justify-content:end}
+
+/* Shared signature controls, no extra panel or canvas overlay. */
+.signature-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;flex-wrap:wrap}
+.signature-heading>strong{font-size:clamp(1rem,1.8vw,1.15rem);font-weight:800;margin:0;color:#174d3e;min-width:0}
+.signature-thickness{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;white-space:nowrap;font-size:.78rem;color:#27574b;line-height:1.2;min-height:26px;margin:0;padding:2px 6px;background:#eaf3ee;border:1px solid #c2d9ce;border-radius:10px;max-width:100%;box-sizing:border-box}
+.signature-thickness input[type=range]{width:86px;height:22px;padding:0;margin:0;min-height:0;accent-color:#194da6;cursor:pointer}
+.signature-thickness-sample{width:21px;border-top:4px solid #194da6;border-radius:5px}
+@media(max-width:650px){.signature-heading{gap:4px}.signature-thickness{font-size:.73rem;padding:2px 4px}.signature-thickness input[type=range]{width:74px}}

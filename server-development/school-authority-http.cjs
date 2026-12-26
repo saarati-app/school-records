@@ -41,7 +41,7 @@ function open(pool,{registry=buildRegistry()}={}){
  async function tx(fn){const c=await pool.connect();try{await c.query('BEGIN');const result=await fn(c);await c.query('COMMIT');return result}catch(e){await c.query('ROLLBACK');throw e}finally{c.release();}}
  const enabled=registry.capabilities.length>0;
  const checkTerm=scope=>{if(!scope||scope.semester!==1||!scope.from||!scope.to||!Number.isSafeInteger(scope.revision))fail(409,'الفصل الدراسي غير مفعل للتكليف.');};
- async function teachers(c,a){return A.directory(c,a);}
+ async function teachers(c,a,scope){return A.directory(c,a,scope);}
  return {
   async list(session,scope,role){checkTerm(scope);return tx(async c=>{
    const a=await A.profile(c,session,role);
@@ -50,19 +50,20 @@ function open(pool,{registry=buildRegistry()}={}){
    // restricted further to exact active scope, never expose unrelated projections.
    const projected=enabled&&(role==='manager'||grants.length)?await registry.project(c,a,scope,role==='teacher'?grants:null):[];
    if(role==='teacher')grants=grants.map(g=>({...g,targets:projected.flatMap(cap=>cap.targets.filter(t=>g.scopes.some(s=>s.module===cap.module&&(s.kind==='module'||s.kind===t.kind&&s.key===t.key||t.lineage.some(x=>x.kind===s.kind&&x.key===s.key)))).map(t=>({...t,module:cap.module,actions:t.actions.filter(action=>g.scopes.some(s=>s.module===cap.module&&s.actions.includes(action)&&(s.kind==='module'||s.kind===t.kind&&s.key===t.key||t.lineage.some(x=>x.kind===s.kind&&x.key===s.key))))})))})).filter(g=>g.targets.length);
-   return {enabled,capabilities:role==='manager'?projected:undefined,term:scope,grants,...(role==='manager'?{teachers:enabled?await teachers(c,a):[]}:{} )};
+   return {enabled,capabilities:role==='manager'?projected:undefined,term:scope,grants,...(role==='manager'?{teachers:enabled?await teachers(c,a,scope):[]}:{} )};
   });},
   async create(a,scope,b){checkTerm(scope);if(!enabled)fail(503,'لم تُفعّل مسارات التكليف بعد.');return tx(async c=>{
    const scopes=A.normalizeScopes(b.mode,b.scopes);
    if(scopes.some(s=>!registry.supports(b.mode,s)))fail(409,'هذا المسار لم يجتز التحقق أو غير مفعل.');
    return {grant:await A.create(c,a,scope,b,{validateScope:(c,a,scope,s)=>registry.check(c,a,scope,b.mode,s),validateAllScopes:true})};
   });},
-  async revoke(a,scope,id,b){checkTerm(scope);return tx(async c=>({grant:await A.revoke(c,a,scope,id,b)}));}
+  async revoke(a,scope,id,b){checkTerm(scope);return tx(async c=>({grant:await A.revoke(c,a,scope,id,b)}));},
+  async replace(a,scope,id,b){checkTerm(scope);if(!enabled)fail(503,'لم تُفعّل مسارات التكليف بعد.');return tx(async c=>({grant:await A.replace(c,a,scope,id,b,{validateScope:(c,a,scope,s,mode)=>registry.check(c,a,scope,mode,s),validateAllScopes:true})}));}
  };
 }
 // Called after original auth, session role-cookie checks, mutation origin check and owner activation gate.
 async function handle({req,res,p,a,auth,selectedAcademic,termScope,body,authority}){
- const manager=p==='/api/signing/authority-grants',teacher=p==='/api/signing/my-authority',revoke=p.match(/^\/api\/signing\/authority-grants\/([a-fA-F0-9-]+)\/revoke$/);
+ const manager=p==='/api/signing/authority-grants',teacher=p==='/api/signing/my-authority',revoke=p.match(/^\/api\/signing\/authority-grants\/([a-fA-F0-9-]+)\/(revoke|replace)$/);
  const work=p.match(/^\/api\/signing\/authority-workspace\/([a-z-]+)\/([a-zA-Z0-9_.-]{1,64})$/);
  if(!manager&&!teacher&&!revoke&&!work)return false;
  const actor=await auth.profile(a),role=actor.role;
@@ -75,7 +76,7 @@ async function handle({req,res,p,a,auth,selectedAcademic,termScope,body,authorit
  let out;
  if((manager||teacher)&&req.method==='GET')out=await authority.list(actor,scope,role);
  else if(manager&&req.method==='POST'){out=await authority.create(actor,scope,await body(req,32768));res.statusCode=201;}
- else if(revoke&&req.method==='POST')out=await authority.revoke(actor,scope,revoke[1],await body(req,4096));
+ else if(revoke&&req.method==='POST')out=await authority[revoke[2]](actor,scope,revoke[1],await body(req,32768));
  else fail(405,'الطريقة غير متاحة.');
  res.setHeader('Cache-Control','no-store');res.end(JSON.stringify(out));return true;
 }

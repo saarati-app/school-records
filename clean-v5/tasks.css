@@ -200,3 +200,73 @@ canvas.clean-task-ink,.clean-task-sign-side canvas.clean-task-ink{height:clamp(2
  .clean-authority-absence-decision .clean-task-thumb{flex-basis:31px;width:31px;height:40px}
  .clean-authority-absence-decision .clean-task-thumb canvas{max-width:29px;max-height:38px}
 }
+
+/* One compact, readable task row: same colors, no empty white blocks. */
+.clean-compact-task-list .clean-task-card{--task-tone:#c5ded2;--task-accent:#26744e;border-inline-start:5px solid var(--task-accent);background:linear-gradient(105deg,#fff 58%,#f4faf6);min-height:0}
+.clean-compact-task-list .clean-task-card[data-task-state=new]{--task-accent:#b65d41;background:linear-gradient(105deg,#fff 58%,#fff4ed)}
+.clean-compact-task-list .clean-task-card[data-task-state=pending]{--task-accent:#bc8123;background:linear-gradient(105deg,#fff 58%,#fff7e9)}
+.clean-compact-task-list .clean-task-card[data-task-state=complete]{--task-accent:#398576;background:linear-gradient(105deg,#fff 58%,#eff9f2)}
+.clean-compact-task-list .clean-task-card .clean-task-meta{min-width:0;display:flex;align-items:center;gap:.35rem .85rem;flex-wrap:wrap;color:#345d50;font-size:.94rem;line-height:1.4}
+.clean-compact-task-list .clean-task-card .clean-task-duty{flex-basis:100%;font-size:1.02rem;color:#80521b;font-weight:800;line-height:1.45}
+.clean-compact-task-list .clean-task-card .clean-task-person-name{font-size:1rem;color:#184d3e;font-weight:800}
+.clean-compact-task-list .clean-task-card .clean-task-date{color:#315649;font-weight:650;unicode-bidi:isolate}
+.clean-compact-task-list .clean-task-card .clean-task-number{font-size:.83rem;color:#537165}
+.clean-compact-task-list .clean-task-card .clean-task-followup-detail{font-size:.94rem;font-weight:650}
+.clean-compact-task-list .clean-task-card>.clean-task-meta{flex-basis:100%;margin:0}
+.clean-compact-task-list .clean-task-card .clean-task-open{font-weight:850;font-size:1.12rem;line-height:1.35;min-height:28px}
+.clean-compact-task-list .clean-task-card>.clean-task-badge{font-size:.91rem;padding:4px 10px;font-weight:750}
+.clean-compact-task-list.clean-manager-task-list{gap:8px}
+.clean-manager-task-list .clean-task-category{display:grid;gap:6px}
+.clean-manager-task-list .clean-task-category h3{margin:3px 0 2px;font-size:1.12rem;color:#174c3d}
+.clean-manager-task-list .clean-task-card{display:grid;direction:rtl;grid-template-columns:minmax(0,1fr) auto auto;grid-auto-rows:min-content;align-items:center;column-gap:10px;row-gap:5px;padding:8px 12px;border-radius:14px;box-shadow:0 2px 0 #c6dcd0,0 4px 8px #254e3910}
+.clean-manager-task-list .clean-task-card>.clean-task-open{grid-column:1;grid-row:1;justify-content:flex-start;text-align:right;white-space:normal;min-height:30px;padding:0;color:#154d3b}
+.clean-manager-task-list .clean-task-card>.clean-task-badge{grid-column:2;grid-row:1}
+.clean-manager-task-list .clean-task-card>.clean-task-menu{grid-column:3;grid-row:1;justify-self:end;margin:0}
+.clean-manager-task-list .clean-task-card>.clean-task-intent,.clean-manager-task-list .clean-task-card>.clean-task-pending-action,.clean-manager-task-list .clean-task-card>.clean-task-purpose,.clean-manager-task-list .clean-task-card>.clean-task-meta,.clean-manager-task-list .clean-task-card>.clean-task-followup-detail{grid-column:1/-1;margin:0}
+.clean-manager-task-list .clean-task-card>.clean-task-pending-action{color:#835519;font-size:1rem;font-weight:750}
+.clean-manager-task-list .clean-task-card>.clean-task-meta{gap:.2rem .7rem}
+.clean-manager-task-list .clean-task-card>.clean-task-pending-counts{grid-column:1;justify-self:start;color:#73501b;font-size:.9rem;line-height:1.3;font-weight:700;margin:0}
+.clean-manager-task-list .clean-task-card>button:not(.clean-task-open){min-height:38px;padding:4px 10px;font-weight:700;font-size:.9rem;white-space:nowrap}
+.clean-manager-task-list .clean-task-card>.authority-assigned{grid-column:1/-1;justify-self:start}
+.clean-teacher-task-list .clean-task-card>.clean-task-meta{grid-column:2;grid-row:2;justify-self:end;text-align:left;justify-content:flex-end;font-size:.83rem;max-width:29ch}
+.clean-teacher-task-list .clean-task-card>.clean-task-meta:has(.clean-task-duty){grid-column:1/-1;grid-row:3;max-width:none;justify-self:start;text-align:right;justify-content:flex-start}
+.clean-teacher-task-list .clean-task-card>.clean-task-signature-plan{grid-row:4}
+@media(max-width:649px){
+ .clean-manager-task-list .clean-task-card{padding:7px 9px;column-gap:6px}
+ .clean-compact-task-list .clean-task-card .clean-task-open{font-size:1.02rem}
+ .clean-compact-task-list .clean-task-card>.clean-task-badge{font-size:.78rem;padding:4px 7px}
+ .clean-compact-task-list .clean-task-card .clean-task-duty{font-size:.91rem}
+ .clean-teacher-task-list .clean-task-card>.clean-task-meta{grid-column:1/-1;grid-row:3;max-width:none;justify-self:start;text-align:right;justify-content:flex-start}
+ .clean-manager-task-list .clean-task-card>.clean-task-pending-counts{grid-column:1/-1}
+}
+
+
+/* Compact manager rows keep the single action and person/date in one line. */
+.clean-manager-task-list .clean-task-card{padding:7px 10px;row-gap:3px;grid-template-rows:auto auto;grid-auto-rows:min-content}
+.clean-manager-task-list .clean-task-card>.clean-task-meta{grid-column:1/-1;grid-row:2;gap:4px 12px;align-items:center;font-size:.92rem}
+.clean-manager-task-list .clean-task-row-action{font-size:1rem;color:#80521b;font-weight:750}
+.clean-manager-task-list .clean-task-card .clean-task-pending-counts{font-size:.9rem;color:#80521b;font-weight:700}
+.clean-manager-task-list .clean-task-row-controls{margin-inline-start:auto;display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
+.clean-manager-task-list .clean-task-row-controls button{min-height:34px;padding:4px 9px;border-radius:10px;font-size:.86rem;font-weight:700}
+.clean-manager-task-list .clean-task-card .clean-task-duty{flex-basis:100%;margin:0}
+.clean-manager-task-list .clean-task-card>.authority-assigned{grid-row:3}
+@media(max-width:649px){.clean-manager-task-list .clean-task-card>.clean-task-meta{gap:3px 7px}.clean-manager-task-list .clean-task-row-action{font-size:.91rem}.clean-manager-task-list .clean-task-row-controls{margin-inline-start:0}}
+/* Larger normal task ink, bounded by the viewport; no cyclic percent-height canvas layout. */
+@media(min-width:700px){
+ [data-view=task]:not(.paper-authority-surface):not(.clean-authority-absence-decision):not(.clean-task-meeting) .clean-task-signature canvas.clean-task-ink{height:clamp(280px,46vh,410px)}
+}
+
+/* Manager task heading and large counters fit without wasting a line on duplicate totals. */
+.clean-manager-task-heading{margin:0 0 3px;flex-wrap:nowrap}
+.clean-manager-task-heading h2{font-size:clamp(1.3rem,2vw,1.7rem);line-height:1.25}
+.clean-manager-task-heading .btn{min-height:38px;padding:5px 10px;font-size:.88rem}
+.clean-manager-task-count{margin:0 0 4px;line-height:1.3;font-size:.92rem;font-weight:700}
+.clean-manager-task-count[hidden]{display:none!important}
+.clean-manager-task-tabs{gap:7px;margin:3px 0 7px}
+.clean-manager-task-tabs button{display:flex;justify-content:center;align-items:center;gap:9px;padding:5px 9px;min-height:50px;border-radius:13px;box-shadow:0 2px 0 #dbe8df}
+.clean-manager-task-tabs strong{font-size:1.72rem;line-height:1.1}
+.clean-manager-task-tabs span{font-size:.96rem;line-height:1.2;font-weight:750}
+.clean-manager-task-tabs button:first-child[aria-pressed=true]{background:#fff0e8;border-color:#cd8b72;color:#8a3c29}
+.clean-manager-task-tabs button:nth-child(2)[aria-pressed=true]{background:#fff3d7;border-color:#d6ad63;color:#78520f}
+.clean-manager-task-tabs button:nth-child(3)[aria-pressed=true]{background:#d6efe1;border-color:#86b69b;color:#215e42}
+@media(max-width:649px){.clean-manager-task-tabs button{display:grid;gap:2px;padding:5px 3px;min-height:51px}.clean-manager-task-tabs span{font-size:.76rem}.clean-manager-task-tabs strong{font-size:1.5rem}}

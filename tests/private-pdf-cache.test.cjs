@@ -1,0 +1,29 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),{Readable}=require('node:stream'),{createHash,randomUUID}=require('node:crypto'),{PDFDocument}=require('pdf-lib');
+const raster=require('../server-development/private-pdf-raster.cjs'),derived=require('../server-development/private-pdf-cache.cjs');
+const actor={id:'pdf-cache-manager',school:'test-school',role:'manager'},foreign={id:'pdf-cache-foreign',school:'other-school',role:'manager'};
+const headers={'content-type':'application/pdf','sec-fetch-site':'same-origin','x-hani-academic-year':'1448','x-hani-semester':'1'};
+const req=bytes=>Object.assign(Readable.from(bytes.length?[bytes]:[]),{headers,setTimeout(){return this;}});
+const auth={profile:async a=>a},store={read:async(a,id)=>{if(a.school!==actor.school)throw Object.assign(Error('not found'),{status:404});return {version:1}},pdf:async()=>{throw Error('unexpected archived read')}};
+test('real Poppler raster uploads once, warms exact page and rejects other session or tenant',async()=>{
+ const doc=await PDFDocument.create();for(let i=0;i<8;i++)doc.addPage().drawText('SYNTHETIC '+i);const bytes=Buffer.from(await doc.save()),sha=createHash('sha256').update(bytes).digest('hex'),ticket=randomUUID();
+ const issue=(a,page,reuse,token='session-A',source=bytes,t=ticket)=>raster.render(req(reuse?Buffer.alloc(0):source),new URLSearchParams({account:a.id,role:a.role,sha,page:String(page),size:'1800',ticket:t,reuse:reuse?'1':'0',record:'test-record',version:'1'}),a,auth,store,async()=>a,token);
+ const t0=performance.now(),first=await issue(actor,1,false),cold=Math.round(performance.now()-t0);
+ const t1=performance.now(),same=await issue(actor,1,true),warm=Math.round(performance.now()-t1);assert.deepEqual(first,same);
+ const second=await issue(actor,2,true);assert.notDeepEqual(first,second);
+ await assert.rejects(()=>issue(actor,1,true,'session-B'),e=>e.status===404);
+ await assert.rejects(()=>issue(foreign,1,true),e=>e.status===404);
+ await assert.rejects(()=>issue(actor,1,true,'session-A',bytes,randomUUID()),e=>e.status===404);
+ await assert.rejects(()=>issue(actor,1,false,'session-A',Buffer.from('invalid')),e=>e.status===400);
+ console.log('HANI_PDF_RASTER_COLD_WARM_MS',JSON.stringify({cold,warm,sourceBytes:bytes.length,firstPageBytes:first.length}));
+});
+test('derived cache scopes authenticated reads and exact inputs without touching official exports',async()=>{
+ let generated=0;const render=()=>{generated++;return Buffer.from('%PDF-test-'+generated)};
+ const path='/api/signing/records/test-record/preview-pdf',read={method:'GET',headers:{}};
+ derived.reset();derived.enter(actor,read,path);const first=await derived.render(['safe html','stamp'],render);assert.deepEqual(await derived.render(['safe html','stamp'],render),first);assert.equal(generated,1);
+ assert.notDeepEqual(await derived.render(['changed html','stamp'],render),first);
+ derived.reset();derived.enter(foreign,read,path);assert.notDeepEqual(await derived.render(['safe html','stamp'],render),first);
+ derived.reset();derived.enter(actor,{method:'POST',headers:{'x-hani-official-export':'1'}},'/api/signing/records/test-record/official-identity-export');const one=await derived.render(['full identity'],render);assert.notDeepEqual(await derived.render(['full identity'],render),one);
+ derived.reset();derived.enter(actor,{method:'GET',headers:{'x-hani-authority-grant':'fake'}},path);const two=await derived.render(['grant'],render);assert.notDeepEqual(await derived.render(['grant'],render),two);derived.reset();
+ assert.ok(derived.stats().hits>=1);console.log('HANI_PDF_DERIVED_CACHE_SCOPE_PASS',derived.stats());
+});

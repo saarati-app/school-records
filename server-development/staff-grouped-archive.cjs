@@ -38,6 +38,48 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
   return bytes;
  }
  if(recordRefs.size>refLimit)fail(413,'السجل كبير للمعاينة المجمعة؛ اختر يومًا أو راجع المستندات الفردية دون حذفها.');
+ // A cache hit is permitted only after the exact current scoped records and
+ // their approved archives have been checked. The key holds digests, never
+ // raw ink, attachments or identity values. Explicit identity exports and
+ // delegated requests bypass the cache entirely.
+ const cache=require('./private-pdf-cache.cjs'),cacheable=!includeIdentity&&!delegatedModule&&['day','waiting'].includes(kind)&&cache.enabled();
+ const verifiedRecords=new Map(),verifiedPdfs=new Map(),recordDigests=new Map(),pdfDigests=new Map(),digest=x=>createHash('sha256').update(x).digest('hex');
+ // Bounded transient retention even for a term with hundreds of duties.
+ const retainLimit=8*1024*1024;let retained=0;
+ async function verifyRecord(ref){
+  remember(ref);const seen=recordDigests.get(ref.id);
+  if(seen){if(seen.version!==ref.version)fail(409,'تغير السجل؛ أعد فتح المعاينة.');return;}
+  const r=await store.read(actor,ref.id);
+  if(r.cancelled||r.version!==ref.version)fail(409,'تغير السجل؛ أعد فتح المعاينة.');
+  const raw=JSON.stringify(r),size=Buffer.byteLength(raw);recordDigests.set(r.id,{version:r.version,hash:digest(raw)});
+  if(retained+size<=retainLimit){verifiedRecords.set(r.id,r);retained+=size;}
+  if(r.approval){const bytes=await store.pdf(actor,r.id,r.version);pdfDigests.set(r.id,digest(bytes));
+   if(retained+bytes.length<=retainLimit){verifiedPdfs.set(r.id,bytes);retained+=bytes.length;}
+  }
+ }
+ async function verifyHistory(ref,type){
+  if(!ref)return;const id=typeof ref==='string'?ref:ref.id,decision=await store.read(actor,id),m=decision.formalCancellation;
+  if(!decision.approval||m?.schema!==1||m.kind!==type||typeof ref!=='string'&&(ref.version!==decision.version||ref.original!==m.originalRecord||ref.originalVersion!==m.originalVersion))fail(409,'تغير قرار الإلغاء الرسمي؛ أعد فتح المعاينة.');
+  await verifyRecord({id:decision.id,version:decision.version});await verifyRecord({id:m.originalRecord,version:m.originalVersion});
+ }
+ async function readRecord(id){const r=verifiedRecords.get(id)||await store.read(actor,id),prior=recordDigests.get(id);if(prior&&(r.version!==prior.version||digest(JSON.stringify(r))!==prior.hash))fail(409,'تغير السجل؛ أعد فتح المعاينة.');return r;}
+ async function approvedPdf(id,version){const bytes=verifiedPdfs.get(id)||await store.pdf(actor,id,version),prior=pdfDigests.get(id);if(prior&&digest(bytes)!==prior)fail(409,'تغير أصل المستند؛ أعد فتح المعاينة.');return bytes;}
+ async function verifyCurrent(){
+  for(const ref of recordRefs.values()){const r=await store.read(actor,ref.id);if(r.version!==ref.version||r.cancelled||recordDigests.has(r.id)&&digest(JSON.stringify(r))!==recordDigests.get(r.id).hash)fail(409,'تغير السجل؛ أعد فتح المعاينة.');}
+  if(fingerprint(await staff.archive(actor,scope))!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
+ }
+ let cacheInput=null;
+ if(cacheable){
+  for(const ref of recordRefs.values())await verifyRecord(ref);
+  for(const e of selected){await verifyHistory(e.formalCancellation,'absence');await verifyHistory(e.previousFormalCancellation,'absence');}
+  for(const w of dutyRows){
+   await verifyHistory(w.formalCancellation,'waiting');
+   const matching=(data.teachers.find(t=>t.id===w.original)?.events||[]).filter(e=>e.from<=w.date&&e.to>=w.date&&e.draft&&!e.accountabilityCancelled);
+   if(matching.length===1)await verifyRecord(matching[0].draft);
+  }
+  cacheInput=['compact-staff-archive-v1',kind,day,teacher,scope||null,digest(JSON.stringify([data.schoolName,data.names,fingerprint(data)])),[...recordDigests].sort(([a],[b])=>a.localeCompare(b)).map(([id,r])=>[digest(id),r.version,r.hash,pdfDigests.get(id)||null])];
+ }
+ async function build(){
  const output=await PDFDocument.create({updateMetadata:false}),max=(termWaiting?32:16)*1024*1024;
  let inputBytes=0;
  async function copy(bytes,{untrusted=false}={}){
@@ -61,10 +103,10 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
   page.drawImage(image,{x:(595.28-w)/2,y:(841.89-h)/2,width:w,height:h});
  }
  async function record(ref,type){
-  remember(ref);const r=await store.read(actor,ref.id);
+  remember(ref);const r=await readRecord(ref.id);
   if(r.cancelled||r.version!==ref.version)fail(409,'تغير السجل؛ أعد فتح المعاينة.');
   if(type==='absence'&&!r.id.startsWith('absence-')||type==='waiting'&&!r.id.startsWith('waiting-'))fail(409,'تعارض مصدر المستند');
-  if(r.approval)await copy(await (includeIdentity&&type==='absence'?store.exportAccountabilityIdentity(actor,r.id,r.version,scope):store.pdf(actor,r.id,r.version)));
+  if(r.approval)await copy(await (includeIdentity&&type==='absence'?store.exportAccountabilityIdentity(actor,r.id,r.version,scope):approvedPdf(r.id,r.version)));
   else if(type==='waiting'&&r.source){const w=r.waitingDuty||r.waitingReissue?.waiting;await copy(await pdf.renderHtml(note('مستند انتظار قيد التوقيع — معاينة غير معتمدة',[w?fmt(w.date)+' · الحصة '+esc(w.period)+' · الفصل '+esc(w.grade)+' / '+esc(w.section):'تواقيع غير مكتملة','رقم المستند: '+esc(r.transactionNumber||'—')])));await copy(await seq.previewSourceRecord(r));}
   else if(r.accountability?.schema===1)await copy(typeof store.accountabilityPreview==='function'?await store.accountabilityPreview(actor,r.id,r.version):await pdf.renderHtml(pdf.formHtml(r,{preview:true})));
   else if(type==='absence')fail(409,'تعذر عرض نموذج المساءلة السابق بأمان.');
@@ -75,75 +117,84 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  const historySeen=new Set();
  async function formalHistory(ref,type,append=true){
   if(!ref||historySeen.has(typeof ref==='string'?ref:ref.id))return;
-  const id=typeof ref==='string'?ref:ref.id,decision=await store.read(actor,id),m=decision.formalCancellation;
+  const id=typeof ref==='string'?ref:ref.id,decision=await readRecord(id),m=decision.formalCancellation;
   if(!decision.approval||m?.schema!==1||m.kind!==type||typeof ref!=='string'&&(ref.version!==decision.version||ref.original!==m.originalRecord||ref.originalVersion!==m.originalVersion))fail(409,'تغير قرار الإلغاء الرسمي؛ أعد فتح المعاينة.');
   remember({id:decision.id,version:decision.version});historySeen.add(id);
   if(!append){
-   const original=await store.read(actor,m.originalRecord);remember({id:m.originalRecord,version:m.originalVersion});
+   const original=await readRecord(m.originalRecord);remember({id:m.originalRecord,version:m.originalVersion});
    if(original.cancelled||!original.approval||original.version!==m.originalVersion||!original.id.startsWith('waiting-'))fail(409,'تغير أصل إلغاء مستند الانتظار');
-   await store.pdf(actor,original.id,original.version);await store.pdf(actor,decision.id,decision.version);return;
+   await approvedPdf(original.id,original.version);await approvedPdf(decision.id,decision.version);return;
   }
   await copy(await pdf.renderHtml(note('أصل معتمد ملغى رسميًا — محفوظ للأرشيف',['النسخة التالية تاريخية؛ لا تمثل مستندًا ساريًا بعد قرار الإلغاء. واقعة الغياب أو إسناد الانتظار الفعلي محفوظ.','رقم الأصل: '+esc(m.originalNumber||'—'),'رقم قرار الإلغاء: '+esc(decision.transactionNumber||'—')])));
   await record({id:m.originalRecord,version:m.originalVersion},type);
-  await copy(await store.pdf(actor,decision.id,decision.version));
+  await copy(await approvedPdf(decision.id,decision.version));
  }
  const title=kind==='accountability'?'مساءلات الغياب التراكمية — '+person.name:kind==='day'?'مساءلات المعلمين وحصص الانتظار — '+day:'سجل حصص الانتظار';
- if(kind==='day')await copy(await pdf.renderHtml(note('غياب المعلمين حسب اليوم',[fmt(day),...selected.map(e=>esc(e.name)+' — '+esc(e.draft?.approved?'معتمدة':e.draft?'بانتظار اكتمال التوقيعات والاعتماد':e.accountabilityCancelled?'المساءلة ملغاة — الغياب محفوظ':'لم تصدر المساءلة بعد')),(!selected.length?'لا توجد وقائع غياب مسجلة.':null),(!dutyRows.length?'لا توجد حصص انتظار مسجلة لهذا اليوم.':null)].filter(Boolean))));
  for(const e of selected){if(e.draft&&(kind==='day'||e.draft.approved))await record(e.draft,'absence');else if(!e.formalCancellation&&!e.previousFormalCancellation)await copy(await pdf.renderHtml(note(e.accountabilityCancelled?'واقعة غياب — المساءلة ملغاة':'واقعة غياب — لم تصدر المساءلة',[esc(e.name),fmt(e.from)+' إلى '+fmt(e.to),e.accountabilityCancelled?'ألغيت المساءلة مستقلة؛ بقي الغياب والانتظار محفوظين ولم تُحذف التواقيع السابقة.':'المساءلة لم تصدر بعد، ولا يوجد توقيع محفوظ لهذه الواقعة.'])));if(e.formalCancellation)await formalHistory(e.formalCancellation,'absence');if(e.previousFormalCancellation)await formalHistory(e.previousFormalCancellation,'absence');}
  if(kind==='accountability'&&!selected.length)await copy(await pdf.renderHtml(note('مساءلات الغياب التراكمية',[esc(person.name),'لا توجد مساءلات غياب معتمدة لهذا المعلم؛ المساءلات قيد الإجراء تظهر في قائمتها المنفصلة.'])));
- if(termWaiting&&dutyRows.length){
-  // One cumulative table, not a concatenation of every official source PDF.
-  // Verify each source against the immutable archive, retain actual ink and
-  // exact references, and preserve the day bundle as the source/audit view.
-  const groups=waiting.groupAssignments(dutyRows),globalRefs=waiting.compactReferences(dutyRows.flatMap(w=>[w.draft?.shortRef||w.draft?.id||w.previousDocument,w.draft?.id,w.originalDocument?.id||w.formalCancellation?.original,w.formalCancellation?.id]));
-  const termFrom=scope?.from||data.waitingFrom||groups[0].date,termTo=scope?.to||data.waitingTo||groups.at(-1).date;
-  async function renderBatch(batch){
-   const rows=batch.flatMap(g=>g.classes),proofsById=new Map();
+ if(kind==='waiting'||kind==='day'&&dutyRows.length){
+  const dates=[...new Set(dutyRows.map(w=>w.date))].sort();
+  if(!dates.length)await copy(await require('./staff-preview-templates.cjs').renderTemplate('waiting'));
+  // Display one actual day at a time. Signed individual PDFs remain immutable;
+  // the summary includes their genuine signature vectors, not duplicate pages.
+  const absenceProofs=new Map();
+  async function directorProof(w){
+   const matching=(data.teachers.find(t=>t.id===w.original)?.events||[]).filter(e=>e.from<=w.date&&e.to>=w.date&&e.draft&&!e.accountabilityCancelled);
+   if(matching.length!==1)return null;
+   const ref=matching[0].draft;let proof=absenceProofs.get(ref.id);
+   if(!proof){
+    const r=await readRecord(ref.id);remember({id:r.id,version:r.version});
+    if(r.cancelled||r.version!==ref.version||r.accountability?.teacher!==w.original||r.accountability.from!==matching[0].from||r.accountability.to!==matching[0].to||!r.id.startsWith('absence-')||r.slots[0]?.id!=='manager')fail(409,'تغير أصل إصدار المساءلة');
+    if(r.approval)await approvedPdf(r.id,r.version);
+    const slot=r.slots[0];if(slot.ink&&!require('./sequential-policy.cjs').validInk(slot.ink))fail(409,'تعارض توقيع مدير المدرسة');
+    proof={slot,managerName:r.accountability.managerName,authority:r.accountability.issuerAuthority||null};
+    absenceProofs.set(ref.id,proof);
+   }
+   return proof;
+  }
+  let dateBatch=[],batchBytes=0;
+  async function renderIntact(batch){
+   const bytes=await waiting.renderCompactWaiting(batch),actual=(await PDFDocument.load(bytes,{updateMetadata:false})).getPageCount(),expected=batch.reduce((n,x)=>n+waiting.compactSheetCount(x),0);
+   if(actual===expected){await copy(bytes);return;}
+   // A row with unusually long authentic text/ink may need full-width layout.
+   // Isolate dates and switch to one whole teacher table per page; fail rather
+   // than silently accept a split or truncated table.
+   if(batch.length>1){for(const item of batch)await renderIntact([item]);return;}
+   if(!batch[0].forceSingle){await renderIntact([{...batch[0],forceSingle:true}]);return;}
+   fail(413,'جدول انتظار هذا اليوم يتجاوز الصفحة؛ راجع الأصول الفردية دون حذفها.');
+  }
+  async function flush(){if(!dateBatch.length)return;await renderIntact(dateBatch);dateBatch=[];batchBytes=0;}
+  for(const date of dates){
+   const rows=dutyRows.filter(w=>w.date===date),proofsById=new Map(),directorProofs=new Map();
    for(const w of rows){
     if(w.formalCancellation)await formalHistory(w.formalCancellation,'waiting',false);
+    if(!directorProofs.has(w.original))directorProofs.set(w.original,await directorProof(w));
     if(!w.draft||w.documentCancelled)continue;
     let proof=proofsById.get(w.draft.id);
     if(!proof){
-     const r=await store.read(actor,w.draft.id);remember({id:r.id,version:r.version});
+     const r=await readRecord(w.draft.id);remember({id:r.id,version:r.version});
      if(!r.id.startsWith('waiting-')||r.cancelled||r.version!==w.draft.version||!!r.approval!==!!w.draft.approved||r.slots.length!==(require('./staff-waiting-duty.cjs').coverOnly(r)||r.waitingReissue?1:2)||r.slots.some(s=>s.ink&&!require('./sequential-policy.cjs').validInk(s.ink)))fail(409,'تغير مستند الانتظار؛ أعد فتح المعاينة.');
-     if(r.approval)await store.pdf(actor,r.id,r.version);
+     if(r.approval)await approvedPdf(r.id,r.version);
      proof={slots:r.slots};proofsById.set(r.id,proof);
     }
     if(proof.slots[0].account!==w.cover)fail(409,'تعارض اسم المنتظر مع المستند');
    }
-   // Ink may contain up to 12,000 points. Split the batch further by
-   // actual HTML byte size before reaching the bounded HTML renderer.
-   const params={schoolName:data.schoolName,from:termFrom,to:termTo,rows,names:data.names,daily:false,proofsById,termSummary:true,globalRefs,totalAssignments:groups.length};
-   const html=waiting.waitingHtml(params);
-   if(Buffer.byteLength(html)>900000){
-    if(batch.length===1)fail(413,'توقيعات هذا الإسناد كبيرة؛ راجع ملف اليوم والأصل المحفوظ.');
-    const middle=Math.floor(batch.length/2);await renderBatch(batch.slice(0,middle));return renderBatch(batch.slice(middle));
-   }
-   await copy(await pdf.renderHtml(html));
+   const params={schoolName:data.schoolName,day:date,from:date,to:date,rows,names:data.names,daily:true,proofsById,directorProofs,compactArchive:true},size=Buffer.byteLength(waiting.waitingHtml(params));
+   if(dateBatch.length>=10||batchBytes+size>850000)await flush();
+   if(size>850000)fail(413,'توقيعات هذا اليوم كبيرة؛ راجع الأصول الفردية دون حذفها.');
+   dateBatch.push(params);batchBytes+=size;
   }
-  for(let offset=0;offset<groups.length;offset+=25)await renderBatch(groups.slice(offset,offset+25));
- }else if(kind==='waiting'||kind==='day'&&dutyRows.length){
-  const dates=[...new Set(dutyRows.map(w=>w.date))].sort();
-  if(!dates.length)await copy(await require('./staff-preview-templates.cjs').renderTemplate('waiting'));
-  for(const date of dates){const rows=dutyRows.filter(w=>w.date===date),proofsById=new Map();
-   for(const w of rows)if(w.draft&&!proofsById.has(w.draft.id)){
-    const r=await store.read(actor,w.draft.id);
-    if(!r.id.startsWith('waiting-')||r.cancelled||r.version!==w.draft.version||r.slots.length!==(require('./staff-waiting-duty.cjs').coverOnly(r)||r.waitingReissue?1:2)||r.slots[0].account!==w.cover||r.slots.some(s=>s.ink&&!require('./sequential-policy.cjs').validInk(s.ink)))fail(409,'تغير مستند الانتظار؛ أعد فتح المعاينة.');
-    if(r.approval)await store.pdf(actor,r.id,r.version); // exact archived original verified, not rewritten
-    proofsById.set(r.id,{slots:r.slots});
-   }
-   await copy(await waiting.renderWaiting({schoolName:data.schoolName,day:date,from:date,to:date,rows,names:data.names,daily:true,proofsById}));
-   // Preserve the report overview and append each actual source PDF. Signed
-   // files are copied from their immutable exact archive, not re-rendered.
-   const copied=new Set();for(const w of rows){if(w.formalCancellation)await formalHistory(w.formalCancellation,'waiting');if(w.draft&&!w.documentCancelled&&!copied.has(w.draft.id)){await record(w.draft,'waiting');copied.add(w.draft.id);}}
-  }
+  await flush();
  }
- // Detect added/removed/revised rows after slow PDF rendering and avoid mixing
- // different snapshots. It is safe to retry; no record or archive is mutated.
- for(const ref of recordRefs.values()){const r=await store.read(actor,ref.id);if(r.version!==ref.version||r.cancelled)fail(409,'تغير السجل؛ أعد فتح المعاينة.');}
- if(fingerprint(await staff.archive(actor,scope))!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
+ if(kind==='day'&&!selected.length&&!dutyRows.length)await copy(await pdf.renderHtml(note('غياب المعلمين حسب اليوم',[fmt(day),'لا توجد وقائع غياب أو حصص انتظار مسجلة لهذا اليوم.'])));
+ await verifyCurrent();
  output.setTitle(title);output.setCreator('منظومتي المدرسية');const bytes=Buffer.from(await output.save({useObjectStreams:false,updateFieldAppearances:false}));
  if(bytes.length>16*1024*1024)fail(413,'حجم السجل المجمعة كبير؛ راجع الأصول الفردية.');
+ return bytes;
+ }
+ const bytes=cacheInput?await cache.render(cacheInput,build):await build();
+ // Also recheck on a cache hit or coalesced concurrent request.
+ if(cacheInput)await verifyCurrent();
  return bytes;
 }
 module.exports={grouped};

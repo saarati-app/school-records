@@ -242,8 +242,8 @@ jobs:
             grep -qx HANI_SCHOOL_AUTHORITY_COVERAGE_HOSTED_SCHEMA_READY "$RUNNER_TEMP/update.log"
             test "$(cat "$HOME/.hani-mrfqy-staging/school-authority-coverage-stage.sha")" = "$(sha256sum server-development/school-authority-coverage.sql | cut -d' ' -f1)"
             test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 51
-            test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM public.hani_school_authority_grants WHERE replacement_for IS NOT NULL")" = 0
-            test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT NOT has_column_privilege('hani','public.hani_school_authority_grants','replacement_for','UPDATE')")" = t
+            test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM public.hani_school_authority_grants WHERE replacement_for IS NOT NULL OR replacement_absence_fingerprints IS NOT NULL")" = 0
+            test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT NOT has_column_privilege('hani','public.hani_school_authority_grants','replacement_for','UPDATE') AND NOT has_column_privilege('hani','public.hani_school_authority_grants','replacement_absence_fingerprints','UPDATE')")" = t
           fi
           if [[ -f deploy/academic-terms-release.txt ]]; then
             grep -qx HANI_ACADEMIC_TERMS_MIGRATION_PRESERVED_ALL_40_TABLES "$RUNNER_TEMP/update.log"

@@ -37,7 +37,8 @@ function ledgerHtml({schoolName='',teacher,from,to,events,names,twoSheets=false,
  (twoSheets?timedBody+'<section class="separate">'+absenceBody:absenceBody+'<section class="separate">'+timedBody)+'</section></body></html>';
 
 }
-async function renderLedger(data){
+async function renderLedger(data){return require('./private-pdf-cache.cjs').render(['complete-staff-rolling-v1',data],()=>renderLedgerFresh(data));}
+async function renderLedgerFresh(data){
  const html=ledgerHtml(data);if(Buffer.byteLength(html)>950000)throw Object.assign(Error('الفترة كبيرة للتصدير. اختر نطاقًا أصغر دون حذف الوقائع.'),{status:413});
  const original=await PDFDocument.load(fs.readFileSync(path.join(__dirname,'..','templates4985','identity-04.pdf')),{updateMetadata:false});
  if(original.getPageCount()!==6)throw Error('Unexpected approved staff identity pages');

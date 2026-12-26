@@ -85,6 +85,9 @@ async function previewNativeAssignment(r){
 // Match the current server record, preserving the complete original source and prior ink.
 async function previewSourceRecord(r){
  if(!r?.source||r.approval||r.cancelled)fail(409,'Source preview unavailable');
+ return require('./private-pdf-cache.cjs').render(['complete-source-preview-v1',r],()=>previewSourceFresh(r));
+}
+async function previewSourceFresh(r){
  const pdf=await validateSource(r.source);
  for(const pos of r.source.positions){const slot=r.slots.find(s=>s.id===pos.slot);if(!slot?.ink)continue;if(!policy.validInk(slot.ink))fail(409,'Invalid signature');const page=pdf.getPage(pos.page-1),box=page.getCropBox();drawInk(page,slot,box.x+pos.x*box.width,box.y+(1-pos.y-pos.h)*box.height,pos.w*box.width,pos.h*box.height);}
  await require('./native-letter-signature-pdf.cjs').dateOnSource(pdf,r);

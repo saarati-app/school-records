@@ -12,13 +12,15 @@ async function closures(c,school,from,to){
 }
 function closedOn(calendar,day,audience){return weeklyOff(day)||calendar.some(item=>matches(item,audience)&&overlaps(item,day,day));}
 function staffConflict(calendar,from,to){return calendar.some(item=>matches(item,'staff')&&overlaps(item,from,to));}
+function validDay(day){return typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&Number.isFinite(Date.parse(day))&&new Date(day+'T12:00:00Z').toISOString().slice(0,10)===day}
+function assertSchoolDay(day){if(!validDay(day)||weeklyOff(day))fail(409,'الجمعة والسبت عطلة أسبوعية؛ اختر يوم دوام صحيحًا.');}
+function assertSchoolEndpoints(from,to=from){assertSchoolDay(from);assertSchoolDay(to);if(to<from)fail(400,'تاريخ النهاية قبل البداية.');}
+async function assertActualSchoolDay(c,school,day,audience='staff'){assertSchoolDay(day);const relation=(await c.query("SELECT to_regclass('hani_staff_evidence') AS relation")).rows[0]?.relation;if(relation&&closedOn(await closures(c,school,day,day),day,audience))fail(409,'اليوم مستثنى من الدوام وفق التقويم المعتمد.');}
 function assertStaffRange(calendar,from,to){
+ assertSchoolEndpoints(from,to);
  if(staffConflict(calendar,from,to))fail(409,'الفترة تشمل يومًا مستثنى بقرار تقويم معتمد للموظفين. اختر فترة لا تشمل يوم الاستثناء.');
- for(let t=Date.parse(from+'T12:00:00Z'),end=Date.parse(to+'T12:00:00Z');t<=end;t+=86400000){
-  if(new Date(t).getUTCDay()>4)fail(409,'الفترة تشمل عطلة أسبوعية. سجّل أيام الدوام فقط.');
- }
 }
 async function assertWaiting(c,school,date){
  if(closedOn(await closures(c,school,date,date),date,'waiting'))fail(409,'لا يوجد توزيع انتظار في هذا اليوم وفق قرار التقويم المعتمد.');
 }
-module.exports={lock,closures,matches,overlaps,closedOn,staffConflict,assertStaffRange,assertWaiting};
+module.exports={lock,closures,matches,overlaps,closedOn,staffConflict,assertStaffRange,assertWaiting,weeklyOff,validDay,assertSchoolDay,assertSchoolEndpoints,assertActualSchoolDay};

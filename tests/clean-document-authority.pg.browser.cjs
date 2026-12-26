@@ -8,7 +8,7 @@ test('actual HTTP + PG delegated official document issue, exact rights, revision
  const school='doc-authority-fixture',m={id:'authority-owner'},t={id:'authority-delegate'},b={id:'authority-attendee'},foreign={id:'authority-foreign'};
  fs.mkdirSync(proofDir,{recursive:true});
  try{
-  for(const n of ['schema','sessions','student-schema','legacy-stage','staff-account-binding','daily-device','academic-terms','notification-receipts','manager-identity','school-authority','authority-review'])await pool.query(fs.readFileSync(path.join(root,'server-development',n+'.sql'),'utf8'));
+  for(const n of ['schema','sessions','student-schema','legacy-stage','staff-account-binding','daily-device','academic-terms','notification-receipts','manager-identity','school-authority','school-authority-coverage','authority-review'])await pool.query(fs.readFileSync(path.join(root,'server-development',n+'.sql'),'utf8'));
   await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ($1,$5,'manager'),($2,$5,'teacher'),($3,$5,'teacher'),($4,'foreign-fixture','teacher')",[m.id,t.id,b.id,foreign.id,school]);
   const auth=sessions(pool),store=require('../server-development/sequential-store.cjs').open(pool,{numbering:true,documentAuthority:true}),stage=require('../server-development/legacy-stage.cjs').open(pool,{numbering:true}),academicTerms=require('../server-development/academic-terms.cjs').open(pool),managerIdentity=require('../server-development/manager-identity.cjs').open(pool);
   await auth.provision(t.id,'FixtureTeacher-A123');await auth.provision(b.id,'FixtureTeacher-B123');

@@ -5,5 +5,5 @@ const parts=(value,calendar,numberingSystem='arab')=>Object.fromEntries(new Intl
 function numeric(value,calendar){const {year,month,day}=parts(value,calendar);return [year,month,day].join('/')}
 function dates(value){if(!iso(value))return null;const day=new Date(value+'T12:00:00Z');return {hijri:numeric(day,'islamic-umalqura'),gregorian:numeric(day,'gregory')}}
 const htmlDate=value=>{const p=dates(value);return p?'<bdi dir="ltr">'+p.hijri+'</bdi> هـ / <bdi dir="ltr">'+p.gregorian+'</bdi> م':null};
-function htmlTimestamp(value){const d=new Date(value);if(!Number.isFinite(d.getTime()))return '—';const {year,month,day}=parts(d,'gregory','latn'),time=new Intl.DateTimeFormat('en-GB',{numberingSystem:'arab',timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(d);return htmlDate([year,month,day].join('-'))+' · <bdi dir="ltr">'+time+'</bdi>'}
+function htmlTimestamp(value){const d=new Date(value);if(!Number.isFinite(d.getTime()))return '—';const {year,month,day}=parts(d,'gregory','latn');return htmlDate([year,month,day].join('-'))}
 module.exports={dates,htmlDate,htmlTimestamp};

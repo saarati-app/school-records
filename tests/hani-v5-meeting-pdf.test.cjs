@@ -7,7 +7,7 @@ test('V5 meeting central signing rejects out-of-order and exports only approved 
  let r=p.create(manager,'v5-meeting-'+'a'.repeat(64),body('محضر اختبار <script>محتوى</script>'),[{id:'one',role:'teacher',account:teacher.id},{id:'two',role:'manager',account:manager.id}]);
  assert.throws(()=>meetingHtml(r));assert.throws(()=>p.sign(manager,r,r.version,'two',ink));assert.throws(()=>p.sign(other,r,r.version,'one',ink));
  r=p.sign(teacher,r,r.version,'one',ink);r=p.sign(manager,r,r.version,'two',ink);r=p.approve(manager,r,r.version);
- const html=meetingHtml(r);assert.match(html,/محضر اختبار/);assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/<script>/);assert.equal((html.match(/<svg /g)||[]).length,2);assert.doesNotMatch(html,/بصمة الاعتماد|SHA256|نسخة تجريبية/);assert.throws(()=>meetingHtml({...r,body:'modified'}));
+ const html=meetingHtml(r);assert.match(html,/08:00/);assert.doesNotMatch(html,/class="sign-date">[^<]*(?:<[^>]*>[^<]*)*? · /);assert.match(html,/محضر اختبار/);assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/<script>/);assert.equal((html.match(/<svg /g)||[]).length,2);assert.doesNotMatch(html,/بصمة الاعتماد|SHA256|نسخة تجريبية/);assert.throws(()=>meetingHtml({...r,body:'modified'}));
 });
 
 test('approved meeting exports a real Arabic PDF through existing renderer',{skip:!process.env.HANI_MEETING_REAL_PDF,timeout:15000},async()=>{
@@ -25,4 +25,12 @@ test('accountability draft PDF is the actual Ministry form, never a fabricated a
  const ink={version:1,strokes:[{width:.01,points:[[.1,.2],[.3,.4]]}]};r=p.sign(m,r,r.version,'manager',ink);
  html=pdf.formHtml(r,{preview:true});assert.match(html,/<svg/);assert.match(html,/معاينة قبل الاعتماد/);assert.equal((html.match(/class="sign-ink">—<\/div>/g)||[]).length,2);assert.equal((html.match(/<svg/g)||[]).length,1);assert.equal(r.approval,null);assert.equal(r.slots[1].ink,null);
  if(process.env.HANI_MEETING_REAL_PDF){const bytes=await pdf.renderHtml(html);assert.equal(bytes.subarray(0,5).toString(),'%PDF-');assert.ok(bytes.length>1000);}
+});
+
+
+test('official signature captions show Riyadh date only, without the signature clock',()=>{
+ const {htmlTimestamp,htmlDate}=require('../server-development/v5-meeting-date.cjs');
+ const source='2026-12-20T22:46:12.000Z';
+ assert.equal(htmlTimestamp(source),htmlDate('2026-12-21'));
+ assert.match(htmlTimestamp(source),/هـ .* م/);assert.doesNotMatch(htmlTimestamp(source),/[:·]/);
 });

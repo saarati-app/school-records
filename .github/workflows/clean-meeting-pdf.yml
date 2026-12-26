@@ -1,7 +1,7 @@
 name: Clean official meeting PDF assurance
 on:
   push:
-    branches: [task/human-pdf-regressions-20261226, task/clean-official-pdf-human-20261226, task/clean-meeting-official-pdf-20261226, hani-v5-6-development, 'task/clean-v5-integrated-*']
+    branches: [task/human-signature-date-20261226, task/human-pdf-regressions-20261226, task/clean-official-pdf-human-20261226, task/clean-meeting-official-pdf-20261226, hani-v5-6-development, 'task/clean-v5-integrated-*']
 permissions:
   contents: read
 jobs:

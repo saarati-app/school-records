@@ -60,11 +60,6 @@ async function confirmWithdrawal(view,t,e){
   dialog.close();ctx.setDirty?.(false);ctx.setBusy?.(false);if(view.live()){ctx.notice(result.accountabilityOnly?'تم حذف المساءلة فقط':'تم إلغاء الغياب والمساءلة','success');if(view.route.name==='absence-event'){ctx.navigate('absence-teacher',{teacher:t.id});return;}view.onWithdrawal?.(t,e,result);}
  }catch(err){desc.textContent=errorText(err);submit.disabled=cancel.disabled=false;}finally{ctx.setBusy?.(false);}};
 }
-async function openOriginalCancellation(view,c,t){
- const {ctx}=view;if(!c?.original||!Number.isInteger(c.originalVersion))return;
- try{if(view.live())await ctx.pdf('records/'+enc(c.original)+'/pdf?version='+c.originalVersion,'أصل المساءلة المعتمدة — '+t.name)}
- catch(err){ctx.notice(errorText(err),'error')}
-}
 const assignment=(ctx,id)=>ctx.authorityAssignment?.(id?{name:'task',params:{id}}:{name:'absence',params:{}})||null;
 const assignedAction=(ctx,action,id)=>assignment(ctx,id)?.scope?.actions?.includes(action)||assignment(ctx)?.scope?.actions?.includes(action);
 const mayIssue=ctx=>ctx.authority?ctx.authority.scope?.actions?.includes('issue'):!assignedAction(ctx,'issue');
@@ -86,7 +81,7 @@ function authorityContext(ctx){
 const readyForDecision=d=>d&&!d.approved&&d.signed===d.total&&d.total>0;
 function taskOptions(view,t,e){
  const {ctx}=view,d=e.draft,options=[];
- if(e.accountabilityCancelled){if(e.formalCancellation?.id){const c=e.formalCancellation;options.push(['وثيقة الإلغاء الرسمي PDF',()=>ctx.pdf('records/'+enc(c.id)+'/pdf?version='+c.version,'الإلغاء الرسمي — '+t.name)]);if(c.original)options.push(['الأصل المعتمد محفوظ',()=>openOriginalCancellation(view,c,t)])}if(t.active&&!ctx.authority&&!recordLocked(ctx,e.formalCancellation?.original||d?.id))options.push(['إعادة إصدار المساءلة',()=>ctx.navigate('absence-new',{teacher:t.id,from:e.from,to:e.to})]);return options}
+ if(e.accountabilityCancelled)return options;
  if(d?.id){options.push(['معاينة PDF',()=>ctx.pdf(docPdf(d),'مساءلة غياب — '+t.name)]);if(ctx.authority||recordLocked(ctx,d.id)){if(readyForDecision(d)&&mayApprove(ctx,d.id))options.push(['اعتماد المساءلة',()=>ctx.task(d.id)]);return options}if(!d.approved){options.push(['فتح المساءلة',()=>ctx.task(d.id)]);options.push(['مراجعة إمكانية التعديل',()=>ctx.navigate('record-edit',{id:d.id})]);if(/^absence-[a-f0-9]{64}$/.test(d.id))options.push(['حذف المساءلة',()=>confirmWithdrawal(view,t,e),'danger']);}else{options.push(['مراجعة إمكانية التصحيح',()=>ctx.navigate('record-edit',{id:d.id})]);if(/^absence-[a-f0-9]{64}$/.test(d.id))options.push(['حذف المساءلة',()=>confirmWithdrawal(view,t,e),'danger'])}}
  return options;
 }
@@ -165,16 +160,15 @@ function renderAbsence(view,data){
   if(route.name==='absence-day'&&validDay(params.date))autoPdf=()=>openDay(params.date);
  }else if(route.name==='absence-teacher'&&teacher){
   title=teacher.name;const items=teacher.events||[];
-  const unfinished=items.filter(e=>!e.accountabilityCancelled&&!approved(e)),finished=items.filter(e=>approved(e)),cancelled=items.filter(e=>e.accountabilityCancelled&&!e.simpleCancellation);
+  const unfinished=items.filter(e=>!e.accountabilityCancelled&&!approved(e)),finished=items.filter(e=>approved(e));
   if(teacher.active&&mayFill(ctx)&&(!ctx.authority||teacher.id!==ctx.me.id)){const later=B('تسجيل تأخر وخروج مبكر — قالب لاحق',()=>{},'btn');later.disabled=true;body.append(headerActions(B('تسجيل غياب جديد',()=>ctx.navigate('absence-new',{teacher:teacher.id}),'btn primary'),later));}
   const current=section('المساءلات الجارية'),cg=compactList();
   for(const e of unfinished)cg.append(eventCard(view,teacher,e,true));if(!unfinished.length)cg.append(empty('لا توجد مساءلات جارية.'));
   current.append(cg);body.append(current,grid);grid.classList.add('absence-teacher-archives');const pendingWaiting=data.waiting.filter(w=>w.original===teacher.id&&awaitingWaiting(w));if(pendingWaiting.length){const waits=section('حصص الانتظار التي تحتاج إجراء'),wg=compactList();for(const w of pendingWaiting)wg.append(waitingCard(view,data,w,true));waits.append(wg);body.append(waits)}
   grid.append(menuCard('سجل المساءلات والإفادات',ar(finished.length)+' مكتملة',()=>ctx.pdf(report(ctx,'accountability',{teacher:teacher.id}),'مساءلات — '+teacher.name),[],previewThumb(view,blankPdf)),menuCard('السجل التراكمي','الغياب والتأخر والانصراف',()=>ctx.pdf(report(ctx,'cumulative',{teacher:teacher.id}),'السجل التراكمي — '+teacher.name),[]));
-  if(cancelled.length){const reissues=section('مساءلات ملغاة — يمكن إعادة إصدارها');const list=E('div','grid absence-grid');for(const e of cancelled){const item=E('article','panel absence-reissue');item.append(E('p','muted',dayLabel(e.from)+' · الغياب والانتظار محفوظان'));if(e.formalCancellation?.id){const c=e.formalCancellation;item.append(B('وثيقة الإلغاء الرسمي PDF',()=>ctx.pdf('records/'+enc(c.id)+'/pdf?version='+c.version,'الإلغاء الرسمي — '+teacher.name)));if(c.original)item.append(B('الأصل المعتمد محفوظ',()=>openOriginalCancellation(view,c,teacher)))}if(teacher.active&&!ctx.authority&&!recordLocked(ctx,e.formalCancellation?.original))item.append(B('إعادة إصدار المساءلة',()=>ctx.navigate('absence-new',{teacher:teacher.id,from:e.from,to:e.to}),'btn primary'));list.append(item)}reissues.append(list);body.append(reissues)}
   if(finished.length){const details=E('details','panel'),g=compactList();details.append(E('summary','','المساءلات المكتملة ('+ar(finished.length)+')'));for(const e of finished)g.append(eventCard(view,teacher,e,true));details.append(g);body.append(details)}
  }else if(route.name==='absence-event'&&teacher){
-  const e=(teacher.events||[]).find(x=>x.event_key===params.key);if(!e||e.simpleCancellation){ctx.navigate('absence-teacher',{teacher:teacher.id});return}
+  const e=(teacher.events||[]).find(x=>x.event_key===params.key);if(!e||e.accountabilityCancelled){ctx.navigate('absence-teacher',{teacher:teacher.id});return}
   title='مساءلة غياب — '+teacher.name;body.append(E('p','muted',dayLabel(e.from)+(e.to!==e.from?' إلى '+dayLabel(e.to):'')+' · '+(e.accountabilityCancelled?'ملغاة':draftState(e.draft))));
   const actions=taskOptions(view,teacher,e);body.append(headerActions(...actions.map(([label,fn,cls])=>B(label,fn,'btn '+(cls||'')))));
   const related=data.waiting.filter(w=>w.original===teacher.id&&w.eventKey===e.event_key);

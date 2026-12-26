@@ -187,7 +187,7 @@ function routeNotice(ctx,item){
 // One task projection for both the dashboard counts and the lists they open.
 function groupTasks(data,rows,workflow=[]){
  const groups={mine:[],outgoing:[],completed:[]};
- for(const r of rows){if(r.cancelled)continue;const group=r.group||(r.approved||r.approval?'completed':r.next||r.canApprove?'mine':'outgoing');if(Object.hasOwn(groups,group))groups[group].push(r);}
+ for(const r of rows){if(r.cancelled||/^formal-absence-cancel-/.test(r.id)||/^absence-/.test(r.id)&&cancelledOfficial(r))continue;const group=r.group||(r.approved||r.approval?'completed':r.next||r.canApprove?'mine':'outgoing');if(Object.hasOwn(groups,group))groups[group].push(r);}
  for(const w of workflow.filter(x=>['parent-notified','parent-absence-pending'].includes(x.status)))groups.outgoing.push({id:w.id,noticeId:w.id,kind:w.status==='parent-absence-pending'?'daily-absence-outgoing':'period-followup-outgoing',date:w.date||today(),period:w.period,student:w.student,studentName:w.studentName,grade:w.grade,section:w.section,requiresSignature:w.requiresSignature===true,state:'pending',_notice:true});
  for(const i of data.items.filter(x=>!['signature-request','signature-approval','authority-acting','authority-responsibility'].includes(x.kind)&&x.actionRequired))groups[i.state==='completed'?'completed':'mine'].push({...i,_notice:true});
  return groups;

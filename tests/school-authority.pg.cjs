@@ -27,21 +27,21 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
   const {randomBytes,createHash}=require('node:crypto');
   const tokens={};
   for(const acct of ['m','t','other','foreign']){const token=randomBytes(32).toString('hex');tokens[acct]=token;await pool.query("INSERT INTO hani_sign_sessions VALUES($1,$2,now()+interval '1 hour')",[createHash('sha256').update(token).digest('hex'),acct]);}
-  const registry=H.buildRegistry([{module:'teacher-absence',modes:['acting','responsibility'],kinds:['module'],actions:['read','fill','issue','approve'],validateScope:async(c,a,s,x)=>x.key==='teacher-absence'}]);
+  const registry=H.buildRegistry([{module:'teacher-absence',modes:['acting','responsibility'],kinds:['module'],actions:['read','fill','issue','approve'],validateScope:async(c,a,s,x)=>x.key==='teacher-absence',listTargets:async()=>[{kind:'module',key:'teacher-absence',title:'غياب المعلمين',route:{name:'teacher-absence',params:{}}}]}]);
   async function httpVerify(reg,fn){const server=serve({},sessions(pool),null,{allowInsecureDevelopment:true,academicTerms:terms.open(pool),schoolAuthority:H.open(pool,{registry:reg})});await new Promise(r=>server.listen(0,'127.0.0.1',r));try{
    const origin='http://127.0.0.1:'+server.address().port;
    await fn(async(who,path,method='GET',b,more={})=>{const res=await fetch(origin+'/api/signing/'+path,{method,headers:{'Cookie':'hani_session_'+(who==='m'?'manager':'teacher')+'='+tokens[who],'X-Hani-Role':who==='m'?'manager':'teacher','X-Hani-Expected-Account':who,'X-Hani-Academic-Year':'1448','X-Hani-Semester':'1','Content-Type':'application/json',...more},...(b?{body:JSON.stringify(b)}:{})});assert.equal(res.headers.get('cache-control'),'no-store');return {status:res.status,payload:await res.json()};});
   }finally{await new Promise(r=>server.close(r));}}
   await httpVerify(H.buildRegistry(),async call=>{const x=await call('m','authority-grants');assert.equal(x.status,200);assert.equal(x.payload.enabled,false);assert.deepEqual(x.payload.capabilities,[]);assert.equal((await call('m','authority-grants','POST',base)).status,503);});
   await httpVerify(registry,async call=>{
-   const x=await call('m','authority-grants');assert.equal(x.status,200);assert.equal(x.payload.teachers.length,2);assert.equal(x.payload.teachers.some(t=>Object.hasOwn(t,'password')||Object.hasOwn(t,'secret_hash')),false);
+   const x=await call('m','authority-grants');assert.equal(x.status,200);assert.equal(x.payload.teachers.length,2);assert.equal(x.payload.capabilities[0].targets[0].key,'teacher-absence');assert.equal(x.payload.teachers.some(t=>Object.hasOwn(t,'password')||Object.hasOwn(t,'secret_hash')),false);
    assert.equal((await call('t','authority-grants')).status,403);
    assert.equal((await call('m','my-authority')).status,403);
    assert.equal((await call('m','authority-grants','POST',base,{'X-Hani-Expected-Account':'t'})).status,409);
    assert.equal((await call('m','authority-grants','POST',base,{'Sec-Fetch-Site':'cross-site'})).status,403);
    assert.equal((await call('m','authority-grants','POST',{...base,scopes:[{kind:'module',module:'letters',key:'letters',actions:['read','issue']}]})).status,409);
    const created=await call('m','authority-grants','POST',base);assert.equal(created.status,201);const id=created.payload.grant.id;
-   const t=await call('t','my-authority');assert.equal(t.status,200);assert.equal(t.payload.grants.length,1);assert.equal(t.payload.grants[0].id,id);
+   const t=await call('t','my-authority');assert.equal(t.status,200);assert.equal(t.payload.grants.length,1);assert.equal(t.payload.grants[0].id,id);assert.equal(t.payload.grants[0].targets[0].key,'teacher-absence');
    assert.equal((await call('other','my-authority')).payload.grants.length,0);
    assert.equal((await call('t','authority-grants/'+id+'/revoke','POST',{expectedAccount:'t',revision:1})).status,403);
    assert.equal((await call('m','authority-grants/'+id+'/revoke','POST',{expectedAccount:'m',revision:1})).status,200);

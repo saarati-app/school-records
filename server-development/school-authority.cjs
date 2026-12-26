@@ -79,8 +79,8 @@ async function authorize(c,session,scope,grantId,target,action,{validateTarget}=
 async function list(c,session,scope,role){
  const a=await actor(c,session,role);if(!scope||!['manager','teacher'].includes(role))fail(403,'غير مصرح.');
  await term.lockCurrent(c,a,scope,scope.from,scope.to);
- const rows=(await c.query('SELECT '+cols+' FROM hani_school_authority_grants WHERE school=$1 AND academic_year=$2 AND semester=$3 AND '+(role==='manager'?'issuer=$4':"grantee=$4 AND revoked_at IS NULL AND term_revision=$5 AND from_day<=(clock_timestamp() AT TIME ZONE 'Asia/Riyadh')::date AND to_day>=(clock_timestamp() AT TIME ZONE 'Asia/Riyadh')::date")+' ORDER BY created_at DESC',role==='manager'?[a.school,scope.academicYear,scope.semester,a.id]:[a.school,scope.academicYear,scope.semester,a.id,scope.revision])).rows;
- if(role==='teacher'){if(!rows.length)return [];const t=await verifiedTeacher(c,a,a.id);return rows.filter(g=>t.roles.includes(g.role_label)).map(dto);}
+ const rows=(await c.query('SELECT '+cols+' FROM hani_school_authority_grants WHERE school=$1 AND academic_year=$2 AND semester=$3 AND '+(role==='manager'?'issuer=$4':"grantee=$4 AND revoked_at IS NULL AND term_revision=$5 AND EXISTS(SELECT 1 FROM hani_sign_accounts mgr WHERE mgr.id=hani_school_authority_grants.issuer AND mgr.school=hani_school_authority_grants.school AND mgr.role='manager' AND mgr.active) AND from_day<=(clock_timestamp() AT TIME ZONE 'Asia/Riyadh')::date AND to_day>=(clock_timestamp() AT TIME ZONE 'Asia/Riyadh')::date")+' ORDER BY created_at DESC',role==='manager'?[a.school,scope.academicYear,scope.semester,a.id]:[a.school,scope.academicYear,scope.semester,a.id,scope.revision])).rows;
+ if(role==='teacher'){if(!rows.length)return [];let t;try{t=await verifiedTeacher(c,a,a.id);}catch(e){if([403,409,400].includes(e.status))return [];throw e;}return rows.filter(g=>t.roles.includes(g.role_label)).map(dto);}
  return rows.map(dto);
 }
 // Manager keeps read/review/revoke. A delegated operational write is exclusive while an applicable grant is active.

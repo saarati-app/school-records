@@ -28,9 +28,16 @@ test('mobile and desktop navigation: natural back, direct waiting PDF, immediate
   const planReply=await call('staff-ledger/waiting-plan',{expectedAccount:m.id,events:[ev],createDrafts:true,choices:{}});assert.equal(planReply.status,200,await planReply.clone().text());const plan=await planReply.json();assert.equal(plan.days[0].jobs.length,1,'actual absent lesson must produce a waiting assignment');
   const issued=await call('staff-ledger/batch-absence',{expectedAccount:m.id,events:plan.events,createDrafts:true,waitingPlan:{fingerprint:plan.fingerprint,choices:{}},ink});assert.equal(issued.status,200,await issued.clone().text());
   const expected=await call('staff-ledger/archive.pdf?kind=waiting&expectedAccount='+m.id);assert.equal(expected.status,200);assert.equal((await PDFDocument.load(await expected.arrayBuffer())).getPageCount(),1);
+  // Count and delay requests at the real HTTP server. Safari may route
+  // service worker requests outside Playwright page.route interception.
+  const handlers=server.listeners('request');assert.equal(handlers.length,1);
+  server.removeAllListeners('request');let waitingRequests=0,catalogRequests=0,holdWaiting=null,blockCatalog=false;
+  server.on('request',(req,res)=>{const u=new URL(req.url,origin),api=u.pathname.startsWith('/api/signing/'),waiting=req.method==='GET'&&u.pathname==='/api/signing/staff-ledger/archive.pdf'&&u.searchParams.get('kind')==='waiting',catalog=req.method==='GET'&&u.pathname==='/api/signing/clean-documents/catalog';if(waiting)waitingRequests++;if(catalog)catalogRequests++;
+   const finish=()=>{if(catalog&&blockCatalog){res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'navigation test intentionally blocks catalog'}));return;}handlers[0].call(server,req,res);};
+   const delayed=()=>api?setTimeout(finish,240):finish();if(waiting&&holdWaiting)void holdWaiting.then(delayed);else delayed();
+  });
   for(const [engine,opts] of [[chromium,{viewport:{width:1280,height:800}}],[webkit,{viewport:{width:390,height:844},isMobile:true,hasTouch:true}]]){
     const browser=await engine.launch();browsers.push(browser);const ctx=await browser.newContext(opts);await ctx.addCookies([{name:'hani_session_manager',value:token,url:origin,httpOnly:true,sameSite:'Strict'}]);const page=await ctx.newPage();
-    await page.route('**/api/signing/**',async route=>{await new Promise(r=>setTimeout(r,240));await route.continue()});
     await page.goto(origin+'/clean-v5/index.html?role=manager');await page.locator('[data-view=home]').waitFor();
     const tap=async locator=>opts.hasTouch?locator.tap():locator.click();
     await tap(page.locator('[data-folder-route=records]'));await page.locator('[data-view=records]').waitFor();
@@ -39,20 +46,18 @@ test('mobile and desktop navigation: natural back, direct waiting PDF, immediate
     await tap(page.locator('#section-back'));await page.locator('[data-view=records]').waitFor();
     assert.equal(await page.locator('#section-back').evaluate(e=>getComputedStyle(e).backgroundColor),bg,'back button restores original green despite touch hover');
     await tap(page.locator('[data-folder-route=records-daily]'));await page.locator('[data-view=records-daily]').waitFor();
-    const source=page.url();let requested=0,release;
-    const gate=new Promise(resolve=>release=resolve);
-    await page.route('**/staff-ledger/archive.pdf?*',async(route)=>{requested++;await gate;await route.continue();});
+    const source=page.url(),beforeWaiting=waitingRequests;let release;
+    holdWaiting=new Promise(resolve=>release=resolve);
     await tap(page.locator('[data-folder-route=waiting]'));
     await page.waitForFunction(()=>!!document.querySelector('[data-view=records-daily]'));
     assert.equal(page.url(),source);assert.equal(await page.getByText('عرض سجل الانتظار الكامل PDF',{exact:true}).count(),0);assert.equal(await page.locator('[data-view=waiting]').count(),0);
-    release();await page.locator('dialog.pdf-reader[open] [data-rendered=true]').first().waitFor({timeout:30000});assert.equal(requested,1);assert.equal(page.url(),source);
+    release();holdWaiting=null;await page.locator('dialog.pdf-reader[open] [data-rendered=true]').first().waitFor({timeout:30000});assert.equal(waitingRequests-beforeWaiting,1,'one real central waiting GET');assert.equal(page.url(),source);
     await tap(page.locator('dialog.pdf-reader[open]').getByRole('button',{name:'رجوع',exact:true}));await page.locator('dialog.pdf-reader[open]').waitFor({state:'hidden'});assert.equal(page.url(),source);assert.equal(await page.locator('[data-view=records-daily]').count(),1);
-    await page.unroute('**/staff-ledger/archive.pdf?*');
     await tap(page.locator('#section-back'));await page.locator('[data-view=records]').waitFor();await tap(page.locator('[data-folder-route=records-annual]'));await page.locator('[data-view=records-annual]').waitFor();
-    let blocked=0;await page.route('**/clean-documents/catalog',async route=>{blocked++;await route.abort()});
-    const start=Date.now();await tap(page.locator('[data-folder-route=meetings]'));await page.locator('[data-meeting-period="1"] .doc-record-main').waitFor({timeout:2000});assert.equal(blocked,0,'period chooser must not fetch a catalog');assert.equal(await page.locator('[data-meeting-period="2"] .doc-record-main').count(),1);
+    const beforeCatalog=catalogRequests;blockCatalog=true;
+    const start=Date.now();await tap(page.locator('[data-folder-route=meetings]'));await page.locator('[data-meeting-period="1"] .doc-record-main').waitFor({timeout:2000});assert.equal(catalogRequests-beforeCatalog,0,'period chooser must not fetch a catalog');assert.equal(await page.locator('[data-meeting-period="2"] .doc-record-main').count(),1);
     console.log('HANI_NAV_REAL_'+engine.name().toUpperCase()+'_PASS back=green waiting=direct artificialRTT=240ms daily='+dailyMs+'ms periodPicker='+ (Date.now()-start)+'ms');
-    await page.unroute('**/clean-documents/catalog');await tap(page.locator('[data-meeting-period="1"] .doc-record-main'));await page.locator('[data-view=meetings] .doc-status').first().waitFor({timeout:20000});
+    blockCatalog=false;await tap(page.locator('[data-meeting-period="1"] .doc-record-main'));await page.locator('[data-view=meetings] .doc-status').first().waitFor({timeout:20000});
     await page.goto(origin+'/clean-v5/index.html?role=manager&view=waiting');await page.locator('dialog.pdf-reader[open] [data-rendered=true]').first().waitFor({timeout:30000});assert.equal(await page.locator('[data-view=records-daily]').count(),1);assert.equal(new URL(page.url()).searchParams.get('view'),'records-daily','old deep link opens from actual daily view without old page');
     await ctx.close();
   }

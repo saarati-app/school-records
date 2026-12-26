@@ -1,7 +1,7 @@
 name: Dot grouped teacher absence archives
 on:
   push:
-    branches: [task/clean-official-pdf-human-20261226, task/v5-grouped-exact-docs-20261225, task/v5-waiting-signature-only-20261225, task/v5-staff-grouped-archive-20261224, hani-v5-6-development, task/v5-absence-complete-20261224, task/clean-v5-integrated-20261225]
+    branches: [dot/v555-compact-absence-archives, task/clean-official-pdf-human-20261226, task/v5-grouped-exact-docs-20261225, task/v5-waiting-signature-only-20261225, task/v5-staff-grouped-archive-20261224, hani-v5-6-development, task/v5-absence-complete-20261224, task/clean-v5-integrated-20261225]
 permissions:
   contents: read
 jobs:
@@ -31,3 +31,11 @@ jobs:
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
       - run: node --test tests/hani-staff-grouped-archive.pg.browser.cjs
+        env:
+          HANI_COMPACT_SYNTHETIC_OUTPUT: /tmp/hani-compact-synthetic
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-compact-absence-archives
+          path: /tmp/hani-compact-synthetic/*
+          if-no-files-found: ignore

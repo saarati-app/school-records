@@ -1,7 +1,7 @@
 name: Clean V5 school and student portal integration
 on:
   push:
-    branches: [task/clean-official-pdf-human-20261226, task/clean-student-daily-20261226, task/clean-v5-school-20261225, hani-v5-6-development, task/clean-v5-integrated-20261225]
+    branches: [task/clean-school-name-label-20261226, task/clean-official-pdf-human-20261226, task/clean-student-daily-20261226, task/clean-v5-school-20261225, hani-v5-6-development, task/clean-v5-integrated-20261225]
 permissions:
   contents: read
 jobs:

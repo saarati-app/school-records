@@ -1,7 +1,7 @@
 name: Dot exact teacher in-person signing
 on:
   push:
-    branches: [task/v5-manager-witnessed-signing-20261225, task/v5-meetings-signature-only-20261225, task/v5-waiting-signature-only-20261225, task/v5-pdf-ci-dependencies-20261224, task/v5-inperson-teacher-20261224, task/v5-revision-supervisor-renderer-identity-integrated-20261224, hani-v5-6-development, task/v5-absence-complete-20261224]
+    branches: [task/human-pdf-regressions-20261226, task/v5-manager-witnessed-signing-20261225, task/v5-meetings-signature-only-20261225, task/v5-waiting-signature-only-20261225, task/v5-pdf-ci-dependencies-20261224, task/v5-inperson-teacher-20261224, task/v5-revision-supervisor-renderer-identity-integrated-20261224, hani-v5-6-development, task/v5-absence-complete-20261224]
     paths: ['hani-sequential-ui.*', 'server-development/sequential-http.cjs', 'server-development/sequential-policy.cjs', 'server-development/sequential-store.cjs', 'tests/hani-in-person.pg.browser.cjs', '.github/workflows/dot-in-person-teacher.yml', 'server-development/v5-meeting-date.cjs']
 permissions:
   contents: read

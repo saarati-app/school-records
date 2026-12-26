@@ -1,0 +1,43 @@
+name: Clean V5 school and student portal integration
+on:
+  push:
+    branches: [task/v555-student-and-archives-20261226]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_clean_school
+        options: --health-cmd "pg_isready -U hani_test -d hani_clean_school" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_CLEAN_SCHOOL_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_clean_school
+      HANI_TIMETABLE_ARTIFACTS: /tmp/hani-timetable-screens
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: node --check clean-v5/school.js && node --check server-development/account-admin.cjs && node --check server-development/generated-account.cjs
+      - run: node --test tests/clean-school.pg.browser.cjs
+      - run: PGPASSWORD=synthetic_fixture node -e "const {Pool}=require('pg'); const p=new Pool({connectionString:process.env.HANI_CLEAN_SCHOOL_DB}); p.query('CREATE DATABASE hani_clean_task_shell').then(()=>p.end()).catch(e=>{console.error(e);process.exit(1)})"
+      - run: CLEAN_TASK_SHELL_DB=postgresql://hani_test:synthetic_fixture@postgres:5432/hani_clean_task_shell node --test tests/clean-student-entry.pg.browser.cjs
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: clean-timetable-screens
+          path: |
+            /tmp/hani-timetable-screens/
+            test-artifacts/clean-task-shell/
+          if-no-files-found: ignore

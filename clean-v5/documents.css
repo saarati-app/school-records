@@ -117,3 +117,6 @@
  .clean-documents .doc-kind-meeting .doc-bottom-preview .doc-actions button.primary,.clean-documents .doc-kind-meeting .doc-preview-mini{min-height:48px;padding-block:4px}
  .clean-documents .doc-kind-meeting .doc-form-status:empty{display:none}
 }
+
+
+.clean-documents .doc-status.not-started{background:#eef0f1;color:#52635c}.clean-documents .doc-letter-archive .doc-record-main{min-height:94px;padding:10px 14px}.clean-documents .doc-letter-archive{min-height:0}

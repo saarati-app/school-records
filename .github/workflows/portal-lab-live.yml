@@ -1,0 +1,35 @@
+name: Portal lab current school sessions
+on:
+  push:
+    branches: [task/hani-portal-lab-live, hani-v5-6-development]
+    paths: ['server-development/portal-lab.cjs','server-development/portal-lab-static/**','tests/portal-lab-live.pg.browser.cjs','tests/portal-lab-fixture.cjs','.github/workflows/portal-lab-live.yml']
+permissions:
+  contents: read
+jobs:
+  real-app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_lab
+          POSTGRES_PASSWORD: lab_only
+          POSTGRES_DB: hani_portal_lab
+        options: --health-cmd "pg_isready -U hani_lab -d hani_portal_lab" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      LAB_DATABASE_URL: postgresql://hani_lab:lab_only@postgres:5432/hani_portal_lab
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
+      - run: node --test tests/portal-lab-live.pg.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portal-lab-current-real-browser
+          path: /tmp/live-lab-*.png

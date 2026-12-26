@@ -1,11 +1,13 @@
 name: V5 pre-launch named checkpoint integrity
 on:
   push:
-    branches: [task/v5-prelaunch-02-checkpoint-20261225, hani-v5-6-development]
+    branches: [task/v5-prelaunch-03-checkpoint-20261226, task/v5-prelaunch-02-checkpoint-20261225, hani-v5-6-development]
     paths:
       - 'deploy/pre-launch-checkpoint*'
       - 'deploy/mrfqy-staging-update.sh'
       - 'tests/hani-pre-launch-checkpoint.test.py'
+      - 'docs/project/PRE_LAUNCH_RESTORE_AR.md'
+      - 'docs/project/APPROVED_VISUAL_BASELINE_AR.md'
       - '.github/workflows/hani-pre-launch-checkpoint.yml'
   workflow_dispatch:
 permissions:

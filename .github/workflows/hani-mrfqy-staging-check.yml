@@ -1,7 +1,7 @@
 name: Mrfqy rootless staging rehearsal
 on:
   push:
-    branches: [task/human-signature-date-20261226, task/human-pdf-regressions-20261226, task/clean-v5-integrated-preview-final-20261226, task/teacher-personal-completed-regressions-20261226, task/director-portfolio-20261226, task/manager-identity-20261225, task/clean-v5-integrated-20261225, task/v5-guides-meetings-integrated-20261224, task/v5-student-absence-compact-20261224, task/v5-21-app-shell-notification-integrated-20261224, task/v5-notification-bell-states-20261224, task/v5-role-isolated-sessions-20261224, dot-v5-supervisor-integrated-20261223, task/dot-school-features-letter-isolated-20261222, task/dot-v5-original-mrfqy-20261222, hani-v5-device-tasks-20261220, hani-v5-daily-workflow-20261220, hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219, hani-v5-native-hosted-pilot-20261219, hani-v5-counter-stage-preview, task/v5-absence-complete-20261224, task/v5-academic-terms-deployment-20261224, task/v5-academic-full-integration-20261224, task/v5-bound-release-bootstrap-20261225, task/v5-prelaunch-02-checkpoint-20261225]
+    branches: [task/v5-prelaunch-03-checkpoint-20261226, task/human-signature-date-20261226, task/human-pdf-regressions-20261226, task/clean-v5-integrated-preview-final-20261226, task/teacher-personal-completed-regressions-20261226, task/director-portfolio-20261226, task/manager-identity-20261225, task/clean-v5-integrated-20261225, task/v5-guides-meetings-integrated-20261224, task/v5-student-absence-compact-20261224, task/v5-21-app-shell-notification-integrated-20261224, task/v5-notification-bell-states-20261224, task/v5-role-isolated-sessions-20261224, dot-v5-supervisor-integrated-20261223, task/dot-school-features-letter-isolated-20261222, task/dot-v5-original-mrfqy-20261222, hani-v5-device-tasks-20261220, hani-v5-daily-workflow-20261220, hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219, hani-v5-native-hosted-pilot-20261219, hani-v5-counter-stage-preview, task/v5-absence-complete-20261224, task/v5-academic-terms-deployment-20261224, task/v5-academic-full-integration-20261224, task/v5-bound-release-bootstrap-20261225, task/v5-prelaunch-02-checkpoint-20261225]
     paths:
       - 'server-development/v5-meeting-date.cjs'
       - 'tests/hani-modern-record-preview.pg.browser.cjs'
@@ -22,6 +22,11 @@ on:
       - 'clean-v5/**'
       - 'deploy/mrfqy-staging-first.sh'
       - 'deploy/mrfqy-staging-update.sh'
+      - 'deploy/pre-launch-checkpoint.py'
+      - 'deploy/pre-launch-checkpoint.txt'
+      - 'tests/hani-pre-launch-checkpoint.test.py'
+      - 'docs/project/PRE_LAUNCH_RESTORE_AR.md'
+      - '.github/workflows/hani-mrfqy-staging-check.yml'
       - 'deploy/mrfqy-owner-prepare.sh'
       - 'deploy/mrfqy-owner-ci-rehearsal.py'
       - 'deploy/mrfqy-owner-private-enroll.py'
@@ -192,7 +197,13 @@ jobs:
           fi
           previous_number="$(podman inspect --format '{{range .Config.Env}}{{println .}}{{end}}' hani-mrfqy-stage-app | sed -n 's/^HANI_PILOT_RELEASE_NUMBER=//p')"
           : "${previous_number:=0}"
+          historical_checkpoint="$HOME/.hani-mrfqy-staging/checkpoints/v5-pre-launch-02"
+          if [[ -d "$historical_checkpoint" ]]; then
+            python3 deploy/pre-launch-checkpoint.py verify "$historical_checkpoint"
+            sha256sum "$historical_checkpoint/manifest.json" "$historical_checkpoint/source.tar.gz" "$historical_checkpoint/private-db/post-migration.dump" > "$RUNNER_TEMP/previous-checkpoint.sha256"
+          fi
           bash deploy/mrfqy-staging-update.sh "$GITHUB_SHA" | tee "$RUNNER_TEMP/update.log"
+          if [[ -f "$RUNNER_TEMP/previous-checkpoint.sha256" ]]; then sha256sum -c "$RUNNER_TEMP/previous-checkpoint.sha256"; fi
           grep -qx "HANI_STAGE_RELEASE_NUMBER=V5.$((previous_number+1))" "$RUNNER_TEMP/update.log"
           test "$(podman inspect --format '{{range .Config.Env}}{{println .}}{{end}}' hani-mrfqy-stage-app | sed -n 's/^HANI_PILOT_RELEASE_NUMBER=//p')" = "$((previous_number+1))"
           if [[ -f deploy/academic-terms-release.txt ]]; then
@@ -233,13 +244,21 @@ jobs:
           grep -qx HANI_STAGE_DATABASE_RESTART_PERSISTENCE_OK "$RUNNER_TEMP/update.log"
           grep -qx HANI_STAGE_UPDATE_OK "$RUNNER_TEMP/update.log"
           if [[ -f deploy/pre-launch-checkpoint.txt ]]; then
-            grep -qx HANI_STAGE_PRELAUNCH_02_SOURCE_AND_PRIVATE_RESTORE_VERIFIED "$RUNNER_TEMP/update.log"
-            grep -qx "HANI_STAGE_PRELAUNCH_02_NAMED_CHECKPOINT_READY $GITHUB_SHA" "$RUNNER_TEMP/update.log"
-            checkpoint="$HOME/.hani-mrfqy-staging/checkpoints/v5-pre-launch-02"
+            grep -qx HANI_STAGE_PRELAUNCH_03_SOURCE_AND_PRIVATE_RESTORE_VERIFIED "$RUNNER_TEMP/update.log"
+            grep -qx "HANI_STAGE_PRELAUNCH_03_NAMED_CHECKPOINT_READY $GITHUB_SHA" "$RUNNER_TEMP/update.log"
+            checkpoint="$HOME/.hani-mrfqy-staging/checkpoints/v5-pre-launch-03"
             python3 deploy/pre-launch-checkpoint.py verify "$checkpoint"
             count="$(python3 deploy/pre-launch-checkpoint.py source "$checkpoint/source.tar.gz" "$GITHUB_SHA")"
-            checkpoint_tables=42; [[ ! -f deploy/manager-identity-release.txt ]] || checkpoint_tables=43; [[ ! -f deploy/director-portfolio-release.txt ]] || checkpoint_tables=44
-            jq -e --arg sha "$GITHUB_SHA" --arg number "V5.$((previous_number+1))" --argjson count "$count" --argjson tables "$checkpoint_tables" '.release_commit==$sha and .release_number==$number and .files==$count and .database_restore_verified==true and .database_scope=="private-post-migration-before-publication" and .database_tables==$tables and .pre_update_backup.restore_verified==true' "$checkpoint/manifest.json" >/dev/null
+            checkpoint_tables="$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc \"SELECT count(*) FROM pg_tables WHERE schemaname='public'\")"
+            [[ "$checkpoint_tables" =~ ^[1-9][0-9]*$ ]]
+            jq -e --arg sha "$GITHUB_SHA" --arg number "V5.$((previous_number+1))" --argjson count "$count" --argjson tables "$checkpoint_tables" '.checkpoint=="v5-pre-launch-03" and .release_commit==$sha and .release_number==$number and .files==$count and .database_restore_verified==true and .database_scope=="private-post-migration-before-publication" and .database_tables==$tables and .pre_update_backup.restore_verified==true' "$checkpoint/manifest.json" >/dev/null
+            # Source-only user ZIP from the already verified source tar; no second database snapshot.
+            source_zip="$RUNNER_TEMP/School-Records-V5-Pre-Launch-03.zip"
+            python3 deploy/pre-launch-checkpoint.py zip "$checkpoint/source.tar.gz" "$GITHUB_SHA" "V5.$((previous_number+1))" "$source_zip"
+            (cd "$RUNNER_TEMP"; sha256sum -c School-Records-V5-Pre-Launch-03.zip.sha256)
+            test "$(python3 deploy/pre-launch-checkpoint.py verify-zip "$source_zip" "$GITHUB_SHA" "V5.$((previous_number+1))")" = "$count"
+            unzip -t "$source_zip" >/dev/null
+            echo HANI_STAGE_PRELAUNCH_03_PORTABLE_ZIP_VERIFIED
             # A second publication must be rejected without altering either
             # original archive or manifest. All duplicates are runner fixtures.
             before="$(sha256sum "$checkpoint/manifest.json" "$checkpoint/source.tar.gz" "$checkpoint/private-db/post-migration.dump")"
@@ -249,7 +268,7 @@ jobs:
             test -d "$duplicate"
             test "$before" = "$(sha256sum "$checkpoint/manifest.json" "$checkpoint/source.tar.gz" "$checkpoint/private-db/post-migration.dump")"
             rm -rf -- "$duplicate"
-            echo HANI_STAGE_PRELAUNCH_02_REHEARSAL_IMMUTABLE_OK
+            echo HANI_STAGE_PRELAUNCH_03_REHEARSAL_IMMUTABLE_OK
           fi
           if [[ -f deploy/staff-binding-release.txt ]]; then
             grep -qx HANI_STAFF_BINDING_MIGRATION_PRESERVED_ALL_ROWS "$RUNNER_TEMP/update.log"

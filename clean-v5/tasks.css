@@ -150,7 +150,7 @@ canvas.clean-task-ink,.clean-task-sign-side canvas.clean-task-ink{height:clamp(2
 .paper-authority-surface .clean-task-reply{margin:.15rem 0;padding:.42rem .55rem;min-height:0;font-size:.9rem}
 .paper-authority-surface .clean-task-signature{gap:.35rem;padding:0}
 .paper-authority-surface .clean-task-signature>strong{font-size:1.08rem;margin:.1rem 0}
-.paper-authority-surface .clean-task-sign-side canvas.clean-task-ink{height:clamp(180px,26vh,250px);width:100%}
+.paper-authority-surface .clean-task-sign-side canvas.clean-task-ink{height:clamp(180px,23.5vh,240px);width:100%}
 .paper-authority-surface .manager-ink-actions{margin:0;gap:.3rem}
 .paper-authority-surface .clean-task-sign-side>button,.paper-authority-surface .manager-ink-actions>button{min-height:40px;padding:.4rem .65rem}
 .paper-authority-surface .clean-task-footer{gap:.5rem;margin:.45rem 0 0}
@@ -160,3 +160,5 @@ canvas.clean-task-ink,.clean-task-sign-side canvas.clean-task-ink{height:clamp(2
 .paper-authority-surface .paper-authority-create .clean-task-field{gap:.25rem}
 @media(min-width:700px){.paper-authority-surface .paper-authority-create{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.paper-authority-surface .paper-authority-create>.clean-task-field:nth-of-type(3),.paper-authority-surface .paper-authority-create>.clean-task-error,.paper-authority-surface .paper-authority-create>button{grid-column:1/-1}}
 @media(max-width:699px){.paper-authority-surface .clean-task-split{grid-template-columns:minmax(0,1fr)}.paper-authority-surface .clean-task-heading{grid-template-columns:minmax(0,1fr) auto auto}.paper-authority-surface .clean-task-sign-side canvas.clean-task-ink{height:200px}.paper-authority-surface .clean-task-footer{grid-template-columns:minmax(0,1fr)}}
+
+.paper-authority-surface .clean-task-footer-actions>.primary{min-height:50px;padding:.35rem .55rem;line-height:1.15}

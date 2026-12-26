@@ -38,7 +38,7 @@ test('manager edits existing exact absence and meeting, retains snapshots and ar
  assert.equal((await call(t,id+'/sign',{version:old.version,slot:'teacher',ink,reply:'قديم'})).status,409);
  // Same UUID / expected version is an idempotent replay, no duplicate revision.
  const request=result.request().postDataJSON();const replay=await call(m,endpoint,request);assert.equal(replay.status,200);assert.equal((await replay.json()).version,r.version);assert.equal((await call(m,endpoint,{...request,reason:'different'})).status,409);
- assert.equal((await store.teacherTasks(t)).find(x=>x.record===id).state,'awaiting');
+ assert.equal((await store.teacherTasks(t)).find(x=>x.record===id),undefined,'future teacher signature must remain hidden until the manager re-signs');
  r=await store.change(m,id,r.version,'sign',{slot:'manager',ink,method:'in-person'});
  assert.equal((await store.teacherTasks(t)).find(x=>x.record===id).state,'pending');
  notice=(await inbox.timeline(t)).items.find(x=>x.id===id);assert.ok(notice);assert.equal(notice.state,'new');

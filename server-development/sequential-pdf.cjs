@@ -13,7 +13,7 @@ async function exportApprovedBase(record,version){
  const renderOfficial=html=>require('./accountability-pdf.cjs').renderHtml(html,{priority:'official',schoolStamp:html.includes('hani-pdf-stamp:school')?require('./approval-stamp.cjs').resource(r):null});
  if(r.cleanDocument&&r.cleanDocument.kind!=='meeting')return require('./clean-document-pdf.cjs').render(r);
  if(/^v5-editorial-[a-f0-9]{64}$/.test(r.id)&&!r.source)return renderOfficial(require('./v5-editorial-pdf.cjs').editorialHtml(r));
- if(/^v5-meeting-[a-f0-9]{64}$/.test(r.id)&&!r.source){const identity=await require('./v5-meeting-identity.cjs').identityPdf(r);return identity||renderOfficial(require('./v5-meeting-pdf.cjs').meetingHtml(r));}
+ if(/^v5-meeting-[a-f0-9]{64}$/.test(r.id)){const identity=await require('./v5-meeting-identity.cjs').identityPdf(r);return identity||renderOfficial(require('./v5-meeting-pdf.cjs').meetingHtml(r));}
  if(r.appreciation?.schema===1)return renderOfficial(require('./appreciation-preview.cjs').approvedHtml(r));
  if(r.paperAttendance?.schema===1)return renderOfficial(require('./paper-attendance-pdf.cjs').formHtml(r));
  if(r.formalCancellation?.schema===1)return require('./formal-absence-cancellation-pdf.cjs').render(r);
@@ -62,6 +62,7 @@ async function exportApprovedBase(record,version){
 async function exportApproved(record,version){
  const r=version===undefined?record:[record,...(record.history||[]).map(h=>h.snapshot)].find(x=>x.version===version);
  const bytes=await exportApprovedBase(record,version);
+ if(/^v5-meeting-[a-f0-9]{64}$/.test(r.id))return bytes; // Official meeting already renders every exact signature; witness evidence remains internal.
  const witnessed=r.slots.filter(s=>s.method==='witnessed-in-person');
  const appendDirector=!!r.directorApproval&&!r.accountability&&!r.paperAttendance&&!r.formalCancellation&&!/^v5-editorial-[a-f0-9]{64}$/.test(r.id);if(!witnessed.length&&!appendDirector)return bytes;
  const esc=s=>String(s??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[k]);

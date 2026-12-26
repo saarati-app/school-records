@@ -88,9 +88,10 @@ function authorityPath(path,ctx){
  if(match){u.searchParams.set('id',match[1]);return 'authority-workspace/teacher-absence/'+match[2]+'?'+u.searchParams;}
  throw Error('هذا المسار خارج التكليف');
 }
+const scopedContexts=new WeakSet();
 function authorityContext(ctx){
- if(!ctx.authority)return ctx;
- return Object.create(ctx,{api:{value:(p,o)=>ctx.api(authorityPath(p,ctx),o)},pdf:{value:(p,t)=>ctx.pdf(authorityPath(p,ctx),t)},thumbnail:{value:ctx.thumbnail?(p,o)=>ctx.thumbnail(authorityPath(p,ctx),o):null}});
+ if(!ctx.authority||scopedContexts.has(ctx))return ctx;
+ const scoped=Object.create(ctx,{api:{value:(p,o)=>ctx.api(authorityPath(p,ctx),o)},pdf:{value:(p,t)=>ctx.pdf(authorityPath(p,ctx),t)},thumbnail:{value:ctx.thumbnail?(p,o)=>ctx.thumbnail(authorityPath(p,ctx),o):null}});scopedContexts.add(scoped);return scoped;
 }
 const readyForDecision=d=>d&&!d.approved&&d.signed===d.total&&d.total>0;
 function taskOptions(view,t,e){
@@ -280,7 +281,7 @@ async function renderNew(view,data){
 }
 export async function mount(root,ctx,route){
  ctx=authorityContext(ctx);
- const view=life(root,ctx,route);ctx.signal?.addEventListener('abort',()=>{for(const d of document.querySelectorAll('dialog.absence-dialog[open]'))d.close()},{once:true});if(ctx.me?.role!=='manager'){display(view,'الغياب والانتظار',empty('هذه الصفحة مخصصة لمدير المدرسة.'));return}
+ const view=life(root,ctx,route);ctx.signal?.addEventListener('abort',()=>{for(const d of document.querySelectorAll('dialog.absence-dialog[open]'))d.close()},{once:true});if(ctx.me?.role!=='manager'&&!(ctx.me?.role==='teacher'&&ctx.authority?.scope?.module==='teacher-absence')){display(view,'الغياب والانتظار',empty('هذه الصفحة مخصصة لمدير المدرسة أو المعلّم المكلّف.'));return}
  if(route.name==='waiting'||route.name==='waiting-day'){renderAbsence(view,{waiting:[],roster:[],dates:[]});return;}
  if(!ctx.term){const body=E('div','absence-body');body.append(empty('اعتمد الفصل الدراسي الأول لإنشاء السجلات؛ النموذج الفارغ متاح للاطلاع.'),headerActions(B('معاينة نموذج المساءلة الفارغ',()=>ctx.pdf(blankPdf,'نموذج المساءلة الفارغ')),B('الفترات الدراسية',()=>ctx.navigate('settings-term'),'btn primary')));display(view,'الغياب والانتظار',body);return;}
  display(view,'الغياب والانتظار',empty('جارٍ التحميل…'));

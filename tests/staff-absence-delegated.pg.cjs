@@ -91,11 +91,11 @@ test('actual delegated teacher absence issuance/independent waiting/final princi
      const tc=await engine.newContext(opts),managerContext=await engine.newContext(opts);
      try{
       await tc.addCookies([{name:'hani_session_teacher',value:tokens[d.id],url:browserOrigin,httpOnly:true,sameSite:'Strict'}]);await managerContext.addCookies([{name:'hani_session_manager',value:tokens[m.id],url:browserOrigin,httpOnly:true,sameSite:'Strict'}]);
-      const page=await tc.newPage(),managerPage=await managerContext.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));managerPage.on('pageerror',e=>errors.push(e.message));
+      const page=await tc.newPage(),managerPage=await managerContext.newPage(),errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('ABSENCE_BROWSER_PAGE_ERROR',extra.key,e.message)});page.on('response',r=>{if(r.status()>=400&&r.url().includes('/api/signing/'))void r.text().then(t=>console.log('ABSENCE_BROWSER_HTTP_ERROR',extra.key,r.status(),r.url(),t.slice(0,250))).catch(()=>{})});managerPage.on('pageerror',e=>errors.push(e.message));
       await managerPage.goto(browserOrigin+'/clean-v5/index.html?role=manager&view=absence');await managerPage.locator('[data-view=absence]').waitFor({timeout:45000});await managerPage.getByText(/مناب عنه|مسند إلى/).first().waitFor({timeout:45000});assert.equal(await managerPage.getByRole('button',{name:'تسجيل غياب معلم',exact:true}).count(),0);
       await page.goto(browserOrigin+'/clean-v5/index.html?role=teacher&view=authority-workspace&authorityMode=acting');
       await page.getByRole('button',{name:/الغياب والانتظار/}).first().click({timeout:45000});
-      await page.getByRole('button',{name:'تسجيل غياب معلم',exact:true}).click({timeout:45000});
+      try{await page.getByRole('button',{name:'تسجيل غياب معلم',exact:true}).click({timeout:45000});}catch(e){console.log('ABSENCE_BROWSER_ENTRY_FAILURE',extra.key,page.url(),(await page.locator('body').innerText()).slice(0,1800));throw e;}
       await page.locator('input[value="'+extra.id+'"]').check({timeout:45000});
       assert.equal(await page.locator('input[value="'+d.id+'"]').count(),0);
       assert.equal(await page.getByRole('button',{name:'استخدام ختم المدرسة المحفوظ',exact:true}).count(),0);

@@ -25,7 +25,7 @@ function formHtml(r,{preview=false,blankTemplate=false,printProfile={},includeCi
  const a=r.accountability;
  if(a?.schema!==1||r.slots.length!==2||(!preview&&(!r.approval||typeof a.reply!=='string'||!a.decision)))throw Error('Incomplete approved accountability');
  const [manager,teacher]=r.slots;
- const display=(_id,name)=>escape(name||'—'),managerName=a.managerName||(!manager.ink||manager.signedBy===manager.account?printProfile.directorName:null),teacherName=!teacher.ink||teacher.signedBy===teacher.account?(printProfile.teacherName||a.teacherName):null;
+ const display=(_id,name)=>escape(name||'—'),managerName=!manager.ink||manager.signedBy===manager.account?a.managerName:null,decisionManagerName=r.approval?.by===manager.account?a.managerName:managerName,teacherName=!teacher.ink||teacher.signedBy===teacher.account?(printProfile.teacherName||a.teacherName):null;
  let days=0;for(let t=Date.parse(a.from+'T12:00:00Z');t<=Date.parse(a.to+'T12:00:00Z');t+=86400000)if(new Date(t).getUTCDay()<5)days++;
  const signature=(s,name,label,authority=null)=>{
   let detail='<b>'+label+'</b><br>'+display(null,name);
@@ -46,7 +46,7 @@ function formHtml(r,{preview=false,blankTemplate=false,printProfile={},includeCi
  '<p class="instruction">وسأقوم بتقديم ما يثبت لكم خلال المدة المحددة.</p><div class="attachments"><b>المرفقات ('+(a.attachments?.length||0)+'):</b> '+((a.attachments||[]).map(f=>escape(f.name)).join(' · ')||'لا توجد')+'</div>'+
  signature(teacher,teacherName,'اسم المعلم وتوقيعه')+
  '<h2 class="section-title">٣. رأي الرئيس المباشر والاعتماد النهائي</h2><div class="options">خيارات القرار وفق النموذج: إجازة مرضية بعد التأكد من نظامية التقرير الطبي؛ احتساب الغياب من رصيد الإجازات لقبول العذر إن كان الرصيد يسمح وإلا يحسم؛ اعتماد الحسم لعدم قبول العذر.</div>'+
-  '<p class="field" dir="auto">'+escape(a.decision||'')+'</p><div style="display:table;width:100%;table-layout:fixed;break-inside:avoid"><div style="display:table-cell;width:68%;vertical-align:middle">'+signature(a.finalInk&&r.approval?{ink:a.finalInk,size:1}:{},managerName,'توقيع مدير المدرسة',a.decisionAuthority||null)+'</div><div style="display:table-cell;width:32%;vertical-align:middle"><div class="stamp-box">'+(r.directorApproval?.schema===1?require('./approval-stamp.cjs').mark(r):'<b>ختم المدرسة</b>')+'</div></div></div>'+
+  '<p class="field" dir="auto">'+escape(a.decision||'')+'</p><div style="display:table;width:100%;table-layout:fixed;break-inside:avoid"><div style="display:table-cell;width:68%;vertical-align:middle">'+signature(a.finalInk&&r.approval?{ink:a.finalInk,size:1}:{},decisionManagerName,'توقيع مدير المدرسة',a.decisionAuthority||null)+'</div><div style="display:table-cell;width:32%;vertical-align:middle"><div class="stamp-box">'+(r.directorApproval?.schema===1?require('./approval-stamp.cjs').mark(r):'<b>ختم المدرسة</b>')+'</div></div></div>'+
  '<footer class="footnote"><p>ملاحظة: يجب على الموظف أن يوضح أسباب تغيبه فور تسليمه المساءلة ويعيدها لرئيسه المباشر. ويعطى الموظف بعدها مهلة أسبوع واحد فقط لتقديم ما يؤيد عذره، فإذا انقضت المدة الزمنية تستكمل المساءلة وينفذ الحسم.</p></footer></body></html>';
 }
 

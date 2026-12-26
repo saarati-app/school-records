@@ -69,7 +69,7 @@ function queueHtml(html,{priority='normal',schoolStamp=null,issuerStamp=null}={}
   waiting.push(job);drain();
  });
 }
-function runHtml(html,schoolStamp,issuerStamp){return new Promise((resolve,reject)=>{
+function runSingleHtml(html,schoolStamp,issuerStamp){return new Promise((resolve,reject)=>{
   const c=spawn(process.env.HANI_PDF_PYTHON||'python3',[path.join(__dirname,'render-accountability-pdf.py'),...(issuerStamp?['--issuer-stamp']:schoolStamp?['--school-stamp']:[])],{stdio:['pipe','pipe','pipe'],shell:false});const chunks=[];let total=0,closed=false;
   c.stderr.resume();c.stdin.on('error',()=>{});
   const done=(err,b)=>{if(closed)return;closed=true;clearTimeout(timer);err?reject(err):resolve(b)};
@@ -81,4 +81,44 @@ function runHtml(html,schoolStamp,issuerStamp){return new Promise((resolve,rejec
   c.stdin.end(issuerStamp?JSON.stringify({html,stamp:schoolStamp,issuerStamp}):schoolStamp?JSON.stringify({html,stamp:schoolStamp}):html);
  });
 }
-module.exports={formHtml,renderHtml,vectors,logo,renderForm:(r,options)=>renderHtml(formHtml(r,{printProfile:options?.printProfile||{},includeCivilId:options?.includeCivilId===true}),{...options,schoolStamp:require('./approval-stamp.cjs').resource(r)})};
+// At most two renderer subprocesses, with the same priority queue and
+// per-job limits as before. Reuse only the interpreter/font initialization;
+// HTML, stamps and output are passed as isolated bounded frames and never
+// used to authorize or cache a different document.
+const workerSlots=new Set(),workerIdle=45000,workerMaxJobs=24,workerOutputLimit=5*1024*1024;
+let startedWorkers=0,warmJobs=0,completedJobs=0;
+const workerFailure=()=>Object.assign(Error('Arabic accountability PDF could not be generated'),{status:503});
+function workerRefs(w,method){for(const h of [w.child,w.child.stdin,w.child.stdout,w.child.stderr])h[method]?.();}
+function retire(w,error=null){if(w.retired)return;w.retired=true;clearTimeout(w.idle);workerSlots.delete(w);if(w.job){const job=w.job;w.job=null;clearTimeout(job.timer);job.reject(error||workerFailure());}w.child.kill('SIGKILL');}
+function openWorker(){
+ const child=spawn(process.env.HANI_PDF_PYTHON||'python3',[path.join(__dirname,'render-accountability-pdf.py'),'--worker'],{stdio:['pipe','pipe','pipe'],shell:false}),w={child,job:null,jobs:0,retired:false,idle:null};
+ workerSlots.add(w);startedWorkers++;child.stderr.resume();
+ child.once('error',()=>retire(w,workerFailure()));child.once('close',()=>retire(w,workerFailure()));child.stdin.on('error',()=>retire(w,workerFailure()));
+ child.stdout.on('data',chunk=>{
+  const job=w.job;if(w.retired)return;if(!job)return retire(w,workerFailure());
+  if(job.length===null){const need=4-job.prefix.length;if(chunk.length<need){job.prefix=Buffer.concat([job.prefix,chunk]);return;}job.prefix=Buffer.concat([job.prefix,chunk.subarray(0,need)]);job.length=job.prefix.readUInt32BE();chunk=chunk.subarray(need);if(job.length<16||job.length>workerOutputLimit)return retire(w,workerFailure());}
+  if(chunk.length){job.parts.push(chunk);job.received+=chunk.length;}
+  if(job.received>job.length)return retire(w,workerFailure());if(job.received!==job.length)return;
+  const result=Buffer.concat(job.parts,job.received);if(result.subarray(0,5).toString()!=='%PDF-')return retire(w,workerFailure());
+  clearTimeout(job.timer);w.job=null;w.jobs++;completedJobs++;
+  if(w.jobs>=workerMaxJobs)retire(w);else{workerRefs(w,'unref');w.idle=setTimeout(()=>retire(w),workerIdle);w.idle.unref?.();}
+  job.resolve(result);
+ });
+ return w;
+}
+function runHtml(html,schoolStamp,issuerStamp){
+ if(process.env.HANI_PDF_SINGLE_PROCESS==='1')return runSingleHtml(html,schoolStamp,issuerStamp);
+ const mode=issuerStamp?2:schoolStamp?1:0,data=Buffer.from(mode===2?JSON.stringify({html,stamp:schoolStamp,issuerStamp}):mode===1?JSON.stringify({html,stamp:schoolStamp}):html);
+ if(data.length>1500000)return Promise.reject(workerFailure());
+ let w=[...workerSlots].find(x=>!x.job&&!x.retired);
+ if(!w){if(workerSlots.size>=maxActive)return Promise.reject(workerFailure());w=openWorker();}else warmJobs++;
+ clearTimeout(w.idle);workerRefs(w,'ref');
+ return new Promise((resolve,reject)=>{
+  const header=Buffer.alloc(5);header.writeUInt32BE(data.length+1);header[4]=mode;
+  w.job={resolve,reject,prefix:Buffer.alloc(0),length:null,parts:[],received:0,timer:setTimeout(()=>retire(w,workerFailure()),8000)};
+  w.child.stdin.write(header);w.child.stdin.write(data);
+ });
+}
+// Aggregate counters useful for fixture diagnostics only; never record content.
+function workerStats(){return {startedWorkers,warmJobs,completedJobs,live:workerSlots.size};}
+module.exports={formHtml,renderHtml,workerStats,vectors,logo,renderForm:(r,options)=>renderHtml(formHtml(r,{printProfile:options?.printProfile||{},includeCivilId:options?.includeCivilId===true}),{...options,schoolStamp:require('./approval-stamp.cjs').resource(r)})};

@@ -950,7 +950,7 @@ if [[ -e deploy/pre-launch-checkpoint.txt || -L deploy/pre-launch-checkpoint.txt
   fi
   checkpoint_final="$checkpoint_root/v5-pre-launch-03"
   if [[ -e "$checkpoint_final" || -L "$checkpoint_final" ]]; then
-    python3 deploy/pre-launch-checkpoint.py verify "$checkpoint_final"
+    python3 deploy/pre-launch-checkpoint.py verify "$checkpoint_final" "$1" || { echo "Named checkpoint belongs to a different release; no replacement or publication performed"; exit 8; }
     echo HANI_STAGE_PRELAUNCH_03_EXISTING_UNCHANGED
   else
     checkpoint_pending="$work/v5-pre-launch-03"

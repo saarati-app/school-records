@@ -247,7 +247,7 @@ jobs:
             grep -qx HANI_STAGE_PRELAUNCH_03_SOURCE_AND_PRIVATE_RESTORE_VERIFIED "$RUNNER_TEMP/update.log"
             grep -qx "HANI_STAGE_PRELAUNCH_03_NAMED_CHECKPOINT_READY $GITHUB_SHA" "$RUNNER_TEMP/update.log"
             checkpoint="$HOME/.hani-mrfqy-staging/checkpoints/v5-pre-launch-03"
-            python3 deploy/pre-launch-checkpoint.py verify "$checkpoint"
+            python3 deploy/pre-launch-checkpoint.py verify "$checkpoint" "$GITHUB_SHA"
             count="$(python3 deploy/pre-launch-checkpoint.py source "$checkpoint/source.tar.gz" "$GITHUB_SHA")"
             checkpoint_tables="$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")"
             [[ "$checkpoint_tables" =~ ^[1-9][0-9]*$ ]]

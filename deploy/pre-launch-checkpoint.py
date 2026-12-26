@@ -96,7 +96,7 @@ def private_path(path, directory=False):
         fail()
     return p
 
-def verify_checkpoint(directory):
+def verify_checkpoint(directory, expected_commit=None):
     root = private_path(directory, directory=True)
     protected = private_path(root / "private-db", directory=True)
     if {p.name for p in root.iterdir()} != {"manifest.json", "source.tar.gz", "source.tar.gz.sha256", "private-db"}:
@@ -113,6 +113,8 @@ def verify_checkpoint(directory):
         or m.get("database_restore_verified") is not True
         or m.get("database_scope") != "private-post-migration-before-publication"
         or not isinstance(m.get("database_tables"), int) or m["database_tables"] < 1):
+        fail()
+    if expected_commit is not None and (not SHA.fullmatch(expected_commit) or m.get('release_commit') != expected_commit):
         fail()
     pairs = [(root, "source.tar.gz", m.get("source_sha256", "")),
              (protected, "post-migration.dump", m.get("database_sha256", ""))]
@@ -274,8 +276,8 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     if len(args) == 3 and args[0] == "source":
         source_archive(args[1], args[2])
-    elif len(args) == 2 and args[0] == "verify":
-        verify_checkpoint(args[1])
+    elif len(args) in {2, 3} and args[0] == "verify":
+        verify_checkpoint(args[1], args[2] if len(args) == 3 else None)
     elif len(args) == 5 and args[0] == "zip":
         portable_zip(args[1], args[2], args[3], args[4])
     elif len(args) == 4 and args[0] == "verify-zip":

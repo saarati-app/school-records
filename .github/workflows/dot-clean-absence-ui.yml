@@ -1,7 +1,7 @@
 name: Clean V5 absence module authenticated assurance
 on:
   push:
-    branches: [task/v555-calendar-more-regressions-20261226]
+    branches: [task/v555-calendar-absence-regression-20261226]
 
 permissions:
   contents: read

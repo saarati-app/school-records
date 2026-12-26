@@ -54,11 +54,23 @@ test('actual delegated teacher absence issuance/independent waiting/final princi
   r=await raw();assert.ok(policy.verify(r));assert.equal(r.approval.by,d.id);assert.equal(r.directorApproval.account,m.id);assert.equal(r.accountability.decisionAuthority.actorAccount,d.id);assert.equal(r.accountability.issuerStamp,undefined);
   const archived=(await pool.query('SELECT pdf FROM hani_sign_pdf_archive WHERE record=$1 AND version=$2',[id,r.version])).rows[0].pdf;assert.ok(!execFileSync('pdftotext',['-layout','-','-'],{input:archived,encoding:'utf8'}).includes(syntheticCivil));
   assert.match(require('../server-development/accountability-pdf.cjs').formHtml(r),/عنه وكيل المدرسة/);
-  const report=await ws(d,'archive.pdf?kind=day&date='+date+'&expectedAccount='+d.id,'GET',null,gid);assert.equal(report.status,200,Buffer.isBuffer(report.payload)?'':JSON.stringify(report.payload));assert.ok(!execFileSync('pdftotext',['-layout','-','-'],{input:report.payload,encoding:'utf8'}).includes(syntheticCivil));
+  await D.open(pool).grouped(staff,d,scope,gid,new URLSearchParams({kind:'day',date,expectedAccount:d.id}));const report=await ws(d,'archive.pdf?kind=day&date='+date+'&expectedAccount='+d.id,'GET',null,gid);assert.equal(report.status,200,Buffer.isBuffer(report.payload)?'':JSON.stringify(report.payload));assert.ok(!execFileSync('pdftotext',['-layout','-','-'],{input:report.payload,encoding:'utf8'}).includes(syntheticCivil));
   assert.equal((await ws(d,'official-identity-export','POST',{expectedAccount:d.id,version:r.version},gid)).status,404);
   assert.equal((await call(d,'records/'+id+'/pdf?version='+r.version,'GET',null,gid)).status,403);
   const revoked=await call(m,'authority-grants/'+gid+'/revoke','POST',{expectedAccount:m.id,revision:1});assert.equal(revoked.status,200);
   assert.equal((await ws(d,'read?id='+id,'GET',null,gid)).status,403);
+  // Responsibility grant on exactly one record: manager creation rights
+  // restored after revocation; only this exact committee/ledger decision
+  // is delegated now, not the entire module.
+  const nextDate=day(date,7),nextEvent={...event,key:'manager-reissue-independent',from:nextDate,to:nextDate};
+  const managerPlan=await staff.waitingPlan(m,{expectedAccount:m.id,events:[nextEvent],createDrafts:true,choices:{}},scope);
+  const managerIssued=await staff.batchAbsence(m,{expectedAccount:m.id,events:managerPlan.events,createDrafts:true,waitingPlan:{fingerprint:managerPlan.fingerprint,choices:{}},ink},scope);
+  const rid=managerIssued.results[0].draft.id;let pending=await records.read(m,rid);pending=await records.change(t,rid,pending.version,'sign',{slot:'teacher',ink,method:'remote',reply:'إفادة ثانية'});
+  const responsibility=await call(m,'authority-grants','POST',{...grantBody,mode:'responsibility',scopes:[{kind:'record',module:'teacher-absence',key:rid,actions:['read','approve']}]});assert.equal(responsibility.status,201,JSON.stringify(responsibility.payload));const rg=responsibility.payload.grant.id;
+  assert.equal((await ws(d,'archive','GET',null,rg)).status,403);assert.equal((await ws(d,'read?id='+id,'GET',null,rg)).status,403);assert.equal((await ws(d,'read?id='+rid,'GET',null,rg)).status,200);
+  await assert.rejects(records.change(m,rid,pending.version,'approve',{decision,stampRevision:saved.revision}),e=>e.status===409);
+  const acted=await ws(d,'approve','POST',{id:rid,expectedAccount:d.id,version:pending.version,decision:{accepted:false,classification:'غياب دون عذر',reason:'سبب تجريبي',ink},stampRevision:saved.revision},rg);assert.equal(acted.status,200,JSON.stringify(acted.payload));
+  const rr=(await pool.query('SELECT state FROM hani_sign_records WHERE id=$1 AND school=$2',[rid,school])).rows[0].state;assert.ok(policy.verify(rr));assert.equal(rr.accountability.decisionAuthority.mode,'responsibility');assert.equal(rr.approval.by,d.id);assert.equal(rr.directorApproval.account,m.id);assert.match(require('../server-development/accountability-pdf.cjs').formHtml(rr),/توقيع المكلّف/);
   console.log('HANI_ACTUAL_DELEGATED_ABSENCE_ISSUE_WAITING_DECISION_ARCHIVE_EXCLUSION_PASS');
  }finally{if(server)await new Promise(r=>server.close(r));await pool.end()}
 });

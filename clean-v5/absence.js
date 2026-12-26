@@ -75,13 +75,27 @@ async function openOriginalCancellation(view,c,t){
  try{if(view.live())await ctx.pdf('records/'+enc(c.original)+'/pdf?version='+c.originalVersion,'أصل المساءلة المعتمدة — '+t.name)}
  catch(err){ctx.notice(errorText(err),'error')}
 }
-const mayIssue=ctx=>!ctx.authority||ctx.authority.scope?.actions?.includes('issue');
-const mayApprove=ctx=>!ctx.authority||ctx.authority.scope?.actions?.includes('approve');
+const assignment=(ctx,id)=>ctx.authorityAssignment?.(id?{name:'task',params:{id}}:{name:'absence',params:{}})||null;
+const assignedAction=(ctx,action,id)=>assignment(ctx,id)?.scope?.actions?.includes(action)||assignment(ctx)?.scope?.actions?.includes(action);
+const mayIssue=ctx=>ctx.authority?ctx.authority.scope?.actions?.includes('issue'):!assignedAction(ctx,'issue');
+const mayApprove=(ctx,id)=>ctx.authority?ctx.authority.scope?.actions?.includes('approve'):!assignedAction(ctx,'approve',id);
+const recordLocked=(ctx,id)=>!ctx.authority&&(assignedAction(ctx,'issue',id)||assignedAction(ctx,'approve',id));
+function authorityPath(path){
+ const u=new URL(path,'http://authority.local/'),p=u.pathname.replace(/^\//,'');
+ if(p.startsWith('staff-ledger/')){const action=p.slice('staff-ledger/'.length);if(!['archive','archive.pdf','waiting-plan','batch-absence','preview-template.pdf'].includes(action))throw Error('هذا الإجراء غير متاح للتكليف');return 'authority-workspace/teacher-absence/'+action+(u.search||'');}
+ const match=p.match(/^records\/([a-zA-Z0-9_-]{1,128})\/(pdf|preview-pdf)$/);
+ if(match){u.searchParams.set('id',match[1]);return 'authority-workspace/teacher-absence/'+match[2]+'?'+u.searchParams;}
+ throw Error('هذا المسار خارج التكليف');
+}
+function authorityContext(ctx){
+ if(!ctx.authority)return ctx;
+ return Object.create(ctx,{api:{value:(p,o)=>ctx.api(authorityPath(p),o)},pdf:{value:(p,t)=>ctx.pdf(authorityPath(p),t)},thumbnail:{value:ctx.thumbnail?(p,o)=>ctx.thumbnail(authorityPath(p),o):null}});
+}
 const readyForDecision=d=>d&&!d.approved&&d.signed===d.total&&d.total>0;
 function taskOptions(view,t,e){
  const {ctx}=view,d=e.draft,options=[];
- if(e.accountabilityCancelled){if(e.formalCancellation?.id){const c=e.formalCancellation;options.push(['وثيقة الإلغاء الرسمي PDF',()=>ctx.pdf('records/'+enc(c.id)+'/pdf?version='+c.version,'الإلغاء الرسمي — '+t.name)]);if(c.original)options.push(['الأصل المعتمد محفوظ',()=>openOriginalCancellation(view,c,t)])}if(t.active&&!ctx.authority)options.push(['إعادة إصدار المساءلة',()=>ctx.navigate('absence-new',{teacher:t.id,from:e.from,to:e.to})]);return options}
- if(d?.id){options.push(['معاينة PDF',()=>ctx.pdf(docPdf(d),'مساءلة غياب — '+t.name)]);if(ctx.authority){if(readyForDecision(d)&&mayApprove(ctx))options.push(['اعتماد المساءلة',()=>ctx.task(d.id)]);return options}if(!d.approved){options.push(['فتح المساءلة',()=>ctx.task(d.id)]);options.push(['مراجعة إمكانية التعديل',()=>ctx.navigate('record-edit',{id:d.id})]);if(/^absence-[a-f0-9]{64}$/.test(d.id))options.push(['حذف المساءلة',()=>confirmWithdrawal(view,t,e),'danger']);}else{options.push(['مراجعة إمكانية التصحيح',()=>ctx.navigate('record-edit',{id:d.id})]);if(/^absence-[a-f0-9]{64}$/.test(d.id))options.push(['إلغاء رسمي',()=>ctx.navigate('task',{id:d.id,formalCancel:'1'}),'danger'])}}
+ if(e.accountabilityCancelled){if(e.formalCancellation?.id){const c=e.formalCancellation;options.push(['وثيقة الإلغاء الرسمي PDF',()=>ctx.pdf('records/'+enc(c.id)+'/pdf?version='+c.version,'الإلغاء الرسمي — '+t.name)]);if(c.original)options.push(['الأصل المعتمد محفوظ',()=>openOriginalCancellation(view,c,t)])}if(t.active&&!ctx.authority&&!recordLocked(ctx,e.formalCancellation?.original||d?.id))options.push(['إعادة إصدار المساءلة',()=>ctx.navigate('absence-new',{teacher:t.id,from:e.from,to:e.to})]);return options}
+ if(d?.id){options.push(['معاينة PDF',()=>ctx.pdf(docPdf(d),'مساءلة غياب — '+t.name)]);if(ctx.authority||recordLocked(ctx,d.id)){if(readyForDecision(d)&&mayApprove(ctx,d.id))options.push(['اعتماد المساءلة',()=>ctx.task(d.id)]);return options}if(!d.approved){options.push(['فتح المساءلة',()=>ctx.task(d.id)]);options.push(['مراجعة إمكانية التعديل',()=>ctx.navigate('record-edit',{id:d.id})]);if(/^absence-[a-f0-9]{64}$/.test(d.id))options.push(['حذف المساءلة',()=>confirmWithdrawal(view,t,e),'danger']);}else{options.push(['مراجعة إمكانية التصحيح',()=>ctx.navigate('record-edit',{id:d.id})]);if(/^absence-[a-f0-9]{64}$/.test(d.id))options.push(['إلغاء رسمي',()=>ctx.navigate('task',{id:d.id,formalCancel:'1'}),'danger'])}}
  return options;
 }
 // Compact full-width transaction rows: the existing record opens directly, with its real signature states.
@@ -107,8 +121,8 @@ function eventCard(view,t,e,compact=false){
  const {ctx}=view,d=e.draft;
  if(compact){const s=d?.signers?.find(x=>x.role==='teacher'),state=e.accountabilityCancelled?'ملغاة — الأصل محفوظ':d?.approved?'تم التوقيع والاعتماد':draftState(d);
   const options=taskOptions(view,t,e);
-  if(!ctx.authority&&s?.next&&!d.approved){options.push(['توقيع حضوري',()=>ctx.task(d.id,{inPerson:true})]);if(s.canRemind)options.push(['تذكير المعلم',async()=>{try{await post(ctx,'staff-ledger/remind',{expectedAccount:ctx.me.id,record:d.id,version:d.version,slot:s.slot});ctx.notice('تم تسجيل التذكير','success')}catch(err){ctx.notice(errorText(err),'error')}}]);}
-  const card=transactionRow('إفادة الغياب — '+t.name,dayLabel(e.from)+(e.to!==e.from?' إلى '+dayLabel(e.to):''),state,()=>d?.id&&!e.accountabilityCancelled?(d.approved||ctx.authority&&(!readyForDecision(d)||!mayApprove(ctx))?ctx.pdf(docPdf(d),'مساءلة غياب — '+t.name):ctx.task(d.id)):ctx.navigate('absence-event',{teacher:t.id,key:e.event_key}),options,e.accountabilityCancelled?'cancelled':d?.approved?'done':s?.state||'new');card.dataset.transactionKind='accountability';return card;}
+  if(!ctx.authority&&!recordLocked(ctx,d.id)&&s?.next&&!d.approved){options.push(['توقيع حضوري',()=>ctx.task(d.id,{inPerson:true})]);if(s.canRemind)options.push(['تذكير المعلم',async()=>{try{await post(ctx,'staff-ledger/remind',{expectedAccount:ctx.me.id,record:d.id,version:d.version,slot:s.slot});ctx.notice('تم تسجيل التذكير','success')}catch(err){ctx.notice(errorText(err),'error')}}]);}
+  const card=transactionRow('إفادة الغياب — '+t.name,dayLabel(e.from)+(e.to!==e.from?' إلى '+dayLabel(e.to):''),state,()=>d?.id&&!e.accountabilityCancelled?(d.approved||(ctx.authority||recordLocked(ctx,d.id))&&(!readyForDecision(d)||!mayApprove(ctx,d.id))?ctx.pdf(docPdf(d),'مساءلة غياب — '+t.name):ctx.task(d.id)):ctx.navigate('absence-event',{teacher:t.id,key:e.event_key}),options,e.accountabilityCancelled?'cancelled':d?.approved?'done':s?.state||'new');card.dataset.transactionKind='accountability';return card;}
  const card=menuCard(dayLabel(e.from),e.accountabilityCancelled?(e.formalCancellation?'ملغاة رسميًا — الأصل محفوظ':'المساءلة ملغاة — الغياب محفوظ'):draftState(e.draft),()=>ctx.navigate('absence-event',{teacher:t.id,key:e.event_key}),taskOptions(view,t,e),e.draft?.id?previewThumb(view,docPdf(e.draft)):e.formalCancellation?.id?previewThumb(view,'records/'+enc(e.formalCancellation.id)+'/pdf?version='+e.formalCancellation.version):null);
  const s=e.draft?.signers?.find(x=>x.role==='teacher');card.dataset.status=e.accountabilityCancelled?'cancelled':e.draft?.approved?'done':s?.state||'new';return card;
 }
@@ -133,7 +147,7 @@ function waitingCard(view,data,w,compact=false){
 }
 function renderAbsence(view,data){
  const {ctx,route}=view,params=route.params||{},teacher=roster(data).find(t=>t.id===params.teacher);
- const body=E('div','absence-body'),grid=E('div','grid absence-grid');let title='مساءلات المعلمين',autoPdf=null,pdfOpening=false;
+ const body=E('div','absence-body'),grid=E('div','grid absence-grid');const assigned=assignment(ctx);if(assigned?.exclusive)body.append(E('p','authority-assigned','مسند إلى '+(assigned.teacher?.name||assigned.grant?.roleLabel||'المكلّف')+' — يمكنك الاطلاع وإلغاء التكليف عند الحاجة'));let title='مساءلات المعلمين',autoPdf=null,pdfOpening=false;
  const openOnce=async(path,title)=>{if(pdfOpening||!view.live())return;pdfOpening=true;try{return await ctx.pdf(path,title)}finally{pdfOpening=false}};
  if(route.name==='absence'){
   body.append(headerActions(...(mayIssue(ctx)?[B('تسجيل غياب معلم',()=>ctx.navigate('absence-new'),'btn primary')]:[]),B('حسب اليوم',()=>ctx.navigate('absence-days')),B('المعاملات غير المكتملة ('+ar(openDays(data).length)+' أيام)',()=>ctx.navigate('absence-open'),'btn absence-open-entry'),B('معاينة نموذج المساءلة الفارغ',()=>ctx.pdf(blankPdf,'نموذج المساءلة الفارغ')),...(!ctx.authority?[B('توقيت / تذكير',()=>ctx.navigate('reminders',{targetView:'absence-new'}),'btn absence-reminder')]:[])));
@@ -165,14 +179,14 @@ function renderAbsence(view,data){
   for(const e of unfinished)cg.append(eventCard(view,teacher,e,true));if(!unfinished.length)cg.append(empty('لا توجد مساءلات جارية.'));
   current.append(cg);body.append(current,grid);grid.classList.add('absence-teacher-archives');const pendingWaiting=data.waiting.filter(w=>w.original===teacher.id&&awaitingWaiting(w));if(pendingWaiting.length){const waits=section('حصص الانتظار التي تحتاج إجراء'),wg=compactList();for(const w of pendingWaiting)wg.append(waitingCard(view,data,w,true));waits.append(wg);body.append(waits)}
   grid.append(menuCard('سجل المساءلات والإفادات',ar(finished.length)+' مكتملة',()=>ctx.pdf(report(ctx,'accountability',{teacher:teacher.id}),'مساءلات — '+teacher.name),[],previewThumb(view,report(ctx,'accountability',{teacher:teacher.id}))),menuCard('السجل التراكمي','الغياب والتأخر والانصراف',()=>ctx.pdf(report(ctx,'cumulative',{teacher:teacher.id}),'السجل التراكمي — '+teacher.name),[],previewThumb(view,report(ctx,'cumulative',{teacher:teacher.id}))));
-  if(cancelled.length){const reissues=section('مساءلات ملغاة — يمكن إعادة إصدارها');const list=E('div','grid absence-grid');for(const e of cancelled){const item=E('article','panel absence-reissue');item.append(E('p','muted',dayLabel(e.from)+' · الغياب والانتظار محفوظان'));if(e.formalCancellation?.id){const c=e.formalCancellation;item.append(B('وثيقة الإلغاء الرسمي PDF',()=>ctx.pdf('records/'+enc(c.id)+'/pdf?version='+c.version,'الإلغاء الرسمي — '+teacher.name)));if(c.original)item.append(B('الأصل المعتمد محفوظ',()=>openOriginalCancellation(view,c,teacher)))}if(teacher.active&&!ctx.authority)item.append(B('إعادة إصدار المساءلة',()=>ctx.navigate('absence-new',{teacher:teacher.id,from:e.from,to:e.to}),'btn primary'));list.append(item)}reissues.append(list);body.append(reissues)}
+  if(cancelled.length){const reissues=section('مساءلات ملغاة — يمكن إعادة إصدارها');const list=E('div','grid absence-grid');for(const e of cancelled){const item=E('article','panel absence-reissue');item.append(E('p','muted',dayLabel(e.from)+' · الغياب والانتظار محفوظان'));if(e.formalCancellation?.id){const c=e.formalCancellation;item.append(B('وثيقة الإلغاء الرسمي PDF',()=>ctx.pdf('records/'+enc(c.id)+'/pdf?version='+c.version,'الإلغاء الرسمي — '+teacher.name)));if(c.original)item.append(B('الأصل المعتمد محفوظ',()=>openOriginalCancellation(view,c,teacher)))}if(teacher.active&&!ctx.authority&&!recordLocked(ctx,e.formalCancellation?.original))item.append(B('إعادة إصدار المساءلة',()=>ctx.navigate('absence-new',{teacher:teacher.id,from:e.from,to:e.to}),'btn primary'));list.append(item)}reissues.append(list);body.append(reissues)}
   if(finished.length){const details=E('details','panel'),g=compactList();details.append(E('summary','','المساءلات المكتملة ('+ar(finished.length)+')'));for(const e of finished)g.append(eventCard(view,teacher,e,true));details.append(g);body.append(details)}
  }else if(route.name==='absence-event'&&teacher){
   const e=(teacher.events||[]).find(x=>x.event_key===params.key);if(!e){ctx.navigate('absence-teacher',{teacher:teacher.id});return}
   title='مساءلة غياب — '+teacher.name;body.append(E('p','muted',dayLabel(e.from)+(e.to!==e.from?' إلى '+dayLabel(e.to):'')+' · '+(e.accountabilityCancelled?'ملغاة':draftState(e.draft))));
   const actions=taskOptions(view,teacher,e);body.append(headerActions(...actions.map(([label,fn,cls])=>B(label,fn,'btn '+(cls||'')))));
   const related=data.waiting.filter(w=>w.original===teacher.id&&w.eventKey===e.event_key);
-  if(!ctx.authority&&e.draft?.id&&!e.draft.approved){const s=e.draft.signers?.find(x=>x.role==='teacher');if(s?.next){const a=headerActions(B('توقيع حضوري',()=>ctx.task(e.draft.id,{inPerson:true}),'btn primary'));if(s.canRemind)a.append(B('تذكير المعلم',async()=>{try{await post(ctx,'staff-ledger/remind',{expectedAccount:ctx.me.id,record:e.draft.id,version:e.draft.version,slot:s.slot});ctx.notice('تم تسجيل التذكير','success')}catch(err){ctx.notice(errorText(err),'error')}}));body.append(a)}}
+  if(!ctx.authority&&e.draft?.id&&!recordLocked(ctx,e.draft.id)&&!e.draft.approved){const s=e.draft.signers?.find(x=>x.role==='teacher');if(s?.next){const a=headerActions(B('توقيع حضوري',()=>ctx.task(e.draft.id,{inPerson:true}),'btn primary'));if(s.canRemind)a.append(B('تذكير المعلم',async()=>{try{await post(ctx,'staff-ledger/remind',{expectedAccount:ctx.me.id,record:e.draft.id,version:e.draft.version,slot:s.slot});ctx.notice('تم تسجيل التذكير','success')}catch(err){ctx.notice(errorText(err),'error')}}));body.append(a)}}
   const waits=section('حصص الانتظار المرتبطة'),wg=compactList();for(const w of related)wg.append(waitingCard(view,data,w,true));if(!related.length)wg.append(empty('لا توجد حصص انتظار مرتبطة.'));waits.append(wg);body.append(waits);
  }else if(route.name==='waiting'||route.name==='waiting-day'){
   title='سجل حصص الانتظار';const openWaiting=()=>openOnce(ctx.term?report(ctx,'waiting'):'staff-ledger/preview-template.pdf?kind=waiting',ctx.term?'سجل حصص الانتظار الكامل':'نموذج الانتظار الفارغ');
@@ -264,6 +278,7 @@ async function renderNew(view,data){
  await compute();
 }
 export async function mount(root,ctx,route){
+ ctx=authorityContext(ctx);
  const view=life(root,ctx,route);ctx.signal?.addEventListener('abort',()=>{for(const d of document.querySelectorAll('dialog.absence-dialog[open]'))d.close()},{once:true});if(ctx.me?.role!=='manager'){display(view,'الغياب والانتظار',empty('هذه الصفحة مخصصة لمدير المدرسة.'));return}
  if(route.name==='waiting'||route.name==='waiting-day'){renderAbsence(view,{waiting:[],roster:[],dates:[]});return;}
  if(!ctx.term){const body=E('div','absence-body');body.append(empty('اعتمد الفصل الدراسي الأول لإنشاء السجلات؛ النموذج الفارغ متاح للاطلاع.'),headerActions(B('معاينة نموذج المساءلة الفارغ',()=>ctx.pdf(blankPdf,'نموذج المساءلة الفارغ')),B('الفترات الدراسية',()=>ctx.navigate('settings-term'),'btn primary')));display(view,'الغياب والانتظار',body);return;}

@@ -176,12 +176,15 @@ canvas.clean-task-ink,.clean-task-sign-side canvas.clean-task-ink{height:clamp(2
  .clean-authority-absence-decision .clean-task-split>.clean-task-material,.clean-authority-absence-decision .clean-task-split>.clean-task-sign-side{padding:7px;gap:4px}
  .clean-authority-absence-decision .clean-task-material h3{margin:0;font-size:1.03rem}
  .clean-authority-absence-decision .clean-task-material>p,.clean-authority-absence-decision .clean-task-material>small{margin:0}
- .clean-authority-absence-decision .clean-task-reply{min-height:40px;max-height:68px;overflow:auto;overscroll-behavior:contain;padding:6px 8px;margin:0}
+ /* Teacher full name is already the visible page title; do not duplicate it in the form. */
+ .clean-authority-absence-decision .clean-task-material>strong:first-of-type{display:none}
+ .clean-authority-absence-decision .clean-task-material>small.muted{font-size:.81rem;line-height:1.3}
+ .clean-authority-absence-decision .clean-task-reply{min-height:36px;max-height:60px;overflow:auto;overscroll-behavior:contain;padding:6px 8px;margin:0}
  .clean-authority-absence-decision .clean-task-decision-choices{gap:5px}
- .clean-authority-absence-decision .clean-task-decision-choices button{min-height:39px;padding:5px 7px;font-size:.98rem}
+ .clean-authority-absence-decision .clean-task-decision-choices button{min-height:37px;padding:5px 7px;font-size:.98rem}
  .clean-authority-absence-decision .clean-task-field{gap:3px;line-height:1.35;font-size:.94rem}
- .clean-authority-absence-decision .clean-task-field select{min-height:39px;padding:5px 7px;font-size:.94rem}
- .clean-authority-absence-decision .clean-task-field textarea{min-height:45px;max-height:65px;resize:vertical;padding:5px 7px;font-size:.94rem}
+ .clean-authority-absence-decision .clean-task-field select{min-height:37px;padding:5px 7px;font-size:.94rem}
+ .clean-authority-absence-decision .clean-task-field textarea{min-height:42px;max-height:54px;resize:vertical;padding:5px 7px;font-size:.94rem}
  .clean-authority-absence-decision .clean-task-signature{padding:0;gap:5px}
  .clean-authority-absence-decision .clean-task-signature>strong{margin:0;font-size:1rem}
  .clean-authority-absence-decision .clean-task-sign-side canvas.clean-task-ink{height:clamp(185px,25vh,205px);min-height:185px}

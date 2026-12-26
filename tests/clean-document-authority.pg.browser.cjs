@@ -88,7 +88,7 @@ test('actual HTTP + PG delegated official document issue, exact rights, revision
   await page.getByRole('button',{name:'تعديل أو إعادة إصدار',exact:true}).click();
   await page.locator('.doc-meeting-content').waitFor({timeout:30000});assert.equal(await page.locator('.doc-meeting-content').getAttribute('open'),null);
   assert.equal(await page.getByRole('button',{name:'استخدام توقيعي المحفوظ',exact:true}).count(),0);
-  await page.screenshot({path:path.join(proofDir,'ipad-delegated-meeting-compact.png')});
+  const dateInput=page.getByLabel('تاريخ الاجتماع',{exact:true});const visibleDate=await dateInput.inputValue();assert.match(visibleDate,/^14\d{2}\/\d{2}\/\d{2}$/);assert.equal(await dateInput.evaluate(el=>getComputedStyle(el).direction),'ltr');await dateInput.fill(visibleDate.split('/').reverse().join('/'));await dateInput.blur();assert.equal(await dateInput.inputValue(),visibleDate);await page.screenshot({path:path.join(proofDir,'ipad-delegated-meeting-compact.png')});console.log('HANI_HIJRI_PHYSICAL_YEAR_LEFT_DAY_RIGHT_ROUNDTRIP_PASS');
   assert.ok((await page.locator('.doc-sign-box canvas').boundingBox()).height>=100);
   console.log('HANI_DELEGATED_DOCUMENT_ACTUAL_IPAD_WEBKIT_COMPACT_PROOF_PASS');
  }finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));await pool.end();}

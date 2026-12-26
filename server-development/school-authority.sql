@@ -1,4 +1,4 @@
--- Isolated authority foundation; NOT wired to existing endpoints or production migrations.
+-- Additive, separately verified authority migration; immutable grant history and revoke-only update.
 CREATE TABLE IF NOT EXISTS hani_school_authority_grants (
  id uuid PRIMARY KEY,
  school text NOT NULL,
@@ -23,3 +23,21 @@ CREATE TABLE IF NOT EXISTS hani_school_authority_grants (
 );
 CREATE INDEX IF NOT EXISTS hani_authority_grantee_term ON hani_school_authority_grants(school,grantee,academic_year,semester);
 REVOKE ALL ON hani_school_authority_grants FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION public.hani_authority_revoke_only() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+ IF OLD.revision<>1 OR NEW.revision<>2 OR OLD.revoked_at IS NOT NULL
+   OR NEW.revoked_at IS NULL OR NEW.revoked_by<>OLD.issuer
+   OR (to_jsonb(NEW)-ARRAY['revision','revoked_at','revoked_by']) IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['revision','revoked_at','revoked_by']) THEN
+   RAISE EXCEPTION 'school authority grant immutable' USING ERRCODE='23514';
+ END IF;
+ RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.hani_authority_revoke_only() FROM PUBLIC;
+DO $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='public.hani_school_authority_grants'::regclass AND tgname='hani_authority_revoke_only_guard') THEN
+ CREATE TRIGGER hani_authority_revoke_only_guard BEFORE UPDATE ON public.hani_school_authority_grants FOR EACH ROW EXECUTE FUNCTION public.hani_authority_revoke_only();
+ END IF;
+END $$;

@@ -468,6 +468,35 @@ if [[ -f deploy/director-portfolio-release.txt ]]; then
   director_portfolio_env=(-e HANI_DIRECTOR_PORTFOLIO=ENABLE_DIRECTOR_PORTFOLIO_V1)
 fi
 
+# Additive school authority grant ledger. No operational adapter enabled by this migration.
+school_authority_env=()
+school_authority_migrate=false
+school_authority_prepared=false
+school_authority_marker="$state/school-authority-stage.sha"
+if [[ -f deploy/school-authority-release.txt ]]; then
+  [[ -f deploy/academic-terms-release.txt && -f deploy/clean-application-release.txt && -f deploy/director-portfolio-release.txt ]] || exit 8
+  school_authority_sql=server-development/school-authority.sql
+  school_authority_hash=$(sha256sum "$school_authority_sql" | cut -d' ' -f1)
+  [[ "$(cat deploy/school-authority-release.txt)" == "SYNTHETIC_SCHOOL_AUTHORITY_V1 $school_authority_hash" ]] || exit 8
+  grep -Fxq "$school_authority_hash  ./school-authority.sql" "$work/new.schema" || exit 8
+  if grep -Fq '  ./school-authority.sql' "$work/old.schema"; then grep -Fxq "$school_authority_hash  ./school-authority.sql" "$work/old.schema" || exit 8; fi
+  school_authority_ready(){
+    [[ "$(account_query "$1" "SELECT to_regclass('public.hani_school_authority_grants') IS NOT NULL AND has_table_privilege('hani','public.hani_school_authority_grants','SELECT') AND has_table_privilege('hani','public.hani_school_authority_grants','INSERT') AND has_column_privilege('hani','public.hani_school_authority_grants','revoked_at','UPDATE') AND has_column_privilege('hani','public.hani_school_authority_grants','revoked_by','UPDATE') AND has_column_privilege('hani','public.hani_school_authority_grants','revision','UPDATE') AND NOT has_table_privilege('hani','public.hani_school_authority_grants','UPDATE') AND NOT has_column_privilege('hani','public.hani_school_authority_grants','grantee','UPDATE') AND NOT has_column_privilege('hani','public.hani_school_authority_grants','scopes','UPDATE') AND NOT has_table_privilege('hani','public.hani_school_authority_grants','DELETE') AND NOT has_table_privilege('hani','public.hani_school_authority_grants','TRUNCATE')")" == t ]]
+  }
+  if [[ -e "$school_authority_marker" || -L "$school_authority_marker" ]]; then
+    [[ -f "$school_authority_marker" && ! -L "$school_authority_marker" && "$(cat "$school_authority_marker")" == "$school_authority_hash" ]] || exit 8
+    school_authority_ready hani_acceptance || exit 8
+    school_authority_prepared=true
+  else
+    [[ "$(account_query hani_acceptance "SELECT to_regclass('public.hani_school_authority_grants') IS NULL")" == t ]] || exit 8
+    school_authority_migrate=true
+  fi
+  for file in "$work/old.schema" "$work/new.schema"; do
+    grep -Fv '  ./school-authority.sql' "$file" > "$file.core"; mv "$file.core" "$file"
+  done
+  school_authority_env=(-e HANI_SCHOOL_AUTHORITY_SCHEMA=ENABLE_SCHOOL_AUTHORITY_SCHEMA_V1)
+fi
+
 # Owner preparation is separate; preserve the exact core digest and private guard.
 owner_prepared=false
 if [[ -f deploy/owner-dashboard-release.txt ]]; then
@@ -518,7 +547,7 @@ if [[ -f deploy/reconciliation-preview-release.txt ]]; then
   if [[ "$table_count" == 18 ]]; then
     [[ "$old" == 60949786a8c7a8827c86985c142b4f39e11478d6 ]] || { echo 'Unsupported original staging release'; exit 8; }
     HANI_RECONCILIATION_MIGRATE_CONFIRM=MIGRATE_SYNTHETIC_RECONCILIATION_ONLY bash deploy/mrfqy-reconciliation-migration.sh "$1"
-  elif [[ ! -f "$state/reconciliation-migration.sha" ]] || { [[ "$table_count" != 23 ]] && ! { [[ "$table_count" == 24 && "$owner_prepared" == true ]] || [[ "$table_count" == 26 && "$owner_prepared" == true && "$native_prepared" == true ]] || [[ "$table_count" == 28 && "$account_prepared" == true ]] || [[ "$table_count" == 29 && "$binding_prepared" == true && "$account_prepared" == true ]] || [[ "$table_count" == 32 && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 34 && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 35 && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 37 && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 38 && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 39 && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 40 && "$student_day_archive_prepared" == true && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 42 && "$academic_terms_prepared" == true && "$student_day_archive_prepared" == true && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 43 && "$manager_identity_prepared" == true && "$academic_terms_prepared" == true && "$student_day_archive_prepared" == true && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 44 && "$director_portfolio_prepared" == true && "$manager_identity_prepared" == true && "$academic_terms_prepared" == true && "$student_day_archive_prepared" == true && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]]; }; }; then
+  elif [[ ! -f "$state/reconciliation-migration.sha" ]] || { [[ "$table_count" != 23 ]] && ! { [[ "$table_count" == 24 && "$owner_prepared" == true ]] || [[ "$table_count" == 26 && "$owner_prepared" == true && "$native_prepared" == true ]] || [[ "$table_count" == 28 && "$account_prepared" == true ]] || [[ "$table_count" == 29 && "$binding_prepared" == true && "$account_prepared" == true ]] || [[ "$table_count" == 32 && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 34 && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 35 && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 37 && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 38 && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 39 && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 40 && "$student_day_archive_prepared" == true && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 42 && "$academic_terms_prepared" == true && "$student_day_archive_prepared" == true && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 43 && "$manager_identity_prepared" == true && "$academic_terms_prepared" == true && "$student_day_archive_prepared" == true && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 44 && "$director_portfolio_prepared" == true && "$manager_identity_prepared" == true && "$academic_terms_prepared" == true && "$student_day_archive_prepared" == true && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]] || [[ "$table_count" == 45 && "$school_authority_prepared" == true && "$director_portfolio_prepared" == true && "$manager_identity_prepared" == true && "$academic_terms_prepared" == true && "$student_day_archive_prepared" == true && "$notification_receipts_prepared" == true && "$supervisor_review_prepared" == true && "$school_features_prepared" == true && "$replay_prepared" == true && "$period_prepared" == true && "$device_prepared" == true && "$binding_prepared" == true ]]; }; }; then
     echo 'Unexpected reconciliation migration state; refusal'; exit 8
   fi
   reconciliation_env=(-e HANI_STAFF_RECONCILIATION_SYNTHETIC=ENABLE_SYNTHETIC_RECONCILIATION_PREVIEW)
@@ -917,6 +946,34 @@ if [[ "$director_portfolio_migrate" == true ]]; then
   director_portfolio_prepared=true
   echo HANI_DIRECTOR_PORTFOLIO_MIGRATION_PRESERVED_ALL_43_TABLES
 fi
+if [[ "$school_authority_migrate" == true ]]; then
+  [[ "$academic_terms_prepared" == true && "$owner_prepared" == true && "$director_portfolio_prepared" == true ]] || exit 8
+  # This branch starts from 44 tables. For the separately integrated identity
+  # release the parent must use the approved preceding table count (49).
+  authority_before=44
+  test "${#tables[@]}" = "$authority_before"
+  [[ "$(account_query hani_acceptance "SELECT count(*)>0 AND bool_and(school='hani-acceptance-synthetic') FROM hani_sign_accounts")" == t ]] || exit 8
+  school_authority_apply(){
+    { cat "$school_authority_sql"; printf '%s\n' 'GRANT SELECT, INSERT, UPDATE(revoked_at,revoked_by,revision) ON public.hani_school_authority_grants TO hani;'; } | podman exec -i "$db" psql -X -1 -v ON_ERROR_STOP=1 -U postgres -d "$1" -f - >/dev/null
+    school_authority_ready "$1"
+  }
+  school_authority_apply "$verify"
+  school_authority_apply "$verify"
+  test "$(account_query "$verify" "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = "$((authority_before+1))"
+  test "$(account_query "$verify" "SELECT count(*) FROM public.hani_school_authority_grants")" = 0
+  digest_tables "$verify" authority-restored "${tables[@]}"
+  for table in "${tables[@]}"; do cmp "$work/hani_acceptance.$table" "$work/authority-restored.$table"; done
+  school_authority_apply hani_acceptance
+  digest_tables hani_acceptance authority-live "${tables[@]}"
+  for table in "${tables[@]}"; do cmp "$work/hani_acceptance.$table" "$work/authority-live.$table"; done
+  account_query hani_acceptance "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename" > "$work/hani_acceptance.tables"
+  mapfile -t tables < "$work/hani_acceptance.tables"; test "${#tables[@]}" = "$((authority_before+1))"
+  test "$(account_query hani_acceptance "SELECT count(*) FROM public.hani_school_authority_grants")" = 0
+  account_query hani_acceptance "SELECT row_to_json(t)::text FROM public.hani_school_authority_grants t ORDER BY row_to_json(t)::text" | sha256sum | cut -d' ' -f1 > "$work/hani_acceptance.hani_school_authority_grants"
+  printf '%s\n' "$school_authority_hash" > "$school_authority_marker.new"; mv -T "$school_authority_marker.new" "$school_authority_marker"
+  school_authority_prepared=true
+  echo HANI_SCHOOL_AUTHORITY_MIGRATION_PRESERVED_ALL_BASE_TABLES
+fi
 podman exec "$db" dropdb -U postgres "$verify"
 verify_created=false
 echo HANI_STAGE_BACKUP_RESTORE_VERIFIED
@@ -972,7 +1029,7 @@ if [[ -e deploy/pre-launch-checkpoint.txt || -L deploy/pre-launch-checkpoint.txt
 fi
 if [[ "$clean_reset_now" == true ]]; then
   [[ "$owner_prepared" == true && "$academic_terms_prepared" == true ]] || exit 8
-  expected_clean_tables=42; [[ "$manager_identity_prepared" != true ]] || expected_clean_tables=43; [[ "$director_portfolio_prepared" != true ]] || expected_clean_tables=44
+  expected_clean_tables=42; [[ "$manager_identity_prepared" != true ]] || expected_clean_tables=43; [[ "$director_portfolio_prepared" != true ]] || expected_clean_tables=44; [[ "$school_authority_prepared" != true ]] || { echo "Refuse clean reset after authority migration"; exit 8; }
   [[ "${#tables[@]}" == "$expected_clean_tables" ]] || exit 8
   clean_reset_prepare "$db" "$state" "$work" "$backup" "$1"
   clean_reset_prepared=true
@@ -985,7 +1042,7 @@ stop_maintenance
 new_attempted=true
 published_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 podman run -d --init --name "$app" --restart=unless-stopped --pod "$pod" \
-  --env-file "$state/app.env" "${clean_env[@]}" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" "${device_env[@]}" "${period_env[@]}" "${replay_env[@]}" "${school_features_env[@]}" "${academic_terms_env[@]}" "${manager_identity_env[@]}" "${director_portfolio_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" -e "HANI_PILOT_RELEASE_NUMBER=$release_number" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
+  --env-file "$state/app.env" "${clean_env[@]}" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" "${device_env[@]}" "${period_env[@]}" "${replay_env[@]}" "${school_features_env[@]}" "${academic_terms_env[@]}" "${manager_identity_env[@]}" "${director_portfolio_env[@]}" "${school_authority_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" -e "HANI_PILOT_RELEASE_NUMBER=$release_number" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
   -v "$state/tls.crt:/app/.hani-tls/cert.pem:ro" --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop=ALL --security-opt=no-new-privileges "$newimage" >/dev/null
 for i in $(seq 1 60); do
@@ -1097,6 +1154,11 @@ if [[ "$director_portfolio_prepared" == true ]]; then
   director_portfolio_ready hani_acceptance || exit 8
   test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/api/signing/director-portfolio")" = 401
   echo HANI_DIRECTOR_PORTFOLIO_HOSTED_READY
+fi
+if [[ "$school_authority_prepared" == true ]]; then
+  school_authority_ready hani_acceptance || exit 8
+  test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/api/signing/authority-grants")" = 401
+  echo HANI_SCHOOL_AUTHORITY_HOSTED_SCHEMA_READY
 fi
 printf '%s\n' "$1" > "$state/release.sha.new"
 # Publish only once the exact new application has passed all hosted probes.

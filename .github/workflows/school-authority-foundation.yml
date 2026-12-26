@@ -1,7 +1,7 @@
 name: Isolated school delegated authority foundation
 on:
   push:
-    branches: [task/school-authority-http-20261226]
+    branches: [task/school-authority-runtime-20261226]
 permissions:
   contents: read
 jobs:

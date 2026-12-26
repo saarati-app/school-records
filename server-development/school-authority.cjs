@@ -16,6 +16,7 @@ const MODULES=Object.freeze({
 const moduleList=Object.freeze(Object.keys(MODULES));
 const allowed=(module,action)=>Object.hasOwn(MODULES,module)&&MODULES[module].includes(action);
 const day=term.day;
+const brandedProofs=new WeakMap();
 function string(v,max=150){if(typeof v!=='string'||!v.trim()||v.trim()!==v||v.length>max||/[\p{Cc}\p{Cf}]/u.test(v))fail(400,'بيانات الصلاحية غير صحيحة.');return v;}
 function exactKeys(o,keys){if(!o||typeof o!=='object'||Array.isArray(o)||Object.keys(o).some(k=>!keys.includes(k)))fail(400,'بيانات التكليف غير معروفة.');}
 function normalizeScopes(mode,input){
@@ -74,7 +75,14 @@ async function authorize(c,session,scope,grantId,target,action,{validateTarget}=
  if(await validateTarget(c,a,scope,target,action)!==true)fail(403,'الصلاحية منتهية أو خارج نطاق التكليف.');
  const owner=(await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND active AND role='manager' FOR SHARE",[g.issuer,a.school])).rows[0];if(!owner)fail(403,'انتهت صلاحية المدير المفوّض.');
  const teacher=await verifiedTeacher(c,a,a.id);if(!teacher.roles.includes(g.role_label))fail(403,'تغير المسمى الوظيفي للمكلّف.');
- return Object.freeze({grantId:g.id,grantRevision:g.revision,mode:g.mode,school:a.school,principalAccount:owner.id,principalName:teacher.principalName,schoolName:teacher.schoolName,actorAccount:a.id,actorName:teacher.name,actorRole:g.role_label,academicYear:scope.academicYear,semester:scope.semester,action,target:Object.freeze({...target}),effectiveDay:now});
+ const proof=Object.freeze({grantId:g.id,grantRevision:g.revision,mode:g.mode,school:a.school,principalAccount:owner.id,principalName:teacher.principalName,schoolName:teacher.schoolName,actorAccount:a.id,actorName:teacher.name,actorRole:g.role_label,academicYear:scope.academicYear,semester:scope.semester,action,target:Object.freeze({...target}),effectiveDay:now});
+ brandedProofs.set(proof,{client:c,tx:(await c.query('SELECT txid_current()::text AS tx')).rows[0].tx});
+ return proof;
+}
+// A persisted plain proof snapshot is audit metadata, never a usable capability.
+async function isAuthorized(ctx,c,a,actions){
+ const b=ctx&&brandedProofs.get(ctx);if(!b||b.client!==c||a?.role!=='teacher'||a.id!==ctx.actorAccount||a.school!==ctx.school||!(Array.isArray(actions)?actions:[actions]).includes(ctx.action))return false;
+ return (await c.query('SELECT txid_current()::text AS tx')).rows[0].tx===b.tx;
 }
 async function list(c,session,scope,role){
  const a=await actor(c,session,role);if(!scope||!['manager','teacher'].includes(role))fail(403,'غير مصرح.');
@@ -100,4 +108,4 @@ async function managerWrite(c,session,scope,targets,action,{validateTargets}={})
  return true;
 }
 async function directory(c,session){const a=await actor(c,session,'manager');const rows=(await c.query("SELECT id FROM hani_sign_accounts WHERE school=$1 AND role='teacher' AND active ORDER BY id",[a.school])).rows;const out=[];for(const r of rows){try{const x=await verifiedTeacher(c,a,r.id);out.push({account:x.id,name:x.name,roles:x.roles});}catch(e){if(![403,409,400].includes(e.status))throw e;}}return out;}
-module.exports={directory,MODULES,moduleList,normalizeScopes,permits,create,revoke,authorize,list,managerWrite};
+module.exports={isAuthorized,directory,MODULES,moduleList,normalizeScopes,permits,create,revoke,authorize,list,managerWrite};

@@ -28,7 +28,7 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
   const tokens={};
   for(const acct of ['m','t','other','foreign']){const token=randomBytes(32).toString('hex');tokens[acct]=token;await pool.query("INSERT INTO hani_sign_sessions VALUES($1,$2,now()+interval '1 hour')",[createHash('sha256').update(token).digest('hex'),acct]);}
   const registry=H.buildRegistry([{module:'teacher-absence',modes:['acting','responsibility'],kinds:['module'],actions:['read','fill','issue','approve'],validateScope:async(c,a,s,x)=>x.key==='teacher-absence',listTargets:async()=>[{kind:'module',key:'teacher-absence',title:'غياب المعلمين',route:{name:'teacher-absence',params:{}}}]}]);
-  async function httpVerify(reg,fn){const server=serve({},sessions(pool),null,{allowInsecureDevelopment:true,academicTerms:terms.open(pool),schoolAuthority:H.open(pool,{registry:reg})});await new Promise(r=>server.listen(0,'127.0.0.1',r));try{
+  async function httpVerify(reg,fn){const server=serve({},sessions(pool),null,{allowInsecureDevelopment:true,academicTerms:terms.open(pool),schoolAuthority:reg.dispatch?reg:H.open(pool,{registry:reg})});await new Promise(r=>server.listen(0,'127.0.0.1',r));try{
    const origin='http://127.0.0.1:'+server.address().port;
    await fn(async(who,path,method='GET',b,more={})=>{const res=await fetch(origin+'/api/signing/'+path,{method,headers:{'Cookie':'hani_session_'+(who==='m'?'manager':'teacher')+'='+tokens[who],'X-Hani-Role':who==='m'?'manager':'teacher','X-Hani-Expected-Account':who,'X-Hani-Academic-Year':'1448','X-Hani-Semester':'1','Content-Type':'application/json',...more},...(b?{body:JSON.stringify(b)}:{})});assert.equal(res.headers.get('cache-control'),'no-store');return {status:res.status,payload:await res.json()};});
   }finally{await new Promise(r=>server.close(r));}}
@@ -48,6 +48,40 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
    assert.equal((await call('t','my-authority')).payload.grants.length,0);
   });
   console.log('HANI_AUTHORITY_HTTP_SESSION_ROLE_CAPABILITY_REVOKE_PASS');
+  // Actual common runtime dispatch and transaction-bound authorization. This
+  // synthetic module is registered ONLY in the isolated test, not in startup.
+  const R=require('../server-development/school-authority-runtime.cjs');
+  await pool.query('CREATE TABLE authority_fixture_writes(actor text,grant_id uuid,operation text)');
+  const cap={module:'teacher-absence',modes:['acting','responsibility'],kinds:['module','record'],actions:['read','fill','issue','approve'],validateScope:async(c,a,s,x)=>x.key===x.module||x.key==='sample-record',listTargets:async()=>[{kind:'module',key:'teacher-absence',title:'غياب المعلمين',route:{name:'teacher-absence',params:{}}},{kind:'record',key:'sample-record',title:'سجل اختبار',route:{name:'authority-record',params:{id:'sample-record'}},lineage:[{kind:'module',key:'teacher-absence'}]}]};
+  const handler=action=>async ctx=>tx(async c=>{
+   const id=ctx.req.method==='GET'?ctx.url.searchParams.get('id'):(await ctx.body()).id;
+   const target={kind:'record',module:ctx.module,key:id};
+   const proof=await A.authorize(c,ctx.a,ctx.scope,ctx.grantId,target,action,{validateTarget:async(c,a,s,target)=>target.key==='sample-record'});
+   assert.ok(await A.isAuthorized(proof,c,ctx.a,action));assert.equal(await A.isAuthorized({...proof},c,ctx.a,action),false);
+   if(action!=='read')await c.query('INSERT INTO authority_fixture_writes VALUES($1,$2,$3)',[ctx.a.id,proof.grantId,action]);
+   return {record:target.key,actor:proof.actorAccount,principal:proof.principalAccount,mode:proof.mode};
+  });
+  const runtime=R.open(pool,{adapters:[{capabilities:()=>[cap],routes:{'GET read':{action:'read',handle:handler('read')},'POST fill':{action:'fill',handle:handler('fill')},'POST issue':{action:'issue',handle:handler('issue')},'POST approve':{action:'approve',handle:handler('approve')}}}]});
+  assert.throws(()=>R.open(pool,{adapters:[{capabilities:()=>[cap],routes:{}}]}),/Unimplemented/);
+  await httpVerify(runtime,async call=>{
+   const cr=await call('m','authority-grants','POST',base);assert.equal(cr.status,201);const id=cr.payload.grant.id,header={'X-Hani-Authority-Grant':id};
+   assert.equal(await R.ready(pool,{capabilities:runtime.capabilities}),true);
+   await assert.rejects(R.ready(pool),/incompatible/);
+   assert.equal((await call('m','authority-workspace/teacher-absence/read?id=sample-record','GET',null,header)).status,403);
+   assert.equal((await call('t','authority-workspace/teacher-absence/read?id=sample-record')).status,403);
+   assert.equal((await call('other','authority-workspace/teacher-absence/read?id=sample-record','GET',null,header)).status,403);
+   assert.equal((await call('t','authority-workspace/teacher-absence/read?id=sample-record','GET',null,header)).payload.actor,'t');
+   assert.equal((await call('t','authority-workspace/teacher-absence/approve','POST',{id:'wrong'},header)).status,403);
+   const ok=await call('t','authority-workspace/teacher-absence/approve','POST',{id:'sample-record'},header);assert.equal(ok.status,200);assert.equal(ok.payload.principal,'m');
+   assert.deepEqual((await pool.query('SELECT actor,operation FROM authority_fixture_writes')).rows,[{actor:'t',operation:'approve'}]);
+   await assert.rejects(pool.query("UPDATE hani_school_authority_grants SET scopes='[]'::jsonb WHERE id=$1",[id]),e=>e.code==='23514');
+   assert.equal((await call('m','authority-grants/'+id+'/revoke','POST',{expectedAccount:'m',revision:1})).status,200);
+   assert.equal((await call('t','authority-workspace/teacher-absence/approve','POST',{id:'sample-record'},header)).status,403);
+   await assert.rejects(pool.query("UPDATE hani_school_authority_grants SET revoked_at=clock_timestamp() WHERE id=$1",[id]),e=>e.code==='23514');
+   assert.equal(await R.ready(pool),true);
+  });
+  console.log('HANI_AUTHORITY_RUNTIME_REAL_PG_ROUTE_AND_PROOF_PASS');
+
   const g=await tx(c=>A.create(c,m,scope,base));assert.equal(g.teacherAccount,'t');assert.equal(g.roleLabel,'وكيل المدرسة');
   await deny(c=>A.create(c,m,scope,{...base,teacherAccount:'other',roleLabel:'معلم'}),409);
   const target={kind:'record',module:'teacher-absence',key:'absence-synthetic'};
@@ -56,7 +90,7 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
   await deny(c=>A.managerWrite(c,m,scope,[target],'approve',canonical),409);
   await deny(c=>A.managerWrite(c,t,scope,[target],'approve',canonical),403);
   assert.equal(await tx(c=>A.managerWrite(c,m,scope,[{kind:'module',module:'letters',key:'letters'}],'issue',{validateTargets:async()=>true})),true);
-  const proof=await tx(c=>A.authorize(c,t,scope,g.id,target,'approve',valid));assert.equal(proof.actorAccount,'t');assert.equal(proof.principalAccount,'m');assert.equal(proof.actorRole,'وكيل المدرسة');assert.equal(proof.principalName,'مدير تجريبي');assert.equal(proof.mode,'acting');
+  const proof=await tx(c=>A.authorize(c,t,scope,g.id,target,'approve',valid));assert.equal(await tx(c=>A.isAuthorized(proof,c,{...t,school,role:'teacher'},'approve')),false);assert.equal(proof.actorAccount,'t');assert.equal(proof.principalAccount,'m');assert.equal(proof.actorRole,'وكيل المدرسة');assert.equal(proof.principalName,'مدير تجريبي');assert.equal(proof.mode,'acting');
   await deny(c=>A.authorize(c,other,scope,g.id,target,'approve',valid),403);
   await deny(c=>A.authorize(c,foreign,scope,g.id,target,'approve',valid),403);
   await deny(c=>A.authorize(c,t,scope,g.id,target,'approve'),403);

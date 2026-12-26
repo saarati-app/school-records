@@ -110,6 +110,8 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
    }
    return proof;
   }
+  let dateBatch=[],batchBytes=0;
+  async function flush(){if(!dateBatch.length)return;await copy(await waiting.renderCompactWaiting(dateBatch));dateBatch=[];batchBytes=0;}
   for(const date of dates){
    const rows=dutyRows.filter(w=>w.date===date),proofsById=new Map(),directorProofs=new Map();
    for(const w of rows){
@@ -125,8 +127,12 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
     }
     if(proof.slots[0].account!==w.cover)fail(409,'تعارض اسم المنتظر مع المستند');
    }
-   await copy(await waiting.renderWaiting({schoolName:data.schoolName,day:date,from:date,to:date,rows,names:data.names,daily:true,proofsById,directorProofs,compactArchive:true}));
+   const params={schoolName:data.schoolName,day:date,from:date,to:date,rows,names:data.names,daily:true,proofsById,directorProofs,compactArchive:true},size=Buffer.byteLength(waiting.waitingHtml(params));
+   if(dateBatch.length>=10||batchBytes+size>850000)await flush();
+   if(size>850000)fail(413,'توقيعات هذا اليوم كبيرة؛ راجع الأصول الفردية دون حذفها.');
+   dateBatch.push(params);batchBytes+=size;
   }
+  await flush();
  }
  if(kind==='day'&&!selected.length&&!dutyRows.length)await copy(await pdf.renderHtml(note('غياب المعلمين حسب اليوم',[fmt(day),'لا توجد وقائع غياب أو حصص انتظار مسجلة لهذا اليوم.'])));
  // Detect added/removed/revised rows after slow PDF rendering and avoid mixing

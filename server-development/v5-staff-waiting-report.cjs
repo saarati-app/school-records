@@ -104,4 +104,17 @@ function waitingHtml({schoolName='',day,from,to,rows,names={},daily=true,blankTe
  return '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><style>@page{size:A4 landscape;margin:31mm 10mm 12mm;@bottom-center{content:"سجل الانتظار — صفحة " counter(page);font:9pt "Noto Naskh Arabic";color:#42665b}}html{direction:rtl;color:#173d34;font:11pt/1.25 "Noto Naskh Arabic","DejaVu Sans",sans-serif}body{margin:0}.ministry{position:fixed;top:-25mm;right:0;left:0;width:100%;display:table;border-bottom:1pt solid #8ab5a7;padding-bottom:2mm}.ministry>div{display:table-cell;width:33.333%;vertical-align:middle;font-size:10pt;line-height:1.4}.ministry .logo{text-align:center}.ministry img{width:33mm;height:auto}.ministry .meta{text-align:left}h1{font-size:22pt;text-align:center;margin:1mm 0;color:#185c4d}.period{text-align:center;margin:0 0 1mm}.summary{margin:1mm 0 3mm;text-align:center;font-size:9.5pt}table{border-collapse:collapse;table-layout:fixed;width:100%}thead{display:table-header-group}th,td{border:.55pt solid #a7c7bb;padding:1.5mm 1mm;text-align:center;vertical-align:middle;overflow-wrap:anywhere}th{background:#e5f2ee;font-weight:bold}tbody tr:nth-child(even){background:#f1f6f4}tr{break-inside:avoid}.card{border:.7pt solid #87ac9f;break-inside:avoid;margin:0 0 2mm}.card-head{padding:1mm 2mm;font-size:11pt;font-weight:bold;color:#1b6352;background:#dbece5}.class-label{display:inline-block;white-space:nowrap}.card table{font-size:9pt;line-height:1.1}.card table th,.card table td{padding:.95mm .5mm}.layout,.layout>tbody>tr>td{border:0;padding:0 1mm;vertical-align:top;background:white}.layout>tbody>tr>td{width:50%}.layout>tbody>tr{break-inside:avoid}.general{font-size:9.5pt;line-height:1.15}.general th,.general td{padding:.85mm .7mm} .proof-inks{display:block;border-top:.3pt solid #a7c7bb;margin-top:.5mm}.proof-inks>div{display:flex;align-items:center;justify-content:space-between;gap:.3mm;min-height:5mm}.proof-inks small{font-size:6.5pt;white-space:nowrap}.proof-inks svg{display:block;width:17mm;height:6mm;flex-shrink:0;direction:ltr}.document-ref{direction:ltr;unicode-bidi:isolate;display:inline-block;font:8pt/1.1 "DejaVu Sans",sans-serif;overflow-wrap:normal;white-space:nowrap}.history-ref{display:block;margin-top:.7mm;font-size:7pt;overflow-wrap:anywhere}.next{break-before:page;page-break-before:always}</style><body>'+pageHeader+body+'</body></html>';
 }
 const renderWaiting=data=>{const html=waitingHtml(data);if(Buffer.byteLength(html)>950000)throw Object.assign(Error('الفترة كبيرة للتصدير؛ اختر فترة أصغر دون حذف الحصص.'),{status:413});return renderHtml(html);};
-module.exports={renderWaiting,waitingHtml,groupAssignments,compactReferences};
+// Batch only complete date sheets; page breaks and fixed identity header stay
+// identical to the one-date rendering, with bounded HTML/render work.
+async function renderCompactWaiting(dates){
+ if(!Array.isArray(dates)||!dates.length||dates.some(x=>x.schoolName!==dates[0].schoolName))throw Error('Invalid dated waiting archive');
+ const htmls=dates.map(compactDayHtml),close='</body></html>',where=htmls[0].indexOf('</header>')+9;
+ const head=htmls[0].slice(0,where),body=htmls.map((html,i)=>{
+  const section=html.slice(html.indexOf('</header>')+9,-close.length);
+  return i===0?section:section.replace('class="sheet"','class="sheet next"');
+ }).join('');
+ const merged=head+body+close;
+ if(Buffer.byteLength(merged)>900000)throw Object.assign(Error('الفترة كبيرة للتصدير؛ اختر فترة أصغر دون حذف الحصص.'),{status:413});
+ return renderHtml(merged);
+}
+module.exports={renderWaiting,renderCompactWaiting,waitingHtml,groupAssignments,compactReferences};

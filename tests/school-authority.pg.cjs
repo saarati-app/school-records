@@ -41,7 +41,7 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
    assert.equal((await call('m','authority-grants','POST',base,{'Sec-Fetch-Site':'cross-site'})).status,403);
    assert.equal((await call('m','authority-grants','POST',{...base,scopes:[{kind:'module',module:'letters',key:'letters',actions:['read','issue']}]})).status,409);
    const created=await call('m','authority-grants','POST',base);assert.equal(created.status,201);const id=created.payload.grant.id;
-   const t=await call('t','my-authority');assert.equal(t.status,200);assert.equal(t.payload.grants.length,1);assert.equal(t.payload.grants[0].id,id);assert.equal(t.payload.grants[0].targets[0].key,'teacher-absence');
+   const t=await call('t','my-authority');assert.equal(t.status,200);assert.equal(t.payload.grants.length,1);assert.equal(t.payload.grants[0].id,id);assert.equal(t.payload.grants[0].targets[0].key,'teacher-absence');assert.deepEqual(t.payload.grants[0].targets[0].actions,['read','fill','issue','approve']);
    assert.equal((await call('other','my-authority')).payload.grants.length,0);
    const inbox=require('../server-development/notification-inbox.cjs').open(pool);
    const notice=(await inbox.timeline({id:'t'},{academicScope:scope})).items.find(x=>x.kind==='authority-acting'&&x.id===id);

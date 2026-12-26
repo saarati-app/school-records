@@ -38,6 +38,7 @@ on:
       - 'deploy/official-identity-release.txt'
       - 'deploy/school-authority-release.txt'
       - 'deploy/authority-review-release.txt'
+      - 'deploy/school-authority-operational.txt'
       - 'hani-messages.*'
       - 'hani-school-notices.*'
       - 'hani-teacher-portfolio.*'
@@ -202,6 +203,11 @@ jobs:
             grep -qx HANI_SCHOOL_AUTHORITY_MIGRATION_PRESERVED_ALL_BASE_TABLES "$RUNNER_TEMP/update.log"
             grep -qx HANI_SCHOOL_AUTHORITY_HOSTED_SCHEMA_READY "$RUNNER_TEMP/update.log"
             test "$(cat "$HOME/.hani-mrfqy-staging/school-authority-stage.sha")" = "$(sha256sum server-development/school-authority.sql | cut -d' ' -f1)"
+            test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM public.hani_school_authority_grants")" = 0
+          fi
+          if [[ -f deploy/school-authority-operational.txt ]]; then
+            grep -qx HANI_SCHOOL_AUTHORITY_SIX_MODULE_HOSTED_READY "$RUNNER_TEMP/update.log"
+            test "$(podman inspect --format '{{range .Config.Env}}{{println .}}{{end}}' hani-mrfqy-stage-app | sed -n 's/^HANI_SCHOOL_AUTHORITY_RUNTIME=//p')" = ENABLE_VERIFIED_SCHOOL_AUTHORITY_V1
             test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM public.hani_school_authority_grants")" = 0
           fi
           if [[ -f deploy/authority-review-release.txt ]]; then

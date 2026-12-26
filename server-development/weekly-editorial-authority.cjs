@@ -74,7 +74,7 @@ const capability={module:moduleName,modes:['acting','responsibility'],kinds:['mo
   if(allowed(base))targets.push({...base,title:'متابعة الأعمال التحريرية',route:{name:'weekly',params:{}}});
   const teachers=(await c.query("SELECT b.account,b.source_staff_id FROM hani_staff_account_bindings b JOIN hani_sign_accounts x ON x.id=b.account AND x.school=b.school AND x.role='teacher' AND x.active WHERE b.school=$1",[a.school])).rows,stage=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1',[a.school])).rows[0]?.payload;
   for(const t of teachers){const target=teacherTarget(t.account),name=(stage?.staff||[]).find(x=>String(x.id)===t.source_staff_id)?.name;if(name&&allowed(target))targets.push({...target,title:('متابعة '+name).slice(0,150),route:{name:'weekly',params:{teacher:t.account}}});}
-  for(const r of await summaryRows(c,a,scope)){const t=recordTarget(r.id),lineage=teacherTarget(r.cleanDocument.fields.teacher);if(allowed(t)||allowed(lineage))targets.push({...t,title:String(r.cleanDocument.title).slice(0,150),lineage:[{kind:lineage.kind,key:lineage.key}],route:{name:'authority-document',params:{module:moduleName,id:r.id}}});}
+  for(const r of await summaryRows(c,a,scope)){const t=recordTarget(r.id),lineage=teacherTarget(r.cleanDocument.fields.teacher);if(allowed(t)||allowed(lineage))targets.push({...t,title:String(r.cleanDocument.title).slice(0,150),actions:r.cleanDocument.kind==='weekly'?['read','fill','issue']:['read','approve'],lineage:[{kind:lineage.kind,key:lineage.key}],route:{name:'authority-document',params:{module:moduleName,id:r.id}}});}
   return targets;
  }};
 async function managerGuard(c,a,scope,teacher,id,action){

@@ -559,6 +559,31 @@ if [[ -f deploy/authority-review-release.txt ]]; then
   authority_review_env=(-e HANI_AUTHORITY_REVIEW_SCHEMA=ENABLE_AUTHORITY_REVIEW_SCHEMA_V1)
 fi
 
+# Explicit verified operational activation marker, separate from schema.
+authority_operational_env=()
+if [[ -f deploy/school-authority-operational.txt ]]; then
+  [[ -f deploy/school-authority-release.txt && -f deploy/authority-review-release.txt ]] || exit 8
+  authority_operational_files=(
+    server-development/school-authority.cjs server-development/school-authority-http.cjs
+    server-development/school-authority-runtime.cjs server-development/school-authority-adapters.cjs
+    server-development/approval-stamp.cjs server-development/authority-review.cjs
+    server-development/delegated-paper-attendance.cjs server-development/paper-attendance-pdf.cjs
+    server-development/student-attendance-authority.cjs server-development/student-store.cjs
+    server-development/student-period-workflow.cjs server-development/v5-student-register-pdf.cjs
+    server-development/staff-absence-authority.cjs server-development/staff-absence-delegated.cjs
+    server-development/staff-ledger.cjs server-development/accountability-pdf.cjs
+    server-development/clean-document-authority.cjs server-development/clean-document-authority-http.cjs
+    server-development/clean-documents.cjs server-development/clean-document-pdf.cjs
+    server-development/v5-meeting-pdf.cjs server-development/weekly-editorial-authority.cjs
+    server-development/clean-weekly-pdf.cjs server-development/sequential-policy.cjs
+    server-development/sequential-store.cjs server-development/sequential-http.cjs
+    server-development/document-numbers.cjs server-development/start.cjs
+  )
+  authority_operational_hash=$(sha256sum "${authority_operational_files[@]}" | sha256sum | cut -d' ' -f1)
+  [[ "$(cat deploy/school-authority-operational.txt)" == "SYNTHETIC_SCHOOL_AUTHORITY_OPERATIONAL_V1 $authority_operational_hash" ]] || exit 8
+  authority_operational_env=(-e HANI_SCHOOL_AUTHORITY_RUNTIME=ENABLE_VERIFIED_SCHOOL_AUTHORITY_V1)
+fi
+
 # Owner preparation is separate; preserve the exact core digest and private guard.
 owner_prepared=false
 if [[ -f deploy/owner-dashboard-release.txt ]]; then
@@ -1161,7 +1186,7 @@ stop_maintenance
 new_attempted=true
 published_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 podman run -d --init --name "$app" --restart=unless-stopped --pod "$pod" \
-  --env-file "$state/app.env" "${clean_env[@]}" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" "${device_env[@]}" "${period_env[@]}" "${replay_env[@]}" "${school_features_env[@]}" "${academic_terms_env[@]}" "${manager_identity_env[@]}" "${director_portfolio_env[@]}" "${official_identity_env[@]}" "${school_authority_env[@]}" "${authority_review_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" -e "HANI_PILOT_RELEASE_NUMBER=$release_number" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
+  --env-file "$state/app.env" "${clean_env[@]}" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" "${device_env[@]}" "${period_env[@]}" "${replay_env[@]}" "${school_features_env[@]}" "${academic_terms_env[@]}" "${manager_identity_env[@]}" "${director_portfolio_env[@]}" "${official_identity_env[@]}" "${school_authority_env[@]}" "${authority_review_env[@]}" "${authority_operational_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" -e "HANI_PILOT_RELEASE_NUMBER=$release_number" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
   -v "$state/tls.crt:/app/.hani-tls/cert.pem:ro" --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop=ALL --security-opt=no-new-privileges "$newimage" >/dev/null
 for i in $(seq 1 60); do
@@ -1290,6 +1315,13 @@ if [[ "$authority_review_prepared" == true ]]; then
   authority_review_ready hani_acceptance || exit 8
   test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/api/signing/authority-review")" = 401
   echo HANI_AUTHORITY_REVIEW_HOSTED_SCHEMA_READY
+fi
+if (( ${#authority_operational_env[@]} )); then
+  podman logs "$app" 2>&1 | grep -Fx 'HANI_SCHOOL_AUTHORITY_VERIFIED_MODULES=letters,meetings,paper-attendance,student-attendance,teacher-absence,weekly-editorial' >/dev/null
+  for endpoint in 'teacher-absence/archive' 'student-attendance/list' 'paper-attendance/index' 'meetings/catalog' 'letters/catalog' 'weekly-editorial/catalog'; do
+    test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/api/signing/authority-workspace/$endpoint")" = 401
+  done
+  echo HANI_SCHOOL_AUTHORITY_SIX_MODULE_HOSTED_READY
 fi
 printf '%s\n' "$1" > "$state/release.sha.new"
 # Publish only once the exact new application has passed all hosted probes.

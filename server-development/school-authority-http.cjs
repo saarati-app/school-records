@@ -24,8 +24,9 @@ function buildRegistry(entries=[]){
     const targets=[];
     for(const t of values){
      if(!t||!entry.kinds.includes(t.kind)||typeof t.key!=='string'||!(/^[a-zA-Z0-9_.:-]{1,128}$/.test(t.key))||t.kind==='module'&&t.key!==entry.module||typeof t.title!=='string'||!t.title.trim()||t.title.length>150||!t.route||!/^[a-zA-Z0-9_-]{1,100}$/.test(t.route.name)||!t.route.params||typeof t.route.params!=='object'||Array.isArray(t.route.params)||Object.entries(t.route.params).some(([k,v])=>!(/^[a-zA-Z0-9_-]{1,40}$/.test(k))||typeof v!=='string'||v.length>150||!(/^[a-zA-Z0-9_.:-]+$/.test(v))))throw Error('Invalid authority target projection');
+     const targetActions=t.actions??entry.actions;if(!Array.isArray(targetActions)||!targetActions.includes('read')||new Set(targetActions).size!==targetActions.length||targetActions.some(x=>!entry.actions.includes(x)))throw Error('Invalid authority target actions');
      const lineage=t.lineage??[];if(!Array.isArray(lineage)||lineage.length>5||lineage.some(x=>!x||!['module','record','team','template'].includes(x.kind)||typeof x.key!=='string'||!(/^[a-zA-Z0-9_.:-]{1,128}$/.test(x.key))||x.kind==='module'&&x.key!==entry.module))throw Error('Invalid authority target lineage');
-     targets.push({kind:t.kind,key:t.key,title:t.title,route:{name:t.route.name,params:t.route.params},lineage:lineage.map(({kind,key})=>({kind,key}))});
+     targets.push({kind:t.kind,key:t.key,title:t.title,actions:[...targetActions],route:{name:t.route.name,params:t.route.params},lineage:lineage.map(({kind,key})=>({kind,key}))});
     }
     const {module,modes,kinds,actions}=entry;
     result.push({module,modes,kinds,actions,targets});
@@ -48,7 +49,7 @@ function open(pool,{registry=buildRegistry()}={}){
    // listTargets must itself be actor/tenant/term-filtered; teacher calls are
    // restricted further to exact active scope, never expose unrelated projections.
    const projected=enabled&&(role==='manager'||grants.length)?await registry.project(c,a,scope,role==='teacher'?grants:null):[];
-   if(role==='teacher')grants=grants.map(g=>({...g,targets:projected.flatMap(cap=>cap.targets.filter(t=>g.scopes.some(s=>s.module===cap.module&&(s.kind==='module'||s.kind===t.kind&&s.key===t.key||t.lineage.some(x=>x.kind===s.kind&&x.key===s.key)))).map(t=>({...t,module:cap.module})))})).filter(g=>g.targets.length);
+   if(role==='teacher')grants=grants.map(g=>({...g,targets:projected.flatMap(cap=>cap.targets.filter(t=>g.scopes.some(s=>s.module===cap.module&&(s.kind==='module'||s.kind===t.kind&&s.key===t.key||t.lineage.some(x=>x.kind===s.kind&&x.key===s.key)))).map(t=>({...t,module:cap.module,actions:t.actions.filter(action=>g.scopes.some(s=>s.module===cap.module&&s.actions.includes(action)&&(s.kind==='module'||s.kind===t.kind&&s.key===t.key||t.lineage.some(x=>x.kind===s.kind&&x.key===s.key))))})))})).filter(g=>g.targets.length);
    return {enabled,capabilities:role==='manager'?projected:undefined,term:scope,grants,...(role==='manager'?{teachers:enabled?await teachers(c,a):[]}:{} )};
   });},
   async create(a,scope,b){checkTerm(scope);if(!enabled)fail(503,'لم تُفعّل مسارات التكليف بعد.');return tx(async c=>{

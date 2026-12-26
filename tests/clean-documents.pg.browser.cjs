@@ -114,6 +114,18 @@ await visual.locator('[data-route=settings]').click();await visual.getByRole('bu
   const purpose=committee.cleanDocument.participants.filter(x=>x.account===t.id);assert.deepEqual(purpose.map(x=>x.purpose),['حضور الاجتماع','تكليف – الموجه الطلابي (عضو)']);
   assert.equal(committee.cleanDocument.participants.find(x=>x.slot==='duty-3').purpose,'تكليف – وكيل المدرسة (أعضاء)');
   committee=await json('m','records/'+committee.id+'/sign',{version:committee.version,slot:'manager',ink,method:'remote',size:1});
+  // Pixel-level proof of the actual presented browser PDF, not just a
+  // canvas/existing flag. Poppler renders the exact fetched bytes as reference.
+  const {assertVisualPage}=require('./pdf-reader-visual-assert.cjs');
+  for(const [engine,options,label] of [[win,{viewport:{width:1280,height:800}},'chromium-desktop'],[apple,{viewport:{width:1024,height:768},isMobile:true,hasTouch:true},'webkit-ipad'],[apple,{viewport:{width:390,height:844},isMobile:true,hasTouch:true},'webkit-iphone']]){
+   const pc=await engine.newContext(options);try{await pc.addCookies([{name:'hani_session_manager',value:tokens.m,url:origin,httpOnly:true,sameSite:'Strict'}]);const pp=await pc.newPage();await pp.goto(origin+'/clean-v5/index.html?'+new URLSearchParams({role:'manager',view:'task',id:committee.id}));const preview=pp.locator('[data-view=task] .clean-task-pdf');await preview.waitFor({timeout:30000});const response=pp.waitForResponse(r=>r.url().includes('/records/'+committee.id+'/preview-pdf')&&r.status()===200);await preview.click();const original=Buffer.from(await (await response).body()),count=(await PDFDocument.load(original)).getPageCount();assert.ok(count>=2);
+    await assertVisualPage(pp,original,1,path.join(proofDir,'reader-'+label+'-committee-first.png'),{minTopInk:.002});const modal=pp.locator('dialog.pdf-reader'),content=modal.locator('.modal-content');assert.equal(await modal.locator('[data-pdf-page]').count(),count);assert.equal(await modal.getByRole('button',{name:'السابق',exact:true}).count(),0);assert.equal(await modal.getByRole('button',{name:'التالي',exact:true}).count(),0);
+    await content.evaluate((sc,n)=>{const el=sc.querySelector('[data-pdf-page="'+n+'"]');sc.scrollTop+=el.getBoundingClientRect().top-sc.getBoundingClientRect().top-70;},count);
+    await assertVisualPage(pp,original,count,path.join(proofDir,'reader-'+label+'-committee-last.png'));
+    const download=pp.waitForEvent('download');await modal.getByRole('button',{name:'حفظ الملف',exact:true}).click();assert.deepEqual(fs.readFileSync(await (await download).path()),original);await modal.getByRole('button',{name:'رجوع',exact:true}).click();await modal.waitFor({state:'detached'});assert.equal(await preview.getAttribute('data-actual-pdf'),'true');
+    console.log('HANI_OFFICIAL_COMMITTEE_UPRIGHT_FIT_SAVE_PASS',label);
+   }finally{await pc.close();}
+  }
   const teacherCommittee=await json('t','records/'+committee.id);assert.deepEqual(teacherCommittee.cleanDocument.participants.filter(x=>x.account===t.id).map(x=>[x.slot,x.purpose]),[['attendance-1','حضور الاجتماع'],['duty-2','تكليف – الموجه الطلابي (عضو)']]);
   const dualNotices=await notification.list(t);assert.ok(dualNotices.items.some(x=>x.id===committee.id&&x.slot==='attendance-1'&&x.documentPurpose==='حضور الاجتماع'));assert.ok(dualNotices.items.some(x=>x.id===committee.id&&x.slot==='duty-2'&&x.documentPurpose==='تكليف – الموجه الطلابي (عضو)'));
   const ownPlan=(await json('t','teacher-tasks')).items.find(x=>x.record===committee.id).signaturePlan;assert.deepEqual(ownPlan,[{slot:'attendance-1',purpose:'حضور الاجتماع',signed:false},{slot:'duty-2',purpose:'تكليف – الموجه الطلابي (عضو)',signed:false}]);

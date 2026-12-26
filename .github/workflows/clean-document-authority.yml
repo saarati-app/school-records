@@ -1,7 +1,7 @@
 name: Delegated clean document acceptance
 on:
   push:
-    branches: [task/clean-document-authority-20261226, task/weekly-editorial-authority-20261226]
+    branches: [task/v5-final-clean-release-20261226, hani-v5-6-development, task/clean-document-authority-integrated-ui-20261226]
 permissions:
   contents: read
 jobs:

@@ -1136,16 +1136,21 @@ echo HANI_STAGE_DATABASE_RESTART_PERSISTENCE_OK
 checkpoint_pending=''
 checkpoint_final=''
 if [[ -e deploy/pre-launch-checkpoint.txt || -L deploy/pre-launch-checkpoint.txt ]]; then
-  [[ -f deploy/pre-launch-checkpoint.txt && ! -L deploy/pre-launch-checkpoint.txt && "$(cat deploy/pre-launch-checkpoint.txt)" == v5-pre-launch-02 ]] || { echo 'Invalid named checkpoint marker'; exit 8; }
+  [[ -f deploy/pre-launch-checkpoint.txt && ! -L deploy/pre-launch-checkpoint.txt && "$(cat deploy/pre-launch-checkpoint.txt)" == v5-pre-launch-03 ]] || { echo 'Invalid named checkpoint marker'; exit 8; }
   checkpoint_root="$state/checkpoints"
   if [[ ! -e "$checkpoint_root" && ! -L "$checkpoint_root" ]]; then mkdir -m 700 "$checkpoint_root"; fi
   [[ -d "$checkpoint_root" && ! -L "$checkpoint_root" && -O "$checkpoint_root" && "$(stat -c %a "$checkpoint_root")" == 700 ]] || { echo 'Private checkpoint directory needs review'; exit 8; }
-  checkpoint_final="$checkpoint_root/v5-pre-launch-02"
-  if [[ -e "$checkpoint_final" || -L "$checkpoint_final" ]]; then
-    python3 deploy/pre-launch-checkpoint.py verify "$checkpoint_final"
+  # Previous named restore points are verified only; never republished or overwritten.
+  if [[ -e "$checkpoint_root/v5-pre-launch-02" || -L "$checkpoint_root/v5-pre-launch-02" ]]; then
+    python3 deploy/pre-launch-checkpoint.py verify "$checkpoint_root/v5-pre-launch-02"
     echo HANI_STAGE_PRELAUNCH_02_EXISTING_UNCHANGED
+  fi
+  checkpoint_final="$checkpoint_root/v5-pre-launch-03"
+  if [[ -e "$checkpoint_final" || -L "$checkpoint_final" ]]; then
+    python3 deploy/pre-launch-checkpoint.py verify "$checkpoint_final" "$1" || { echo "Named checkpoint belongs to a different release; no replacement or publication performed"; exit 8; }
+    echo HANI_STAGE_PRELAUNCH_03_EXISTING_UNCHANGED
   else
-    checkpoint_pending="$work/v5-pre-launch-02"
+    checkpoint_pending="$work/v5-pre-launch-03"
     mkdir -m 700 "$checkpoint_pending" "$checkpoint_pending/private-db"
     git archive --format=tar --prefix=school-records/ "$1" | gzip -n > "$checkpoint_pending/source.tar.gz"
     checkpoint_files="$(python3 deploy/pre-launch-checkpoint.py source "$checkpoint_pending/source.tar.gz" "$1")"
@@ -1164,7 +1169,7 @@ if [[ -e deploy/pre-launch-checkpoint.txt || -L deploy/pre-launch-checkpoint.txt
     for table in "${tables[@]}"; do cmp "$work/hani_acceptance.$table" "$work/checkpoint-restored.$table"; done
     podman exec "$db" dropdb -U postgres "$verify"
     verify_created=false
-    echo HANI_STAGE_PRELAUNCH_02_SOURCE_AND_PRIVATE_RESTORE_VERIFIED
+    echo HANI_STAGE_PRELAUNCH_03_SOURCE_AND_PRIVATE_RESTORE_VERIFIED
   fi
 fi
 if [[ "$clean_reset_now" == true ]]; then
@@ -1336,7 +1341,7 @@ import sys
 path, commit, tree, version, published, snapshot, count, source_sha, database_sha, table_count, old, old_file, old_sha = sys.argv[1:]
 with open(path, 'x', encoding='utf-8') as out:
     json.dump({
-        "checkpoint": "v5-pre-launch-02",
+        "checkpoint": "v5-pre-launch-03",
         "release_commit": commit,
         "source_tree": tree,
         "release_number": "V5." + version,
@@ -1355,7 +1360,7 @@ with open(path, 'x', encoding='utf-8') as out:
     out.write("\n")
 PY
   python3 deploy/pre-launch-checkpoint.py publish "$checkpoint_pending" "$checkpoint_final"
-  echo "HANI_STAGE_PRELAUNCH_02_NAMED_CHECKPOINT_READY $1"
+  echo "HANI_STAGE_PRELAUNCH_03_NAMED_CHECKPOINT_READY $1"
 fi
 mv -T "$state/release.sha.new" "$state/release.sha"
 committed=true

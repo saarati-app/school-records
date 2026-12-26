@@ -1,7 +1,7 @@
 name: Isolated immutable principal review of responsibility record
 on:
   push:
-    branches: [task/authority-review-20261226, task/school-authority-unified-backend-20261226]
+    branches: [task/v5-final-clean-release-20261226, hani-v5-6-development, task/authority-review-20261226, task/school-authority-unified-backend-20261226]
 permissions:
   contents: read
 jobs:

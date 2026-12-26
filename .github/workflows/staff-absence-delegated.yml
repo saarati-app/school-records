@@ -1,7 +1,7 @@
 name: Isolated delegated teacher absence acceptance
 on:
   push:
-    branches: [task/absence-delegated-operational-20261226, task/school-authority-unified-backend-20261226]
+    branches: [task/v5-final-clean-release-20261226, hani-v5-6-development, task/absence-delegated-operational-20261226]
 permissions:
   contents: read
 jobs:
@@ -31,3 +31,36 @@ jobs:
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund
       - run: sudo apt-get update && sudo apt-get install -y weasyprint fonts-noto-core poppler-utils
       - run: node --test tests/staff-absence-delegated.pg.cjs
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_absence_authority
+        options: --health-cmd "pg_isready -U hani_test -d hani_absence_authority" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      HANI_ABSENCE_AUTHORITY_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_absence_authority
+      HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_ABSENCE_BROWSER: '1'
+      HANI_ABSENCE_DECISION_UI: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
+      - run: node --test tests/staff-absence-delegated.pg.cjs
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: synthetic-delegated-absence-browser
+          path: /tmp/hani-delegation-absence-browser/
+          retention-days: 3

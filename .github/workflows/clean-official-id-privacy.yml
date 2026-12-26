@@ -1,7 +1,7 @@
 name: Clean private official identity exports
 on:
   push:
-    branches: [task/school-authority-identity-integration-20261226, task/official-identity-privacy-20261226, hani-v5-6-development]
+    branches: [task/v5-final-clean-release-20261226, hani-v5-6-development, task/school-authority-identity-integration-20261226, task/official-identity-privacy-20261226]
     paths: ['clean-v5/school.js','clean-v5/school.css','server-development/**','tests/student-official-identity.pg.browser.cjs','.github/workflows/clean-official-id-privacy.yml']
 permissions:
   contents: read

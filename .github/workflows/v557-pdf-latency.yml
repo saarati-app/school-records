@@ -28,6 +28,16 @@ jobs:
         include:
           - suite: pdf
             database: hani_clean_docs
+          - suite: documents
+            database: hani_clean_docs
+          - suite: extras
+            database: hani_extras
+          - suite: paper
+            database: hani_paper_authority
+          - suite: grouped
+            database: hani_group_archive
+          - suite: task-shell
+            database: hani_clean_task_shell
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     container: mcr.microsoft.com/playwright:v1.58.2-noble
@@ -63,6 +73,11 @@ jobs:
             calendar) HANI_PAPER_AUTHORITY_DB="$PG_TEST" node --test tests/school-date-calendar.pg.browser.cjs ;;
             tasks) HANI_V555_TASK_DB="$PG_TEST" node --test tests/v555-compact-task-ink.pg.browser.cjs ;;
             pdf) HANI_CLEAN_DOC_DB="$PG_TEST" node --test tests/private-pdf-cache.test.cjs tests/v557-pdf-latency.pg.browser.cjs ;;
+            documents) HANI_CLEAN_DOC_DB="$PG_TEST" node --test tests/clean-documents.pg.browser.cjs ;;
+            extras) HANI_EXTRAS_DB="$PG_TEST" node --test tests/hani-clean-extras.pg.browser.cjs ;;
+            paper) HANI_PAPER_AUTHORITY_DB="$PG_TEST" node --test tests/paper-authority.ui.pg.browser.cjs ;;
+            grouped) HANI_GROUP_ARCHIVE_DB="$PG_TEST" node --test tests/hani-staff-grouped-archive.pg.browser.cjs ;;
+            task-shell) CLEAN_TASK_SHELL_DB="$PG_TEST" node --test tests/clean-v5-task-shell.pg.browser.cjs ;;
             *) exit 2 ;;
           esac
       - uses: actions/upload-artifact@v4

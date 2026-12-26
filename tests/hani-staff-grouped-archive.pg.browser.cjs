@@ -100,24 +100,24 @@ test('manager grouped accountability, dated waiting, and two-sheet cumulative re
  pdfCache.reset();pdfCache.enter(principal,{method:'POST',headers:{}},'/api/signing/staff-ledger/archive.pdf');assert.equal(pdfCache.enabled(),false,'explicit export POST never enables private PDF cache');
  console.log('HANI_COMPACT_AUTHORIZED_AGGREGATE_CACHE_HIT_INVALIDATED_PASS cold='+firstMs+'ms hit='+hitMs+'ms');
  // A term-sized fixture deliberately exceeds the old 100-page concatenation
- // bound: 20 school days × 4 waiting duties, plus out-of-term December data.
+ // bound: 40 school days × 4 waiting duties, plus out-of-term December data.
  const term=await academicTerms.save(m,{expectedAccount:m.id,reviewed:true,expectedRevision:0,academicYear:'1450',semester:1,from:'2026-08-15',to:'2026-10-31'});
  const termHeaders={...managerHeaders,'x-hani-academic-year':'1450','x-hani-semester':'1'};
  const fourPeriods=Array.from({length:4},(_,i)=>({period:i+1,start:420+35*i,end:455+35*i,subject:'علوم',teacher:ta.id}));
  for(let w=0;w<5;w++)await students.timetable(m,1,'A',w,'2026-08-20',fourPeriods);
- const fixtureDates=[];for(let i=0;fixtureDates.length<20;i++){const d=new Date(Date.UTC(2026,8,1+i,12));if(d.getUTCDay()<5)fixtureDates.push(d.toISOString().slice(0,10));}
+ const fixtureDates=[];for(let i=0;fixtureDates.length<40;i++){const d=new Date(Date.UTC(2026,8,1+i,12));if(d.getUTCDay()<5)fixtureDates.push(d.toISOString().slice(0,10));}
  for(const d of fixtureDates){
   const planResponse=await call('staff-ledger/waiting-plan',termHeaders,{expectedAccount:m.id,events:[event(ta,d)],createDrafts:true,choices:{}});assert.equal(planResponse.status,200,await planResponse.clone().text());const planned=await planResponse.json();assert.equal(planned.days[0].jobs.length,4);
   const result=await call('staff-ledger/batch-absence',termHeaders,{expectedAccount:m.id,events:planned.events,createDrafts:true,waitingPlan:{fingerprint:planned.fingerprint,choices:{}},ink});assert.equal(result.status,200,await result.text());
  }
- const termBefore=await staff.archive(m,term);assert.equal(termBefore.waiting.length,80);assert.equal(new Set(termBefore.waiting.map(w=>w.date)).size,20);assert.ok(termBefore.waiting.every(w=>w.draft&&fixtureDates.includes(w.date)));
+ const termBefore=await staff.archive(m,term);assert.equal(termBefore.waiting.length,160);assert.equal(new Set(termBefore.waiting.map(w=>w.date)).size,40);assert.ok(termBefore.waiting.every(w=>w.draft&&fixtureDates.includes(w.date)));
  const firstFour=termBefore.waiting.filter(w=>w.date===fixtureDates[0]);assert.equal(firstFour.length,4);let signedProof;
  for(const w of firstFour){let r=await records.read(m,w.draft.id);r=await records.change({id:r.slots[0].account},r.id,r.version,'sign',{slot:'cover',ink,method:'remote'});assert.ok(r.approval);signedProof=r;}
  const signedOriginal=await records.pdf(m,signedProof.id,signedProof.version),signedOriginalHash=hash(signedOriginal);
  const termIndex=await staff.archive(m,term),termUrl='staff-ledger/archive.pdf?kind=waiting&expectedAccount='+m.id+'&sessionRole=manager&academicYear=1450&semester=1';
- const termResult=await call(termUrl,termHeaders);assert.equal(termResult.status,200,await termResult.clone().text());const termBytes=Buffer.from(await termResult.arrayBuffer()),termDoc=await PDFDocument.load(termBytes),termText=text(termBytes).replace(/[\u200e\u200f\u202a-\u202e]/g,'');
- assert.equal(termDoc.getPageCount(),20,'one intact date per page for 20 dates');assert.ok(termBytes.length<5*1024*1024);
- for(const [i,d] of fixtureDates.entries()){assert.ok(pageText(termBytes,i+1).includes(d),'exact date on its own page: '+d);for(const other of fixtureDates.filter(x=>x!==d))assert.ok(!pageText(termBytes,i+1).includes(other),'no mixed dates');}
+ const coldStart=performance.now(),termResult=await call(termUrl,termHeaders);assert.equal(termResult.status,200,await termResult.clone().text());const termBytes=Buffer.from(await termResult.arrayBuffer()),termDoc=await PDFDocument.load(termBytes),coldMs=Math.round(performance.now()-coldStart),termText=text(termBytes).replace(/[\u200e\u200f\u202a-\u202e]/g,'');
+ assert.equal(termDoc.getPageCount(),40,'one intact date per page for 40 dates');assert.ok(termBytes.length<5*1024*1024);const warmStart=performance.now(),warm=await call(termUrl,termHeaders);assert.equal(warm.status,200);assert.equal(hash(Buffer.from(await warm.arrayBuffer())),hash(termBytes));console.log('HANI_ACTUAL_GROUPED_WAITING_40_PAGE_COLD_WARM',JSON.stringify({pages:40,bytes:termBytes.length,coldMs,warmMs:Math.round(performance.now()-warmStart)}));
+ for(const [i,d] of fixtureDates.entries()){const actual=pageText(termBytes,i+1);assert.ok(actual.includes(d),'exact date on its own page: '+d);for(const other of fixtureDates.filter(x=>x!==d))assert.ok(!actual.includes(other),'no mixed dates');}
  const report=require('../server-development/v5-staff-waiting-report.cjs'),refs=report.compactReferences(termIndex.waiting.flatMap(w=>[w.draft.shortRef||w.draft.id,w.draft.id]));
  for(const w of termIndex.waiting){const actualRef=refs.get(w.draft.id).replace(/^…/,''),compact=termText.replace(/[\p{Cf}\s]/gu,'');assert.ok(!compact.includes(actualRef),'opaque audit identifier must not appear in PDF');}
  assert.ok(!termText.includes(day)&&!termText.includes(day2),'out-of-term waiting excluded');

@@ -1012,12 +1012,17 @@ if [[ "$school_authority_migrate" == true ]]; then
     { cat "$school_authority_sql"; printf '%s\n' 'GRANT SELECT, INSERT, UPDATE(revoked_at,revoked_by,revision) ON public.hani_school_authority_grants TO hani;'; } | podman exec -i "$db" psql -X -1 -v ON_ERROR_STOP=1 -U postgres -d "$1" -f - >/dev/null
     school_authority_ready "$1"
   }
+  # Prior identity migration is independently replayed on both DBs and may
+  # insert its own timestamped marker. Compare every clone row against its own
+  # before snapshot, not against the independently timestamped live marker.
+  # The preceding migration already verified the 44 originals and private keys.
+  digest_tables "$verify" authority-before-restored "${tables[@]}"
   school_authority_apply "$verify"
   school_authority_apply "$verify"
   test "$(account_query "$verify" "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = "$((authority_before+1))"
   test "$(account_query "$verify" "SELECT count(*) FROM public.hani_school_authority_grants")" = 0
   digest_tables "$verify" authority-restored "${tables[@]}"
-  for table in "${tables[@]}"; do cmp "$work/hani_acceptance.$table" "$work/authority-restored.$table"; done
+  for table in "${tables[@]}"; do cmp "$work/authority-before-restored.$table" "$work/authority-restored.$table"; done
   school_authority_apply hani_acceptance
   digest_tables hani_acceptance authority-live "${tables[@]}"
   for table in "${tables[@]}"; do cmp "$work/hani_acceptance.$table" "$work/authority-live.$table"; done

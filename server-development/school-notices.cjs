@@ -6,7 +6,7 @@ const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab]
 function input(b){
  if(!b||typeof b!=='object'||Array.isArray(b)||typeof b.title!=='string'||typeof b.body!=='string'||!b.title.trim()||b.title.trim().length>160||!b.body.trim()||b.body.trim().length>6000)fail(400,'أدخل عنوانًا ونصًا صالحين للإعلان');
  if(![b.audienceTeacher,b.audienceParent,b.published].every(x=>typeof x==='boolean')||!b.audienceTeacher&&!b.audienceParent)fail(400,'حدد الفئات المصرح لها');
- if(!day(b.from)||!day(b.through)||b.from>b.through)fail(400,'حدد تاريخ بداية ونهاية صالحين');
+ if(!day(b.from)||!day(b.through)||b.from>b.through)fail(400,'حدد تاريخ بداية ونهاية صالحين');require('./reviewed-calendar.cjs').assertSchoolEndpoints(b.from,b.through);
  if(b.id!==undefined&&(!uuid(b.id)||!Number.isSafeInteger(b.revision)||b.revision<1))fail(400,'إصدار الإعلان غير صالح');
  if(b.attachments!==undefined&&(!Array.isArray(b.attachments)||b.attachments.some(x=>!['image/png','image/jpeg','application/pdf'].includes(x?.type))))fail(400,'المرفقات صور أو PDF فقط');
  const attachments=b.attachments===undefined?null:files.validate(b.attachments).map(f=>({id:randomUUID(),name:f.name,mime:f.type,sha256:f.sha,data:f.bytes.toString('base64')}));

@@ -24,7 +24,8 @@ test('shared Hijri school calendar actual clean portal Chromium/WebKit and schoo
  assert.doesNotThrow(()=>calendar.assertStaffRange([],thu,sun));
  assert.throws(()=>calendar.assertStaffRange([],weekend,weekend),e=>e.status===409);
  await assert.rejects(records.createPaperAttendance(m,{teacher:t.id,date:weekend},scope),e=>e.status===409);
- await assert.rejects(tx(c=>A.create(c,m,scope,{...grantInput,from:weekend,to:scope.to},{validateScope:P.capabilities()[0].validateScope,validateAllScopes:true})),e=>e.status===409);
+ // Administrative permission windows may begin on a holiday; work dates still cannot.
+ const grant=await tx(c=>A.create(c,m,scope,grantInput,{validateScope:P.capabilities()[0].validateScope,validateAllScopes:true}));assert.equal(grant.from,today);assert.equal((await http(d,'create','POST',{expectedAccount:d.id,teacher:t.id,date:weekend},grant.id)).status,409);await tx(c=>A.revoke(c,m,scope,grant.id,{expectedAccount:m.id,revision:grant.revision}));
  await assert.rejects(tx(c=>require('../server-development/clean-documents.cjs').build(c,m,{kind:'letter',fields:{date:weekend}},scope,'1','sample')),e=>e.status===409);
  for(const f of ['daily','weekly','monthly','date','term-start']){const row={id:f,frequency:f,start:'1970-01-01',target:{name:'weekly'},weekday:new Date(weekend+'T12:00:00Z').getUTCDay(),day:rem.hijriParts(weekend).day};assert.equal(rem.project([row],new Date(weekend+'T12:00Z')).items.length,0);}
  assert.throws(()=>rem.validateChanges([], [{id:'x',frequency:'date',start:weekend}]),e=>e.status===409);

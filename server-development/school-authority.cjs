@@ -46,7 +46,7 @@ async function create(c,session,scope,b,{validateScope,validateAllScopes=false}=
  exactKeys(b,['expectedAccount','mode','teacherAccount','roleLabel','from','to','scopes','reason','academicYear','semester','termRevision']);
  if(b.expectedAccount!==a.id||!scope||scope.academicYear!==b.academicYear||scope.semester!==b.semester||scope.revision!==b.termRevision)fail(409,'تغير الحساب أو الفصل.');
  await schoolLock(c,a.school);
- await term.lockCurrent(c,a,scope,b.from,b.to);require('./reviewed-calendar.cjs').assertSchoolEndpoints(b.from,b.to);
+ await term.lockCurrent(c,a,scope,b.from,b.to);
  if(!day(b.from)||!day(b.to)||b.from>b.to||b.from<await localDay(c))fail(400,'لا يجوز إصدار تكليف بأثر رجعي.');
  if(b.mode==='acting'&&(Date.parse(b.to)-Date.parse(b.from))/86400000>90)fail(400,'فترة الإنابة تتجاوز 91 يومًا.');
  const scopes=normalizeScopes(b.mode,b.scopes);

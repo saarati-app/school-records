@@ -198,8 +198,8 @@ function renderAbsence(view,data){
  display(view,title,body);if(autoPdf&&view.live())void autoPdf();
 }
 async function stableKey(ctx,teacher,from,to){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(['staff-absence-ui-v1',ctx.me.id,teacher,from,to])));return 'ui-absence-'+Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join('')}
-function dateButton(label,value,term,setValue){
- const c=schoolDatePicker({label,value,min:term?.from,max:term?.to,onChange:setValue});c.root.classList.add('absence-date');c.control.classList.add('absence-date-button');
+function dateButton(label,value,term,setValue,signal){
+ const c=schoolDatePicker({label,value,min:term?.from,max:term?.to,onChange:setValue,signal});c.root.classList.add('absence-date');c.control.classList.add('absence-date-button');
  return {node:c.root,get value(){return c.value},set(v){c.setValue(v)},disable(v){c.setDisabled(v)}};
 }
 async function renderNew(view,data){
@@ -210,7 +210,7 @@ async function renderNew(view,data){
  if(ctx.authority){body.dataset.authority='true';planBox.classList.add('authority-absence-plan');}
  let ready=null,sequence=0,choices={},busy=false,committed=false,retry=null;
  publish.disabled=true;if(!mayIssue(ctx))publish.textContent='التحضير فقط — النشر غير مشمول بالتكليف';planStatus.setAttribute('role','status');hint.setAttribute('role','status');note.maxLength=2000;note.placeholder='ملاحظات اختيارية';optional.append(E('summary','','ملاحظات اختيارية'),note);
- const from=dateButton('من',initialFrom,term,val=>{if(val>to.value||!validDay(to.value))to.set(val);changed()}),to=dateButton('إلى',initialTo,term,changed);dateRow.append(from.node,to.node);
+ const from=dateButton('من',initialFrom,term,val=>{if(val>to.value||!validDay(to.value))to.set(val);changed()},ctx.signal),to=dateButton('إلى',initialTo,term,changed,ctx.signal);dateRow.append(from.node,to.node);
  left.append(E('h2','','١. حدد الغائبين'),teachers,dateRow,hint,optional,planBox);planBox.append(planStatus,planRows,refresh);refresh.hidden=true;
  right.append(E('h2','',ctx.authority?'٢. توقيع المكلّف':'٢. توقيع المدير'),signCanvas);signCanvas.width=600;signCanvas.height=220;signCanvas.setAttribute('aria-label',ctx.authority?'مساحة رسم توقيع المكلّف':'مساحة رسم توقيع المدير');
  const clear=B('مسح التوقيع',()=>{signature.clear?.();ctx.setDirty?.(!!retry);paintPublish()});const inkActions=E('div','manager-ink-actions');inkActions.append(clear);const saved=!ctx.authority&&ctx.useSavedSignature?B('استخدام توقيعي المحفوظ',async()=>{if(busy||retry)return;saved.disabled=true;try{await ctx.useSavedSignature(signature)}catch(err){ctx.notice(err.message,'error')}finally{if(view.live())saved.disabled=busy||!!retry}}):null;if(saved)inkActions.append(saved);right.append(inkActions);
@@ -234,7 +234,7 @@ async function renderNew(view,data){
  }
  async function compute(retain=false){
   const epoch=++sequence,key=inputKey(),problem=dateProblem();
-  if(!retain)choices={};ready=null;paintPublish();refresh.hidden=true;planRows.replaceChildren();hint.textContent=problem||(!p.from&&fallback&&fallback!==now&&from.value===fallback?'اليوم عطلة أسبوعية؛ حُدد يوم الدوام القادم. يمكنك تغييره.':'');hint.classList.toggle('danger',!!problem);
+  if(!retain)choices={};ready=null;paintPublish();refresh.hidden=true;planRows.replaceChildren();hint.textContent=!from.value&&!workingDay(now)?'اليوم عطلة أسبوعية؛ اختر تاريخ يوم الدوام من التقويم.':problem||'';hint.classList.toggle('danger',!!problem);
   if(problem||!selection.size){planStatus.textContent=problem?'اختر فترة دوام صالحة.':'تظهر الحصص فور اختيار المعلم.';return}
   planStatus.textContent='جارٍ قراءة الجدول المعتمد…';
   try{

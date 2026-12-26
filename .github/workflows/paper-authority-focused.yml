@@ -30,3 +30,9 @@ jobs:
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund pg pdf-lib
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends weasyprint fonts-noto-core poppler-utils
       - run: node --test tests/paper-authority.pg.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-paper-authority-pdf-previews
+          path: /tmp/hani-paper-authority-samples/
+          retention-days: 3

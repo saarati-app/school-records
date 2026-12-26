@@ -88,19 +88,33 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
   await copy(await store.pdf(actor,decision.id,decision.version));
  }
  const title=kind==='accountability'?'مساءلات الغياب التراكمية — '+person.name:kind==='day'?'مساءلات المعلمين وحصص الانتظار — '+day:'سجل حصص الانتظار';
- if(kind==='day')await copy(await pdf.renderHtml(note('غياب المعلمين حسب اليوم',[fmt(day),...selected.map(e=>esc(e.name)+' — '+esc(e.draft?.approved?'معتمدة':e.draft?'بانتظار اكتمال التوقيعات والاعتماد':e.accountabilityCancelled?'المساءلة ملغاة — الغياب محفوظ':'لم تصدر المساءلة بعد')),(!selected.length?'لا توجد وقائع غياب مسجلة.':null),(!dutyRows.length?'لا توجد حصص انتظار مسجلة لهذا اليوم.':null)].filter(Boolean))));
  for(const e of selected){if(e.draft&&(kind==='day'||e.draft.approved))await record(e.draft,'absence');else if(!e.formalCancellation&&!e.previousFormalCancellation)await copy(await pdf.renderHtml(note(e.accountabilityCancelled?'واقعة غياب — المساءلة ملغاة':'واقعة غياب — لم تصدر المساءلة',[esc(e.name),fmt(e.from)+' إلى '+fmt(e.to),e.accountabilityCancelled?'ألغيت المساءلة مستقلة؛ بقي الغياب والانتظار محفوظين ولم تُحذف التواقيع السابقة.':'المساءلة لم تصدر بعد، ولا يوجد توقيع محفوظ لهذه الواقعة.'])));if(e.formalCancellation)await formalHistory(e.formalCancellation,'absence');if(e.previousFormalCancellation)await formalHistory(e.previousFormalCancellation,'absence');}
  if(kind==='accountability'&&!selected.length)await copy(await pdf.renderHtml(note('مساءلات الغياب التراكمية',[esc(person.name),'لا توجد مساءلات غياب معتمدة لهذا المعلم؛ المساءلات قيد الإجراء تظهر في قائمتها المنفصلة.'])));
- if(termWaiting&&dutyRows.length){
-  // One cumulative table, not a concatenation of every official source PDF.
-  // Verify each source against the immutable archive, retain actual ink and
-  // exact references, and preserve the day bundle as the source/audit view.
-  const groups=waiting.groupAssignments(dutyRows),globalRefs=waiting.compactReferences(dutyRows.flatMap(w=>[w.draft?.shortRef||w.draft?.id||w.previousDocument,w.draft?.id,w.originalDocument?.id||w.formalCancellation?.original,w.formalCancellation?.id]));
-  const termFrom=scope?.from||data.waitingFrom||groups[0].date,termTo=scope?.to||data.waitingTo||groups.at(-1).date;
-  async function renderBatch(batch){
-   const rows=batch.flatMap(g=>g.classes),proofsById=new Map();
+ if(kind==='waiting'||kind==='day'&&dutyRows.length){
+  const dates=[...new Set(dutyRows.map(w=>w.date))].sort();
+  if(!dates.length)await copy(await require('./staff-preview-templates.cjs').renderTemplate('waiting'));
+  // Display one actual day at a time. Signed individual PDFs remain immutable;
+  // the summary includes their genuine signature vectors, not duplicate pages.
+  const absenceProofs=new Map();
+  async function directorProof(w){
+   const matching=(data.teachers.find(t=>t.id===w.original)?.events||[]).filter(e=>e.from<=w.date&&e.to>=w.date&&e.draft&&!e.accountabilityCancelled);
+   if(matching.length!==1)return null;
+   const ref=matching[0].draft;let proof=absenceProofs.get(ref.id);
+   if(!proof){
+    const r=await store.read(actor,ref.id);remember({id:r.id,version:r.version});
+    if(r.cancelled||r.version!==ref.version||r.accountability?.teacher!==w.original||r.accountability.from!==matching[0].from||r.accountability.to!==matching[0].to||!r.id.startsWith('absence-')||r.slots[0]?.id!=='manager')fail(409,'تغير أصل إصدار المساءلة');
+    if(r.approval)await store.pdf(actor,r.id,r.version);
+    const slot=r.slots[0];if(slot.ink&&!require('./sequential-policy.cjs').validInk(slot.ink))fail(409,'تعارض توقيع مدير المدرسة');
+    proof={slot,managerName:r.accountability.managerName,authority:r.accountability.issuerAuthority||null};
+    absenceProofs.set(ref.id,proof);
+   }
+   return proof;
+  }
+  for(const date of dates){
+   const rows=dutyRows.filter(w=>w.date===date),proofsById=new Map(),directorProofs=new Map();
    for(const w of rows){
     if(w.formalCancellation)await formalHistory(w.formalCancellation,'waiting',false);
+    if(!directorProofs.has(w.original))directorProofs.set(w.original,await directorProof(w));
     if(!w.draft||w.documentCancelled)continue;
     let proof=proofsById.get(w.draft.id);
     if(!proof){
@@ -111,33 +125,10 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
     }
     if(proof.slots[0].account!==w.cover)fail(409,'تعارض اسم المنتظر مع المستند');
    }
-   // Ink may contain up to 12,000 points. Split the batch further by
-   // actual HTML byte size before reaching the bounded HTML renderer.
-   const params={schoolName:data.schoolName,from:termFrom,to:termTo,rows,names:data.names,daily:false,proofsById,termSummary:true,globalRefs,totalAssignments:groups.length};
-   const html=waiting.waitingHtml(params);
-   if(Buffer.byteLength(html)>900000){
-    if(batch.length===1)fail(413,'توقيعات هذا الإسناد كبيرة؛ راجع ملف اليوم والأصل المحفوظ.');
-    const middle=Math.floor(batch.length/2);await renderBatch(batch.slice(0,middle));return renderBatch(batch.slice(middle));
-   }
-   await copy(await pdf.renderHtml(html));
-  }
-  for(let offset=0;offset<groups.length;offset+=25)await renderBatch(groups.slice(offset,offset+25));
- }else if(kind==='waiting'||kind==='day'&&dutyRows.length){
-  const dates=[...new Set(dutyRows.map(w=>w.date))].sort();
-  if(!dates.length)await copy(await require('./staff-preview-templates.cjs').renderTemplate('waiting'));
-  for(const date of dates){const rows=dutyRows.filter(w=>w.date===date),proofsById=new Map();
-   for(const w of rows)if(w.draft&&!proofsById.has(w.draft.id)){
-    const r=await store.read(actor,w.draft.id);
-    if(!r.id.startsWith('waiting-')||r.cancelled||r.version!==w.draft.version||r.slots.length!==(require('./staff-waiting-duty.cjs').coverOnly(r)||r.waitingReissue?1:2)||r.slots[0].account!==w.cover||r.slots.some(s=>s.ink&&!require('./sequential-policy.cjs').validInk(s.ink)))fail(409,'تغير مستند الانتظار؛ أعد فتح المعاينة.');
-    if(r.approval)await store.pdf(actor,r.id,r.version); // exact archived original verified, not rewritten
-    proofsById.set(r.id,{slots:r.slots});
-   }
-   await copy(await waiting.renderWaiting({schoolName:data.schoolName,day:date,from:date,to:date,rows,names:data.names,daily:true,proofsById}));
-   // Preserve the report overview and append each actual source PDF. Signed
-   // files are copied from their immutable exact archive, not re-rendered.
-   const copied=new Set();for(const w of rows){if(w.formalCancellation)await formalHistory(w.formalCancellation,'waiting');if(w.draft&&!w.documentCancelled&&!copied.has(w.draft.id)){await record(w.draft,'waiting');copied.add(w.draft.id);}}
+   await copy(await waiting.renderWaiting({schoolName:data.schoolName,day:date,from:date,to:date,rows,names:data.names,daily:true,proofsById,directorProofs,compactArchive:true}));
   }
  }
+ if(kind==='day'&&!selected.length&&!dutyRows.length)await copy(await pdf.renderHtml(note('غياب المعلمين حسب اليوم',[fmt(day),'لا توجد وقائع غياب أو حصص انتظار مسجلة لهذا اليوم.'])));
  // Detect added/removed/revised rows after slow PDF rendering and avoid mixing
  // different snapshots. It is safe to retry; no record or archive is mutated.
  for(const ref of recordRefs.values()){const r=await store.read(actor,ref.id);if(r.version!==ref.version||r.cancelled)fail(409,'تغير السجل؛ أعد فتح المعاينة.');}

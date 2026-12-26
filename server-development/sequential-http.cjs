@@ -47,7 +47,7 @@ if(req.method==='GET'&&(/(?:pdf|clean-documents\/templates\/[^/]+)$/.test(p)))re
 // an identical exact digest; no private HTTP/browser cache is enabled.
 if(req.method==='GET'&&p.startsWith('/api/signing/')&&req.headers['x-hani-official-export']===undefined){
  const send=res.end;res.end=function(chunk,...args){if(this.statusCode===200&&Buffer.isBuffer(chunk)&&String(this.getHeader('Content-Type')||'').split(';')[0]==='application/pdf'){
-  const exact=digest(chunk);this.setHeader('X-Hani-Pdf-Digest',exact);if(req.headers['x-hani-pdf-digest']===exact){this.statusCode=304;this.removeHeader('Content-Length');return send.call(this,undefined,...args);}
+  const exact=digest(chunk);this.setHeader('X-Hani-Pdf-Digest',exact);if(req.headers['x-hani-pdf-digest']===exact){this.setHeader('X-Hani-Pdf-Unchanged','1');this.setHeader('Content-Length','0');return send.call(this,undefined,...args);}
  }return send.call(this,chunk,...args);};
 }
 async function guardDates(from,to=from){if(selectedAcademic||cleanAcademic)academic.checkDates(await termScope(),from,to);}

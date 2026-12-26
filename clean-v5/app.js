@@ -35,7 +35,7 @@ async function request(path,opts={},actor=me){
  termHeaders(h,u,opts.term);if(!navigator.onLine&&method!=='GET')throw Object.assign(Error('لا يوجد اتصال. احتفظ بالبيانات الحالية وأعد الإرسال عند عودة الإنترنت.'),{offline:true});
  const mutating=method!=='GET'&&method!=='HEAD'&&u.pathname!=='/api/signing/pdf-raster';busyCount++;if(mutating)writeCount++;try{
  const r=await fetch(u,{method,credentials:'same-origin',cache:'no-store',redirect:'error',headers:h,signal,body:payload});
- if(!r.ok&&!(r.status===304&&opts.acceptPdfNotModified===true&&method==='GET')){const data=await r.json().catch(()=>null);const e=errors(r.status,data);if(r.status===401&&actor&&me&&sessionKey(actor)===sessionKey(me))void verifySession(true);throw e;}
+ if(!r.ok){const data=await r.json().catch(()=>null);const e=errors(r.status,data);if(r.status===401&&actor&&me&&sessionKey(actor)===sessionKey(me))void verifySession(true);throw e;}
  if(actor&&sessionKey(actor)!==sessionKey(me))throw errors(409);
  // Server confirms the account for authenticated API responses, never trusts DOM identity.
  if(actor&&u.pathname.startsWith(API)&&u.pathname!=='/api/signing/role-logout'&&r.headers.get('X-Hani-Session-Account')!==actor.id)throw errors(409);
@@ -209,7 +209,7 @@ async function documentFrom(bytes){pdfEngine ||= import('/hani-pdf-engine/pdf.mj
 async function renderPage(doc,n,maxWidth){const page=await doc.getPage(n),vp0=page.getViewport({scale:1}),scale=Math.min(maxWidth/vp0.width,3),vp=page.getViewport({scale}),canvas=el('canvas');canvas.width=Math.ceil(vp.width);canvas.height=Math.ceil(vp.height);await page.render({canvas,canvasContext:canvas.getContext('2d'),viewport:vp}).promise;return canvas;}
 const ordinaryPdfLimit=16*1024*1024,portfolioPdfLimit=64*1024*1024;
 // Route-scoped volatile bytes only. A repeat open still reauthorizes the
-// actual source GET; the server sends 304 only for the exact same PDF digest.
+// actual source GET; the server sends an empty unchanged response only for the exact same PDF digest.
 const pdfByteCache=new Map(),PDF_BYTE_MAX=32*1024*1024;let pdfByteTotal=0;
 function clearPdfBytes(){pdfByteCache.clear();pdfByteTotal=0;}
 function dropPdfBytes(key){const old=pdfByteCache.get(key);if(old){pdfByteTotal-=old.bytes.byteLength;pdfByteCache.delete(key);}}
@@ -217,8 +217,8 @@ async function pdfBytes(path,actor,signal){
  const key=JSON.stringify([epoch,sessionKey(actor),actor?.authorityGrant||null,term?.academicYear||null,relativePath(path).href]),now=Date.now();
  for(const [k,v] of pdfByteCache)if(v.until<=now)dropPdfBytes(k);
  const cached=pdfByteCache.get(key),headers=cached?{'X-Hani-Pdf-Digest':cached.digest}:undefined,stamp=epoch;
- const r=await request(path,{signal,headers,acceptPdfNotModified:!!cached},actor),digest=r.headers.get('x-hani-pdf-digest');
- if(r.status===304){if(!cached||digest!==cached.digest||signal?.aborted||stamp!==epoch||sessionKey(actor)!==sessionKey(me))throw Error('تغير الملف؛ افتحه مرة أخرى.');cached.until=Date.now()+60000;return {bytes:cached.bytes,mime:cached.mime};}
+ const r=await request(path,{signal,headers},actor),digest=r.headers.get('x-hani-pdf-digest');
+ if(r.headers.get('x-hani-pdf-unchanged')==='1'){if(!cached||digest!==cached.digest||signal?.aborted||stamp!==epoch||sessionKey(actor)!==sessionKey(me))throw Error('تغير الملف؛ افتحه مرة أخرى.');cached.until=Date.now()+60000;return {bytes:cached.bytes,mime:cached.mime};}
  const mime=(r.headers.get('content-type')||'').split(';')[0],limit=pdfContext(path).portfolio?portfolioPdfLimit:ordinaryPdfLimit;
  if(!['application/pdf','image/png','image/jpeg'].includes(mime))throw Error('هذا الملف ليس مستندًا قابلًا للمعاينة.');if(Number(r.headers.get('content-length'))>limit)throw Error('الملف أكبر من حد المعاينة.');const bytes=await r.arrayBuffer();if(bytes.byteLength>limit)throw Error('الملف أكبر من حد المعاينة.');
  if(!signal?.aborted&&stamp===epoch&&sessionKey(actor)===sessionKey(me)&&mime==='application/pdf'&&/^[a-f0-9]{64}$/.test(digest||'')&&bytes.byteLength<=PDF_BYTE_MAX){dropPdfBytes(key);while(pdfByteCache.size>=4||pdfByteTotal+bytes.byteLength>PDF_BYTE_MAX)dropPdfBytes(pdfByteCache.keys().next().value);pdfByteCache.set(key,{bytes,mime,digest,until:Date.now()+60000});pdfByteTotal+=bytes.byteLength;}

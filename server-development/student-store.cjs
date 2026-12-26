@@ -27,9 +27,9 @@ function open(pool,{reviewedCalendar=false,boundRoster=false,requireApprovalStam
   return null;
  }
  async function attendanceAccess(c,session,a,scope,authority,date){
-  const proof=await studentAuthority(c,session,a,scope,authority,date,'read');const allowed={read:true,fill:true,issue:true};
-  for(const action of ['fill','issue'])try{await studentAuthority(c,session,a,scope,authority,date,action);}catch(e){if(proof&&e.status===403||!proof&&(e.status===409&&String(e.message).includes('مسند حاليًا')||e.status===403&&String(e.message).includes('تعذر التحقق من نطاق المعاملة')))allowed[action]=false;else throw e;}
-  return {proof,allowed};
+  const proof=await studentAuthority(c,session,a,scope,authority,date,'read');const allowed={read:true,fill:true,issue:true};let issueProof=null;
+  for(const action of ['fill','issue'])try{const checked=await studentAuthority(c,session,a,scope,authority,date,action);if(action==='issue')issueProof=checked;}catch(e){if(proof&&e.status===403||!proof&&(e.status===409&&String(e.message).includes('مسند حاليًا')||e.status===403&&String(e.message).includes('تعذر التحقق من نطاق المعاملة')))allowed[action]=false;else throw e;}
+  return {proof,allowed,issueProof};
  }
 
  function gradeSection(grade,section){if(!Number.isInteger(grade)||grade<1||grade>6||typeof section!=='string'||!section.trim()||section.length>40)fail(400,'Invalid class')}

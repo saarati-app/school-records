@@ -110,7 +110,7 @@ async function managerWrite(c,session,scope,targets,action,{validateTargets}={})
  await schoolLock(c,a.school);await term.lockCurrent(c,a,scope,scope.from,scope.to);
  if(await validateTargets(c,a,scope,targets,action)!==true)fail(403,'تعذر التحقق من نطاق المعاملة.');
  const now=await localDay(c);
- const grants=(await c.query('SELECT '+cols+' FROM hani_school_authority_grants WHERE school=$1 AND issuer=$2 AND academic_year=$3 AND semester=$4 AND term_revision=$5 AND revoked_at IS NULL AND from_day<=$6 AND to_day>=$6 FOR SHARE',[a.school,a.id,scope.academicYear,scope.semester,scope.revision,now])).rows;
+ const grants=(await c.query('SELECT '+cols+' FROM hani_school_authority_grants WHERE school=$1 AND academic_year=$2 AND semester=$3 AND term_revision=$4 AND revoked_at IS NULL AND from_day<=$5 AND to_day>=$5 FOR SHARE',[a.school,scope.academicYear,scope.semester,scope.revision,now])).rows;
  for(const g of grants){if(!targets.some(target=>permits(g.scopes,target,action)))continue;
   // A disabled/unlinked teacher or revoked role is not an operative authority. Fail closed until manager formally revokes.
   fail(409,'هذا الإجراء مسند حاليًا إلى مكلّف؛ يمكنك الاطلاع أو إلغاء التكليف قبل تنفيذ الإجراء.');

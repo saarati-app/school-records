@@ -99,6 +99,8 @@ test('two device sessions notice a newer V5 snapshot without replacing a local d
   await attendance.click();
   // Seed a deliberately different local roster ID; never import school data.
   await a.evaluate(()=>db.staff.push({id:'local-synthetic-teacher',name:'معلم اصطناعي للمعاينة'}));
+  // Use an actual school day for the synthetic raw form, regardless of CI wall clock.
+  await a.clock.setFixedTime(new Date('2026-12-27T09:00:00+03:00'));
   const openNativeAbsence=a.locator('#operations4991 button').filter({hasText:'تسجيل غياب معلم'}).first();
   await openNativeAbsence.click();
   const entry=a.locator('#app #editor'),start=entry.getByRole('button',{name:'متابعة التسجيل المركزي (تجريبي)'});

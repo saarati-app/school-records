@@ -1,7 +1,7 @@
 name: Hani V5 two-device central snapshot boundary
 on:
   push:
-    branches: [hani-v5-central-workflow-20261219, hani-v5-6-development]
+    branches: [task/v555-calendar-more-regressions-20261226]
 permissions:
   contents: read
 jobs:

@@ -192,7 +192,7 @@ async function notices(root,ctx,route){
  if(ctx.me.role==='manager'&&route.params?.edit&&!edit){root.append(el('p','muted','الإعلان المطلوب غير موجود في الصفحة الحالية. افتح أرشيف الإعلانات.'),button('الإعلانات',()=>ctx.navigate('notices')));return}
  if(ctx.me.role==='manager'&&(route.params?.new==='1'||edit)){
   const form=el('section','panel extra-form'),subject=line(form,'عنوان الإعلان',input('text',edit?.title||''));subject.maxLength=160;const content=line(form,'نص الإعلان',el('textarea'));content.value=edit?.body||'';content.maxLength=6000;
-  const from=dateField(form,'من',edit?.from||today(),{allowWeekend:true}),through=dateField(form,'إلى',edit?.through||today(),{allowWeekend:true}),teacher=line(form,'المعلمون',input('checkbox')),parent=line(form,'أولياء الأمور',input('checkbox'));
+  const from=dateField(form,'عرض الإعلان من',edit?.from||today(),{allowWeekend:true}),through=dateField(form,'عرض الإعلان إلى',edit?.through||today(),{allowWeekend:true}),teacher=line(form,'المعلمون',input('checkbox')),parent=line(form,'أولياء الأمور',input('checkbox'));
   teacher.checked=edit?.audienceTeacher??true;parent.checked=edit?.audienceParent??false;const file=attachmentPicker(form);
   if(edit?.attachments?.length){const detail=el('p','muted','المرفق السابق محفوظ ما لم تختر مرفقًا بديلًا.');form.append(detail)}
   let pending=false;

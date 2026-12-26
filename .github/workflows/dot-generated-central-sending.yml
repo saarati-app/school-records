@@ -1,7 +1,7 @@
 name: Dot generated identity central signing and message sending
 on:
   push:
-    branches: [hani-v5-6-development, task/v5-generated-central-sending-audit-20261224]
+    branches: [task/v555-calendar-more-regressions-20261226]
 permissions:
   contents: read
 jobs:

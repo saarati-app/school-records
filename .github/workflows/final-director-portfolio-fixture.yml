@@ -1,0 +1,41 @@
+name: Isolated final director portfolio privacy fixture
+on:
+  push:
+    branches: [task/final-director-portfolio-fixture-20261226]
+permissions:
+  contents: read
+jobs:
+  portfolio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_test
+          POSTGRES_DB: hani_portfolio_pdf
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U hani_test -d hani_portfolio_pdf" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      HANI_PORTFOLIO_PDF_DB: postgresql://hani_test:synthetic_test@127.0.0.1:5432/hani_portfolio_pdf
+      HANI_DIRECTOR_PORTFOLIO_DB: postgresql://hani_test:synthetic_test@127.0.0.1:5432/hani_director_portfolio
+      HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_PDF_TIMEOUT_MS: '30000'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: sudo apt-get update -qq && sudo apt-get install -y weasyprint fonts-noto-core poppler-utils python3-pil
+      - run: npm install --ignore-scripts --no-audit --no-fund --package-lock=false
+      - run: node -e "const {Pool}=require('pg');const p=new Pool({connectionString:process.env.HANI_PORTFOLIO_PDF_DB});p.query('CREATE DATABASE hani_director_portfolio').then(()=>p.end()).catch(e=>{console.error(e);process.exit(1)})"
+      - run: node --test tests/teacher-portfolio-pdf.pg.cjs tests/director-portfolio.pg.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-portfolio-privacy-proof
+          path: test-artifacts/
+          if-no-files-found: ignore

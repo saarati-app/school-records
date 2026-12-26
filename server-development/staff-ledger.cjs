@@ -37,7 +37,8 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false,req
   const teacherName=candidates.length===1?valid(candidates[0].name):null;
   const director=managers.length===1&&managers[0].id===a.id&&snapshot.updated_by===a.id?valid(stage.director):null;
   const managerName=director&&director!=='مدير المدرسة'?director:null;
-  return {...(teacherName?{teacherName}:{}),...(managerName?{managerName}:{})};
+  const schoolName=require('./school-profile-pdf.cjs').human(stage.school);
+  return {...(teacherName?{teacherName}:{}),...(managerName?{managerName}:{}),...(schoolName?{schoolName}:{})};
  }
  async function draftTx(c,a,key,reviewed=false,existingOnly=false,reissueOf=null,reissueMeta={}){const principal=a.role==='manager'?a.id:authority.batchPrincipal(c,a);if(a.role!=='manager'&&(!authorityEnabled||!reviewed||reissueOf))fail(403,'Manager only');if(typeof key!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(key))fail(400,'Invalid event key');const q=await c.query("SELECT teacher,from_day::text AS \"from\",to_day::text AS \"to\" FROM hani_staff_ledger WHERE school=$1 AND event_key=$2 AND kind='absence' FOR UPDATE",[a.school,key]);if(!q.rowCount)fail(404,'Absence not found');const e=q.rows[0];const staff=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role='teacher' AND active=true FOR SHARE",[e.teacher,a.school]);if(!staff.rowCount)fail(409,'Teacher inactive');const id=accountabilityId(a.school,key);const previous=await c.query('SELECT state FROM hani_sign_records WHERE id=$1 AND school=$2 FOR UPDATE',[id,a.school]);
  if(previous.rowCount){

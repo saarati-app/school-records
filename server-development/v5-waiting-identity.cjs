@@ -10,6 +10,8 @@ async function sourceFor(row,manager,{coverOnly=false,schoolName=''}={}){
  const form=pdf.getForm(),rects=new Map();for(const f of form.getFields()){const widgets=f.acroField.getWidgets();if(widgets.length===1)rects.set(f.getName(),widgets[0].getRectangle());}
  const w=pdf.getPage(0).getWidth(),h=pdf.getPage(0).getHeight(),values=[];
  const field=(x,y,width,height,v)=>values.push('<div class="field" style="left:'+x+'pt;top:'+y+'pt;width:'+width+'pt;height:'+height+'pt">'+esc(v)+'</div>');
+ // The original raster header ends above 76pt and the divider is at ~105pt; preserve all other template coordinates.
+ if(schoolName)values.push('<div class="field" style="left:375pt;top:76pt;width:190pt;height:24pt;text-align:right;font-size:9pt">'+esc(schoolName)+'</div>');
  const y=341+(row.period-1)*47;
  field(38,217,399,26,row.originalName||'المعلم');field(343,253,114,26,new Intl.DateTimeFormat('ar-SA',{weekday:'long',timeZone:'Asia/Riyadh'}).format(new Date(row.date+'T12:00:00Z')));field(38,253,134,26,hijri.format(new Date(row.date+'T12:00:00Z')));
  field(465,y,60,41,row.grade+' / '+row.section);field(398,y,61,41,row.subject);field(292,y,100,41,row.coverName||'المعلم');field(310,722,255,28,manager);

@@ -39,7 +39,7 @@ function waitingHtml({schoolName='',day,from,to,rows,names={},daily=true,blankTe
  const accountRefs=compactReferences(rows.flatMap(r=>[r.original,r.cover]),25);
  const rawName=id=>names[id]||'المعلم غير محدد الاسم';
  const name=id=>esc(rawName(id));
- const rawRef=c=>/^\d+$/.test(String(c.draft?.shortRef||''))?c.draft.shortRef:'—';
+ const rawRef=c=>/^(?:[A-Z]{1,5}-)?\d+(?:-\d+)?$/.test(String(c.draft?.shortRef||''))?c.draft.shortRef:'—';
  const sorted=groupAssignments(rows);
  const cls=c=>esc(c.grade)+' / '+esc(c.section),classLabels=r=>r.classes.map(c=>'<span class="class-label">'+cls(c)+'</span>').join(' + ');
  const signatures=c=>{if(c.documentCancelled)return '';const proof=proofsById.get(c.draft?.id);if(!proof)return '';return '<div class="proof-inks">'+proof.slots.map((s,i)=>'<div><small>'+(i===0?'المنتظر':'المدير')+'</small>'+(s.ink?require('./accountability-pdf.cjs').vectors(s):'<small>لم يوقع</small>')+'</div>').join('')+'</div>';};

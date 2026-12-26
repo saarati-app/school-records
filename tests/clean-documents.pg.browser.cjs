@@ -85,7 +85,7 @@ window.fixtureCtx=ctx;window.fixtureMount=ctx.navigate;ctx.navigate('meetings');
    const canvas=form.locator('.doc-sign-box canvas');await canvas.scrollIntoViewIfNeeded();const b=await canvas.boundingBox();assert.ok(b.width>144&&b.height>50);await p.mouse.move(b.x+25,b.y+25);await p.mouse.down();await p.mouse.move(b.x+120,b.y+45,{steps:5});await p.mouse.up();
    await form.getByRole('button',{name:'معاينة الملف',exact:true}).scrollIntoViewIfNeeded();await screen(p,file+'-04-signature');
    await form.getByRole('button',{name:'معاينة الملف',exact:true}).click();
-   await p.locator('dialog .pdf-stage canvas').waitFor({timeout:60000});await screen(p,file+'-05-pdf-preview');
+   await p.locator('dialog .pdf-stage [data-pdf-page="1"][data-rendered=true] canvas').waitFor({timeout:60000});await screen(p,file+'-05-pdf-preview');
    console.log('INPUT_PREVIEW_OK',file);await p.close();
   }
   await fillAndCapture('general','اجتماع استراتيجيات التعليم والتعلم','01-general-meeting','مثال تعبئة تجريبي: تطبيق استراتيجية مناسبة لكل صف ومراجعة الأثر في لقاء المتابعة.',[t.id,b.id],[]);

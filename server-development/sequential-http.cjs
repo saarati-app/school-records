@@ -106,7 +106,10 @@ const cleanTemplate=p.match(/^\/api\/signing\/clean-documents\/templates\/(weekl
 if(p==='/api/signing/manager-identity'&&options.managerIdentity&&['GET','POST'].includes(req.method)){const profile=await auth.profile(a);if(profile.role!=='manager')fail(403,'المدير فقط');const result=req.method==='GET'?await options.managerIdentity.read(a):await options.managerIdentity.save(a,await body(req,2000000));return res.end(JSON.stringify(result));}
 if(p==='/api/signing/clean-reminders'&&req.method==='GET'&&options.cleanReminders){const profile=await auth.profile(a);const result=await options.cleanReminders(profile);return res.end(JSON.stringify({...result,items:result.items.map(({deliveryKey,...item})=>item)}));}
 if(p==='/api/signing/pdf-raster'&&req.method==='POST'){
- const rendered=await require('./private-pdf-raster.cjs').render(req,new URL(req.url,'http://localhost').searchParams,a,auth,store,()=>bearer?auth.verify(token):auth.verify(token).then(checkRole),digest(token));
+ const authorizeSource=async(source,live)=>{if(live.role==='manager')return;const u=new URL(source,'http://localhost'),path=u.pathname;if(/^\/api\/signing\/records\/[a-zA-Z0-9_-]{1,128}\/(?:pdf|preview-pdf)$/.test(path)&&u.searchParams.has('version'))return; // raster scope checks exact record/version
+  if(live.role==='teacher'&&path==='/api/signing/teacher-portfolio/pdf'&&(!u.searchParams.get('teacher')||u.searchParams.get('teacher')===live.id))return;
+  if(live.role==='supervisor'&&path==='/api/signing/supervisor-portfolio/pdf'&&options.directorPortfolio){await options.directorPortfolio.supervisorAuthorize(live,u.searchParams.get('owner'),u.searchParams.get('kind'),u.searchParams.get('year'),await termScope(false));return;}fail(403,'Preview access changed');};
+ const rendered=await require('./private-pdf-raster.cjs').render(req,new URL(req.url,'http://localhost').searchParams,a,auth,store,()=>bearer?auth.verify(token):auth.verify(token).then(checkRole),digest(token),authorizeSource);
  if(rendered.haniPageCount)res.setHeader('X-Hani-Pdf-Pages',String(rendered.haniPageCount));res.setHeader('Content-Type',rendered.haniBatch?'application/vnd.hani.pdf-pages':'image/png');res.setHeader('Content-Length',rendered.length);return res.end(rendered);
 }
 /* The manager's authenticated session witnesses the exact teacher physically

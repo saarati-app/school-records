@@ -51,7 +51,7 @@ test('mobile and desktop navigation: natural back, direct waiting PDF, immediate
     await tap(page.locator('[data-folder-route=waiting]'));
     await page.waitForFunction(()=>!!document.querySelector('[data-view=records-daily]'));
     assert.equal(page.url(),source);assert.equal(await page.getByText('عرض سجل الانتظار الكامل PDF',{exact:true}).count(),0);assert.equal(await page.locator('[data-view=waiting]').count(),0);
-    release();holdWaiting=null;await page.locator('dialog.pdf-reader[open] [data-rendered=true]').first().waitFor({timeout:30000});assert.equal(waitingRequests-beforeWaiting,1,'one real central waiting GET');assert.equal(page.url(),source);
+    await page.locator('dialog.pdf-reader[open]').waitFor({timeout:1000});release();holdWaiting=null;await page.locator('dialog.pdf-reader[open] [data-rendered=true]').first().waitFor({timeout:30000});assert.equal(waitingRequests-beforeWaiting,1,'one real central waiting GET');assert.equal(page.url(),source);
     await tap(page.locator('dialog.pdf-reader[open]').getByRole('button',{name:'رجوع',exact:true}));await page.locator('dialog.pdf-reader[open]').waitFor({state:'hidden'});assert.equal(page.url(),source);assert.equal(await page.locator('[data-view=records-daily]').count(),1);
     await tap(page.locator('#section-back'));await page.locator('[data-view=records]').waitFor();await tap(page.locator('[data-folder-route=records-annual]'));await page.locator('[data-view=records-annual]').waitFor();
     const beforeCatalog=catalogRequests;blockCatalog=true;

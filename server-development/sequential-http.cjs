@@ -42,6 +42,14 @@ if(cleanAcademic){
  if(scopedRecord)await store.assertAcademicScope(a,scopedRecord,await cleanTermScope());
 }
 if(req.method==='GET'&&(/(?:pdf|clean-documents\/templates\/[^/]+)$/.test(p)))require('./private-pdf-cache.cjs').enter(await auth.profile(a),req,p);
+// The actual route still performs all authorization, scope and revision
+// checks. Only the completed authorized PDF response may avoid retransmitting
+// an identical exact digest; no private HTTP/browser cache is enabled.
+if(req.method==='GET'&&p.startsWith('/api/signing/')&&req.headers['x-hani-official-export']===undefined){
+ const send=res.end;res.end=function(chunk,...args){if(this.statusCode===200&&Buffer.isBuffer(chunk)&&String(this.getHeader('Content-Type')||'').split(';')[0]==='application/pdf'){
+  const exact=digest(chunk);this.setHeader('X-Hani-Pdf-Digest',exact);if(req.headers['x-hani-pdf-digest']===exact){this.statusCode=304;this.removeHeader('Content-Length');return send.call(this,undefined,...args);}
+ }return send.call(this,chunk,...args);};
+}
 async function guardDates(from,to=from){if(selectedAcademic||cleanAcademic)academic.checkDates(await termScope(),from,to);}
 async function guardEvents(events){if(selectedAcademic||cleanAcademic){if(!Array.isArray(events))fail(400,'Invalid dated events');for(const e of events)await guardDates(e.from||e.date||e.day,e.to||e.from||e.date||e.day);}}
 

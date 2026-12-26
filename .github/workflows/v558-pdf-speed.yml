@@ -25,7 +25,7 @@ jobs:
           POSTGRES_USER: hani_test
           POSTGRES_PASSWORD: synthetic_fixture
           POSTGRES_DB: hani_group_archive
-        options: --health-cmd "pg_isready -U hani_test" --health-interval 5s --health-timeout 5s --health-retries 20
+        options: --health-cmd "pg_isready -U hani_test -d hani_group_archive" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       HANI_PDF_PYTHON: /usr/bin/python3
       HANI_GROUP_ARCHIVE_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_group_archive
@@ -48,7 +48,7 @@ jobs:
           if [ "$MODE" = baseline ]; then
             export HANI_V558_BASELINE=1
             for file in server-development/accountability-pdf.cjs server-development/render-accountability-pdf.py server-development/staff-grouped-archive.cjs; do
-              git show 6bedf7cc707cf6a73c8b96f0d2b017172215c8c3:"$file" > "$file"
+              git -c safe.directory="$PWD" show 6bedf7cc707cf6a73c8b96f0d2b017172215c8c3:"$file" > "$file"
             done
           fi
           node --test tests/v558-pdf-latency.pg.browser.cjs

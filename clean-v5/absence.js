@@ -1,3 +1,4 @@
+import {positionPopup} from './popup.js';
 import {calendarParts,isolatedDate,todayISO} from './dates.js';
 /* Clean, same-document manager absence workflow. No legacy or hidden forms. */
 const dayMs=86400000;
@@ -49,7 +50,7 @@ function display(view,title,body){
 }
 function menuCard(title,sub,open,actions=[],thumbnail=null){
  const wrap=E('div','absence-card-shell'),card=B(title,open,'card absence-card');card.append(E('small','muted',sub));wrap.append(card);if(thumbnail){const holder=E('span','absence-thumb');holder.textContent='معاينة الملف';holder.setAttribute('aria-label','معاينة المستند');card.prepend(holder);thumbnail(holder);}
- if(actions.length){const options=E('details','absence-actions'),summary=E('summary','','⋮');summary.setAttribute('aria-label','خيارات '+title);options.append(summary);const menu=E('div','absence-menu');for(const [label,action,cls] of actions){menu.append(B(label,()=>{options.open=false;action()},'btn '+(cls||'')))}options.append(menu);wrap.append(options);}
+ if(actions.length){const options=E('details','absence-actions'),summary=E('summary','','⋮');summary.setAttribute('aria-label','خيارات '+title);options.append(summary);const menu=E('div','absence-menu');for(const [label,action,cls] of actions){menu.append(B(label,()=>{options.open=false;action()},'btn '+(cls||'')))}options.append(menu);positionPopup(options,summary,menu,{width:220});wrap.append(options);}
  return wrap;
 }
 let thumbQueue=Promise.resolve();function previewThumb(view,path){return holder=>{if(!view.ctx.thumbnail)return;const observe=()=>{thumbQueue=thumbQueue.catch(()=>{}).then(async()=>{if(view.live()&&holder.isConnected){const match=path.match(/^records\/([^/]+)\/(?:preview-pdf|pdf)\?version=(\d+)$/);const canvas=await view.ctx.thumbnail(path,match?{record:decodeURIComponent(match[1]),version:Number(match[2])}:{});if(view.live()&&holder.isConnected&&canvas instanceof HTMLElement){holder.replaceChildren(canvas);holder.dataset.actualPdf='1';}}}).catch(()=>{});};if(typeof IntersectionObserver==='function'){const observer=new IntersectionObserver(changes=>{if(changes.some(x=>x.isIntersecting)){observer.disconnect();observe()}},{rootMargin:'100px'});observer.observe(holder);view.ctx.signal?.addEventListener('abort',()=>observer.disconnect(),{once:true})}else queueMicrotask(observe);};}
@@ -85,7 +86,7 @@ function transactionRow(title,sub,state,open,actions=[],status='new'){
  const wrap=E('div','absence-card-shell absence-transaction');wrap.dataset.status=status;
  const b=B('',open,'card absence-transaction-button'),copy=E('span','absence-transaction-copy');
  copy.append(E('strong','',title),E('small','',sub));b.append(copy,E('span','absence-transaction-state',state));wrap.append(b);
- if(actions.length){const menu=E('details','absence-actions'),summary=E('summary','','⋮');summary.setAttribute('aria-label','خيارات '+title);const opts=E('div','absence-menu');for(const [label,fn,cls] of actions)opts.append(B(label,()=>{menu.open=false;fn()},'btn '+(cls||'')));menu.append(summary,opts);wrap.append(menu);}
+ if(actions.length){const menu=E('details','absence-actions'),summary=E('summary','','⋮');summary.setAttribute('aria-label','خيارات '+title);const opts=E('div','absence-menu');for(const [label,fn,cls] of actions)opts.append(B(label,()=>{menu.open=false;fn()},'btn '+(cls||'')));menu.append(summary,opts);positionPopup(menu,summary,opts,{width:220});wrap.append(menu);}
  return wrap;
 }
 const awaitingEvent=e=>!e.accountabilityCancelled&&!approved(e);

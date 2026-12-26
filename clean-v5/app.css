@@ -21,3 +21,18 @@
 
 /* The same unfinished total remains on the bell; the dot marks unread receipts, not duplicated tasks. */
 #bell{position:relative}#bell[data-unread="true"]::after{content:"";position:absolute;right:3px;top:3px;width:8px;height:8px;border-radius:50%;background:#fbbf24;box-shadow:0 0 0 2px #fff;pointer-events:none}
+
+/* A PDF dialog owns its own vertical scroller; the document is frozen in
+   JavaScript for iOS versions where native modal inert does not lock scroll. */
+dialog.clean-modal[open]{display:flex;flex-direction:column;overflow:hidden;max-height:90dvh;overscroll-behavior:none}
+dialog.clean-modal .modal-head{flex:none;position:relative}
+dialog.clean-modal .modal-content{min-height:0;flex:1 1 auto;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+dialog.portfolio-reader[open]{height:90dvh;max-width:calc(100vw - 12px)}
+dialog.portfolio-reader .modal-content{padding:0;overflow-x:hidden;touch-action:pan-y pinch-zoom}
+dialog.portfolio-reader .pdf-controls{position:sticky;top:0;z-index:1;background:white;padding:8px 10px;border-bottom:1px solid var(--line)}
+dialog.portfolio-reader .pdf-page-total{color:var(--muted);font-size:.9rem}
+dialog.portfolio-reader .pdf-stage.continuous-pdf{display:grid;gap:12px;min-width:0;min-height:0;padding:12px;border-radius:0;align-items:start;overflow:hidden}
+dialog.portfolio-reader .pdf-page-slot{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:210/297;background:white;box-shadow:0 1px 5px #0002;min-width:0;overflow:hidden}
+dialog.portfolio-reader .pdf-page-slot canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+dialog.portfolio-reader .pdf-page-placeholder{font-weight:650;color:var(--muted);padding:16px}
+@media(max-width:600px){dialog.portfolio-reader .pdf-stage.continuous-pdf{padding:5px;gap:8px}dialog.portfolio-reader .modal-head strong{max-width:45%}}

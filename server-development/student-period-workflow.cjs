@@ -16,6 +16,17 @@ function fields(input={}){
  if(input.lateMinutes!==undefined){if(!Number.isInteger(input.lateMinutes)||input.lateMinutes<0||input.lateMinutes>180)fail(400,'Invalid late minutes');out.lateMinutes=input.lateMinutes}
  return out;
 }
+// Shared school/term-scoped query. The parent account stays internal to
+// deduplicated manager counts; public pending-work projections strip it.
+async function pendingEducational(c,school,scope){
+ return c.query(`SELECT w.id,w.day::text AS date,w.grade,w.section,w.period,w.student,sp.name AS "studentName",w.status,w.requires_signature AS "requiresSignature",w.parent
+   FROM hani_student_period_work w JOIN hani_sign_accounts s ON s.id=w.student AND s.school=w.school AND s.active AND s.role='student'
+   JOIN hani_student_profiles sp ON sp.school=w.school AND sp.student=w.student
+   JOIN hani_sign_parent_links l ON l.school=w.school AND l.student=w.student AND l.parent=w.parent
+   JOIN hani_sign_accounts p ON p.id=l.parent AND p.school=w.school AND p.active AND p.role='parent'
+   WHERE w.school=$1 AND w.day BETWEEN $2 AND $3 AND w.kind='educational' AND w.status='parent-notified'
+   ORDER BY w.day DESC,w.grade,w.section,w.period,w.student`,[school,scope.from,scope.to]);
+}
 function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=null}){
  const activeStaff=a=>a.role==='teacher'||a.role==='manager';
  async function permitted(c,a,row,slots){
@@ -208,20 +219,14 @@ function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=nu
  })},
  review(session,id,revision){return tx(async c=>{const a=await actor(c,session);if(a.role!=='manager')fail(403,'Manager only');await ready(c);const r=await noteRow(c,a,id);if(r.workflow_revision!==revision)fail(409,'Notice changed');const state=(await read(c,a,r.student,r.date)).state;return {...DTO(r,a),studentName:state.profile?.name||r.student};})},
  teacherTasks(session,academicScope=null){return tx(async c=>{const a=await actor(c,session);if(a.role!=='teacher')fail(403,'Teacher only');await ready(c);const q=await c.query("SELECT w.id,w.day::text AS date,w.grade,w.section,w.period,w.status,w.student,p.name FROM hani_student_period_work w JOIN hani_sign_accounts s ON s.id=w.student AND s.school=w.school AND s.active=true AND s.role='student' LEFT JOIN hani_student_profiles p ON p.student=w.student AND p.school=w.school WHERE w.school=$1 AND w.teacher=$2 AND w.kind='educational' ORDER BY w.day DESC,w.grade,w.section,w.period,w.student",[a.school,a.id]);return q.rows.filter(r=>!academicScope||require('./academic-terms.cjs').contained(academicScope,r.date)).map(r=>({id:'period:'+r.id,kind:'period',date:r.date,grade:r.grade,section:r.section,period:r.period,student:r.student,title:'متابعة '+(r.name||'طالب')+' · الحصة '+r.period+' · صف '+r.grade+' / '+r.section,state:['internal','forwarded'].includes(r.status)?'completed':'awaiting',detail:({submitted:'بانتظار اعتماد المدير',internal:'حُفظت المتابعة داخليًا', 'parent-notified':'بانتظار إفادة ولي الأمر',replied:'وصلت الإفادة وتنتظر اعتماد المدير',forwarded:'اعتُمد الرد وأُعيد للمعلم'})[r.status]||'قيد المراجعة'}))});},
- managerPending(session,scope){return tx(async c=>{const a=await actor(c,session);if(a.role!=='manager')fail(403,'المدير فقط');if(!scope?.from||!scope?.to||Number(scope.semester)!==1)return {items:[]};validDate(scope.from);validDate(scope.to);await ready(c);const r=await c.query(`SELECT w.id,w.day::text AS date,w.grade,w.section,w.period,w.student,sp.name AS "studentName",w.status
-   FROM hani_student_period_work w JOIN hani_sign_accounts s ON s.id=w.student AND s.school=w.school AND s.active AND s.role='student'
-   JOIN hani_student_profiles sp ON sp.school=w.school AND sp.student=w.student
-   JOIN hani_sign_parent_links l ON l.school=w.school AND l.student=w.student AND l.parent=w.parent
-   JOIN hani_sign_accounts p ON p.id=l.parent AND p.school=w.school AND p.active AND p.role='parent'
-   WHERE w.school=$1 AND w.day BETWEEN $2 AND $3 AND w.kind='educational' AND w.status='parent-notified'
-   ORDER BY w.day DESC,w.grade,w.section,w.period,w.student`,[a.school,scope.from,scope.to]);let absences=[];if(await closure.ready(c)){const q=await c.query(`SELECT d.student||':'||d.day::text AS id,d.day::text AS date,d.student,sp.name AS "studentName",sp.grade,sp.section,'parent-absence-pending' AS status
+ managerPending(session,scope){return tx(async c=>{const a=await actor(c,session);if(a.role!=='manager')fail(403,'المدير فقط');if(!scope?.from||!scope?.to||Number(scope.semester)!==1)return {items:[]};validDate(scope.from);validDate(scope.to);await ready(c);const r=await pendingEducational(c,a.school,scope);let absences=[];if(await closure.ready(c)){const q=await c.query(`SELECT d.student||':'||d.day::text AS id,d.day::text AS date,d.student,sp.name AS "studentName",sp.grade,sp.section,'parent-absence-pending' AS status
    FROM hani_student_days d JOIN hani_student_day_archive x ON x.school=d.school AND x.day=d.day AND x.reopened_at IS NULL AND d.state->'dailyParentRelease'->>'revision'=x.revision::text
    JOIN hani_student_profiles sp ON sp.school=d.school AND sp.student=d.student
    JOIN hani_sign_accounts s ON s.school=d.school AND s.id=d.student AND s.active AND s.role='student'
    JOIN hani_sign_parent_links l ON l.school=d.school AND l.student=d.student AND l.parent=d.state->'dailyParentRelease'->>'parent'
    JOIN hani_sign_accounts p ON p.id=l.parent AND p.school=d.school AND p.active AND p.role='parent'
    WHERE d.school=$1 AND d.day BETWEEN $2 AND $3 AND NOT EXISTS(SELECT 1 FROM hani_absence_replies y WHERE y.school=d.school AND y.student=d.student AND y.day=d.day AND y.parent=l.parent AND y.submitted_at IS NOT NULL)
-   ORDER BY d.day DESC,sp.grade,sp.section,d.student`,[a.school,scope.from,scope.to]);absences=q.rows;}return {items:[...r.rows,...absences]};})},
+   ORDER BY d.day DESC,sp.grade,sp.section,d.student`,[a.school,scope.from,scope.to]);absences=q.rows;}return {items:[...r.rows.map(({parent,...row})=>row),...absences.map(x=>({...x,requiresSignature:false}))]};})},
  list(session,date){return tx(async c=>{const a=await actor(c,session);validDate(date);await ready(c);if(!activeStaff(a)&&a.role!=='parent')fail(403,'Forbidden');
    if(activeStaff(a))await scan(c,a,date);
    const q=await c.query(`SELECT w.*,w.xmin::text AS workflow_revision,w.day::text AS date FROM hani_student_period_work w JOIN hani_sign_accounts s ON s.id=w.student AND s.school=w.school AND s.active AND s.role='student' WHERE w.school=$1 AND w.day=$2 AND ($3='manager' OR $3='teacher' AND w.kind='educational' AND w.teacher=$4 OR $3='parent' AND w.parent=$4 AND w.status IN ('parent-notified','replied','forwarded') AND EXISTS(SELECT 1 FROM hani_sign_parent_links l WHERE l.school=w.school AND l.student=w.student AND l.parent=$4)) ORDER BY w.grade,w.section,w.period,w.student`,[a.school,date,a.role,a.id]);
@@ -299,4 +304,4 @@ function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=nu
  file(session,id,fileId){return tx(async c=>{const a=await actor(c,session);await ready(c);const r=await noteRow(c,a,id);const reply=a.role==='manager'||a.role==='parent'||a.role==='teacher'&&r.status==='forwarded'?r.parent_reply?.attachments:[];const x=[...r.attachments,...reply||[]].find(f=>f.id===fileId);if(!x)fail(404,'Attachment not found');return {name:x.name,mime:x.mime,bytes:Buffer.from(x.data,'base64')}})}
  };
 }
-module.exports={build,fields};
+module.exports={build,fields,pendingEducational};

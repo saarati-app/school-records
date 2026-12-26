@@ -102,7 +102,7 @@ test('manager grouped accountability, dated waiting, and two-sheet cumulative re
  const safariTerm=await termCtx.request.get(origin+'/api/signing/'+termUrl);assert.equal(safariTerm.status(),200);const safariBytes=await safariTerm.body(),safariPages=(await PDFDocument.load(safariBytes)).getPageCount();assert.equal(safariPages,termDoc.getPageCount());
  for(const pageNo of [1,safariPages,101]){
   const rasterUrl=origin+'/api/signing/pdf-raster?'+new URLSearchParams({account:m.id,role:'manager',page:String(pageNo),size:'720',sha:hash(safariBytes)});
-  const png=await termCtx.request.post(rasterUrl,{headers:{'content-type':'application/pdf','x-hani-role':'manager'},data:safariBytes});assert.equal(png.status(),pageNo===101?400:200);
+  const png=await termCtx.request.post(rasterUrl,{headers:{'content-type':'application/pdf','x-hani-role':'manager'},data:safariBytes});assert.equal(png.status(),pageNo===101?422:200);
   if(pageNo!==101){assert.match(png.headers()['content-type'],/image\/png/);assert.equal((await png.body()).subarray(0,8).toString('hex'),'89504e470d0a1a0a');}
  }
  await termCtx.close();console.log('HANI_TERM_WAITING_WEBKIT_FIRST_LAST_RASTER_VIEWER_LIMIT_PASS');

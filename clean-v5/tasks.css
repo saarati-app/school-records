@@ -240,11 +240,18 @@ canvas.clean-task-ink,.clean-task-sign-side canvas.clean-task-ink{height:clamp(2
  .clean-manager-task-list .clean-task-card>.clean-task-pending-counts{grid-column:1/-1}
 }
 
-/* Stretch the ordinary signature into unused height opposite the fields;
-   scoped delegated and meeting layouts retain their separately verified fit. */
+
+/* Compact manager rows keep the single action and person/date in one line. */
+.clean-manager-task-list .clean-task-card{padding:7px 10px;row-gap:3px;grid-template-rows:auto auto;grid-auto-rows:min-content}
+.clean-manager-task-list .clean-task-card>.clean-task-meta{grid-column:1/-1;grid-row:2;gap:4px 12px;align-items:center;font-size:.92rem}
+.clean-manager-task-list .clean-task-row-action{font-size:1rem;color:#80521b;font-weight:750}
+.clean-manager-task-list .clean-task-card .clean-task-pending-counts{font-size:.9rem;color:#80521b;font-weight:700}
+.clean-manager-task-list .clean-task-row-controls{margin-inline-start:auto;display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
+.clean-manager-task-list .clean-task-row-controls button{min-height:34px;padding:4px 9px;border-radius:10px;font-size:.86rem;font-weight:700}
+.clean-manager-task-list .clean-task-card .clean-task-duty{flex-basis:100%;margin:0}
+.clean-manager-task-list .clean-task-card>.authority-assigned{grid-row:3}
+@media(max-width:649px){.clean-manager-task-list .clean-task-card>.clean-task-meta{gap:3px 7px}.clean-manager-task-list .clean-task-row-action{font-size:.91rem}.clean-manager-task-list .clean-task-row-controls{margin-inline-start:0}}
+/* Larger normal task ink, bounded by the viewport; no cyclic percent-height canvas layout. */
 @media(min-width:700px){
- [data-view=task]:not(.paper-authority-surface):not(.clean-authority-absence-decision):not(.clean-task-meeting) .clean-task-split>.clean-task-sign-side:has(>.clean-task-signature){align-content:stretch;grid-template-rows:minmax(0,1fr) auto}
- [data-view=task]:not(.paper-authority-surface):not(.clean-authority-absence-decision):not(.clean-task-meeting) .clean-task-sign-side>.clean-task-signature{align-content:stretch;grid-template-rows:auto minmax(0,1fr) auto}
- [data-view=task]:not(.paper-authority-surface):not(.clean-authority-absence-decision):not(.clean-task-meeting) .clean-task-signature>.clean-task-ink-frame{min-height:clamp(280px,43vh,390px)}
- [data-view=task]:not(.paper-authority-surface):not(.clean-authority-absence-decision):not(.clean-task-meeting) .clean-task-signature canvas.clean-task-ink{height:100%;min-height:clamp(280px,43vh,390px);max-height:clamp(330px,52vh,460px)}
+ [data-view=task]:not(.paper-authority-surface):not(.clean-authority-absence-decision):not(.clean-task-meeting) .clean-task-signature canvas.clean-task-ink{height:clamp(280px,46vh,410px)}
 }

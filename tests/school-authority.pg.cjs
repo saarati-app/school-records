@@ -51,6 +51,15 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
   // Actual common runtime dispatch and transaction-bound authorization. This
   // synthetic module is registered ONLY in the isolated test, not in startup.
   const R=require('../server-development/school-authority-runtime.cjs');
+  // Re-run exact additive SQL; limited app role gets precisely the release GRANT.
+  await pool.query(fs.readFileSync(__dirname+'/../server-development/school-authority.sql','utf8'));
+  await pool.query('CREATE ROLE hani_authority_app_fixture NOLOGIN');
+  await pool.query('GRANT SELECT,INSERT,UPDATE(revoked_at,revoked_by,revision) ON public.hani_school_authority_grants TO hani_authority_app_fixture');
+  const limited=await pool.connect();
+  try{await limited.query('SET ROLE hani_authority_app_fixture');assert.equal(await R.ready(limited,{required:true}),true);
+   await assert.rejects(limited.query('DELETE FROM public.hani_school_authority_grants'),e=>e.code==='42501');
+   await assert.rejects(limited.query("UPDATE public.hani_school_authority_grants SET scopes='[]'::jsonb"),e=>e.code==='42501');
+  }finally{await limited.query('RESET ROLE');limited.release();}
   await pool.query('CREATE TABLE authority_fixture_writes(actor text,grant_id uuid,operation text)');
   const cap={module:'teacher-absence',modes:['acting','responsibility'],kinds:['module','record'],actions:['read','fill','issue','approve'],validateScope:async(c,a,s,x)=>x.key===x.module||x.key==='sample-record',listTargets:async()=>[{kind:'module',key:'teacher-absence',title:'غياب المعلمين',route:{name:'teacher-absence',params:{}}},{kind:'record',key:'sample-record',title:'سجل اختبار',route:{name:'authority-record',params:{id:'sample-record'}},lineage:[{kind:'module',key:'teacher-absence'}]}]};
   const handler=action=>async ctx=>tx(async c=>{

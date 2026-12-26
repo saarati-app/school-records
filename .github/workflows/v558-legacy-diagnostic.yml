@@ -13,7 +13,6 @@ jobs:
         ref: ['6bedf7cc707cf6a73c8b96f0d2b017172215c8c3','b90924e2536e7c444dbf5fd808f83da6db267f09']
     runs-on: ubuntu-24.04
     timeout-minutes: 8
-    container: mcr.microsoft.com/playwright:v1.58.2-noble
     services:
       postgres:
         image: postgres:16
@@ -21,9 +20,10 @@ jobs:
           POSTGRES_USER: native_test
           POSTGRES_PASSWORD: isolated_synthetic_fixture
           POSTGRES_DB: native_test
+        ports: ['5432:5432']
         options: --health-cmd "pg_isready -U native_test -d native_test" --health-interval 3s --health-timeout 3s --health-retries 15
     env:
-      HANI_NATIVE_TEST_DB: postgresql://native_test:isolated_synthetic_fixture@postgres:5432/native_test
+      HANI_NATIVE_TEST_DB: postgresql://native_test:isolated_synthetic_fixture@127.0.0.1:5432/native_test
       HANI_PDF_PYTHON: /usr/bin/python3
     steps:
       - uses: actions/checkout@v4
@@ -34,7 +34,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
-      - run: apt-get update && apt-get install -y --no-install-recommends weasyprint fonts-noto-core poppler-utils
+      - run: npx playwright install --with-deps chromium webkit
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends weasyprint fonts-noto-core poppler-utils
       - name: Compare identical historical browser fixture with both browsers installed
         shell: bash
         run: |

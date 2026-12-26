@@ -96,7 +96,7 @@ function meetingFields(form,ctx,c,p){const t=c.meetingTemplates.find(t=>t.id===N
  const a=checkboxList(form,'الحاضرون',c.roster,p.attendance||[]);
  let d={values:()=>[]};if(combined){let candidates=c.roster;let suggested=[];
   if(role){candidates=c.roster.filter(x=>x.roles.includes(role.name));suggested=candidates.map(x=>x.account);}
-  if(committee){const matches=(person,spec)=>person.roles.some(x=>spec.aliases.includes(x));candidates=c.roster.filter(x=>committee.roles.some(spec=>matches(x,spec))||x.roles.includes('معلم'));for(const spec of committee.roles){const found=candidates.filter(x=>matches(x,spec));if(spec.all||found.length===1)suggested.push(...found.map(p=>p.account));}}
+  if(committee){if(committee.scopeNote)form.append(make('small',committee.scopeNote,'muted'));const matches=(person,spec)=>person.roles.some(x=>spec.aliases.includes(x));candidates=c.roster.filter(x=>committee.roles.some(spec=>matches(x,spec))||x.roles.includes('معلم'));for(const spec of committee.roles){const found=candidates.filter(x=>matches(x,spec));if(spec.all||found.length===1)suggested.push(...found.map(p=>p.account));}}
   d=checkboxList(form,'المكلفون — توقيع مستقل',candidates,p.duties||[...new Set(suggested)],committee?'التشكيل بحسب ص '+committee.page+' من الدليل التنظيمي. اختر المرشحين المستوفين فقط.':'اختر أصحاب أدوار التكليف.');
  }
  return ()=>({templateId:t.id,date:date(),period:Number(period.value),place:place.value,time:time.value,agenda:agenda.value,recommendations:rec.value,decisions:decision.value,next:next(),examStart:exam?exam():'',roleName:p.roleName||'',committee:p.committee||'',attendance:a.values(),duties:d.values()});

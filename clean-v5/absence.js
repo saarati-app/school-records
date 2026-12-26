@@ -1,5 +1,5 @@
 import {positionPopup} from './popup.js';
-import {calendarParts,isolatedDate,todayISO} from './dates.js';
+import {calendarParts,isolatedDate,todayISO,schoolDatePicker,schoolDateDefault} from './dates.js';
 /* Clean, same-document manager absence workflow. No legacy or hidden forms. */
 const dayMs=86400000;
 const names=new Intl.DateTimeFormat('ar-SA',{weekday:'long',timeZone:'Asia/Riyadh'});
@@ -13,16 +13,11 @@ const workingDay=d=>validDay(d)&&weekday(d)<5;
 const today=todayISO;
 const dayLabel=d=>validDay(d)?names.format(new Date(d+'T12:00:00Z'))+' — '+hijri(d):'غير محدد';
 const inTerm=(d,t)=>validDay(d)&&(!t?.from||d>=t.from)&&(!t?.to||d<=t.to);
-export function defaultAbsenceDay(now,term){
- let start=now;if(!inTerm(start,term))return '';
- while(!workingDay(start)){start=shift(start,1);if(!inTerm(start,term))return '';}
- return start;
-}
+export function defaultAbsenceDay(now,term){return schoolDateDefault(now,term)}
 export function absenceDateError(from,to,term){
  if(!inTerm(from,term)||!inTerm(to,term))return 'اختر تاريخًا ضمن الفصل الدراسي المفعّل.';
  if(from>to)return 'تاريخ النهاية قبل البداية.';
- if(shift(from,5)<=to)return 'الفترة تشمل عطلة أسبوعية؛ سجّل أيام الدوام فقط في كل طلب.';
- for(let d=from;d<=to;d=shift(d,1))if(!workingDay(d))return 'الجمعة والسبت عطلة أسبوعية؛ اختر أيام الدوام فقط.';
+ if(!workingDay(from)||!workingDay(to))return 'الجمعة والسبت عطلة أسبوعية؛ اختر أيام الدوام فقط.';
  return '';
 }
 const E=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
@@ -204,15 +199,8 @@ function renderAbsence(view,data){
 }
 async function stableKey(ctx,teacher,from,to){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(['staff-absence-ui-v1',ctx.me.id,teacher,from,to])));return 'ui-absence-'+Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join('')}
 function dateButton(label,value,term,setValue){
- const box=E('div','absence-date'),name=E('label','',label),date=B('',()=>open(),'btn absence-date-button'),greg=E('small','muted');box.append(name,date,greg);let selected=value;
- function paint(){date.textContent=hijri(selected);greg.textContent=selected?'الميلادي: '+ar(selected.split('-').join('/')):'اختر تاريخًا';date.dataset.value=selected}
- function open(){const d=statusBox('اختيار '+label+' بالهجري'),nav=E('div','row'),days=E('div','absence-calendar'),monthLabel=E('strong',''),prev=B('السابق',()=>move(-1)),next=B('التالي',()=>move(1));nav.append(prev,monthLabel,next);d.append(nav,days,B('إغلاق',()=>d.close()));
-  let month=selected||defaultAbsenceDay(today(),term)||term?.from||today();month=shift(month,1-Number(parts(month).day));
-  function move(n){if(n<0){const previous=shift(month,-1);month=shift(previous,1-Number(parts(previous).day))}else{let v=shift(month,29);if(Number(parts(v).day)!==1)v=shift(v,1);month=v}paintMonth()}
-  function paintMonth(){const p=parts(month);monthLabel.textContent='\u2066'+ar(p.year+'/'+p.month)+'\u2069 هـ';days.replaceChildren();for(const n of ['أحد','اثن','ثلا','أرب','خمي','جمع','سبت'])days.append(E('small','muted',n));for(let i=0;i<weekday(month);i++)days.append(E('span'));for(let i=0;i<30;i++){const val=shift(month,i),p2=parts(val);if(p2.month!==p.month)break;const b=B(ar(i+1),()=>{selected=val;paint();setValue(val);d.close()});b.dataset.date=val;b.disabled=!workingDay(val)||!inTerm(val,term);b.setAttribute('aria-pressed',String(selected===val));days.append(b)}}
-  paintMonth();d.showModal();
- }
- paint();return {node:box,get value(){return selected},set(value){selected=value;paint()},disable(value){date.disabled=value}};
+ const c=schoolDatePicker({label,value,min:term?.from,max:term?.to,onChange:setValue});c.root.classList.add('absence-date');c.control.classList.add('absence-date-button');
+ return {node:c.root,get value(){return c.value},set(v){c.setValue(v)},disable(v){c.setDisabled(v)}};
 }
 async function renderNew(view,data){
  const {ctx,route}=view,p=route.params||{},term=data.academicTerm||ctx.term||null;if(!mayFill(ctx)){ctx.notice('صلاحية الاطلاع فقط','info');ctx.navigate('absence');return;}

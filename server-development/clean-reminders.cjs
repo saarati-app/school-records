@@ -14,7 +14,7 @@ function withDefaults(rows,initialized){const result=Array.isArray(rows)?rows.sl
 const safeName=(v,n=160)=>typeof v==='string'&&v.trim().length>0&&v.trim().length<=n&&!/[\x00-\x1f\x7f]/.test(v)?v.trim():null;
 function isDue(r,day,h,terms){if(!r||typeof r.id!=='string'||!r.id||r.id.length>80||!validDate(r.start)||r.start>day)return false;switch(r.frequency){case'daily':return true;case'weekly':return Number.isInteger(r.weekday)&&r.weekday>=0&&r.weekday<=6&&new Date(day+'T12:00:00Z').getUTCDay()===r.weekday;case'monthly':return Number.isInteger(r.day)&&r.day>=1&&r.day<=30&&h.day===r.day;case'date':return r.start===day;case'term-start':return terms.some(t=>t.from===day);default:return false;}}
 function project(rows,now=new Date(),organizer=null,terms=[],shortcuts=null){
- const day=dayAt(now),hijri=hijriParts(day),items=[],seen=new Set();
+ const day=dayAt(now),hijri=hijriParts(day),items=[],seen=new Set();if(require('./reviewed-calendar.cjs').weeklyOff(day))return {day,hijri,items};
  const verified=(Array.isArray(terms)?terms:[]).filter(t=>/^[0-9]{4}$/.test(String(t?.academicYear))&&[1,2].includes(Number(t.semester))&&validDate(t.from)&&validDate(t.to)&&t.to>=t.from);const latest=verified.map(t=>String(t.academicYear)).sort().at(-1);terms=verified.filter(t=>String(t.academicYear)===latest);
  for(const r of Array.isArray(rows)?rows.slice(0,100):[]){if(!isDue(r,day,hijri,terms)||seen.has(r.id))continue;const route=target(r.target);if(!route)continue;seen.add(r.id);
  // Each recurrence opens a fresh weekly entry for this occurrence, not the previous record ID/date.
@@ -29,8 +29,17 @@ async function forActor(client,actor,now=new Date()){
  if(q.rowCount!==1)fail(403,'تذكيرات الإدارة غير متاحة للحساب.');
  const ready=(await client.query("SELECT to_regclass('hani_academic_terms') AS relation")).rows[0]?.relation;let terms=[];
  if(ready){const dates=await client.query('SELECT academic_year AS "academicYear",semester,from_day::text AS "from",to_day::text AS "to" FROM hani_academic_terms WHERE school=$1 AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL ORDER BY academic_year,semester',[actor.school]);terms=dates.rows;}
- const p=q.rows[0];return project(withDefaults(p.reminders,p.initialized),now,p.organizer,terms,p.shortcuts);
+ const p=q.rows[0],result=project(withDefaults(p.reminders,p.initialized),now,p.organizer,terms,p.shortcuts);const relation=(await client.query("SELECT to_regclass('hani_staff_evidence') AS relation")).rows[0]?.relation;if(relation&&require('./reviewed-calendar.cjs').closedOn(await require('./reviewed-calendar.cjs').closures(client,actor.school,result.day,result.day),result.day,'staff'))result.items=[];return result;
 }
 const genericPush=new Set(['records','records-daily','records-weekly','records-monthly','records-annual','records-general','student-review','absence-folder','absence','absence-new','absence-days','waiting','cumulative','meetings','letters','blank-letter','assignment-letter','guides','timetable','student-attendance','hodoor','notices','portfolio','tasks','documents-archive','other-files','messages','reminders']);
 function pushTarget(due){if(due.length===1){const item=due[0];if(item.route?.name==='weekly'&&validDate(item.day))return {view:'weekly',date:item.day};if(genericPush.has(item.route?.name)&&!Object.keys(item.route.params||{}).length)return {view:item.route.name};}return {view:'reminders'};}
-module.exports={validDate,dayAt,hijriParts,project,forActor,pushTarget,withDefaults};
+function validateChanges(previous,next){
+ const before=new Map((Array.isArray(previous)?previous:[]).map(x=>[x?.id,x]));
+ for(const r of Array.isArray(next)?next:[]){const old=before.get(r?.id);if(old&&old.frequency===r.frequency&&old.start===r.start&&old.weekday===r.weekday&&old.day===r.day)continue;
+  if(!r||!['daily','weekly','monthly','date','term-start'].includes(r.frequency)||!validDate(r.start))fail(400,'حدد تكرار التذكير وتاريخه.');
+  if(r.frequency!=='term-start')require('./reviewed-calendar.cjs').assertSchoolDay(r.start);
+  if(r.frequency==='weekly'&&(!Number.isInteger(r.weekday)||r.weekday<0||r.weekday>4))fail(409,'لا يمكن جدولة تذكير في الجمعة أو السبت.');
+  if(r.frequency==='monthly'&&(!Number.isInteger(r.day)||r.day<1||r.day>30))fail(400,'حدد يوم الشهر الهجري.');
+ }
+}
+module.exports={validateChanges,validDate,dayAt,hijriParts,project,forActor,pushTarget,withDefaults};

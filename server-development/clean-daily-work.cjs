@@ -10,7 +10,8 @@ async function forActor(pool,actor,now=new Date()){
  if(q.rowCount!==1)fail(403,'الحساب غير متاح.');
  const found=(await pool.query("SELECT to_regclass('public.hani_academic_terms') IS NOT NULL AS terms,to_regclass('public.hani_staff_ledger') IS NOT NULL AS staff,to_regclass('public.hani_student_day_archive') IS NOT NULL AS pupils")).rows[0];
  const t=found.terms?(await pool.query("SELECT academic_year AS year,from_day::text AS \"from\",to_day::text AS \"to\" FROM hani_academic_terms WHERE school=$1 AND semester=1 ORDER BY academic_year DESC LIMIT 1",[actor.school])).rows[0]:null;
- const schoolDay=!!t&&day>=t.from&&day<=t.to&&new Date(day+'T12:00:00Z').getUTCDay()<5;
+ let schoolDay=!!t&&day>=t.from&&day<=t.to&&new Date(day+'T12:00:00Z').getUTCDay()<5;
+ if(schoolDay&&(await pool.query("SELECT to_regclass('hani_staff_evidence') AS relation")).rows[0]?.relation&&require('./reviewed-calendar.cjs').closedOn(await require('./reviewed-calendar.cjs').closures(pool,actor.school,day,day),day,'staff'))schoolDay=false;
  const checks=(Array.isArray(q.rows[0].checks?.[day])?q.rows[0].checks[day]:[]).filter(x=>typeof x==='string'&&x.length<=120).slice(0,120),items=[];
  const publishedMeetings=t&&day>=t.from&&day<=t.to?(await pool.query(`SELECT state->'cleanDocument'->'fields'->>'templateId' AS template,state->'cleanDocument'->'fields'->>'roleName' AS role,state->'cleanDocument'->'fields'->>'committee' AS committee FROM hani_sign_records WHERE school=$1 AND state->'cleanDocument'->>'kind'='meeting' AND state->'cleanDocument'->>'date'=$2 AND state->'academicScope'->>'academicYear'=$3 AND state->'academicScope'->>'semester'='1' AND NOT(state?'cancelled') AND state->'slots'->0->'ink' IS NOT NULL AND state->'slots'->0->'ink'<>'null'::jsonb`,[actor.school,day,t.year])).rows:[];
  if(!schoolDay)return {day,schoolDay,termReady:!!t,checks,items,publishedMeetings};

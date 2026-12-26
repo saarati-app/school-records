@@ -96,3 +96,6 @@ canvas.clean-task-ink,.clean-task-sign-side canvas.clean-task-ink{height:clamp(2
  .clean-task-meeting .clean-task-person strong{font-size:.92rem}
  .clean-task-meeting .clean-task-person small{font-size:.78rem}
 }
+
+/* Teacher intent is compact in the same existing card and signing surface. */
+.clean-task-intent{display:flex;align-items:center;flex-wrap:wrap;gap:.38rem .65rem;min-width:0;line-height:1.4;text-align:start}.clean-task-card>.clean-task-intent{flex:1 1 100%;margin:0}.clean-task-type{display:inline-flex;align-items:center;max-width:100%;padding:.25rem .65rem;border-radius:10px;border:1px solid #a8c8b7;background:#e6f3ec;color:#174d3e;font-size:.84rem;font-weight:800}.clean-task-intent-action{font-size:.98rem;color:#164d3a;overflow-wrap:anywhere}.clean-task-material>.clean-task-intent{padding:.45rem .55rem;border-radius:12px;background:#f0f8f3;border:1px solid #c3ddce}.clean-task-material>.clean-task-intent .clean-task-intent-action{font-size:1.03rem}.clean-task-card>.clean-task-intent+.clean-task-signature-plan{margin-top:0}

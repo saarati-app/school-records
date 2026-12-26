@@ -11,12 +11,12 @@ const fmt=d=>esc(dayFormat.format(new Date(d+'T12:00:00Z')))+' هـ / <bdi dir="
 function noteHtml(title,rows,schoolName=''){
  return '<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><style>@page{size:A4;margin:20mm}body{font:15pt/1.7 "Noto Naskh Arabic";color:#173d34}header{border-bottom:2px solid #478b7d;display:flex;align-items:center;gap:20px}img{width:40mm}h1{font-size:24pt;color:#185c4d}section{border:1px solid #9dbeb3;padding:3mm;margin:3mm 0;break-inside:avoid}p{margin:2mm 0}</style><header><img src="'+pdf.logo+'"><div>المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء<br>'+esc(schoolName||'المدرسة')+'</div></header><h1>'+esc(title)+'</h1>'+rows.map(r=>'<section>'+r+'</section>').join('')+'</html>';
 }
-async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false}={}){
+async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,delegatedModule=false}={}){
  const names=[...q.keys()],kind=q.get('kind'),teacher=q.get('teacher'),day=q.get('date');
  if(!['accountability','day','waiting','cumulative'].includes(kind)||names.some(k=>!['kind','teacher','date','expectedAccount','sessionRole','academicYear','semester'].includes(k)||q.getAll(k).length!==1))fail(400,'Invalid archive query');
  if(includeIdentity&&!['accountability','day'].includes(kind))fail(400,'التصدير بالهوية متاح للمساءلات وملف اليوم فقط.');
  if(q.get('expectedAccount')!==actor.id)fail(409,'Session account changed');
- if(actor.role!=='manager')fail(403,'Manager only');
+ if(actor.role!=='manager'&&!(delegatedModule&&actor.role==='teacher'&&!includeIdentity))fail(403,'Manager only');
  if(['accountability','cumulative'].includes(kind)?!teacher||day!==null:teacher!==null||kind==='day'&&!validDay(day)||day!==null&&!validDay(day))fail(400,'Invalid archive selection');
  if(scope&&day)require('./academic-terms.cjs').checkDates(scope,day);const data=await staff.archive(actor,scope),note=(title,rows)=>noteHtml(title,rows,data.schoolName),person=(data.roster||data.teachers).find(t=>t.id===teacher);
  if(teacher&&!person)fail(404,'Teacher unavailable');

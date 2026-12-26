@@ -1,0 +1,36 @@
+name: Optional principal review student UI
+on:
+  push:
+    branches: [task/student-optional-review-20261226]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_day_seal
+        options: --health-cmd "pg_isready -U hani_test -d hani_day_seal" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_DAY_SEAL_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_day_seal
+      HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_PDF_TIMEOUT_MS: '30000'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
+      - run: |
+          node --check clean-v5/school.js
+          for f in student-store student-period-workflow student-attendance-authority v5-student-register-pdf school-authority-http sequential-http; do node --check server-development/$f.cjs; done
+          node --test tests/student-optional-review.pg.browser.cjs

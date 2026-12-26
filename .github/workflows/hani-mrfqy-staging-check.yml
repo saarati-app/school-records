@@ -61,6 +61,8 @@ on:
       - 'tests/hani-raw-boot-preload.test.cjs'
       - 'tests/hani-home-preview-navigation.browser.cjs'
       - 'tests/hani-manzoomati-brand.test.cjs'
+      - 'tests/clean-v5-task-shell.pg.browser.cjs'
+      - '.github/workflows/clean-v5-task-shell-smoke.yml'
       - '.github/workflows/hani-mrfqy-staging-check.yml'
       - 'docs/project/RELEASE_CHECKPOINT.json'
       - 'Dockerfile'

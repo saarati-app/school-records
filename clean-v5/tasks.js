@@ -104,7 +104,27 @@ async function cancellation(root,ctx,r,onDone){
  }catch(e){info.textContent=e.message||'تعذر التحقق من الحذف.'}
  if(allowed&&d.open)d.append(action('تأكيد الحذف',async()=>{const output=await write(ctx,path,body),record=output.record||output;if(record.id!==r.id||!record.cancelled)throw Error('تعذر تأكيد الإلغاء');d.close();ctx.setDirty?.(false);ctx.notice('تم إلغاء المعاملة فقط؛ الأصل محفوظ.','success');onDone()},ctx,true,e=>info.textContent=e))
 }
-function menu(root,ctx,r,refresh){const box=elem('details',null,'clean-task-menu');const trigger=elem('summary','⋮');trigger.setAttribute('aria-label','خيارات المعاملة');box.append(trigger);const pop=elem('div',null,'clean-task-popup');pop.append(button('فتح السجل',()=>ctx.task(r.id)));if(!r.cancelled&&Number.isInteger(r.version))pop.append(button('معاينة الملف',()=>ctx.pdf(pdfPath(r),taskTitle(r))));if(ctx.me.role==='manager'&&!r.cancelled){
+function positionTaskPopup(root,box,trigger,pop){
+ let release=()=>{};
+ box.addEventListener('toggle',()=>{
+  release();if(!box.open)return;
+  const controller=new AbortController(),signal=controller.signal,vv=window.visualViewport;let frame=0;
+  const place=()=>{frame=0;if(!box.open||!box.isConnected){release();return}
+   const x=vv?.offsetLeft||0,y=vv?.offsetTop||0,w=vv?.width||document.documentElement.clientWidth,h=vv?.height||document.documentElement.clientHeight,edge=8;
+   const a=trigger.getBoundingClientRect(),width=Math.min(272,Math.max(1,w-2*edge)),left=Math.min(x+w-edge-width,Math.max(x+edge,a.right-width));
+   const below=Math.max(0,y+h-edge-a.bottom-4),above=Math.max(0,a.top-y-edge-4),natural=pop.scrollHeight+2,up=natural>below&&above>below,room=Math.max(1,up?above:below);
+   pop.style.width=width+'px';pop.style.left=left+'px';pop.style.maxHeight=Math.max(1,Math.min(h-2*edge,room))+'px';pop.style.top=(up?Math.max(y+edge,a.top-4-Math.min(natural,room)):Math.min(y+h-edge-1,Math.max(y+edge,a.bottom+4)))+'px';
+  };
+  const queue=()=>{if(!frame)frame=requestAnimationFrame(place)};
+  const mutation=new MutationObserver(()=>{if(!box.isConnected)release();else queue()});mutation.observe(root,{childList:true,subtree:true});
+  const resize=new ResizeObserver(queue);resize.observe(pop);resize.observe(trigger);
+  window.addEventListener('resize',queue,{signal});window.addEventListener('scroll',queue,{capture:true,passive:true,signal});vv?.addEventListener('resize',queue,{signal});vv?.addEventListener('scroll',queue,{signal});
+  document.addEventListener('pointerdown',e=>{if(!box.contains(e.target))box.open=false},{signal});document.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();box.open=false;trigger.focus()}},{signal});
+  release=()=>{controller.abort();mutation.disconnect();resize.disconnect();if(frame)cancelAnimationFrame(frame);frame=0;release=()=>{}};
+  place();
+ });
+}
+function menu(root,ctx,r,refresh){const box=elem('details',null,'clean-task-menu');const trigger=elem('summary','⋮');trigger.setAttribute('aria-label','خيارات المعاملة');box.append(trigger);const pop=elem('div',null,'clean-task-popup');positionTaskPopup(root,box,trigger,pop);pop.append(button('فتح السجل',()=>ctx.task(r.id)));if(!r.cancelled&&Number.isInteger(r.version))pop.append(button('معاينة الملف',()=>ctx.pdf(pdfPath(r),taskTitle(r))));if(ctx.me.role==='manager'&&!r.cancelled){
  if(formalAbsence(r)||formalWaiting(r))pop.append(button(formalWaiting(r)?'إلغاء مستند الانتظار رسميًا':'إلغاء المساءلة رسميًا',()=>{box.open=false;void formalCancel(root,ctx,r,refresh)}));
  if(cancelledOfficial(r)){const ref=cancelledOfficial(r);pop.append(button('معاينة قرار الإلغاء',()=>ctx.pdf('records/'+enc(ref.id)+'/pdf?version='+enc(ref.version),'قرار الإلغاء الرسمي')));if(/^waiting-[a-f0-9]{64}$/.test(r.id)&&(r.canReissueWaitingDocument===true||r.canReissueWaitingDocument===undefined&&r.waitingDuty?.completion==='cover-signature-v1'))pop.append(button('إصدار مستند انتظار بديل',()=>{box.open=false;void reissueWaitingDocument(root,ctx,r)}));box.append(pop);return box;}
  if(r.cleanDocument?.kind==='weekly-footer'){if(r.cleanDocument.fields?.teacher)pop.append(button('إنشاء سجل تراكمي جديد',()=>ctx.navigate('weekly',{teacher:r.cleanDocument.fields.teacher})));if(!r.cancelled)pop.append(button('إلغاء المستند',()=>{box.open=false;void cancellation(root,ctx,r,refresh)}));box.append(pop);return box;}
@@ -200,7 +220,7 @@ async function recordView(root,ctx,route){
  async function openWitness(r,s,person){
   if(ctx.me.role!=='manager'||!eligible(r).some(x=>x.id===s.id&&x.role==='teacher'))return;
   if(witness)return;
-  const d=modal(root,'توقيع حضوري — '+person);const close=d.querySelector('button');close.onclick=()=>void closeWitness();d.addEventListener('cancel',e=>{e.preventDefault();void closeWitness()});
+  const d=modal(root,'توقيع حضوري — '+person);d.classList.add('clean-task-witness');const close=d.querySelector('button');close.onclick=()=>void closeWitness();d.addEventListener('cancel',e=>{e.preventDefault();void closeWitness()});
   const info=elem('p','جارٍ مطابقة المعلم والمستند…','muted');d.append(info);
   const qpath='in-person/records/'+enc(id)+'/witness?version='+r.version+(special(r)?'&slot='+enc(s.id):''),closePath='in-person/records/'+enc(id)+'/witness/close?version='+r.version+(special(r)?'&slot='+enc(s.id):'');
   const state={dialog:d,closePath,challenge:null};witness=state;

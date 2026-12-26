@@ -3,6 +3,8 @@ on:
   push:
     branches: [task/human-pdf-regressions-20261226, task/clean-v5-integrated-preview-final-20261226, task/teacher-personal-completed-regressions-20261226, task/director-portfolio-20261226, task/manager-identity-20261225, task/clean-v5-integrated-20261225, task/v5-guides-meetings-integrated-20261224, task/v5-student-absence-compact-20261224, task/v5-21-app-shell-notification-integrated-20261224, task/v5-notification-bell-states-20261224, task/v5-role-isolated-sessions-20261224, dot-v5-supervisor-integrated-20261223, task/dot-school-features-letter-isolated-20261222, task/dot-v5-original-mrfqy-20261222, hani-v5-device-tasks-20261220, hani-v5-daily-workflow-20261220, hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219, hani-v5-native-hosted-pilot-20261219, hani-v5-counter-stage-preview, task/v5-absence-complete-20261224, task/v5-academic-terms-deployment-20261224, task/v5-academic-full-integration-20261224, task/v5-bound-release-bootstrap-20261225, task/v5-prelaunch-02-checkpoint-20261225]
     paths:
+      - 'tests/hani-compact-teacher-signing.pg.browser.cjs'
+      - 'drafts/staff-reconciliation/staff-reconciliation-ui.pg.test.cjs'
       - 'server-development/paper-attendance-pdf.cjs'
       - 'tests/hani-absence-decision-reason.pg.browser.cjs'
       - 'tests/hani-in-person.pg.browser.cjs'

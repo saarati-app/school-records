@@ -1,4 +1,4 @@
-name: V5 public shell latency after update
+name: V5.57 live shell timing after iPad report
 on:
   push:
     branches: ['task/v556-host-perf-probe']
@@ -16,7 +16,7 @@ jobs:
           set -euo pipefail
           base=https://91.226.221.62
           curl --fail --silent --show-error --connect-timeout 5 --max-time 15 "$base/clean-v5/release.json" | python3 -c 'import json,sys; x=json.load(sys.stdin); assert x["sha"]=="6bedf7cc707cf6a73c8b96f0d2b017172215c8c3" and str(x["number"])=="57"; print("HANI_VERIFIED_PUBLIC_RELEASE_57")'
-          for n in 1 2 3; do
+          for n in 1 2 3 4 5; do
             for p in /readyz /clean-v5/release.json /clean-v5/index.html /clean-v5/app.css /clean-v5/app.js /hani-pdf-engine/pdf.mjs /hani-pdf-engine/pdf.worker.mjs; do
               printf '%s %s ' "$n" "$p"
               curl --fail --silent --show-error --compressed --connect-timeout 5 --max-time 20 -o /dev/null -w 'HTTP=%{http_code} TLS=%{time_appconnect}s TTFB=%{time_starttransfer}s total=%{time_total}s bytes=%{size_download}\n' "$base$p"

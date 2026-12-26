@@ -41,7 +41,7 @@ async function issue(c,a,b,{numbering=false,scope=null,boundRoster=false}={}){
  const source={pdf:original.source.pdf,positions:original.source.positions};
  await require('./sequential-pdf.cjs').validateSource(source);
  const record=policy.create(a,id,body,[{id:'cover',account:cover.id,role:cover.role}],source);
- record.waitingReissue={schema:1,completion,originalRecord:original.id,originalVersion:original.version,formalCancellationRecord:cancelled.id,formalCancellationVersion:cancelled.version,factDigest:formal.waitingDigest(w),waiting:duty.fields(w),sourceSha:sha(Buffer.from(source.pdf,'base64')),issuedBy:a.id,issuedAt:new Date().toISOString()};
+ record.waitingReissue={schema:1,schoolName:(await require('./school-profile-pdf.cjs').profile(c,a)).schoolName,originalNumber:original.transactionNumber||null,cancellationNumber:cancelled.transactionNumber||null,completion,originalRecord:original.id,originalVersion:original.version,formalCancellationRecord:cancelled.id,formalCancellationVersion:cancelled.version,factDigest:formal.waitingDigest(w),waiting:duty.fields(w),sourceSha:sha(Buffer.from(source.pdf,'base64')),issuedBy:a.id,issuedAt:new Date().toISOString()};
  const oversight=require('./supervisor-record-access.cjs');record.supervisorVisibility=oversight.mode(original);if(original.readGrants)record.readGrants=JSON.parse(JSON.stringify(original.readGrants));if(original.supervisorExclusions)record.supervisorExclusions=[...original.supervisorExclusions];
  if(numbering)record.transactionNumber=await require('./document-numbers.cjs').assign(c,a,id);
  shape(record);await c.query('INSERT INTO hani_sign_records(id,school,version,state) VALUES($1,$2,$3,$4::jsonb)',[id,a.school,record.version,JSON.stringify(record)]);

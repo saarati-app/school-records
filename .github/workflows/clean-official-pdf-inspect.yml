@@ -1,0 +1,17 @@
+name: Clean official PDF visual identity inspection
+on:
+  push:
+    branches: [task/clean-official-pdf-human-20261226]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm ci --ignore-scripts
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils weasyprint fonts-noto-core
+      - run: node -e 'const {PDFDocument}=require("pdf-lib"),fs=require("fs");PDFDocument.load(fs.readFileSync("templates4985/identity-01.pdf")).then(d=>{console.log(d.getPage(0).getSize());console.log(d.getForm().getFields().map(f=>[f.getName(),f.acroField.getWidgets()[0]?.getRectangle()]))})'
+      - run: pdftotext -bbox templates4985/identity-01.pdf - | head -100

@@ -1,7 +1,7 @@
 name: Clean V5 task views real PG browser
 on:
   push:
-    branches: [task/clean-task-popup-witness-width-20261226, task/clean-rebuild-teacher-sign-return-20261226, task/clean-v5-role-tasks-20261225, hani-v5-6-development, task/clean-v5-integrated-20261225]
+    branches: [task/clean-official-pdf-human-20261226, task/clean-task-popup-witness-width-20261226, task/clean-rebuild-teacher-sign-return-20261226, task/clean-v5-role-tasks-20261225, hani-v5-6-development, task/clean-v5-integrated-20261225]
 permissions:
   contents: read
 jobs:

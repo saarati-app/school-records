@@ -1,7 +1,7 @@
 name: Dot actual waiting plan approved before absence
 on:
   push:
-    branches: [task/v5-waiting-signature-only-20261225, task/v5-compact-waiting-signature-20261225, task/v5-blank-prepared-waiting-20261225, task/v5-exact-selected-waiting-20261225, task/v5-profile-timetable-activation-20261225, task/v5-waiting-plan-review-20261224, task/v5-manager-archive-waiting-integrated-20261224, task/v5-manager-archive-plan-withdrawal-integrated-20261224, task/v5-revision-supervisor-renderer-identity-integrated-20261224, hani-v5-6-development]
+    branches: [task/clean-official-pdf-human-20261226, task/v5-waiting-signature-only-20261225, task/v5-compact-waiting-signature-20261225, task/v5-blank-prepared-waiting-20261225, task/v5-exact-selected-waiting-20261225, task/v5-profile-timetable-activation-20261225, task/v5-waiting-plan-review-20261224, task/v5-manager-archive-waiting-integrated-20261224, task/v5-manager-archive-plan-withdrawal-integrated-20261224, task/v5-revision-supervisor-renderer-identity-integrated-20261224, hani-v5-6-development]
     paths: ['hani-staff-ledger.*', 'server-development/**', 'tests/hani-waiting-plan-review.pg.browser.cjs', '.github/workflows/dot-waiting-plan-review.yml']
 permissions:
   contents: read

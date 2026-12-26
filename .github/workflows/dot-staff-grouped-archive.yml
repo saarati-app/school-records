@@ -1,7 +1,7 @@
 name: Dot grouped teacher absence archives
 on:
   push:
-    branches: [task/v5-grouped-exact-docs-20261225, task/v5-waiting-signature-only-20261225, task/v5-staff-grouped-archive-20261224, hani-v5-6-development, task/v5-absence-complete-20261224, task/clean-v5-integrated-20261225]
+    branches: [task/clean-official-pdf-human-20261226, task/v5-grouped-exact-docs-20261225, task/v5-waiting-signature-only-20261225, task/v5-staff-grouped-archive-20261224, hani-v5-6-development, task/v5-absence-complete-20261224, task/clean-v5-integrated-20261225]
 permissions:
   contents: read
 jobs:

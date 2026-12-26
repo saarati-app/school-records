@@ -108,7 +108,7 @@ function open(pool,{paperAttendance=false,appreciation=false,paperBoundRoster=fa
  createPaperAttendance(session,input,academicScope=null){return tx(async c=>{
   const a=await actor(c,session);paperManager(a);
   const selected=(await paperRoster(c,a)).find(x=>x.id===input?.teacher);if(!selected)fail(400,'اختر معلمًا مرتبطًا بحساب نشط');
-  const detail=paper.seed({teacher:selected.id,date:input.date,displayName:selected.name,recipient:input.recipient,notes:input.notes});if(academicScope)await require('./academic-terms.cjs').lockCurrent(c,a,academicScope,detail.date);
+  const profile=await require('./school-profile-pdf.cjs').profile(c,a);const detail=paper.seed({...profile,teacher:selected.id,date:input.date,displayName:selected.name,recipient:input.recipient,notes:input.notes});if(academicScope)await require('./academic-terms.cjs').lockCurrent(c,a,academicScope,detail.date);
   await calendar.lock(c,a.school);
   const teacher=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND active=true AND role='teacher' FOR SHARE",[detail.teacher,a.school]);if(!teacher.rowCount)fail(404,'المعلم غير متاح');
   const occurrence=await require('./clean-hodoor.cjs').resolveOccurrence(c,a,detail),id=occurrence.id;

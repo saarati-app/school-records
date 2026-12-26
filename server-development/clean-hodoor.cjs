@@ -42,7 +42,7 @@ async function modify(c,a,id,b,scope){
  else{
   calendar.assertStaffRange(await calendar.closures(c,a.school,p.date,p.date),p.date,p.date);
   const staff=await c.query("SELECT 1 FROM hani_sign_accounts WHERE school=$1 AND id=$2 AND role='teacher' AND active=true FOR SHARE",[a.school,p.teacher]);if(staff.rowCount!==1)fail(409,'حساب المعلم غير متاح.');
-  n.paperAttendance=paper.seed({teacher:p.teacher,date:p.date,displayName:p.displayName,recipient:b.recipient,notes:b.notes});n.slots=paper.slots(a.id,n.paperAttendance).map(x=>({...x,ink:null}));
+  n.paperAttendance=paper.seed({teacher:p.teacher,date:p.date,displayName:p.displayName,schoolName:p.schoolName,directorName:p.directorName,recipient:b.recipient,notes:b.notes});n.slots=paper.slots(a.id,n.paperAttendance).map(x=>({...x,ink:null}));
  }
  const result=await c.query('UPDATE hani_sign_records SET version=$1,state=$2::jsonb WHERE school=$3 AND id=$4 AND version=$5',[n.version,JSON.stringify(n),a.school,id,r.version]);if(result.rowCount!==1)fail(409,'تغيرت المعاملة أثناء الحفظ.');
  await c.query('INSERT INTO hani_sign_audit(record,school,actor,action,version) VALUES($1,$2,$3,$4,$5)',[id,a.school,a.id,b.action==='cancel'?'cancel-paper-attendance-formal':'correct-paper-attendance-reissue',n.version]);return n;

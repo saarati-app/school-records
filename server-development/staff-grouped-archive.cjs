@@ -16,7 +16,7 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false}={}
  if(!['accountability','day','waiting','cumulative'].includes(kind)||names.some(k=>!['kind','teacher','date','expectedAccount','sessionRole','academicYear','semester'].includes(k)||q.getAll(k).length!==1))fail(400,'Invalid archive query');
  if(includeIdentity&&!['accountability','day'].includes(kind))fail(400,'التصدير بالهوية متاح للمساءلات وملف اليوم فقط.');
  if(q.get('expectedAccount')!==actor.id)fail(409,'Session account changed');
- if(actor.role!=='manager')fail(403,'Manager only');
+ if(actor.role!=='manager'&&!(delegatedModule&&actor.role==='teacher'))fail(403,'Manager only');
  if(['accountability','cumulative'].includes(kind)?!teacher||day!==null:teacher!==null||kind==='day'&&!validDay(day)||day!==null&&!validDay(day))fail(400,'Invalid archive selection');
  if(scope&&day)require('./academic-terms.cjs').checkDates(scope,day);const data=await staff.archive(actor,scope),note=(title,rows)=>noteHtml(title,rows,data.schoolName),person=(data.roster||data.teachers).find(t=>t.id===teacher);
  if(teacher&&!person)fail(404,'Teacher unavailable');

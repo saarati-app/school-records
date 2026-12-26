@@ -25,9 +25,13 @@ function formHtml(r,{preview=false,blankTemplate=false,printProfile={},includeCi
  const a=r.accountability;
  if(a?.schema!==1||r.slots.length!==2||(!preview&&(!r.approval||typeof a.reply!=='string'||!a.decision)))throw Error('Incomplete approved accountability');
  const [manager,teacher]=r.slots;
- const display=(_id,name)=>escape(name||'—'),managerName=!manager.ink||manager.signedBy===manager.account?a.managerName:null,teacherName=!teacher.ink||teacher.signedBy===teacher.account?(printProfile.teacherName||a.teacherName):null;
+ const display=(_id,name)=>escape(name||'—'),managerName=a.managerName||(!manager.ink||manager.signedBy===manager.account?printProfile.directorName:null),teacherName=!teacher.ink||teacher.signedBy===teacher.account?(printProfile.teacherName||a.teacherName):null;
  let days=0;for(let t=Date.parse(a.from+'T12:00:00Z');t<=Date.parse(a.to+'T12:00:00Z');t+=86400000)if(new Date(t).getUTCDay()<5)days++;
- const signature=(s,name,label)=>'<div class="signature-row"><div class="sign-details"><b>'+label+'</b><br>'+display(null,name)+'</div><div class="sign-ink">'+(s.ink?vectors(s):'—')+'</div></div>';
+ const signature=(s,name,label,authority=null)=>{
+  let detail='<b>'+label+'</b><br>'+display(null,name);
+  if(authority){const caption=require('./staff-absence-authority.cjs').signatureCaption(authority);detail=caption.principal?'<b>'+label+'</b><br>'+escape(caption.principal)+'<br><span style="color:#194da6">'+escape(caption.proxy)+'</span>':'<b>توقيع المكلّف</b><br><span style="color:#194da6">'+escape(caption.proxy)+'</span>';}
+  return '<div class="signature-row"><div class="sign-details">'+detail+'</div><div class="sign-ink">'+(s.ink?vectors(s):'—')+'</div></div>';
+ };
  const fields=(items)=>'<table class="metadata"><tbody>'+items.map(([label,value])=>'<tr><th>'+label+'</th><td>'+value+'</td></tr>').join('')+'</tbody></table>';
  const schoolName=escape(printProfile.schoolName||a.schoolName||'—');
  return '<!doctype html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>مساءلة غياب — الهوية الوزارية الحديثة</title><style>'+
@@ -37,12 +41,12 @@ function formHtml(r,{preview=false,blankTemplate=false,printProfile={},includeCi
  '<div class="title"><h1>مساءلة غياب معلم</h1><div class="subtitle">قسم الرواتب والبدلات · نموذج رقم <bdi dir="ltr">01/008</bdi> · الهوية الوزارية الحديثة'+(blankTemplate?' · النموذج الفارغ دون إنشاء سجل':preview?' · معاينة قبل الاعتماد، ليست مستندًا معتمدًا':r.id.startsWith('demo-')?' · معاينة تصميم ببيانات افتراضية':'')+'</div></div>'+
  fields([['اسم المعلم الرباعي',display(a.teacher,teacherName)],['السجل المدني',escape(includeCivilId&&/^[12][0-9]{9}$/.test(printProfile.civilId||'')?printProfile.civilId:'')],...(a.jobCadre?[['الكادر الوظيفي',escape(a.jobCadre)]]:[]),...(a.rankLevel?[['المرتبة / المستوى',escape(a.rankLevel)]]:[]),['جهة العمل',schoolName],['الفترة من',showDay(a.from)],['إلى',showDay(a.to)],['عدد أيام الغياب المحتسبة',blankTemplate?'—':days+' يوم']])+
  '<h2 class="section-title">١. طلب الإفادة من مدير المدرسة</h2><p class="instruction">المكرم / '+display(a.teacher,teacherName)+' وفقه الله، السلام عليكم ورحمة الله وبركاته وبعد:</p><p class="instruction">من خلال متابعة سجل الدوام تبين غيابكم خلال الفترة الموضحة أعلاه، آمل الإفادة عن أسباب ذلك وعليكم تقديم ما يؤيد عذركم خلال أسبوع من تاريخه، علمًا بأنه في حالة عدم الالتزام سيتم اتخاذ اللازم حسب التعليمات.</p>'+
- (a.correctionNote?'<p class="field"><b>إيضاح مدير المدرسة بعد التصحيح:</b> '+escape(a.correctionNote)+'</p>':'')+signature(manager,managerName,'توقيع مدير المدرسة')+
+ (a.correctionNote?'<p class="field"><b>إيضاح مدير المدرسة بعد التصحيح:</b> '+escape(a.correctionNote)+'</p>':'')+signature(manager,managerName,'توقيع مدير المدرسة',a.issuerAuthority||null)+
  '<h2 class="section-title">٢. إفادة المعلم</h2><p class="instruction">عائد مع التحية والتقدير لمدير '+schoolName+'، وأفيدكم بأن غيابي كان للأسباب التالية:</p><p class="field" dir="auto">'+escape(a.reply||(r.slots[1]?.ink?'لم يضف إفادة':'')||'')+'</p>'+
  '<p class="instruction">وسأقوم بتقديم ما يثبت لكم خلال المدة المحددة.</p><div class="attachments"><b>المرفقات ('+(a.attachments?.length||0)+'):</b> '+((a.attachments||[]).map(f=>escape(f.name)).join(' · ')||'لا توجد')+'</div>'+
  signature(teacher,teacherName,'اسم المعلم وتوقيعه')+
  '<h2 class="section-title">٣. رأي الرئيس المباشر والاعتماد النهائي</h2><div class="options">خيارات القرار وفق النموذج: إجازة مرضية بعد التأكد من نظامية التقرير الطبي؛ احتساب الغياب من رصيد الإجازات لقبول العذر إن كان الرصيد يسمح وإلا يحسم؛ اعتماد الحسم لعدم قبول العذر.</div>'+
-  '<p class="field" dir="auto">'+escape(a.decision||'')+'</p><div style="display:table;width:100%;table-layout:fixed;break-inside:avoid"><div style="display:table-cell;width:68%;vertical-align:middle">'+signature(a.finalInk&&r.approval?{ink:a.finalInk,size:1}:{},managerName,'توقيع مدير المدرسة')+'</div><div style="display:table-cell;width:32%;vertical-align:middle"><div class="stamp-box">'+(r.directorApproval?.schema===1?require('./approval-stamp.cjs').mark(r):'<b>ختم المدرسة</b>')+'</div></div></div>'+
+  '<p class="field" dir="auto">'+escape(a.decision||'')+'</p><div style="display:table;width:100%;table-layout:fixed;break-inside:avoid"><div style="display:table-cell;width:68%;vertical-align:middle">'+signature(a.finalInk&&r.approval?{ink:a.finalInk,size:1}:{},managerName,'توقيع مدير المدرسة',a.decisionAuthority||null)+'</div><div style="display:table-cell;width:32%;vertical-align:middle"><div class="stamp-box">'+(r.directorApproval?.schema===1?require('./approval-stamp.cjs').mark(r):'<b>ختم المدرسة</b>')+'</div></div></div>'+
  '<footer class="footnote"><p>ملاحظة: يجب على الموظف أن يوضح أسباب تغيبه فور تسليمه المساءلة ويعيدها لرئيسه المباشر. ويعطى الموظف بعدها مهلة أسبوع واحد فقط لتقديم ما يؤيد عذره، فإذا انقضت المدة الزمنية تستكمل المساءلة وينفذ الحسم.</p></footer></body></html>';
 }
 

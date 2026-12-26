@@ -3,8 +3,8 @@ const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 const {createHash}=require('node:crypto');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 function nativeRef(a,kind,id){return kind==='meetings'?'v5-meeting-'+hash(a.id+'\n'+id):'v5-native-'+hash(a.id+'\n'+kind+'\n'+id)}
-async function assign(c,a,reference){
- if(a.role!=='manager'||typeof reference!=='string'||!reference||reference.length>256)fail(400,'Invalid transaction reference');
+async function assign(c,a,reference,ctx=null){
+ if((a.role!=='manager'&&!await require('./school-authority.cjs').isAuthorized(ctx,c,a,['issue','approve','fill']))||typeof reference!=='string'||!reference||reference.length>256)fail(400,'Invalid transaction reference');
  await c.query("SELECT pg_advisory_xact_lock(hashtext($1),920027)",[a.school]);
  const prior=await c.query('SELECT number::text FROM hani_document_numbers WHERE school=$1 AND reference=$2',[a.school,reference]);
  if(prior.rowCount)return prior.rows[0].number;

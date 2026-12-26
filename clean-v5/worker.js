@@ -1,6 +1,6 @@
 'use strict';
 // Scope /clean-v5/ only. Never cache API, credentials, records, PDFs or replay any writes.
-const NAME='hani-clean-public-v1',ROOT='/clean-v5/',CORE=['index.html','app.js','dates.js','app.css'],MODULES=['absence.js','documents.js','school.js','timetable-view.js','tasks.js','popup.js','absence.css','documents.css','school.css','tasks.css','extras.js','extras.css','qr.js','offline.js','authority-ui.js','authority-ui.css'],ALLOW=new Set([...CORE,...MODULES].map(n=>ROOT+n));
+const NAME='hani-clean-public-v1',ROOT='/clean-v5/',CORE=['index.html','app.js','dates.js','app.css'],MODULES=['absence.js','documents.js','school.js','timetable-view.js','tasks.js','popup.js','absence.css','documents.css','school.css','tasks.css','extras.js','extras.css','qr.js','offline.js','authority-ui.js','authority-ui.css','authority-review-ui.js','authority-review-ui.css'],ALLOW=new Set([...CORE,...MODULES].map(n=>ROOT+n));
 const abs=p=>new URL(p,self.location.origin).href;
 function isPublic(r){return r&&r.ok&&!r.redirected&&r.headers.get('X-Hani-Clean-Static')==='1'&&/^[a-f0-9]{40}$/.test(r.headers.get('X-Hani-Clean-Release')||'');}
 async function prepare(){const info=await fetch(abs(ROOT+'release.json'),{credentials:'omit',cache:'no-store'}).then(r=>r.json());if(!/^[a-f0-9]{40}$/.test(info.sha))throw Error('release');const cacheName=NAME+'-'+info.sha;

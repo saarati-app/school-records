@@ -41,13 +41,14 @@ if(cleanAcademic){
  const scopedRecord=p.match(/^\/api\/signing\/(?:in-person\/)?records\/([a-zA-Z0-9_-]{1,128})(?:\/|$)/)?.[1]||(p==='/api/signing/pdf-raster'?parsedUrl.searchParams.get('record'):null);
  if(scopedRecord)await store.assertAcademicScope(a,scopedRecord,await cleanTermScope());
 }
-if(req.method==='GET'&&(/(?:pdf|clean-documents\/templates\/[^/]+)$/.test(p)))require('./private-pdf-cache.cjs').enter(await auth.profile(a),req,p);
+const pdfResponseProfile=req.method==='GET'&&(/(?:pdf|clean-documents\/templates\/[^/]+)$/.test(p))?await auth.profile(a):null;
+if(pdfResponseProfile)require('./private-pdf-cache.cjs').enter(pdfResponseProfile,req,p);
 // The actual route still performs all authorization, scope and revision
 // checks. Only the completed authorized PDF response may avoid retransmitting
 // an identical exact digest; no private HTTP/browser cache is enabled.
 if(req.method==='GET'&&p.startsWith('/api/signing/')&&req.headers['x-hani-official-export']===undefined){
  const send=res.end;res.end=function(chunk,...args){if(this.statusCode===200&&Buffer.isBuffer(chunk)&&String(this.getHeader('Content-Type')||'').split(';')[0]==='application/pdf'){
-  const exact=digest(chunk);this.setHeader('X-Hani-Pdf-Digest',exact);if(req.headers['x-hani-pdf-digest']===exact){this.setHeader('X-Hani-Pdf-Unchanged','1');this.setHeader('Content-Length','0');return send.call(this,undefined,...args);}
+  const exact=digest(chunk);this.setHeader('X-Hani-Pdf-Digest',exact);if(['1','manifest'].includes(req.headers['x-hani-pdf-preview'])&&pdfResponseProfile){const ticket=require('./private-pdf-raster.cjs').seed(req,pdfResponseProfile,digest(token),parsedUrl,chunk,exact);if(ticket){this.setHeader('X-Hani-Pdf-Ticket',ticket);if(req.headers['x-hani-pdf-preview']==='manifest'){this.setHeader('X-Hani-Pdf-Manifest','1');this.setHeader('X-Hani-Pdf-Byte-Length',String(chunk.length));this.setHeader('Content-Length','0');return send.call(this,undefined,...args);}}}if(req.headers['x-hani-pdf-digest']===exact){this.setHeader('X-Hani-Pdf-Unchanged','1');this.setHeader('Content-Length','0');return send.call(this,undefined,...args);}
  }return send.call(this,chunk,...args);};
 }
 async function guardDates(from,to=from){if(selectedAcademic||cleanAcademic)academic.checkDates(await termScope(),from,to);}
@@ -105,8 +106,8 @@ const cleanTemplate=p.match(/^\/api\/signing\/clean-documents\/templates\/(weekl
 if(p==='/api/signing/manager-identity'&&options.managerIdentity&&['GET','POST'].includes(req.method)){const profile=await auth.profile(a);if(profile.role!=='manager')fail(403,'المدير فقط');const result=req.method==='GET'?await options.managerIdentity.read(a):await options.managerIdentity.save(a,await body(req,2000000));return res.end(JSON.stringify(result));}
 if(p==='/api/signing/clean-reminders'&&req.method==='GET'&&options.cleanReminders){const profile=await auth.profile(a);const result=await options.cleanReminders(profile);return res.end(JSON.stringify({...result,items:result.items.map(({deliveryKey,...item})=>item)}));}
 if(p==='/api/signing/pdf-raster'&&req.method==='POST'){
- const png=await require('./private-pdf-raster.cjs').render(req,new URL(req.url,'http://localhost').searchParams,a,auth,store,()=>bearer?auth.verify(token):auth.verify(token).then(checkRole),digest(token));
- res.setHeader('Content-Type','image/png');res.setHeader('Content-Length',png.length);return res.end(png);
+ const rendered=await require('./private-pdf-raster.cjs').render(req,new URL(req.url,'http://localhost').searchParams,a,auth,store,()=>bearer?auth.verify(token):auth.verify(token).then(checkRole),digest(token));
+ if(rendered.haniPageCount)res.setHeader('X-Hani-Pdf-Pages',String(rendered.haniPageCount));res.setHeader('Content-Type',rendered.haniBatch?'application/vnd.hani.pdf-pages':'image/png');res.setHeader('Content-Length',rendered.length);return res.end(rendered);
 }
 /* The manager's authenticated session witnesses the exact teacher physically
    drawing ink. Never issue a teacher session; an expiring nonce binds the one

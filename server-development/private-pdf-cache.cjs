@@ -5,7 +5,7 @@
 // term and route. No browser storage, no explicit identity export, no POST.
 const {AsyncLocalStorage}=require('node:async_hooks'),{createHash}=require('node:crypto');
 const scope=new AsyncLocalStorage(),cache=new Map(),pending=new Map();
-const TTL=20*60*1000,MAX_BYTES=64*1024*1024,MAX_COUNT=128,MAX_ENTRY=24*1024*1024;let used=0,hits=0,misses=0,joined=0;
+const TTL=2*60*60*1000,MAX_BYTES=64*1024*1024,MAX_COUNT=128,MAX_ENTRY=24*1024*1024;let used=0,hits=0,misses=0,joined=0;
 const hash=x=>createHash('sha256').update(x).digest('hex');
 function enter(actor,req,pathname){
  if(req.method!=='GET'||req.headers['x-hani-authority-grant']!==undefined||req.headers['x-hani-official-export']!==undefined)return;

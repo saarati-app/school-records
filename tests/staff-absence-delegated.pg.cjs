@@ -15,7 +15,7 @@ test('actual delegated teacher absence issuance/independent waiting/final princi
   const today=(await pool.query("SELECT (now() AT TIME ZONE 'Asia/Riyadh')::date::text AS today")).rows[0].today,from=day(today,-10),to=day(today,20);
   let date=today;while(new Date(date+'T12:00:00Z').getUTCDay()>4)date=day(date,1);
   const weekday=new Date(date+'T12:00:00Z').getUTCDay();
-  await terms.save(m,{expectedAccount:m.id,reviewed:true,expectedRevision:0,academicYear:'1448',semester:1,from,to});const scope=await terms.resolve(m,{academicYear:'1448',semester:1});
+  await terms.save(m,{expectedAccount:m.id,reviewed:true,expectedRevision:0,academicYear:'1448',semester:1,from,to});const scope=await terms.resolve(m,{academicYear:'1448',semester:1});await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES('foreign-manager','elsewhere','manager')");await terms.save({id:'foreign-manager'},{expectedAccount:'foreign-manager',reviewed:true,expectedRevision:0,academicYear:'1448',semester:1,from,to});
   await stage.write(m,{revision:0,expectedAccount:m.id,payload:{schema:1,school:'مدرسة اختبار',director:'مدير الاختبار',year:'١٤٤٨',staff:[{id:'d',name:'معلم الإنابة',roles:['وكيل المدرسة']},{id:'t',name:'المعلم الغائب',civilId:syntheticCivil,roles:['معلم']},{id:'c',name:'معلم الانتظار',roles:['معلم']}],events:[],students:[],letters:[],meetings:[],duties:[]}});
   for(const [source,id] of [['d',d.id],['t',t.id],['c',cover.id]])await pool.query('INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,$2,$3,$4)',[school,source,id,m.id]);
   await students.profile(m,pupil.id,'طالب تجريبي',1,'A');await students.timetable(m,1,'A',weekday,from,[{period:1,start:420,end:455,subject:'علوم',teacher:t.id}]);

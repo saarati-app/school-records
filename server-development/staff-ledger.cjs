@@ -217,7 +217,7 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false,req
   if(a.role!=='manager'||b?.expectedAccount!==a.id||b.expectedSchool!==a.school||typeof b.id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(b.id)||b.intent!=='sign-and-send-on-reconnect')fail(403,'هوية أو إذن إرسال المسودة غير صحيح');
   const policy=require('./sequential-policy.cjs');if(!policy.validInk(b.ink))fail(400,'يلزم توقيع المدير الحقيقي المرسوم لهذه المسودة');
   const canonical=require('../v5-original/raw-central-sync-model.js').canonical,digest=v=>createHash('sha256').update(canonical(v)).digest('hex');
-  const staged=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1',[a.school])).rows[0]?.payload?.ownerPendingAbsences2026?.find(x=>x.id===b.id&&x.actor===a.id&&x.school===a.school);if(staged)await authority.guardManagerEvent(c,a,null,{kind:'absence',teacher:staged.teacher,from:staged.from,to:staged.to});await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[a.school]);
+  const staged=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1',[a.school])).rows[0]?.payload?.ownerPendingAbsences2026?.find(x=>x.id===b.id&&x.actor===a.id&&x.school===a.school);if(!staged)fail(409,'لم يتم تأكيد المسودة المركزية');await authority.guardManagerEvent(c,a,null,{kind:'absence',teacher:staged.teacher,from:staged.from,to:staged.to});await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[a.school]);
   const stage=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[a.school])).rows[0];
   const items=stage?.payload?.ownerPendingAbsences2026||[],old=items.find(x=>x.id===b.id&&x.actor===a.id&&x.school===a.school);
   if(!old||old.kind!=='absence'||old.fingerprint!==b.fingerprint)fail(409,'لم يتم تأكيد المسودة المركزية ذات المعرف المطابق');
@@ -342,7 +342,7 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false,req
   return {schoolName:(await require('./school-profile-pdf.cjs').profile(c,a)).schoolName,teachers,roster,waiting,names,dates:[...allDates].sort().reverse(),waitingFrom:dates[0]||null,waitingTo:dates.at(-1)||null,...(scope?{academicTerm:scope,unclassifiedCrossing:crossing}:{})};
  })},
  remind(session,b){return tx(session,async(c,a)=>{
-  if(a.role!=='manager')fail(403,'Manager only');
+  if(a.role!=='manager')fail(403,'Manager only');await authority.guardManagerRecord(c,a,null,b?.record,['issue','approve']);
   if(!b||b.expectedAccount!==a.id||typeof b.record!=='string'||!/^(absence|waiting|waiting-ack-reissue)-[a-f0-9]{64}$/.test(b.record)||!Number.isSafeInteger(b.version)||b.version<1||!['teacher','cover'].includes(b.slot))fail(400,'Invalid reminder');
   const row=(await c.query("SELECT version,state FROM hani_sign_records WHERE school=$1 AND id=$2 FOR UPDATE",[a.school,b.record])).rows[0];
   if(!row)fail(404,'Record unavailable');const r=row.state,next=r.slots.find(s=>!s.ink);

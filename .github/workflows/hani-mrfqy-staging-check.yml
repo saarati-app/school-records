@@ -14,6 +14,7 @@ on:
       - 'drafts/staff-reconciliation/paper-attendance-ui.pg.test.cjs'
       - 'tests/helpers/clean-meeting-preview-bundle.cjs'
       - 'tests/pdf-reader-visual-assert.cjs'
+      - 'tests/hani-clean-extras.pg.browser.cjs'
       - '.github/workflows/clean-meeting-pdf.yml'
       - 'deploy/clean-application-release.txt'
       - 'deploy/clean-reset-functions.sh'

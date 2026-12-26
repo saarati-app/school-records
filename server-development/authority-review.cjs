@@ -10,7 +10,7 @@ function request(b,issue=false){if(!b||Array.isArray(b)||typeof b!=='object')fai
 function dto(r){return {id:r.id,sourceKind:r.source_kind,sourceKey:r.source_key,sourceVersion:r.source_version,reviewedAt:r.created_at};}
 function validReceipt(r,a,scope){return A.validReceipt(r)&&r.mode==='responsibility'&&r.school===a.school&&r.principalAccount===a.id&&r.academicYear===scope.academicYear&&Number(r.semester)===Number(scope.semester)&&['issue','approve'].includes(r.action);}
 function receiptFrom(r){return r.paperAuthority||r.accountability?.decisionAuthority||r.cleanDocument?.authority||r.weeklyAuthority||null;}
-function titleFrom(r){if(r.accountability)return 'مساءلة غياب المعلم';if(r.paperAttendance)return 'تعطل حضوري للمعلم';const k=r.cleanDocument?.kind;return k==='meeting'?'محضر اجتماع أو لجنة':k==='weekly'?'سجل متابعة الأعمال التحريرية':k==='assignment'?'قرار تكليف':k==='letter'?'خطاب مدرسي':'سجل مدرسي';}
+function titleFrom(r){if(r.accountability)return 'مساءلة غياب المعلم';if(r.paperAttendance)return 'تعطل حضوري للمعلم';const k=r.cleanDocument?.kind;return k==='meeting'?'محضر اجتماع أو لجنة':['weekly','weekly-footer'].includes(k)?'سجل متابعة الأعمال التحريرية':k==='assignment'?'قرار تكليف':k==='letter'?'خطاب مدرسي':'سجل مدرسي';}
 async function verifiedSource(c,a,scope,b){
  let receipt,sourceDigest,title,day;
  if(b.sourceKind==='record'){

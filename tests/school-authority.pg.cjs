@@ -4,7 +4,7 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
  const dsn=new URL(process.env.HANI_AUTHORITY_TEST_DB);assert.ok(dsn.pathname==='/hani_authority_test'&&dsn.username==='hani_test'&&(dsn.hostname==='127.0.0.1'||process.env.GITHUB_ACTIONS==='true'&&dsn.hostname==='postgres'));
  const pool=new Pool({connectionString:dsn.toString()});
  try{
-  for(const f of ['schema.sql','sessions.sql','legacy-stage.sql','staff-account-binding.sql','academic-terms.sql','manager-identity.sql','school-authority.sql'])await pool.query(fs.readFileSync(__dirname+'/../server-development/'+f,'utf8'));
+  for(const f of ['schema.sql','sessions.sql','legacy-stage.sql','staff-account-binding.sql','academic-terms.sql','manager-identity.sql','school-authority.sql','student-schema.sql','notification-receipts.sql'])await pool.query(fs.readFileSync(__dirname+'/../server-development/'+f,'utf8'));
   const school='synthetic-school',m={id:'m'},t={id:'t'},other={id:'other'},foreign={id:'foreign'};
   await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ('m',$1,'manager'),('t',$1,'teacher'),('other',$1,'teacher'),('foreign','foreign-school','teacher'),('outside','foreign-school','manager')",[school]);
   await pool.query("INSERT INTO hani_sign_credentials(account,salt,secret_hash) VALUES ('t','synthetic','synthetic'),('other','synthetic','synthetic'),('foreign','synthetic','synthetic')");
@@ -43,9 +43,18 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
    const created=await call('m','authority-grants','POST',base);assert.equal(created.status,201);const id=created.payload.grant.id;
    const t=await call('t','my-authority');assert.equal(t.status,200);assert.equal(t.payload.grants.length,1);assert.equal(t.payload.grants[0].id,id);assert.equal(t.payload.grants[0].targets[0].key,'teacher-absence');
    assert.equal((await call('other','my-authority')).payload.grants.length,0);
+   const inbox=require('../server-development/notification-inbox.cjs').open(pool);
+   const notice=(await inbox.timeline({id:'t'},{academicScope:scope})).items.find(x=>x.kind==='authority-acting'&&x.id===id);
+   assert.ok(notice&&notice.current===true&&notice.state==='new'&&!notice.actionRequired);
+   assert.equal((await inbox.timeline(other,{academicScope:scope})).items.filter(x=>x.kind.startsWith('authority-')).length,0);
+   const opened=await inbox.opened({id:'t'},{account:'t',notificationId:notice.notificationId},{academicScope:scope});
+   assert.equal(opened.items.find(x=>x.id===id).state,'completed');
+
    assert.equal((await call('t','authority-grants/'+id+'/revoke','POST',{expectedAccount:'t',revision:1})).status,403);
    assert.equal((await call('m','authority-grants/'+id+'/revoke','POST',{expectedAccount:'m',revision:1})).status,200);
    assert.equal((await call('t','my-authority')).payload.grants.length,0);
+   const historical=(await inbox.timeline({id:'t'},{academicScope:scope})).items.find(x=>x.id===id);assert.ok(historical&&historical.current===false&&historical.state==='completed');
+
   });
   console.log('HANI_AUTHORITY_HTTP_SESSION_ROLE_CAPABILITY_REVOKE_PASS');
   // Actual common runtime dispatch and transaction-bound authorization. This

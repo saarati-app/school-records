@@ -1,6 +1,6 @@
 'use strict';
 const {createHash}=require('node:crypto');
-const informational=new Set(['message','period-absence','leave','period-followup-reply']);
+const informational=new Set(['message','period-absence','leave','period-followup-reply','authority-acting','authority-responsibility']);
 const identity=x=>createHash('sha256').update(JSON.stringify([x.kind,x.id??null,x.slot??null,x.student??null,x.date??null,String(x.period??''),x.grade??null,x.section??null,x.teacher??null,x.parent??null,x.noticeId??null])).digest('hex');
 const reference=x=>Object.fromEntries(Object.entries(x).filter(([k])=>['kind','id','slot','student','date','period','grade','section','teacher','parent','noticeId'].includes(k)));
 const linked=(s,p)=>`EXISTS(SELECT 1 FROM hani_sign_parent_links l JOIN hani_sign_accounts a ON a.id=l.parent AND a.active AND a.school=l.school JOIN hani_sign_accounts s ON s.id=l.student AND s.active AND s.school=l.school AND s.role='student' WHERE l.school=$1 AND l.student=${s} AND l.parent=${p})`;
@@ -8,6 +8,11 @@ async function authority(c,a,x,periodReady){
   const q=async(sql,args=[])=> (await c.query(sql,[a.school,...args])).rows[0]?.state;
   const {kind,id,slot,student,date,period,grade,section,teacher,parent,noticeId}=x;
   switch(kind){
+    case 'authority-acting': case 'authority-responsibility': {
+      if(a.role!=='teacher'||(await c.query("SELECT to_regclass('public.hani_school_authority_grants') IS NOT NULL AS ready")).rows[0]?.ready!==true)return;
+      // Only historical receipts for the same genuine grantee, school and mode.
+      return q("SELECT 'completed' AS state FROM hani_school_authority_grants WHERE school=$1 AND id::text=$2 AND grantee=$3 AND mode=$4",[id,a.id,kind==='authority-acting'?'acting':'responsibility']);
+    }
     case 'signature-request': return q(`SELECT CASE WHEN COALESCE(t->'ink','null'::jsonb) NOT IN ('null','false','""','0') THEN 'completed' WHEN (r.state->'cleanDocument'->>'completion'='all-signatures' AND COALESCE(r.state->'slots'->0->'ink','null'::jsonb)<>'null'::jsonb OR t->>'id'=(SELECT x->>'id' FROM jsonb_array_elements(r.state->'slots') WITH ORDINALITY z(x,n) WHERE COALESCE(x->'ink','null'::jsonb) IN ('null','false','""','0') ORDER BY n LIMIT 1)) AND COALESCE(r.state->'approval','null'::jsonb)='null' THEN 'pending' END AS state FROM hani_sign_records r CROSS JOIN LATERAL jsonb_array_elements(r.state->'slots') t WHERE r.school=$1 AND r.id=$2 AND NOT(r.state?'cancelled') AND (COALESCE(r.state->'cleanDocument'->>'kind','')<>'weekly' OR r.state->'cleanDocument'->>'published'='true') AND t->>'id'=$3 AND t->>'account'=$4 AND t->>'role'=$5 AND ($5<>'parent' OR ${linked("r.state->>'student'","$4")})`,[id,slot,a.id,a.role]);
     case 'signature-approval': return a.role==='manager'&&q("SELECT CASE WHEN COALESCE(state->'approval','null'::jsonb)<>'null' THEN 'completed' WHEN NOT EXISTS(SELECT 1 FROM jsonb_array_elements(state->'slots') t WHERE COALESCE(t->'ink','null'::jsonb) IN ('null','false','\"\"','0')) THEN 'pending' END AS state FROM hani_sign_records WHERE school=$1 AND id=$2 AND NOT(state?'cancelled')",[id]);
     case 'message-review': return a.role==='manager'&&q("SELECT CASE WHEN status IN ('approved','rejected') THEN 'completed' WHEN status='pending' THEN 'pending' END AS state FROM hani_student_messages WHERE school=$1 AND id::text=$2",[id]);

@@ -559,6 +559,33 @@ if [[ -f deploy/authority-review-release.txt ]]; then
   authority_review_env=(-e HANI_AUTHORITY_REVIEW_SCHEMA=ENABLE_AUTHORITY_REVIEW_SCHEMA_V1)
 fi
 
+# Additive immutable absence-coverage link on the existing authority ledger.
+coverage_migrate=false
+coverage_prepared=false
+coverage_marker="$state/school-authority-coverage-stage.sha"
+if [[ -f deploy/school-authority-coverage-release.txt ]]; then
+  [[ -f deploy/school-authority-release.txt && -f deploy/authority-review-release.txt ]] || exit 8
+  coverage_sql=server-development/school-authority-coverage.sql
+  coverage_hash=$(sha256sum "$coverage_sql" | cut -d' ' -f1)
+  [[ "$(cat deploy/school-authority-coverage-release.txt)" == "SYNTHETIC_SCHOOL_AUTHORITY_COVERAGE_V1 $coverage_hash" ]] || exit 8
+  grep -Fxq "$coverage_hash  ./school-authority-coverage.sql" "$work/new.schema" || exit 8
+  if grep -Fq '  ./school-authority-coverage.sql' "$work/old.schema"; then grep -Fxq "$coverage_hash  ./school-authority-coverage.sql" "$work/old.schema" || exit 8; fi
+  coverage_ready(){
+    [[ "$(account_query "$1" "SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='hani_school_authority_grants' AND column_name='replacement_for' AND data_type='uuid' AND is_nullable='YES') AND EXISTS(SELECT 1 FROM pg_constraint c JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=ANY(c.conkey) WHERE c.conrelid='public.hani_school_authority_grants'::regclass AND c.confrelid=c.conrelid AND c.contype='f' AND a.attname='replacement_for') AND EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.hani_school_authority_grants'::regclass AND conname='hani_authority_replacement_not_self' AND contype='c' AND convalidated) AND to_regclass('public.hani_authority_replacement') IS NOT NULL AND has_table_privilege('hani','public.hani_school_authority_grants','SELECT') AND has_table_privilege('hani','public.hani_school_authority_grants','INSERT') AND NOT has_column_privilege('hani','public.hani_school_authority_grants','replacement_for','UPDATE') AND NOT has_table_privilege('hani','public.hani_school_authority_grants','DELETE')")" == t ]]
+  }
+  if [[ -e "$coverage_marker" || -L "$coverage_marker" ]]; then
+    [[ -f "$coverage_marker" && ! -L "$coverage_marker" && "$(cat "$coverage_marker")" == "$coverage_hash" ]] || exit 8
+    coverage_ready hani_acceptance || exit 8
+    coverage_prepared=true
+  else
+    [[ "$(account_query hani_acceptance "SELECT NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='hani_school_authority_grants' AND column_name='replacement_for')")" == t ]] || exit 8
+    coverage_migrate=true
+  fi
+  for file in "$work/old.schema" "$work/new.schema"; do
+    grep -Fv '  ./school-authority-coverage.sql' "$file" > "$file.core"; mv "$file.core" "$file"
+  done
+fi
+
 # Explicit verified operational activation marker, separate from schema.
 authority_operational_env=()
 if [[ -f deploy/school-authority-operational.txt ]]; then
@@ -1115,6 +1142,37 @@ if [[ "$authority_review_migrate" == true ]]; then
   authority_review_prepared=true
   echo HANI_AUTHORITY_REVIEW_MIGRATION_PRESERVED_ALL_50_TABLES
 fi
+if [[ "$coverage_migrate" == true ]]; then
+  [[ "$school_authority_prepared" == true && "$authority_review_prepared" == true && "$owner_prepared" == true ]] || exit 8
+  test "${#tables[@]}" = 51
+  [[ "$(account_query hani_acceptance "SELECT count(*)>0 AND bool_and(school='hani-acceptance-synthetic') FROM hani_sign_accounts")" == t ]] || exit 8
+  # Compare exact pre-existing ledger rows excluding only the newly nullable column;
+  # additionally compare every other table's full contents. No grants created.
+  coverage_old_digest(){
+    account_query "$1" "SELECT (to_jsonb(t)-'replacement_for')::text FROM public.hani_school_authority_grants t ORDER BY (to_jsonb(t)-'replacement_for')::text" | sha256sum | cut -d' ' -f1
+  }
+  coverage_apply(){
+    { cat "$coverage_sql"; printf '%s\n' 'GRANT SELECT, INSERT, UPDATE(revoked_at,revoked_by,revision) ON public.hani_school_authority_grants TO hani;'; } | podman exec -i "$db" psql -X -1 -v ON_ERROR_STOP=1 -U postgres -d "$1" -f - >/dev/null
+    coverage_ready "$1"
+  }
+  for database in "$verify" hani_acceptance; do
+    digest_tables "$database" "coverage-before-$database" "${tables[@]}"
+    coverage_old_digest "$database" > "$work/coverage-before.$database"
+    coverage_apply "$database"
+    if [[ "$database" == "$verify" ]]; then coverage_apply "$database"; fi
+    test "$(account_query "$database" "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 51
+    test "$(account_query "$database" "SELECT count(*) FROM public.hani_school_authority_grants WHERE replacement_for IS NOT NULL")" = 0
+    coverage_old_digest "$database" > "$work/coverage-after.$database"; cmp "$work/coverage-before.$database" "$work/coverage-after.$database"
+    digest_tables "$database" "coverage-after-$database" "${tables[@]}"
+    for table in "${tables[@]}"; do
+      [[ "$table" == hani_school_authority_grants ]] || cmp "$work/coverage-before-$database.$table" "$work/coverage-after-$database.$table"
+    done
+  done
+  digest_tables hani_acceptance hani_acceptance "${tables[@]}"
+  printf '%s\n' "$coverage_hash" > "$coverage_marker.new"; mv -T "$coverage_marker.new" "$coverage_marker"
+  coverage_prepared=true
+  echo HANI_SCHOOL_AUTHORITY_COVERAGE_MIGRATION_PRESERVED_ALL_51_TABLES
+fi
 podman exec "$db" dropdb -U postgres "$verify"
 verify_created=false
 echo HANI_STAGE_BACKUP_RESTORE_VERIFIED
@@ -1184,6 +1242,7 @@ if [[ "$clean_reset_now" == true ]]; then
   if [[ "$official_identity_prepared" == true ]]; then official_identity_ready hani_acceptance || exit 8; fi
   if [[ "$school_authority_prepared" == true ]]; then school_authority_ready hani_acceptance || exit 8; fi
   if [[ "$authority_review_prepared" == true ]]; then authority_review_ready hani_acceptance || exit 8; fi
+  if [[ "$coverage_prepared" == true ]]; then coverage_ready hani_acceptance || exit 8; fi
   echo HANI_CLEAN_DATABASE_SWITCHED
 fi
 podman rename "$app" "$rollback"
@@ -1321,6 +1380,10 @@ if [[ "$authority_review_prepared" == true ]]; then
   authority_review_ready hani_acceptance || exit 8
   test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/api/signing/authority-review")" = 401
   echo HANI_AUTHORITY_REVIEW_HOSTED_SCHEMA_READY
+fi
+if [[ "$coverage_prepared" == true ]]; then
+  coverage_ready hani_acceptance || exit 8
+  echo HANI_SCHOOL_AUTHORITY_COVERAGE_HOSTED_SCHEMA_READY
 fi
 if (( ${#authority_operational_env[@]} )); then
   podman logs "$app" 2>&1 | grep -Fx 'HANI_SCHOOL_AUTHORITY_VERIFIED_MODULES=letters,meetings,paper-attendance,student-attendance,teacher-absence,weekly-editorial' >/dev/null

@@ -57,12 +57,13 @@ function open(pool,{registry=buildRegistry()}={}){
    if(scopes.some(s=>!registry.supports(b.mode,s)))fail(409,'هذا المسار لم يجتز التحقق أو غير مفعل.');
    return {grant:await A.create(c,a,scope,b,{validateScope:(c,a,scope,s)=>registry.check(c,a,scope,b.mode,s),validateAllScopes:true})};
   });},
-  async revoke(a,scope,id,b){checkTerm(scope);return tx(async c=>({grant:await A.revoke(c,a,scope,id,b)}));}
+  async revoke(a,scope,id,b){checkTerm(scope);return tx(async c=>({grant:await A.revoke(c,a,scope,id,b)}));},
+  async replace(a,scope,id,b){checkTerm(scope);if(!enabled)fail(503,'لم تُفعّل مسارات التكليف بعد.');return tx(async c=>({grant:await A.replace(c,a,scope,id,b,{validateScope:(c,a,scope,s,mode)=>registry.check(c,a,scope,mode,s),validateAllScopes:true})}));}
  };
 }
 // Called after original auth, session role-cookie checks, mutation origin check and owner activation gate.
 async function handle({req,res,p,a,auth,selectedAcademic,termScope,body,authority}){
- const manager=p==='/api/signing/authority-grants',teacher=p==='/api/signing/my-authority',revoke=p.match(/^\/api\/signing\/authority-grants\/([a-fA-F0-9-]+)\/revoke$/);
+ const manager=p==='/api/signing/authority-grants',teacher=p==='/api/signing/my-authority',revoke=p.match(/^\/api\/signing\/authority-grants\/([a-fA-F0-9-]+)\/(revoke|replace)$/);
  const work=p.match(/^\/api\/signing\/authority-workspace\/([a-z-]+)\/([a-zA-Z0-9_.-]{1,64})$/);
  if(!manager&&!teacher&&!revoke&&!work)return false;
  const actor=await auth.profile(a),role=actor.role;
@@ -75,7 +76,7 @@ async function handle({req,res,p,a,auth,selectedAcademic,termScope,body,authorit
  let out;
  if((manager||teacher)&&req.method==='GET')out=await authority.list(actor,scope,role);
  else if(manager&&req.method==='POST'){out=await authority.create(actor,scope,await body(req,32768));res.statusCode=201;}
- else if(revoke&&req.method==='POST')out=await authority.revoke(actor,scope,revoke[1],await body(req,4096));
+ else if(revoke&&req.method==='POST')out=await authority[revoke[2]](actor,scope,revoke[1],await body(req,32768));
  else fail(405,'الطريقة غير متاحة.');
  res.setHeader('Cache-Control','no-store');res.end(JSON.stringify(out));return true;
 }

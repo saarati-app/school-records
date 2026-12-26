@@ -4,7 +4,7 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
  const dsn=new URL(process.env.HANI_AUTHORITY_TEST_DB);assert.ok(dsn.pathname==='/hani_authority_test'&&dsn.username==='hani_test'&&(dsn.hostname==='127.0.0.1'||process.env.GITHUB_ACTIONS==='true'&&dsn.hostname==='postgres'));
  const pool=new Pool({connectionString:dsn.toString()});
  try{
-  for(const f of ['schema.sql','sessions.sql','legacy-stage.sql','staff-account-binding.sql','academic-terms.sql','manager-identity.sql','school-authority.sql','student-schema.sql','notification-receipts.sql'])await pool.query(fs.readFileSync(__dirname+'/../server-development/'+f,'utf8'));
+  for(const f of ['schema.sql','sessions.sql','legacy-stage.sql','staff-account-binding.sql','academic-terms.sql','manager-identity.sql','school-authority.sql','school-authority-coverage.sql','student-schema.sql','notification-receipts.sql'])await pool.query(fs.readFileSync(__dirname+'/../server-development/'+f,'utf8'));
   const school='synthetic-school',m={id:'m'},t={id:'t'},other={id:'other'},foreign={id:'foreign'};
   await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ('m',$1,'manager'),('m2',$1,'manager'),('t',$1,'teacher'),('other',$1,'teacher'),('foreign','foreign-school','teacher'),('outside','foreign-school','manager')",[school]);
   await pool.query("INSERT INTO hani_sign_credentials(account,salt,secret_hash) VALUES ('t','synthetic','synthetic'),('other','synthetic','synthetic'),('foreign','synthetic','synthetic')");
@@ -135,6 +135,39 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
   assert.equal((await tx(c=>A.authorize(c,t,scope,s.id,{kind:'team',module:'meetings',key:'team-1'},'issue',{validateTarget:async()=>true}))).mode,'responsibility');
   await deny(c=>A.managerWrite(c,m,scope,[{kind:'record',module:'meetings',key:'record-1'},{kind:'team',module:'meetings',key:'team-1'}],'issue',{validateTargets:async()=>true}),409);
   assert.equal(await tx(c=>A.managerWrite(c,m,scope,[{kind:'team',module:'meetings',key:'team-2'}],'issue',{validateTargets:async()=>true})),true);
+  // Scope replacement retains immutable history and current permissions in one transaction.
+  const multi={...base,mode:'responsibility',scopes:[{kind:'module',module:'paper-attendance',key:'paper-attendance',actions:['read','fill','approve']},{kind:'module',module:'weekly-editorial',key:'weekly-editorial',actions:['read','fill','issue']}]};
+  const full=await tx(c=>A.create(c,m,scope,multi));
+  const paperTarget={kind:'module',module:'paper-attendance',key:'paper-attendance'},weeklyTarget={kind:'module',module:'weekly-editorial',key:'weekly-editorial'},allowTarget={validateTarget:async()=>true},allowTargets={validateTargets:async()=>true};
+  const replaced=await tx(c=>A.replace(c,m,scope,full.id,{expectedAccount:'m',revision:1,scopes:[multi.scopes[0]]},{validateScope:async()=>true}));
+  await deny(c=>A.authorize(c,t,scope,full.id,paperTarget,'fill',allowTarget),403);
+  assert.equal((await tx(c=>A.authorize(c,t,scope,replaced.id,paperTarget,'fill',allowTarget))).actorAccount,t.id);
+  assert.equal(await tx(c=>A.managerWrite(c,m,scope,[weeklyTarget],'issue',allowTargets)),true);
+  await deny(c=>A.managerWrite(c,m,scope,[paperTarget],'approve',allowTargets),409);
+  assert.deepEqual((await pool.query('SELECT scopes,revision FROM hani_school_authority_grants WHERE id=$1',[full.id])).rows[0].scopes.map(x=>x.module),multi.scopes.map(x=>x.module));
+  assert.equal((await pool.query('SELECT revision FROM hani_school_authority_grants WHERE id=$1',[full.id])).rows[0].revision,2);
+  // A factual absence, even awaiting excuse, removes delegated execution during the actual dates.
+  await pool.query("INSERT INTO hani_staff_ledger(school,event_key,teacher,kind,from_day,to_day,note,created_by) VALUES($1,'coverage-fixture','t','absence',$2,$2,'Synthetic absent','m')",[school,dates.today]);
+  await deny(c=>A.create(c,m,scope,{...base,scopes:[{kind:'module',module:'letters',key:'letters',actions:['read','issue']}]}),409);
+  await deny(c=>A.authorize(c,t,scope,replaced.id,paperTarget,'approve',allowTarget),403);
+  assert.equal(await tx(c=>A.managerWrite(c,m,scope,[paperTarget],'approve',allowTargets)),true);
+  const managerList=await tx(c=>A.list(c,m,scope,'manager'));assert.equal(managerList.find(x=>x.id===replaced.id).available,false);assert.equal(managerList.find(x=>x.id===replaced.id).absences[0].status,'pending');
+  const coveredGrant={...multi,teacherAccount:'other',roleLabel:'معلم',to:dates.today,scopes:[multi.scopes[0]],replacementFor:replaced.id};
+  await deny(c=>A.create(c,m,scope,{...coveredGrant,to:dates.end}),409);
+  const substitute=await tx(c=>A.create(c,m,scope,coveredGrant));
+  assert.equal(substitute.replacementFor,replaced.id);
+  assert.equal((await tx(c=>A.authorize(c,other,scope,substitute.id,paperTarget,'approve',allowTarget))).actorAccount,other.id);
+  await deny(c=>A.managerWrite(c,m,scope,[paperTarget],'approve',allowTargets),409);
+  await deny(c=>A.create(c,m,scope,{...coveredGrant,replacementFor:substitute.id}),409);
+  await deny(c=>A.replace(c,m,scope,replaced.id,{expectedAccount:'m',revision:1,scopes:[multi.scopes[0]]},{validateScope:async()=>true}),409);
+  // Withdrawal of factual absence restores original immediately; the substitute cannot execute.
+  await pool.query("DELETE FROM hani_staff_ledger WHERE school=$1 AND event_key='coverage-fixture'",[school]);
+  await deny(c=>A.authorize(c,other,scope,substitute.id,paperTarget,'approve',allowTarget),403);
+  assert.equal((await tx(c=>A.authorize(c,t,scope,replaced.id,paperTarget,'approve',allowTarget))).actorAccount,t.id);
+  await deny(c=>A.managerWrite(c,m,scope,[paperTarget],'approve',allowTargets),409);
+  await tx(c=>A.revoke(c,m,scope,substitute.id,{expectedAccount:'m',revision:1}));
+  await tx(c=>A.revoke(c,m,scope,replaced.id,{expectedAccount:'m',revision:1}));
+  console.log('HANI_AUTHORITY_ATOMIC_SCOPE_EDIT_AND_TEMPORARY_ABSENCE_COVERAGE_PASS');
   await pool.query("UPDATE hani_academic_terms SET revision=2 WHERE school=$1",[school]);
   await deny(c=>A.authorize(c,t,{...scope,revision:2},s.id,{kind:'team',module:'meetings',key:'team-1'},'issue',{validateTarget:async()=>true}),403);
   const f=await tx(c=>A.create(c,m,{...scope,revision:2},{...base,termRevision:2,from:dates.future,scopes:[{kind:'module',module:'letters',key:'letters',actions:['read','issue']}]}));

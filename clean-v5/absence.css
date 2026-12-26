@@ -61,8 +61,8 @@
  .absence-form[data-authority=true] .absence-date{gap:2px}
  .absence-form[data-authority=true] .absence-date-button{min-height:38px;padding:5px 7px}
  .absence-form[data-authority=true] .absence-date-hint,.absence-form[data-authority=true] .absence-note{font-size:.8rem}
- .absence-form[data-authority=true] .panel{padding:7px}
- .absence-form[data-authority=true] .authority-absence-plan .absence-plan-rows{max-height:96px;overflow:auto;overscroll-behavior:contain}
+ .absence-form[data-authority=true] .panel{padding:6px}
+ .absence-form[data-authority=true] .authority-absence-plan .absence-plan-rows{max-height:90px;overflow:auto;overscroll-behavior:contain}
  .absence-form[data-authority=true] .authority-absence-plan .absence-plan-day{padding:4px;margin:2px 0;gap:3px}
  .absence-form[data-authority=true] .authority-absence-plan .absence-plan-job{gap:4px}
  .absence-form[data-authority=true] .absence-signature canvas.absence-canvas{height:clamp(185px,27vh,220px);min-height:185px}

@@ -82,4 +82,20 @@ async function list(c,session,scope,role){
  const rows=(await c.query('SELECT '+cols+' FROM hani_school_authority_grants WHERE school=$1 AND academic_year=$2 AND semester=$3 AND '+(role==='manager'?'issuer=$4':"grantee=$4 AND revoked_at IS NULL AND term_revision=$5 AND from_day<=(clock_timestamp() AT TIME ZONE 'Asia/Riyadh')::date AND to_day>=(clock_timestamp() AT TIME ZONE 'Asia/Riyadh')::date")+' ORDER BY created_at DESC',role==='manager'?[a.school,scope.academicYear,scope.semester,a.id]:[a.school,scope.academicYear,scope.semester,a.id,scope.revision])).rows;
  return rows.map(dto);
 }
-module.exports={MODULES,moduleList,normalizeScopes,permits,create,revoke,authorize,list};
+// Manager keeps read/review/revoke. A delegated operational write is exclusive while an applicable grant is active.
+// The adapter must derive and lock a complete canonical target chain (record + owning team/template where applicable).
+// Separate later review/acknowledgement is not a mutation of the original and is intentionally outside this helper.
+async function managerWrite(c,session,scope,targets,action,{validateTargets}={}){
+ const a=await actor(c,session,'manager');
+ if(!scope||typeof validateTargets!=='function'||!Array.isArray(targets)||!targets.length||targets.length>5||!['fill','issue','approve'].includes(action)||targets.some(x=>!x||!allowed(x.module,action)))fail(403,'إجراء المدير غير صالح.');
+ await schoolLock(c,a.school);await term.lockCurrent(c,a,scope,scope.from,scope.to);
+ if(await validateTargets(c,a,scope,targets,action)!==true)fail(403,'تعذر التحقق من نطاق المعاملة.');
+ const now=await localDay(c);
+ const grants=(await c.query('SELECT '+cols+' FROM hani_school_authority_grants WHERE school=$1 AND issuer=$2 AND academic_year=$3 AND semester=$4 AND term_revision=$5 AND revoked_at IS NULL AND from_day<=$6 AND to_day>=$6 FOR SHARE',[a.school,a.id,scope.academicYear,scope.semester,scope.revision,now])).rows;
+ for(const g of grants){if(!targets.some(target=>permits(g.scopes,target,action)))continue;
+  // A disabled/unlinked teacher or revoked role is not an operative authority. Fail closed until manager formally revokes.
+  fail(409,'هذا الإجراء مسند حاليًا إلى مكلّف؛ يمكنك الاطلاع أو إلغاء التكليف قبل تنفيذ الإجراء.');
+ }
+ return true;
+}
+module.exports={MODULES,moduleList,normalizeScopes,permits,create,revoke,authorize,list,managerWrite};

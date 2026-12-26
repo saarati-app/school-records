@@ -25,6 +25,10 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
   await deny(c=>A.create(c,m,scope,{...base,teacherAccount:'other',roleLabel:'معلم'}),409);
   const target={kind:'record',module:'teacher-absence',key:'absence-synthetic'};
   const valid={validateTarget:async(c,a,s,x)=>x.key==='absence-synthetic'};
+  const canonical={validateTargets:async(c,a,s,targets)=>targets.length===1&&targets[0].key==='absence-synthetic'};
+  await deny(c=>A.managerWrite(c,m,scope,[target],'approve',canonical),409);
+  await deny(c=>A.managerWrite(c,t,scope,[target],'approve',canonical),403);
+  assert.equal(await tx(c=>A.managerWrite(c,m,scope,[{kind:'module',module:'letters',key:'letters'}],'issue',{validateTargets:async()=>true})),true);
   const proof=await tx(c=>A.authorize(c,t,scope,g.id,target,'approve',valid));assert.equal(proof.actorAccount,'t');assert.equal(proof.principalAccount,'m');assert.equal(proof.actorRole,'وكيل المدرسة');assert.equal(proof.principalName,'مدير تجريبي');assert.equal(proof.mode,'acting');
   await deny(c=>A.authorize(c,other,scope,g.id,target,'approve',valid),403);
   await deny(c=>A.authorize(c,foreign,scope,g.id,target,'approve',valid),403);
@@ -37,7 +41,7 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
   const held=await pool.connect();await held.query('BEGIN');await A.authorize(held,t,scope,g.id,target,'approve',valid);
   let revoked=false;const revocation=tx(c=>A.revoke(c,m,scope,g.id,{expectedAccount:'m',revision:1})).then(v=>{revoked=true;return v});
   try{await new Promise(resolve=>setTimeout(resolve,70));assert.equal(revoked,false);}finally{await held.query('COMMIT');held.release();}
-  await revocation;assert.equal(revoked,true);
+  await revocation;assert.equal(revoked,true);assert.equal(await tx(c=>A.managerWrite(c,m,scope,[target],'approve',canonical)),true);
   await deny(c=>A.authorize(c,t,scope,g.id,target,'approve',valid),403);
   assert.equal((await tx(c=>A.list(c,t,scope,'teacher'))).length,0);
   const scoped={...base,mode:'responsibility',scopes:[{kind:'team',module:'meetings',key:'team-1',actions:['read','fill','issue']}]};
@@ -45,6 +49,8 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
   const s=await tx(c=>A.create(c,m,scope,scoped,{validateScope:async(c,a,scope,x)=>x.key==='team-1'}));
   await deny(c=>A.authorize(c,t,scope,s.id,{kind:'team',module:'meetings',key:'team-2'},'issue',{validateTarget:async()=>true}),403);
   assert.equal((await tx(c=>A.authorize(c,t,scope,s.id,{kind:'team',module:'meetings',key:'team-1'},'issue',{validateTarget:async()=>true}))).mode,'responsibility');
+  await deny(c=>A.managerWrite(c,m,scope,[{kind:'record',module:'meetings',key:'record-1'},{kind:'team',module:'meetings',key:'team-1'}],'issue',{validateTargets:async()=>true}),409);
+  assert.equal(await tx(c=>A.managerWrite(c,m,scope,[{kind:'team',module:'meetings',key:'team-2'}],'issue',{validateTargets:async()=>true})),true);
   await pool.query("UPDATE hani_academic_terms SET revision=2 WHERE school=$1",[school]);
   await deny(c=>A.authorize(c,t,{...scope,revision:2},s.id,{kind:'team',module:'meetings',key:'team-1'},'issue',{validateTarget:async()=>true}),403);
   const f=await tx(c=>A.create(c,m,{...scope,revision:2},{...base,termRevision:2,from:dates.future,scopes:[{kind:'module',module:'letters',key:'letters',actions:['read','issue']}]}));

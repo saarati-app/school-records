@@ -44,7 +44,7 @@ async function links(c,school,records){
  for(const {state:r} of q){const old=originals.get(r.formalCancellation?.originalRecord);matching(r,old);if(out.has(old.id))fail(409,'توجد قرارات إلغاء متعارضة');out.set(old.id,r);}
  return out;
 }
-async function cancel(c,a,b,{numbering=false,scope=null,resolveNames=null}={}){
+async function cancel(c,a,b,{numbering=false,scope=null,resolveNames=null,requireApprovalStamp=false}={}){
  if(a.role!=='manager'||b?.expectedAccount!==a.id)fail(403,'Manager only');
  if(typeof b.record!=='string'||!/^absence-[a-f0-9]{64}$/.test(b.record)||!Number.isSafeInteger(b.version)||b.version<1)fail(400,'حدد نسخة المساءلة المعتمدة');
  if(scope)await require('./academic-terms.cjs').lockCurrent(c,a,scope);
@@ -53,7 +53,7 @@ async function cancel(c,a,b,{numbering=false,scope=null,resolveNames=null}={}){
  if(!original||m?.schema!==1||original.cancelled||original.version!==b.version||!original.approval||!policy.verify(original))fail(409,'المساءلة ليست نسخة رسمية معتمدة مطابقة؛ أعد فتحها');
  if(scope)require('./academic-terms.cjs').checkDates(scope,m.from,m.to);
  const originalPdfSha=await archived(c,a.school,original),prior=await lookup(c,a.school,original,{archive:true});
- const preflight={original:original.id,originalVersion:original.version,preservesFact:true,preservesWaiting:true,preservesOriginal:true};
+ const preflight={original:original.id,originalVersion:original.version,preservesFact:true,preservesWaiting:true,preservesOriginal:true,...(requireApprovalStamp?{approvalStampRequired:true}:{})};
  if(prior){
   if(b.checkOnly===true)return {...preflight,allowed:false,existing:true,formalCancellation:publicRef(prior)};
   if(b.confirmed!==true||reasonOf(b.reason)!==prior.formalCancellation.reason||prior.slots[0].account!==a.id||!policy.validInk(b.ink)||JSON.stringify(canonical(b.ink))!==JSON.stringify(canonical(prior.slots[0].ink)))fail(409,'تم إصدار قرار إلغاء رسمي سابق؛ لم يُعد إصداره');
@@ -69,7 +69,7 @@ async function cancel(c,a,b,{numbering=false,scope=null,resolveNames=null}={}){
  next.formalCancellation={schema:1,kind:'absence',originalRecord:original.id,originalVersion:original.version,originalNumber:original.transactionNumber||null,originalApprovalDigest:original.approval.digest,originalPdfSha,eventKey:fact.event_key,factDigest:factDigest(fact),teacher:m.teacher,teacherName:m.teacherName||null,managerName:names.managerName||null,from:m.from,to:m.to,reason};
  const oversight=require('./supervisor-record-access.cjs');next.supervisorVisibility=oversight.mode(original);if(original.readGrants)next.readGrants=JSON.parse(JSON.stringify(original.readGrants));if(original.supervisorExclusions)next.supervisorExclusions=[...original.supervisorExclusions];
  if(numbering)next.transactionNumber=await require('./document-numbers.cjs').assign(c,a,id);
- const initial=next;next=policy.sign(a,next,next.version,'manager',b.ink,'remote',1);const signed=next;next=policy.approve(a,next,next.version);
+ const initial=next;next=policy.sign(a,next,next.version,'manager',b.ink,'remote',1);const signed=next;next=policy.approve(a,next,next.version,undefined,requireApprovalStamp?await require('./approval-stamp.cjs').saved(c,a,b):null);
  matching(next,original);
  const pdf=await require('./sequential-pdf.cjs').exportApproved(next);
  await c.query('INSERT INTO hani_sign_records(id,school,version,state) VALUES($1,$2,$3,$4::jsonb)',[id,a.school,next.version,JSON.stringify(next)]);
@@ -92,7 +92,7 @@ async function cancel(c,a,b,{numbering=false,scope=null,resolveNames=null}={}){
   }
   return w;
  }
- async function cancelWaiting(c,a,b,{numbering=false,scope=null,resolveNames=null}={}){
+ async function cancelWaiting(c,a,b,{numbering=false,scope=null,resolveNames=null,requireApprovalStamp=false}={}){
   if(a.role!=='manager'||b?.expectedAccount!==a.id)fail(403,'Manager only');
   if(typeof b.record!=='string'||!/^waiting-[a-f0-9]{64}$/.test(b.record)||!Number.isSafeInteger(b.version)||b.version<1)fail(400,'حدد نسخة مستند الانتظار المعتمد');
   if(scope)await require('./academic-terms.cjs').lockCurrent(c,a,scope);
@@ -100,7 +100,7 @@ async function cancel(c,a,b,{numbering=false,scope=null,resolveNames=null}={}){
   const original=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2 FOR UPDATE',[a.school,b.record])).rows[0]?.state;
   if(!original||!original.waitingDuty||original.cancelled||original.version!==b.version||!original.approval||!policy.verify(original))fail(409,'مستند الانتظار ليس نسخة معتمدة مطابقة؛ أعد فتحه');
   const dutyRow=duty.row(a.school,original);if(scope)require('./academic-terms.cjs').checkDates(scope,dutyRow.date,dutyRow.date);
-  const originalPdfSha=await archived(c,a.school,original),prior=await lookup(c,a.school,original,{archive:true}),preflight={original:original.id,originalVersion:original.version,preservesFact:true,preservesWaiting:true,preservesOriginal:true,documentOnly:true};
+  const originalPdfSha=await archived(c,a.school,original),prior=await lookup(c,a.school,original,{archive:true}),preflight={original:original.id,originalVersion:original.version,preservesFact:true,preservesWaiting:true,preservesOriginal:true,documentOnly:true,...(requireApprovalStamp?{approvalStampRequired:true}:{})};
   if(prior){
    if(b.checkOnly===true)return {...preflight,allowed:false,existing:true,formalCancellation:publicRef(prior)};
    if(b.confirmed!==true||reasonOf(b.reason)!==prior.formalCancellation.reason||prior.slots[0].account!==a.id||!policy.validInk(b.ink)||JSON.stringify(canonical(b.ink))!==JSON.stringify(canonical(prior.slots[0].ink)))fail(409,'تم إصدار قرار إلغاء رسمي سابق');
@@ -115,7 +115,7 @@ async function cancel(c,a,b,{numbering=false,scope=null,resolveNames=null}={}){
   next.formalCancellation={schema:1,kind:'waiting',originalRecord:original.id,originalVersion:original.version,originalNumber:original.transactionNumber||null,originalApprovalDigest:original.approval.digest,originalPdfSha,factDigest:waitingDigest(w),waiting:duty.fields(w),teacher:w.cover,teacherName:names.teacherName||names.managerName||null,originalTeacherName:absent.teacherName||null,managerName:names.managerName||null,from:w.date,to:w.date,reason};
   const oversight=require('./supervisor-record-access.cjs');next.supervisorVisibility=oversight.mode(original);if(original.readGrants)next.readGrants=JSON.parse(JSON.stringify(original.readGrants));if(original.supervisorExclusions)next.supervisorExclusions=[...original.supervisorExclusions];
   if(numbering)next.transactionNumber=await require('./document-numbers.cjs').assign(c,a,id);
-  const initial=next;next=policy.sign(a,next,next.version,'manager',b.ink,'remote',1);const signed=next;next=policy.approve(a,next,next.version);matching(next,original);
+  const initial=next;next=policy.sign(a,next,next.version,'manager',b.ink,'remote',1);const signed=next;next=policy.approve(a,next,next.version,undefined,requireApprovalStamp?await require('./approval-stamp.cjs').saved(c,a,b):null);matching(next,original);
   const pdf=await require('./sequential-pdf.cjs').exportApproved(next);
   await c.query('INSERT INTO hani_sign_records(id,school,version,state) VALUES($1,$2,$3,$4::jsonb)',[id,a.school,next.version,JSON.stringify(next)]);
   await c.query('INSERT INTO hani_sign_pdf_archive(record,version,approval_digest,byte_digest,pdf) VALUES($1,$2,$3,$4,$5)',[id,next.version,next.approval.digest,sha(pdf),pdf]);

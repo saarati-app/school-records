@@ -37,7 +37,7 @@ async function modify(c,a,id,b,scope){
  if(r.version!==b.version)fail(409,'تغير إصدار السجل؛ أعد فتحه.');
  await originalArchive(c,r);
  const stamp=new Date().toISOString(),n=JSON.parse(JSON.stringify(r));
- n.history=Array.isArray(n.history)?n.history:[];n.history.push({reason:b.reason.trim(),by:a.id,at:stamp,snapshot:snapshot(r)});n.version=r.version+1;n.approval=null;
+ n.history=Array.isArray(n.history)?n.history:[];n.history.push({reason:b.reason.trim(),by:a.id,at:stamp,snapshot:snapshot(r)});n.version=r.version+1;n.approval=null;delete n.directorApproval;
  if(b.action==='cancel')n.cancelled={by:a.id,at:stamp,reason:b.reason.trim(),source:'clean-hodoor'};
  else{
   calendar.assertStaffRange(await calendar.closures(c,a.school,p.date,p.date),p.date,p.date);

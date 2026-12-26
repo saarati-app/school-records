@@ -10,7 +10,7 @@ async function exportApprovedBase(record,version){
  const candidates=[record,...(record.history||[]).map(h=>h.snapshot)];
  const r=version===undefined?record:candidates.find(x=>x.version===version);
  if(!r||!policy.verify(r))fail(409,'Approved snapshot required');
- const renderOfficial=html=>require('./accountability-pdf.cjs').renderHtml(html,{priority:'official'});
+ const renderOfficial=html=>require('./accountability-pdf.cjs').renderHtml(html,{priority:'official',schoolStamp:html.includes('hani-pdf-stamp:school')?require('./approval-stamp.cjs').resource(r):null});
  if(r.cleanDocument&&r.cleanDocument.kind!=='meeting')return require('./clean-document-pdf.cjs').render(r);
  if(/^v5-editorial-[a-f0-9]{64}$/.test(r.id)&&!r.source)return renderOfficial(require('./v5-editorial-pdf.cjs').editorialHtml(r));
  if(/^v5-meeting-[a-f0-9]{64}$/.test(r.id)&&!r.source){const identity=await require('./v5-meeting-identity.cjs').identityPdf(r);return identity||renderOfficial(require('./v5-meeting-pdf.cjs').meetingHtml(r));}
@@ -63,9 +63,10 @@ async function exportApproved(record,version){
  const r=version===undefined?record:[record,...(record.history||[]).map(h=>h.snapshot)].find(x=>x.version===version);
  const bytes=await exportApprovedBase(record,version);
  const witnessed=r.slots.filter(s=>s.method==='witnessed-in-person');
- if(!witnessed.length)return bytes;
+ const appendDirector=!!r.directorApproval&&!r.accountability&&!r.paperAttendance&&!r.formalCancellation&&!/^v5-editorial-[a-f0-9]{64}$/.test(r.id);if(!witnessed.length&&!appendDirector)return bytes;
  const esc=s=>String(s??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[k]);
  const doc=await PDFDocument.load(bytes,{updateMetadata:false});
+ if(appendDirector){const p=r.directorApproval,slot=r.slots.find(s=>s.role==='manager'&&s.signedBy===p.account&&s.ink),ink=p.finalInk?{ink:p.finalInk,size:1}:slot;if(!ink)throw Error('Missing director approval signature');const {logo,vectors,renderHtml}=require('./accountability-pdf.cjs'),stamps=require('./approval-stamp.cjs');const html='<!doctype html><html dir="rtl"><meta charset="utf-8"><style>@page{size:A4;margin:18mm}body{font:13pt "Noto Naskh Arabic","DejaVu Sans",sans-serif;color:#173d34}h1{font-size:23pt}section{display:table;width:100%;border:1px solid #9dbeb3;padding:3mm}section>div{display:table-cell;width:50%;vertical-align:middle;text-align:center}img{width:32mm}</style><img alt="وزارة التعليم" src="'+logo+'"><h1>اعتماد مدير المدرسة</h1><p>المعاملة: <bdi>'+esc(r.transactionNumber||r.id)+'</bdi> · الإصدار '+r.version+'</p><section><div><b>توقيع مدير المدرسة</b><br>'+vectors(ink)+'</div>'+stamps.mark(r)+'</section><p>بصمة الاعتماد: <bdi>'+esc(r.approval.digest)+'</bdi></p></html>';const annex=await PDFDocument.load(await renderHtml(html,{priority:'official',schoolStamp:stamps.resource(r)}),{updateMetadata:false});for(const page of await doc.copyPages(annex,annex.getPageIndices()))doc.addPage(page);}
  for(let offset=0;offset<witnessed.length;offset+=8){
   const rows=witnessed.slice(offset,offset+8).map(s=>'<section><b>المعلم الموقّع: </b><bdi>'+esc(s.account)+'</bdi><br><b>المرحلة: </b><bdi>'+esc(s.id)+'</bdi><br><b>المدير الشاهد: </b><bdi>'+esc(s.witness.manager)+'</bdi><br><b>وقت الإثبات: </b><bdi>'+esc(s.witness.attestedAt)+'</bdi></section>').join('');
   const html='<!doctype html><html dir="rtl"><meta charset="utf-8"><style>@page{size:A4;margin:18mm}body{font:13pt "Noto Naskh Arabic","DejaVu Sans",sans-serif;color:#173d34}section{border:1px solid #a9c6b4;border-radius:5px;margin:8pt 0;padding:5pt;break-inside:avoid;overflow-wrap:anywhere}h1{font-size:21pt}p{font-size:12pt}</style><h1>إثبات التوقيع الحضوري</h1><p>منظومتي المدرسية · إثبات صادر من حساب المدير الموثق؛ أقر المدير أن المعلم حاضر واطلع على المستند ورسم توقيعه بنفسه. لم يسجّل المعلم الدخول إلكترونيًا في هذا الإجراء.</p><p>رقم المعاملة: '+esc(r.transactionNumber||r.id)+'</p>'+rows+'</html>';

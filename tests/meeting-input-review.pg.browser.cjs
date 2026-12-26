@@ -90,7 +90,7 @@ window.fixtureCtx=ctx;window.fixtureMount=ctx.navigate;ctx.navigate('meetings');
    await form.getByRole('button',{name:'معاينة الملف',exact:true}).scrollIntoViewIfNeeded();await screen(p,file+'-04-signature');
    const resp=p.waitForResponse(r=>r.url().includes('/records/')&&r.url().includes('/preview-pdf')&&r.status()===200);await form.getByRole('button',{name:'معاينة الملف',exact:true}).click();
    const original=Buffer.from(await (await resp).body());assert.ok((await PDFDocument.load(original)).getPageCount()>=2);const previewPath=path.join(proofDir,file+'-05-pdf-preview.png');const proof=await assertVisualPage(p,original,1,previewPath,{minTopInk:.002});fs.writeFileSync(path.join(proofDir,file+'-visual-proof.json'),JSON.stringify(proof,null,2));
-   const rows=await json('m','clean-documents');const current=rows.filter(x=>x.cleanDocument.kind==='meeting').find(x=>x.cleanDocument.fields.decisions===decision);assert.ok(current);const full=await json('m','records/'+current.id);if(group==='committee')assert.equal(full.cleanDocument.fields.stampRevision,stampIdentity.revision);else assert.ok(!full.cleanDocument.fields.stamp);
+   const rid=decodeURIComponent(new URL((await resp).url()).pathname.split('/').at(-2));const full=await json('m','records/'+encodeURIComponent(rid));assert.equal(full.cleanDocument.fields.decisions,decision);if(group==='committee')assert.equal(full.cleanDocument.fields.stampRevision,stampIdentity.revision);else assert.ok(!full.cleanDocument.fields.stamp);
    console.log('INPUT_PREVIEW_OK',file);await p.close();
   }
   await fillAndCapture('general','اجتماع استراتيجيات التعليم والتعلم','01-general-meeting','مثال تعبئة تجريبي: تطبيق استراتيجية مناسبة لكل صف ومراجعة الأثر في لقاء المتابعة.',[t.id,b.id],[]);

@@ -8,11 +8,16 @@ function allows(ctx,a,actions=['issue']){
 }
 function snapshot(ctx){
  if(!proved.has(ctx))fail(403,'لا توجد صلاحية مؤكدة.');
- return {...ctx,target:{...ctx.target}};
+ return authority.snapshot(ctx);
 }
 function shape(r){
  const d=r.cleanDocument,p=d.authority,s=r.slots[0];
- if(!['meeting','letter','assignment'].includes(d.kind)||!['acting','responsibility'].includes(p.mode)||p.school!==r.school||p.actorAccount!==d.issuer||p.actorAccount!==s.account||p.actorAccount===p.principalAccount||s.role!=='teacher'||s.id!=='manager'||p.principalName!==d.director||p.schoolName!==d.school||p.academicYear!==r.academicScope?.academicYear||p.semester!==r.academicScope?.semester||r.slots.slice(1).some(x=>x.account===p.actorAccount||p.mode==='acting'&&x.account===p.principalAccount))fail(409,'هوية جهة الإصدار لا تطابق السجل.');
+ if(!authority.validReceipt(p)||!['meeting','letter','assignment'].includes(d.kind)||!['acting','responsibility'].includes(p.mode)||p.school!==r.school||p.actorAccount!==d.issuer||p.actorAccount!==s.account||p.actorAccount===p.principalAccount||s.role!=='teacher'||s.id!=='manager'||p.principalName!==d.director||p.schoolName!==d.school||p.academicYear!==r.academicScope?.academicYear||p.semester!==r.academicScope?.semester||r.slots.slice(1).some(x=>x.account===p.actorAccount||p.mode==='acting'&&x.account===p.principalAccount))fail(409,'هوية جهة الإصدار لا تطابق السجل.');
+ const f=d.fields;
+ if(s.ink||f.stamp||f.authoritySeal){
+  const seal=f.authoritySeal&&typeof f.stamp==='string'?{...f.authoritySeal,data:f.stamp.replace(/^data:image\/png;base64,/,'')}:null;
+  if(!seal||f.stampRevision!==seal.revision||!require('./approval-stamp.cjs').validAuthoritySeal(r,seal,p))fail(409,'ختم المدرسة لا يطابق جهة الإصدار.');
+ }
 }
 function signatureLabel(p,esc){
  const actor=esc(p.actorRole)+' '+esc(p.actorName);

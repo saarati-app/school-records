@@ -4,7 +4,7 @@ const fail=(status,message)=>{throw Object.assign(Error(message),{status});};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 async function ready(pool,{required=false,capabilities=[]}={}){
  const row=(await pool.query("SELECT to_regclass('public.hani_school_authority_grants') IS NOT NULL AS present")).rows[0];
- if(!row?.present){if(required)throw Error('School authority schema missing');return false;}
+ if(!row?.present){if(required||capabilities.length)throw Error('School authority schema missing');return false;}
  if(required){
   const p=(await pool.query("SELECT has_table_privilege(current_user,'public.hani_school_authority_grants','SELECT') AND has_table_privilege(current_user,'public.hani_school_authority_grants','INSERT') AND has_column_privilege(current_user,'public.hani_school_authority_grants','revoked_at','UPDATE') AND has_column_privilege(current_user,'public.hani_school_authority_grants','revoked_by','UPDATE') AND has_column_privilege(current_user,'public.hani_school_authority_grants','revision','UPDATE') AND NOT has_table_privilege(current_user,'public.hani_school_authority_grants','UPDATE') AND NOT has_column_privilege(current_user,'public.hani_school_authority_grants','issuer','UPDATE') AND NOT has_column_privilege(current_user,'public.hani_school_authority_grants','grantee','UPDATE') AND NOT has_column_privilege(current_user,'public.hani_school_authority_grants','scopes','UPDATE') AND NOT has_table_privilege(current_user,'public.hani_school_authority_grants','DELETE') AND NOT has_table_privilege(current_user,'public.hani_school_authority_grants','TRUNCATE') AS ready")).rows[0];if(!p?.ready)throw Error('School authority least privilege check failed');
  }

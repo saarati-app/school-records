@@ -27,7 +27,7 @@ async function rows(c,a,scope,module){
  return list.filter(r=>{try{return ['meeting','letter','assignment'].includes(r.cleanDocument?.kind)&&W.recordChain(r)[0].module===module&&(!r.approval||policy.verify(r));}catch(e){if(e.status===400||e.status===403||e.status===409)return false;throw e;}});
 }
 async function authTarget(c,a,scope,id,target,validate=async()=>true,action='read'){
- const proof=await A.authorize(c,a,scope,id,target,action,{validateTarget:validate});
+ const canonical={kind:target.kind,module:target.module,key:target.key};const proof=await A.authorize(c,a,scope,id,canonical,action,{validateTarget:validate});
  return W.markProof(proof,c,a);
 }
 async function allowedForms(c,a,scope,id,module,action='read'){
@@ -51,7 +51,7 @@ async function authorizedRecord(c,a,scope,grantId,id,module,action='read'){
 async function preview(r){return r.cleanDocument.kind==='meeting'?require('./v5-meeting-identity.cjs').identityPdf(r,{preview:true}):require('./clean-document-pdf.cjs').render(r,{preview:true});}
 function summary(r,{details=false}={}){
  const d=r.cleanDocument;
- return {id:r.id,version:r.version,transactionNumber:r.transactionNumber,approval:!!r.approval,cancelled:!!r.cancelled,slots:r.slots.map(s=>({id:s.id,account:s.account,role:s.role,ink:!!s.ink,signedBy:s.signedBy})),cleanDocument:{kind:d.kind,title:d.title,date:d.date,completion:d.completion,...(details?{fields:Object.fromEntries(Object.entries(d.fields||{}).filter(([k])=>!['stamp','stampRevision','stampData'].includes(k)))}:{}),participants:d.participants.map(({slot,name,purpose,account})=>({slot,name,purpose,account}))},history:(r.history||[]).filter(h=>h.snapshot?.approval).map(h=>({snapshot:{version:h.snapshot.version,approval:true}}))};
+ return {id:r.id,version:r.version,transactionNumber:r.transactionNumber,approval:!!r.approval,cancelled:!!r.cancelled,slots:r.slots.map(s=>({id:s.id,account:s.account,role:s.role,ink:!!s.ink,signedBy:s.signedBy})),cleanDocument:{kind:d.kind,title:d.title,date:d.date,completion:d.completion,...(details?{fields:Object.fromEntries(Object.entries(d.fields||{}).filter(([k])=>!['stamp','stampRevision','stampData','authoritySeal'].includes(k)))}:{}),participants:d.participants.map(({slot,name,purpose,account})=>({slot,name,purpose,account}))},history:(r.history||[]).filter(h=>h.snapshot?.approval).map(h=>({snapshot:{version:h.snapshot.version,approval:true}}))};
 }
 function capability(module){
  return {module,modes:['acting','responsibility'],kinds:module==='meetings'?['module','template','team','record']:['module','template','record'],actions:['read','fill','issue'],
@@ -119,7 +119,7 @@ function handlers(module){
    else{const allowed=await allowedForms(c,a,ctx.scope,ctx.grantId,module);if(!allowed.length)fail(403,'لا توجد نماذج مصرح بها.');proof=allowed[0].proof;const allowedKeys=new Set(allowed.map(x=>x.t.key));choices=forms(module).filter(x=>allowedKeys.has(x.key));}
    const info=await docs.info(c,a,ctx.scope,{authority:proof});
    const keys=new Set(choices.filter(x=>x.documentKind==='meeting').map(x=>x.fields.templateId));
-   const selected=(await c.query('SELECT revision,(stamp_png IS NOT NULL) AS available FROM hani_manager_identity WHERE school=$1 AND account=$2',[a.school,proof.principalAccount])).rows[0];
+   const selected=await require('./approval-stamp.cjs').authorityStampMeta(c,a,proof);
    return {school:info.school,director:info.director,profileReady:info.profileReady,roster:module==='meetings'?info.roster:info.roster.filter(x=>x.account!==a.id&&x.account!==proof.principalAccount),supervisors:module==='letters'?info.supervisors:[],meetingTemplates:info.meetingTemplates.filter(x=>keys.has(x.id)),roles:info.roles.filter(x=>choices.some(t=>t.fields.roleName===x.name)),committees:info.committees.filter(x=>choices.some(t=>t.fields.committee===x.name)),forms:choices,approvalStampRequired:true,stamp:selected?.available?{revision:selected.revision}:null};
   })},
   'GET list':{action:'read',handle:ctx=>tx(ctx.pool,ctx.a,async(c,a)=>{

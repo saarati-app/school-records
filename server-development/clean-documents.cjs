@@ -122,6 +122,16 @@ function reference(a,input){if(!uuid.test(input?.requestId||'')||!['meeting','le
 async function assignmentStamp(c,a,fields,authority=null){
  if(Object.hasOwn(fields,'stamp')||Object.hasOwn(fields,'stampData'))fail(400,'اختر ختم المدرسة المحفوظ من إعدادات المدير.');
  const revision=fields.stampRevision;
+ if(authority){
+  const approval=require('./approval-stamp.cjs');
+  if(authority.action==='fill'){
+   const meta=await approval.authorityStampMeta(c,a,authority);if(revision!=null&&(!meta.available||meta.revision!==revision))fail(409,'تغير ختم المدرسة.');
+   return {stampRevision:revision??null}; // preview only; no seal bytes for fill permission
+  }
+  const seal=await approval.savedForAuthority(c,a,fields,authority,{required:true});
+  const {data,...metadata}=seal;
+  return {stampRevision:seal.revision,stamp:'data:image/png;base64,'+data,authoritySeal:metadata};
+ }
  if(revision===undefined||revision===null)return {};
  if(!Number.isSafeInteger(revision)||revision<1)fail(400,'اختر الختم المحفوظ قبل إرسال الخطاب.');
  const saved=(await c.query('SELECT revision,stamp_png FROM public.hani_manager_identity WHERE account=$1 AND school=$2',[authority?.principalAccount||a.id,a.school])).rows[0];

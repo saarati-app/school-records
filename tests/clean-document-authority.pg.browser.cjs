@@ -35,7 +35,7 @@ test('actual HTTP + PG delegated official document issue, exact rights, revision
   const fields={date:days.today,templateId:39,period:0,agenda:'محاور الاجتماع التجريبي',decisions:'قرار موثق للاختبار فقط',attendance:[b.id],stampRevision:saved.revision};
   const makeInput=(kind,fields,who=t)=>({kind,requestId:randomUUID(),expectedAccount:who.id,fields});
   await json('m','clean-documents','POST',makeInput('meeting',fields,m),undefined,409);
-  await json('b',prefix+'catalog','GET',undefined,gm.id,403);assert.ok([403,409].includes((await call('foreign',prefix+'catalog','GET',undefined,gm.id)).status),'foreign tenant must fail closed');
+  await json('b',prefix+'catalog','GET',undefined,gm.id,403);assert.ok([403,409].includes((await call('foreign',prefix+'catalog','GET',undefined,gm.id)).status));
   const cat=await json('t',prefix+'catalog','GET',undefined,gm.id);assert.ok(cat.forms.some(f=>f.kind==='team'));assert.equal(cat.stamp.revision,saved.revision);assert.equal(JSON.stringify(cat).includes('signature'),false);
   const input=makeInput('meeting',fields);
   const preview=await json('t',prefix+'preview','POST',input,gm.id);assert.ok((await PDFDocument.load(Buffer.from(preview.previewPdf,'base64'))).getPageCount()>=1);
@@ -45,6 +45,23 @@ test('actual HTTP + PG delegated official document issue, exact rights, revision
   const signed=await json('b','records/'+r.id+'/sign','POST',{version:r.version,slot:'attendance-1',ink,method:'remote',size:1});assert.ok(signed.approval);assert.equal(signed.approval.method,'clean-all-signatures-v1');
   const pdfRes=await call('t',prefix+'pdf?id='+r.id+'&version='+signed.version,'GET',undefined,gm.id);assert.equal(pdfRes.status,200);const pdf=Buffer.from(await pdfRes.arrayBuffer());fs.writeFileSync(path.join(proofDir,'acting-meeting.pdf'),pdf);
   assert.ok((await PDFDocument.load(pdf)).getPageCount()<=3);const html=require('../server-development/v5-meeting-pdf.cjs').meetingHtml(signed);assert.match(html,/عنه \/ وكيل المدرسة معلم مكلف تجريبي/);assert.match(require('node:child_process').execFileSync('pdfimages',['-list',path.join(proofDir,'acting-meeting.pdf')],{encoding:'utf8'}),/\b96\s+96\b/);
+  // Committee and role variants must keep attendance distinct from task acknowledgements.
+  const committeeInput=makeInput('meeting',{...fields,templateId:26,committee:'لجنة التوجيه والإرشاد',duties:[t.id,b.id],attendance:[b.id],agenda:'محاور اللجنة',decisions:'إقرار المهام الفعلية'});
+  const committee=await json('t',prefix+'issue','POST',{input:committeeInput,ink},gm.id);
+  let cFinal=committee;
+  for(const slot of ['duty-1','attendance-1']){const owner=cFinal.slots.find(x=>x.id===slot);assert.equal(owner.account,b.id);cFinal=await json('b','records/'+committee.id+'/sign','POST',{version:cFinal.version,slot,ink,method:'remote',size:1});}
+  assert.ok(cFinal.approval);assert.equal(cFinal.approval.method,'clean-all-signatures-v1');assert.equal(cFinal.slots.length,3);
+  fs.writeFileSync(path.join(proofDir,'committee-acting.pdf'),Buffer.from(await (await call('t',prefix+'pdf?id='+committee.id,'GET',undefined,gm.id)).arrayBuffer()));
+  const dutyInput=makeInput('meeting',{...fields,templateId:14,roleName:'الموجه الطلابي',duties:[t.id],attendance:[b.id],agenda:'وصف الدور',decisions:'متابعة دور الموجه'});
+  const duty=await json('t',prefix+'issue','POST',{input:dutyInput,ink},gm.id);
+  const dFinal=await json('b','records/'+duty.id+'/sign','POST',{version:duty.version,slot:'attendance-1',ink,method:'remote',size:1});assert.ok(dFinal.approval);
+  fs.writeFileSync(path.join(proofDir,'role-duty-acting.pdf'),Buffer.from(await (await call('t',prefix+'pdf?id='+duty.id,'GET',undefined,gm.id)).arrayBuffer()));
+  const ga=(await json('m','authority-grants','POST',grantReq([{kind:'template',key:'assignment',module:'letters',actions:rights}]),undefined,201)).grant;
+  const assignInput=makeInput('assignment',{date:days.today,teacher:b.id,from:days.today,to:days.tomorrow,reason:'تكليف تجريبي',stampRevision:saved.revision});
+  const assignment=await json('t',letters+'issue','POST',{input:assignInput,ink},ga.id);
+  const aFinal=await json('b','records/'+assignment.id+'/sign','POST',{version:assignment.version,slot:'teacher',ink,method:'remote',size:1});assert.ok(aFinal.approval);
+  fs.writeFileSync(path.join(proofDir,'assignment-responsibility.pdf'),Buffer.from(await (await call('t',letters+'pdf?id='+assignment.id,'GET',undefined,ga.id)).arrayBuffer()));
+  await json('m','authority-grants/'+ga.id+'/revoke','POST',{expectedAccount:m.id,revision:1});
   const letter=makeInput('letter',{date:days.today,recipient:'جهة تجريبية',topic:'عنوان تجريبي',content:'نص خطاب تجريبي',signers:[b.id],stampRevision:saved.revision});
   await json('t',letters+'issue','POST',{input:{...letter,kind:'assignment'},ink},gl.id,403);
   await json('t',letters+'issue','POST',{input:{...letter,fields:{...letter.fields,signers:[t.id]}},ink},gl.id,409);

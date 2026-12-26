@@ -1,0 +1,41 @@
+name: V5.58 isolated legacy diagnostic
+on:
+  push:
+    branches: ['task/v558-legacy-diagnostic']
+    paths: ['.github/workflows/v558-legacy-diagnostic.yml']
+permissions:
+  contents: read
+jobs:
+  legacy:
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: ['6bedf7cc707cf6a73c8b96f0d2b017172215c8c3','b90924e2536e7c444dbf5fd808f83da6db267f09']
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: native_test
+          POSTGRES_PASSWORD: isolated_synthetic_fixture
+          POSTGRES_DB: native_test
+        options: --health-cmd "pg_isready -U native_test -d native_test" --health-interval 3s --health-timeout 3s --health-retries 15
+    env:
+      HANI_NATIVE_TEST_DB: postgresql://native_test:isolated_synthetic_fixture@postgres:5432/native_test
+      HANI_PDF_PYTHON: /usr/bin/python3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: apt-get update && apt-get install -y --no-install-recommends weasyprint fonts-noto-core poppler-utils
+      - name: Compare identical historical browser fixture with both browsers installed
+        shell: bash
+        run: |
+          node --test --test-force-exit --test-name-pattern='native V5 canonical owner entry boots|foreground native manager updates' tests/hani-native-v5-hosted-browser.cjs

@@ -4,7 +4,7 @@ const S=path.join(__dirname,'../server-development'),load=n=>require(path.join(S
 const SCHOOL='hani-portal-lab-synthetic', MANAGER='lab-manager';
 const release='f2197b9e0bdda8f7e212f2c216c584b6c8ac2850';
 const ink={version:1,legacy:false,strokes:[{width:.014,points:[[.1,.45],[.25,.2],[.4,.65],[.78,.3]]}]};
-const schemas=['schema','sessions','account-login-name','legacy-stage','staff-account-binding','student-schema','student-period-workflow','student-period-replay','daily-device','notification-receipts','school-notices','teacher-portfolio','academic-terms','student-day-closure','manager-identity','supervisor-reviews','director-portfolio','school-authority','authority-review','student-official-identity'];
+const schemas=['schema','sessions','account-login-name','legacy-stage','staff-account-binding','student-schema','student-period-workflow','student-period-replay','daily-device','notification-receipts','school-notices','teacher-portfolio','academic-terms','student-day-closure','manager-identity','supervisor-reviews','director-portfolio','school-authority','school-authority-coverage','authority-review','student-official-identity'];
 async function bootstrap(pool){
  const db=(await pool.query('SELECT current_database() AS db')).rows[0].db;if(db!=='hani_portal_lab')throw Error('Dedicated lab database required');
  const tables=(await pool.query("SELECT count(*)::int AS n FROM pg_tables WHERE schemaname='public'")).rows[0].n;

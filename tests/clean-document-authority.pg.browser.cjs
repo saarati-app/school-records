@@ -59,7 +59,7 @@ test('actual HTTP + PG delegated official document issue, exact rights, revision
   const ga=(await json('m','authority-grants','POST',grantReq([{kind:'template',key:'assignment',module:'letters',actions:rights}]),undefined,201)).grant;
   const assignInput=makeInput('assignment',{date:days.today,teacher:b.id,from:days.today,to:days.tomorrow,reason:'تكليف تجريبي',stampRevision:saved.revision});
   const assignment=await json('t',letters+'issue','POST',{input:assignInput,ink},ga.id);
-  const aFinal=await json('b','records/'+assignment.id+'/sign','POST',{version:assignment.version,slot:'teacher',ink,method:'remote',size:1});assert.ok(aFinal.approval);
+  const aFinal=await json('b','records/'+assignment.id+'/sign','POST',{version:assignment.version,slot:'teacher',ink,method:'remote',size:1});assert.ok(aFinal.approval);const renderedAssignment=require('../server-development/clean-document-pdf.cjs').html(aFinal);assert.doesNotMatch(renderedAssignment,/المستند المكتمل بالتوقيعات المثبتة/);assert.match(renderedAssignment,/ختم المدرسة/);
   fs.writeFileSync(path.join(proofDir,'assignment-responsibility.pdf'),Buffer.from(await (await call('t',letters+'pdf?id='+assignment.id,'GET',undefined,ga.id)).arrayBuffer()));
   await json('m','authority-grants/'+ga.id+'/revoke','POST',{expectedAccount:m.id,revision:1});
   const letter=makeInput('letter',{date:days.today,recipient:'جهة تجريبية',topic:'عنوان تجريبي',content:'نص خطاب تجريبي',signers:[b.id],stampRevision:saved.revision});

@@ -32,7 +32,7 @@ function normalizeScopes(mode,input){
  const unique=new Set(scopes.map(s=>JSON.stringify([s.kind,s.module,s.key])));if(unique.size!==scopes.length)fail(400,'النطاق مكرر.');
  return scopes;
 }
-function overlaps(a,b){return a.module===b.module&&(a.kind==='module'||b.kind==='module'||a.kind===b.kind&&a.key===b.key);}
+function overlaps(a,b){return a.module===b.module&&(a.kind==='module'||b.kind==='module'||a.kind!==b.kind||a.key===b.key);}
 function permits(scopes,target,action){return allowed(target.module,action)&&scopes.some(s=>s.module===target.module&&s.actions.includes(action)&&(s.kind==='module'||s.kind===target.kind&&s.key===target.key));}
 function dto(r){return {id:r.id,mode:r.mode,teacherAccount:r.grantee,roleLabel:r.role_label,academicYear:r.academic_year,semester:r.semester,termRevision:r.term_revision,from:r.from_day,to:r.to_day,scopes:r.scopes,reason:r.reason,revision:r.revision,revokedAt:r.revoked_at};}
 const uuid=v=>{if(typeof v!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v))fail(400,'معرّف تكليف غير صالح.');return v;};
@@ -66,7 +66,7 @@ async function revoke(c,session,scope,id,b){
 // target must be produced by a trusted adapter after checking its existing record/module/term binding.
 // Do not use HTTP parameters as trusted targets; an adapter must lock the actual object in this transaction.
 async function authorize(c,session,scope,grantId,target,action,{validateTarget}={}){
- const a=await actor(c,session,'teacher');if(!scope||typeof validateTarget!=='function'||!target||!allowed(target.module,action))fail(403,'الإجراء غير مصرح.');
+ const a=await actor(c,session,'teacher');if(!scope||typeof validateTarget!=='function'||!target||Object.keys(target).length!==3||!['module','record','team','template'].includes(target.kind)||typeof target.key!=='string'||!/^[a-zA-Z0-9_.:-]{1,128}$/.test(target.key)||target.kind==='module'&&target.key!==target.module||!allowed(target.module,action))fail(403,'الإجراء غير مصرح.');
  await schoolLock(c,a.school);
  const now=await localDay(c);
  const g=(await c.query('SELECT '+cols+' FROM hani_school_authority_grants WHERE id=$1 AND school=$2 AND grantee=$3 AND academic_year=$4 AND semester=$5 AND term_revision=$6 AND revoked_at IS NULL AND from_day<=$7 AND to_day>=$7 FOR SHARE',[uuid(grantId),a.school,a.id,scope.academicYear,scope.semester,scope.revision,now])).rows[0];
@@ -83,6 +83,16 @@ async function authorize(c,session,scope,grantId,target,action,{validateTarget}=
 async function isAuthorized(ctx,c,a,actions){
  const b=ctx&&brandedProofs.get(ctx);if(!b||b.client!==c||a?.role!=='teacher'||a.id!==ctx.actorAccount||a.school!==ctx.school||!(Array.isArray(actions)?actions:[actions]).includes(ctx.action))return false;
  return (await c.query('SELECT txid_current()::text AS tx')).rows[0].tx===b.tx;
+}
+function snapshot(ctx){
+ if(!ctx||!brandedProofs.has(ctx)||!validReceipt(ctx))fail(403,'لا توجد صلاحية مؤكدة.');
+ return Object.freeze({...ctx,target:Object.freeze({...ctx.target})});
+}
+function validReceipt(p){
+ const keys=['grantId','grantRevision','mode','school','principalAccount','principalName','schoolName','actorAccount','actorName','actorRole','academicYear','semester','action','target','effectiveDay'];
+ if(!p||typeof p!=='object'||Object.keys(p).length!==keys.length||keys.some(k=>!Object.hasOwn(p,k)))return false;
+ const text=v=>typeof v==='string'&&v.trim()===v&&v.length>0&&v.length<=150&&!/[\p{Cc}\p{Cf}]/u.test(v);
+ return /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(p.grantId)&&p.grantRevision===1&&['acting','responsibility'].includes(p.mode)&&['school','principalAccount','principalName','schoolName','actorAccount','actorName','actorRole'].every(k=>text(p[k]))&&p.actorAccount!==p.principalAccount&&/^\d{4}$/.test(p.academicYear)&&[1,2].includes(p.semester)&&day(p.effectiveDay)&&p.target&&Object.keys(p.target).length===3&&['module','record','team','template'].includes(p.target.kind)&&typeof p.target.key==='string'&&/^[a-zA-Z0-9_.:-]{1,128}$/.test(p.target.key)&&allowed(p.target.module,p.action)&&(p.target.kind!=='module'||p.target.key===p.target.module);
 }
 async function list(c,session,scope,role){
  const a=await actor(c,session,role);if(!scope||!['manager','teacher'].includes(role))fail(403,'غير مصرح.');
@@ -108,4 +118,4 @@ async function managerWrite(c,session,scope,targets,action,{validateTargets}={})
  return true;
 }
 async function directory(c,session){const a=await actor(c,session,'manager');const rows=(await c.query("SELECT id FROM hani_sign_accounts WHERE school=$1 AND role='teacher' AND active ORDER BY id",[a.school])).rows;const out=[];for(const r of rows){try{const x=await verifiedTeacher(c,a,r.id);out.push({account:x.id,name:x.name,roles:x.roles});}catch(e){if(![403,409,400].includes(e.status))throw e;}}return out;}
-module.exports={isAuthorized,directory,MODULES,moduleList,normalizeScopes,permits,create,revoke,authorize,list,managerWrite};
+module.exports={snapshot,validReceipt,profile:actor,isAuthorized,directory,MODULES,moduleList,normalizeScopes,permits,create,revoke,authorize,list,managerWrite};

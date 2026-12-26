@@ -61,3 +61,58 @@ body[data-authority-workspace] .topbar{background:#155440}
 }
 
 .authority-choice:not(.authority-choice-small) .authority-tile::after{content:'دخول البوابة';display:block;background:#155440;color:white;border-radius:12px;width:min(86%,300px);font-weight:800;padding:8px 10px;margin-top:5px}.authority-choice:not(.authority-choice-small) .authority-tile.authority-blue::after{background:#234e85}.extra-tile-shell>.authority-assigned{position:relative;display:block;margin:4px 0 0}
+
+/* Approved single-screen iPad form: compact content, not a reduced or hidden submit. */
+#view:has([data-view=authority-create]){padding-top:9px;padding-bottom:12px}
+[data-view=authority-create].authority-surface{gap:7px}
+[data-view=authority-create] .authority-heading{font-size:1.45rem;line-height:1.25;margin:0}
+[data-view=authority-create] .authority-panel{padding:11px 15px;gap:5px;border-radius:16px}
+[data-view=authority-create] .authority-panel>h2{font-size:1.07rem;line-height:1.2;font-weight:800}
+[data-view=authority-create] .authority-panel>p{font-size:.78rem;line-height:1.35;margin:0 0 3px}
+[data-view=authority-create] .authority-form{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:9px 14px;align-items:stretch}
+[data-view=authority-create] .authority-fields{gap:6px;align-content:start}
+[data-view=authority-create] .authority-field{gap:2px;font-size:.76rem;line-height:1.2}
+[data-view=authority-create] .authority-field input,[data-view=authority-create] .authority-field select{min-height:36px!important;height:36px;font-size:.93rem;padding:4px 9px;line-height:1.25;border-radius:9px;box-shadow:none}
+[data-view=authority-create] .authority-pair{gap:7px}
+[data-view=authority-create] .authority-field-inline{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:7px}
+[data-view=authority-create] .authority-date-field{position:relative}
+[data-view=authority-create] .authority-hijri-input{direction:ltr;text-align:right;padding-left:28px!important;font-weight:800;font-variant-numeric:tabular-nums}
+[data-view=authority-create] .authority-date-suffix{position:absolute;inset-inline-end:9px;bottom:9px;font-size:.74rem;color:#48695c;pointer-events:none}
+[data-view=authority-create] .authority-fields h3,[data-view=authority-create] .authority-mini-heading{font-size:.96rem;line-height:1.22;margin:1px 0 0;font-weight:800}
+[data-view=authority-create] .authority-checks{gap:5px;grid-template-columns:repeat(2,minmax(0,1fr))}
+[data-view=authority-create] .authority-check{min-height:42px;padding:4px 7px;gap:2px 6px;border-radius:8px;align-content:center}
+[data-view=authority-create] .authority-check input{width:17px;height:17px}
+[data-view=authority-create] .authority-check strong{font-size:.83rem;line-height:1.2;flex:1;min-width:0}
+[data-view=authority-create] .authority-check small{font-size:.64rem;line-height:1.08;margin-inline-start:23px}
+[data-view=authority-create] .authority-notes{padding:12px 15px;gap:8px;align-content:start;border-radius:15px}
+[data-view=authority-create] .authority-notes h3{font-size:1.03rem;font-weight:800;line-height:1.3;margin:0 0 4px}
+[data-view=authority-create] .authority-notes p{font-size:.87rem;line-height:1.42;margin:0}
+[data-view=authority-create] .authority-action{min-height:46px;padding:7px 14px;font-size:1.02rem;border-radius:12px;margin:1px 0 0}
+[data-view=authority-create] .authority-duration-choice{min-height:37px;border:1px solid #bfd6c7;border-radius:9px;background:white;color:#155440;font-weight:750;font-size:.83rem;padding:5px 8px}
+[data-view=authority-create] .authority-duration-choice[aria-pressed=true]{background:#e1f0e6;border-color:#83bf9f}
+[data-view=authority-create] .authority-period-caption{font-size:.77rem;line-height:1.2}
+[data-view=authority-create] .authority-status{padding:6px 8px;font-size:.77rem}
+.authority-choice-welcome{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px}
+.authority-choice-welcome>div{display:grid;gap:3px}
+.authority-role-icon{display:grid;place-items:center;background:white;border:1px solid #bad1c1;border-radius:13px;min-width:72px;height:49px;font-size:1.05rem;font-weight:850}
+.authority-tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.authority-tiles .authority-tile{min-height:99px;padding:11px;gap:5px}
+.authority-tiles .authority-tile strong{font-size:1.25rem}
+.authority-tiles .authority-tile small{font-size:.77rem;line-height:1.3}
+/* Badge is part of the assigned card, not an extra grid row or overlapping sibling. */
+.folder-wrap>.authority-assigned,.extra-tile-shell>.authority-assigned{position:absolute;bottom:9px;left:10px;right:10px;display:block;margin:0;padding:5px 9px;z-index:2;pointer-events:none;color:#1b447f;background:#e5eefc;border-color:#afc7e5;white-space:normal;overflow-wrap:anywhere;line-height:1.25;font-size:.82rem}
+.folder-wrap:has(>.authority-assigned)>.folder,.extra-tile-shell:has(>.authority-assigned)>.extra-tile{padding-bottom:42px}
+@media(max-width:650px){
+ #view:has([data-view=authority-create]){padding-top:8px}
+ [data-view=authority-create] .authority-form{grid-template-columns:1fr;gap:9px}
+ [data-view=authority-create] .authority-panel{padding:11px;gap:6px}
+ [data-view=authority-create] .authority-notes{grid-row:auto}
+ [data-view=authority-create] .authority-field input,[data-view=authority-create] .authority-field select{font-size:.86rem;min-height:39px!important;height:39px}
+ [data-view=authority-create] .authority-action{min-height:48px}
+ .authority-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .authority-tiles .authority-tile{min-height:90px}
+ .authority-tiles .authority-tile strong{font-size:1.04rem}
+ .authority-choice-welcome{grid-template-columns:1fr;gap:6px}
+ .authority-role-icon{min-width:54px;height:35px;font-size:.85rem}
+ .authority-choice .authority-tile{min-height:162px}
+}

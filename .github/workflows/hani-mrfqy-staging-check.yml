@@ -1,7 +1,7 @@
 name: Mrfqy rootless staging rehearsal
 on:
   push:
-    branches: [task/human-signature-date-20261226, task/human-pdf-regressions-20261226, task/clean-v5-integrated-preview-final-20261226, task/teacher-personal-completed-regressions-20261226, task/director-portfolio-20261226, task/manager-identity-20261225, task/clean-v5-integrated-20261225, task/v5-guides-meetings-integrated-20261224, task/v5-student-absence-compact-20261224, task/v5-21-app-shell-notification-integrated-20261224, task/v5-notification-bell-states-20261224, task/v5-role-isolated-sessions-20261224, dot-v5-supervisor-integrated-20261223, task/dot-school-features-letter-isolated-20261222, task/dot-v5-original-mrfqy-20261222, hani-v5-device-tasks-20261220, hani-v5-daily-workflow-20261220, hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219, hani-v5-native-hosted-pilot-20261219, hani-v5-counter-stage-preview, task/v5-absence-complete-20261224, task/v5-academic-terms-deployment-20261224, task/v5-academic-full-integration-20261224, task/v5-bound-release-bootstrap-20261225, task/v5-prelaunch-02-checkpoint-20261225]
+    branches: [task/official-identity-privacy-20261226, task/human-signature-date-20261226, task/human-pdf-regressions-20261226, task/clean-v5-integrated-preview-final-20261226, task/teacher-personal-completed-regressions-20261226, task/director-portfolio-20261226, task/manager-identity-20261225, task/clean-v5-integrated-20261225, task/v5-guides-meetings-integrated-20261224, task/v5-student-absence-compact-20261224, task/v5-21-app-shell-notification-integrated-20261224, task/v5-notification-bell-states-20261224, task/v5-role-isolated-sessions-20261224, dot-v5-supervisor-integrated-20261223, task/dot-school-features-letter-isolated-20261222, task/dot-v5-original-mrfqy-20261222, hani-v5-device-tasks-20261220, hani-v5-daily-workflow-20261220, hani-v5-6-development, hani-staff-reconciliation-integration, hani-staff-reconciliation-staging-preview, hani-v6-owner-permissions-integrated-20261219, hani-v5-native-hosted-pilot-20261219, hani-v5-counter-stage-preview, task/v5-absence-complete-20261224, task/v5-academic-terms-deployment-20261224, task/v5-academic-full-integration-20261224, task/v5-bound-release-bootstrap-20261225, task/v5-prelaunch-02-checkpoint-20261225]
     paths:
       - 'server-development/v5-meeting-date.cjs'
       - 'tests/hani-modern-record-preview.pg.browser.cjs'
@@ -35,6 +35,7 @@ on:
       - 'deploy/academic-terms-release.txt'
       - 'deploy/manager-identity-release.txt'
       - 'deploy/director-portfolio-release.txt'
+      - 'deploy/official-identity-release.txt'
       - 'hani-messages.*'
       - 'hani-school-notices.*'
       - 'hani-teacher-portfolio.*'
@@ -219,6 +220,13 @@ jobs:
             test "$(cat "$HOME/.hani-mrfqy-staging/director-portfolio-stage.sha")" = "$(sha256sum server-development/director-portfolio.sql | cut -d' ' -f1)"
             test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM public.hani_director_portfolio_evidence")" = 0
             test "$(podman inspect --format '{{range .Config.Env}}{{println .}}{{end}}' hani-mrfqy-stage-app | sed -n 's/^HANI_DIRECTOR_PORTFOLIO=//p')" = ENABLE_DIRECTOR_PORTFOLIO_V1
+          fi
+          if [[ -f deploy/official-identity-release.txt ]]; then
+            grep -qx HANI_OFFICIAL_IDENTITY_MIGRATION_PRESERVED_ALL_44_TABLES "$RUNNER_TEMP/update.log"
+            grep -qx HANI_OFFICIAL_IDENTITY_HOSTED_READY "$RUNNER_TEMP/update.log"
+            test "$(cat "$HOME/.hani-mrfqy-staging/official-identity-stage.sha")" = "$(sha256sum server-development/student-official-identity.sql | cut -d' ' -f1)"
+            test "$(podman exec hani-mrfqy-stage-db psql -X -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM public.hani_official_identity_migration WHERE version=1")" = 1
+            test "$(podman inspect --format '{{range .Config.Env}}{{println .}}{{end}}' hani-mrfqy-stage-app | sed -n 's/^HANI_OFFICIAL_IDENTITY=//p')" = ENABLE_OFFICIAL_IDENTITY_V1
           fi
           if [[ -f deploy/supervisor-review-release.txt ]]; then
             grep -qx HANI_SUPERVISOR_REVIEW_MIGRATION_PRESERVED_ALL_37_TABLES "$RUNNER_TEMP/update.log"

@@ -99,3 +99,34 @@ canvas.clean-task-ink,.clean-task-sign-side canvas.clean-task-ink{height:clamp(2
 
 /* Teacher intent is compact in the same existing card and signing surface. */
 .clean-task-intent{display:flex;align-items:center;flex-wrap:wrap;gap:.38rem .65rem;min-width:0;line-height:1.4;text-align:start}.clean-task-card>.clean-task-intent{flex:1 1 100%;margin:0}.clean-task-type{display:inline-flex;align-items:center;max-width:100%;padding:.25rem .65rem;border-radius:10px;border:1px solid #a8c8b7;background:#e6f3ec;color:#174d3e;font-size:.84rem;font-weight:800}.clean-task-intent-action{font-size:.98rem;color:#164d3a;overflow-wrap:anywhere}.clean-task-material>.clean-task-intent{padding:.45rem .55rem;border-radius:12px;background:#f0f8f3;border:1px solid #c3ddce}.clean-task-material>.clean-task-intent .clean-task-intent-action{font-size:1.03rem}.clean-task-card>.clean-task-intent+.clean-task-signature-plan{margin-top:0}
+
+/* Teacher personal tasks only: one slim, full-width, RTL row per transaction. */
+.clean-teacher-task-heading{margin:0 0 3px;flex-wrap:nowrap}
+.clean-teacher-task-heading h2{font-size:clamp(1.25rem,2vw,1.65rem)}
+.clean-teacher-task-heading .btn{min-height:36px;padding:.35rem .7rem;font-size:.86rem}
+.clean-teacher-task-count{margin:0 0 4px;font-size:.88rem;line-height:1.25}
+.clean-teacher-task-tabs{margin:4px 0 10px;gap:7px}
+.clean-teacher-task-tabs button{padding:4px 5px;gap:1px;min-height:54px;box-shadow:0 2px 0 #dbe8df}
+.clean-teacher-task-tabs strong{font-size:1.65rem;line-height:1.12}
+.clean-teacher-task-tabs span{font-size:.82rem;line-height:1.25}
+.clean-teacher-task-list{gap:6px}
+.clean-teacher-task-list>.clean-task-card{display:grid;direction:rtl;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;column-gap:12px;row-gap:3px;padding:6px 11px;min-height:58px;box-sizing:border-box;border-radius:13px;box-shadow:0 2px 0 #c6dcd0,0 4px 7px #254e3910}
+.clean-teacher-task-list .clean-task-open{grid-column:1;grid-row:1;min-height:24px;padding:0;text-align:right;font-size:1rem;font-weight:800;line-height:1.3;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.clean-teacher-task-list>.clean-task-card>.clean-task-badge{grid-column:2;grid-row:1;justify-self:end;padding:3px 8px;font-size:.78rem}
+.clean-teacher-task-list .clean-task-card>.clean-task-intent{grid-column:1;grid-row:2;gap:3px 7px;min-width:0}
+.clean-teacher-task-list .clean-task-type{font-size:.75rem;padding:2px 6px;border-radius:7px;background:#e2f1e9;white-space:normal}
+.clean-teacher-task-list .clean-task-intent-action{font-size:.85rem;line-height:1.22}
+.clean-teacher-task-list>.clean-task-card>small{grid-column:2;grid-row:2;justify-self:end;font-size:.72rem;line-height:1.4;max-width:25ch;text-align:left;overflow-wrap:anywhere}
+.clean-teacher-task-list .clean-task-card>.clean-task-signature-plan{grid-column:1/-1;display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;padding:4px 7px;font-size:.74rem;line-height:1.15;border-radius:9px}
+.clean-teacher-task-list .clean-task-signature-plan .row{display:inline-flex;gap:4px;padding:0;margin:0;min-height:0;background:transparent;border:0}
+.clean-teacher-task-list .clean-task-signature-plan .row>span:first-child{font-size:.75rem}
+.clean-teacher-task-list .clean-task-signature-plan .clean-task-badge{font-size:.71rem;padding:2px 5px}
+@media(max-width:620px){
+ .clean-teacher-task-tabs button{min-height:52px;padding:4px 2px}
+ .clean-teacher-task-tabs strong{font-size:1.5rem}.clean-teacher-task-tabs span{font-size:.74rem}
+ .clean-teacher-task-list>.clean-task-card{padding:7px 9px;column-gap:7px;grid-template-rows:auto auto auto;row-gap:4px}
+ .clean-teacher-task-list .clean-task-open{font-size:.93rem}
+ .clean-teacher-task-list .clean-task-card>.clean-task-intent{grid-column:1/-1}
+ .clean-teacher-task-list>.clean-task-card>small{grid-column:1/-1;grid-row:3;max-width:none;justify-self:start;text-align:right}
+ .clean-teacher-task-list .clean-task-card>.clean-task-signature-plan{grid-row:4}
+}

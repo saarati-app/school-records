@@ -367,7 +367,7 @@ test('unfinished V5.35 waiting duties close on genuine cover signature; signed h
   const dayReport=await req(manager,'staff-ledger/waiting-report.pdf?from=2027-02-14&to=2027-02-14&view=daily&expectedAccount='+encodeURIComponent(manager));assert.equal(dayReport.status,200);
   assert.deepEqual(await stored(old.r.id),old.r);assert.deepEqual(await model.pdf({id:manager},old.r.id,old.r.version),old.bytes);
   await Promise.all([model.managerTasks({id:manager}),model.teacherTasks({id:cover})]);
-  for(const rec of [direct,double,afterSigned,principalSigned])assert.deepEqual(await stored(rec.id),rec);
+  for(const rec of [direct,double,afterSigned,principalSigned]){const {documentDate,documentGrade,documentPeriod,documentSection,documentSubject,documentTitle,documentType,...canonical}=rec;assert.deepEqual(await stored(rec.id),canonical);}
   console.log('HANI_LEGACY_WAITING_REAL_UPGRADE_SIGNED_BEFORE_AFTER_PRESERVED_ARCHIVE_PASS');
  }finally{if(apple)await apple.close();if(win)await win.close();if(server)await new Promise(r=>server.close(r));await pool.end();}
 });

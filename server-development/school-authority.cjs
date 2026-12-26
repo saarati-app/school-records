@@ -36,7 +36,7 @@ function overlaps(a,b){return a.module===b.module&&(a.kind==='module'||b.kind===
 function permits(scopes,target,action){return allowed(target.module,action)&&scopes.some(s=>s.module===target.module&&s.actions.includes(action)&&(s.kind==='module'||s.kind===target.kind&&s.key===target.key));}
 function dto(r){return {id:r.id,mode:r.mode,teacherAccount:r.grantee,roleLabel:r.role_label,academicYear:r.academic_year,semester:r.semester,termRevision:r.term_revision,from:r.from_day,to:r.to_day,scopes:r.scopes,reason:r.reason,revision:r.revision,revokedAt:r.revoked_at,replacementFor:r.replacement_for||null};}
 const uuid=v=>{if(typeof v!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v))fail(400,'معرّف تكليف غير صالح.');return v;};
-const cols='id,school,issuer,grantee,role_label,mode,academic_year,semester,term_revision,from_day::text,to_day::text,scopes,reason,revision,revoked_at,(to_jsonb(hani_school_authority_grants)->>\'replacement_for\') AS replacement_for';
+const cols='id,school,issuer,grantee,role_label,mode,academic_year,semester,term_revision,from_day::text,to_day::text,scopes,reason,revision,revoked_at,(to_jsonb(hani_school_authority_grants)->>\'replacement_for\') AS replacement_for,(to_jsonb(hani_school_authority_grants)->\'replacement_absence_fingerprints\') AS replacement_absence_fingerprints';
 async function actor(c,session,role){const a=(await c.query('SELECT id,school,role FROM hani_sign_accounts WHERE id=$1 AND active FOR SHARE',[session?.id||''])).rows[0];if(!a||a.role!==role)fail(403,'غير مصرح.');return a;}
 async function schoolLock(c,school){await c.query("SELECT pg_advisory_xact_lock(hashtextextended('school-authority:'||$1,0))",[school]);}
 async function localDay(c){return (await c.query("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Riyadh')::date::text AS day")).rows[0].day;}
@@ -45,11 +45,11 @@ async function verifiedTeacher(c,a,id){const t=(await c.query("SELECT a.id,a.sch
 // excuse is still absence; cancellation which removes the factual event restores authority.
 async function absenceRanges(c,school,teacher,from,to){
  const ready=(await c.query("SELECT to_regclass('public.hani_staff_ledger') IS NOT NULL AS ready")).rows[0]?.ready;if(!ready)return [];
- const rows=(await c.query("SELECT event_key,from_day::text AS \"from\",to_day::text AS \"to\" FROM hani_staff_ledger WHERE school=$1 AND teacher=$2 AND kind='absence' AND from_day<=$4 AND to_day>=$3 ORDER BY from_day,event_key",[school,teacher,from,to])).rows;
+ const rows=(await c.query("SELECT event_key,extract(epoch FROM created_at)::text AS created_at,from_day::text AS \"from\",to_day::text AS \"to\" FROM hani_staff_ledger WHERE school=$1 AND teacher=$2 AND kind='absence' AND from_day<=$4 AND to_day>=$3 ORDER BY from_day,event_key",[school,teacher,from,to])).rows;
  const ids=rows.map(r=>'absence-'+createHash('sha256').update(JSON.stringify([school,r.event_key])).digest('hex'));
  const docs=ids.length?(await c.query('SELECT id,state FROM hani_sign_records WHERE school=$1 AND id=ANY($2::text[])',[school,ids])).rows:[];
  const approved=new Set(docs.filter(d=>!d.state.cancelled&&d.state.approval&&require('./sequential-policy.cjs').verify(d.state)).map(d=>d.id));
- return rows.map((r,i)=>({from:r.from,to:r.to,status:approved.has(ids[i])?'approved':'pending'}));
+ return rows.map((r,i)=>({from:r.from,to:r.to,status:approved.has(ids[i])?'approved':'pending',fingerprint:createHash('sha256').update(JSON.stringify([school,teacher,r.event_key,r.created_at,r.from,r.to])).digest('hex')}));
 }
 function covered(ranges,from,to){
  for(let d=Date.parse(from+'T12:00:00Z'),last=Date.parse(to+'T12:00:00Z');d<=last;d+=86400000){const day=new Date(d).toISOString().slice(0,10);if(!ranges.some(r=>r.from<=day&&r.to>=day))return false;}return true;
@@ -58,7 +58,7 @@ async function available(c,g,now){
  if((await absenceRanges(c,g.school,g.grantee,now,now)).length)return false;
  if(!g.replacement_for)return true;
  const old=(await c.query('SELECT '+cols+' FROM hani_school_authority_grants WHERE id=$1 AND school=$2 AND issuer=$3 AND academic_year=$4 AND semester=$5 AND term_revision=$6 AND revoked_at IS NULL AND from_day<=$7 AND to_day>=$7 FOR SHARE',[g.replacement_for,g.school,g.issuer,g.academic_year,g.semester,g.term_revision,now])).rows[0];
- return !!old&&!old.replacement_for&&old.grantee!==g.grantee&&old.mode===g.mode&&g.scopes.every(s=>old.scopes.some(o=>o.kind===s.kind&&o.module===s.module&&o.key===s.key&&s.actions.every(x=>o.actions.includes(x))))&&(await absenceRanges(c,old.school,old.grantee,now,now)).length>0;
+ return !!old&&!old.replacement_for&&old.grantee!==g.grantee&&old.mode===g.mode&&g.scopes.every(s=>old.scopes.some(o=>o.kind===s.kind&&o.module===s.module&&o.key===s.key&&s.actions.every(x=>o.actions.includes(x))))&&Array.isArray(g.replacement_absence_fingerprints)&&(await absenceRanges(c,old.school,old.grantee,now,now)).some(r=>g.replacement_absence_fingerprints.includes(r.fingerprint));
 }
 async function create(c,session,scope,b,{validateScope,validateAllScopes=false}={}){
  const a=await actor(c,session,'manager');
@@ -74,15 +74,16 @@ async function create(c,session,scope,b,{validateScope,validateAllScopes=false}=
  const conflicts=(await c.query('SELECT '+cols+' FROM hani_school_authority_grants WHERE school=$1 AND academic_year=$2 AND semester=$3 AND revoked_at IS NULL AND from_day<=$4 AND to_day>=$5 FOR UPDATE',[a.school,scope.academicYear,scope.semester,b.to,b.from])).rows;
  const absences=await absenceRanges(c,a.school,grantee.id,b.from,b.to);
  if((b.mode==='acting'||b.replacementFor)&&absences.length)fail(409,'المعلم المختار مسجل غائبًا خلال المدة المحددة؛ اختر معلمًا متاحًا أو غيّر الفترة.');
- let original=null;
+ let original=null,sourceAbsences=[];
  if(b.replacementFor!==undefined){
   original=conflicts.find(g=>g.id===uuid(b.replacementFor)&&g.issuer===a.id&&!g.replacement_for&&g.grantee!==grantee.id&&g.mode===b.mode&&g.term_revision===scope.revision&&g.from_day<=b.from&&g.to_day>=b.to);
-  if(!original||!scopes.every(s=>original.scopes.some(o=>o.kind===s.kind&&o.module===s.module&&o.key===s.key&&s.actions.every(x=>o.actions.includes(x))))||!covered(await absenceRanges(c,a.school,original.grantee,b.from,b.to),b.from,b.to))fail(409,'البديل متاح فقط لنطاق التكليف الأصلي خلال أيام الغياب الفعلية.');
+  if(!original||!scopes.every(s=>original.scopes.some(o=>o.kind===s.kind&&o.module===s.module&&o.key===s.key&&s.actions.every(x=>o.actions.includes(x)))) )fail(409,'البديل متاح فقط لنطاق التكليف الأصلي خلال أيام الغياب الفعلية.');
+  sourceAbsences=await absenceRanges(c,a.school,original.grantee,b.from,b.to);if(sourceAbsences.length>366||!covered(sourceAbsences,b.from,b.to))fail(409,'البديل متاح فقط خلال أيام الغياب الفعلية.');
  }
  // Acting director is exclusive. Explicit overlapping responsibilities are rejected, not silently overridden.
  if(conflicts.some(g=>g.id!==original?.id&&(g.mode==='acting'&&b.mode==='acting'||g.scopes.some(x=>scopes.some(y=>overlaps(x,y))))))fail(409,'يوجد تكليف متداخل؛ ألغِه أو حدّد نطاقًا أو فترة أخرى.');
  const params=[randomUUID(),a.school,a.id,grantee.id,roleLabel,b.mode,scope.academicYear,scope.semester,scope.revision,b.from,b.to,JSON.stringify(scopes),reason];
- const row=(await c.query('INSERT INTO hani_school_authority_grants(id,school,issuer,grantee,role_label,mode,academic_year,semester,term_revision,from_day,to_day,scopes,reason'+(original?',replacement_for':'')+') VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13'+(original?',$14':'')+') RETURNING '+cols,original?[...params,original.id]:params)).rows[0];return dto(row);
+ const row=(await c.query('INSERT INTO hani_school_authority_grants(id,school,issuer,grantee,role_label,mode,academic_year,semester,term_revision,from_day,to_day,scopes,reason'+(original?',replacement_for,replacement_absence_fingerprints':'')+') VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13'+(original?',$14,$15':'')+') RETURNING '+cols,original?[...params,original.id,sourceAbsences.map(r=>r.fingerprint)]:params)).rows[0];return dto(row);
 }
 async function revoke(c,session,scope,id,b){
  const a=await actor(c,session,'manager');exactKeys(b,['expectedAccount','revision']);if(b.expectedAccount!==a.id||!scope)fail(403,'غير مصرح.');
@@ -139,7 +140,7 @@ async function list(c,session,scope,role){
  await term.lockCurrent(c,a,scope,scope.from,scope.to);
  const rows=(await c.query('SELECT '+cols+' FROM hani_school_authority_grants WHERE school=$1 AND academic_year=$2 AND semester=$3 AND '+(role==='manager'?'issuer=$4':"grantee=$4 AND revoked_at IS NULL AND term_revision=$5 AND EXISTS(SELECT 1 FROM hani_sign_accounts mgr WHERE mgr.id=hani_school_authority_grants.issuer AND mgr.school=hani_school_authority_grants.school AND mgr.role='manager' AND mgr.active) AND from_day<=(clock_timestamp() AT TIME ZONE 'Asia/Riyadh')::date AND to_day>=(clock_timestamp() AT TIME ZONE 'Asia/Riyadh')::date")+' ORDER BY created_at DESC',role==='manager'?[a.school,scope.academicYear,scope.semester,a.id]:[a.school,scope.academicYear,scope.semester,a.id,scope.revision])).rows;
  if(role==='teacher'){if(!rows.length)return [];let t;try{t=await verifiedTeacher(c,a,a.id);}catch(e){if([403,409,400].includes(e.status))return [];throw e;}const eligible=[];for(const g of rows)if(t.roles.includes(g.role_label)&&await available(c,g,await localDay(c)))eligible.push(dto(g));return eligible;}
- const now=await localDay(c),out=[];for(const g of rows){const active=!g.revoked_at&&g.from_day<=now&&g.to_day>=now;const absences=!g.revoked_at&&g.to_day>=now?await absenceRanges(c,g.school,g.grantee,g.from_day<now?now:g.from_day,g.to_day):[];out.push({...dto(g),absences,available:active?await available(c,g,now):false});}return out;
+ const now=await localDay(c),out=[];for(const g of rows){const active=!g.revoked_at&&g.from_day<=now&&g.to_day>=now;const absences=!g.revoked_at&&g.to_day>=now?await absenceRanges(c,g.school,g.grantee,g.from_day<now?now:g.from_day,g.to_day):[];out.push({...dto(g),absences:absences.map(({fingerprint,...r})=>r),available:active?await available(c,g,now):false});}return out;
 }
 // Manager keeps read/review/revoke. A delegated operational write is exclusive while an applicable grant is active.
 // The adapter must derive and lock a complete canonical target chain (record + owning team/template where applicable).
@@ -157,5 +158,5 @@ async function managerWrite(c,session,scope,targets,action,{validateTargets}={})
  }
  return true;
 }
-async function directory(c,session,scope=null){const a=await actor(c,session,'manager');const rows=(await c.query("SELECT id FROM hani_sign_accounts WHERE school=$1 AND role='teacher' AND active ORDER BY id",[a.school])).rows;const out=[];for(const r of rows){try{const x=await verifiedTeacher(c,a,r.id);out.push({account:x.id,name:x.name,roles:x.roles,...(scope?{absences:await absenceRanges(c,a.school,x.id,scope.from,scope.to)}:{})});}catch(e){if(![403,409,400].includes(e.status))throw e;}}return out;}
+async function directory(c,session,scope=null){const a=await actor(c,session,'manager');const rows=(await c.query("SELECT id FROM hani_sign_accounts WHERE school=$1 AND role='teacher' AND active ORDER BY id",[a.school])).rows;const out=[];for(const r of rows){try{const x=await verifiedTeacher(c,a,r.id);out.push({account:x.id,name:x.name,roles:x.roles,...(scope?{absences:(await absenceRanges(c,a.school,x.id,scope.from,scope.to)).map(({fingerprint,...r})=>r)}:{})});}catch(e){if(![403,409,400].includes(e.status))throw e;}}return out;}
 module.exports={snapshot,validReceipt,profile:actor,isAuthorized,directory,MODULES,moduleList,normalizeScopes,permits,create,revoke,replace,authorize,list,managerWrite,absenceRanges};

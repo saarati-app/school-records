@@ -166,6 +166,13 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
   await deny(c=>A.authorize(c,other,scope,substitute.id,paperTarget,'approve',allowTarget),403);
   assert.equal((await tx(c=>A.authorize(c,t,scope,replaced.id,paperTarget,'approve',allowTarget))).actorAccount,t.id);
   await deny(c=>A.managerWrite(c,m,scope,[paperTarget],'approve',allowTargets),409);
+  // A new factual occurrence during the former coverage interval cannot revive the old substitute.
+  await pool.query("INSERT INTO hani_staff_ledger(school,event_key,teacher,kind,from_day,to_day,note,created_by) VALUES($1,'new-coverage-fixture','t','absence',$2,$2,'New synthetic absence','m')",[school,dates.today]);
+  await deny(c=>A.authorize(c,other,scope,substitute.id,paperTarget,'approve',allowTarget),403);
+  assert.equal(await tx(c=>A.managerWrite(c,m,scope,[paperTarget],'approve',allowTargets)),true);
+  await pool.query("DELETE FROM hani_staff_ledger WHERE school=$1 AND event_key='new-coverage-fixture'",[school]);
+  assert.equal((await pool.query('SELECT cardinality(replacement_absence_fingerprints) AS n FROM hani_school_authority_grants WHERE id=$1',[substitute.id])).rows[0].n,1);
+  assert.equal(Object.hasOwn(substitute,'replacement_absence_fingerprints'),false);
   await tx(c=>A.revoke(c,m,scope,substitute.id,{expectedAccount:'m',revision:1}));
   await tx(c=>A.revoke(c,m,scope,replaced.id,{expectedAccount:'m',revision:1}));
   console.log('HANI_AUTHORITY_ATOMIC_SCOPE_EDIT_AND_TEMPORARY_ABSENCE_COVERAGE_PASS');

@@ -1,12 +1,18 @@
 name: Dot exact absence withdrawal and preserved history
 on:
   push:
-    branches: [task/v5-final-clean-release-20261226, hani-v5-6-development, task/v5-grouped-exact-docs-20261225, task/v5-formal-waiting-doc-20261225, task/v5-formal-absence-cancel-20261225, task/v5-clean-absence-engine-20261225, task/v5-staff-card-menu-20261225, task/v5-absence-card-delete-20261225, task/v5-absence-withdrawal-20261224, task/v5-manager-archive-plan-withdrawal-integrated-20261224, task/v5-revision-supervisor-renderer-identity-integrated-20261224, task/v5-absence-complete-20261224, task/clean-v5-integrated-20261225]
+    branches: [task/browser-matrix-isolation-20261226, task/v5-final-clean-release-20261226, hani-v5-6-development, task/v5-grouped-exact-docs-20261225, task/v5-formal-waiting-doc-20261225, task/v5-formal-absence-cancel-20261225, task/v5-clean-absence-engine-20261225, task/v5-staff-card-menu-20261225, task/v5-absence-card-delete-20261225, task/v5-absence-withdrawal-20261224, task/v5-manager-archive-plan-withdrawal-integrated-20261224, task/v5-revision-supervisor-renderer-identity-integrated-20261224, task/v5-absence-complete-20261224, task/clean-v5-integrated-20261225]
 
 permissions:
   contents: read
 jobs:
   browser:
+    name: browser (${{ matrix.device }})
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        device: [chromium, webkit-ipad-portrait, webkit-ipad-landscape]
     runs-on: ubuntu-24.04
     container: mcr.microsoft.com/playwright:v1.58.2-noble
     timeout-minutes: 12
@@ -19,6 +25,7 @@ jobs:
           POSTGRES_DB: hani_withdraw_absence
         options: --health-cmd "pg_isready -U hani_test -d hani_withdraw_absence" --health-interval 5s --health-timeout 5s --health-retries 12
     env:
+      HANI_WITHDRAW_BROWSER_DEVICE: ${{ matrix.device }}
       HANI_WITHDRAW_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_withdraw_absence
       HANI_PDF_PYTHON: /usr/bin/python3
       HANI_PDF_TIMEOUT_MS: '30000'

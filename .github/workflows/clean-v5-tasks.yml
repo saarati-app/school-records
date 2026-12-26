@@ -1,11 +1,17 @@
 name: Clean V5 task views real PG browser
 on:
   push:
-    branches: [task/v5-final-clean-release-20261226, hani-v5-6-development, task/clean-official-pdf-human-20261226, task/clean-task-popup-witness-width-20261226, task/clean-rebuild-teacher-sign-return-20261226, task/clean-v5-role-tasks-20261225, task/clean-v5-integrated-20261225]
+    branches: [task/browser-matrix-isolation-20261226, task/v5-final-clean-release-20261226, hani-v5-6-development, task/clean-official-pdf-human-20261226, task/clean-task-popup-witness-width-20261226, task/clean-rebuild-teacher-sign-return-20261226, task/clean-v5-role-tasks-20261225, task/clean-v5-integrated-20261225]
 permissions:
   contents: read
 jobs:
   browser:
+    name: browser (${{ matrix.device }})
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        device: [desktop, ipad, iphone]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     container: mcr.microsoft.com/playwright:v1.58.2-noble
@@ -18,6 +24,7 @@ jobs:
           POSTGRES_DB: hani_clean_tasks
         options: --health-cmd "pg_isready -U hani_test -d hani_clean_tasks" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
+      HANI_TASK_BROWSER_DEVICE: ${{ matrix.device }}
       CLEAN_TASKS_DB: postgresql://hani_test:isolated_test@postgres:5432/hani_clean_tasks
       HANI_PDF_PYTHON: /usr/bin/python3
       HANI_PDF_TIMEOUT_MS: '30000'

@@ -156,7 +156,7 @@ function outgoingMetrics(gg,summary){
  return valid?{...summary,transactions:gg.outgoing.length,parentReplies}:null;
 }
 export function outgoingCountLabel(m,{includeTransactions=false}={}){if(!m)return null;return [includeTransactions?'المعاملات: '+arabicCount(m.transactions):'معاملات', 'التواقيع: '+arabicCount(m.pendingSignatures),'الأشخاص: '+arabicCount(m.pendingPeople),...(m.parentReplies?['إفادات أولياء الأمور: '+arabicCount(m.parentReplies)]:[])].join(' · ');}
-function teacherWaiting(r){return r?.teacherTaskStage||{label:'بانتظار اعتماد المدير',noAction:'لا إجراء مطلوب منك الآن'};}
+function teacherWaiting(r){return r?.teacherTaskStage||{label:'لا إجراء مطلوب منك الآن',noAction:'لا إجراء مطلوب منك الآن'};}
 export function teacherWaitingGroup(){return 'بانتظار اعتماد المدير';}
 export async function taskCounts(ctx){const {data,rs,workflow,summary}=await loadTaskData(ctx),groups=groupTasks(data,rs,workflow),counts=Object.fromEntries(Object.entries(groups).map(([key,rows])=>[key,rows.length]));return ctx.me.role==='manager'?{...counts,outgoingMetrics:outgoingMetrics(groups,summary)}:ctx.me.role==='teacher'?{...counts,teacherOutgoingLabel:teacherWaitingGroup(groups.outgoing)}:counts;}
 function listView(root,ctx,route){

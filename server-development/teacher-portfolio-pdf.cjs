@@ -115,6 +115,11 @@ function placeImage(page,image,orientation){
 }
 let active=0;
 async function renderPortfolio(args){
+ const cache=require('./private-pdf-cache.cjs');if(!cache.enabled()||!Array.isArray(args?.rows)||args.rows.some(r=>!r||typeof r!=='object'))return renderPortfolioFresh(args);
+ const {rows,...meta}=args;const descriptors=rows.map(({content,...row})=>({...row,contentDigest:Buffer.isBuffer(content)?createHash('sha256').update(content).digest('hex'):null}));
+ return cache.render(['complete-portfolio-v1',meta,descriptors],()=>renderPortfolioFresh(args));
+}
+async function renderPortfolioFresh(args){
  if(active>=2)fail(503,'يجري تجهيز ملفات إنجاز أخرى؛ حاول بعد قليل.');
  active++;
  try {

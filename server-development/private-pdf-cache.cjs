@@ -5,11 +5,11 @@
 // term and route. No browser storage, no explicit identity export, no POST.
 const {AsyncLocalStorage}=require('node:async_hooks'),{createHash}=require('node:crypto');
 const scope=new AsyncLocalStorage(),cache=new Map(),pending=new Map();
-const TTL=20*60*1000,MAX_BYTES=48*1024*1024,MAX_COUNT=128,MAX_ENTRY=5*1024*1024;let used=0,hits=0,misses=0,joined=0;
+const TTL=20*60*1000,MAX_BYTES=64*1024*1024,MAX_COUNT=128,MAX_ENTRY=24*1024*1024;let used=0,hits=0,misses=0,joined=0;
 const hash=x=>createHash('sha256').update(x).digest('hex');
 function enter(actor,req,pathname){
  if(req.method!=='GET'||req.headers['x-hani-authority-grant']!==undefined||req.headers['x-hani-official-export']!==undefined)return;
- if(!/^(?:\/api\/signing\/(?:records\/[a-zA-Z0-9_-]{1,128}\/(?:pdf|preview-pdf)|(?:teacher|director|supervisor)-portfolio\/pdf|staff-ledger\/archive\.pdf|clean-hodoor\/archive\.pdf|clean-documents\/(?:templates\/[a-zA-Z0-9_-]+|weekly\/(?:[a-zA-Z0-9_-]+\/)?cumulative\.pdf)|authority-review\/pdf))$/.test(pathname))return;
+ if(!/^(?:\/api\/signing\/(?:records\/[a-zA-Z0-9_-]{1,128}\/(?:pdf|preview-pdf)|(?:teacher|director|supervisor)-portfolio\/pdf|staff-ledger\/(?:archive|personal|cumulative|waiting-report|preview-template)\.pdf|clean-hodoor\/archive\.pdf|paper-attendance\/template\.pdf|attendance\/(?:day-archive\.pdf|parent-daily\.pdf|daily\.pdf|review-pdf)|clean-documents\/(?:templates\/[a-zA-Z0-9_-]+|weekly\/(?:[a-zA-Z0-9_-]+\/)?cumulative\.pdf)|authority-review\/pdf))$/.test(pathname))return;
  if(!actor?.school||!actor?.role||!actor?.id)return;
  scope.enterWith([actor.school,actor.id,actor.role,pathname,req.headers['x-hani-academic-year']||null,req.headers['x-hani-semester']||null]);
 }
@@ -25,4 +25,4 @@ async function render(input,produce){
  if(pending.size>=8)return run();const job=run();pending.set(key,job);try{return Buffer.from(await job);}finally{pending.delete(key);}
 }
 function stats(){sweep();return {entries:cache.size,bytes:used,pending:pending.size,hits,misses,joined};}
-module.exports={enter,render,stats,reset:()=>scope.enterWith(null)};
+module.exports={enter,render,stats,enabled:()=>!!scope.getStore(),reset:()=>scope.enterWith(null)};

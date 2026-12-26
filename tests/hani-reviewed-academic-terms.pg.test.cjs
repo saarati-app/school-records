@@ -22,8 +22,8 @@ test('reviewed school years/semesters isolate central dated and explicit native 
  assert.equal((await (await call('academic-terms',managerHeaders,term1)).json()).revision,1);
  await call('academic-terms',managerHeaders,{...term2,from:'2027-01-06'},409);
  // Only term one is reviewed. A forged term two header cannot create a
- // new scoped document, notice or portfolio object. Existing exact tasks
- // remain resolvable and can complete even if the viewing term is inactive.
+ // new scoped document, notice or portfolio object. Exact authorized reads
+ // remain possible in the legacy shell, but writes require a reviewed term.
  const ink={version:1,strokes:[{points:[[.1,.1],[.5,.6]],width:.02}]},slots=[{id:'manager',account:m.id,role:'manager'},{id:'teacher',account:teacher.id,role:'teacher'}];
  const one=await (await call('records',scoped(1),{id:'scoped-one',body:'Term one document',slots},201)).json();
  await call('records',scoped(2),{id:'scoped-two',body:'Term two document',slots},409);
@@ -39,15 +39,28 @@ test('reviewed school years/semesters isolate central dated and explicit native 
  assert.equal((await pool.query("SELECT count(*)::int AS n FROM hani_teacher_portfolio_evidence WHERE school=$1 AND id=$2",[school,disabledEvidence.id])).rows[0].n,0);
  assert.equal((await pool.query("SELECT count(*)::int AS n FROM hani_academic_object_scope WHERE school=$1",[school])).rows[0].n,0);
  assert.equal((await get('records/scoped-one',scoped(2))).id,one.id);
- let firstApproved=await (await call('records/'+one.id+'/sign',scoped(2),{version:one.version,slot:'manager',ink,method:'remote'})).json();
- firstApproved=await (await call('records/'+one.id+'/sign',scoped(2,teacherHeaders),{version:firstApproved.version,slot:'teacher',ink,method:'remote'})).json();
- firstApproved=await (await call('records/'+one.id+'/approve',scoped(2),{version:firstApproved.version})).json();assert.ok(policy.verify(firstApproved));const firstDigest=createHash('sha256').update(await records.pdf(m,one.id,firstApproved.version)).digest('hex');
+ await call('records/'+one.id+'/sign',scoped(2),{version:one.version,slot:'manager',ink,method:'remote'},409);
+ assert.equal((await records.read(m,one.id)).version,one.version);
+ let firstApproved=await (await call('records/'+one.id+'/sign',scoped(1),{version:one.version,slot:'manager',ink,method:'remote'})).json();
+ await call('records/'+one.id+'/sign',scoped(2,teacherHeaders),{version:firstApproved.version,slot:'teacher',ink,method:'remote'},409);
+ assert.equal((await records.read(m,one.id)).version,firstApproved.version);
+ firstApproved=await (await call('records/'+one.id+'/sign',scoped(1,teacherHeaders),{version:firstApproved.version,slot:'teacher',ink,method:'remote'})).json();
+ await call('records/'+one.id+'/approve',scoped(2),{version:firstApproved.version},409);
+ assert.equal((await records.read(m,one.id)).version,firstApproved.version);
+ firstApproved=await (await call('records/'+one.id+'/approve',scoped(1),{version:firstApproved.version})).json();assert.ok(policy.verify(firstApproved));const firstDigest=createHash('sha256').update(await records.pdf(m,one.id,firstApproved.version)).digest('hex');
  assert.equal((await get('academic-terms')).terms.length,1);
  // Explicit manager confirmation activates second only in this disposable test.
  await call('academic-terms',managerHeaders,term2);
  assert.equal(createHash('sha256').update(await records.pdf(m,one.id,firstApproved.version)).digest('hex'),firstDigest);
  console.log('HANI_FIRST_TERM_ONLY_NEW_SCOPED_WRITE_GATE_PASS');
  assert.equal((await get('academic-terms')).terms.length,2);assert.equal((await get('academic-terms',otherHeaders)).terms.length,0);
+ // Clean exact-record boundary checks the authoritative term even when a second term is reviewed.
+ const checkedFirst=await terms.resolve(m,{academicYear:'1448',semester:1}),checkedSecond=await terms.resolve(m,{academicYear:'1448',semester:2});
+ assert.equal(await records.assertAcademicScope(m,one.id,checkedFirst),true);
+ assert.equal(await records.assertAcademicScope(teacher,one.id,checkedFirst),true);
+ await assert.rejects(()=>records.assertAcademicScope(m,one.id,checkedSecond),{status:404});
+ await assert.rejects(()=>records.assertAcademicScope(teacher,one.id,checkedSecond),{status:404});
+ assert.equal(createHash('sha256').update(await records.pdf(m,one.id,firstApproved.version)).digest('hex'),firstDigest);
  await call('staff-ledger/archive?academicYear=1448&semester=2',scoped(1),undefined,409);
  await call('staff-ledger/archive',{...managerHeaders,'x-hani-academic-year':'1448'},undefined,400);
  const event=(key,date,kind='late')=>({key,teacher:teacher.id,kind,from:date,to:date,note:key});

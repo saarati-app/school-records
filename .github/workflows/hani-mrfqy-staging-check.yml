@@ -25,6 +25,11 @@ on:
       - 'deploy/pre-launch-checkpoint.py'
       - 'deploy/pre-launch-checkpoint.txt'
       - 'tests/hani-pre-launch-checkpoint.test.py'
+      # The final named checkpoint is an exact source snapshot even for fixture-only corrections.
+      - 'tests/clean-v5-task-shell.pg.browser.cjs'
+      - 'tests/hani-reviewed-academic-terms.pg.test.cjs'
+      - 'tests/clean-documents.pg.browser.cjs'
+      - 'tests/clean-school.pg.browser.cjs'
       - 'docs/project/PRE_LAUNCH_RESTORE_AR.md'
       - '.github/workflows/hani-mrfqy-staging-check.yml'
       - 'deploy/mrfqy-owner-prepare.sh'

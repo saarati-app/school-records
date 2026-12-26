@@ -120,7 +120,11 @@ test('synthetic WebKit paper fallback: distinct attendance signatures, scoped re
   for(const value of [date,fields.year+'-'+fields.month+'-'+fields.day,arrival,departure])assert.ok(extracted.includes(value),'expected in PDF: '+value);
   const archived=await pool.query('SELECT version,pdf FROM hani_sign_pdf_archive WHERE record=$1',[id]);
   assert.equal(archived.rowCount,1);assert.equal(archived.rows[0].version,approved.version);assert.deepEqual(downloaded,archived.rows[0].pdf);
-  const reopened=await signing.change({id:manager},id,approved.version,'reopen',{reason:'تصحيح تجريبي'});
+  // Generic re-open must not bypass the authoritative paper-attendance correction.
+  await assert.rejects(()=>signing.change({id:manager},id,approved.version,'reopen',{reason:'تصحيح تجريبي'}),e=>e.status===409);
+  const reopened=await signing.modifyPaperAttendance({id:manager},id,{expectedAccount:manager,version:approved.version,action:'edit',reason:'تصحيح تجريبي',recipient,notes});
+  assert.ok(reopened.slots.every(s=>!s.ink));assert.equal(reopened.paperAttendance.departure,undefined);
+  assert.deepEqual((await pool.query('SELECT pdf FROM hani_sign_pdf_archive WHERE record=$1 AND version=$2',[id,approved.version])).rows[0].pdf,archived.rows[0].pdf);
   assert.equal(reopened.paperAttendance.arrival,undefined);
   assert.notEqual((await summary()).status,'paper-attendance');
   assert.deepEqual(await signing.pdf({id:manager},id,approved.version),downloaded);

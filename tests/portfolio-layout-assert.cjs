@@ -24,17 +24,18 @@ function verify(sample,catalog,plan,artifactDir,prefix){
     .map(m=>({x:Number(m[1]),y:Number(m[2]),label:normalize(m[5])})).filter(w=>w.x<105&&w.y>100&&/^\d+$/.test(w.label)).sort((a,b)=>a.y-b.y).map(w=>Number(w.label));
   assert.deepEqual(numbers,t.index.map(r=>r.page),'physically rendered page-number column on TOC '+t.pageNumber);
   for(const row of t.index){
-   const divider=physical(row.page);assert.ok(new RegExp('(?:^|\\D)'+row.page+'(?:$|\\D)').test(divider),'divider page label '+row.page+': '+divider);
+   // Actual physical divider is validated by its unique rendered palette below.
    assert.ok(plan.find(p=>p.kind==='divider'&&p.category===row.cat&&p.pageNumber===row.page)?.html.includes(row.heading));
   }
  }
  // Extract category-specific source heading from trusted generated structure;
  // actual category/divider positions are validated via numbered pages + raster.
  for(const d of dividers)assert.ok(d.html.includes(catalog[d.category-1][0]));
-  const named=n=>path.join(artifactDir,fs.readdirSync(artifactDir).find(f=>f.startsWith(prefix+'-'+n+'-')&&f.endsWith('.png')));
- // Actual rendered section background, not CSS declaration alone.
+  // Actual rendered background on EVERY category page, using an
+ // independent raster at the planned physical page number. This detects
+ // misplaced dividers even if Poppler's contextual Arabic text map is wrong.
  const palette=require('../server-development/teacher-portfolio-pdf.cjs').PALETTE;
- execFileSync('/usr/bin/python3',['-c','from PIL import Image; import sys; imgs=[Image.open(p).convert("RGB") for p in sys.argv[1:3]]; rgb=lambda s:tuple(int(s[i:i+2],16) for i in (1,3,5)); expected=[rgb(p) for p in sys.argv[3:5]]; a=[im.getpixel((im.width//3,im.height//6)) for im in imgs]; assert all(sum(abs(v-w) for v,w in zip(x,y))<20 for x,y in zip(a,expected)),(a,expected); assert a[0]!=a[1]',named('section-one'),named('section-two'),palette[0][1],palette[1][1]]);
- return {physical,dividers};
+ execFileSync('/usr/bin/python3',['-c','from PIL import Image; import sys,subprocess,io,json; sample=sys.argv[1]; rows=json.loads(sys.argv[2]); rgb=lambda s:tuple(int(s[i:i+2],16) for i in (1,3,5));\nfor page,hexcolor in rows:\n b=subprocess.run(["pdftoppm","-f",str(page),"-l",str(page),"-r","40","-png",sample],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True).stdout; im=Image.open(io.BytesIO(b)).convert("RGB"); actual=im.getpixel((im.width//3,im.height//6)); expected=rgb(hexcolor); assert sum(abs(v-w) for v,w in zip(actual,expected))<20,(page,actual,expected)',sample,JSON.stringify(dividers.map(d=>[d.pageNumber,palette[d.category-1][1]]))]);
+  return {physical,dividers};
 }
 module.exports={verify};

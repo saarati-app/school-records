@@ -56,3 +56,38 @@
 .clean-documents .doc-assignment-teachers{max-height:180px;overflow:auto;align-content:start}.clean-documents .doc-assignment-teachers .doc-person{min-height:44px;flex:1 0 130px}.clean-documents .doc-assignment-teachers .doc-person:has(input:checked){background:#dcefe4;border-color:#19824e;color:#164c34}.clean-documents .doc-assignment-teachers input[type=radio]{width:20px;height:20px;flex:none;accent-color:#19824e;padding:0;min-height:0}.clean-documents .doc-unbound-staff{width:100%;font-size:.88rem}.clean-documents .doc-unbound-staff button{display:block;margin:5px 0;min-height:38px}
 
 .clean-documents .doc-assignment-stamp{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;border-top:1px solid #c7d9ce;padding-top:7px;margin-top:7px}.clean-documents .doc-assignment-stamp button{min-height:38px;font-size:.86rem;padding:5px 9px}.clean-documents .doc-assignment-stamp .doc-stamp-preview{height:42px;width:52px;object-fit:contain;cursor:pointer}.clean-documents .doc-assignment-stamp small{font-size:.8rem}.clean-documents .doc-assignment-stamp [hidden]{display:none!important}@media(min-width:760px) and (max-height:900px){.clean-documents .doc-kind-assignment .doc-sign-layout .doc-sign-box canvas{height:clamp(260px,36vh,320px)}}
+
+/* Meeting composer: one compact view, expandable source text, no extra route. */
+.clean-documents .doc-kind-meeting .doc-meeting-content,.clean-documents .doc-kind-meeting .doc-meeting-people,.clean-documents .doc-kind-meeting .doc-meeting-review{grid-column:1/-1;min-width:0}
+.clean-documents .doc-kind-meeting .doc-meeting-content{border:1px solid #b6d7c6;border-radius:13px;background:#eff8f2}
+.clean-documents .doc-kind-meeting .doc-meeting-content>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;list-style:none;padding:8px 10px}
+.clean-documents .doc-kind-meeting .doc-meeting-content>summary::-webkit-details-marker{display:none}
+.clean-documents .doc-kind-meeting .doc-meeting-content>summary strong,.clean-documents .doc-kind-meeting .doc-meeting-content>summary small{display:block}
+.clean-documents .doc-kind-meeting .doc-meeting-content>summary small{font-size:.75rem;font-weight:500;color:#456f5a}
+.clean-documents .doc-meeting-edit-pill{border:1px solid #a9cdb9;background:white;color:#146342;border-radius:10px;padding:6px 10px;font-weight:bold;flex:none}
+.clean-documents .doc-kind-meeting .doc-meeting-content[open] .doc-meeting-edit-pill{background:#176b50;color:white}
+.clean-documents .doc-meeting-content-body{display:grid;gap:9px;padding:10px;border-top:1px solid #c5dfd0}
+.clean-documents .doc-meeting-content-body .doc-field textarea{min-height:100px}
+.clean-documents .doc-meeting-task-text,.clean-documents .doc-meeting-formation{font-size:.82rem;color:#315e4a}
+.clean-documents .doc-meeting-task-text p{white-space:pre-wrap;margin:6px 0}
+.clean-documents .doc-meeting-formation summary,.clean-documents .doc-meeting-task-text summary{cursor:pointer;font-weight:700}
+.clean-documents .doc-kind-meeting .doc-meeting-people .doc-pickers{padding:5px;gap:4px;margin:0}
+.clean-documents .doc-kind-meeting .doc-meeting-people .doc-person{flex:1 1 115px;min-height:36px;padding:5px 6px;gap:5px;font-size:.85rem}
+.clean-documents .doc-kind-meeting .doc-meeting-people .doc-person small{display:none}
+.clean-documents .doc-kind-meeting .doc-meeting-people .doc-person:has(input:checked){background:#dcefe4;border-color:#19824e;color:#164c34}
+.clean-documents .doc-meeting-formation{margin:4px 2px 0}
+.clean-documents .doc-meeting-review{display:flex;gap:7px;align-items:center;font-size:.82rem;font-weight:600;padding:6px 5px;color:#174c43}
+.clean-documents .doc-meeting-review input,.clean-documents .doc-meeting-people input{accent-color:#176b50;width:18px;height:18px;flex:none}
+@media(min-width:760px) and (max-height:900px){
+ .clean-documents .doc-form.doc-kind-meeting{padding:9px}
+ .clean-documents .doc-kind-meeting .doc-author-fields,.clean-documents .doc-kind-meeting .doc-sign-layout .doc-sign-box{padding:9px}
+ .clean-documents .doc-kind-meeting .doc-author-fields h3,.clean-documents .doc-kind-meeting .doc-sign-layout .doc-sign-box h3{margin-bottom:6px;font-size:1.15rem}
+ .clean-documents .doc-kind-meeting .doc-sign-layout:not(.no-signature) .doc-fields{gap:6px}
+ .clean-documents .doc-kind-meeting .doc-field{gap:2px;font-size:.88rem}
+ .clean-documents .doc-kind-meeting .doc-field input,.clean-documents .doc-kind-meeting .doc-field select{min-height:36px;padding:5px 8px}
+ .clean-documents .doc-kind-meeting .doc-sign-layout .doc-sign-box canvas{height:clamp(260px,38vh,330px)}
+ .clean-documents .doc-kind-meeting .doc-bottom-preview{margin-top:6px}
+ .clean-documents .doc-kind-meeting .doc-bottom-preview .doc-actions button.primary,.clean-documents .doc-kind-meeting .doc-preview-mini{min-height:52px}
+}
+.clean-documents .doc-kind-meeting .doc-meeting-duties .doc-person{flex-wrap:wrap}
+.clean-documents .doc-kind-meeting .doc-meeting-duties .doc-person small{display:block;flex:1 1 100%;font-size:.68rem;max-width:none;line-height:1.25}

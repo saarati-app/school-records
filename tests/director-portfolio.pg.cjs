@@ -41,7 +41,7 @@ test('director own account, exact scoped signed evidence, immutable upload and l
  const plan=makeStructure({title:'ملف إنجاز مدير المدرسة',ownerName:'مدير تجريبي',schoolName:'مدرسة اختبار',year:'2026-2027',scope,catalog},groups);
  assert.equal(directorDoc.getPageCount(),plan.length+4);
  const {physical,dividers}=require('./portfolio-layout-assert.cjs').verify(sample,catalog,plan,dir,'director');assert.equal(dividers[0].pageNumber,4);assert.equal(dividers.length,19);
- for(const item of plan.filter(p=>p.kind==='item'))assert.match(physical(item.pageNumber+1),/DIRECTOR_FIXTURE_EVIDENCE/);}
+ for(const item of plan.filter(p=>p.kind==='item'&&p.sources.length))assert.match(physical(item.pageNumber+1),/DIRECTOR_FIXTURE_EVIDENCE/);}
  await pool.query("UPDATE hani_sign_pdf_archive SET byte_digest=$1 WHERE record='correct'",['0'.repeat(64)]);await assert.rejects(()=>svc.file(a,meetingEvidence.id,'2026-2027',scope),e=>e.status===409);
  console.log('HANI_DIRECTOR_PORTFOLIO_SCOPE_AND_APPROVED_ARCHIVE_VERIFIED');
  }finally{if(server)await new Promise(r=>server.close(r));if(least)await least.end();await pool.end()}

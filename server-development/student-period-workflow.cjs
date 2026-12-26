@@ -27,7 +27,7 @@ async function pendingEducational(c,school,scope){
    WHERE w.school=$1 AND w.day BETWEEN $2 AND $3 AND w.kind='educational' AND w.status='parent-notified'
    ORDER BY w.day DESC,w.grade,w.section,w.period,w.student`,[school,scope.from,scope.to]);
 }
-function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=null}){
+function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=null,requireApprovalStamp=false}){
  const activeStaff=a=>a.role==='teacher'||a.role==='manager';
  async function permitted(c,a,row,slots){
   const {grade,section}=row.state.profile||{};if(!grade||!section||!slots.length)return [];
@@ -156,7 +156,7 @@ function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=nu
   const stageAvailable=(await c.query("SELECT to_regclass('public.hani_legacy_stage') IS NOT NULL AS ready")).rows[0].ready,localName=stageAvailable?(await c.query("SELECT payload->>'school' AS name FROM hani_legacy_stage WHERE school=$1",[a.school])).rows[0]?.name:null;
   return {school:localName|| (a.school==='hani-acceptance-synthetic'?'مدرسة الحني الابتدائية':'المدرسة'),grade,section,from:date,to:date,students,evidence:ev};
  }
- async function latestArchive(c,a,date,revision=null){return (await c.query("SELECT revision,snapshot,pdf,byte_digest,closed_at,reopened_at FROM hani_student_day_archive WHERE school=$1 AND day=$2 AND ($3::int IS NULL OR revision=$3) ORDER BY revision DESC LIMIT 1",[a.school,date,revision])).rows[0]||null;}
+ async function latestArchive(c,a,date,revision=null){return (await c.query("SELECT revision,snapshot,pdf,byte_digest,closed_at,reopened_at,closed_by FROM hani_student_day_archive WHERE school=$1 AND day=$2 AND ($3::int IS NULL OR revision=$3) ORDER BY revision DESC LIMIT 1",[a.school,date,revision])).rows[0]||null;}
  async function dayVersions(c,a,date){const q=await c.query("SELECT s.id AS student,COALESCE(d.version,0) AS version FROM hani_sign_accounts s LEFT JOIN hani_student_days d ON d.school=s.school AND d.student=s.id AND d.day=$2 LEFT JOIN hani_student_profiles p ON p.school=s.school AND p.student=s.id WHERE s.school=$1 AND s.active AND s.role='student' AND (d.student IS NOT NULL OR p.student IS NOT NULL) ORDER BY s.id",[a.school,date]);return q.rows.map(r=>[r.student,r.version]);}
  return {
  history(session,student,from,to){return tx(async c=>{
@@ -189,15 +189,15 @@ function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=nu
   return {student:studentRow.id,name:studentRow.name,from,to,days,counts:counters};
  })},
  dailyReport(session,date,grade,section){return tx(async c=>{const a=await actor(c,session);if(a.role!=='manager')fail(403,'Manager only');validDate(date);await ready(c);return buildDailyReport(c,a,date,grade,section);})},
- dayArchiveStatus(session,date){return tx(async c=>{const a=await actor(c,session);if(a.role!=='manager')fail(403,'Manager only');validDate(date);if(!await closure.ready(c))return {enabled:false};const current=await closure.current(c,a,date);const history=(await c.query("SELECT day::text AS date,revision,closed_at AS \"closedAt\",reopened_at AS \"reopenedAt\" FROM hani_student_day_archive WHERE school=$1 ORDER BY day DESC,revision DESC LIMIT 500",[a.school])).rows;return {enabled:true,...closure.meta(current),history};})},
+ dayArchiveStatus(session,date){return tx(async c=>{const a=await actor(c,session);if(a.role!=='manager')fail(403,'Manager only');validDate(date);if(!await closure.ready(c))return {enabled:false};const current=await closure.current(c,a,date);const history=(await c.query("SELECT day::text AS date,revision,closed_at AS \"closedAt\",reopened_at AS \"reopenedAt\" FROM hani_student_day_archive WHERE school=$1 ORDER BY day DESC,revision DESC LIMIT 500",[a.school])).rows;return {enabled:true,...closure.meta(current),history,...(requireApprovalStamp?{approvalStampRequired:true}:{})};})},
  dayArchiveAction(session,b,scope=null){return tx(async c=>{const a=await actor(c,session);if(a.role!=='manager'||b.expectedAccount!==a.id)fail(403,'Manager only');if(scope)await require('./academic-terms.cjs').lockCurrent(c,a,scope,b.date);validDate(b.date);if(!await closure.ready(c))fail(503,'Daily archive unavailable');await closure.lock(c,a,b.date);const old=await closure.current(c,a,b.date);
   if(b.action==='close'){
    if(old&&!old.reopened_at)return {enabled:true,...closure.meta(old),alreadyClosed:true};
    if((old?.revision||0)!==b.expectedRevision)fail(409,'تغير إصدار الكشف؛ حدّثه أولًا');
    if(!Array.isArray(b.versions)||b.versions.length>1000)fail(400,'Expected complete roster');const expected=b.versions.slice().sort((x,y)=>String(x[0]).localeCompare(String(y[0]))),current=(await dayVersions(c,a,b.date)).sort((x,y)=>String(x[0]).localeCompare(String(y[0])));if(JSON.stringify(expected)!==JSON.stringify(current))fail(409,'تغير رصد الطلاب؛ راجع الكشف قبل إغلاقه');
    const report=await buildDailyReport(c,a,b.date,null,null);if(!report.students.length)fail(400,'لا يوجد طلاب لهذا اليوم');
-   const revision=(old?.revision||0)+1;const bytes=await require('./v5-student-register-pdf.cjs').renderStudentRegister({...report,closedRevision:revision});
-   const snapshot={date:b.date,school:report.school,students:report.students.map(closure.snapshotStudent)};
+   const revision=(old?.revision||0)+1;let directorProof=null;if(requireApprovalStamp){if(!validInk(b.ink))fail(400,'أضف توقيع المدير قبل إغلاق الكشف.');const signature=require('./manager-identity.cjs').signature(b.ink),seal=await require('./approval-stamp.cjs').saved(c,a,b),profile=await require('./school-profile-pdf.cjs').profile(c,a);if(!profile.directorName||!profile.schoolName||report.school!==profile.schoolName)fail(409,'استكمل اسم المدرسة والمدير في الإعدادات قبل إصدار الكشف.');directorProof={schema:1,name:profile.directorName,ink:signature,seal};}const bytes=await require('./v5-student-register-pdf.cjs').renderStudentRegister({...report,closedRevision:revision,...(directorProof?{directorProof}:{})});
+   const snapshot={date:b.date,school:report.school,students:report.students.map(closure.snapshotStudent),...(directorProof?{directorProof}:{})};
    const q=await c.query("INSERT INTO hani_student_day_archive(school,day,revision,snapshot,pdf,byte_digest,closed_by) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING revision,closed_at,reopened_at",[a.school,b.date,revision,JSON.stringify(snapshot),bytes,closure.digest(bytes),a.id]);return {enabled:true,...closure.meta(q.rows[0])};
   }
   if(!old||old.reopened_at||old.revision!==b.expectedRevision)fail(409,'الكشف ليس مغلقًا بهذا الإصدار');
@@ -211,7 +211,7 @@ function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=nu
   fail(400,'Invalid daily archive action');
  })},
  dayArchivePdf(session,date,revision=null){return tx(async c=>{const a=await actor(c,session);if(a.role!=='manager')fail(403,'Manager only');validDate(date);if(!await closure.ready(c))return null;const r=await latestArchive(c,a,date,revision);if(!r||revision===null&&r.reopened_at)return null;if(closure.digest(r.pdf)!==r.byte_digest)fail(409,'تعذر التحقق من نسخة السجل المحفوظة');return r.pdf;})},
- parentDayPdf(session,date,student){return tx(async c=>{const a=await actor(c,session);if(a.role!=='parent')fail(403,'Parent only');validDate(date);if(!await closure.ready(c))fail(404,'Report not found');await link(c,a,{student},a.id);const r=await read(c,a,student,date);if(r.state.dailyParentRelease?.parent!==a.id)fail(404,'Report not found');const archive=await latestArchive(c,a,date,r.state.dailyParentRelease.revision),pupil=archive?.snapshot.students.find(x=>x.id===student);if(!pupil)fail(404,'Report not found');return require('./v5-student-register-pdf.cjs').renderStudentRegister({school:archive.snapshot.school,from:date,to:date,students:[pupil],evidence:[]});})},
+ parentDayPdf(session,date,student){return tx(async c=>{const a=await actor(c,session);if(a.role!=='parent')fail(403,'Parent only');validDate(date);if(!await closure.ready(c))fail(404,'Report not found');await link(c,a,{student},a.id);const r=await read(c,a,student,date);if(r.state.dailyParentRelease?.parent!==a.id)fail(404,'Report not found');const archive=await latestArchive(c,a,date,r.state.dailyParentRelease.revision),pupil=archive?.snapshot.students.find(x=>x.id===student);if(!pupil)fail(404,'Report not found');const proof=archive.snapshot.directorProof;if(proof&&(!validInk(proof.ink)||proof.schema!==1||proof.seal?.schema!==1||!require('./approval-stamp.cjs').valid({school:a.school},proof.seal,archive.closed_by)||closure.digest(archive.pdf)!==archive.byte_digest))fail(409,'تعذر التحقق من اعتماد الكشف المحفوظ.');return require('./v5-student-register-pdf.cjs').renderStudentRegister({school:archive.snapshot.school,from:date,to:date,students:[pupil],evidence:[],...(proof?{directorProof:proof,closedRevision:archive.revision}:{})});})},
  tick(){return tx(async c=>{
   await ready(c);const date=nowRiyadh().toISOString().slice(0,10);
   const q=await c.query('SELECT DISTINCT school FROM hani_student_days WHERE day=$1 ORDER BY school',[date]);
@@ -305,3 +305,4 @@ function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=nu
  };
 }
 module.exports={build,fields,pendingEducational};
+

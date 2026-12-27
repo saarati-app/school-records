@@ -45,6 +45,15 @@ async function approved(record,archive,{printProfile={}}={}){
  if(pending.size>=MAX_PENDING)return Buffer.from(await render());
  const job=render();pending.set(key,job);try{return Buffer.from(await job);}finally{pending.delete(key);}
 }
+// Selected background Hodoor read shares exact redacted bytes, not originals.
+async function preparePaper(record,archive,signal){
+ const {kind,safe}=binding(record,{});if(kind!=='paper-attendance')fail(409,'Invalid paper preparation');
+ if(!archive||archive.approval_digest!==record.approval.digest||!Buffer.isBuffer(archive.pdf)||hash(archive.pdf)!==archive.byte_digest)fail(409,'Approved redacted archive integrity conflict');
+ const key=keyFor(record,archive.byte_digest,kind,safe);sweep(Date.now());const old=entries.get(key);if(old){entries.delete(key);entries.set(key,old);hits++;return Buffer.from(old.bytes);}
+ if(signal?.aborted)fail(503,'Preparation canceled');
+ rendered++;const bytes=await require('./accountability-pdf.cjs').renderHtml(require('./paper-attendance-pdf.cjs').formHtml(record,{includeCivilId:false}),{priority:'background',signal,schoolStamp:require('./approval-stamp.cjs').resource(record)});
+ if(signal?.aborted||!Buffer.isBuffer(bytes)||bytes.subarray(0,5).toString()!=='%PDF-')fail(503,'Preparation canceled');store(key,bytes);return bytes;
+}
 // Internal diagnostics/test-only aggregate counters; no keys or record data.
 function stats(){sweep(Date.now());return {entries:entries.size,bytes:size,pending:pending.size,rendered,hits,joined};}
-module.exports={approved,renderFresh,stats};
+module.exports={approved,renderFresh,preparePaper,stats};

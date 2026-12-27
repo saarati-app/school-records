@@ -39,6 +39,10 @@ function derivedKey(a,scope,selection){
   if(!dayKey(selection.date)||selection.date<scope.from||selection.date>scope.to)return null;
   return JSON.stringify(['derived',family,...common,route,selection.date]);
  }
+ if(family==='hodoor'&&route==='clean-hodoor/archive.pdf'){
+  if(!/^[a-f0-9]{64}$/.test(selection.fence||'')||selection.teacher!=null&&!/^[a-zA-Z0-9_-]{1,128}$/.test(selection.teacher))return null;
+  return JSON.stringify(['derived',family,...common,route,selection.teacher??null,selection.fence]);
+ }
  if(family==='staff-grouped'&&route==='staff-ledger/archive.pdf'){
   const {kind,date,teacher,fence}=selection;
   if(!/^[a-f0-9]{64}$/.test(fence||'')||!['day','accountability','cumulative'].includes(kind))return null;
@@ -51,8 +55,8 @@ function derivedKey(a,scope,selection){
 function scheduleDerived(a,scope,selection,run){const k=derivedKey(a,scope,selection);return !!k&&typeof run==='function'&&scheduleKey(a,k,run,selection.family);}
 function beginDerivedForeground(a,scope,selection){const k=derivedKey(a,scope,selection);if(!k)return ()=>{};if(job?.key===k&&!job.running)cancel(job);foreground.set(k,(foreground.get(k)||0)+1);return ()=>{const n=foreground.get(k)||0;if(n<=1)foreground.delete(k);else foreground.set(k,n-1);};}
 function joinDerived(a,scope,selection){const k=derivedKey(a,scope,selection);if(!k||job?.key!==k)return null;if(!job.running){cancel(job);return null;}joined++;return job.promise;}
-function cancelDerived(a,scope,selection){const k=derivedKey(a,scope,selection);if(k&&job?.key===k)cancel(job);}
-function cancelDerivedSchool(school,family='portfolio'){if(['portfolio','student','staff-grouped'].includes(family)&&job?.family===family&&job.school===school)cancel(job);}
+function cancelDerived(a,scope,selection){const k=derivedKey(a,scope,selection);if(k&&job?.key===k){cancel(job);return true;}return false;}
+function cancelDerivedSchool(school,family='portfolio'){if(['portfolio','student','staff-grouped','hodoor'].includes(family)&&job?.family===family&&job.school===school)cancel(job);}
 function join(a,scope,fence){if(!job||job.key!==key(a,scope,fence))return null;if(!job.running){cancel(job);return null;}joined++;return job.promise;}
 function stats(){return {started,completed,discarded,joined,preempted,committedScheduled,committedSkipped,interests:interest.size,intents:intents.size,active:job?.running?1:0,queued:job&&!job.running?1:0};}
 function scheduleWaitingArtifact(staff,store,principal,selected,fence,{rememberManager=true,auth=null}={}){if(!auth?.hasActiveSession)return false;if(rememberManager)rememberInterest(principal,selected);const live=async()=>{const ok=await auth.hasActiveSession(principal.id,principal.school,'manager');if(!ok)cancelAccount(principal.id);return ok;};const query=new URLSearchParams({kind:'waiting',expectedAccount:principal.id,sessionRole:'manager'});return schedule(principal,selected,fence,async signal=>require('./private-pdf-cache.cjs').runWaitingPreparation(principal,selected,async()=>{

@@ -12,7 +12,7 @@ const fmt=d=>esc(dayFormat.format(new Date(d+'T12:00:00Z')))+' هـ / <bdi dir="
 function noteHtml(title,rows,schoolName=''){
  return '<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><style>@page{size:A4;margin:20mm}body{font:15pt/1.7 "Noto Naskh Arabic";color:#173d34}header{border-bottom:2px solid #478b7d;display:flex;align-items:center;gap:20px}img{width:40mm}h1{font-size:24pt;color:#185c4d}section{border:1px solid #9dbeb3;padding:3mm;margin:3mm 0;break-inside:avoid}p{margin:2mm 0}</style><header><img src="'+pdf.logo+'"><div>المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء<br>'+esc(schoolName||'المدرسة')+'</div></header><h1>'+esc(title)+'</h1>'+rows.map(r=>'<section>'+r+'</section>').join('')+'</html>';
 }
-async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,delegatedModule=false,preparation=false,expectedFence=null,signal=null,preparationStillAllowed=null,onWaitingProof=null}={}){
+async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,delegatedModule=false,preparation=false,expectedFence=null,signal=null,preparationStillAllowed=null,onCurrentProof=null}={}){
  let releaseForeground=null;const guard=()=>{if(preparation&&signal?.aborted)fail(503,'Preparation preempted');};try{
  const names=[...q.keys()],kind=q.get('kind'),teacher=q.get('teacher'),day=q.get('date');
  if(!['accountability','day','waiting','cumulative'].includes(kind)||names.some(k=>!['kind','teacher','date','expectedAccount','sessionRole','academicYear','semester'].includes(k)||q.getAll(k).length!==1))fail(400,'Invalid archive query');
@@ -24,14 +24,14 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  if(preparation&&(kind!=='waiting'||day!==null||includeIdentity||delegatedModule||actor.role!=='manager'||!scope||!expectedFence||typeof preparationStillAllowed!=='function'||typeof store.readForWaitingPreparation!=='function'||typeof store.verifyWaitingPreparationArchive!=='function'))fail(403,'Invalid preparation scope');
  const readIndex=()=>{guard();return preparation?staff.archive(actor,scope,null,null,{preparation:true}):scopedDay?staff.archive(actor,scope,null,scopedDay):staff.archive(actor,scope);};
  const readState=id=>{guard();return preparation?store.readForWaitingPreparation(actor,id):store.read(actor,id);};
- const wantsProof=typeof onWaitingProof==='function'&&kind==='waiting'&&day===null&&scope&&actor.role==='manager'&&!includeIdentity&&!delegatedModule&&typeof staff.waitingFence==='function';
- const publishProof=(proof,fallback=null)=>{if(!wantsProof)return;if(proof){onWaitingProof(async()=>{if(await staff.waitingFence(actor,scope)!==proof)fail(409,'تغير السجل؛ أعد فتح المعاينة.');},true);return;}if(typeof fallback!=='function')fail(409,'تغير السجل؛ أعد فتح المعاينة.');onWaitingProof(fallback,false);};
+ const termWaiting=kind==='waiting'&&day===null,wantsProof=typeof onCurrentProof==='function'&&scope&&actor.role==='manager'&&!includeIdentity&&!delegatedModule&&typeof staff.waitingFence==='function';
+ const publishProof=(proof,fallback=null)=>{if(!wantsProof)return;if(proof){onCurrentProof(async()=>{if(await staff.waitingFence(actor,scope)!==proof)fail(409,'تغير السجل؛ أعد فتح المعاينة.');},true);return;}if(typeof fallback!=='function')fail(409,'تغير السجل؛ أعد فتح المعاينة.');onCurrentProof(fallback,false);};
  const mapRecords=(items,fn)=>boundedMap(items,fn,preparation?2:4);
- const preparedCache=require('./private-pdf-cache.cjs'),eligibleFence=kind==='waiting'&&day===null&&scope&&actor.role==='manager'&&!includeIdentity&&!delegatedModule&&preparedCache.enabled()&&typeof staff.waitingFence==='function';
+ const preparedCache=require('./private-pdf-cache.cjs'),eligibleFence=(termWaiting||wantsProof)&&scope&&actor.role==='manager'&&!includeIdentity&&!delegatedModule&&preparedCache.enabled()&&typeof staff.waitingFence==='function';
  guard();if(preparation&&!await preparationStillAllowed())fail(403,'Preparation authorization expired');let fence=eligibleFence?await staff.waitingFence(actor,scope):null;if(preparation&&fence!==expectedFence)fail(409,'Preparation source changed');
- const fenceInput=fence?['staff-term-waiting-exact-v1',scope,fence]:null;
+ const fenceInput=fence?(termWaiting?['staff-term-waiting-exact-v1',scope,fence]:['staff-grouped-current-v1',kind,day,teacher,scope,fence]):null;
  if(fenceInput){let prepared=preparedCache.peek(fenceInput);if(prepared){if(wantsProof||await staff.waitingFence(actor,scope)===fence){publishProof(fence);return prepared;}fence=null;if(preparation)fail(409,'Preparation source changed');}
-  if(!preparation&&fence){const queue=require('./private-pdf-preparation.cjs'),waiting=queue.join(actor,scope,fence);if(waiting){await waiting;prepared=preparedCache.peek(fenceInput);if(prepared&&(wantsProof||await staff.waitingFence(actor,scope)===fence)){publishProof(fence);return prepared;}}releaseForeground=queue.beginForeground(actor,scope,fence);}}
+  if(termWaiting&&!preparation&&fence){const queue=require('./private-pdf-preparation.cjs'),waiting=queue.join(actor,scope,fence);if(waiting){await waiting;prepared=preparedCache.peek(fenceInput);if(prepared&&(wantsProof||await staff.waitingFence(actor,scope)===fence)){publishProof(fence);return prepared;}}releaseForeground=queue.beginForeground(actor,scope,fence);}}
  const data=await readIndex();
  // Ordinary recovery may have reconciled an old tombstone when no initial
  // exact fence was available. Capture its current fence before reading
@@ -45,7 +45,7 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  const approvedAbsences=events=>events.filter(e=>dayActive(e)&&e.draft?.approved===true),ledgerEvents=events=>events.filter(e=>e.kind!=='absence'||e.draft?.approved||e.accountabilityCancelled);
  const selected=kind==='accountability'?approvedAbsences(person.events).map(e=>({...e,name:person.name})):kind==='day'?data.teachers.flatMap(t=>t.events.filter(e=>e.from<=day&&e.to>=day&&dayActive(e)).map(e=>({...e,name:t.name}))):[];
  const dutyRows=kind==='waiting'||kind==='day'?data.waiting.filter(w=>!day||w.date===day):[];
- const termWaiting=kind==='waiting'&&day===null,refLimit=termWaiting?1500:100,pageLimit=100;
+ const refLimit=termWaiting?1500:100,pageLimit=100;
  if(preparation&&!dutyRows.length)fail(404,'Nothing to prepare');
  if(termWaiting&&dutyRows.length>1000)fail(413,'تجاوز السجل حد الألف إسناد؛ راجع كشوف الأيام دون حذف الأصول.');
  const recordRefs=new Map([...selected,...dutyRows].filter(x=>x.draft).map(x=>[x.draft.id,x.draft]));
@@ -54,9 +54,10 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  const fingerprint=x=>JSON.stringify({teachers:(x.roster||x.teachers).filter(t=>!teacher||t.id===teacher).map(t=>({id:t.id,name:t.name,events:(kind==='cumulative'?ledgerEvents(t.allEvents):kind==='accountability'?approvedAbsences(t.events):kind==='day'?t.events.filter(e=>e.from<=day&&e.to>=day&&dayActive(e)):[]).map(documentState)})),waiting:['day','waiting'].includes(kind)?x.waiting.filter(w=>!day||w.date===day).map(documentState):[]});
  if(kind==='cumulative'){
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date()),events=ledgerEvents(person.allEvents),from=events.map(e=>e.from).sort()[0]||scope?.from||today,to=events.map(e=>e.to).sort().at(-1)||scope?.to||today;
-  const cache=require('./private-pdf-cache.cjs'),input={schoolName:data.schoolName,teacher,from,to,events,names:data.names,twoSheets:true,approvedOnly:true};const produce=()=>require('./v5-staff-rolling-pdf.cjs').renderLedger(input);const bytes=!includeIdentity&&!delegatedModule&&cache.enabled()?await cache.render(['staff-cumulative-v2',input,scope||null],produce):await produce();
-  if(fingerprint(await readIndex())!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
-  return bytes;
+  const cache=require('./private-pdf-cache.cjs'),input={schoolName:data.schoolName,teacher,from,to,events,names:data.names,twoSheets:true,approvedOnly:true};const produce=()=>require('./v5-staff-rolling-pdf.cjs').renderLedger(input);const bytes=!includeIdentity&&!delegatedModule&&cache.enabled()&&!fence&&(!wantsProof||deliveryFence)?await cache.render(['staff-cumulative-v2',input,scope||null],produce):await produce();
+  const check=async()=>{const current=await readIndex(),names=x=>JSON.stringify(Object.entries(x||{}).sort(([a],[b])=>a.localeCompare(b)));if(fingerprint(current)!==fingerprint(data)||wantsProof&&(current.schoolName!==data.schoolName||names(current.names)!==names(data.names)))fail(409,'تغير السجل؛ أعد فتح المعاينة.');};await check();
+  if(fence&&fenceInput){const after=await staff.waitingFence(actor,scope);if(after!==fence)fail(409,'تغير السجل؛ أعد فتح المعاينة.');preparedCache.remember(fenceInput,bytes);}
+  publishProof(deliveryFence,check);return bytes;
  }
  if(recordRefs.size>refLimit)fail(413,'السجل كبير للمعاينة المجمعة؛ اختر يومًا أو راجع المستندات الفردية دون حذفها.');
  // A cache hit is permitted only after the exact current scoped records and

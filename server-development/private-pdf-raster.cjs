@@ -93,7 +93,7 @@ async function firstBitmap(school,raw,scale,{background=false}={}){
 }
 async function primePreparedFirstPage(profile,raw,scale=1440){if(profile?.role!=='manager')return false;return !!(await firstBitmap(profile.school,raw,scale,{background:true}));}
 async function groupedFirstFrame(req,profile,binding,path,raw,scale,beforeSeed=null){
- if(profile?.role!=='manager'||req.method!=='GET'||path.pathname!=='/api/signing/staff-ledger/archive.pdf'||!(path.searchParams.get('kind')==='day'||path.searchParams.get('kind')==='waiting'&&!path.searchParams.has('date'))||![1200,1440,1800].includes(scale))return null;
+ if(profile?.role!=='manager'||req.method!=='GET'||path.pathname!=='/api/signing/staff-ledger/archive.pdf'||!(beforeSeed&&['day','waiting','accountability','cumulative'].includes(path.searchParams.get('kind'))||path.searchParams.get('kind')==='day'||path.searchParams.get('kind')==='waiting'&&!path.searchParams.has('date'))||![1200,1440,1800].includes(scale))return null;
  const frame=await firstBitmap(profile.school,raw,scale);if(!frame)return null;
  // A new current waiting preview receives its session-bound ticket only
  // after the actual frame is ready and the caller revalidates this source.

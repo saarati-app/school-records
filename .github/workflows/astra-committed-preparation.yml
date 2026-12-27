@@ -1,7 +1,7 @@
-name: Isolated preparation and current waiting raster source fence
+name: Isolated all manager grouped current PDF source and real first-paint comparison
 on:
   push:
-    branches: [task/astra-v559-committed-preparation, task/astra-v559-waiting-raster-fence, task/astra-v559-waiting-proof-scan]
+    branches: [task/astra-v559-manager-grouped-current]
     paths:
       - 'server-development/**'
       - 'clean-v5/**'
@@ -14,10 +14,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [candidate]
+        mode: [baseline, candidate]
         engine: [webkit, chromium]
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
     container: mcr.microsoft.com/playwright:v1.58.2-noble
     services:
       postgres:
@@ -49,8 +49,8 @@ jobs:
           set -euo pipefail
           if [ "$MODE" = baseline ]; then
             export HANI_V558_BASELINE=1
-            for file in clean-v5/app.js server-development/sequential-http.cjs server-development/private-pdf-raster.cjs server-development/private-pdf-cache.cjs server-development/staff-ledger.cjs server-development/staff-grouped-archive.cjs; do
-              git -c safe.directory="$PWD" show 241366f83f8502c829fcf8298dd130e6c0d32fdd:"$file" > "$file"
+            for file in clean-v5/app.js server-development/sequential-http.cjs server-development/private-pdf-raster.cjs server-development/staff-grouped-archive.cjs; do
+              git -c safe.directory="$PWD" show c17ce0ad427a43c392e8eb1bee22c4744df96afa:"$file" > "$file"
             done
           fi
           node --test tests/astra-committed-preparation.pg.browser.cjs

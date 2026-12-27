@@ -401,7 +401,7 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false,req
      const director=valid(stage.payload?.director);if(director&&director!=='مدير المدرسة'&&stage.updated_by===a.id&&managers.length===1&&managers[0].id===a.id)names[a.id]=director;
     }
    }
-   return {schoolName:(await require('./school-profile-pdf.cjs').profile(c,a)).schoolName,day:from,from,to,rows,names,daily};
+   return {schoolName:(await require('./school-profile-pdf.cjs').profile(c,a)).schoolName,gradeOnly:require('./school-grade-authority.cjs').enabled(a.school),day:from,from,to,rows,names,daily};
   });
   return require('./v5-staff-waiting-report.cjs').renderWaiting(data);
  },

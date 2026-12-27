@@ -28,7 +28,8 @@ const taskTitle=r=>r.cleanDocument?.title||r.documentTitle||r.title||(r.accounta
 const taskDate=r=>r.cleanDocument?.date||r.documentDate||r.date||r.accountability?.from||r.waitingDuty?.date||r.waitingReissue?.waiting?.date||r.paperAttendance?.date||String(r.body||'').match(/\b\d{4}-\d\d-\d\d\b/)?.[0];
 const weekdays=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],periodNames=['','الأولى','الثانية','الثالثة','الرابعة','الخامسة','السادسة','السابعة'],gradeNames=['','الأول','الثاني','الثالث','الرابع','الخامس','السادس'];
 const weekday=v=>validDate(v)?weekdays[new Date(v+'T12:00:00Z').getUTCDay()]:'';
-const dutyText=r=>{const w=r.waitingDuty||r.waitingReissue?.waiting||r.waiting||(r.documentPeriod?{period:r.documentPeriod,grade:r.documentGrade,section:r.documentSection,subject:r.documentSubject,date:r.documentDate}:null);if(!w||!periodNames[Number(w.period)])return '';const original=typeof r.documentOriginalName==='string'?r.documentOriginalName:'';return [weekday(w.date||taskDate(r)),'الحصة '+periodNames[Number(w.period)],'الصف '+(gradeNames[Number(w.grade)]||w.grade)+(w.section?' ('+w.section+')':''),w.subject,original?'بدلاً من المعلم '+original:''].filter(Boolean).join(' • ')};
+let gradeOnlyView=false;
+const dutyText=r=>{const w=r.waitingDuty||r.waitingReissue?.waiting||r.waiting||(r.documentPeriod?{period:r.documentPeriod,grade:r.documentGrade,section:r.documentSection,subject:r.documentSubject,date:r.documentDate}:null);if(!w||!periodNames[Number(w.period)])return '';const original=typeof r.documentOriginalName==='string'?r.documentOriginalName:'';return [weekday(w.date||taskDate(r)),'الحصة '+periodNames[Number(w.period)],'الصف '+(gradeNames[Number(w.grade)]||w.grade)+(w.section&&!gradeOnlyView?' ('+w.section+')':''),w.subject,original?'بدلاً من المعلم '+original:''].filter(Boolean).join(' • ')};
 const taskWhen=r=>{const d=taskDate(r);return [dutyText(r)?'':weekday(d),dateLabel(d)].filter(Boolean).join(' • ')};
 function personText(r,manager){if(!manager)return '';const name=r.documentPersonName||r.accountability?.teacherName||r.paperAttendance?.displayName||((r.participants?.length===1)?r.participants[0].name:'')||r.nextLabel||'';if(!name||name==='مدير المدرسة'||name==='المعلم')return '';return (dutyText(r)?'المعلم المنتظر: ':r.documentPersonName||r.accountability||r.paperAttendance||r.nextRole==='teacher'?'المعلم: ':'المعني: ')+name}
 function taskMetadata(card,r,ctx,{actionText='',pendingText=''}={}){const duty=dutyText(r),date=taskWhen(r),person=personText(r,ctx.me.role==='manager'),meta=elem('div',null,'clean-task-meta');if(duty)meta.append(elem('strong',duty,'clean-task-duty'));if(person)meta.append(elem('strong',person,'clean-task-person-name'));if(actionText)meta.append(elem('strong',actionText,'clean-task-row-action'));if(date)meta.append(elem('span',date,'clean-task-date'));if(pendingText)meta.append(elem('span',pendingText,'clean-task-pending-counts'));if(r.recordNumber)meta.append(elem('span','المعاملة '+r.recordNumber,'clean-task-number'));if(meta.childElementCount)card.append(meta);return meta;}
@@ -528,7 +529,7 @@ async function messagesView(root,ctx,route){
 export async function mount(root,ctx,route){
  root?.classList.remove("paper-authority-surface","clean-authority-absence-decision");
  try{
-  if(!root||!ctx.me)throw Error('يلزم حساب صالح.');
+  if(!root||!ctx.me)throw Error('يلزم حساب صالح.');gradeOnlyView=ctx.me.gradeOnly===true;
   if(paperAuthorityContext(ctx)&&['task','hodoor'].includes(route.name))return await authorityPaperView(root,ctx,route);
   if(absenceAuthorityContext(ctx)&&route.name==='task')return await authorityAbsenceTaskView(root,ctx,route);
   if(ctx.authority&&route.name==='task')throw Error('هذا المستند غير متاح في نطاق تكليفك.');

@@ -166,7 +166,7 @@ await periodVisual.locator('[data-route=home]').click();await periodVisual.getBy
   second=await json('t','records/'+second.id+'/sign',{version:second.version,slot:'teacher-1',ink,method:'remote',size:1});assert.ok(policy.verify(second));assert.deepEqual(await store.pdf(m,footer.id),finalWeekly);
   assert.equal((await call('m','clean-documents',{...input,requestId:crypto.randomUUID(),fields:{...input.fields,teacher:b.id}})).status,409);
   // Current portfolio links must not retain a canceled weekly row through a historical cumulative snapshot.
-  const portfolio=require('../server-development/director-portfolio.cjs').open(pool,{boundRoster:true}),scope=await academicTerms.resolve(m,{academicYear:'1448',semester:1}),cryptoHash=require('node:crypto').createHash,footerDigest=cryptoHash('sha256').update(finalWeekly).digest('hex');
+  const portfolio=require('../server-development/director-portfolio.cjs').open(pool,{boundRoster:true}),cryptoHash=require('node:crypto').createHash,footerDigest=cryptoHash('sha256').update(finalWeekly).digest('hex');
   assert.ok((await portfolio.list(m,'2026-2027',scope)).rows.some(x=>x.sha256===footerDigest));
   const canceledWeekly=await json('m','clean-documents/'+w.id+'/modify',{expectedAccount:m.id,version:w.version,action:'cancel',reason:'إلغاء متابعة تجريبية'});assert.ok(canceledWeekly.cancelled);
   assert.ok(!(await cleanDocs.weeklyRows(pool,{...m,school,role:'manager'},{teacher:t.id,scope})).rows.some(r=>r.id===w.id));

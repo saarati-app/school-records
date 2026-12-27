@@ -47,18 +47,19 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  // raw ink, attachments or identity values. Explicit identity exports and
  // delegated requests bypass the cache entirely.
  const cache=require('./private-pdf-cache.cjs'),cacheable=!includeIdentity&&!delegatedModule&&['accountability','day','waiting'].includes(kind)&&cache.enabled();
+ const batchEnabled=kind==='waiting'&&day===null&&!!scope&&cacheable&&typeof store.groupedWaitingBatch==='function';
  const verifiedRecords=new Map(),verifiedPdfs=new Map(),recordDigests=new Map(),pdfDigests=new Map(),checking=new Map(),digest=x=>createHash('sha256').update(x).digest('hex');
  // Bounded transient retention even for a term with hundreds of duties.
  const retainLimit=8*1024*1024;let retained=0;
- async function verifyRecord(ref){
+ async function verifyRecord(ref,prepared=null){
   remember(ref);const seen=recordDigests.get(ref.id);
   if(seen){if(seen.version!==ref.version)fail(409,'تغير السجل؛ أعد فتح المعاينة.');return;}
   if(checking.has(ref.id))return checking.get(ref.id);
-  const job=(async()=>{const r=await store.read(actor,ref.id);
+  const job=(async()=>{const r=prepared?.record||await store.read(actor,ref.id);
   if(r.cancelled||r.version!==ref.version)fail(409,'تغير السجل؛ أعد فتح المعاينة.');
   const raw=JSON.stringify(r),size=Buffer.byteLength(raw);recordDigests.set(r.id,{version:r.version,hash:digest(raw)});
   if(retained+size<=retainLimit){verifiedRecords.set(r.id,r);retained+=size;}
-  if(r.approval){const bytes=await store.pdf(actor,r.id,r.version);pdfDigests.set(r.id,digest(bytes));
+  if(r.approval){const bytes=prepared?.pdf||await store.pdf(actor,r.id,r.version);pdfDigests.set(r.id,digest(bytes));
    if(retained+bytes.length<=retainLimit){verifiedPdfs.set(r.id,bytes);retained+=bytes.length;}
   }})();checking.set(ref.id,job);try{await job;}finally{checking.delete(ref.id);}
  }
@@ -69,13 +70,19 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  }
  async function readRecord(id){const r=verifiedRecords.get(id)||await store.read(actor,id),prior=recordDigests.get(id);if(prior&&(r.version!==prior.version||digest(JSON.stringify(r))!==prior.hash))fail(409,'تغير السجل؛ أعد فتح المعاينة.');return r;}
  async function approvedPdf(id,version){const bytes=verifiedPdfs.get(id)||await store.pdf(actor,id,version),prior=pdfDigests.get(id);if(prior&&digest(bytes)!==prior)fail(409,'تغير أصل المستند؛ أعد فتح المعاينة.');return bytes;}
+ async function checkedRecords(refs,archives,fn){
+  if(!batchEnabled){await boundedMap(refs,fn);return;}
+  const waiting=refs.filter(r=>/^waiting-[a-f0-9]{64}$/.test(r.id)),other=refs.filter(r=>!/^waiting-[a-f0-9]{64}$/.test(r.id));
+  await boundedMap(other,fn);
+  for(let i=0;i<waiting.length;i+=16){const part=waiting.slice(i,i+16),prepared=await store.groupedWaitingBatch(actor,part.map(x=>x.id),{archives});if(!prepared){await boundedMap(part,fn);continue;}for(let j=0;j<part.length;j++)await fn(part[j],prepared[j]);}
+ }
  async function verifyCurrent(){
-  await boundedMap([...recordRefs.values()],async ref=>{const r=await store.read(actor,ref.id);if(r.version!==ref.version||r.cancelled||recordDigests.has(r.id)&&digest(JSON.stringify(r))!==recordDigests.get(r.id).hash)fail(409,'تغير السجل؛ أعد فتح المعاينة.');});
+  await checkedRecords([...recordRefs.values()],false,async (ref,prepared=null)=>{const r=prepared?.record||await store.read(actor,ref.id);if(r.version!==ref.version||r.cancelled||recordDigests.has(r.id)&&digest(JSON.stringify(r))!==recordDigests.get(r.id).hash)fail(409,'تغير السجل؛ أعد فتح المعاينة.');});
   if(fingerprint(await readIndex())!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
  }
  let cacheInput=null;
  if(cacheable){
-  await boundedMap([...recordRefs.values()],verifyRecord);
+  await checkedRecords([...recordRefs.values()],true,verifyRecord);
   const historyRefs=new Map(),proofRefs=new Map();
   for(const w of dutyRows){
    const ref=w.formalCancellation;if(ref)historyRefs.set('waiting:'+(typeof ref==='string'?ref:JSON.stringify(ref)),[ref,'waiting']);
@@ -83,7 +90,7 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
    if(matching.length===1)proofRefs.set(matching[0].draft.id+'@'+matching[0].draft.version,matching[0].draft);
   }
   await boundedMap([...historyRefs.values()],([ref,type])=>verifyHistory(ref,type));
-  await boundedMap([...proofRefs.values()],verifyRecord);
+  await boundedMap([...proofRefs.values()],ref=>verifyRecord(ref));
   cacheInput=['compact-staff-archive-v3',kind,day,teacher,scope||null,digest(JSON.stringify([data.schoolName,data.names,fingerprint(data)])),[...recordDigests].sort(([a],[b])=>a.localeCompare(b)).map(([id,r])=>[digest(id),r.version,r.hash,pdfDigests.get(id)||null])];
  }
  async function build(){

@@ -55,13 +55,13 @@ clean_reset_save_journal(){
 }
 clean_reset_read_journal(){
   local -a rows
-  [[ -f "$CR_JOURNAL" ]] && clean_reset_private "$CR_JOURNAL" || return 1
+  [[ -f "$CR_JOURNAL" ]] && clean_reset_private "$CR_JOURNAL" || { clean_reset_fail "journal missing or permissions"; return 1; }
   mapfile -t rows < "$CR_JOURNAL"
-  [[ ${#rows[@]} == 9 && "${rows[0]}" == "$CR_SHA" && "${rows[1]}" =~ ^(PREPARING|PREPARED|SWAPPED|RETAINED)$ && "${rows[2]}" =~ ^hani_reset_old_[a-f0-9]{12}$ && "${rows[3]}" == "hani_reset_new_${rows[2]#hani_reset_old_}" && "${rows[4]}" == "hani_reset_verify_${rows[2]#hani_reset_old_}" && "${rows[5]}" =~ ^[1-9][0-9]*$ && "${rows[6]}" =~ ^(0|[1-9][0-9]*)$ && "${rows[7]}" =~ ^(0|[1-9][0-9]*)$ && "${rows[8]}" =~ ^clean-reset-[a-f0-9]{12}\.[A-Za-z0-9]{6}$ ]] || return 1
+  [[ ${#rows[@]} == 9 && "${rows[0]}" == "$CR_SHA" && "${rows[1]}" =~ ^(PREPARING|PREPARED|SWAPPED|RETAINED)$ && "${rows[2]}" =~ ^hani_reset_old_[a-f0-9]{12}$ && "${rows[3]}" == "hani_reset_new_${rows[2]#hani_reset_old_}" && "${rows[4]}" == "hani_reset_verify_${rows[2]#hani_reset_old_}" && "${rows[5]}" =~ ^[1-9][0-9]*$ && "${rows[6]}" =~ ^(0|[1-9][0-9]*)$ && "${rows[7]}" =~ ^(0|[1-9][0-9]*)$ && "${rows[8]}" =~ ^clean-reset-[a-f0-9]{12}\.[A-Za-z0-9]{6}$ ]] || { clean_reset_fail "journal malformed or release mismatch"; return 1; }
   CR_PHASE="${rows[1]}"; CR_OLD="${rows[2]}"; CR_FRESH="${rows[3]}"; CR_VERIFY="${rows[4]}"
   CR_OLD_OID="${rows[5]}"; CR_FRESH_OID="${rows[6]}"; CR_VERIFY_OID="${rows[7]}"
   CR_BACKUP="$CR_STATE/backups/${rows[8]}"; CR_LOG="$CR_BACKUP/private-check.log"
-  [[ -d "$CR_BACKUP" && -f "$CR_LOG" ]] && clean_reset_private "$CR_BACKUP" && clean_reset_private "$CR_LOG"
+  [[ -d "$CR_BACKUP" && -f "$CR_LOG" ]] && clean_reset_private "$CR_BACKUP" && clean_reset_private "$CR_LOG" || { clean_reset_fail "journal backup/log permissions"; return 1; }
 }
 # pg_dump --create preserves the database-level ACL/owner/settings as well as
 # objects. Retarget ONLY database-level statements and the dump's connection.
@@ -219,17 +219,25 @@ clean_reset_prepare(){
 }
 clean_reset_backup_verified(){
   local -a m
-  [[ -f "$CR_BACKUP/RESTORE_VERIFIED" && -f "$CR_BACKUP/SHA256SUMS" ]] && clean_reset_private "$CR_BACKUP/RESTORE_VERIFIED" && clean_reset_private "$CR_BACKUP/SHA256SUMS" || return 1
+  [[ -f "$CR_BACKUP/RESTORE_VERIFIED" && -f "$CR_BACKUP/SHA256SUMS" ]] && clean_reset_private "$CR_BACKUP/RESTORE_VERIFIED" && clean_reset_private "$CR_BACKUP/SHA256SUMS" || { clean_reset_fail "backup manifest missing or permissions"; return 1; }
   mapfile -t m < "$CR_BACKUP/RESTORE_VERIFIED"
-  [[ ${#m[@]} == 6 && "${m[0]}" == "$CR_SHA" && "${m[1]}" == "$CR_OLD_OID" && "${m[2]}" == "$CR_FRESH_OID" && "${m[3]}" =~ ^[0-9a-f]{64}$ && "${m[4]}" =~ ^[0-9a-f]{64}$ && "${m[5]}" =~ ^[0-9a-f]{64}$ && -f "$CR_BACKUP/source.rows.sha" && -f "$CR_BACKUP/fresh.rows.sha" && "$(cat "$CR_BACKUP/source.rows.sha")" == "${m[4]}" && "$(cat "$CR_BACKUP/fresh.rows.sha")" == "${m[5]}" ]] || return 1
+  [[ ${#m[@]} == 6 && "${m[0]}" == "$CR_SHA" && "${m[1]}" == "$CR_OLD_OID" && "${m[2]}" == "$CR_FRESH_OID" && "${m[3]}" =~ ^[0-9a-f]{64}$ && "${m[4]}" =~ ^[0-9a-f]{64}$ && "${m[5]}" =~ ^[0-9a-f]{64}$ && -f "$CR_BACKUP/source.rows.sha" && -f "$CR_BACKUP/fresh.rows.sha" && "$(cat "$CR_BACKUP/source.rows.sha")" == "${m[4]}" && "$(cat "$CR_BACKUP/fresh.rows.sha")" == "${m[5]}" ]] || { clean_reset_fail "backup manifest identity or digest binding"; return 1; }
   local dump_sha schema_sha
   dump_sha=$(sed -n 's/^\([0-9a-f]\{64\}\)  archive.dump$/\1/p' "$CR_BACKUP/SHA256SUMS")
   schema_sha=$(sed -n 's/^\([0-9a-f]\{64\}\)  schema.sql$/\1/p' "$CR_BACKUP/SHA256SUMS")
-  clean_reset_sha "$CR_BACKUP/archive.dump" "$dump_sha" && clean_reset_sha "$CR_BACKUP/schema.sql" "$schema_sha" && clean_reset_private "$CR_BACKUP/source.rows.sha" && clean_reset_private "$CR_BACKUP/fresh.rows.sha"
+  clean_reset_sha "$CR_BACKUP/archive.dump" "$dump_sha" || { clean_reset_fail "backup archive digest or permissions"; return 1; }
+  clean_reset_sha "$CR_BACKUP/schema.sql" "$schema_sha" || { clean_reset_fail "backup schema digest or permissions"; return 1; }
+  clean_reset_private "$CR_BACKUP/source.rows.sha" && clean_reset_private "$CR_BACKUP/fresh.rows.sha" || { clean_reset_fail "backup digest permissions"; return 1; }
 }
 clean_reset_swap(){
-  clean_reset_base "$@" && clean_reset_read_journal && [[ "$CR_PHASE" == PREPARED ]] && clean_reset_backup_verified || return 1
-  [[ "$(clean_reset_oid hani_acceptance)" == "$CR_OLD_OID" && "$(clean_reset_oid "$CR_FRESH")" == "$CR_FRESH_OID" && -z "$(clean_reset_oid "$CR_OLD")" && -z "$(clean_reset_oid "$CR_VERIFY")" && "$(clean_reset_connections hani_acceptance)" == 0 && "$(clean_reset_connections "$CR_FRESH")" == 0 ]] || return 1
+  clean_reset_base "$@" || { clean_reset_fail "swap scope/confirmation"; return 1; }
+  clean_reset_read_journal || { clean_reset_fail "swap journal/permissions"; return 1; }
+  [[ "$CR_PHASE" == PREPARED ]] || { clean_reset_fail "swap phase"; return 1; }
+  clean_reset_backup_verified || { clean_reset_fail "swap verified backup"; return 1; }
+  [[ "$(clean_reset_oid hani_acceptance)" == "$CR_OLD_OID" ]] || { clean_reset_fail "swap original OID"; return 1; }
+  [[ "$(clean_reset_oid "$CR_FRESH")" == "$CR_FRESH_OID" ]] || { clean_reset_fail "swap fresh OID"; return 1; }
+  [[ -z "$(clean_reset_oid "$CR_OLD")" && -z "$(clean_reset_oid "$CR_VERIFY")" ]] || { clean_reset_fail "swap reserved names"; return 1; }
+  [[ "$(clean_reset_connections hani_acceptance)" == 0 && "$(clean_reset_connections "$CR_FRESH")" == 0 ]] || { clean_reset_fail "swap active connections"; return 1; }
   local current_digest fresh_digest
   current_digest=$(clean_reset_source_digest hani_acceptance | sha256sum | cut -d' ' -f1) || return 1
   [[ "$current_digest" == "$(cat "$CR_BACKUP/source.rows.sha")" ]] || { clean_reset_fail 'original changed after backup; no swap performed'; return 1; }

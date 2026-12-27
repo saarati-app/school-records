@@ -50,6 +50,11 @@ async function reissueLedger(c,a,e){
  return {key:e.key,created:true,reissueOf:id,...(official||r.accountability.preservedOccurrence===true||r.simpleCancellation===true&&r.history?.some(h=>h.snapshot?.approval)?{preservedOccurrence:true,previousFormalCancellation:official?.id||r.accountability.previousFormalCancellation}: {})};
 }
 async function mark(c,a,r,reason,stamp,extra,action){const n={...r,...extra,version:r.version+1,cancelled:((action==='reconcile-withdrawn-waiting-occurrence'||action==='reconcile-confirmed-legacy-absence')&&r.cancelled)?r.cancelled:{by:a.id,at:stamp,reason,source:'staff-absence-withdrawal'}};const q=await c.query('UPDATE hani_sign_records SET version=$1,state=$2::jsonb WHERE id=$3 AND school=$4 AND version=$5',[n.version,JSON.stringify(n),r.id,a.school,r.version]);if(q.rowCount!==1)fail(409,'تغير المستند أثناء الإلغاء');await c.query('INSERT INTO hani_sign_audit(record,school,actor,action,version) VALUES($1,$2,$3,$4,$5)',[r.id,a.school,a.id,action,n.version]);return n;}
+// Active pending alerts are signaled by the nullable notice/reminder timestamps.
+// The deployed role may UPDATE but may not DELETE this table. Retire only the
+// exact canceled duty's open alert, preserving submitted evidence and the key
+// for a later legitimately re-assigned period.
+async function retirePendingAlert(c,a,d){await c.query('UPDATE hani_student_period_alerts SET noticed_at=NULL,reminded_at=NULL WHERE school=$1 AND day=$2 AND grade=$3 AND section=$4 AND period=$5 AND teacher=$6 AND submitted_at IS NULL AND (noticed_at IS NOT NULL OR reminded_at IS NOT NULL)',[a.school,d.date,d.grade,d.section,d.period,d.cover]);}
 async function withdraw(c,a,b,{simple=false}={}){
  if(a.role!=='manager'||b?.expectedAccount!==a.id)fail(403,'Manager only');
  if(typeof b.record!=='string'||!/^absence-[a-f0-9]{64}$/.test(b.record)||!Number.isInteger(b.version)||b.version<1||!validReason(b.reason))fail(400,'حدد المساءلة وسبب الإلغاء');
@@ -95,7 +100,7 @@ async function withdraw(c,a,b,{simple=false}={}){
  for(const date of new Set(changes.map(x=>x.row.date)))await require('./student-day-closure.cjs').ensureOpen(c,a,date,{locked:true});if(b.checkOnly===true)return {requiresFormal,waitingCount:duties.length,restoredSlots:changes.reduce((n,x)=>n+x.targets.length,0)};
  if(requiresFormal&&b.formal!==true)fail(409,'يوجد توقيع معلم أو منتظر؛ أكد الإلغاء الرسمي مع حفظ التوقيعات السابقة');
  const stamp=new Date().toISOString();let restored=0;for(const {row,targets} of changes){const n={...row.state,slots:row.state.slots.map(p=>{if(!targets.includes(p.period))return p;const {waiting,...slot}=p;return {...slot,teacher:event.teacher};})};const q=await c.query('UPDATE hani_student_days SET state=$1::jsonb,version=$2 WHERE school=$3 AND student=$4 AND day=$5 AND version=$6',[JSON.stringify(n),row.version+1,a.school,row.student,row.date,row.version]);if(q.rowCount!==1)fail(409,'تغير سجل الطالب أثناء الإلغاء');await c.query('INSERT INTO hani_student_audit(school,student,day,actor,action,version) VALUES($1,$2,$3,$4,$5,$6)',[a.school,row.student,row.date,a.id,'waiting-withdrawn',row.version+1]);restored+=targets.length;}
- if(hasWork.alerts)for(const d of duties)await c.query('DELETE FROM hani_student_period_alerts WHERE school=$1 AND day=$2 AND grade=$3 AND section=$4 AND period=$5 AND teacher=$6 AND submitted_at IS NULL',[a.school,d.date,d.grade,d.section,d.period,d.cover]);
+ if(hasWork.alerts)for(const d of duties)await retirePendingAlert(c,a,d);
  for(const {state} of dutyRows)await mark(c,a,state,reason,stamp,{withdrawnByAbsence:r.id},'withdraw-waiting');
  const ids=duties.map(x=>x.recordId),record=await mark(c,a,r,reason,stamp,{withdrawnAbsence:event,withdrawnWaiting:ids,withdrawnSlots:restored,...(simple?{simpleCancellation:true}:{})},'withdraw-absence');
  const removed=await c.query('DELETE FROM hani_staff_ledger WHERE school=$1 AND event_key=$2',[a.school,event.event_key]);if(removed.rowCount!==1)fail(409,'تغيرت واقعة الغياب أثناء الإلغاء');
@@ -151,7 +156,7 @@ async function fullOccurrence(c,a,r,event,{alreadyRemoved=false,confirmedLegacy=
   }
   if(targets.length){const n={...row.state,slots:row.state.slots.map(p=>{if(!targets.includes(p.period))return p;const {waiting,...slot}=p;return {...slot,teacher:event.teacher};})};const q=await c.query('UPDATE hani_student_days SET state=$1::jsonb,version=$2 WHERE school=$3 AND student=$4 AND day=$5 AND version=$6',[JSON.stringify(n),row.version+1,a.school,row.student,row.date,row.version]);if(q.rowCount!==1)fail(409,'تغير سجل الطالب أثناء الإلغاء');await c.query('INSERT INTO hani_student_audit(school,student,day,actor,action,version) VALUES($1,$2,$3,$4,$5,$6)',[a.school,row.student,row.date,a.id,'waiting-withdrawn',row.version+1]);restored+=targets.length;}
  }
- for(const d of duties)if(hasWork.alerts)await c.query('DELETE FROM hani_student_period_alerts WHERE school=$1 AND day=$2 AND grade=$3 AND section=$4 AND period=$5 AND teacher=$6 AND submitted_at IS NULL',[a.school,d.date,d.grade,d.section,d.period,d.cover]);
+ for(const d of duties)if(hasWork.alerts)await retirePendingAlert(c,a,d);
  for(const state of all)await preserveAndCancel(c,a,state,reason,stamp,{withdrawnByAbsence:r.id},'withdraw-waiting-occurrence');
  const ids=all.map(x=>x.id),extra={...(!alreadyRemoved?{withdrawnAbsence:event}:{}),withdrawnWaiting:[...new Set([...(r.withdrawnWaiting||[]),...ids])],withdrawnSlots:(alreadyRemoved?r.withdrawnSlots||0:0)+restored,withdrawnPreservedStudentSlots:(alreadyRemoved?r.withdrawnPreservedStudentSlots||0:0)+preserved,withdrawnAccountabilityOnly:false,simpleCancellation:true,...(alreadyRemoved?{withdrawnOrphanWaiting:true}:{}),...(confirmedLegacy?.formal?{withdrawnFormalCancellation:confirmedLegacy.formal}:{})},record=await preserveAndCancel(c,a,r,reason,stamp,extra,alreadyRemoved?'reconcile-withdrawn-waiting-occurrence':confirmedLegacy?'reconcile-confirmed-legacy-absence':'withdraw-absence-occurrence');
  if(!alreadyRemoved){const removed=await c.query('DELETE FROM hani_staff_ledger WHERE school=$1 AND event_key=$2',[a.school,event.event_key]);if(removed.rowCount!==1)fail(409,'تغيرت واقعة الغياب أثناء الإلغاء');}
@@ -305,22 +310,25 @@ async function repairLegacyCurrent(c,a,scope,item){
 async function repairOwnerBeforeServe(pool,env){
  const account=env.HANI_PROJECT_OWNER_ACCOUNT,school=env.HANI_PROJECT_OWNER_SCHOOL;
  if(typeof account!=='string'||!account||account==='acceptance-manager'||typeof school!=='string'||!school)return {authorized:false,scopes:0,reconciled:0,waitingRemoved:0,remaining:0};
- const c=await pool.connect();try{
-  await c.query('BEGIN');
+ const c=await pool.connect();let phase='begin';try{
+  await c.query('BEGIN');phase='owner-authorization';
   const grant=await c.query("SELECT a.id,a.school,a.role FROM hani_sign_accounts a JOIN hani_project_owner_grant g ON g.account=a.id AND g.school=a.school WHERE a.id=$1 AND a.school=$2 AND a.role='manager' AND a.active=true AND g.enabled=true AND g.singleton=true FOR SHARE OF a",[account,school]);
   if(grant.rowCount!==1){await c.query('ROLLBACK');return {authorized:false,scopes:0,reconciled:0,waitingRemoved:0,remaining:0};}
-  const a=grant.rows[0],scopes=(await c.query('SELECT academic_year AS "academicYear",semester,from_day::text AS "from",to_day::text AS "to",revision FROM hani_academic_terms WHERE school=$1 AND reviewed_at IS NOT NULL AND from_day IS NOT NULL AND to_day IS NOT NULL ORDER BY academic_year,semester',[school])).rows,summary={authorized:true,scopes:scopes.length,before:0,reconciled:0,waitingRemoved:0,remaining:0,automaticBefore:{active:0,orphan:0,proven:0,unproven:0},automaticAfter:{active:0,orphan:0,proven:0,unproven:0},coverageBefore:{},coverageAfter:{},legacyFormalReconciled:0,legacyDocumentReconciled:0};
+  phase='reviewed-scopes';const a=grant.rows[0],scopes=(await c.query('SELECT academic_year AS "academicYear",semester,from_day::text AS "from",to_day::text AS "to",revision FROM hani_academic_terms WHERE school=$1 AND reviewed_at IS NOT NULL AND from_day IS NOT NULL AND to_day IS NOT NULL ORDER BY academic_year,semester',[school])).rows,summary={authorized:true,scopes:scopes.length,before:0,reconciled:0,waitingRemoved:0,remaining:0,automaticBefore:{active:0,orphan:0,proven:0,unproven:0},automaticAfter:{active:0,orphan:0,proven:0,unproven:0},coverageBefore:{},coverageAfter:{},legacyFormalReconciled:0,legacyDocumentReconciled:0,legacyBlocked409:0,legacyBlocked404:0,committed:false};
   for(const scope of scopes){
    const coverage=async()=>ownerCurrentCancellationPlan(c,a,scope),pending=async()=>new Set([...(await simpleCandidates(c,a,scope)),...(await orphanCandidates(c,a,scope))].map(x=>x.id)).size;
-   const start=await coverage();for(const [k,v] of Object.entries(start.counts))summary.coverageBefore[k]=(summary.coverageBefore[k]||0)+v;
+   phase='coverage-before';const start=await coverage();for(const [k,v] of Object.entries(start.counts))summary.coverageBefore[k]=(summary.coverageBefore[k]||0)+v;
    summary.before+=await pending()+start.plan.filter(x=>x.confirmed!=='simple').length;const before=await automaticOrphanCounts(c,a,scope);for(const k of Object.keys(before))summary.automaticBefore[k]+=before[k];
-   for(let i=0;i<25;i++){if(!await pending())break;const result=await reconcileSimple(c,a,scope);summary.reconciled+=result.reconciled;summary.waitingRemoved+=result.waitingRemoved||0;if(!result.reconciled)break;}
-   for(const item of (await coverage()).plan.filter(x=>x.confirmed!=='simple').slice(0,500)){await c.query('SAVEPOINT hani_reconcile_confirmed_legacy');try{const result=await repairLegacyCurrent(c,a,scope,item);summary.reconciled++;summary.waitingRemoved+=result.waiting?.length||0;summary[item.confirmed==='legacyFormal'?'legacyFormalReconciled':'legacyDocumentReconciled']++;await c.query('RELEASE SAVEPOINT hani_reconcile_confirmed_legacy');}catch(e){await c.query('ROLLBACK TO SAVEPOINT hani_reconcile_confirmed_legacy');await c.query('RELEASE SAVEPOINT hani_reconcile_confirmed_legacy');if(e.status!==409&&e.status!==404)throw e;}}
-   const finish=await coverage();for(const [k,v] of Object.entries(finish.counts))summary.coverageAfter[k]=(summary.coverageAfter[k]||0)+v;summary.remaining+=await pending()+finish.plan.filter(x=>x.confirmed!=='simple').length;const after=await automaticOrphanCounts(c,a,scope);for(const k of Object.keys(after))summary.automaticAfter[k]+=after[k];
+   phase='simple-repair';for(let i=0;i<25;i++){if(!await pending())break;const result=await reconcileSimple(c,a,scope);summary.reconciled+=result.reconciled;summary.waitingRemoved+=result.waitingRemoved||0;if(!result.reconciled)break;}
+   phase='legacy-repair';for(const item of (await coverage()).plan.filter(x=>x.confirmed!=='simple').slice(0,500)){await c.query('SAVEPOINT hani_reconcile_confirmed_legacy');try{const result=await repairLegacyCurrent(c,a,scope,item);summary.reconciled++;summary.waitingRemoved+=result.waiting?.length||0;summary[item.confirmed==='legacyFormal'?'legacyFormalReconciled':'legacyDocumentReconciled']++;await c.query('RELEASE SAVEPOINT hani_reconcile_confirmed_legacy');}catch(e){await c.query('ROLLBACK TO SAVEPOINT hani_reconcile_confirmed_legacy');await c.query('RELEASE SAVEPOINT hani_reconcile_confirmed_legacy');if(e.status!==409&&e.status!==404)throw e;summary[e.status===409?'legacyBlocked409':'legacyBlocked404']++;}}
+   phase='coverage-after';const finish=await coverage();for(const [k,v] of Object.entries(finish.counts))summary.coverageAfter[k]=(summary.coverageAfter[k]||0)+v;summary.remaining+=await pending()+finish.plan.filter(x=>x.confirmed!=='simple').length;const after=await automaticOrphanCounts(c,a,scope);for(const k of Object.keys(after))summary.automaticAfter[k]+=after[k];
   }
-  if(!(await c.query("SELECT 1 FROM hani_project_owner_grant WHERE account=$1 AND school=$2 AND enabled=true AND singleton=true",[account,school])).rowCount)fail(403,'Owner authorization changed');
-  await c.query('COMMIT');return summary;
- }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+  phase='final-owner-authorization';if(!(await c.query("SELECT 1 FROM hani_project_owner_grant WHERE account=$1 AND school=$2 AND enabled=true AND singleton=true",[account,school])).rowCount)fail(403,'Owner authorization changed');
+  // Startup must not partially commit a batch that prevents this release from
+  // serving. The prior live app can safely restart against its intact state.
+  if(summary.remaining){phase='unresolved';await c.query('ROLLBACK');return summary;}
+  phase='commit';await c.query('COMMIT');summary.committed=true;return summary;
+ }catch(e){await c.query('ROLLBACK').catch(()=>{});const code=['42501','42P01','42703','23505','23503','23514','40001','40P01','57014'].includes(e.code)?e.code:null,status=[400,403,404,409,503].includes(e.status)?e.status:null;console.error('HANI_CONFIRMED_ABSENCE_REPAIR_FAILURE '+JSON.stringify({phase,code,status}));throw e;}finally{c.release();}
 }
 
 module.exports={rejectWithdrawn,successorEvents,reissueLedger,withdraw,simpleWithdraw,reconcileSimple,orphanCandidates,repairOwnerBeforeServe};

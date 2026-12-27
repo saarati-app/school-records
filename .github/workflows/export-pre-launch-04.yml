@@ -1,0 +1,44 @@
+name: Export immutable school checkpoint 04
+on:
+  push:
+    branches: ['export/v5-pre-launch-04-20261227']
+    paths: ['.github/workflows/export-pre-launch-04.yml']
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b90924e2536e7c444dbf5fd808f83da6db267f09
+          persist-credentials: false
+      - name: Verify and archive exact V5.58 tracked source
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          sha=b90924e2536e7c444dbf5fd808f83da6db267f09
+          test "$(git rev-parse HEAD)" = "$sha"
+          test "$(git rev-parse "$sha^{tree}")" = 7379c807de6443810d94cbca1717aa6f29afc2d5
+          test -z "$(git status --porcelain)"
+          out="$RUNNER_TEMP/checkpoint-04"
+          mkdir -p "$out"
+          # Reuse the already-verified source-only archive validator, with a
+          # checkpoint label scoped to this export. Do not alter tracked bytes.
+          sed -e 's/v5-pre-launch-03/v5-pre-launch-04/g' -e 's/School-Records-V5-Pre-Launch-03.zip/School-Records-V5-Pre-Launch-04.zip/g' deploy/pre-launch-checkpoint.py > "$RUNNER_TEMP/pre-launch-04.py"
+          git archive --format=tar --prefix=school-records/ "$sha" | gzip -n > "$RUNNER_TEMP/source.tar.gz"
+          python3 "$RUNNER_TEMP/pre-launch-04.py" source "$RUNNER_TEMP/source.tar.gz" "$sha"
+          python3 "$RUNNER_TEMP/pre-launch-04.py" zip "$RUNNER_TEMP/source.tar.gz" "$sha" V5.58 "$out/School-Records-V5-Pre-Launch-04.zip"
+          python3 "$RUNNER_TEMP/pre-launch-04.py" verify-zip "$out/School-Records-V5-Pre-Launch-04.zip" "$sha" V5.58
+          (cd "$out"; sha256sum -c School-Records-V5-Pre-Launch-04.zip.sha256; ls -lh School-Records-V5-Pre-Launch-04.zip)
+          printf '%s\n' 'منظومتي المدرسية – ما قبل الإطلاق 04' 'الإصدار المطابق: V5.58' 'التاريخ: 27 ديسمبر 2026' 'مرجع GitHub: backup/v5-pre-launch-04' "Commit: $sha" 'هذه نسخة كاملة من ملفات المصدر والقوالب والاختبارات، لا تحتوي بيانات المدرسة الخاصة أو كلمات مرور أو نسخ قاعدة البيانات.' 'الاسترجاع: ابدأ من فرع جديد مبني على المرجع أعلاه، ولا تستبدل قاعدة البيانات أو المجلدات التشغيلية أو الإصدارات اللاحقة. اطلب من دوت التحقق والاختبار والنشر بعد مراجعة البيانات.' 'Astra: ابدأ من نسخة العمل الأحدث، لا تعدّل فرع نقطة الرجوع، ولا تنشر مباشرة؛ اعمل في فرع مستقل وأرسل للمراجعة:' 'الملفات المعدلة، الهدف، الاختبارات والنتائج، صور الواجهات الحقيقية، SHA وبيان تأثير قاعدة البيانات.' 'دوت: إدارة الخرائط والمرجع، التنسيق ومراجعة التداخل، التحقق من العقود والصلاحيات والهوية، GitHub، الخادم، الاختبار والنشر والنسخ الاحتياطية.' > "$out/START-HERE-AR.txt"
+          echo HANI_PRE_LAUNCH_04_EXACT_SOURCE_VERIFIED
+      - uses: actions/upload-artifact@v4
+        with:
+          name: School-Records-V5-Pre-Launch-04
+          path: ${{ runner.temp }}/checkpoint-04/
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0

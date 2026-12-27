@@ -28,12 +28,16 @@ async function archived(c,school,r){
  if(!q||!r.approval||!policy.verify(r)||q.approval_digest!==r.approval.digest||q.byte_digest!==sha(q.pdf))fail(409,'تعذر التحقق من النسخة الرسمية المؤرشفة');
  return q.byte_digest;
 }
+// A later whole-occurrence withdrawal may tombstone a previously approved
+// original. Validate prior formal decisions against their exact immutable
+// signed snapshot, not the new unsigned tombstone.
+function referencedOriginal(original,decision){if(!original?.cancelled)return original;const v=decision?.formalCancellation?.originalVersion;return (original.history||[]).map(h=>h.snapshot).find(x=>x?.version===v&&x.approval)||original;}
 async function lookup(c,school,original,{archive=false}={}){
  if(!original?.id||!original.accountability&&!original.waitingDuty)return null;
  const q=(await c.query("SELECT state FROM hani_sign_records WHERE school=$1 AND state->'formalCancellation'->>'originalRecord'=$2",[school,original.id])).rows;
  if(!q.length)return null;if(q.length!==1)fail(409,'توجد قرارات إلغاء متعارضة؛ راجع الأرشيف');
- const cancellation=q[0].state,m=matching(cancellation,original);
- if(archive){if(await archived(c,school,original)!==m.originalPdfSha)fail(409,'بصمة أصل المساءلة لا تطابق قرار الإلغاء');await archived(c,school,cancellation);}
+ const cancellation=q[0].state,source=referencedOriginal(original,cancellation),m=matching(cancellation,source);
+ if(archive){if(await archived(c,school,source)!==m.originalPdfSha)fail(409,'بصمة أصل المساءلة لا تطابق قرار الإلغاء');await archived(c,school,cancellation);}
  return cancellation;
 }
 async function links(c,school,records){
@@ -41,7 +45,7 @@ async function links(c,school,records){
  const originals=new Map(records.filter(r=>r.accountability?.schema===1||r.waitingDuty?.schema===1).map(r=>[r.id,r])),out=new Map();
  if(!originals.size)return out;
  const q=(await c.query("SELECT state FROM hani_sign_records WHERE school=$1 AND state->'formalCancellation'->>'originalRecord'=ANY($2::text[])",[school,[...originals.keys()]])).rows;
- for(const {state:r} of q){const old=originals.get(r.formalCancellation?.originalRecord);matching(r,old);if(out.has(old.id))fail(409,'توجد قرارات إلغاء متعارضة');out.set(old.id,r);}
+ for(const {state:r} of q){const old=originals.get(r.formalCancellation?.originalRecord);matching(r,referencedOriginal(old,r));if(out.has(old.id))fail(409,'توجد قرارات إلغاء متعارضة');out.set(old.id,r);}
  return out;
 }
 async function cancel(c,a,b,{numbering=false,scope=null,resolveNames=null,requireApprovalStamp=false}={}){

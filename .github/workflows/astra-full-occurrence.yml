@@ -1,0 +1,39 @@
+name: Isolated full occurrence cancellation
+on:
+  push:
+    branches: [task/astra-v558-full-occurrence-cancel]
+permissions:
+  contents: read
+jobs:
+  active-cancel:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_group_archive
+        options: --health-cmd "pg_isready -U hani_test -d hani_group_archive" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_GROUP_ARCHIVE_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_group_archive
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
+      - run: node --test tests/astra-full-occurrence.pg.browser.cjs
+        env:
+          ENGINE: ${{ matrix.engine }}

@@ -26,4 +26,8 @@ async function referenceFor(c,school,date,j){const base='auto:'+createHash('sha2
 // Only server-issued typed unfinished legacy rows are eligible. Generic
 // waiting-prefixed documents and records with previously approved history are not.
 function legacyPending(r){return r?.waitingDuty?.schema===1&&r.waitingDuty.completion===undefined&&!r.approval&&!r.cancelled&&Array.isArray(r.history)&&r.history.length===0;}
-module.exports={id,fields,meta,body,row,read,same,referenceFor,shape,coverOnly,COVER_ONLY,LEGACY_COMPLETE,legacyPending};
+// Canceled typed reference may still be present in a historical closed/submitted
+// student slot. Exclude it only from current staff/waiting projections.
+async function withdrawnRefs(c,school,from,to){const r=await c.query("SELECT id FROM hani_sign_records WHERE school=$1 AND state ? 'waitingDuty' AND state ? 'cancelled' AND state ? 'withdrawnByAbsence' AND ($2::text IS NULL OR state->'waitingDuty'->>'date'>=$2) AND ($3::text IS NULL OR state->'waitingDuty'->>'date'<=$3)",[school,from,to]);return new Set(r.rows.map(x=>x.id));}
+function withdrawnSlot(refs,school,date,profile,slot){return !!slot?.waiting&&refs.has(id(school,{date,period:slot.period,grade:profile?.grade,section:profile?.section,reference:slot.waiting.reference}));}
+module.exports={withdrawnRefs,withdrawnSlot,id,fields,meta,body,row,read,same,referenceFor,shape,coverOnly,COVER_ONLY,LEGACY_COMPLETE,legacyPending};

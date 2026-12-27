@@ -53,11 +53,11 @@ function headerActions(...buttons){const n=E('div','row absence-top-actions');n.
 function statusBox(message){const dialog=E('dialog','absence-dialog');dialog.setAttribute('aria-label',message);dialog.append(E('h2','',message));document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});return dialog;}
 async function confirmWithdrawal(view,t,e){
  const {ctx}=view,d=e.draft;if(!d?.id||!Number.isSafeInteger(d.version)||!/^absence-[a-f0-9]{64}$/.test(d.id))return;
- const dialog=statusBox('حذف المساءلة؟'),desc=E('p','','تلغى المعاملة، وتبقى السجلات الموقعة والوقائع الموثقة محفوظة.'),submit=B('حذف المساءلة',()=>{},'btn danger'),cancel=B('تراجع',()=>dialog.close());dialog.append(E('p','muted',t.name+' · '+dayLabel(e.from)),desc,headerActions(submit,cancel));dialog.showModal();
+ const dialog=statusBox('حذف المساءلة؟'),desc=E('p','','تُلغى واقعة الغياب وحصص الانتظار الناتجة عنها من السجلات الحالية. تبقى النسخ الموقعة وأدلة الطلاب السابقة في الأرشيف.'),submit=B('حذف المساءلة',()=>{},'btn danger'),cancel=B('تراجع',()=>dialog.close());dialog.append(E('p','muted',t.name+' · '+dayLabel(e.from)),desc,headerActions(submit,cancel));dialog.showModal();
  const input={expectedAccount:ctx.me.id,record:d.id,version:d.version,simple:true,confirmed:true};
  submit.onclick=async()=>{if(submit.disabled)return;submit.disabled=cancel.disabled=true;ctx.setBusy?.(true);try{
   const result=await post(ctx,'staff-ledger/withdraw-absence',input);if(result.record?.id!==d.id||!result.record.cancelled)throw Error('لم يتأكد الحذف');
-  dialog.close();ctx.setDirty?.(false);ctx.setBusy?.(false);if(view.live()){ctx.notice(result.accountabilityOnly?'تم حذف المساءلة فقط':'تم إلغاء الغياب والمساءلة','success');if(view.route.name==='absence-event'){ctx.navigate('absence-teacher',{teacher:t.id});return;}view.onWithdrawal?.(t,e,result);}
+  dialog.close();ctx.setDirty?.(false);ctx.setBusy?.(false);if(view.live()){ctx.notice(result.preservedStudentSlots?'أُلغي الغياب والانتظار؛ بقيت أدلة الطلاب الموثقة للمراجعة.':'تم إلغاء الغياب والمساءلة والانتظار المرتبط','success');if(view.route.name==='absence-event'){ctx.navigate('absence-teacher',{teacher:t.id});return;}view.onWithdrawal?.(t,e,result);}
  }catch(err){desc.textContent=errorText(err);submit.disabled=cancel.disabled=false;}finally{ctx.setBusy?.(false);}};
 }
 const assignment=(ctx,id)=>ctx.authorityAssignment?.(id?{name:'task',params:{id}}:{name:'absence',params:{}})||null;

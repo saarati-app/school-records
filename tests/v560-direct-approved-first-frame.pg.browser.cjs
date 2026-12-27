@@ -19,10 +19,10 @@ async function scrollTarget(page,n){return page.evaluate(async n=>{const d=docum
   return new Promise((resolve,reject)=>{function poll(){if(performance.now()-t>40000)return reject(Error('target page did not paint '+n));const c=slot.querySelector('canvas');const im=slot.querySelector('img');const node=c||im,b=node?.getBoundingClientRect(),container=d.querySelector('.modal-content')?.getBoundingClientRect();if(node&&b?.width&&b.bottom>container.top&&b.top<container.bottom&&(c?.width||im?.complete&&im.naturalWidth)){const tmp=document.createElement('canvas');tmp.width=96;tmp.height=128;let g=tmp.getContext('2d');g.drawImage(node,0,0,96,128);let data=g.getImageData(0,0,96,128).data,dark=0;for(let i=0;i<data.length;i+=4)if(data[i+3]>190&&data[i]<210&&data[i+1]<210&&data[i+2]<210)dark++;if(dark>10){requestAnimationFrame(()=>resolve({page:n,ms:Math.round(performance.now()-t),dark}));return;}}
   requestAnimationFrame(poll);}requestAnimationFrame(poll);});
  },n)}
-async function timeOpen(page,selector,count,requests,label,{long=false,download=false}={}){const results=[],dialog=page.locator('dialog.pdf-reader[open]');
+async function timeOpen(page,selector,count,requests,label,{long=false,download=false,inlineExpected=true}={}){const results=[],dialog=page.locator('dialog.pdf-reader[open]');
  for(let i=0;i<2;i++){const at=requests.length,t=performance.now();await selector.click();await dialog.waitFor();await page.waitForFunction(()=>window.__pdfProbe?.first!==null&&window.__pdfProbe?.first!==undefined,{},{timeout:45000});const first=await page.evaluate(()=>window.__pdfProbe.first);const pages=await dialog.locator('[data-pdf-page]').count();assert.equal(pages,count,label+' page count');assert.equal(await dialog.getByRole('button',{name:'حفظ الملف',exact:true}).count(),download?1:0);assert.equal(await dialog.locator('button').filter({hasText:/تصدير النسخة الرسمية/}).count(),label==='hodoor-aggregate'?1:0);
   const scroll=[];if(long&&i===0){for(const n of [Math.ceil(count/2),count,1])scroll.push(await scrollTarget(page,n));}
-  assert.ok(requests.slice(at).some(x=>x.route==='pdf'&&x.inline===true),'authorized first-frame must be returned in initial response');results.push({mode:i?'repeat':'cold',firstMs:first,verifiedMs:elapsed(t),pages,scroll,network:requests.slice(at).map(x=>({...x,offsetMs:Math.round(x.at-t)}))});await dialog.getByRole('button',{name:'رجوع',exact:true}).click();await dialog.waitFor({state:'detached'});}
+  assert.equal(requests.slice(at).find(x=>x.route==='pdf')?.inline,inlineExpected,'controlled authorized first response mode');results.push({mode:i?'repeat':'cold',firstMs:first,verifiedMs:elapsed(t),pages,scroll,network:requests.slice(at).map(x=>({...x,offsetMs:Math.round(x.at-t)}))});await dialog.getByRole('button',{name:'رجوع',exact:true}).click();await dialog.waitFor({state:'detached'});}
  console.log('V559_PDF_AUDIT',JSON.stringify({label,results}));return results;
 }
 test('actual QR shared supervisor, private records, long stored PDF and manager Hodoor archive latency',{timeout:360000},async()=>{
@@ -42,6 +42,11 @@ test('actual QR shared supervisor, private records, long stored PDF and manager 
   const createApproved=async(owner,teacher,id,title,n,academicScope)=>{const pdf=await uploaded(n,id);let r=await records.create(owner,id,title,[{id:'teacher',account:teacher.id,role:'teacher'}],{pdf:pdf.toString('base64'),positions:[{slot:'teacher',page:n,x:.14,y:.81,w:.3,h:.1}]},null,undefined,academicScope);r=await records.change(teacher,id,r.version,'sign',{slot:'teacher',ink,method:'remote'},academicScope);r=await records.change(owner,id,r.version,'approve',{},academicScope);assert.ok(r.approval);return r;};
   const one=await createApproved(m,t,'qr-short-'+engine,'تقرير اختباري محفوظ قصير',1,scope),long=await createApproved(m,t,'qr-long-'+engine,'تقرير اختباري محفوظ طويل',40,scope),otherSchool=await createApproved(foreign,ft,'qr-foreign-'+engine,'تقرير مدرسة أخرى',1,fscope);
   for(const r of [one,long])await records.grant(m,r.id,qr.account,true);
+  const pairs=[];for(const n of [1,40])for(let j=0;j<2;j++){const group=[];
+   for(const mode of ['normal','inline']){const id='qr-'+mode+'-'+String(n).padStart(2,'0')+'-'+j+'-'+engine,title='اختبار قياس '+mode+'-'+n+'-'+j;
+    const r=await createApproved(m,t,id,title,n,scope);await records.grant(m,r.id,qr.account,true);group.push({id,title,pages:n+1,mode});}
+   pairs.push(group);
+  }
   for(const r of [one,long]){const bytes=await records.pdf(m,r.id,r.version);const db=await pool.query('SELECT pdf FROM hani_sign_pdf_archive WHERE record=$1 AND version=$2',[r.id,r.version]);assert.deepEqual(bytes,db.rows[0].pdf);assert.equal((await PDFDocument.load(bytes)).getPageCount(),r.id===one.id?2:41);}
   // Canonical absent teacher record with synthetic civil ID stored separately.
   await students.profile(m,p.id,'طالب اختباري',1,'أ');
@@ -56,7 +61,7 @@ test('actual QR shared supervisor, private records, long stored PDF and manager 
   const raw=require('../server-development/start.cjs').cleanPublicAssets(root,{HANI_PILOT_RELEASE_SHA:'d75c9894582caec78d1134ab3601ce094cb492ec',HANI_PILOT_RELEASE_NUMBER:'559',HANI_PILOT_DEPLOYED_AT:'2026-12-27T00:00:00Z'});
   server=serve(records,auth,raw,{academicTerms:terms,staffLedger:staff,studentStore:students,legacyStage:stage,accountAdmin:accounts,officialIdentity,paperAttendance:true,loginNames:true,notificationInbox:require('../server-development/notification-inbox.cjs').open(pool),ownerDashboard:{allowed:async a=>a.id===m.id},allowInsecureDevelopment:true});
   await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const internal=server.address().port,http=require('node:http');
-  link=http.createServer((req,res)=>{const delay=/\/api\/signing\/(?:records\/[^/]+\/pdf|clean-hodoor\/archive\.pdf|pdf-raster)(?:\?|$)|\/hani-guides\/[^/]+\.pdf(?:\?|$)/.test(req.url)?80:0;setTimeout(()=>{if(res.destroyed)return;const up=http.request({hostname:'127.0.0.1',port:internal,path:req.url,method:req.method,headers:req.headers},r=>setTimeout(()=>{if(res.destroyed){r.resume();return;}res.writeHead(r.statusCode,r.headers);r.pipe(res);},delay));up.on('error',()=>{if(!res.headersSent)res.writeHead(502);res.end();});req.pipe(up);},delay);});
+  link=http.createServer((req,res)=>{const delay=/\/api\/signing\/(?:records\/[^/]+\/pdf|clean-hodoor\/archive\.pdf|pdf-raster)(?:\?|$)|\/hani-guides\/[^/]+\.pdf(?:\?|$)/.test(req.url)?80:0;setTimeout(()=>{if(res.destroyed)return;const up=http.request({hostname:'127.0.0.1',port:internal,path:req.url,method:req.method,headers:(()=>{const h={...req.headers};if(/\/records\/qr-normal-/.test(req.url))delete h['x-hani-pdf-first-size'];return h;})()},r=>setTimeout(()=>{if(res.destroyed){r.resume();return;}res.writeHead(r.statusCode,r.headers);r.pipe(res);},delay));up.on('error',()=>{if(!res.headersSent)res.writeHead(502);res.end();});req.pipe(up);},delay);});
   await new Promise((r,j)=>{link.once('error',j);link.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+link.address().port;
   browser=engine==='webkit'?await webkit.launch():await chromium.launch({args:['--no-sandbox']});
   const opts=engine==='webkit'?{...devices['iPad Mini'],viewport:{width:1024,height:768}}:{viewport:{width:1280,height:800}};
@@ -71,8 +76,15 @@ test('actual QR shared supervisor, private records, long stored PDF and manager 
   const deniedHodoor=await sc.request.get(ep+'/records/'+hd[0].id+'/pdf?version='+hd[0].version,{headers:sh});assert.ok([403,404].includes(deniedHodoor.status()));
   const ar=await sc.request.get(ep+'/records/'+absence.id+'/pdf?version='+absence.version,{headers:sh});assert.equal(ar.status(),200,await ar.text());assert.ok(!execFileSync('pdftotext',['-layout','-','-'],{input:await ar.body(),encoding:'utf8'}).includes(civil));
   // Warm-up above was direct non-preview bytes of a different document, never the two stored PDFs.
-  await probeStart(page);await timeOpen(page,page.getByRole('button',{name:'تقرير اختباري محفوظ قصير',exact:true}),2,requests,'supervisor-stored-one');
-  await timeOpen(page,page.getByRole('button',{name:'تقرير اختباري محفوظ طويل',exact:true}),41,requests,'supervisor-stored-forty',{long:true});
+  await probeStart(page);await timeOpen(page,page.getByRole('button',{name:'تقرير اختباري محفوظ قصير',exact:true}),2,requests,'startup-supervisor-stored-one');
+  await timeOpen(page,page.getByRole('button',{name:'تقرير اختباري محفوظ طويل',exact:true}),41,requests,'startup-supervisor-stored-forty',{long:true});
+  // Same browser/job/server, equal-size source PDFs with distinct hashes.
+  // Each pair alternates request order; startup above is measured separately.
+  const measures=[];for(let index=0;index<pairs.length;index++){
+   const pair=pairs[index];const order=(index+(engine==='webkit'?1:0))%2?[...pair].reverse():pair;
+   for(const x of order){const z=await timeOpen(page,page.getByRole('button',{name:x.title,exact:true}),x.pages,requests,'AB-'+x.mode+'-'+x.pages+'-'+index,{inlineExpected:x.mode==='inline',long:index===2});measures.push({mode:x.mode,pages:x.pages,index,clickOrder:order.indexOf(x),cold:z[0].firstMs,repeat:z[1].firstMs});}
+  }
+  console.log('DIRECT_FIRST_BITMAP_BALANCED_AB',JSON.stringify({engine,measures,pdfRttMs:160}));
   // Revoke a genuine delegated read grant after the bitmap is available but
   // before any ticket or pixels may be returned. The second PG authorization
   // must reject it. Then separately revoke the actual shared QR credential.

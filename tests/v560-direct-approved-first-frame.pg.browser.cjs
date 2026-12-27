@@ -94,6 +94,19 @@ test('actual QR shared supervisor, private records, long stored PDF and manager 
   raster.authorizedRecordFirstFrame=(...args)=>originalFrame(...args.slice(0,6),async digest=>{reached=true;await records.grant(m,long.id,qr.account,false);await args[6](digest);});
   try{const denied=await sc.request.get(previewUrl,{headers:previewHeaders});assert.ok(reached,'revocation happened after bitmap');assert.ok([403,404].includes(denied.status()),await denied.text());assert.equal(denied.headers()['x-hani-pdf-ticket'],undefined);assert.equal(denied.headers()['x-hani-pdf-first-page'],undefined);}finally{raster.authorizedRecordFirstFrame=originalFrame;}
   await records.grant(m,long.id,qr.account,true);reached=false;
+  // Revoke only the exact QR browser token while the second authoritative
+  // store.pdf call is still pending. The account and read grant stay active.
+  const originalPdf=records.pdf;let insideCallback=false,entered=false,releaseRead,enteredRead;const allowRead=new Promise(r=>releaseRead=r),readEntered=new Promise(r=>enteredRead=r);
+  raster.authorizedRecordFirstFrame=(...args)=>originalFrame(...args.slice(0,6),async digest=>{insideCallback=true;try{return await args[6](digest);}finally{insideCallback=false}});
+  records.pdf=async(...args)=>{if(insideCallback&&args[0]?.id===qr.account&&args[1]===long.id){entered=true;enteredRead();await allowRead;}return originalPdf.apply(records,args);};
+  const pending=sc.request.get(previewUrl,{headers:previewHeaders});try{
+   let timer;try{await Promise.race([readEntered,new Promise((_,reject)=>timer=setTimeout(()=>reject(Error('Second authorized PDF read not reached')),15000))]);}finally{clearTimeout(timer);}
+   assert.ok(entered);const cookie=(await sc.cookies(origin)).find(c=>c.name==='hani_session_supervisor');assert.ok(cookie?.value);await auth.revoke(cookie.value);assert.equal((await auth.profile({id:qr.account})).role,'supervisor');releaseRead();
+   const denied=await pending;assert.equal(denied.status(),401,await denied.text());assert.equal(denied.headers()['x-hani-pdf-ticket'],undefined);assert.equal(denied.headers()['x-hani-pdf-first-page'],undefined);assert.notEqual(denied.headers()['content-type'],'image/png');
+  }finally{releaseRead();records.pdf=originalPdf;raster.authorizedRecordFirstFrame=originalFrame;await pending.catch(()=>{});}
+  console.log('DIRECT_SECOND_SOURCE_READ_SESSION_REVOKE_NO_TICKET_PASS',engine);
+  const freshLogin=page.waitForResponse(r=>r.url().endsWith('/api/signing/role-login')&&r.request().method()==='POST');await page.goto(origin+'/clean-v5/index.html?role=supervisor#'+new URLSearchParams({supervisor:qr.account,code:qr.code}));assert.equal((await freshLogin).status(),200);await page.locator('[data-view=home]').waitFor();reached=false;
+
   raster.authorizedRecordFirstFrame=(...args)=>originalFrame(...args.slice(0,6),async digest=>{reached=true;await accounts.change(m,{action:'shared-supervisor',expectedManager:m.id,enabled:false});await args[6](digest);});
   try{const denied=await sc.request.get(previewUrl,{headers:previewHeaders});assert.ok(reached);assert.ok([401,403,404].includes(denied.status()),await denied.text());assert.equal(denied.headers()['x-hani-pdf-ticket'],undefined);assert.equal(denied.headers()['x-hani-pdf-first-page'],undefined);}finally{raster.authorizedRecordFirstFrame=originalFrame;}
   console.log('DIRECT_FIRST_BITMAP_REVOKE_AFTER_PAINT_NO_TICKET_PASS',engine);await sc.close();

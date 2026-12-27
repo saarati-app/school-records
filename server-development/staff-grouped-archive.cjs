@@ -30,8 +30,8 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  const preparedCache=require('./private-pdf-cache.cjs'),eligibleFence=kind==='waiting'&&day===null&&scope&&actor.role==='manager'&&!includeIdentity&&!delegatedModule&&preparedCache.enabled()&&typeof staff.waitingFence==='function';
  guard();if(preparation&&!await preparationStillAllowed())fail(403,'Preparation authorization expired');let fence=eligibleFence?await staff.waitingFence(actor,scope):null;if(preparation&&fence!==expectedFence)fail(409,'Preparation source changed');
  const fenceInput=fence?['staff-term-waiting-exact-v1',scope,fence]:null;
- if(fenceInput){let prepared=preparedCache.peek(fenceInput);if(prepared){if(await staff.waitingFence(actor,scope)===fence){publishProof(fence);return prepared;}fence=null;if(preparation)fail(409,'Preparation source changed');}
-  if(!preparation&&fence){const queue=require('./private-pdf-preparation.cjs'),waiting=queue.join(actor,scope,fence);if(waiting){await waiting;prepared=preparedCache.peek(fenceInput);if(prepared&&await staff.waitingFence(actor,scope)===fence){publishProof(fence);return prepared;}}releaseForeground=queue.beginForeground(actor,scope,fence);}}
+ if(fenceInput){let prepared=preparedCache.peek(fenceInput);if(prepared){if(wantsProof||await staff.waitingFence(actor,scope)===fence){publishProof(fence);return prepared;}fence=null;if(preparation)fail(409,'Preparation source changed');}
+  if(!preparation&&fence){const queue=require('./private-pdf-preparation.cjs'),waiting=queue.join(actor,scope,fence);if(waiting){await waiting;prepared=preparedCache.peek(fenceInput);if(prepared&&(wantsProof||await staff.waitingFence(actor,scope)===fence)){publishProof(fence);return prepared;}}releaseForeground=queue.beginForeground(actor,scope,fence);}}
  const data=await readIndex();
  // Ordinary recovery may have reconciled an old tombstone when no initial
  // exact fence was available. Capture its current fence before reading

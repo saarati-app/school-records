@@ -2,7 +2,7 @@ name: Isolated archive and authorization regression
 on:
   push:
     branches: [task/astra-v558-pdf-review]
-    paths: ['server-development/**','.github/workflows/astra-archive-guards.yml']
+    paths: ['server-development/**','tests/astra-canonical-active-day.pg.browser.cjs','tests/hani-absence-withdrawal.pg.browser.cjs','.github/workflows/astra-archive-guards.yml']
 permissions:
   contents: read
 jobs:

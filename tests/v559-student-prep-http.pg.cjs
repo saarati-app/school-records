@@ -2,7 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('node:child_process'),{Pool}=require('pg'),{PDFDocument,StandardFonts}=require('pdf-lib'),{createHash}=require('node:crypto');
 const {serve,sessions}=require('../server-development/sequential-http.cjs'),root=path.join(__dirname,'..'),date='2026-12-24',elapsed=t=>Math.round(performance.now()-t),sha=b=>createHash('sha256').update(b).digest('hex');
 async function evidence(label){const d=await PDFDocument.create(),font=await d.embedFont(StandardFonts.Helvetica);for(let i=1;i<=19;i++){const p=d.addPage();p.drawText(label+' '+i,{x:50,y:750,font,size:20});}return {name:label+'.pdf',type:'application/pdf',data:Buffer.from(await d.save()).toString('base64')};}
-test('isolate manager prep admission and exact report cache over authenticated HTTP',{timeout:55000},async()=>{
+test('isolate manager prep admission and exact report cache over authenticated HTTP',{timeout:90000},async()=>{
  const u=new URL(process.env.HANI_DAY_SEAL_DB);assert.equal(u.pathname,'/hani_day_seal');assert.equal(u.username,'hani_test');assert.ok(u.hostname==='127.0.0.1'||process.env.GITHUB_ACTIONS==='true'&&u.hostname==='postgres');
  const pool=new Pool({connectionString:u.href}),auth=sessions(pool),records=require('../server-development/sequential-store.cjs').open(pool),stage=require('../server-development/legacy-stage.cjs').open(pool),students=require('../server-development/student-store.cjs').open(pool,{boundRoster:true}),terms=require('../server-development/academic-terms.cjs').open(pool),prep=require('../server-development/private-pdf-preparation.cjs'),cache=require('../server-development/private-pdf-cache.cjs');let server;
  try{
@@ -21,5 +21,19 @@ test('isolate manager prep admission and exact report cache over authenticated H
  const mutation=await fetch(origin+'/api/signing/attendance/period-workflow',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({action:'absence-evidence',date,student:s.id,body:'Changed source proof',append:true,attachments:[]}),signal:AbortSignal.timeout(6000)});assert.equal(mutation.status,200,await mutation.text());
  const fresh=await fetch(url,{headers,signal:AbortSignal.timeout(20000)});assert.equal(fresh.status,200);const bytes=Buffer.from(await fresh.arrayBuffer());assert.notEqual(sha(bytes),sha(old));assert.ok(execFileSync('pdftotext',['-','-'],{input:bytes,encoding:'utf8'}).includes('Changed source proof'));console.log('STUDENT_HTTP_PREP source changed verified');
  const second=await fetch(url,{headers:{...headers,'x-hani-pdf-prepare':'1'},signal:AbortSignal.timeout(6000)});assert.equal(second.status,202);assert.equal((await second.json()).accepted,true);const cancelled=await fetch(url,{headers:{...headers,'x-hani-pdf-prepare':'cancel'},signal:AbortSignal.timeout(6000)});assert.equal(cancelled.status,202);assert.ok(prep.stats().preempted>0);
+ // A current closed-day read must not return historical bytes if the day
+ // reopens while its first authoritative archive read is still pending.
+ const versions=(await students.list(m,date,scope)).map(x=>[x.state.student,x.version]);await students.dayArchiveAction(m,{action:'close',expectedAccount:m.id,expectedRevision:0,date,versions},scope);
+ const saved=await students.dayArchivePdf(m,date,1,scope);assert.ok(saved?.length);
+ const originalArchive=students.dayArchivePdf;let reached=false,releaseRead,enterRead;const releaseGate=new Promise(r=>releaseRead=r),entered=new Promise(r=>enterRead=r);
+ students.dayArchivePdf=async(...args)=>{const result=await originalArchive.apply(students,args);if(!reached&&args[0]?.id===m.id&&args[1]===date&&args[2]===null&&result){reached=true;enterRead();await releaseGate;}return result;};
+ const pending=fetch(url,{headers:{...headers,'X-Hani-Pdf-Preview':'manifest'},signal:AbortSignal.timeout(20000)});
+ try{let timer;try{await Promise.race([entered,new Promise((_,reject)=>timer=setTimeout(()=>reject(Error('Current archive read not reached')),10000))]);}finally{clearTimeout(timer);}
+  assert.ok(reached);await students.dayArchiveAction(m,{action:'reopen',expectedAccount:m.id,expectedRevision:1,date},scope);releaseRead();const denied=await pending;assert.equal(denied.status,409,await denied.clone().text());assert.equal(denied.headers.get('x-hani-pdf-ticket'),null);assert.equal(denied.headers.get('x-hani-pdf-first-page'),null);assert.notEqual(denied.headers.get('content-type'),'application/pdf');
+ }finally{releaseRead();students.dayArchivePdf=originalArchive;await pending.catch(()=>{});}
+ assert.equal(await students.dayArchivePdf(m,date,null,scope),null);assert.equal(sha(await students.dayArchivePdf(m,date,1,scope)),sha(saved));
+ const historical=await fetch(origin+'/api/signing/attendance/day-archive.pdf?'+new URLSearchParams({date,revision:1,expectedAccount:m.id}),{headers,signal:AbortSignal.timeout(8000)});assert.equal(historical.status,200,await historical.clone().text());assert.equal(sha(Buffer.from(await historical.arrayBuffer())),sha(saved));
+ console.log('STUDENT_CLOSED_CURRENT_REOPEN_DURING_SOURCE_NO_TICKET_HISTORICAL_EXACT_PASS');
+
  }finally{prep.interrupt();if(server){server.closeAllConnections?.();await new Promise(r=>server.close(r));}await pool.end();}
 });

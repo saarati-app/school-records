@@ -188,7 +188,7 @@ async function offlineQueueView(root,ctx){heading(root,'العمل دون إنت
  const staffPreparationAttempt=new Map();
  function preparePdfWhenIdle(actor,signal,path,{cancelOnLeave=true,fresh=false}={}){
   if(actor?.role!=='manager'||actor.authorityGrant||!term||signal?.aborted||document.hidden)return;
-  const u=relativePath(path);if(![API+'staff-ledger/archive.pdf',API+'attendance/daily.pdf',API+'clean-hodoor/archive.pdf'].includes(u.pathname))return;
+  const u=relativePath(path);if(![API+'staff-ledger/archive.pdf',API+'attendance/daily.pdf'].includes(u.pathname))return;
   const selected={...term},identity=sessionKey(actor),key=JSON.stringify([identity,selected.academicYear,selected.semester,selected.revision,u.href]);let submitted=null;if(fresh)staffPreparationAttempt.delete(key);
   const timer=setTimeout(()=>{if(signal?.aborted||document.hidden||sessionKey(me)!==identity||term?.revision!==selected.revision||term?.academicYear!==selected.academicYear||document.querySelector('dialog[open]'))return;
    const last=staffPreparationAttempt.get(key)||0;if(Date.now()-last<20000)return;while(staffPreparationAttempt.size>=12)staffPreparationAttempt.delete(staffPreparationAttempt.keys().next().value);staffPreparationAttempt.set(key,Date.now());

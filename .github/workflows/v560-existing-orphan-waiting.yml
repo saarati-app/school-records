@@ -1,7 +1,7 @@
 name: Existing canceled absence orphan repair
 on:
   push:
-    branches: [task/v560-existing-orphan-waiting-repair]
+    branches: [task/v560-existing-orphan-owner-proof]
 permissions:
   contents: read
 jobs:

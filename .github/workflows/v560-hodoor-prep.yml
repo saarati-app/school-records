@@ -1,4 +1,4 @@
-name: V5.60 read-only Hodoor direct HTTP and Chromium proof
+name: V5.60 read-only Hodoor direct HTTP and dual-browser ready/early proof
 on:
   push:
     branches: [task/v560-hodoor-readonly-direct-proof]
@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [chromium]
+        engine: [chromium, webkit]
     runs-on: ubuntu-24.04
     timeout-minutes: 7
     container: mcr.microsoft.com/playwright:v1.58.2-noble

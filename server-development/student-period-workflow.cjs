@@ -36,7 +36,8 @@ function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=nu
   const directory=canonicalDirectory?await canonicalDirectory(c,a,{lockStage:false}):null;
   const approved=(q.rows[0]?.periods||[]).map(t=>directory?{...t,teacher:directory.resolve(t.teacher)}:t);
   const staff=(await c.query(`SELECT id FROM hani_sign_accounts WHERE school=$1 AND active=true AND role IN ('manager','teacher') AND NOT EXISTS(SELECT 1 FROM hani_staff_ledger l WHERE l.school=$1 AND l.teacher=id AND l.kind='absence' AND $2::date BETWEEN l.from_day AND l.to_day)`,[a.school,day])).rows.map(x=>x.id);
-  return slots.filter(p=>op(p.period)&&!p.scheduleVacancy&&staff.includes(p.teacher)&&approved.some(t=>t.period===p.period&&t.start===p.start&&t.end===p.end&&(t.teacher===p.teacher||p.waiting?.original===t.teacher&&p.waiting.cover===p.teacher&&p.waiting.reference)));
+  const duty=require('./staff-waiting-duty.cjs'),withdrawn=await duty.withdrawnRefs(c,a.school,day,day);
+  return slots.filter(p=>op(p.period)&&!p.scheduleVacancy&&!duty.withdrawnSlot(withdrawn,a.school,day,row.state.profile,p)&&staff.includes(p.teacher)&&approved.some(t=>t.period===p.period&&t.start===p.start&&t.end===p.end&&(t.teacher===p.teacher||p.waiting?.original===t.teacher&&p.waiting.cover===p.teacher&&p.waiting.reference)));
  }
  async function attendance(c,a,b,proof=null){
   if(!activeStaff(a))fail(403,'Forbidden');const closureEnabled=await closure.ensureOpen(c,a,b.date);const r=await read(c,a,b.student,b.date,true);

@@ -1,7 +1,7 @@
 name: Real portal lab absence E2E
 on:
   push:
-    branches: [task/v561-actual-portal-lab-absence-e2e]
+    branches: [task/v561-stable-portal-lab-absence-e2e]
 permissions:
   contents: read
 jobs:

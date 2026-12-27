@@ -27,6 +27,12 @@ jobs:
           - {name: signature, db: hani_v555_task, variable: HANI_V555_TASK_DB, file: v555-compact-task-ink.pg.browser.cjs}
           - {name: legacy-grade, db: hani_day_seal, variable: HANI_DAY_SEAL_DB, file: v561-grade-authority.pg.browser.cjs}
           - {name: legacy-orphans, db: hani_group_archive, variable: HANI_GROUP_ARCHIVE_DB, file: v560-existing-orphan-waiting.pg.browser.cjs}
+          - {name: teacher-home, db: hani_day_seal, variable: HANI_DAY_SEAL_DB, file: v561-teacher-home-source.pg.browser.cjs}
+          - {name: teacher-varied, db: hani_day_seal, variable: HANI_DAY_SEAL_DB, file: v561-teacher-home-varied.pg.browser.cjs}
+          - {name: absence-lab, db: hani_v555_task, variable: HANI_V555_TASK_DB, file: v561-portal-lab-absence-e2e.pg.browser.cjs}
+          - {name: student-lab, db: hani_day_seal, variable: HANI_DAY_SEAL_DB, file: v561-student-portal-lab.pg.browser.cjs}
+          - {name: review-footer, db: hani_review_footer, variable: HANI_REVIEW_FOOTER_DB, file: v561-compact-review-footer.pg.browser.cjs}
+          - {name: raster-anchor, db: hani_day_seal, variable: HANI_DAY_SEAL_DB, file: v561-student-raster-stress.pg.browser.cjs}
         exclude:
           - {engine: webkit, suite: {name: readiness, db: hani_day_seal, variable: HANI_DAY_SEAL_DB, file: v559-student-readiness.pg.browser.cjs}}
           - {engine: webkit, suite: {name: student-pdf, db: hani_day_seal, variable: HANI_DAY_SEAL_DB, file: v559-student-pdf-performance.pg.browser.cjs}}
@@ -70,9 +76,11 @@ jobs:
         run: |
           set -euo pipefail
           export "$FIXTURE_VAR=postgresql://hani_test:synthetic_fixture@postgres:5432/$FIXTURE_DB"
-          if [[ "$TEST_SUITE" == legacy-grade && "$ENGINE" == webkit ]]; then export ENGINE=webkit-ipad; fi
+          if [[ "$ENGINE" == webkit && ( "$TEST_SUITE" == legacy-grade || "$TEST_SUITE" == teacher-home || "$TEST_SUITE" == teacher-varied || "$TEST_SUITE" == student-lab || "$TEST_SUITE" == raster-anchor ) ]]; then export ENGINE=webkit-ipad; fi
+          if [[ "$TEST_SUITE" == teacher-home || "$TEST_SUITE" == teacher-varied ]]; then export EXPECT_FIXED=1; fi
           if [[ "$TEST_SUITE" == portfolio ]]; then node --test tests/v559-derived-pdf-lane.test.cjs; fi
-          if [[ "$TEST_SUITE" == student-prep ]]; then timeout --kill-after=5s 155s node --test --test-force-exit "tests/$TEST_FILE";
+          if [[ "$TEST_SUITE" == absence-lab ]]; then timeout --kill-after=5s 300s node --test --test-force-exit "tests/$TEST_FILE";
+          elif [[ "$TEST_SUITE" == student-prep ]]; then timeout --kill-after=5s 155s node --test --test-force-exit "tests/$TEST_FILE";
           elif [[ "$TEST_SUITE" == student-prep-http ]]; then timeout --kill-after=5s 90s node --test --test-force-exit "tests/$TEST_FILE";
           elif [[ "$TEST_SUITE" == hodoor ]]; then timeout --kill-after=5s 210s node --test --test-force-exit "tests/$TEST_FILE";
           else node --test "tests/$TEST_FILE"; fi

@@ -49,4 +49,11 @@ async function renderLedgerFresh(data,{priority='normal',signal=null,fresh=false
  pdf.setTitle('سجل غياب وتأخر واستئذان المعلمين');pdf.setSubject('السجل التراكمي المركزي — '+data.from+' / '+data.to);
  return Buffer.from(await pdf.save({useObjectStreams:false,updateFieldAppearances:false}));
 }
-module.exports={renderLedger,ledgerHtml};
+// The clean current-term cumulative register must be the same projection
+// regardless of authorized manager/teacher viewer. No private identity data.
+function currentLedgerEvents(events){return (events||[]).filter(e=>e.kind!=='absence'||e.draft?.approved||e.accountabilityCancelled);}
+function currentLedgerInput({schoolName,teacher,events,names},scope){
+ const current=currentLedgerEvents(events),today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date()),from=current.map(e=>e.from).sort()[0]||scope?.from||today,to=current.map(e=>e.to).sort().at(-1)||scope?.to||today;
+ return {schoolName,teacher,from,to,events:current,names,twoSheets:true,approvedOnly:true};
+}
+module.exports={renderLedger,ledgerHtml,currentLedgerEvents,currentLedgerInput};

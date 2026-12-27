@@ -327,6 +327,36 @@ if [[ -f deploy/supervisor-review-release.txt ]]; then
   done
 fi
 
+# Additive supervisor review title v2. The previously pinned V1 SQL and
+# every signed archive/evidence digest stay unchanged. Never infer a migration
+# from schema drift: require the explicit release marker and private rehearsal.
+supervisor_title_migrate=false
+supervisor_title_prepared=false
+supervisor_title_marker="$state/supervisor-review-title-v2.sha"
+if [[ -e deploy/supervisor-review-title-release.txt || -L deploy/supervisor-review-title-release.txt ]]; then
+  [[ -f deploy/supervisor-review-title-release.txt && ! -L deploy/supervisor-review-title-release.txt && -f deploy/supervisor-review-release.txt ]] || exit 8
+  [[ "$supervisor_review_prepared" == true || "$supervisor_review_migrate" == true ]] || exit 8
+  supervisor_title_sql=server-development/migrations/supervisor-review-title-v2.sql
+  supervisor_title_hash=$(sha256sum "$supervisor_title_sql" | cut -d' ' -f1)
+  [[ "$(cat deploy/supervisor-review-title-release.txt)" == "SYNTHETIC_SUPERVISOR_REVIEW_TITLE_V2 $supervisor_title_hash" ]] || exit 8
+  grep -Fxq "$supervisor_title_hash  ./migrations/supervisor-review-title-v2.sql" "$work/new.schema" || exit 8
+  if grep -Fq '  ./migrations/supervisor-review-title-v2.sql' "$work/old.schema"; then grep -Fxq "$supervisor_title_hash  ./migrations/supervisor-review-title-v2.sql" "$work/old.schema" || exit 8; fi
+  supervisor_title_ready(){
+    [[ "$(account_query "$1" "SELECT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('public.hani_sign_supervisor_reviews') AND attname='declared_title' AND atttypid='text'::regtype AND NOT attnotnull AND NOT attisdropped) AND EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.hani_sign_supervisor_reviews') AND conname='hani_sign_supervisor_reviews_declared_title_check' AND contype='c' AND convalidated)")" == t ]]
+  }
+  if [[ -e "$supervisor_title_marker" || -L "$supervisor_title_marker" ]]; then
+    [[ -f "$supervisor_title_marker" && ! -L "$supervisor_title_marker" && "$(cat "$supervisor_title_marker")" == "$supervisor_title_hash" ]] || exit 8
+    supervisor_title_ready hani_acceptance && supervisor_review_ready hani_acceptance || exit 8
+    supervisor_title_prepared=true
+  else
+    [[ "$(account_query hani_acceptance "SELECT NOT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('public.hani_sign_supervisor_reviews') AND attname='declared_title' AND NOT attisdropped)")" == t ]] || exit 8
+    supervisor_title_migrate=true
+  fi
+  for file in "$work/old.schema" "$work/new.schema"; do
+    grep -Fv '  ./migrations/supervisor-review-title-v2.sql' "$file" > "$file.core"; mv "$file.core" "$file"
+  done
+fi
+
 # Explicit isolated notification receipts migration; preserves existing data.
 notification_receipts_migrate=false
 notification_receipts_prepared=false
@@ -608,6 +638,9 @@ if [[ -f deploy/school-authority-operational.txt ]]; then
     server-development/redacted-approved-pdf.cjs
     server-development/school-grade-authority.cjs server-development/staff-absence-withdrawal.cjs
     server-development/staff-waiting-fence.cjs
+    server-development/official-footer-pdf.cjs server-development/supervisor-reviews.cjs
+    server-development/sequential-pdf.cjs server-development/v5-staff-rolling-pdf.cjs
+    server-development/staff-grouped-archive.cjs
   )
   authority_operational_hash=$(sha256sum "${authority_operational_files[@]}" | sha256sum | cut -d' ' -f1)
   [[ "$(cat deploy/school-authority-operational.txt)" == "SYNTHETIC_SCHOOL_AUTHORITY_OPERATIONAL_V1 $authority_operational_hash" ]] || exit 8
@@ -1175,6 +1208,40 @@ if [[ "$coverage_migrate" == true ]]; then
   printf '%s\n' "$coverage_hash" > "$coverage_marker.new"; mv -T "$coverage_marker.new" "$coverage_marker"
   coverage_prepared=true
   echo HANI_SCHOOL_AUTHORITY_COVERAGE_MIGRATION_PRESERVED_ALL_51_TABLES
+fi
+if [[ "$supervisor_title_migrate" == true ]]; then
+  [[ "$supervisor_review_prepared" == true && "$owner_prepared" == true ]] || exit 8
+  [[ "$(account_query hani_acceptance "SELECT count(*)>0 AND bool_and(school='hani-acceptance-synthetic') FROM hani_sign_accounts")" == t ]] || exit 8
+  # Restore and rehearse first. Only the newly nullable column is excluded
+  # from the review ledger projection; all other tables, signed PDF archive
+  # bytes and audit rows are compared in full. No grants or backfill change.
+  supervisor_title_old_digest(){
+    account_query "$1" "SELECT (to_jsonb(t)-'declared_title')::text FROM public.hani_sign_supervisor_reviews t ORDER BY (to_jsonb(t)-'declared_title')::text" | sha256sum | cut -d' ' -f1
+  }
+  supervisor_title_apply(){
+    podman exec -i "$db" psql -X -1 -v ON_ERROR_STOP=1 -U postgres -d "$1" -f - < "$supervisor_title_sql" >/dev/null
+    supervisor_title_ready "$1"
+  }
+  for database in "$verify" hani_acceptance; do
+    digest_tables "$database" "supervisor-title-before-$database" "${tables[@]}"
+    supervisor_title_old_digest "$database" > "$work/supervisor-title-before.$database"
+    supervisor_title_apply "$database"
+    if [[ "$database" == "$verify" ]]; then supervisor_title_apply "$database"; fi
+    test "$(account_query "$database" "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = "${#tables[@]}"
+    test "$(account_query "$database" "SELECT count(*) FROM public.hani_sign_supervisor_reviews WHERE declared_title IS NOT NULL")" = 0
+    supervisor_title_old_digest "$database" > "$work/supervisor-title-after.$database"; cmp "$work/supervisor-title-before.$database" "$work/supervisor-title-after.$database"
+    digest_tables "$database" "supervisor-title-after-$database" "${tables[@]}"
+    for table in "${tables[@]}"; do
+      [[ "$table" == hani_sign_supervisor_reviews ]] || cmp "$work/supervisor-title-before-$database.$table" "$work/supervisor-title-after-$database.$table"
+    done
+  done
+  cmp "$work/supervisor-title-before.$verify" "$work/supervisor-title-before.hani_acceptance"
+  supervisor_review_ready hani_acceptance || exit 8
+  digest_tables hani_acceptance hani_acceptance "${tables[@]}"
+  title_tmp="$(mktemp "$state/.supervisor-review-title-v2.XXXXXX")"
+  printf '%s\n' "$supervisor_title_hash" > "$title_tmp"; mv -T "$title_tmp" "$supervisor_title_marker"
+  supervisor_title_prepared=true
+  echo HANI_SUPERVISOR_REVIEW_TITLE_MIGRATION_PRESERVED_EVIDENCE_AND_ARCHIVES
 fi
 podman exec "$db" dropdb -U postgres "$verify"
 verify_created=false

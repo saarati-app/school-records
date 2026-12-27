@@ -1,0 +1,34 @@
+name: Independent V561 grade authority proof
+on:
+  push:
+    branches: ['task/v561-grade-authority-independent-test']
+jobs:
+  grade-authority:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: ['chromium','webkit-ipad']
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: test-only
+          POSTGRES_DB: hani_day_seal
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      ENGINE: ${{ matrix.engine }}
+      HANI_DAY_SEAL_DB: postgresql://hani_test:test-only@postgres:5432/hani_day_seal
+      HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_PDF_TIMEOUT_MS: '30000'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save pg playwright@1.58.2
+      - run: apt-get update && apt-get install -y --no-install-recommends weasyprint fonts-noto-core poppler-utils
+      - run: node --test tests/v561-grade-authority.pg.browser.cjs

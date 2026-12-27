@@ -1,7 +1,7 @@
 name: V5.61 actual teacher lab homes
 on:
   push:
-    branches: [task/v561-teacher-home-source]
+    branches: [task/v561-teacher-home-baseline-proof]
 permissions:
   contents: read
 jobs:

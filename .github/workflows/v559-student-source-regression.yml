@@ -1,7 +1,7 @@
-name: V5.59 student source regression
+name: V5.59 student identity revision guard
 on:
   push:
-    branches: [task/v559-student-single-source]
+    branches: [task/v559-student-identity-revision]
 jobs:
   browser:
     runs-on: ubuntu-latest
@@ -29,6 +29,4 @@ jobs:
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
       - run: |
           for f in student-store student-period-workflow student-day-closure notification-inbox notification-state; do node --check server-development/$f.cjs; done
-          node --test tests/student-attendance-authority.pg.browser.cjs
-          node -e "const {Client}=require('pg');(async()=>{const c=new Client({connectionString:process.env.HANI_DAY_SEAL_DB});await c.connect();await c.query('CREATE DATABASE hani_clean_school');await c.end()})().catch(e=>{console.error(e);process.exit(1)})"
-          node --test tests/clean-school.pg.browser.cjs
+          node --test tests/student-official-identity.pg.browser.cjs

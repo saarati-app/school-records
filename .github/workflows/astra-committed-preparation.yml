@@ -1,7 +1,7 @@
-name: Isolated stable date bucket waiting derivative reuse
+name: Isolated exact background post-build waiting fence timing
 on:
   push:
-    branches: [task/astra-v559-waiting-stable-buckets]
+    branches: [task/astra-v559-waiting-exact-post-build]
     paths:
       - 'server-development/**'
       - 'clean-v5/**'

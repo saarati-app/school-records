@@ -237,8 +237,14 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  return bytes;
  }
  const bytes=cacheInput&&!fence&&(!wantsProof||deliveryFence)?await cache.render(cacheInput,build):await build();
- // Also recheck on a cache hit or coalesced concurrent request.
- if(cacheInput)await verifyCurrent();
+ // Foreground and all non-exact/fallback reads retain the full second
+ // projection check. A background term waiting build has individually
+ // verified each referenced record and actual approved archive bytes,
+ // and its required exact SQL source fence is independently checked again
+ // below before this private derivative can be remembered. The second full
+ // projection scan would merely repeat those same source reads.
+ const exactPreparedWaiting=preparation&&termWaiting&&!!fenceInput&&fence===expectedFence;
+ if(cacheInput&&!exactPreparedWaiting)await verifyCurrent();
  guard();if(preparation&&!await preparationStillAllowed())fail(403,'Preparation authorization expired');if(fence&&fenceInput){const after=await staff.waitingFence(actor,scope);guard();if((preparation&&after!==fence)||(after&&after!==fence))fail(409,'تغير السجل؛ أعد فتح المعاينة.');if(after===fence){if(preparation&&!await preparationStillAllowed())fail(403,'Preparation authorization expired');guard();preparedCache.remember(fenceInput,bytes);}}
  // A conservative/null exact fence must not make a valid foreground
  // record unreadable. This branch freshly builds instead of reusing any

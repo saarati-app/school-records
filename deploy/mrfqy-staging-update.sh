@@ -3,6 +3,7 @@
 set -euo pipefail
 umask 077
 [[ $# == 1 && "$1" =~ ^[0-9a-f]{40}$ ]] || exit 2
+readonly release_sha="$1"
 [[ "${HANI_STAGING_CONFIRM:-}" == INITIALIZE_SYNTHETIC_MRFQY_ONLY ]] || exit 2
 [[ "$(id -u)" != 0 && "$(podman info --format '{{.Host.Security.Rootless}}')" == true ]] || exit 2
 cd "$(git rev-parse --show-toplevel)"
@@ -87,7 +88,7 @@ recover(){
   if [[ "$committed" != true && "$stopped" == true ]]; then
     if [[ "$new_attempted" == true ]]; then podman rm -f "$app" >/dev/null 2>&1 || true; fi
     if [[ "$clean_reset_prepared" == true ]]; then
-      clean_reset_rollback "$db" "$state" "$1" || { echo 'Clean database rollback requires review'; exit 7; }
+      clean_reset_rollback "$db" "$state" "$release_sha" || { echo 'Clean database rollback requires review'; exit 7; }
     fi
     if [[ "$renamed" == true ]]; then podman rename "$rollback" "$app" || { echo 'Rollback requires review'; exit 7; }; fi
     if ! db_ready; then

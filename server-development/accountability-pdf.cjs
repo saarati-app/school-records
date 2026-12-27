@@ -50,35 +50,47 @@ function formHtml(r,{preview=false,blankTemplate=false,printProfile={},includeCi
  '<footer class="footnote"><p>ملاحظة: يجب على الموظف أن يوضح أسباب تغيبه فور تسليمه المساءلة ويعيدها لرئيسه المباشر. ويعطى الموظف بعدها مهلة أسبوع واحد فقط لتقديم ما يؤيد عذره، فإذا انقضت المدة الزمنية تستكمل المساءلة وينفذ الحسم.</p></footer></body></html>';
 }
 
-let active=0;
+let active=0,activeBackground=null;
 const waiting=[],maxActive=2,maxNormal=8,maxTotal=12;
 const busyError=()=>Object.assign(Error('PDF rendering busy; retry shortly'),{status:503});
+function cancelBackground(){
+ if(activeBackground)activeBackground.abort();
+ for(const job of [...waiting])if(job.background){waiting.splice(waiting.indexOf(job),1);clearTimeout(job.timer);job.detach?.();job.reject(busyError());}
+}
 function drain(){
  while(active<maxActive&&waiting.length){
-  const official=waiting.findIndex(x=>x.official),job=waiting.splice(official<0?0:official,1)[0];
-  clearTimeout(job.timer);active++;
-  runHtml(job.html,job.schoolStamp,job.issuerStamp).then(job.resolve,job.reject).finally(()=>{active--;drain()});
+  const official=waiting.findIndex(x=>x.official),normal=waiting.findIndex(x=>!x.background),index=official>=0?official:normal>=0?normal:active===0?0:-1;if(index<0)return;const job=waiting.splice(index,1)[0];
+  clearTimeout(job.timer);job.detach?.();active++;
+  if(job.background){const controller=new AbortController(),abort=()=>controller.abort();activeBackground=controller;if(job.signal?.aborted)controller.abort();else job.signal?.addEventListener('abort',abort,{once:true});
+   runSingleHtml(job.html,job.schoolStamp,job.issuerStamp,controller.signal).then(job.resolve,job.reject).finally(()=>{job.signal?.removeEventListener('abort',abort);if(activeBackground===controller)activeBackground=null;active--;drain()});
+  }else runHtml(job.html,job.schoolStamp,job.issuerStamp).then(job.resolve,job.reject).finally(()=>{active--;drain()});
  }
 }
-function renderHtml(html,{priority='normal',schoolStamp=null,issuerStamp=null}={}){return require('./private-pdf-cache.cjs').render([html,schoolStamp,issuerStamp],()=>queueHtml(html,{priority,schoolStamp,issuerStamp}));}
-function queueHtml(html,{priority='normal',schoolStamp=null,issuerStamp=null}={}){
- const official=priority==='official';return new Promise((resolve,reject)=>{
-  if(waiting.length>=maxTotal||!official&&waiting.filter(x=>!x.official).length>=maxNormal){reject(busyError());return}
-  const job={html,official,schoolStamp,issuerStamp,resolve,reject,timer:null};
-  job.timer=setTimeout(()=>{const i=waiting.indexOf(job);if(i>=0){waiting.splice(i,1);reject(busyError())}},official?20000:12000);
-  waiting.push(job);drain();
+function renderHtml(html,{priority='normal',schoolStamp=null,issuerStamp=null,signal=null,fresh=false}={}){
+ if(priority==='background'||fresh)return queueHtml(html,{priority,schoolStamp,issuerStamp,signal});
+ return require('./private-pdf-cache.cjs').render([html,schoolStamp,issuerStamp],()=>queueHtml(html,{priority,schoolStamp,issuerStamp}));
+}
+function queueHtml(html,{priority='normal',schoolStamp=null,issuerStamp=null,signal=null}={}){
+ const official=priority==='official',background=priority==='background';if(!background)cancelBackground();
+ return new Promise((resolve,reject)=>{
+  if(signal?.aborted||waiting.length>=maxTotal||!official&&waiting.filter(x=>!x.official).length>=maxNormal){reject(busyError());return}
+  const job={html,official,background,schoolStamp,issuerStamp,resolve,reject,signal,timer:null,detach:null};
+  const abort=()=>{const i=waiting.indexOf(job);if(i>=0){waiting.splice(i,1);clearTimeout(job.timer);job.detach?.();reject(busyError());}};signal?.addEventListener('abort',abort,{once:true});job.detach=()=>signal?.removeEventListener('abort',abort);
+  job.timer=setTimeout(abort,official?20000:12000);waiting.push(job);drain();
  });
 }
-function runSingleHtml(html,schoolStamp,issuerStamp){return new Promise((resolve,reject)=>{
-  const c=spawn(process.env.HANI_PDF_PYTHON||'python3',[path.join(__dirname,'render-accountability-pdf.py'),...(issuerStamp?['--issuer-stamp']:schoolStamp?['--school-stamp']:[])],{stdio:['pipe','pipe','pipe'],shell:false});const chunks=[];let total=0,closed=false;
-  c.stderr.resume();c.stdin.on('error',()=>{});
-  const done=(err,b)=>{if(closed)return;closed=true;clearTimeout(timer);err?reject(err):resolve(b)};
-  const fail=()=>Object.assign(Error('Arabic accountability PDF could not be generated'),{status:503});
-  const timer=setTimeout(()=>{c.kill('SIGKILL');done(fail())},8000);
-  c.once('error',()=>done(fail()));
-  c.stdout.on('data',chunk=>{total+=chunk.length;if(total>5*1024*1024){c.kill('SIGKILL');done(fail());return}if(!closed)chunks.push(chunk)});
-  c.once('close',code=>{const pdf=Buffer.concat(chunks);if(code!==0||pdf.subarray(0,5).toString()!=='%PDF-')return done(fail());done(null,pdf)});
-  c.stdin.end(issuerStamp?JSON.stringify({html,stamp:schoolStamp,issuerStamp}):schoolStamp?JSON.stringify({html,stamp:schoolStamp}):html);
+function runSingleHtml(html,schoolStamp,issuerStamp,signal=null){return new Promise((resolve,reject)=>{
+ if(signal?.aborted){reject(busyError());return;}
+ const c=spawn(process.env.HANI_PDF_PYTHON||'python3',[path.join(__dirname,'render-accountability-pdf.py'),...(issuerStamp?['--issuer-stamp']:schoolStamp?['--school-stamp']:[])],{stdio:['pipe','pipe','pipe'],shell:false});const chunks=[];let total=0,closed=false;
+ c.stderr.resume();c.stdin.on('error',()=>{});
+ const abort=()=>{c.kill('SIGKILL');done(busyError());};
+ const done=(err,b)=>{if(closed)return;closed=true;clearTimeout(timer);signal?.removeEventListener('abort',abort);err?reject(err):resolve(b)};
+ const fail=()=>Object.assign(Error('Arabic accountability PDF could not be generated'),{status:503});
+ const timer=setTimeout(()=>{c.kill('SIGKILL');done(fail())},8000);signal?.addEventListener('abort',abort,{once:true});
+ c.once('error',()=>done(fail()));
+ c.stdout.on('data',chunk=>{total+=chunk.length;if(total>5*1024*1024){c.kill('SIGKILL');done(fail());return}if(!closed)chunks.push(chunk)});
+ c.once('close',code=>{const pdf=Buffer.concat(chunks);if(code!==0||pdf.subarray(0,5).toString()!=='%PDF-')return done(fail());done(null,pdf)});
+ c.stdin.end(issuerStamp?JSON.stringify({html,stamp:schoolStamp,issuerStamp}):schoolStamp?JSON.stringify({html,stamp:schoolStamp}):html);
  });
 }
 // At most two renderer subprocesses, with the same priority queue and
@@ -120,5 +132,5 @@ function runHtml(html,schoolStamp,issuerStamp){
  });
 }
 // Aggregate counters useful for fixture diagnostics only; never record content.
-function workerStats(){return {startedWorkers,warmJobs,completedJobs,live:workerSlots.size};}
+function workerStats(){return {startedWorkers,warmJobs,completedJobs,live:workerSlots.size,backgroundActive:!!activeBackground};}
 module.exports={formHtml,renderHtml,workerStats,vectors,logo,renderForm:(r,options)=>renderHtml(formHtml(r,{printProfile:options?.printProfile||{},includeCivilId:options?.includeCivilId===true}),{...options,schoolStamp:require('./approval-stamp.cjs').resource(r)})};

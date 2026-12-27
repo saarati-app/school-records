@@ -114,12 +114,22 @@ function placeImage(page,image,orientation){
  page.drawImage(image,{x:0,y:0,width:w,height:h});page.pushOperators(popGraphicsState());
 }
 let active=0;
-async function renderPortfolio(args){
- const cache=require('./private-pdf-cache.cjs');if(!cache.enabled()||!Array.isArray(args?.rows)||args.rows.some(r=>!r||typeof r!=='object'))return renderPortfolioFresh(args);
- const {rows,...meta}=args;const descriptors=rows.map(({content,...row})=>({...row,contentDigest:Buffer.isBuffer(content)?createHash('sha256').update(content).digest('hex'):null}));
- return cache.render(['complete-portfolio-v1',meta,descriptors],()=>renderPortfolioFresh(args));
+function portfolioCacheInput(args){const {rows,...meta}=args;const descriptors=rows.map(({content,...row})=>({...row,contentDigest:Buffer.isBuffer(content)?createHash('sha256').update(content).digest('hex'):null}));return ['complete-portfolio-v1',meta,descriptors];}
+function portfolioInputDigest(args){return createHash('sha256').update(JSON.stringify(portfolioCacheInput(args))).digest('hex');}
+const backgroundKeys=new Set();
+async function renderPortfolio(args,{priority='normal',signal=null,actorKey=''}={}){
+ const cache=require('./private-pdf-cache.cjs'),background=priority==='background';if(signal?.aborted)fail(503,'توقف تجهيز ملف الإنجاز.');
+ if(!cache.enabled()||!Array.isArray(args?.rows)||args.rows.some(r=>!r||typeof r!=='object'))return renderPortfolioFresh(args,{priority,signal});
+ const input=portfolioCacheInput(args),k=actorKey+':'+createHash('sha256').update(JSON.stringify(input)).digest('hex'),joining=!background&&backgroundKeys.has(k);
+ if(background)backgroundKeys.add(k);
+ try{try{return await cache.render(input,()=>renderPortfolioFresh(args,{priority,signal}));}catch(e){
+  // A foreground click waiting on the exact prepared input may survive
+  // interruption by another official render. Retry only that join, once.
+  if(!joining||e.status!==503)throw e;return cache.render(input,()=>renderPortfolioFresh(args,{priority:'normal'}));
+ }}finally{if(background)backgroundKeys.delete(k);}
 }
-async function renderPortfolioFresh(args){
+async function renderPortfolioFresh(args,{priority='normal',signal=null}={}){
+ const guard=()=>{if(signal?.aborted)fail(503,'توقف تجهيز ملف الإنجاز.');};guard();
  if(active>=2)fail(503,'يجري تجهيز ملفات إنجاز أخرى؛ حاول بعد قليل.');
  active++;
  try {
@@ -132,7 +142,7 @@ async function renderPortfolioFresh(args){
  const byGroup=new Map(groups.map(g=>[g.category+':'+g.subcategory,g]));
  let sourcePages=0;
  for(const row of rows){
-  const group=byGroup.get(row.category+':'+row.subcategory);if(!group||!Number.isInteger(row.category)||!Number.isInteger(row.subcategory))broken(row);
+  guard();const group=byGroup.get(row.category+':'+row.subcategory);if(!group||!Number.isInteger(row.category)||!Number.isInteger(row.subcategory))broken(row);
   const bytes=row.content;if(!Buffer.isBuffer(bytes)||!bytes.length||row.sha256&&createHash('sha256').update(bytes).digest('hex')!==String(row.sha256))broken(row);
   let source;
   try {
@@ -151,19 +161,19 @@ async function renderPortfolioFresh(args){
   }catch(e){if(e?.status)throw e;broken(row)}
   sourcePages+=source.pages;if(sourcePages>LIMITS.pages)tooLarge();group.sources.push(source);
  }
- const structure=makeStructure({title,ownerName,schoolName,year,scope,catalog},groups);
+ guard();const structure=makeStructure({title,ownerName,schoolName,year,scope,catalog},groups);
  if(structure.length+sourcePages>LIMITS.pages)tooLarge();
  const html='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+css+structureCss+'</style></head><body>'+structure.map(s=>s.html).join('')+'</body></html>';
  // Every structural page is explicitly bounded to one A4 page. Fail closed
  // rather than misassociate a witness if text ever spills across a page.
- const output=await PDFDocument.load(await renderHtml(html),{updateMetadata:false});
+ const output=await PDFDocument.load(await renderHtml(html,{priority,signal}),{updateMetadata:false});guard();
  if(output.getPageCount()!==structure.length)fail(422,'تعذر ضبط صفحات فهرس ملف الإنجاز؛ لم يُحذف أي شاهد.');
  // Keep WeasyPrint's original Arabic font resources as the master document.
  // Only the evidence pages are copied; do not duplicate structural fonts.
  let inserted=0;
  for(const [i,struct] of structure.entries()){
   for(const s of struct.sources){
-   try{
+   guard();try{
     if(s.doc){
      const copies=await output.copyPages(s.doc,s.doc.getPageIndices());for(const p of copies){stripActions(p);output.insertPage(i+1+inserted,p);inserted++;}
     }else{
@@ -175,7 +185,7 @@ async function renderPortfolioFresh(args){
  }
  if(output.getPageCount()!==structure.length+sourcePages)fail(422,'تعذر مطابقة صفحات الشواهد.');
  output.setTitle(title+' — '+ownerName);output.setSubject(year);output.setCreator('منظومتي المدرسية');
- const bytes=Buffer.from(await output.save());if(bytes.length>LIMITS.outputBytes)tooLarge();return bytes;
+ guard();const bytes=Buffer.from(await output.save());guard();if(bytes.length>LIMITS.outputBytes)tooLarge();return bytes;
  }finally{active--;}
 }
-module.exports={renderPortfolio,LIMITS,makeStructure,PALETTE};
+module.exports={renderPortfolio,portfolioInputDigest,LIMITS,makeStructure,PALETTE};

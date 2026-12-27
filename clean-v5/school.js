@@ -226,7 +226,8 @@ async function dailyAttendance(root,ctx,params){
  let [list,archive]=await loadDay();if(!active(ctx,root))return;if(!Array.isArray(list))throw Error('تعذر قراءة الكشف');
  // Selection is an explicit manager action. Prepare from the authoritative timetable once, not on polling.
  // Existing rows/closed archives are never replaced. Delegated/read-only access retains its exact permission boundary.
- let preparationError='';
+ const readyKey=rows=>{const ids=rows.filter(x=>x.state.unprepared&&x.state.readiness?.code==='ready').map(x=>[x.state.student,x.state.readiness.effective]);return ids.length?JSON.stringify(ids):null;};
+ let preparationError='',autoPreparedKey=readyKey(list);
  if(!delegated&&!archive.closed&&archive.permissions?.fill!==false&&list.some(x=>x.state.unprepared)){
   try{await post(ctx,'attendance/prepare',{date});if(!active(ctx,root))return;[list,archive]=await loadDay();}
   catch(e){if(!active(ctx,root))return;preparationError=e.message||'تعذر تجهيز الكشف تلقائيًا';}
@@ -260,8 +261,15 @@ async function dailyAttendance(root,ctx,params){
   }
   if(!archive.closed){
    const prepare=action(root,ctx,delegated?'تجهيز كشف اليوم':'إعادة محاولة تجهيز الكشف',async()=>{await post(ctx,'attendance/prepare',{date});preparationError='';await reOpen()},'secondary');prepare.disabled=!isSchoolDay;
-   toolbar.append(row(...(canFill()&&(delegated||pending&&preparationError)?[prepare]:[]),action(root,ctx,'معاينة الكشف',()=>ctx.pdf('attendance/daily.pdf?'+query({date,expectedAccount:ctx.me.id}),'كشف الحضور'),'secondary')));
-   if(pending)toolbar.append(E('p',preparationError||'كشف '+pending+' طالب غير متاح بعد؛ تحقق من جدول صفه المعتمد.','school-warning'));
+   toolbar.append(row(...(canFill()&&(delegated||pending)?[prepare]:[]),action(root,ctx,'معاينة الكشف',()=>ctx.pdf('attendance/daily.pdf?'+query({date,expectedAccount:ctx.me.id}),'كشف الحضور'),'secondary')));
+   if(pending){
+    const missing=list.filter(x=>x.state.unprepared),classes=new Map();
+    for(const {state:x}of missing){const p=x.profile||{},r=x.readiness||{},key=JSON.stringify([r,r.code==='section-mismatch'?p.section:null]);if(!classes.has(key))classes.set(key,{p,r,count:0,labels:new Set()});const item=classes.get(key);item.count++;item.labels.add('الصف '+p.grade+' / الشعبة '+p.section);}
+    const reason=({p,r,count,labels})=>{let msg;switch(r.code){case 'ready':msg='الجدول معتمد؛ أعد محاولة تجهيز الكشف.';break;case 'not-effective':msg='الجدول يبدأ من '+isolatedDate(r.effective)+'، وليس في هذا اليوم.';break;case 'section-mismatch':msg='الشعبة '+p.section+' غير مطابقة للشعب المعتمدة ('+(r.sections||[]).join('، ')+').';break;case 'missing-day':msg='لا يوجد جدول معتمد لهذه الشعبة في يوم '+dateLabel(date)+'.';break;case 'holiday':msg='هذا يوم إجازة؛ لا يُرصد فيه حضور.';break;default:msg='لا يوجد جدول معتمد لهذا الصف والشعبة حتى هذا التاريخ.';}return [...labels].join('، ')+' · '+count+' طالب: '+msg;};
+    toolbar.append(E('p',pending+' طالب بانتظار تجهيز الكشف'+(preparationError?' — '+preparationError:''),'school-warning'),...Array.from(classes.values(),x=>E('small',reason(x),'school-warning')));
+    if(!delegated&&canFill()&&missing.some(x=>['not-approved','not-effective','missing-day'].includes(x.state.readiness?.code)))toolbar.append(action(root,ctx,'مراجعة الجدول المعتمد',()=>ctx.navigate('timetable-setup',{approveOnly:true}),'secondary'));
+    if(!delegated&&canFill()&&missing.some(x=>x.state.readiness?.code==='section-mismatch'))toolbar.append(action(root,ctx,'مراجعة شعب الطلاب',()=>ctx.navigate('students'),'secondary'));
+   }
   }else toolbar.append(row(E('p','الكشف مغلق ومعتمد','school-good'),action(root,ctx,'فتح الكشف الرسمي',()=>ctx.pdf('attendance/day-archive.pdf?'+query({date,revision:archive.revision,expectedAccount:ctx.me.id}),'كشف اليوم المعتمد')),...(!delegated&&ctx.me.role==='manager'&&!ctx.authority?[action(root,ctx,'تصدير الكشف الرسمي مع الهوية',()=>officialStudentExport(ctx,'daily',{date,revision:archive.revision}),'secondary')]:[]),...(canIssue()?[action(root,ctx,'إعادة فتح للتصحيح',async()=>{if(!confirm('فتح الكشف لتصحيح جديد؟ تبقى النسخة الرسمية السابقة محفوظة.'))return;await post(ctx,'attendance/day-archive',{action:'reopen',date,expectedAccount:ctx.me.id,expectedRevision:archive.revision});await reOpen()},'secondary')]:[])));
  }
  let tableWrap=E('div',null,'school-timetable school-attendance-table');root.append(tableWrap,footer);let busy=false;
@@ -269,16 +277,16 @@ async function dailyAttendance(root,ctx,params){
  function draw(){
   tableWrap.replaceChildren();const rows=list.filter(x=>selectedClass(x.state.profile,selected.value)),periods=period.value?[Number(period.value)]:Array.from({length:7},(_,i)=>i+1),visible=rows.flatMap(x=>x.state.slots.filter(p=>periods.includes(p.period)));
   const present=visible.filter(p=>p.status==='present').length,absent=visible.filter(p=>p.status==='absent').length,unrecorded=visible.filter(p=>p.status==='unrecorded').length;
-  summary.textContent=rows.length+' طالب · '+present+' حضور · '+absent+' غياب · '+unrecorded+' لم يرصد';
+  summary.textContent=rows.length+' طالب · '+present+' حضور · '+absent+' غياب · '+unrecorded+' لم يرصد'+(rows.some(x=>x.state.unprepared)?' · '+rows.filter(x=>x.state.unprepared).length+' بانتظار التجهيز':'');
   tableWrap.dataset.singlePeriod=period.value?'true':'false';if(!rows.length){empty(tableWrap,'لا يوجد طلاب في هذا الاختيار.');return}
   const tb=E('table'),th=E('tr');for(const h of ['اسم الطالب','الحالة اليومية',...periods.map(n=>'الحصة '+arabicNumber(n)),'إفادة'])th.append(E('th',h));tb.append(th);
   for(const {state:s,version} of rows){
    const tr=E('tr');tr.dataset.student=s.student;const n=E('td');n.append(E('strong',s.profile?.name||'طالب'),E('small','الصف '+s.profile?.grade+' — '+s.profile?.section));tr.append(n);
-   const daycell=E('td'),stateLabel=E('small',s.dayDecision==='absent'?'غائب اليوم كاملاً':s.dayDecision==='present'?'حاضر اليوم كاملاً':s.unprepared?'لم يُجهز':'حسب الحصص');daycell.append(stateLabel);
+   const daycell=E('td'),stateLabel=E('small',s.dayDecision==='absent'?'غائب اليوم كاملاً':s.dayDecision==='present'?'حاضر اليوم كاملاً':s.unprepared?'بانتظار التجهيز':'حسب الحصص');daycell.append(stateLabel);
    if(canFill()&&!archive.closed&&!s.unprepared&&version>0)daycell.append(action(root,ctx,'غياب كامل',async()=>{if(confirm('تسجيل غياب كامل لهذا الطالب؟'))await change(s,()=>post(ctx,'attendance/'+enc(s.student)+'/'+date+'/day',{version,status:'absent'}))},'secondary'));
    if(canIssue()&&archive.closed&&s.slots.some(x=>x.status==='absent')&&s.dailyParentRelease?.revision!==archive.revision)daycell.append(action(root,ctx,'إرسال لولي الأمر',async()=>{if(confirm('إرسال كشف غياب هذا الطالب وحده لولي أمره؟'))await change(s,()=>post(ctx,'attendance/day-archive',{action:'send',expectedAccount:ctx.me.id,expectedRevision:archive.revision,date,student:s.student}))},'secondary'));else if(archive.closed&&s.dailyParentRelease?.revision===archive.revision)daycell.append(E('small','تم الإرسال','school-good'));tr.append(daycell);
    for(const number of periods){
-    const td=E('td'),p=s.slots.find(x=>x.period===number);if(!p){td.textContent=s.unprepared?'لم يُجهز':'—';td.classList.add('school-readonly')}
+    const td=E('td'),p=s.slots.find(x=>x.period===number);if(!p){td.textContent='—';td.classList.add('school-readonly')}
     else if(!canFill()){td.classList.add('school-readonly');td.dataset.status=p.status;td.append(E('small',p.subject||'حصة'),E('strong',attendanceNames.get(p.status)||'لم يرصد'));}
     else{const allowed=(p.teacher===periodAccount()||delegated&&p.teacher===ctx.me.id)&&!p.scheduleVacancy&&!archive.closed&&!s.dayDecision&&!s.leave;const field=select(statuses,p.status);field.dataset.period=String(number);field.setAttribute('aria-label','حضور '+(s.profile?.name||'الطالب')+' الحصة '+number);field.disabled=!allowed;td.dataset.status=p.status;if(!allowed){td.classList.add('school-readonly');field.title=p.scheduleVacancy?'الحصة تحتاج إسنادًا صحيحًا':archive.closed?'الكشف مغلق':'تُرصد من المعلم المسند أو وفق القرار اليومي';}
      field.onchange=()=>{const status=field.value;field.value=p.status;if(!['present','absent','excused-leave'].includes(status)||status===p.status)return;void change(s,()=>post(ctx,'attendance/period-workflow',{action:'mark',student:s.student,date,period:number,status,version}))};td.append(E('small',p.subject||'حصة'),field);}
@@ -296,7 +304,13 @@ async function dailyAttendance(root,ctx,params){
  function enable(){submit.disabled=!Number.isSafeInteger(revision)||!pad?.vector()?.strokes?.length;}
  d.append(E('h2','اعتماد كشف حضور وغياب الطلاب'),E('p',dateLabel(date),'muted'),E('div',null,'school-day-seal-grid'));d.lastElementChild.append(box(delegated?'توقيعك الشخصي':'توقيع المدير',canvas,row(clear,...(saved?[saved]:[]))),box('ختم المدرسة',hint,thumb,choose));d.append(status,row(cancel,submit));root.append(d);busy=true;d.addEventListener('close',()=>{busy=false;pad.destroy?.();d.remove()},{once:true});d.showModal();pad=ctx.signature(canvas,{onChange:()=>enable()});enable();}))}}
  function render(){drawToolbar();draw();drawClose()}render();void syncPrincipalReview();
- reOpen=async()=>{const [next,closed]=await Promise.all([ctx.api('attendance?'+query({date})),ctx.api('attendance/day-archive?'+query({date}))]);if(!active(ctx,root))return;const changed=JSON.stringify([list,archive])!==JSON.stringify([next,closed]);if(!changed){await syncPrincipalReview();return;}list=next;archive=closed;const keep=selected.value;options=classFilters(list.map(x=>x.state.profile));selected.replaceChildren(...options.map(([k,v])=>new Option(v,k)));selected.value=options.some(([k])=>k===keep)?keep:'';render();await syncPrincipalReview()};
+ reOpen=async()=>{let [next,closed]=await loadDay();if(!active(ctx,root))return;
+ const key=readyKey(next);
+ // An exact canonical schedule can become available after the director
+ // publishes it while this screen is still open. Prepare only once for that
+ // newly-ready roster/fence; never repeatedly create phantom records.
+ if(!delegated&&!closed.closed&&closed.permissions?.fill!==false&&canFill()&&key&&key!==autoPreparedKey){autoPreparedKey=key;try{await post(ctx,'attendance/prepare',{date});if(!active(ctx,root))return;[next,closed]=await loadDay();preparationError='';}catch(e){preparationError=e.message||'تعذر تجهيز الكشف تلقائيًا';}}
+ if(!active(ctx,root))return;const changed=JSON.stringify([list,archive])!==JSON.stringify([next,closed]);if(!changed){if(preparationError)drawToolbar();await syncPrincipalReview();return;}list=next;archive=closed;const keep=selected.value;options=classFilters(list.map(x=>x.state.profile));selected.replaceChildren(...options.map(([k,v])=>new Option(v,k)));selected.value=options.some(([k])=>k===keep)?keep:'';render();await syncPrincipalReview()};
  watch(root,ctx,reOpen,()=>!busy&&!editingIn(tableWrap)&&![...tableWrap.querySelectorAll('textarea,input[type=file]')].some(n=>n.value));
 }
 async function followup(root,ctx,params){if(!ctx.term)throw Error('الفصل الدراسي الأول غير معتمد بعد');if(!['teacher','manager'].includes(ctx.me.role))throw Error('غير مصرح');wrap(root,'حصصي ومتابعة الطلاب');const day=dates(ctx,params.date),date=day.d.value;day.d.onchange=()=>ctx.navigate('class-followup',{date:day.d.value});root.append(row(day.view,action(root,ctx,'الجدول الدراسي',()=>ctx.navigate('timetable'),'secondary')));if(!date||new Date(date+'T12:00:00Z').getUTCDay()>4){empty(root,'اختر يوم دوام من الأحد إلى الخميس.');return;}let [lessons,workflow]=await Promise.all([ctx.api('attendance/lessons?'+query({date})),ctx.api('attendance/period-workflow?'+query({date}))]);if(!active(ctx,root))return;let own=lessons.filter(l=>l.teacher===ctx.me.id);let exact=params.period?own.find(l=>Number(l.period)===Number(params.period)&&Number(l.grade)===Number(params.grade)&&String(l.section)===String(params.section)):null;if(params.period&&!exact){empty(root,'لا توجد حصة معتمدة لك بهذا التاريخ والصف.');return}

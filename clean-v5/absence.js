@@ -180,6 +180,7 @@ function renderAbsence(view,data){
  }else{ctx.navigate('absence');return}
  if(grid.childElementCount&&!grid.parentElement)body.append(grid);
  display(view,title,body);if(autoPdf&&view.live())void autoPdf();
+ if(view.live()&&!ctx.authority&&ctx.me.role==='manager'&&ctx.prepareStaffPdf){if(route.name==='absence-days'){const date=grid.querySelector('[data-archive-date]')?.dataset.archiveDate;if(date)ctx.prepareStaffPdf({kind:'day',date});}else if(route.name==='absence-teacher'&&teacher){ctx.prepareStaffPdf({kind:events(teacher).some(approved)?'accountability':'cumulative',teacher:teacher.id});}else if(route.name==='cumulative'){const t=roster(data)[0];if(t)ctx.prepareStaffPdf({kind:'cumulative',teacher:t.id});}}
 }
 async function stableKey(ctx,teacher,from,to){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(['staff-absence-ui-v1',ctx.me.id,teacher,from,to])));return 'ui-absence-'+Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join('')}
 function dateButton(label,value,term,setValue,signal){

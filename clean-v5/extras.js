@@ -210,6 +210,7 @@ async function notices(root,ctx,route){
  for(const row of data.items||[])renderNoticeCard(root,ctx,row,data.date,route.params?.before);
  if(data.next)root.append(button('الإعلانات الأقدم',()=>ctx.navigate('notices',{before:data.next})));
 }
+function preparePortfolioIdle(ctx,path){const timer=setTimeout(()=>{if(ctx.signal?.aborted||document.hidden||document.querySelector('dialog[open]'))return;ctx.api(path,{headers:{'X-Hani-Pdf-Prepare':'1'}}).catch(()=>{});},350);ctx.signal?.addEventListener('abort',()=>clearTimeout(timer),{once:true});}
 async function supervisorPortfolio(root,ctx,route){
  const from=ctx.term?.from||today(),year=String(from.slice(0,4))+'-'+(Number(from.slice(0,4))+1),data=await ctx.api('supervisor-portfolio?'+new URLSearchParams({year}));
  if(ctx.signal?.aborted)return;
@@ -218,7 +219,8 @@ async function supervisorPortfolio(root,ctx,route){
  if(!selected){root.append(el('p','muted','لا توجد ملفات إنجاز مصرح بعرضها.'));return;}
  const key=o=>o.kind+':'+o.id,chooser=select(owners.map(o=>[key(o),(o.kind==='director'?'مدير المدرسة — ':'المعلم — ')+o.name]),key(selected));chooser.setAttribute('aria-label','اختر ملف الإنجاز');root.append(chooser);
  chooser.addEventListener('change',()=>{const owner=owners.find(o=>key(o)===chooser.value);if(owner)ctx.navigate('portfolio',{owner:owner.id,kind:owner.kind})});
- const actions=el('section','portfolio-actions');actions.setAttribute('aria-label','ملف الإنجاز');const hint=el('small','','ملف واحد بجميع البنود والشواهد'),b=button('',async()=>{hint.textContent='جارٍ تجهيز الملف الكامل…';try{await ctx.pdf('supervisor-portfolio/pdf?'+new URLSearchParams({year,owner:selected.id,kind:selected.kind}),'ملف الإنجاز — '+selected.name)}finally{hint.textContent='ملف واحد بجميع البنود والشواهد'}},'card portfolio-command');b.dataset.portfolioAction='pdf';b.setAttribute('aria-label','عرض ملف الإنجاز الكامل');const icon=el('span','portfolio-command-icon','PDF');icon.setAttribute('aria-hidden','true');b.append(icon,el('strong','','عرض ملف الإنجاز الكامل'),hint);actions.append(b);root.append(actions);
+ const pdfPath='supervisor-portfolio/pdf?'+new URLSearchParams({year,owner:selected.id,kind:selected.kind});preparePortfolioIdle(ctx,pdfPath);
+ const actions=el('section','portfolio-actions');actions.setAttribute('aria-label','ملف الإنجاز');const hint=el('small','','ملف واحد بجميع البنود والشواهد'),b=button('',async()=>{hint.textContent='جارٍ تجهيز الملف الكامل…';try{await ctx.pdf(pdfPath,'ملف الإنجاز — '+selected.name)}finally{hint.textContent='ملف واحد بجميع البنود والشواهد'}},'card portfolio-command');b.dataset.portfolioAction='pdf';b.setAttribute('aria-label','عرض ملف الإنجاز الكامل');const icon=el('span','portfolio-command-icon','PDF');icon.setAttribute('aria-hidden','true');b.append(icon,el('strong','','عرض ملف الإنجاز الكامل'),hint);actions.append(b);root.append(actions);
 }
 async function portfolio(root,ctx,route){
  if(ctx.me.role==='supervisor')return supervisorPortfolio(root,ctx,route);
@@ -234,7 +236,7 @@ async function portfolio(root,ctx,route){
  list.setAttribute('aria-label','بنود إضافة الشواهد');root.append(summary);
  const pdfQuery=new URLSearchParams({year,...(!ownDirector?{teacher:data.teacher}:{})});
  const command=(icon,label,hint,action,fn)=>{const b=button('',fn,'card portfolio-command');b.dataset.portfolioAction=action;b.setAttribute('aria-label',label);const mark=el('span','portfolio-command-icon',icon);mark.setAttribute('aria-hidden','true');b.append(mark,el('strong','',label),el('small','',hint));return b;};
- if(!adding){const actions=el('section','portfolio-actions');actions.setAttribute('aria-label','ملف الإنجاز');let view;view=command('PDF','عرض ملف الإنجاز الكامل','ملف واحد بجميع البنود والشواهد','pdf',async()=>{const label=view.querySelector('small');label.textContent='جارٍ تجهيز الملف الكامل…';try{await ctx.pdf(endpoint+'/pdf?'+pdfQuery,'ملف الإنجاز — '+ownerName)}finally{label.textContent='ملف واحد بجميع البنود والشواهد'}});actions.append(view);if(canAdd)actions.append(command('＋','إضافة شاهد','اختر البند ثم أرفق شاهدك','add',()=>ctx.navigate('portfolio',{...baseParams,mode:'add'})));root.append(actions);}
+ if(!adding){preparePortfolioIdle(ctx,endpoint+'/pdf?'+pdfQuery);const actions=el('section','portfolio-actions');actions.setAttribute('aria-label','ملف الإنجاز');let view;view=command('PDF','عرض ملف الإنجاز الكامل','ملف واحد بجميع البنود والشواهد','pdf',async()=>{const label=view.querySelector('small');label.textContent='جارٍ تجهيز الملف الكامل…';try{await ctx.pdf(endpoint+'/pdf?'+pdfQuery,'ملف الإنجاز — '+ownerName)}finally{label.textContent='ملف واحد بجميع البنود والشواهد'}});actions.append(view);if(canAdd)actions.append(command('＋','إضافة شاهد','اختر البند ثم أرفق شاهدك','add',()=>ctx.navigate('portfolio',{...baseParams,mode:'add'})));root.append(actions);}
  else{root.append(button('الرجوع لملف الإنجاز',()=>ctx.navigate('portfolio',baseParams),'btn portfolio-back'),list);}
  const getRows=(cat,sub)=>all.filter(r=>r.category===cat&&(sub===undefined||r.subcategory===sub));
  const entryTitle=r=>r.title?.trim()||'شاهد مرفق';

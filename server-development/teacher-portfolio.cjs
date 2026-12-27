@@ -39,23 +39,24 @@ function open(pool,{boundRoster=false}={}){
     const byId=new Map(raw.map(r=>[r.id,r.content]));if(raw.length!==rows.length||rows.some(r=>!Buffer.isBuffer(byId.get(r.id))))fail(409,'تعذر مطابقة الشواهد المحفوظة؛ أعد المحاولة.');
     return {title:'ملف إنجاز المعلم',ownerName:owner.name,schoolName,year:schoolYear,scope,catalog,rows:rows.map(r=>({...r,content:byId.get(r.id)}))};
  }
+ async function renderCurrent(load,options){const renderer=require('./teacher-portfolio-pdf.cjs');if(options.signal?.aborted)fail(503,'توقف تجهيز ملف الإنجاز.');const input=await load(),key=options.verifyCurrent?renderer.portfolioInputDigest(input):null,bytes=await renderer.renderPortfolio(input,options);if(options.signal?.aborted)fail(503,'توقف تجهيز ملف الإنجاز.');if(key&&renderer.portfolioInputDigest(await load())!==key)fail(409,'تغير ملف الإنجاز؛ أعد فتح المعاينة.');return bytes;}
  return {
   list(session,teacher,schoolYear,scope=null){return tx(session,(c,a)=>select(c,a,teacher,schoolYear,scope));},
-  async pdf(session,teacher,schoolYear,scope=null){
-   const input=await tx(session,async(c,a)=>{
+  async pdf(session,teacher,schoolYear,scope=null,options={}){
+   const load=()=>tx(session,async(c,a)=>{
     const data=await select(c,a,teacher,schoolYear,scope,true),owner=data.teachers.find(t=>t.id===data.teacher);if(!owner)fail(404,'Teacher unavailable');
     const stage=boundRoster?(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1',[a.school])).rows[0]?.payload:null;
     return pdfInput(c,a,data,owner,schoolYear,scope,stage?.school||stage?.schoolName||'المدرسة');
-   });return require('./teacher-portfolio-pdf.cjs').renderPortfolio(input);
+   });return renderCurrent(load,options);
   },
-  async supervisorPdf(session,teacher,schoolYear,scope){
+  async supervisorPdf(session,teacher,schoolYear,scope,options={}){
    const p=require('./supervisor-portfolio-policy.cjs');
-   const input=await p.tx(pool,session,scope,schoolYear,async(c,a)=>{
+   const load=()=>p.tx(pool,session,scope,schoolYear,async(c,a)=>{
     const target=await p.selected(c,a,teacher,'teacher');
     // Use the same evidence selection as the teacher's own dated portfolio.
     const data=await evidence(c,a,teacher,schoolYear,scope);
     return pdfInput(c,a,data,target.owner,schoolYear,scope,target.schoolName);
-   });return require('./teacher-portfolio-pdf.cjs').renderPortfolio(input);
+   });return renderCurrent(load,options);
   },
   upload(session,b,scope=null){return tx(session,async(c,a)=>{
     if(a.role!=='teacher')fail(403,'Teacher only');

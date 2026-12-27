@@ -108,7 +108,7 @@ function waitingHtml({schoolName='',day,from,to,rows,names={},daily=true,blankTe
 const renderWaiting=data=>{const html=waitingHtml(data);if(Buffer.byteLength(html)>950000)throw Object.assign(Error('الفترة كبيرة للتصدير؛ اختر فترة أصغر دون حذف الحصص.'),{status:413});return renderHtml(html);};
 // Batch only complete date sheets; page breaks and fixed identity header stay
 // identical to the one-date rendering, with bounded HTML/render work.
-async function renderCompactWaiting(dates){
+async function renderCompactWaiting(dates,{priority='normal',signal=null,cacheBatch=false,fresh=false}={}){
  if(!Array.isArray(dates)||!dates.length||dates.some(x=>x.schoolName!==dates[0].schoolName))throw Error('Invalid dated waiting archive');
  const htmls=dates.map(compactDayHtml),close='</body></html>',where=htmls[0].indexOf('</header>')+9;
  const head=htmls[0].slice(0,where),body=htmls.map((html,i)=>{
@@ -117,6 +117,12 @@ async function renderCompactWaiting(dates){
  }).join('');
  const merged=head+body+close;
  if(Buffer.byteLength(merged)>900000)throw Object.assign(Error('الفترة كبيرة للتصدير؛ اختر فترة أصغر دون حذف الحصص.'),{status:413});
- return renderHtml(merged);
+ // The identical normal renderer context key is used for a completed
+ // background batch, avoiding a second store. Exact HTML includes the
+ // currently verified ink/date/header; the caller independently verifies
+ // every source archive before construction and the whole source fence
+ // before publishing or delivering an aggregate.
+ if(cacheBatch&&!fresh&&priority==='background'){const cache=require('./private-pdf-cache.cjs'),key=[merged,null,null],prior=cache.peek(key);if(prior)return prior;const bytes=await renderHtml(merged,{priority,signal});if(!signal?.aborted)cache.remember(key,bytes);return bytes;}
+ return renderHtml(merged,{priority,signal,fresh});
 }
 module.exports={renderWaiting,renderCompactWaiting,compactSheetCount,waitingHtml,groupAssignments,compactReferences};

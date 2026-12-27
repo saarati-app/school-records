@@ -1,9 +1,13 @@
-name: V5.59 Student prep real iPad diagnostic
+name: V5.59 Student prepared and early actual browser
 on:
   push:
     branches: [task/v559-student-prep-ui-diagnostic]
 jobs:
   browser:
+    strategy:
+      matrix:
+        browser: [chromium, webkit]
+    timeout-minutes: 5
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright:v1.58.2-noble
     services:
@@ -19,6 +23,7 @@ jobs:
       HANI_DAY_SEAL_DB: postgresql://hani_test:test-only@postgres:5432/hani_day_seal
       HANI_PDF_PYTHON: /usr/bin/python3
       HANI_PDF_TIMEOUT_MS: 30000
+      HANI_BROWSER: ${{ matrix.browser }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,4 +31,4 @@ jobs:
           node-version: 22
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
-      - run: timeout --kill-after=5s 90s node --test --test-force-exit tests/v559-student-prep-ui.pg.browser.cjs
+      - run: timeout --kill-after=5s 155s node --test --test-force-exit tests/v559-student-prep-ui.pg.browser.cjs

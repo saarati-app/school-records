@@ -86,20 +86,21 @@ function registerHtml(data,model=prepare(data),privateIdentity=null){
  }).join('');
  return '<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><style>@page{size:A4 landscape;margin:30mm 10mm 12mm;@bottom-center{content:"سجل حضور وغياب الطلاب — صفحة " counter(page);font:9pt "Noto Naskh Arabic";color:#456b60}}*{box-sizing:border-box}html{direction:rtl;color:#173d34;font:11pt/1.4 "Noto Naskh Arabic","DejaVu Sans",sans-serif}body{margin:0}.ministry{position:fixed;top:-25mm;left:0;right:0;display:table;width:100%;border-top:2pt solid #2b7566;border-bottom:1pt solid #93bcae;padding:2mm 0}.ministry>div{display:table-cell;width:33.33%;vertical-align:middle;font-size:10pt}.ministry .logo{text-align:center}.ministry img{width:32mm;height:auto}.meta{text-align:left}h1{font-size:21pt;text-align:center;color:#195e50;margin:1mm 0 2mm}h2{font-size:14pt;color:#195e50;background:#e4f0eb;padding:1.5mm 2mm;margin:3mm 0 1mm;break-after:avoid}.meta-line{display:table;width:100%;background:#e4f0eb;border:1px solid #b4d0c6;padding:2mm;margin:1mm 0 3mm}.meta-line span{display:table-cell;text-align:center;font-weight:bold}.page-break{break-before:page;page-break-before:always}table{border-collapse:collapse;width:100%;table-layout:fixed}thead{display:table-header-group}th,td{border:.7pt solid #adc8be;padding:2mm .8mm;text-align:center;vertical-align:middle;overflow-wrap:anywhere}th{background:#dcece6;color:#194e42}tbody tr:nth-child(even){background:#f5f9f7}tr{break-inside:avoid}.badge{padding:.5mm 1.1mm;border-radius:1mm;white-space:nowrap;font-size:9.5pt;font-weight:bold}.ok{background:#d9f4e5;color:#146846}.abs{background:#fce4e5;color:#a22d32}.leave{background:#fff0c9;color:#785402}.unset{background:#e8ecef;color:#53626a}.late{font-size:9pt;color:#87530b;font-weight:bold}.legend{margin:3mm 0 1mm}.legend .badge{margin:0 1mm}.counts{font-weight:bold;background:#e4f0eb;padding:2mm 2mm;margin:2mm 0}.note{font-size:10pt;color:#4b6d62;margin:1mm 0}.text{border:.7pt solid #adc8be;padding:3mm;white-space:pre-wrap;overflow-wrap:anywhere;orphans:2;widows:2}.signature{border:.7pt solid #adc8be;padding:2mm;break-inside:avoid;margin-top:2mm}.day-director-proof svg{width:40mm;height:14mm;direction:ltr}.signature svg{width:40mm;height:14mm;display:block;direction:ltr}.proof ul{padding-right:6mm;overflow-wrap:anywhere}.proof li{margin:1mm 0}small{font-size:8pt}</style><body>'+pageHeader+dayPages+evidencePages+'</body></html>';
 }
-async function renderStudentRegister(data,{privateIdentity=null}={}){
+async function renderStudentRegister(data,{privateIdentity=null,priority='normal',signal=null}={}){
+ const check=()=>{if(signal?.aborted)fail(503,'تم تأجيل تجهيز المعاينة.');};check();
  const model=prepare(data);
  for(const item of model.attachments.values()){
-  if(item.type==='application/pdf'){try{item.source=await PDFDocument.load(item.bytes,{updateMetadata:false,throwOnInvalidObject:true});}catch{fail(409,'تعذر قراءة ملف الإثبات الأصلي؛ نزّله منفصلًا أو ارفع نسخة PDF صالحة');}item.pages=item.source.getPageCount();if(!item.pages||item.pages>30)fail(413,'ملف الإثبات يتجاوز حد الصفحات في التصدير؛ نزّله منفصلًا');}
+  check();if(item.type==='application/pdf'){try{item.source=await PDFDocument.load(item.bytes,{updateMetadata:false,throwOnInvalidObject:true});}catch{fail(409,'تعذر قراءة ملف الإثبات الأصلي؛ نزّله منفصلًا أو ارفع نسخة PDF صالحة');}item.pages=item.source.getPageCount();if(!item.pages||item.pages>30)fail(413,'ملف الإثبات يتجاوز حد الصفحات في التصدير؛ نزّله منفصلًا');}
   else item.pages=item.type.startsWith('image/')?1:0;
  }
- const bodyRender=async()=>{const html=registerHtml(data,model,privateIdentity);if(Buffer.byteLength(html)>950000)fail(413,'السجل كبير؛ اختر صفًا أصغر لتصدير جميع الوقائع دون حذف');return PDFDocument.load(await renderHtml(html,data.directorProof?{schoolStamp:{type:data.directorProof.seal.type,data:data.directorProof.seal.data}}:{}),{updateMetadata:false});};
+ const bodyRender=async()=>{check();const html=registerHtml(data,model,privateIdentity);if(Buffer.byteLength(html)>950000)fail(413,'السجل كبير؛ اختر صفًا أصغر لتصدير جميع الوقائع دون حذف');return PDFDocument.load(await renderHtml(html,{priority,signal,...(data.directorProof?{schoolStamp:{type:data.directorProof.seal.type,data:data.directorProof.seal.data}}:{})}),{updateMetadata:false});};
  let body=await bodyRender(),stable=false;
  // First physical page is now the actual daily table with approved Ministry
  // header. Compute physical page ranges for appended originals, render index
  // again, and verify that
  // the ranges still match the resulting document; never print guessed pages.
  for(let attempt=0;attempt<3;attempt++){
-  const before=body.getPageCount();let page=before+1;
+  check();const before=body.getPageCount();let page=before+1;
   for(const item of model.attachments.values())if(item.pages){item.firstPage=page;item.lastPage=page+item.pages-1;page+=item.pages;}
   if(!model.attachments.size){stable=true;break;}
   body=await bodyRender();if(body.getPageCount()===before){stable=true;break;}
@@ -108,6 +109,7 @@ async function renderStudentRegister(data,{privateIdentity=null}={}){
  const pdf=await PDFDocument.create({updateMetadata:false});
  for(const page of await pdf.copyPages(body,body.getPageIndices()))pdf.addPage(page);
  for(const item of model.attachments.values()){
+  check();
   // Embed exact bytes as the authoritative original, in addition to the
   // safe visual copy. No remote resources or external links are fetched.
   // Use an ASCII PDF attachment filename; original Arabic filename is
@@ -133,7 +135,7 @@ async function renderStudentRegister(data,{privateIdentity=null}={}){
   if(pdf.getPageCount()>200)fail(413,'عدد صفحات السجل كبير؛ اختر نطاقًا أصغر');
  }
  pdf.setTitle('سجل حضور وغياب الطلاب حسب الحصص');pdf.setSubject(data.blankTemplate?'نموذج فارغ دون إنشاء سجل':data.from+(data.synthetic?' — معاينة اصطناعية':''));
- const bytes=Buffer.from(await pdf.save({useObjectStreams:false,updateFieldAppearances:false}));
+ check();const bytes=Buffer.from(await pdf.save({useObjectStreams:false,updateFieldAppearances:false}));check();
  if(bytes.length>30*1024*1024)fail(413,'الملف أكبر من حد التصدير؛ اختر فترة أو صفًا أصغر لتصدير جميع المستندات');
  return bytes;
 }

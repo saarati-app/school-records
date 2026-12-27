@@ -12,7 +12,8 @@ const fmt=d=>esc(dayFormat.format(new Date(d+'T12:00:00Z')))+' هـ / <bdi dir="
 function noteHtml(title,rows,schoolName=''){
  return '<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><style>@page{size:A4;margin:20mm}body{font:15pt/1.7 "Noto Naskh Arabic";color:#173d34}header{border-bottom:2px solid #478b7d;display:flex;align-items:center;gap:20px}img{width:40mm}h1{font-size:24pt;color:#185c4d}section{border:1px solid #9dbeb3;padding:3mm;margin:3mm 0;break-inside:avoid}p{margin:2mm 0}</style><header><img src="'+pdf.logo+'"><div>المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء<br>'+esc(schoolName||'المدرسة')+'</div></header><h1>'+esc(title)+'</h1>'+rows.map(r=>'<section>'+r+'</section>').join('')+'</html>';
 }
-async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,delegatedModule=false}={}){
+async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,delegatedModule=false,preparation=false,expectedFence=null,signal=null}={}){
+ let releaseForeground=null;const guard=()=>{if(preparation&&signal?.aborted)fail(503,'Preparation preempted');};try{
  const names=[...q.keys()],kind=q.get('kind'),teacher=q.get('teacher'),day=q.get('date');
  if(!['accountability','day','waiting','cumulative'].includes(kind)||names.some(k=>!['kind','teacher','date','expectedAccount','sessionRole','academicYear','semester'].includes(k)||q.getAll(k).length!==1))fail(400,'Invalid archive query');
  if(includeIdentity&&!['accountability','day'].includes(kind))fail(400,'التصدير بالهوية متاح للمساءلات وملف اليوم فقط.');
@@ -20,11 +21,14 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  if(actor.role!=='manager'&&!(delegatedModule&&actor.role==='teacher'&&!includeIdentity))fail(403,'Manager only');
  if(['accountability','cumulative'].includes(kind)?!teacher||day!==null:teacher!==null||kind==='day'&&!validDay(day)||day!==null&&!validDay(day))fail(400,'Invalid archive selection');
  if(scope&&day)require('./academic-terms.cjs').checkDates(scope,day);const scopedDay=kind==='day'&&scope&&actor.role==='manager'&&!includeIdentity&&!delegatedModule?day:null;
- const readIndex=()=>scopedDay?staff.archive(actor,scope,null,scopedDay):staff.archive(actor,scope);
+ if(preparation&&(kind!=='waiting'||day!==null||includeIdentity||delegatedModule||actor.role!=='manager'||!scope||!expectedFence||typeof store.readForWaitingPreparation!=='function'||typeof store.verifyWaitingPreparationArchive!=='function'))fail(403,'Invalid preparation scope');
+ const readIndex=()=>{guard();return preparation?staff.archive(actor,scope,null,null,{preparation:true}):scopedDay?staff.archive(actor,scope,null,scopedDay):staff.archive(actor,scope);};
+ const readState=id=>{guard();return preparation?store.readForWaitingPreparation(actor,id):store.read(actor,id);};
  const preparedCache=require('./private-pdf-cache.cjs'),eligibleFence=kind==='waiting'&&day===null&&scope&&actor.role==='manager'&&!includeIdentity&&!delegatedModule&&preparedCache.enabled()&&typeof staff.waitingFence==='function';
- let fence=eligibleFence?await staff.waitingFence(actor,scope):null;
+ guard();let fence=eligibleFence?await staff.waitingFence(actor,scope):null;if(preparation&&fence!==expectedFence)fail(409,'Preparation source changed');
  const fenceInput=fence?['staff-term-waiting-exact-v1',scope,fence]:null;
- if(fenceInput){const prepared=preparedCache.peek(fenceInput);if(prepared){if(await staff.waitingFence(actor,scope)===fence)return prepared;fence=null;}}
+ if(fenceInput){let prepared=preparedCache.peek(fenceInput);if(prepared){if(await staff.waitingFence(actor,scope)===fence)return prepared;fence=null;if(preparation)fail(409,'Preparation source changed');}
+  if(!preparation&&fence){const queue=require('./private-pdf-preparation.cjs'),waiting=queue.join(actor,scope,fence);if(waiting){await waiting;prepared=preparedCache.peek(fenceInput);if(prepared&&await staff.waitingFence(actor,scope)===fence)return prepared;}releaseForeground=queue.beginForeground(actor,scope,fence);}}
  const data=await readIndex(),note=(title,rows)=>noteHtml(title,rows,data.schoolName),person=(data.roster||data.teachers).find(t=>t.id===teacher);
  if(teacher&&!person)fail(404,'Teacher unavailable');
  // The index contains no evidence bytes. Actual scoped record reads and exact
@@ -34,6 +38,7 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  const selected=kind==='accountability'?approvedAbsences(person.events).map(e=>({...e,name:person.name})):kind==='day'?data.teachers.flatMap(t=>t.events.filter(e=>e.from<=day&&e.to>=day&&dayActive(e)).map(e=>({...e,name:t.name}))):[];
  const dutyRows=kind==='waiting'||kind==='day'?data.waiting.filter(w=>!day||w.date===day):[];
  const termWaiting=kind==='waiting'&&day===null,refLimit=termWaiting?1500:100,pageLimit=100;
+ if(preparation&&!dutyRows.length)fail(404,'Nothing to prepare');
  if(termWaiting&&dutyRows.length>1000)fail(413,'تجاوز السجل حد الألف إسناد؛ راجع كشوف الأيام دون حذف الأصول.');
  const recordRefs=new Map([...selected,...dutyRows].filter(x=>x.draft).map(x=>[x.draft.id,x.draft]));
  const remember=ref=>{if(!ref?.id||!Number.isInteger(ref.version)||ref.version<1)fail(409,'مرجع مستند غير مطابق');const previous=recordRefs.get(ref.id);if(previous&&previous.version!==ref.version)fail(409,'تغيرت نسخة المستند');recordRefs.set(ref.id,{id:ref.id,version:ref.version});if(recordRefs.size>refLimit)fail(413,'السجل كبير للمعاينة المجمعة؛ راجع الأصول الفردية دون حذفها.');};
@@ -58,23 +63,21 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
   remember(ref);const seen=recordDigests.get(ref.id);
   if(seen){if(seen.version!==ref.version)fail(409,'تغير السجل؛ أعد فتح المعاينة.');return;}
   if(checking.has(ref.id))return checking.get(ref.id);
-  const job=(async()=>{const r=await store.read(actor,ref.id);
+  const job=(async()=>{const r=await readState(ref.id);
   if(r.cancelled||r.version!==ref.version)fail(409,'تغير السجل؛ أعد فتح المعاينة.');
   const raw=JSON.stringify(r),size=Buffer.byteLength(raw);recordDigests.set(r.id,{version:r.version,hash:digest(raw)});
   if(retained+size<=retainLimit){verifiedRecords.set(r.id,r);retained+=size;}
-  if(r.approval){const bytes=await store.pdf(actor,r.id,r.version);pdfDigests.set(r.id,digest(bytes));
-   if(retained+bytes.length<=retainLimit){verifiedPdfs.set(r.id,bytes);retained+=bytes.length;}
-  }})();checking.set(ref.id,job);try{await job;}finally{checking.delete(ref.id);}
+  if(r.approval){if(preparation)pdfDigests.set(r.id,await store.verifyWaitingPreparationArchive(actor,r.id,r.version));else{const bytes=await store.pdf(actor,r.id,r.version);pdfDigests.set(r.id,digest(bytes));if(retained+bytes.length<=retainLimit){verifiedPdfs.set(r.id,bytes);retained+=bytes.length;}}}})();checking.set(ref.id,job);try{await job;}finally{checking.delete(ref.id);}
  }
  async function verifyHistory(ref,type){
-  if(!ref)return;const id=typeof ref==='string'?ref:ref.id,decision=await store.read(actor,id),m=decision.formalCancellation;
+  if(!ref)return;const id=typeof ref==='string'?ref:ref.id,decision=await readState(id),m=decision.formalCancellation;
   if(!decision.approval||m?.schema!==1||m.kind!==type||typeof ref!=='string'&&(ref.version!==decision.version||ref.original!==m.originalRecord||ref.originalVersion!==m.originalVersion))fail(409,'تغير قرار الإلغاء الرسمي؛ أعد فتح المعاينة.');
   await verifyRecord({id:decision.id,version:decision.version});await verifyRecord({id:m.originalRecord,version:m.originalVersion});
  }
- async function readRecord(id){const r=verifiedRecords.get(id)||await store.read(actor,id),prior=recordDigests.get(id);if(prior&&(r.version!==prior.version||digest(JSON.stringify(r))!==prior.hash))fail(409,'تغير السجل؛ أعد فتح المعاينة.');return r;}
- async function approvedPdf(id,version){const bytes=verifiedPdfs.get(id)||await store.pdf(actor,id,version),prior=pdfDigests.get(id);if(prior&&digest(bytes)!==prior)fail(409,'تغير أصل المستند؛ أعد فتح المعاينة.');return bytes;}
+ async function readRecord(id){const r=verifiedRecords.get(id)||await readState(id),prior=recordDigests.get(id);if(prior&&(r.version!==prior.version||digest(JSON.stringify(r))!==prior.hash))fail(409,'تغير السجل؛ أعد فتح المعاينة.');return r;}
+ async function approvedPdf(id,version){guard();if(preparation){const actual=await store.verifyWaitingPreparationArchive(actor,id,version),prior=pdfDigests.get(id);if(prior&&actual!==prior)fail(409,'Approved archive changed');return null;}const bytes=verifiedPdfs.get(id)||await store.pdf(actor,id,version),prior=pdfDigests.get(id);if(prior&&digest(bytes)!==prior)fail(409,'تغير أصل المستند؛ أعد فتح المعاينة.');return bytes;}
  async function verifyCurrent(){
-  await boundedMap([...recordRefs.values()],async ref=>{const r=await store.read(actor,ref.id);if(r.version!==ref.version||r.cancelled||recordDigests.has(r.id)&&digest(JSON.stringify(r))!==recordDigests.get(r.id).hash)fail(409,'تغير السجل؛ أعد فتح المعاينة.');});
+  await boundedMap([...recordRefs.values()],async ref=>{const r=await readState(ref.id);if(r.version!==ref.version||r.cancelled||recordDigests.has(r.id)&&digest(JSON.stringify(r))!==recordDigests.get(r.id).hash)fail(409,'تغير السجل؛ أعد فتح المعاينة.');});
   if(fingerprint(await readIndex())!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
  }
  let cacheInput=null;
@@ -165,7 +168,7 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
   }
   let dateBatch=[],batchBytes=0;
   async function renderIntact(batch){
-   const bytes=await waiting.renderCompactWaiting(batch),loaded=await PDFDocument.load(bytes,{updateMetadata:false}),actual=loaded.getPageCount(),expected=batch.reduce((n,x)=>n+waiting.compactSheetCount(x),0);
+   guard();const bytes=await waiting.renderCompactWaiting(batch,preparation?{priority:'background',signal}:{}),loaded=await PDFDocument.load(bytes,{updateMetadata:false}),actual=loaded.getPageCount(),expected=batch.reduce((n,x)=>n+waiting.compactSheetCount(x),0);
    if(actual===expected){await addWaiting(bytes,loaded);return;}
    // A row with unusually long authentic text/ink may need full-width layout.
    // Isolate dates and switch to one whole teacher table per page; fail rather
@@ -224,7 +227,8 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  const bytes=cacheInput&&!fence?await cache.render(cacheInput,build):await build();
  // Also recheck on a cache hit or coalesced concurrent request.
  if(cacheInput)await verifyCurrent();
- if(fence&&fenceInput){const after=await staff.waitingFence(actor,scope);if(after&&after!==fence)fail(409,'تغير السجل؛ أعد فتح المعاينة.');if(after===fence)preparedCache.remember(fenceInput,bytes);}
+ guard();if(fence&&fenceInput){const after=await staff.waitingFence(actor,scope);guard();if((preparation&&after!==fence)||(after&&after!==fence))fail(409,'تغير السجل؛ أعد فتح المعاينة.');if(after===fence)preparedCache.remember(fenceInput,bytes);}
  return bytes;
+ }finally{releaseForeground?.();}
 }
 module.exports={grouped};

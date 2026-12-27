@@ -15,7 +15,7 @@ const rowExpr="jsonb_build_array(r.xmin::text,to_jsonb(r))::text";
 async function exactFence(c,a,scope){
  if(a.role!=='manager'||!scope)return null;
  await c.query("SET LOCAL statement_timeout='1800ms'");
- await require('./academic-terms.cjs').lockCurrent(c,a,scope);
+ require('./academic-terms.cjs').checkDates(scope,scope.from,scope.to);const term=(await c.query('SELECT revision,from_day::text AS "from",to_day::text AS "to" FROM hani_academic_terms WHERE school=$1 AND academic_year=$2 AND semester=$3',[a.school,scope.academicYear,scope.semester])).rows[0];if(!term||term.revision!==scope.revision||term.from!==scope.from||term.to!==scope.to)throw Object.assign(Error('تغيرت حدود الفصل الدراسي؛ أعد فتح السجل.'),{status:409});
  const presence=await c.query("SELECT name,to_regclass(name) IS NOT NULL AS ready FROM unnest($1::text[]) AS q(name)",[[...required,...optional]]);
  const present=new Set(presence.rows.filter(x=>x.ready).map(x=>x.name));if(required.some(t=>!present.has(t)))return null;
  const fields=[

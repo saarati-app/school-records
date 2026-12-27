@@ -205,6 +205,14 @@ async function author(root,ctx,c,kind,params){
 function setupRequired(root,ctx,cat,kind,params){const key=kind==='meeting'?params.templateId:kind;const selected=kind==='meeting'?cat.meetingTemplates.find(t=>t.id===Number(key))?.title:KIND_NAMES[kind];heading(root,selected||'النموذج المعتمد');const panel=make('section',undefined,'panel');const profileReady=cat.profileReady!==false&&!!cat.school&&!!cat.director;
  panel.append(make('p',profileReady?'اعتمد حدود الفصل الدراسي الأول لإنشاء سجل رسمي.':'أكمل اسم المدرسة والمدير في الإعدادات قبل إنشاء سجل رسمي. النموذج الفارغ متاح للاطلاع.','muted'));if(key)panel.append(button('معاينة النموذج الفارغ',()=>templatePDF(ctx,key,selected||'النموذج')));panel.append(button(profileReady?'الفترات الدراسية':'بيانات المدرسة',()=>ctx.navigate(profileReady?'settings-term':'settings-school'),'btn primary'));root.append(panel);}
 async function readArchive(ctx,state,refresh){if(!ctx.term){state.loading=false;state.error='لم تُعتمد حدود الفصل الدراسي الأول بعد. القوالب الفارغة متاحة، والسجلات المحفوظة تظهر بعد اعتماد الفصل.';refresh?.();return;}try{const rows=await list(ctx);if(!live(ctx))return;if(!Array.isArray(rows))throw Error('تعذر قراءة المستندات المحفوظة');state.rows=rows;}catch(e){if(!live(ctx))return;state.error=e.message||'تعذر تحميل السجلات المحفوظة. عد للقائمة وأعد فتحها.';}finally{if(live(ctx)){state.loading=false;refresh?.();}}}
+async function returnAfterAuthorityCancel(ctx){
+ const model=await ctx.refreshAuthority?.(),mode=ctx.authority.grant.mode;ctx.setDirty?.(false);
+ if(!live(ctx))return;
+ const ui=await import('./authority-ui.js'+new URL(import.meta.url).search);
+ if(!live(ctx))return;
+ if(!ui.activeGrants(model,mode).length){ctx.navigate('home',{personal:true});return;}
+ ctx.back();
+}
 function authorityRecordCard(ctx,r){
  const b=button(r.cleanDocument.title,()=>ctx.navigate('authority-document',{module:ctx.authority.scope.module,id:r.id}),'doc-record-main');
  b.append(make('small',isolatedDate(r.cleanDocument.date)+' · رقم '+(r.transactionNumber||'—'),'muted'),make('span',statusText(r),'doc-status '+(r.approval?'done':'pending')));
@@ -219,9 +227,9 @@ async function mountAuthority(root,ctx,route){
   if(!r.cancelled)box.append(button('عرض PDF كامل',()=>ctx.pdf(authorityPath(ctx,'pdf?id='+encodeURIComponent(r.id)+'&version='+r.version),r.cleanDocument.title),'btn primary'));
   if(!r.cancelled&&(ctx.authority.scope.actions||[]).includes('issue')&&r.cleanDocument.kind!=='weekly-footer'){
    const more=make('div',undefined,'row doc-actions');
-   more.append(button('تعديل أو إعادة إصدار',async()=>{try{const c=await ctx.api(authorityPath(ctx,'catalog?id='+encodeURIComponent(r.id)));if(!live(ctx))return;root.replaceChildren();return author(root,ctx,c,r.cleanDocument.kind,{original:r,authorityKey:c.forms?.[0]?.key});}catch(e){ctx.notice(e.message,'error');}}),button('إلغاء المعاملة',async()=>{const reason=prompt('اكتب سبب إلغاء المعاملة. تحفظ النسخة المعتمدة الأصلية.');if(!reason?.trim())return;try{await ctx.api(authorityPath(ctx,'cancel'),{method:'POST',body:{id:r.id,version:r.version,reason}});ctx.notice('تم الإلغاء وحفظ الأصل','success');await ctx.refreshAuthority?.();ctx.setDirty?.(false);ctx.back();}catch(e){ctx.notice(e.message,'error');}},'btn danger'));box.append(more);
+   more.append(button('تعديل أو إعادة إصدار',async()=>{try{const c=await ctx.api(authorityPath(ctx,'catalog?id='+encodeURIComponent(r.id)));if(!live(ctx))return;root.replaceChildren();return author(root,ctx,c,r.cleanDocument.kind,{original:r,authorityKey:c.forms?.[0]?.key});}catch(e){ctx.notice(e.message,'error');}}),button('إلغاء المعاملة',async()=>{const reason=prompt('اكتب سبب إلغاء المعاملة. تحفظ النسخة المعتمدة الأصلية.');if(!reason?.trim())return;try{await ctx.api(authorityPath(ctx,'cancel'),{method:'POST',body:{id:r.id,version:r.version,reason}});ctx.notice('تم الإلغاء وحفظ الأصل','success');await returnAfterAuthorityCancel(ctx);}catch(e){ctx.notice(e.message,'error');}},'btn danger'));box.append(more);
   }
-  if(!r.cancelled&&r.cleanDocument.kind==='weekly-footer'&&(ctx.authority.scope.actions||[]).includes('approve'))box.append(button('إلغاء النسخة التراكمية',async()=>{const reason=prompt('اكتب سبب الإلغاء. تبقى النسخة الأصلية محفوظة.');if(reason?.trim()){await ctx.api(authorityPath(ctx,'cancel-footer'),{method:'POST',body:{id:r.id,version:r.version,reason}});await ctx.refreshAuthority?.();ctx.setDirty?.(false);ctx.back();}},'btn danger'));
+  if(!r.cancelled&&r.cleanDocument.kind==='weekly-footer'&&(ctx.authority.scope.actions||[]).includes('approve'))box.append(button('إلغاء النسخة التراكمية',async()=>{const reason=prompt('اكتب سبب الإلغاء. تبقى النسخة الأصلية محفوظة.');if(reason?.trim()){await ctx.api(authorityPath(ctx,'cancel-footer'),{method:'POST',body:{id:r.id,version:r.version,reason}});await returnAfterAuthorityCancel(ctx);}},'btn danger'));
   for(const h of r.history||[])box.append(button('عرض النسخة السابقة '+h.snapshot.version,()=>ctx.pdf(authorityPath(ctx,'pdf?id='+encodeURIComponent(r.id)+'&version='+h.snapshot.version),r.cleanDocument.title)));
   const list=make('div',undefined,'doc-people-list');for(const p of r.cleanDocument.participants||[]){const slot=r.slots.find(x=>x.id===p.slot);list.append(append(make('div',undefined,'doc-person'),make('strong',p.name),make('small',p.purpose),make('span',slot?.ink?'تم التوقيع':'بانتظار التوقيع','doc-status '+(slot?.ink?'done':'pending'))));}box.append(list);root.append(box);return;
  }
@@ -246,7 +254,7 @@ async function mountAuthority(root,ctx,route){
   else for(const f of c.forms.filter(x=>key==='team'?x.kind==='team':key==='role'?!!x.fields.roleName||[14,18,19,20].includes(x.fields.templateId):x.kind==='template'&&!x.fields.roleName&&![14,18,19,20].includes(x.fields.templateId)))grid.append(newCard(f.title,'نموذج معتمد',()=>ctx.navigate('authority-document-form',{module:ctx.authority.scope.module,key:f.key}),()=>templatePDF(ctx,f.key,f.title),ctx,authorityPath(ctx,'template?key='+encodeURIComponent(f.key))));
   if(!grid.childElementCount)grid.append(make('p','لا توجد معاملات أو نماذج في هذا القسم.','muted'));content.append(grid);
  }
- for(const [key,label] of categories){const b=button(label,()=>render(key));b.dataset.key=key;tabs.append(b);}append(root,tabs,content);render(params.tab||categories[0][0]);
+ for(const [key,label] of categories){const b=button(label,()=>ctx.navigate(ctx.authority.scope.module==='meetings'?'meetings':'letters',{tab:key}));b.dataset.key=key;tabs.append(b);}append(root,tabs,content);render(params.tab||categories[0][0]);
 }
 export async function mount(root,ctx,route){
  if(ctx.authority){root.classList.add('clean-documents');try{await mountAuthority(root,ctx,route);}catch(e){if(live(ctx))root.replaceChildren(make('p',e.message,'panel'));}return;}

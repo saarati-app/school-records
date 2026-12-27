@@ -1,0 +1,44 @@
+name: Real portal lab absence E2E
+on:
+  push:
+    branches: [task/v561-actual-portal-lab-absence-e2e]
+permissions:
+  contents: read
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_v555_task
+        options: --health-cmd "pg_isready -U hani_test -d hani_v555_task" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_V555_TASK_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_v555_task
+      ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
+      - run: timeout --kill-after=5s 255s node --test --test-force-exit tests/v561-portal-lab-absence-e2e.pg.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portal-lab-absence-${{ matrix.engine }}
+          path: /tmp/hani-absence-lab-${{ matrix.engine }}/*.png
+          if-no-files-found: ignore

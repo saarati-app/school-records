@@ -86,7 +86,18 @@ function open(pool){
     const row=(await c.query("SELECT * FROM hani_sign_supervisor_reviews WHERE school=$1 AND record=$2 AND version=$3 AND ($4='manager' OR actor=$5) ORDER BY reviewed_at DESC,id LIMIT 1",[a.school,id,r.version,a.role,a.id])).rows[0];
     if(!row)return null;view(row);return sourceFor(c,a,r,row);
    }));
+  },
+  // Explicit manager-only official identity export. Supplied bytes are from
+  // the existing protected export route, never from the caller or shared
+  // derivative cache. Do not reuse redacted view bytes for this operation.
+  async officialExportFooter(session,id,version,exportBytes){
+   const load=()=>tx(async c=>{const {a,r}=await access(c,session,id);if(a.role!=='manager')fail(403,'Manager only');if(r.cancelled||!r.approval||r.version!==version)return null;
+    const row=(await c.query("SELECT * FROM hani_sign_supervisor_reviews WHERE school=$1 AND record=$2 AND version=$3 ORDER BY reviewed_at DESC,id LIMIT 1",[a.school,id,version])).rows[0];if(!row)return null;view(row);return sourceFor(c,a,r,row);});
+   const initial=await load();if(!initial)return exportBytes;const footer=await render.renderHtml(pdfHtml(initial.row)),bytes=await require('./official-footer-pdf.cjs').appendFooter(exportBytes,footer,{title:initial.row.record_title,timestamp:new Date(initial.row.reviewed_at).toISOString()});
+   const after=await load();if(!after||after.row.review_digest!==initial.row.review_digest||after.original?.byte_digest!==initial.original?.byte_digest||recordDigest(after.snapshot)!==recordDigest(initial.snapshot))fail(409,'تغير المستند؛ أعد تصديره.');
+   return bytes;
   }
+
 
  }
 }

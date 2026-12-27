@@ -1,0 +1,31 @@
+name: V5.59 student source regression
+on:
+  push:
+    branches: [task/v559-student-single-source]
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: test-only
+          POSTGRES_DB: hani_day_seal
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      HANI_DAY_SEAL_DB: postgresql://hani_test:test-only@postgres:5432/hani_day_seal
+      HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_PDF_TIMEOUT_MS: 30000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
+      - run: |
+          for f in student-store student-period-workflow student-day-closure notification-inbox notification-state; do node --check server-development/$f.cjs; done
+          node --test tests/student-attendance-authority.pg.browser.cjs

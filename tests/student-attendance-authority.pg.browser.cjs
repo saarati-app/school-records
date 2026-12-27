@@ -60,6 +60,8 @@ test('actual student delegated workspace is same-session, exclusive, revocable a
     const pdf=await method(t,prefix+'archive.pdf?date='+date+'&revision=1',undefined,grant.id);assert.equal(pdf.status(),200,await pdf.text());assert.equal(digest(await pdf.body()),snap.byte_digest);await page.getByRole('button',{name:'فتح الكشف الرسمي',exact:true}).click();await page.locator('dialog[open]').waitFor({timeout:30000});assert.equal(await page.getByRole('button',{name:'حفظ الملف',exact:true}).count(),0);assert.equal(await page.getByRole('button',{name:'طباعة',exact:true}).count(),0);
     await assert.rejects(students.parentDayPdf(p,date,a.id),e=>e.status===404||e.status===409);await ok(await method(t,prefix+'archive',{action:'send',date,expectedAccount:t.id,expectedRevision:1,student:a.id},grant.id));
     const one=await students.parentDayPdf(p,date,a.id),txt=execFileSync('pdftotext',['-','-'],{input:one,encoding:'utf8'});assert.ok(txt.includes('Alpha')&&!txt.includes('Beta'));await assert.rejects(students.parentDayPdf(p2,date,a.id),e=>[403,404,409].includes(e.status));
+    const parentBefore=await ok(await method(p,'attendance/parent-day?date='+date));assert.equal(parentBefore.find(x=>x.student===a.id).dailyRelease.revision,1);
+    const parentInboxBefore=await ok(await method(p,'notification-timeline'));assert.ok(parentInboxBefore.items.some(x=>x.kind==='daily-absence'));
     await ok(await method(m,'authority-grants/'+grant.id+'/revoke',{expectedAccount:m.id,revision:grant.revision}));
     assert.equal((await method(t,prefix+'list?date='+date,undefined,grant.id)).status(),403);
     assert.equal((await method(t,prefix+'archive',{action:'reopen',expectedAccount:t.id,date,expectedRevision:1},grant.id)).status(),403);
@@ -67,6 +69,18 @@ test('actual student delegated workspace is same-session, exclusive, revocable a
     assert.equal((await method(t,prefix+'list?date='+date,undefined,expired)).status(),403);
     await ok(await method(m,'attendance/day-archive',{action:'reopen',expectedAccount:m.id,date,expectedRevision:1}));
     assert.equal(digest(await students.dayArchivePdf(m,date,1,scope)),snap.byte_digest);
+    assert.equal(await students.dayArchivePdf(m,date,null,scope),null);
+    const beforeHttp=await ok(await method(p,'attendance/parent-day?date='+date));assert.equal(beforeHttp.find(x=>x.student===a.id).dailyRelease,null);
+    assert.equal((await method(p,'attendance/parent-daily.pdf?date='+date+'&student='+a.id+'&expectedAccount='+p.id)).status(),404);
+    const inbox=await ok(await method(p,'notification-timeline'));assert.equal(inbox.items.some(x=>x.kind==='daily-absence'),false);
+    const reopenedParent=(await students.parentDay(p,date)).find(x=>x.student===a.id);assert.equal(reopenedParent.dailyRelease,null);assert.equal(reopenedParent.dayDecision,null);assert.ok(reopenedParent.slots.every(x=>x.status==='unrecorded'));assert.equal(reopenedParent.events.some(x=>x.kind==='daily-absence'),false);
+    assert.equal((await students.parentAlerts(p,date,date)).some(x=>x.kind==='daily-absence'),false);
+    assert.equal((await students.events(p,a.id,date)).some(x=>x.kind==='daily-absence'),false);
+    assert.equal((await students.read(p,a.id,date)).state.dailyRelease,undefined);
+    await assert.rejects(students.parentDayPdf(p,date,a.id),e=>e.status===404);
+    await assert.rejects(students.absenceSeen(p,a.id,date),e=>e.status===404);
+    assert.equal((await require('../server-development/notification-inbox.cjs').open(pool).list(p)).items.some(x=>x.kind==='daily-absence'),false);
+
     console.log('HANI_STUDENT_AUTHORITY_HTTP_PASS',key,mode);
    }finally{await ctx.close();}
   }

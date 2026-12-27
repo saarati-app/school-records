@@ -4,6 +4,7 @@
 // fence joins a running job, or discards a not-yet-started one. Any actual
 // source change invalidates the fence before delivery.
 let job=null,foreground=new Map(),started=0,completed=0,discarded=0,joined=0,preempted=0;
+const interest=new Map(),intents=new Map(),accountEpoch=new Map(),INTEREST_TTL=20*60*1000,MAX_INTEREST=12;let committedScheduled=0,committedSkipped=0;
 function key(a,scope,fence){return JSON.stringify([a.school,a.id,a.role,scope.academicYear,scope.semester,scope.revision,scope.from,scope.to,fence]);}
 function finish(j,ok){if(job===j)job=null;clearTimeout(j.timer);if(ok)completed++;else discarded++;j.resolve(ok);}
 function schedule(a,scope,fence,run){
@@ -14,15 +15,57 @@ function schedule(a,scope,fence,run){
  job=entry;entry.timer=setTimeout(async()=>{if(job!==entry||controller.signal.aborted){finish(entry,false);return;}entry.running=true;started++;try{const ok=await run(controller.signal);finish(entry,!!ok&&!controller.signal.aborted);}catch{finish(entry,false);}},350);entry.timer.unref?.();return true;
 }
 function cancel(j){if(!j)return;preempted++;j.controller.abort();if(!j.running)finish(j,false);}
-function cancelAccount(account){if(job?.account===account)cancel(job);}
+function dropIntent(k){const i=intents.get(k);if(i){i.cancelled=true;clearTimeout(i.timer);intents.delete(k);}}
+function cancelAccount(account){if(job?.account===account)cancel(job);while(accountEpoch.size>=32)accountEpoch.delete(accountEpoch.keys().next().value);accountEpoch.set(account,(accountEpoch.get(account)||0)+1);for(const [k,x] of interest)if(x.principal.id===account)interest.delete(k);for(const [k,x] of intents)if(x.principal.id===account)dropIntent(k);}
 function interrupt(){cancel(job);}
-function cancelSchool(school){if(job?.school===school)cancel(job);}
+function cancelSchool(school){if(job?.school===school)cancel(job);for(const [k,x] of intents)if(x.principal.school===school)dropIntent(k);}
 function beginForeground(a,scope,fence){const k=key(a,scope,fence);foreground.set(k,(foreground.get(k)||0)+1);return ()=>{const n=foreground.get(k)||0;if(n<=1)foreground.delete(k);else foreground.set(k,n-1);};}
 function join(a,scope,fence){if(!job||job.key!==key(a,scope,fence))return null;if(!job.running){cancel(job);return null;}joined++;return job.promise;}
-function stats(){return {started,completed,discarded,joined,preempted,active:job?.running?1:0,queued:job&&!job.running?1:0};}
-function scheduleWaitingArtifact(staff,store,principal,selected,fence){const query=new URLSearchParams({kind:'waiting',expectedAccount:principal.id,sessionRole:'manager'});return schedule(principal,selected,fence,async signal=>require('./private-pdf-cache.cjs').runWaitingPreparation(principal,selected,async()=>{
+function stats(){return {started,completed,discarded,joined,preempted,committedScheduled,committedSkipped,interests:interest.size,intents:intents.size,active:job?.running?1:0,queued:job&&!job.running?1:0};}
+function scheduleWaitingArtifact(staff,store,principal,selected,fence,{rememberManager=true}={}){if(rememberManager)rememberInterest(principal,selected);const query=new URLSearchParams({kind:'waiting',expectedAccount:principal.id,sessionRole:'manager'});return schedule(principal,selected,fence,async signal=>require('./private-pdf-cache.cjs').runWaitingPreparation(principal,selected,async()=>{
  const bytes=await require('./staff-grouped-archive.cjs').grouped(staff,store,principal,query,selected,{preparation:true,expectedFence:fence,signal});
  if(signal.aborted||await staff.waitingFence(principal,selected)!==fence)return false;
  await require('./private-pdf-raster.cjs').primePreparedFirstPage(principal,bytes,1440);return !signal.aborted;
 }));}
-module.exports={scheduleWaitingArtifact,join,beginForeground,cancelAccount,cancelSchool,interrupt,stats};
+// Interest is an in-memory *manager authorization descriptor*, not a session.
+// Only an actual authenticated manager preparation or committed manager
+// mutation can establish it. A teacher mutation may refresh an existing exact
+// school/term lease, but never selects or impersonates an arbitrary manager.
+function termKey(school,scope){return JSON.stringify([school,scope.academicYear,Number(scope.semester)]);}
+function sameScope(a,b){return a&&b&&a.academicYear===b.academicYear&&Number(a.semester)===Number(b.semester)&&a.revision===b.revision&&a.from===b.from&&a.to===b.to;}
+function rememberInterest(principal,scope){
+ if(principal?.role!=='manager'||!scope?.from||!scope?.to||!Number.isSafeInteger(scope.revision))return;
+ const now=Date.now(),k=termKey(principal.school,scope);for(const [key,v] of interest)if(v.until<=now)interest.delete(key);
+ interest.delete(k);while(interest.size>=MAX_INTEREST)interest.delete(interest.keys().next().value);
+ interest.set(k,{principal:{id:principal.id,school:principal.school,role:'manager'},scope:{...scope},until:now+INTEREST_TTL});
+}
+function enqueueCommitted(staff,store,principal,scope){
+ const k=termKey(principal.school,scope);dropIntent(k);while(intents.size>=MAX_INTEREST)dropIntent(intents.keys().next().value);
+ const item={principal,scope:{...scope},staff,store,timer:null,cancelled:false,attempts:0};intents.set(k,item);
+ const retry=()=>{item.timer=setTimeout(run,650);item.timer.unref?.();};
+ async function run(){
+  if(item.cancelled||intents.get(k)!==item)return;
+  try{const fence=await staff.waitingFence(principal,scope);if(item.cancelled||intents.get(k)!==item)return;if(!fence){dropIntent(k);committedSkipped++;return;}
+   if(scheduleWaitingArtifact(staff,store,principal,scope,fence,{rememberManager:false})){dropIntent(k);committedScheduled++;return;}
+   // An interrupted/finishing preparation may occupy the single lane
+   // briefly. Try a bounded number of times; do not compete with foreground.
+   if(++item.attempts<3){retry();return;}dropIntent(k);committedSkipped++;
+  }catch{dropIntent(k);committedSkipped++;}
+ }
+ retry();
+}
+// Called only after a successful committed mutation response has been sent.
+// This function returns immediately; its service closure contains only
+// explicit account ID, role hint, term scope and server-owned services.
+function afterCommittedMutation(auth,staff,store,account,roleHint,scope){
+ if(!staff||!store||!account||!['manager','teacher'].includes(roleHint)||!scope?.from||!scope?.to)return;
+ const selected={...scope},epoch=accountEpoch.get(account)||0;
+ const timer=setTimeout(async()=>{
+  try{if((accountEpoch.get(account)||0)!==epoch)return;const live=await auth.profile({id:account});if(live.role!==roleHint||(accountEpoch.get(account)||0)!==epoch)return;
+   let principal;
+   if(live.role==='manager'){principal={id:live.id,school:live.school,role:'manager'};rememberInterest(principal,selected);}
+   else {const k=termKey(live.school,selected),lease=interest.get(k);if(!lease||lease.until<=Date.now()||!sameScope(lease.scope,selected)){committedSkipped++;return;}principal={...lease.principal};}
+   enqueueCommitted(staff,store,principal,selected);
+  }catch{committedSkipped++;}},0);timer.unref?.();
+}
+module.exports={scheduleWaitingArtifact,afterCommittedMutation,join,beginForeground,cancelAccount,cancelSchool,interrupt,stats};

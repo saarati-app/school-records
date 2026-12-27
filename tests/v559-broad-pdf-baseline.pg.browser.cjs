@@ -53,7 +53,7 @@ test('actual clean candidate portfolio preparation and broad PDF benchmark: firs
       const qh={'x-hani-role':'supervisor','x-hani-academic-year':'1448','x-hani-semester':'1','x-hani-clean-client':'1','x-hani-clean-generation':generation,'x-hani-expected-account':f.qr.account};
       assert.equal((await page.request.get(origin+'/api/signing/supervisor-portfolio/pdf?year=2026-2027&owner='+other.id+'&kind=director',{headers:qh})).status(),404);assert.equal((await page.request.get(origin+'/api/signing/supervisor-portfolio/pdf?year=2026-2027&owner='+other.id+'&kind=director',{headers:{...qh,'X-Hani-Pdf-Prepare':'1'}})).status(),404);
       assert.equal((await page.request.post(origin+'/api/signing/records/'+f.cases.meeting.id+'/official-identity-export',{headers:{...qh,'Content-Type':'application/json'},data:{expectedAccount:f.qr.account,version:f.cases.meeting.version}})).status(),403);
-      await accountAdmin.change(f.m,{action:'shared-supervisor',expectedManager:f.m.id,enabled:false});assert.equal((await page.request.get(origin+'/api/signing/records/'+f.cases.meeting.id+'/pdf?version='+f.cases.meeting.version,{headers:qh})).status(),401);
+      await accountAdmin.change(f.m,{action:'shared-supervisor',expectedManager:f.m.id,enabled:false});assert.equal((await page.request.get(origin+'/api/signing/records/'+f.cases.meeting.id+'/pdf?version='+f.cases.meeting.version,{headers:qh})).status(),401);const revoked=origin+'/api/signing/supervisor-portfolio/pdf?year=2026-2027&owner='+f.t.id+'&kind=teacher';assert.equal((await page.request.get(revoked,{headers:qh})).status(),401);assert.equal((await page.request.get(revoked,{headers:{...qh,'X-Hani-Pdf-Prepare':'1'}})).status(),401);
     }
    }finally{await context.close();}
   }

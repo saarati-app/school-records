@@ -34,6 +34,7 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils python3-pil
+      - run: node --test tests/v559-derived-pdf-lane.test.cjs
       - run: node --test tests/v559-broad-pdf-baseline.pg.browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()

@@ -19,7 +19,9 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  if(q.get('expectedAccount')!==actor.id)fail(409,'Session account changed');
  if(actor.role!=='manager'&&!(delegatedModule&&actor.role==='teacher'&&!includeIdentity))fail(403,'Manager only');
  if(['accountability','cumulative'].includes(kind)?!teacher||day!==null:teacher!==null||kind==='day'&&!validDay(day)||day!==null&&!validDay(day))fail(400,'Invalid archive selection');
- if(scope&&day)require('./academic-terms.cjs').checkDates(scope,day);const data=await staff.archive(actor,scope),note=(title,rows)=>noteHtml(title,rows,data.schoolName),person=(data.roster||data.teachers).find(t=>t.id===teacher);
+ if(scope&&day)require('./academic-terms.cjs').checkDates(scope,day);const scopedDay=kind==='day'&&scope&&actor.role==='manager'&&!includeIdentity&&!delegatedModule?day:null;
+ const readIndex=()=>scopedDay?staff.archive(actor,scope,null,scopedDay):staff.archive(actor,scope);
+ const data=await readIndex(),note=(title,rows)=>noteHtml(title,rows,data.schoolName),person=(data.roster||data.teachers).find(t=>t.id===teacher);
  if(teacher&&!person)fail(404,'Teacher unavailable');
  // The index contains no evidence bytes. Actual scoped record reads and exact
  // approved-version checks are made for each document before copying pages.
@@ -35,7 +37,7 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  if(kind==='cumulative'){
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date()),events=ledgerEvents(person.allEvents),from=events.map(e=>e.from).sort()[0]||scope?.from||today,to=events.map(e=>e.to).sort().at(-1)||scope?.to||today;
   const cache=require('./private-pdf-cache.cjs'),input={schoolName:data.schoolName,teacher,from,to,events,names:data.names,twoSheets:true,approvedOnly:true};const produce=()=>require('./v5-staff-rolling-pdf.cjs').renderLedger(input);const bytes=!includeIdentity&&!delegatedModule&&cache.enabled()?await cache.render(['staff-cumulative-v2',input,scope||null],produce):await produce();
-  if(fingerprint(await staff.archive(actor,scope))!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
+  if(fingerprint(await readIndex())!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
   return bytes;
  }
  if(recordRefs.size>refLimit)fail(413,'السجل كبير للمعاينة المجمعة؛ اختر يومًا أو راجع المستندات الفردية دون حذفها.');
@@ -68,7 +70,7 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  async function approvedPdf(id,version){const bytes=verifiedPdfs.get(id)||await store.pdf(actor,id,version),prior=pdfDigests.get(id);if(prior&&digest(bytes)!==prior)fail(409,'تغير أصل المستند؛ أعد فتح المعاينة.');return bytes;}
  async function verifyCurrent(){
   await boundedMap([...recordRefs.values()],async ref=>{const r=await store.read(actor,ref.id);if(r.version!==ref.version||r.cancelled||recordDigests.has(r.id)&&digest(JSON.stringify(r))!==recordDigests.get(r.id).hash)fail(409,'تغير السجل؛ أعد فتح المعاينة.');});
-  if(fingerprint(await staff.archive(actor,scope))!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
+  if(fingerprint(await readIndex())!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
  }
  let cacheInput=null;
  if(cacheable){

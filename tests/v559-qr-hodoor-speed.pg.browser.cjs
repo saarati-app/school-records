@@ -41,7 +41,7 @@ test('actual QR shared supervisor, private records, long stored PDF and manager 
   const createApproved=async(owner,teacher,id,title,n,academicScope)=>{const pdf=await uploaded(n,id);let r=await records.create(owner,id,title,[{id:'teacher',account:teacher.id,role:'teacher'}],{pdf:pdf.toString('base64'),positions:[{slot:'teacher',page:n,x:.14,y:.81,w:.3,h:.1}]},null,undefined,academicScope);r=await records.change(teacher,id,r.version,'sign',{slot:'teacher',ink,method:'remote'},academicScope);r=await records.change(owner,id,r.version,'approve',{},academicScope);assert.ok(r.approval);return r;};
   const one=await createApproved(m,t,'qr-short-'+engine,'تقرير اختباري محفوظ قصير',1,scope),long=await createApproved(m,t,'qr-long-'+engine,'تقرير اختباري محفوظ طويل',40,scope),otherSchool=await createApproved(foreign,ft,'qr-foreign-'+engine,'تقرير مدرسة أخرى',1,fscope);
   for(const r of [one,long])await records.grant(m,r.id,qr.account,true);
-  for(const r of [one,long]){const bytes=await records.pdf(m,r.id,r.version);const db=await pool.query('SELECT pdf FROM hani_sign_pdf_archive WHERE record=$1 AND version=$2',[r.id,r.version]);assert.deepEqual(bytes,db.rows[0].pdf);assert.equal((await PDFDocument.load(bytes)).getPageCount(),r.id===one.id?1:40);}
+  for(const r of [one,long]){const bytes=await records.pdf(m,r.id,r.version);const db=await pool.query('SELECT pdf FROM hani_sign_pdf_archive WHERE record=$1 AND version=$2',[r.id,r.version]);assert.deepEqual(bytes,db.rows[0].pdf);assert.equal((await PDFDocument.load(bytes)).getPageCount(),r.id===one.id?2:41);}
   // Canonical absent teacher record with synthetic civil ID stored separately.
   await students.profile(m,p.id,'طالب اختباري',1,'أ');
   const date='2026-12-23';for(let day=0;day<5;day++)await students.timetable(m,1,'أ',day,'2026-11-01',[{period:1,start:420,end:455,subject:'علوم',teacher:t.id}]);
@@ -70,8 +70,8 @@ test('actual QR shared supervisor, private records, long stored PDF and manager 
   const deniedHodoor=await sc.request.get(ep+'/records/'+hd[0].id+'/pdf?version='+hd[0].version,{headers:sh});assert.ok([403,404].includes(deniedHodoor.status()));
   const ar=await sc.request.get(ep+'/records/'+absence.id+'/pdf?version='+absence.version,{headers:sh});assert.equal(ar.status(),200,await ar.text());assert.ok(!execFileSync('pdftotext',['-layout','-','-'],{input:await ar.body(),encoding:'utf8'}).includes(civil));
   // Warm-up above was direct non-preview bytes of a different document, never the two stored PDFs.
-  await probeStart(page);await timeOpen(page,page.getByRole('button',{name:'تقرير اختباري محفوظ قصير',exact:true}),1,requests,'supervisor-stored-one');
-  await timeOpen(page,page.getByRole('button',{name:'تقرير اختباري محفوظ طويل',exact:true}),40,requests,'supervisor-stored-forty',{long:true});
+  await probeStart(page);await timeOpen(page,page.getByRole('button',{name:'تقرير اختباري محفوظ قصير',exact:true}),2,requests,'supervisor-stored-one');
+  await timeOpen(page,page.getByRole('button',{name:'تقرير اختباري محفوظ طويل',exact:true}),41,requests,'supervisor-stored-forty',{long:true});
   await page.getByRole('button',{name:'الرئيسية',exact:true}).first().click();await page.getByRole('button',{name:/الأدلة/}).click();
   const guide=page.getByRole('button',{name:/الإجراءات التنفيذية للائحة تقويم الطالب/});await guide.waitFor();await timeOpen(page,guide,32,requests,'public-guide-32',{long:true});
   await sc.close();

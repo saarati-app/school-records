@@ -1,0 +1,25 @@
+name: Isolated reissue migration fixture
+on:
+  push:
+    branches: [task/v561-reissue-schema-fixtures]
+jobs:
+  actual:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_reissue
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 12
+    env:
+      HANI_REISSUE_DB: postgres://hani_test:synthetic_fixture@postgres:5432/hani_reissue
+      HANI_PDF_PYTHON: /usr/bin/python3
+    steps:
+      - uses: actions/checkout@v4
+      - run: git grep -n -E 'supervisor-reviews(\.sql)?' -- tests deploy server-development | cut -c1-240
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
+      - run: node --test tests/hani-record-reissue.pg.browser.cjs

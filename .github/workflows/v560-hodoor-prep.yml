@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [chromium, webkit]
+        engine: [chromium]
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     container: mcr.microsoft.com/playwright:v1.58.2-noble

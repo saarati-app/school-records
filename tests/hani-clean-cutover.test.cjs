@@ -32,3 +32,12 @@ test('old service workers retire only old caches, no old shell fallback',()=>{
  assert.doesNotMatch(RETIRE,/indexedDB|localStorage|cache\.put/);
  assert.equal(run('/api/signing/v5/sw.js').headers['Service-Worker-Allowed'],'/api/signing/v5/');
 });
+
+test('clean release retires alternate writers while keeping canonical writes and historical reads',()=>{
+ const h={'x-hani-clean-client':'1','x-hani-clean-generation':'a'.repeat(40)},g='a'.repeat(40),day='/api/signing/attendance/student-a/2026-12-20';
+ for(const p of ['/api/signing/attendance/timetable','/api/signing/attendance/timetable-swap',day+'/period',day+'/followup',day+'/parent-release']) {
+   const result=run(p,'POST',h,{},g);assert.equal(result.statusCode,410,p);assert.equal(result.headers['Content-Type'],'application/json; charset=utf-8');
+ }
+ for(const p of ['/api/signing/v5-timetable-reference/publish','/api/signing/attendance/period-workflow',day+'/day','/api/signing/attendance/day-archive','/api/signing/attendance/prepare'])assert.equal(run(p,'POST',h,{},g).handled,false,p);
+ for(const p of ['/api/signing/attendance/timetable',day,day+'/events'])assert.equal(run(p,'GET',h,{},g).handled,false,p);
+});

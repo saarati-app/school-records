@@ -34,6 +34,11 @@ function handle(req,res,url,assets,generation){
  // marker is version compat only, never a substitute for auth or CSRF.
  if(!read&&p.startsWith('/api/signing/')&&(req.headers['x-hani-clean-client']!=='1'||(/^[a-f0-9]{40}$/.test(generation||'')&&req.headers['x-hani-clean-generation']!==generation)))
   return out(409,'application/json; charset=utf-8',JSON.stringify({error:'يلزم فتح الإصدار الجديد من منظومتي المدرسية.',entry:'/clean-v5/landing.html'}));
+ // Retire old independent timetable and period editors in the clean API as well as
+ // their HTML. The approved timetable publisher and period workflow are the only
+ // active writers; historical read routes and the manager whole-day action stay.
+ if(method==='POST'&&(p==='/api/signing/attendance/timetable'||p==='/api/signing/attendance/timetable-swap'||/^\/api\/signing\/attendance\/[a-zA-Z0-9_-]{1,128}\/\d{4}-\d{2}-\d{2}\/(period|followup|parent-release)$/.test(p)))
+  return out(410,'application/json; charset=utf-8',JSON.stringify({error:'استخدم السجل المعتمد من منظومتي المدرسية.'}));
  if(!read)return false;
  const inputRole=url.searchParams.get('role')||url.searchParams.get('sessionRole');
  const role=roles.has(inputRole)?inputRole:null;

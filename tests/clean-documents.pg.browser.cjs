@@ -7,7 +7,7 @@ test('clean document manager forms, independent teacher signatures, true officia
  const dsn=process.env.HANI_CLEAN_DOC_DB;assert.ok(dsn);const u=new URL(dsn);assert.equal(u.pathname,'/hani_clean_docs');assert.ok(['localhost','127.0.0.1'].includes(u.hostname)||(process.env.GITHUB_ACTIONS==='true'&&u.hostname==='postgres'));const pool=new Pool({connectionString:dsn});let server,browsers=[],leastPool;
  const m={id:'clean-owner'},t={id:'clean-teacher-a'},b={id:'clean-teacher-b'},foreign={id:'clean-foreign'},student='clean-pupil',school='clean-fixture';
  try{
-  for(const n of ['schema','sessions','student-schema','legacy-stage','staff-account-binding','daily-device','academic-terms','notification-receipts','manager-identity'])await pool.query(fs.readFileSync(path.join(root,'server-development',n+'.sql'),'utf8'));
+  for(const n of ['schema','sessions','student-schema','legacy-stage','staff-account-binding','daily-device','academic-terms','notification-receipts','manager-identity','director-portfolio'])await pool.query(fs.readFileSync(path.join(root,'server-development',n+'.sql'),'utf8'));
   await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES ($1,$5,'manager'),($2,$5,'teacher'),($3,$5,'teacher'),($4,'foreign-fixture','teacher'),($6,$5,'student')",[m.id,t.id,b.id,foreign.id,school,student]);
   const auth=sessions(pool),store=require('../server-development/sequential-store.cjs').open(pool,{numbering:true,requireApprovalStamp:true}),stage=require('../server-development/legacy-stage.cjs').open(pool,{numbering:true}),academicTerms=require('../server-development/academic-terms.cjs').open(pool),managerIdentity=require('../server-development/manager-identity.cjs').open(pool);
   await auth.provision(t.id,'FixtureTeacher-A123');await auth.provision(b.id,'FixtureTeacher-B123');
@@ -165,6 +165,14 @@ await periodVisual.locator('[data-route=home]').click();await periodVisual.getBy
   footer=await json('m','records/'+footer.id+'/sign',{version:footer.version,slot:'manager',ink,method:'remote',size:1});assert.ok(policy.verify(footer));let finalWeekly=await store.pdf(m,footer.id);assert.equal((await PDFDocument.load(finalWeekly)).getPageCount(),1);const weeklyStampPdf=path.join(proofDir,'weekly-stamp.pdf');fs.writeFileSync(weeklyStampPdf,finalWeekly);assert.match(cp.execFileSync('pdfimages',['-list',weeklyStampPdf],{encoding:'utf8'}),/\b96\s+96\b/);console.log('HANI_WEEKLY_EXPLICIT_STAMP_RENDERED_PASS');
   second=await json('t','records/'+second.id+'/sign',{version:second.version,slot:'teacher-1',ink,method:'remote',size:1});assert.ok(policy.verify(second));assert.deepEqual(await store.pdf(m,footer.id),finalWeekly);
   assert.equal((await call('m','clean-documents',{...input,requestId:crypto.randomUUID(),fields:{...input.fields,teacher:b.id}})).status,409);
+  // Current portfolio links must not retain a canceled weekly row through a historical cumulative snapshot.
+  const portfolio=require('../server-development/director-portfolio.cjs').open(pool,{boundRoster:true}),scope=await academicTerms.resolve(m,{academicYear:'1448',semester:1}),cryptoHash=require('node:crypto').createHash,footerDigest=cryptoHash('sha256').update(finalWeekly).digest('hex');
+  assert.ok((await portfolio.list(m,'2026-2027',scope)).rows.some(x=>x.sha256===footerDigest));
+  const canceledWeekly=await json('m','clean-documents/'+w.id+'/modify',{expectedAccount:m.id,version:w.version,action:'cancel',reason:'إلغاء متابعة تجريبية'});assert.ok(canceledWeekly.cancelled);
+  assert.ok(!(await cleanDocs.weeklyRows(pool,{...m,school,role:'manager'},{teacher:t.id,scope})).rows.some(r=>r.id===w.id));
+  assert.ok(!(await portfolio.list(m,'2026-2027',scope)).rows.some(x=>x.sha256===footerDigest));
+  assert.deepEqual(await store.pdf(m,footer.id),finalWeekly);console.log('HANI_WEEKLY_PORTFOLIO_CURRENT_ROWS_AND_IMMUTABLE_FOOTER_PASS');
+
   // Regression: each page contains the current ministerial identity and eight
   // available editable rows, including the real cumulative footer. No spill page.
   const weeklyRenderer=require('../server-development/clean-weekly-pdf.cjs'),fixtureRows=Array.from({length:12},(_,i)=>({...footer.cleanDocument.fields.rows[0],student:'طالب تجريبي '+(i+1)}));

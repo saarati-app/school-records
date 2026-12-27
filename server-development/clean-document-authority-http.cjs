@@ -23,7 +23,7 @@ async function record(c,a,scope,id,lock=false){
  return r;
 }
 async function rows(c,a,scope,module){
- const list=(await c.query("SELECT state FROM hani_sign_records WHERE school=$1 AND state->'cleanDocument'->>'schema'='1' AND state->'academicScope'->>'academicYear'=$2 AND state->'academicScope'->>'semester'=$3 ORDER BY id",[a.school,String(scope.academicYear),String(scope.semester)])).rows.map(x=>x.state);
+ const list=(await c.query("SELECT state FROM hani_sign_records WHERE school=$1 AND state->'cleanDocument'->>'schema'='1' AND state->'academicScope'->>'academicYear'=$2 AND state->'academicScope'->>'semester'=$3 AND NOT(state?'cancelled') ORDER BY id",[a.school,String(scope.academicYear),String(scope.semester)])).rows.map(x=>x.state);
  return list.filter(r=>{try{return ['meeting','letter','assignment'].includes(r.cleanDocument?.kind)&&W.recordChain(r)[0].module===module&&(!r.approval||policy.verify(r));}catch(e){if(e.status===400||e.status===403||e.status===409)return false;throw e;}});
 }
 async function authTarget(c,a,scope,id,target,validate=async()=>true,action='read'){
@@ -58,7 +58,7 @@ function capability(module){
  async validateScope(c,session,scope,s,mode){
   const a=await actor(c,session);
   if(s.kind==='record'){
-   try{return W.recordChain(await record(c,a,scope,s.key))[0].module===module;}catch(e){if(e.status===404||e.status===409)return false;throw e;}
+   try{const r=await record(c,a,scope,s.key);return !r.cancelled&&W.recordChain(r)[0].module===module;}catch(e){if(e.status===404||e.status===409)return false;throw e;}
   }
   return targets(module).some(t=>same(t,s));
  },
@@ -125,7 +125,7 @@ function handlers(module){
   'GET list':{action:'read',handle:ctx=>tx(ctx.pool,ctx.a,async(c,a)=>{
    // Each candidate is independently checked inside transaction; return only permitted records.
    const result=[];
-   for(const r of await rows(c,a,ctx.scope,module)){try{const x=await authorizedRecord(c,a,ctx.scope,ctx.grantId,r.id,module);result.push(summary(x.r));}catch(e){if(e.status!==403)throw e;}}
+   for(const r of await rows(c,a,ctx.scope,module)){try{const x=await authorizedRecord(c,a,ctx.scope,ctx.grantId,r.id,module);if(!x.r.cancelled)result.push(summary(x.r));}catch(e){if(e.status!==403)throw e;}}
    return result;
   })},
   'GET read':{action:'read',handle:ctx=>tx(ctx.pool,ctx.a,async(c,a)=>summary((await authorizedRecord(c,a,ctx.scope,ctx.grantId,ctx.url.searchParams.get('id'),module)).r,{details:true}))},

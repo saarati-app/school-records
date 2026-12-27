@@ -1,0 +1,42 @@
+name: Independent broad PDF baseline
+on:
+  push:
+    branches: [task/v559-broad-pdf-baseline]
+permissions:
+  contents: read
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_broad_pdf
+        options: --health-cmd "pg_isready -U hani_test -d hani_broad_pdf" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_BROAD_PDF_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_broad_pdf
+      HANI_PDF_PYTHON: /usr/bin/python3
+      ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils python3-pil
+      - run: node --test tests/v559-broad-pdf-baseline.pg.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: broad-pdf-baseline-${{ matrix.engine }}
+          path: test-artifacts/broad-pdf-baseline/

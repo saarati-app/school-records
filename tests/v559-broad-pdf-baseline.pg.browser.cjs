@@ -47,7 +47,7 @@ test('actual clean V5.59 manager and shared QR supervisor PDF baseline: first vi
     for(const [k,r] of Object.entries(f.cases))assert.equal(hash(await records.pdf(f.m,r.id,r.version)),f.original.get(k).hash,'immutable bytes '+k);
     if(role==='supervisor'){
       const other={id:'wrong-'+randomUUID().slice(0,8),school:'foreign-perf',role:'manager'};await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[other.id,other.school,other.role]);
-      const qh={'x-hani-role':'supervisor','x-hani-academic-year':'1448','x-hani-semester':'1'};
+      const qh={'x-hani-role':'supervisor','x-hani-academic-year':'1448','x-hani-semester':'1','x-hani-clean-client':'1','x-hani-clean-generation':generation,'x-hani-expected-account':f.qr.account};
       assert.equal((await page.request.get(origin+'/api/signing/supervisor-portfolio/pdf?year=2026-2027&owner='+other.id+'&kind=director',{headers:qh})).status(),404);
       assert.equal((await page.request.post(origin+'/api/signing/records/'+f.cases.meeting.id+'/official-identity-export',{headers:{...qh,'Content-Type':'application/json'},data:{expectedAccount:f.qr.account,version:f.cases.meeting.version}})).status(),403);
       await accountAdmin.change(f.m,{action:'shared-supervisor',expectedManager:f.m.id,enabled:false});assert.equal((await page.request.get(origin+'/api/signing/records/'+f.cases.meeting.id+'/pdf?version='+f.cases.meeting.version,{headers:qh})).status(),401);

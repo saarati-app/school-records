@@ -304,6 +304,8 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false,req
  })},
  personal(session){return tx(session,(c,a)=>personalData(c,a));},
  async personalPdf(session,expectedAccount){const data=await tx(session,async(c,a)=>{if(expectedAccount!==a.id)fail(409,'Session account changed');return personalData(c,a)});return require('./v5-staff-rolling-pdf.cjs').renderLedger(data);},
+ // This is an internal read-only digest, never an API endpoint.
+ async waitingFence(session,scope){try{return await tx(session,async(c,a)=>require('./staff-waiting-fence.cjs').exactFence(c,a,scope));}catch(e){if(e.code==='57014'||e.code==='42883'||e.code==='42P01')return null;throw e;}},
  archive(session,scope=null,grantId=null,selectedDay=null){return tx(session,async(c,a)=>{
   const delegated=a.role==='teacher';if(delegated){if(!authorityEnabled||!grantId)fail(403,'Manager only');await authority.readModule(c,session,scope,grantId);}else if(grantId)fail(403,'Invalid authority scope');
   const term=require('./academic-terms.cjs');if(scope)term.checkDates(scope,scope.from,scope.to);// Internal PDF projection. The true term still controls authorization and full event containment.

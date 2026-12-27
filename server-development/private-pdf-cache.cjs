@@ -24,5 +24,10 @@ async function render(input,produce){
  misses++;async function run(){const b=await produce();if(Buffer.isBuffer(b)&&b.length<=MAX_ENTRY&&b.subarray(0,5).toString()==='%PDF-'){drop(key);while(cache.size>=MAX_COUNT||used+b.length>MAX_BYTES)drop(cache.keys().next().value);cache.set(key,{bytes:Buffer.from(b),until:Date.now()+TTL});used+=b.length;}return b;}
  if(pending.size>=8)return run();const job=run();pending.set(key,job);try{return Buffer.from(await job);}finally{pending.delete(key);}
 }
+// Internal prepared term artifacts are published only AFTER the caller
+// rechecks the authoritative fence and all exact record/approval invariants.
+// Reuse the existing byte-bounded LRU, not a duplicate PDF store.
+function peek(input){const context=scope.getStore();if(!context)return null;sweep();const key=hash(JSON.stringify([context,input])),existing=cache.get(key);if(!existing)return null;cache.delete(key);cache.set(key,existing);hits++;return Buffer.from(existing.bytes);}
+function remember(input,b){const context=scope.getStore();if(!context||!Buffer.isBuffer(b)||b.length>MAX_ENTRY||b.subarray(0,5).toString()!=='%PDF-')return false;const key=hash(JSON.stringify([context,input]));drop(key);while(cache.size>=MAX_COUNT||used+b.length>MAX_BYTES)drop(cache.keys().next().value);cache.set(key,{bytes:Buffer.from(b),until:Date.now()+TTL});used+=b.length;misses++;return true;}
 function stats(){sweep();return {entries:cache.size,bytes:used,pending:pending.size,hits,misses,joined};}
-module.exports={enter,render,stats,enabled:()=>!!scope.getStore(),reset:()=>scope.enterWith(null)};
+module.exports={enter,render,peek,remember,stats,enabled:()=>!!scope.getStore(),reset:()=>scope.enterWith(null)};

@@ -21,6 +21,10 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  if(['accountability','cumulative'].includes(kind)?!teacher||day!==null:teacher!==null||kind==='day'&&!validDay(day)||day!==null&&!validDay(day))fail(400,'Invalid archive selection');
  if(scope&&day)require('./academic-terms.cjs').checkDates(scope,day);const scopedDay=kind==='day'&&scope&&actor.role==='manager'&&!includeIdentity&&!delegatedModule?day:null;
  const readIndex=()=>scopedDay?staff.archive(actor,scope,null,scopedDay):staff.archive(actor,scope);
+ const preparedCache=require('./private-pdf-cache.cjs'),eligibleFence=kind==='waiting'&&day===null&&scope&&actor.role==='manager'&&!includeIdentity&&!delegatedModule&&preparedCache.enabled()&&typeof staff.waitingFence==='function';
+ let fence=eligibleFence?await staff.waitingFence(actor,scope):null;
+ const fenceInput=fence?['staff-term-waiting-exact-v1',scope,fence]:null;
+ if(fenceInput){const prepared=preparedCache.peek(fenceInput);if(prepared){if(await staff.waitingFence(actor,scope)===fence)return prepared;fence=null;}}
  const data=await readIndex(),note=(title,rows)=>noteHtml(title,rows,data.schoolName),person=(data.roster||data.teachers).find(t=>t.id===teacher);
  if(teacher&&!person)fail(404,'Teacher unavailable');
  // The index contains no evidence bytes. Actual scoped record reads and exact
@@ -217,9 +221,10 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  if(bytes.length>16*1024*1024)fail(413,'حجم السجل المجمعة كبير؛ راجع الأصول الفردية.');
  return bytes;
  }
- const bytes=cacheInput?await cache.render(cacheInput,build):await build();
+ const bytes=cacheInput&&!fence?await cache.render(cacheInput,build):await build();
  // Also recheck on a cache hit or coalesced concurrent request.
  if(cacheInput)await verifyCurrent();
+ if(fence&&fenceInput){const after=await staff.waitingFence(actor,scope);if(after&&after!==fence)fail(409,'تغير السجل؛ أعد فتح المعاينة.');if(after===fence)preparedCache.remember(fenceInput,bytes);}
  return bytes;
 }
 module.exports={grouped};

@@ -66,8 +66,8 @@ function drain(){
   }else runHtml(job.html,job.schoolStamp,job.issuerStamp).then(job.resolve,job.reject).finally(()=>{active--;drain()});
  }
 }
-function renderHtml(html,{priority='normal',schoolStamp=null,issuerStamp=null,signal=null}={}){
- if(priority==='background')return queueHtml(html,{priority,schoolStamp,issuerStamp,signal});
+function renderHtml(html,{priority='normal',schoolStamp=null,issuerStamp=null,signal=null,fresh=false}={}){
+ if(priority==='background'||fresh)return queueHtml(html,{priority,schoolStamp,issuerStamp,signal});
  return require('./private-pdf-cache.cjs').render([html,schoolStamp,issuerStamp],()=>queueHtml(html,{priority,schoolStamp,issuerStamp}));
 }
 function queueHtml(html,{priority='normal',schoolStamp=null,issuerStamp=null,signal=null}={}){

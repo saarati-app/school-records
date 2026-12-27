@@ -1,7 +1,7 @@
-name: Isolated preparation and current waiting raster source fence
+name: Isolated stable date bucket waiting derivative reuse
 on:
   push:
-    branches: [task/astra-v559-committed-preparation, task/astra-v559-waiting-raster-fence, task/astra-v559-waiting-proof-scan]
+    branches: [task/astra-v559-waiting-stable-buckets]
     paths:
       - 'server-development/**'
       - 'clean-v5/**'

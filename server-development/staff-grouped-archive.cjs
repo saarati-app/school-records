@@ -175,9 +175,9 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
    }
    return proof;
   }
-  let dateBatch=[],batchBytes=0;
+  let dateBatch=[],batchBytes=0,bucket=null;
   async function renderIntact(batch){
-   guard();const bytes=await waiting.renderCompactWaiting(batch,preparation?{priority:'background',signal}:{}),loaded=await PDFDocument.load(bytes,{updateMetadata:false}),actual=loaded.getPageCount(),expected=batch.reduce((n,x)=>n+waiting.compactSheetCount(x),0);
+   guard();const bytes=await waiting.renderCompactWaiting(batch,{...(preparation?{priority:'background',signal}:{}),cacheBatch:termWaiting&&!!fence,fresh:!!wantsProof&&!deliveryFence}),loaded=await PDFDocument.load(bytes,{updateMetadata:false}),actual=loaded.getPageCount(),expected=batch.reduce((n,x)=>n+waiting.compactSheetCount(x),0);
    if(actual===expected){await addWaiting(bytes,loaded);return;}
    // A row with unusually long authentic text/ink may need full-width layout.
    // Isolate dates and switch to one whole teacher table per page; fail rather
@@ -188,6 +188,9 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
   }
   async function flush(){if(!dateBatch.length)return;await renderIntact(dateBatch);dateBatch=[];batchBytes=0;}
   for(const date of dates){
+   // Stable fortnight boundaries prevent a removed/reissued day from
+   // shifting every subsequent cached page group. The term is still one PDF.
+   if(termWaiting){const next=Math.floor(Date.parse(date+'T00:00:00Z')/86400000/14);if(bucket!==null&&bucket!==next)await flush();bucket=next;}
    const rows=dutyRows.filter(w=>w.date===date),proofsById=new Map(),directorProofs=new Map();
    for(const w of rows){
     if(w.formalCancellation)await formalHistory(w.formalCancellation,'waiting',false);

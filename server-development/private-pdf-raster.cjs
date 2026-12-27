@@ -100,4 +100,14 @@ async function groupedFirstFrame(req,profile,binding,path,raw,scale,beforeSeed=n
  if(beforeSeed)await beforeSeed();
  const ticket=seed(req,profile,binding,path,raw,frame.sha);return ticket?{...frame,ticket}:null;
 }
-module.exports={render,seed,groupedFirstFrame,primePreparedFirstPage};
+// An explicitly versioned approved record has already passed the ordinary
+// route's complete authorization and archive checks. Render only page one;
+// the caller must revalidate that exact source and session after rendering.
+// Never issue a ticket for a role/record that has since lost access.
+async function authorizedRecordFirstFrame(req,profile,binding,path,raw,scale,beforeSeed){
+ if(!['manager','teacher','parent','supervisor'].includes(profile?.role)||req.method!=='GET'||!/^\/api\/signing\/records\/[a-zA-Z0-9_-]{1,128}\/pdf$/.test(path.pathname)||path.searchParams.getAll('version').length!==1||!/^\d{1,12}$/.test(path.searchParams.get('version')||'')||Number(path.searchParams.get('version'))<1||typeof beforeSeed!=='function'||req.headers['x-hani-authority-grant']!==undefined||req.headers['x-hani-official-export']!==undefined||req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin')return null;
+ const frame=await firstBitmap(profile.school,raw,scale);if(!frame||frame.pages>250)return null;
+ await beforeSeed(frame.sha);
+ const ticket=seed(req,profile,binding,path,raw,frame.sha);return ticket?{...frame,ticket}:null;
+}
+module.exports={render,seed,groupedFirstFrame,primePreparedFirstPage,authorizedRecordFirstFrame};

@@ -36,7 +36,7 @@ test('different devices submit concurrent original letters and retry same letter
   const issued=await (await change(device1,'assignment-1',{assignment:true,title:'تكليف معلم',recipient:'Fixture',teacher:'fixture-staff',reason:'Training',from:'2026-12-23',to:'2026-12-24'})).json();
   assert.equal(issued.number,'4');
   const id=require('../server-development/document-numbers.cjs').nativeRef({id:'owner'},'letters','assignment-1');
-  const {PDFDocument}=require('pdf-lib'),pdf=await PDFDocument.create();pdf.addPage([595,842]);const bytes=Buffer.from(await pdf.save());
+  const {PDFDocument}=require('pdf-lib'),pdf=await PDFDocument.create();pdf.addPage([595,842]).drawText('SOURCE-POSITIONED-LETTER-123',{x:50,y:760});const bytes=Buffer.from(await pdf.save());
   const api=url.replace('/legacy-stage/letter',''), teacher=await auth.issue('fixture-teacher');
   const call=(token,suffix,input)=>fetch(api+suffix,{method:input===undefined?'GET':'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},...(input!==undefined?{body:JSON.stringify(input)}:{})});
   const source={pdf:bytes.toString('base64'),positions:[{slot:'manager',page:1,x:.52,y:.55,w:.25,h:.05},{slot:'teacher',page:1,x:.48,y:.75,w:.30,h:.05}]};
@@ -49,7 +49,7 @@ test('different devices submit concurrent original letters and retry same letter
   assert.equal((await call(outsider,'/records/'+id+'/preview-pdf?version='+rec.version)).status,404);
   const t=await sign(teacher,'teacher');assert.equal(t.status,200);rec=await t.json();
   const ar=await call(device1,'/records/'+id+'/approve',{version:rec.version});assert.equal(ar.status,200);rec=await ar.json();assert.ok(rec.approval);
-  const a1=await call(device1,'/records/'+id+'/pdf?version='+rec.version),a2=await call(teacher,'/records/'+id+'/pdf?version='+rec.version);assert.ok(a1.ok&&a2.ok);const b1=Buffer.from(await a1.arrayBuffer()),b2=Buffer.from(await a2.arrayBuffer());assert.deepEqual(b1,b2);assert.equal((await PDFDocument.load(b1)).getPageCount(),3);
+  const a1=await call(device1,'/records/'+id+'/pdf?version='+rec.version),a2=await call(teacher,'/records/'+id+'/pdf?version='+rec.version);assert.ok(a1.ok&&a2.ok);const b1=Buffer.from(await a1.arrayBuffer()),b2=Buffer.from(await a2.arrayBuffer());assert.deepEqual(b1,b2);await require('./assert-positioned-blue-pdf.cjs').assertPositionedBluePdf(bytes,b1,rec);assert.notDeepEqual(b1,bytes);
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM hani_document_numbers WHERE school=$1 AND reference=$2',['synthetic',id])).rows[0].n,1);
   console.log('HANI_NATIVE_ASSIGNMENT_CANONICAL_SIGNING_PDF_ARCHIVE_PASS');
 

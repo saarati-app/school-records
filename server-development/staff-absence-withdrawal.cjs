@@ -49,7 +49,7 @@ async function reissueLedger(c,a,e){
  const q=await c.query("UPDATE hani_staff_ledger SET event_key=$3 WHERE school=$1 AND event_key=$2 AND kind='absence' RETURNING event_key",[a.school,fact.event_key,e.key]);if(q.rowCount!==1)fail(409,'تغيرت واقعة الغياب؛ أعد مراجعتها');
  return {key:e.key,created:true,reissueOf:id,...(official||r.accountability.preservedOccurrence===true||r.simpleCancellation===true&&r.history?.some(h=>h.snapshot?.approval)?{preservedOccurrence:true,previousFormalCancellation:official?.id||r.accountability.previousFormalCancellation}: {})};
 }
-async function mark(c,a,r,reason,stamp,extra,action){const n={...r,...extra,version:r.version+1,cancelled:action==='reconcile-withdrawn-waiting-occurrence'?r.cancelled:{by:a.id,at:stamp,reason,source:'staff-absence-withdrawal'}};const q=await c.query('UPDATE hani_sign_records SET version=$1,state=$2::jsonb WHERE id=$3 AND school=$4 AND version=$5',[n.version,JSON.stringify(n),r.id,a.school,r.version]);if(q.rowCount!==1)fail(409,'تغير المستند أثناء الإلغاء');await c.query('INSERT INTO hani_sign_audit(record,school,actor,action,version) VALUES($1,$2,$3,$4,$5)',[r.id,a.school,a.id,action,n.version]);return n;}
+async function mark(c,a,r,reason,stamp,extra,action){const n={...r,...extra,version:r.version+1,cancelled:((action==='reconcile-withdrawn-waiting-occurrence'||action==='reconcile-confirmed-legacy-absence')&&r.cancelled)?r.cancelled:{by:a.id,at:stamp,reason,source:'staff-absence-withdrawal'}};const q=await c.query('UPDATE hani_sign_records SET version=$1,state=$2::jsonb WHERE id=$3 AND school=$4 AND version=$5',[n.version,JSON.stringify(n),r.id,a.school,r.version]);if(q.rowCount!==1)fail(409,'تغير المستند أثناء الإلغاء');await c.query('INSERT INTO hani_sign_audit(record,school,actor,action,version) VALUES($1,$2,$3,$4,$5)',[r.id,a.school,a.id,action,n.version]);return n;}
 async function withdraw(c,a,b,{simple=false}={}){
  if(a.role!=='manager'||b?.expectedAccount!==a.id)fail(403,'Manager only');
  if(typeof b.record!=='string'||!/^absence-[a-f0-9]{64}$/.test(b.record)||!Number.isInteger(b.version)||b.version<1||!validReason(b.reason))fail(400,'حدد المساءلة وسبب الإلغاء');
@@ -122,7 +122,7 @@ async function sourceAncestors(c,a,r,event){
  if(parent)fail(409,'تجاوز سلسلة إعادة الإصدار المسموح');
  return ids;
 }
-async function fullOccurrence(c,a,r,event,{alreadyRemoved=false}={}){
+async function fullOccurrence(c,a,r,event,{alreadyRemoved=false,confirmedLegacy=null}={}){
  const reason='إلغاء واقعة الغياب وما نشأ عنها بطلب مدير المدرسة',stamp=new Date().toISOString();
  for(let i=0;i<5;i++)await c.query('SELECT pg_advisory_xact_lock(hashtext($1),18400+$2::integer)',[a.school,i]);
  for(let t=Date.parse(event.from+'T12:00:00Z');t<=Date.parse(event.to+'T12:00:00Z');t+=86400000)await c.query('SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))',[a.school,new Date(t).toISOString().slice(0,10)]);
@@ -153,7 +153,7 @@ async function fullOccurrence(c,a,r,event,{alreadyRemoved=false}={}){
  }
  for(const d of duties)if(hasWork.alerts)await c.query('DELETE FROM hani_student_period_alerts WHERE school=$1 AND day=$2 AND grade=$3 AND section=$4 AND period=$5 AND teacher=$6 AND submitted_at IS NULL',[a.school,d.date,d.grade,d.section,d.period,d.cover]);
  for(const state of all)await preserveAndCancel(c,a,state,reason,stamp,{withdrawnByAbsence:r.id},'withdraw-waiting-occurrence');
- const ids=all.map(x=>x.id),extra={...(!alreadyRemoved?{withdrawnAbsence:event}:{}),withdrawnWaiting:[...new Set([...(r.withdrawnWaiting||[]),...ids])],withdrawnSlots:(alreadyRemoved?r.withdrawnSlots||0:0)+restored,withdrawnPreservedStudentSlots:(alreadyRemoved?r.withdrawnPreservedStudentSlots||0:0)+preserved,withdrawnAccountabilityOnly:false,simpleCancellation:true,...(alreadyRemoved?{withdrawnOrphanWaiting:true}:{})},record=await preserveAndCancel(c,a,r,reason,stamp,extra,alreadyRemoved?'reconcile-withdrawn-waiting-occurrence':'withdraw-absence-occurrence');
+ const ids=all.map(x=>x.id),extra={...(!alreadyRemoved?{withdrawnAbsence:event}:{}),withdrawnWaiting:[...new Set([...(r.withdrawnWaiting||[]),...ids])],withdrawnSlots:(alreadyRemoved?r.withdrawnSlots||0:0)+restored,withdrawnPreservedStudentSlots:(alreadyRemoved?r.withdrawnPreservedStudentSlots||0:0)+preserved,withdrawnAccountabilityOnly:false,simpleCancellation:true,...(alreadyRemoved?{withdrawnOrphanWaiting:true}:{}),...(confirmedLegacy?.formal?{withdrawnFormalCancellation:confirmedLegacy.formal}:{})},record=await preserveAndCancel(c,a,r,reason,stamp,extra,alreadyRemoved?'reconcile-withdrawn-waiting-occurrence':confirmedLegacy?'reconcile-confirmed-legacy-absence':'withdraw-absence-occurrence');
  if(!alreadyRemoved){const removed=await c.query('DELETE FROM hani_staff_ledger WHERE school=$1 AND event_key=$2',[a.school,event.event_key]);if(removed.rowCount!==1)fail(409,'تغيرت واقعة الغياب أثناء الإلغاء');}
  return {record:{id:record.id,version:record.version,cancelled:true},waiting:ids,restoredSlots:restored,preservedStudentSlots:preserved,accountabilityOnly:false,existing:false};
 }
@@ -235,6 +235,68 @@ async function automaticOrphanCounts(c,a,scope){
  const raw=(await c.query("WITH current_auto AS (SELECT r.state->'waitingDuty'->>'date' AS day,r.state->'waitingDuty'->>'grade' AS grade,r.state->'waitingDuty'->>'section' AS section,r.state->'waitingDuty'->>'period' AS period,r.state->'waitingDuty'->>'reference' AS ref,r.state->'waitingDuty'->>'original' AS original FROM hani_sign_records r WHERE r.school=$1 AND r.state ? 'waitingDuty' AND NOT(r.state?'cancelled') AND r.state->'waitingDuty'->>'date' BETWEEN $2 AND $3 AND r.state->'waitingDuty'->>'reference' ~ '^auto:[a-f0-9]{64}$' UNION SELECT d.day::text,d.state->'profile'->>'grade',d.state->'profile'->>'section',p.slot->>'period',p.slot->'waiting'->>'reference',p.slot->'waiting'->>'original' FROM hani_student_days d CROSS JOIN LATERAL jsonb_array_elements(d.state->'slots') p(slot) WHERE d.school=$1 AND d.day BETWEEN $2::date AND $3::date AND p.slot->'waiting'->>'reference' ~ '^auto:[a-f0-9]{64}$' AND NOT EXISTS(SELECT 1 FROM hani_sign_records r WHERE r.school=d.school AND r.state ? 'waitingDuty' AND r.state ? 'cancelled' AND r.state ? 'withdrawnByAbsence' AND r.state->'waitingDuty'->>'date'=d.day::text AND r.state->'waitingDuty'->>'grade'=d.state->'profile'->>'grade' AND r.state->'waitingDuty'->>'section'=d.state->'profile'->>'section' AND r.state->'waitingDuty'->>'period'=p.slot->>'period' AND r.state->'waitingDuty'->>'reference'=p.slot->'waiting'->>'reference')) SELECT count(*)::int AS active,count(*) FILTER(WHERE NOT EXISTS(SELECT 1 FROM hani_staff_ledger l WHERE l.school=$1 AND l.kind='absence' AND l.teacher=w.original AND l.from_day<=w.day::date AND l.to_day>=w.day::date))::int AS orphan FROM current_auto w",[a.school,scope.from,scope.to])).rows[0],proven=(await orphanCandidates(c,a,scope,{diagnostic:true})).automaticWaiting;
  return {active:raw.active,orphan:raw.orphan,proven,unproven:Math.max(0,raw.orphan-proven)};
 }
+// Historical releases offered document-only cancellation. The school owner
+// has now opted to retire the *exact* confirmed experimental occurrence too.
+// This is an explicit owner startup repair, not a new meaning for the old
+// formal API outside this migration. Current reissues are different fact keys.
+async function ownerCurrentCancellationPlan(c,a,scope){
+ const facts=(await c.query("SELECT event_key,teacher,kind,from_day::text AS \"from\",to_day::text AS \"to\",note,created_by,created_at FROM hani_staff_ledger WHERE school=$1 AND kind='absence' AND from_day>=$2 AND to_day<=$3 ORDER BY event_key LIMIT 5001",[a.school,scope.from,scope.to])).rows;
+ if(facts.length>5000)fail(409,'تجاوز حد مراجعة الوقائع السابقة');
+ const ids=facts.map(f=>idFor(a.school,f.event_key)),rows=ids.length?(await c.query("SELECT id,state FROM hani_sign_records WHERE school=$1 AND id=ANY($2::text[])",[a.school,ids])).rows:[],byId=new Map(rows.map(x=>[x.id,x.state])),sidecars=ids.length?(await c.query("SELECT state->'formalCancellation'->>'originalRecord' AS original FROM hani_sign_records WHERE school=$1 AND state->'formalCancellation'->>'kind'='absence' AND state->'formalCancellation'->>'originalRecord'=ANY($2::text[])",[a.school,ids])).rows:[],formalIds=new Set(sidecars.map(x=>x.original));
+ const counts={ledgerOccurrences:facts.length,activeAccountability:0,missingAccountability:0,mismatchedAccountability:0,documentCancelled:0,simpleConfirmed:0,legacyDocumentConfirmed:0,legacyFormalConfirmed:0,formalMismatchOrOtherActor:0,unverifiedCancelled:0,waitingActive:0,waitingCoveringActive:0,waitingCoveringMissing:0,waitingCoveringCancelled:0,waitingCoveringFormal:0,waitingCoveringAmbiguous:0,waitingNoCover:0,waitingProvenTyped:0,waitingProvenAudit:0,waitingUnprovenOnConfirmed:0};
+ const plan=[],byTeacher=new Map(),sources=new Map();
+ for(const fact of facts){
+  const id=idFor(a.school,fact.event_key),r=byId.get(id);let category='active',confirmed=null;
+  if(!r){counts.missingAccountability++;category='missing';}
+  else if(!sameFact(fact,r)||r.id!==id||r.school!==a.school||r.slots?.length!==2||r.slots[1].role!=='teacher'||r.slots[1].account!==fact.teacher){counts.mismatchedAccountability++;category='ambiguous';}
+  else if(r.cancelled){counts.documentCancelled++;category='cancelled';
+   if(r.cancelled.source==='staff-absence-withdrawal'&&r.cancelled.by===a.id&&r.withdrawnAccountabilityOnly===true&&!r.approval){
+    confirmed=r.simpleCancellation===true?'simple':'legacyDocument';counts[confirmed==='simple'?'simpleConfirmed':'legacyDocumentConfirmed']++;
+   }else counts.unverifiedCancelled++;
+  }else if(formalIds.has(id)){
+   category='formal';
+   try{const decision=await formal.lookup(c,a.school,r,{archive:true}),meta=decision?.formalCancellation;
+    if(meta?.kind==='absence'&&decision.slots[0].account===a.id&&decision.approval.by===a.id&&meta.eventKey===fact.event_key&&meta.factDigest===formal.factDigest(fact)){counts.legacyFormalConfirmed++;confirmed='legacyFormal';}
+    else counts.formalMismatchOrOtherActor++;
+   }catch(e){if(e.status!==409&&e.status!==404)throw e;counts.formalMismatchOrOtherActor++;}
+  }else counts.activeAccountability++;
+  const item={id,version:r?.version,fact,category,confirmed};if(confirmed){const ancestors=await sourceAncestors(c,a,r,fact);sources.set(id,ancestors);plan.push(item);}
+  if(!byTeacher.has(fact.teacher))byTeacher.set(fact.teacher,[]);byTeacher.get(fact.teacher).push(item);
+ }
+ const all=(await c.query("SELECT d.id,d.state->'waitingDuty' AS duty FROM hani_sign_records d WHERE d.school=$1 AND d.state ? 'waitingDuty' AND NOT(d.state?'cancelled') AND d.state->'waitingDuty'->>'date' BETWEEN $2 AND $3 ORDER BY d.id LIMIT 5001",[a.school,scope.from,scope.to])).rows;
+ if(all.length>5000)fail(409,'تجاوز حد مراجعة انتظار الوقائع السابقة');
+ counts.waitingActive=all.length;
+ for(const row of all){const w=row.duty,matched=(byTeacher.get(w.original)||[]).filter(x=>x.fact.from<=w.date&&x.fact.to>=w.date);
+  if(matched.length!==1){counts[matched.length?'waitingCoveringAmbiguous':'waitingNoCover']++;continue;}
+  const item=matched[0];counts[{active:'waitingCoveringActive',missing:'waitingCoveringMissing',cancelled:'waitingCoveringCancelled',formal:'waitingCoveringFormal',ambiguous:'waitingCoveringAmbiguous'}[item.category]]++;
+  if(!item.confirmed)continue;
+  const source=sources.get(item.id);
+  if(w.absenceEventKey&&source.has(idFor(a.school,w.absenceEventKey))){counts.waitingProvenTyped++;continue;}
+  if(!w.absenceEventKey&&/^auto:[a-f0-9]{64}$/.test(w.reference||'')){
+   const proof=(await c.query("SELECT 1 FROM hani_sign_audit au WHERE au.school=$1 AND au.record=$2 AND au.action='create' AND ((au.at=(SELECT l.created_at FROM hani_staff_ledger l WHERE l.school=$1 AND l.event_key=$3) AND au.actor=$4) OR EXISTS(SELECT 1 FROM hani_sign_audit ar WHERE ar.school=au.school AND ar.at=au.at AND ar.actor=au.actor AND ar.record=ANY($5::text[]) AND ar.action IN ('create','reissue-accountability'))) LIMIT 1",[a.school,row.id,item.fact.event_key,item.fact.created_by,[...source]])).rowCount;
+   if(proof){counts.waitingProvenAudit++;continue;}
+  }
+  counts.waitingUnprovenOnConfirmed++;
+ }
+ return {plan,counts};
+}
+async function repairLegacyCurrent(c,a,scope,item){
+ await require('./academic-terms.cjs').lockCurrent(c,a,scope);
+ await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[a.school]);
+ const r=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2 FOR UPDATE',[a.school,item.id])).rows[0]?.state,m=r?.accountability;
+ if(!r||r.version!==item.version||!sameFact(item.fact,r)||m.schema!==1||r.slots?.length!==2||r.slots[1].role!=='teacher'||r.slots[1].account!==m.teacher)fail(409,'تغير مرجع الإلغاء التاريخي');
+ const fact=(await currentExact(c,a,m)).filter(x=>idFor(a.school,x.event_key)===r.id);
+ if(fact.length!==1||formal.factDigest(fact[0])!==formal.factDigest(item.fact))fail(409,'تغيرت واقعة الغياب التاريخية؛ لم يلغ شيء');
+ let formalRef=null;
+ if(item.confirmed==='legacyFormal'){
+  const decision=await formal.lookup(c,a.school,r,{archive:true}),meta=decision?.formalCancellation;
+  if(!r.approval||r.cancelled||meta?.kind!=='absence'||decision.slots[0].account!==a.id||decision.approval.by!==a.id||meta.eventKey!==fact[0].event_key||meta.factDigest!==formal.factDigest(fact[0]))fail(409,'تعذر توثيق قرار الإلغاء التاريخي');
+  formalRef=formal.publicRef(decision);
+ }else if(item.confirmed==='legacyDocument'){
+  if(r.approval||r.cancelled?.source!=='staff-absence-withdrawal'||r.cancelled.by!==a.id||r.withdrawnAccountabilityOnly!==true)fail(409,'تعذر توثيق حذف المساءلة التاريخي');
+ }else fail(409,'الإلغاء التاريخي غير مطابق');
+ return fullOccurrence(c,a,r,fact[0],{confirmedLegacy:{formal:formalRef}});
+}
 // Startup is only for the explicitly configured and active project-owner
 // manager of the exclusive synthetic school. No request token is fabricated,
 // no other school is scanned, and no unreviewed academic scope is touched.
@@ -247,12 +309,14 @@ async function repairOwnerBeforeServe(pool,env){
   await c.query('BEGIN');
   const grant=await c.query("SELECT a.id,a.school,a.role FROM hani_sign_accounts a JOIN hani_project_owner_grant g ON g.account=a.id AND g.school=a.school WHERE a.id=$1 AND a.school=$2 AND a.role='manager' AND a.active=true AND g.enabled=true AND g.singleton=true FOR SHARE OF a",[account,school]);
   if(grant.rowCount!==1){await c.query('ROLLBACK');return {authorized:false,scopes:0,reconciled:0,waitingRemoved:0,remaining:0};}
-  const a=grant.rows[0],scopes=(await c.query('SELECT academic_year AS "academicYear",semester,from_day::text AS "from",to_day::text AS "to",revision FROM hani_academic_terms WHERE school=$1 AND reviewed_at IS NOT NULL AND from_day IS NOT NULL AND to_day IS NOT NULL ORDER BY academic_year,semester',[school])).rows,summary={authorized:true,scopes:scopes.length,before:0,reconciled:0,waitingRemoved:0,remaining:0,automaticBefore:{active:0,orphan:0,proven:0,unproven:0},automaticAfter:{active:0,orphan:0,proven:0,unproven:0}};
+  const a=grant.rows[0],scopes=(await c.query('SELECT academic_year AS "academicYear",semester,from_day::text AS "from",to_day::text AS "to",revision FROM hani_academic_terms WHERE school=$1 AND reviewed_at IS NOT NULL AND from_day IS NOT NULL AND to_day IS NOT NULL ORDER BY academic_year,semester',[school])).rows,summary={authorized:true,scopes:scopes.length,before:0,reconciled:0,waitingRemoved:0,remaining:0,automaticBefore:{active:0,orphan:0,proven:0,unproven:0},automaticAfter:{active:0,orphan:0,proven:0,unproven:0},coverageBefore:{},coverageAfter:{},legacyFormalReconciled:0,legacyDocumentReconciled:0};
   for(const scope of scopes){
-   const pending=async()=>new Set([...(await simpleCandidates(c,a,scope)),...(await orphanCandidates(c,a,scope))].map(x=>x.id)).size;
-   summary.before+=await pending();const before=await automaticOrphanCounts(c,a,scope);for(const k of Object.keys(before))summary.automaticBefore[k]+=before[k];
+   const coverage=async()=>ownerCurrentCancellationPlan(c,a,scope),pending=async()=>new Set([...(await simpleCandidates(c,a,scope)),...(await orphanCandidates(c,a,scope))].map(x=>x.id)).size;
+   const start=await coverage();for(const [k,v] of Object.entries(start.counts))summary.coverageBefore[k]=(summary.coverageBefore[k]||0)+v;
+   summary.before+=await pending()+start.plan.filter(x=>x.confirmed!=='simple').length;const before=await automaticOrphanCounts(c,a,scope);for(const k of Object.keys(before))summary.automaticBefore[k]+=before[k];
    for(let i=0;i<25;i++){if(!await pending())break;const result=await reconcileSimple(c,a,scope);summary.reconciled+=result.reconciled;summary.waitingRemoved+=result.waitingRemoved||0;if(!result.reconciled)break;}
-   summary.remaining+=await pending();const after=await automaticOrphanCounts(c,a,scope);for(const k of Object.keys(after))summary.automaticAfter[k]+=after[k];
+   for(const item of (await coverage()).plan.filter(x=>x.confirmed!=='simple').slice(0,500)){await c.query('SAVEPOINT hani_reconcile_confirmed_legacy');try{const result=await repairLegacyCurrent(c,a,scope,item);summary.reconciled++;summary.waitingRemoved+=result.waiting?.length||0;summary[item.confirmed==='legacyFormal'?'legacyFormalReconciled':'legacyDocumentReconciled']++;await c.query('RELEASE SAVEPOINT hani_reconcile_confirmed_legacy');}catch(e){await c.query('ROLLBACK TO SAVEPOINT hani_reconcile_confirmed_legacy');await c.query('RELEASE SAVEPOINT hani_reconcile_confirmed_legacy');if(e.status!==409&&e.status!==404)throw e;}}
+   const finish=await coverage();for(const [k,v] of Object.entries(finish.counts))summary.coverageAfter[k]=(summary.coverageAfter[k]||0)+v;summary.remaining+=await pending()+finish.plan.filter(x=>x.confirmed!=='simple').length;const after=await automaticOrphanCounts(c,a,scope);for(const k of Object.keys(after))summary.automaticAfter[k]+=after[k];
   }
   if(!(await c.query("SELECT 1 FROM hani_project_owner_grant WHERE account=$1 AND school=$2 AND enabled=true AND singleton=true",[account,school])).rowCount)fail(403,'Owner authorization changed');
   await c.query('COMMIT');return summary;

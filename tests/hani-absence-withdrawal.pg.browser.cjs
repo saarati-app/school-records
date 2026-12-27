@@ -167,6 +167,16 @@ test('actual manager withdraws exact absence and waiting, preserves tombstone an
  assert.deepEqual(await records.pdf(m,secondDuty.id,completedWait.version),waitPdfBefore);assert.deepEqual(await records.pdf(m,cancelWait.record.id,cancelWait.record.version),cancelWaitPdf);assert.deepEqual(await records.pdf(m,finalWait.id,finalWait.version),replacementPdf);assert.deepEqual(await records.pdf(m,decision.record.id,decision.record.version),cancellationPdf);assert.deepEqual((await pool.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2',[school,secondDuty.id])).rows[0].state,waitStateBefore);assert.deepEqual((await pool.query('SELECT state FROM hani_student_days WHERE school=$1 AND student=$2 AND day=$3',[school,pupil.id,day])).rows[0].state,pupilWaitBefore);assert.equal(await dutyCount(),activeDutyCount);
  const waitingSummaryText=execFileSync('pdftotext',['-layout','-','-'],{input:waitingBundle,encoding:'utf8'});for(const ref of [secondDuty.id,cancelWait.record.id,finalWait.id])assert.ok(!waitingSummaryText.includes(ref.slice(-12)),'official summary never displays opaque internal record IDs; exact originals verified independently');assert.ok(waitingSummaryText.trim().length>100,'term waiting summary remains a readable actual PDF');
  console.log('HANI_GROUPED_DAY_ACTIVE_ONLY_AND_TERM_WAITING_IMMUTABLE_FORMAL_HISTORY_PASS');
+ // Full occurrence deletion after historical formal absence and waiting
+ // reissues removes only the current fact and exactly linked duty. The old
+ // approval/decision/replacement PDFs are separately immutable.
+ const complete=await staff.withdrawAbsence(m,{expectedAccount:m.id,record:successor.id,version:successor.version,simple:true,confirmed:true});
+ assert.equal(complete.accountabilityOnly,false);assert.ok(complete.waiting.includes(secondDuty.id));assert.ok(complete.waiting.includes(finalWait.id));
+ const finalActive=await staff.archive(m);assert.equal(finalActive.waiting.filter(x=>x.original===tb.id).length,0);assert.equal((await staff.personal(tb)).events.length,0);assert.equal((await staff.personal(ta)).events.length,1);
+ assert.deepEqual(await records.pdf(m,newId,newDoc.version),originalApprovedPdf);assert.deepEqual(await records.pdf(m,decision.record.id,decision.record.version),cancellationPdf);assert.deepEqual(await records.pdf(m,secondDuty.id,completedWait.version),waitPdfBefore);assert.deepEqual(await records.pdf(m,cancelWait.record.id,cancelWait.record.version),cancelWaitPdf);assert.deepEqual(await records.pdf(m,finalWait.id,finalWait.version),replacementPdf);
+ assert.ok((await records.read(m,secondDuty.id)).cancelled);assert.ok((await records.read(m,finalWait.id)).cancelled);assert.ok((await records.archiveIndex(m)).some(x=>x.record===secondDuty.id&&x.formalCancellation.id===cancelWait.record.id));
+ console.log('HANI_FULL_OCCURRENCE_AFTER_FORMAL_REISSUE_IMMUTABLE_PASS');
+
 
 
 

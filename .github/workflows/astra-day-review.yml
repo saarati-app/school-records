@@ -49,7 +49,7 @@ jobs:
           set -euo pipefail
           if [ "$MODE" = baseline ]; then
             export HANI_V558_BASELINE=1
-            for file in server-development/staff-ledger.cjs server-development/staff-grouped-archive.cjs; do
+            for file in clean-v5/app.js server-development/sequential-http.cjs server-development/private-pdf-raster.cjs server-development/staff-ledger.cjs server-development/staff-grouped-archive.cjs; do
               git -c safe.directory="$PWD" show b90924e2536e7c444dbf5fd808f83da6db267f09:"$file" > "$file"
             done
           fi

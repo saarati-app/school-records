@@ -1,7 +1,7 @@
-name: V5.60 selected Hodoor PDF preparation
+name: V5.60 read-only Hodoor direct HTTP and Chromium proof
 on:
   push:
-    branches: [task/v560-hodoor-prep]
+    branches: [task/v560-hodoor-readonly-direct-proof]
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,7 @@ jobs:
       matrix:
         engine: [chromium]
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 7
     container: mcr.microsoft.com/playwright:v1.58.2-noble
     services:
       postgres:
@@ -35,4 +35,4 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
-      - run: node --test tests/v560-hodoor-prep.pg.browser.cjs
+      - run: timeout --kill-after=5s 135s node --test tests/v560-hodoor-prep.pg.browser.cjs

@@ -27,9 +27,8 @@ async function archive(store,a,scope,teacher,{includeIdentity=false}={}){
 const cache=require('./private-pdf-cache.cjs'),scheduler=require('./private-pdf-preparation.cjs'),hash=x=>require('node:crypto').createHash('sha256').update(x).digest('hex');
 const sameScope=(a,b)=>a&&b&&['academicYear','semester','revision','from','to'].every(k=>String(a[k])===String(b[k]));
 async function plan(store,a,scope,teacher){
- const model=await index(store,a,scope);if(teacher!==null&&!model.teachers.some(t=>t.teacher===teacher))fail(404,'ملف المعلم غير متاح.');
- const refs=model.records.filter(r=>r.approved&&(!teacher||r.teacher===teacher));
- const sources=await store.hodoorArchiveSources(a,refs,scope);
+ if(typeof store.hodoorCurrentPlan!=='function')fail(503,'Current read-only Hodoor plan unavailable');
+ const {model,refs,sources}=await store.hodoorCurrentPlan(a,scope,teacher);
  const fence=hash(JSON.stringify([scope.academicYear,scope.semester,scope.revision,scope.from,scope.to,teacher,model,sources.map(x=>[x.record.id,x.record.version,x.archive.approval_digest,x.archive.byte_digest])]));
  return {model,refs,sources,fence,selection:{family:'hodoor',route:'clean-hodoor/archive.pdf',teacher,fence},key:['hodoor-current-v1',fence]};
 }

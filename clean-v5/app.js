@@ -224,7 +224,25 @@ const ordinaryPdfLimit=16*1024*1024,portfolioPdfLimit=64*1024*1024;
 const pdfByteCache=new Map(),PDF_BYTE_MAX=32*1024*1024;let pdfByteTotal=0;
 function clearPdfBytes(){pdfByteCache.clear();pdfByteTotal=0;}
 function dropPdfBytes(key){const old=pdfByteCache.get(key);if(old){pdfByteTotal-=old.bytes.byteLength;pdfByteCache.delete(key);}}
+// The public, release-pinned guide library has its own exact page PNG service.
+// Do not download or reupload the original PDF merely to show a page.
+function guideDocumentId(path){return /^\/hani-guides\/([a-z][a-z0-9-]{1,80})\.pdf$/.exec(relativePath(path).pathname)?.[1]||null;}
+async function readGuidePng(source,n,actor,signal){
+ if(signal?.aborted||sessionKey(actor)!==sessionKey(me))throw new DOMException('Route changed','AbortError');
+ const url='/hani-guides/'+source.publicGuide+'/page/'+n+'.png?sha='+source.digest;
+ const r=await request(url,{signal,term:false},actor);
+ if(r.headers.get('content-type')!=='image/png'||r.headers.get('x-hani-guide-sha')!==source.digest||r.headers.get('x-hani-guide-page')!==String(n))throw Error('تغير مصدر الدليل؛ افتحه مجددًا.');
+ const png=await r.blob();if(png.size<24||png.size>4*1024*1024||signal?.aborted||sessionKey(actor)!==sessionKey(me))throw Error('تعذر عرض صفحة الدليل.');
+ return png;
+}
 async function pdfBytes(path,actor,signal,{manifest=false,firstFrame=false}={}){
+ const guideId=manifest?guideDocumentId(path):null;
+ if(guideId){const catalog=await request('/hani-guides/manifest.json',{signal,term:false},actor),manifestData=await catalog.json(),entry=manifestData?.schema===1&&Array.isArray(manifestData.documents)?manifestData.documents.find(x=>x.id===guideId):null;
+  if(entry&&/^[a-f0-9]{64}$/.test(entry.sha256||'')&&Number.isSafeInteger(entry.bytes)&&entry.bytes>=16&&entry.bytes<=ordinaryPdfLimit&&Number.isSafeInteger(entry.pages)&&entry.pages>=1&&entry.pages<=250){
+   const bytes={manifest:true,publicGuide:guideId,path,byteLength:entry.bytes,digest:entry.sha256},png=await readGuidePng(bytes,1,actor,signal);bytes.firstFrame={png,pages:entry.pages};return {bytes,mime:'application/pdf'};
+  }
+ }
+
  const key=JSON.stringify([epoch,sessionKey(actor),actor?.authorityGrant||null,term?.academicYear||null,relativePath(path).href]),now=Date.now();
  for(const [k,v] of pdfByteCache)if(v.until<=now)dropPdfBytes(k);
  const cached=pdfByteCache.get(key),headers={'X-Hani-Pdf-Preview':manifest?'manifest':'1',...(firstFrame?{'X-Hani-Pdf-First-Size':String(readerScale())}:{}),...(!manifest&&cached?{'X-Hani-Pdf-Digest':cached.digest}:{})},stamp=epoch;
@@ -255,7 +273,9 @@ async function rasterRequest(bytes,page,size,actor,signal,record,version,{last=n
   cached.ready=true;return response;
  }catch(e){if(e.status===404&&cached.ready&&n<5){if(bytes.manifest){const next=await pdfBytes(bytes.path,actor,signal,{manifest:true});if(!next.bytes.manifest||next.bytes.digest!==bytes.digest)throw Error('تغير المستند؛ افتحه مرة أخرى.');const seed=rasterSessions.get(next.bytes);cached.ticket=seed.ticket;cached.ready=true;q.set('ticket',cached.ticket);}else cached.ready=false;continue;}if(e.status!==503||n===5)throw e;await new Promise(r=>setTimeout(r,150*(n+1)));}}
 }
-async function rasterPage(bytes,page,size,actor,signal,record,version,options={}){const r=await rasterRequest(bytes,page,size,actor,signal,record,version,options),png=await r.blob(),canvas=await canvasFromPng(png);png.haniWidth=canvas.width;png.haniHeight=canvas.height;canvas.haniPng=png;canvas.haniPages=Number(r.headers.get('x-hani-pdf-pages'))||null;return canvas;}
+async function rasterPage(bytes,page,size,actor,signal,record,version,options={}){
+ if(bytes.publicGuide){const png=await readGuidePng(bytes,page,actor,signal),canvas=await canvasFromPng(png);png.haniWidth=canvas.width;png.haniHeight=canvas.height;canvas.haniPng=png;return canvas;}
+ const r=await rasterRequest(bytes,page,size,actor,signal,record,version,options),png=await r.blob(),canvas=await canvasFromPng(png);png.haniWidth=canvas.width;png.haniHeight=canvas.height;canvas.haniPng=png;canvas.haniPages=Number(r.headers.get('x-hani-pdf-pages'))||null;return canvas;}
 async function rasterBatch(bytes,from,to,size,actor,signal,record,version){
  const r=await rasterRequest(bytes,from,size,actor,signal,record,version,{last:to});if((r.headers.get('content-type')||'').split(';')[0]!=='application/vnd.hani.pdf-pages')throw Error('Invalid preview pages');const raw=await r.arrayBuffer();if(raw.byteLength>24*1024*1024)throw Error('Preview batch exceeds limits');
  const view=new DataView(raw),out=[];let at=0;while(at<raw.byteLength){if(at+4>raw.byteLength)throw Error('Invalid preview pages');const n=view.getUint32(at);at+=4;if(n<24||n>8*1024*1024||at+n>raw.byteLength||view.getUint32(at)!==0x89504e47)throw Error('Invalid preview page');const png=new Blob([raw.slice(at,at+n)],{type:'image/png'});png.haniWidth=view.getUint32(at+16);png.haniHeight=view.getUint32(at+20);if(!png.haniWidth||!png.haniHeight||png.haniWidth>size||png.haniHeight>size)throw Error('Invalid preview dimensions');out.push(png);at+=n;}if(out.length!==to-from+1)throw Error('Invalid preview page count');return out;
@@ -278,7 +298,7 @@ function freezePreviewBackground(){
 // remains independent; no signature task is verified until a real canvas paints.
 function makeContinuousPdf({doc,stage,content,controls,raw,actor,signal,context,download,initial=null,rasterSize=readerScale()}){
  if(!Number.isSafeInteger(doc.numPages)||doc.numPages<1||doc.numPages>1000)throw Object.assign(Error(download?'تعذر إعداد كل صفحات الملف للمعاينة الآمنة. احفظ الملف للقراءة.':'تعذر إعداد كل صفحات الملف للمعاينة الآمنة.'),{previewMessage:true});
- const local=new AbortController(),slots=[],MAX_NEARBY=raw.byteLength<=ordinaryPdfLimit?3:5,PAGE_CACHE_LIMIT=32*1024*1024,MAX_FALLBACK=8;let pageCacheBytes=0;let stopped=false,frame=0,job=null,prefetchJob=null,prefetchSaturated=false,desired=new Set(),firstResolve=null,resizeObserver=null;const prefetchEnabled=raw.byteLength<=ordinaryPdfLimit&&doc.numPages<=100;
+ const local=new AbortController(),slots=[],MAX_NEARBY=raw.byteLength<=ordinaryPdfLimit?3:5,PAGE_CACHE_LIMIT=32*1024*1024,MAX_FALLBACK=8;let pageCacheBytes=0;let stopped=false,frame=0,job=null,prefetchJob=null,prefetchSaturated=false,desired=new Set(),firstResolve=null,resizeObserver=null;const prefetchEnabled=!raw.publicGuide&&raw.byteLength<=ordinaryPdfLimit&&doc.numPages<=100;
  const first=new Promise(resolve=>{firstResolve=resolve});const settle=value=>{if(firstResolve){firstResolve(value);firstResolve=null;}};
  const freeCanvas=canvas=>{if(canvas){canvas.width=0;canvas.height=0;canvas.remove();}};
  stage.classList.add('continuous-pdf');stage.replaceChildren();controls.replaceChildren(...(download?[download]:[]),el('span','عدد الصفحات: '+doc.numPages,'pdf-page-total'));

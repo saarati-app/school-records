@@ -44,7 +44,8 @@ async function handleOfficialGuidePage(req,res,assets,pathname){
  if(!pathname.startsWith(prefix)||!pathname.includes('/page/'))return false;
  const match=/^\/hani-guides\/([a-z][a-z0-9-]{1,80})\/page\/([1-9]\d{0,2})\.png$/.exec(pathname),item=match&&assets?.[prefix+match[1]+'.pdf'],page=match&&Number(match[2]);
  if(req.method!=='GET'||!item?.publicGuide||item.publicGuide.id!==match[1]||page>item.publicGuide.pages){res.statusCode=404;res.end(JSON.stringify({error:'Guide page not found'}));return true;}
- try{const bytes=await guidePage(item,page);if(res.destroyed)return true;res.setHeader('Content-Type','image/png');res.setHeader('Cache-Control','public, max-age=3600');res.setHeader('X-Content-Type-Options','nosniff');res.end(bytes)}catch(error){if(!res.destroyed){res.statusCode=503;res.setHeader('Retry-After','2');res.end(JSON.stringify({error:'Guide page temporarily unavailable'}));}}
+ const selected=new URL(req.url,'http://localhost').searchParams.get('sha');if(selected!==null&&selected!==item.publicGuide.sha256){res.statusCode=409;res.end(JSON.stringify({error:'Guide source changed'}));return true;}
+ try{const bytes=await guidePage(item,page);if(res.destroyed)return true;res.setHeader('Content-Type','image/png');res.setHeader('X-Hani-Guide-Sha',item.publicGuide.sha256);res.setHeader('X-Hani-Guide-Page',String(page));res.setHeader('Cache-Control','public, max-age=3600');res.setHeader('X-Content-Type-Options','nosniff');res.end(bytes)}catch(error){if(!res.destroyed){res.statusCode=503;res.setHeader('Retry-After','2');res.end(JSON.stringify({error:'Guide page temporarily unavailable'}));}}
  return true;
 }
 module.exports={officialGuideAssets,prefix,handleOfficialGuidePage};

@@ -61,7 +61,7 @@ async function current(store,a,scope,teacher,live){
  let input=await plan(store,a,scope,teacher);const done=scheduler.beginDerivedForeground(a,scope,input.selection);
  try{
   let bytes=cache.peek(input.key);
-  if(!bytes){const pending=scheduler.joinDerived(a,scope,input.selection);if(pending){await pending;input=await verifyPlan(store,a,scope,teacher,input,live);bytes=cache.peek(input.key);}}
+  if(!bytes)scheduler.cancelDerived(a,scope,input.selection); // explicit tap preempts only its unfinished background job; partial exact redacted pages remain reusable
   if(!bytes){bytes=input.refs.length?await combine(input):await archive(store,a,scope,teacher);await verifyPlan(store,a,scope,teacher,input,live);if(input.refs.length)cache.remember(input.key,bytes);}
   else await verifyPlan(store,a,scope,teacher,input,live);
   return bytes;

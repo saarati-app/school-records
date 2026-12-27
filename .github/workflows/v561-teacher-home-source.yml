@@ -24,7 +24,7 @@ jobs:
     env:
       HANI_DAY_SEAL_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_day_seal
       ENGINE: ${{ matrix.engine }}
-      EXPECT_FIXED: '0'
+      EXPECT_FIXED: '1'
       HANI_PDF_PYTHON: /usr/bin/python3
       HANI_PDF_TIMEOUT_MS: '30000'
     steps:

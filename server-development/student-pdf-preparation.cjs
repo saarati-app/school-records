@@ -38,7 +38,12 @@ async function open({req,profile,scope,date,grade,section,auth,terms,store,verif
  if(!whole||!scope){let bytes=whole?await store.dayArchivePdf(principal,date,null,scope):null;if(!bytes){const report=await store.periodWorkflowDailyReport(principal,date,grade,section,scope);if(!report.students.length)fail(404,'No daily attendance available');bytes=await require('./v5-student-register-pdf.cjs').renderStudentRegister(report);}if(!sameActor(principal,await verifyActor()))fail(403,'Account changed');return {bytes};}
  const release=prep.beginDerivedForeground(principal,scope,selection(date));
  try{
-  const archived=await store.dayArchivePdf(principal,date,null,scope);if(archived){await confirmTerm(terms,principal,scope);if(!sameActor(principal,await verifyActor()))fail(403,'Account changed');return {bytes:archived};}
+  const archived=await store.dayArchivePdf(principal,date,null,scope);if(archived){
+   // Current closed-day preview is not the immutable explicit historical
+   // revision. Recheck the actual current approved bytes before delivery.
+   const after=await store.dayArchivePdf(principal,date,null,scope);
+   if(!after||createHash('sha256').update(after).digest('hex')!==createHash('sha256').update(archived).digest('hex'))fail(409,'تغير كشف الحضور؛ أعد فتح المعاينة.');
+   await confirmTerm(terms,principal,scope);if(!sameActor(principal,await verifyActor()))fail(403,'Account changed');return {bytes:archived};}
   const report=await store.periodWorkflowDailyReport(principal,date,null,null,scope);if(!report.students.length)fail(404,'No daily attendance available');
   const k=input(report);
   // Persist only exact read-only bytes that were prepared and verified after an

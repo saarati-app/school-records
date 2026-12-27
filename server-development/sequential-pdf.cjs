@@ -57,10 +57,27 @@ async function exportApprovedBase(record,version){
  }
  return Buffer.from(await pdf.save({useObjectStreams:false}));
 }
+// Native letters/assignments have authoritative signature anchors on their
+// original source. Their technical signing receipts remain typed in the
+// signed state and audit tables, not on extra public official pages.
+function hasNativeHumanSource(r,{positioned=false}={}){if(!r||!r.source||r.cleanDocument||r.waitingReissue||require('./staff-waiting-duty.cjs').coverOnly(r)||r.accountability||r.paperAttendance||r.formalCancellation||r.appreciation)return false;if(!positioned&&!nativeAssignment(r)&&!nativeTableLetter(r)&&!r.slots?.some(s=>s.method==='witnessed-in-person'))return false;const positions=r.source?.positions;if(!Array.isArray(positions)||positions.length!==r.slots.length)return false;return r.slots.every(s=>s.ink&&positions.filter(p=>p.slot===s.id).length===1);}
+async function humanApproved(r,{positioned=false}={}){
+ if(!hasNativeHumanSource(r,{positioned})||!policy.verify(r))fail(409,'تعذر تكوين الخطاب الرسمي دون فقد التوقيعات؛ الأصل محفوظ.');
+ const pdf=await validateSource(r.source);
+ for(const pos of r.source.positions){const page=pdf.getPage(pos.page-1),box=page.getCropBox();drawInk(page,r.slots.find(s=>s.id===pos.slot),box.x+pos.x*box.width,box.y+(1-pos.y-pos.h)*box.height,pos.w*box.width,pos.h*box.height);}
+ await require('./native-letter-signature-pdf.cjs').dateOnSource(pdf,r);
+ const title=nativeAssignment(r)?'تكليف معلم بالقيام بأعمال مدير المدرسة':nativeTableLetter(r)?'خطاب رسمي':require('./supervisor-record-access.cjs').title(r);pdf.setTitle(title);pdf.setCreator('منظومتي المدرسية');pdf.setCreationDate(new Date(r.approval.at));pdf.setModificationDate(new Date(r.approval.at));
+ let bytes=Buffer.from(await pdf.save({useObjectStreams:false}));
+ if(r.directorApproval){const p=r.directorApproval,slot=r.slots.find(s=>s.role==='manager'&&s.signedBy===p.account&&s.ink),ink=p.finalInk?{ink:p.finalInk,size:1}:slot;if(!ink)fail(409,'تعذر مطابقة توقيع الاعتماد؛ الأصل محفوظ.');
+  const {vectors,renderHtml}=require('./accountability-pdf.cjs'),stamps=require('./approval-stamp.cjs');const html='<!doctype html><html dir="rtl"><meta charset="utf-8"><style>@page{size:210mm 27mm;margin:0}body{margin:0 12mm;font:10pt "Noto Naskh Arabic","DejaVu Sans",sans-serif;color:#173d34}section{border-top:1pt solid #80b3a2;display:table;width:100%;table-layout:fixed;padding-top:1mm}section>div{display:table-cell;width:50%;vertical-align:middle;text-align:center}svg{width:60mm;height:17mm}</style><section><div><b>اعتماد مدير المدرسة</b><br>'+vectors(ink)+'</div>'+stamps.mark(r)+'</section></html>';
+  const footer=await renderHtml(html,{priority:'official',schoolStamp:stamps.resource(r)});bytes=await require('./official-footer-pdf.cjs').appendFooter(bytes,footer,{title,timestamp:r.approval.at});}
+ return bytes;
+}
 // Keep ordinary signed archives byte-compatible. New witnessed signatures include
 // explicit receipt metadata; the witness is not an authenticated teacher.
 async function exportApproved(record,version){
  const r=version===undefined?record:[record,...(record.history||[]).map(h=>h.snapshot)].find(x=>x.version===version);
+ if(hasNativeHumanSource(r))return humanApproved(r);
  const bytes=await exportApprovedBase(record,version);
  if(r.cleanDocument||r.accountability||r.paperAttendance||r.formalCancellation||r.appreciation||r.waitingReissue||require('./staff-waiting-duty.cjs').coverOnly(r)||/^v5-meeting-[a-f0-9]{64}$|^v5-editorial-[a-f0-9]{64}$/.test(r.id))return bytes; // Official renderers already show real signatures; audit evidence stays internal.
  const witnessed=r.slots.filter(s=>s.method==='witnessed-in-person');
@@ -93,4 +110,4 @@ async function previewSourceFresh(r){
  await require('./native-letter-signature-pdf.cjs').dateOnSource(pdf,r);
  return Buffer.from(await pdf.save({useObjectStreams:false}));
 }
-module.exports={exportApproved,validateSource,nativeAssignment,nativeTableLetter,previewNativeAssignment,previewSourceRecord};
+module.exports={exportApproved,validateSource,nativeAssignment,nativeTableLetter,previewNativeAssignment,previewSourceRecord,hasNativeHumanSource,humanApproved};

@@ -178,19 +178,19 @@ function linkedDuty(school,sourceIds,w,legacyGenerated){return !!w&&(w.absenceEv
 // by a subsequent correction. Recover ONLY exact confirmed simple tombstones
 // with signed/unsigned waiting still linked and no current covering occurrence
 // (a legitimate successor must never be removed by an old tombstone).
-async function orphanCandidates(c,a,scope){
- if(a.role!=='manager'||!scope)return [];
+async function orphanCandidates(c,a,scope,{diagnostic=false}={}){
+ if(a.role!=='manager'||!scope)return diagnostic?{sources:[],automaticWaiting:0}:[];
  const rows=(await c.query("SELECT r.id,r.version,r.state->'accountability'->>'previousCancelledRecord' AS previous,d.id AS duty_id,d.state->'waitingDuty' AS duty,EXISTS(SELECT 1 FROM hani_sign_audit au JOIN hani_sign_audit ar ON ar.school=au.school AND ar.at=au.at AND ar.actor=au.actor AND ar.record=r.id AND ar.action IN ('create','reissue-accountability') WHERE au.school=d.school AND au.record=d.id AND au.action='create') AS legacy_generated FROM hani_sign_records r JOIN hani_sign_records d ON d.school=r.school AND d.state ? 'waitingDuty' AND NOT(d.state?'cancelled') AND d.state->'waitingDuty'->>'original'=r.state->'accountability'->>'teacher' AND d.state->'waitingDuty'->>'date' BETWEEN r.state->'accountability'->>'from' AND r.state->'accountability'->>'to' WHERE r.school=$1 AND r.state->>'simpleCancellation'='true' AND r.state->'cancelled'->>'source'='staff-absence-withdrawal' AND r.state->'cancelled'->>'by'=$2 AND r.state->'accountability'->>'schema'='1' AND r.state->'accountability'->>'from'>=$3 AND r.state->'accountability'->>'to'<=$4 AND NOT EXISTS(SELECT 1 FROM hani_staff_ledger l WHERE l.school=r.school AND l.kind='absence' AND l.teacher=d.state->'waitingDuty'->>'original' AND l.from_day<= (d.state->'waitingDuty'->>'date')::date AND l.to_day>= (d.state->'waitingDuty'->>'date')::date) ORDER BY r.id,d.id LIMIT 5001",[a.school,a.id,scope.from,scope.to])).rows;
  if(rows.length>5000)fail(409,'تجاوز حجم مراجعة الانتظار السابق؛ راجع الفصل.');
- const found=new Map(),groups=new Map();
- for(const x of rows){if(linkedDuty(a.school,new Set([x.id]),x.duty,x.legacy_generated))found.set(x.id,{id:x.id,version:x.version});else if(x.previous){if(!groups.has(x.id))groups.set(x.id,[]);groups.get(x.id).push(x);}}
- for(const [id,items] of groups){if(found.has(id))continue;
+ const found=new Map(),groups=new Map(),automatic=new Set(),accept=x=>{found.set(x.id,{id:x.id,version:x.version});if(/^auto:[a-f0-9]{64}$/.test(x.duty?.reference||''))automatic.add(x.duty_id);};
+ for(const x of rows){if(linkedDuty(a.school,new Set([x.id]),x.duty,x.legacy_generated))accept(x);else if(x.previous){if(!groups.has(x.id))groups.set(x.id,[]);groups.get(x.id).push(x);}}
+ for(const [id,items] of groups){if(found.has(id)&&!diagnostic)continue;
   const r=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2',[a.school,id])).rows[0]?.state;
   if(!r?.accountability)continue;
   const ids=await sourceAncestors(c,a,r,r.accountability),legacy=new Set((await c.query("SELECT DISTINCT au.record FROM hani_sign_audit au JOIN hani_sign_audit ar ON ar.school=au.school AND ar.at=au.at AND ar.actor=au.actor AND ar.record=ANY($2::text[]) AND ar.action IN ('create','reissue-accountability') WHERE au.school=$1 AND au.record=ANY($3::text[]) AND au.action='create'",[a.school,[...ids],items.map(x=>x.duty_id)])).rows.map(x=>x.record));
-  if(items.some(x=>linkedDuty(a.school,ids,x.duty,legacy.has(x.duty_id))))found.set(id,{id,version:items[0].version});
+  for(const x of items)if(linkedDuty(a.school,ids,x.duty,legacy.has(x.duty_id)))accept(x);
  }
- return [...found.values()];
+ const sources=[...found.values()];return diagnostic?{sources,automaticWaiting:automatic.size}:sources;
 }
 async function repairOrphan(c,a,item,scope){
  await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[a.school]);
@@ -227,6 +227,14 @@ async function reconcileSimple(c,a,scope){
  return {reconciled,unresolved,orphanWaiting,waitingRemoved:waitingRemoved+orphanWaiting};
 }
 
+// Aggregate-only diagnostics: deduplicate central typed records and
+// historical student-slot references exactly as current staff waiting does.
+// Count auto refs without a factual covering ledger row; exclude exact
+// retired typed references from preserved historical student evidence.
+async function automaticOrphanCounts(c,a,scope){
+ const raw=(await c.query("WITH current_auto AS (SELECT r.state->'waitingDuty'->>'date' AS day,r.state->'waitingDuty'->>'grade' AS grade,r.state->'waitingDuty'->>'section' AS section,r.state->'waitingDuty'->>'period' AS period,r.state->'waitingDuty'->>'reference' AS ref,r.state->'waitingDuty'->>'original' AS original FROM hani_sign_records r WHERE r.school=$1 AND r.state ? 'waitingDuty' AND NOT(r.state?'cancelled') AND r.state->'waitingDuty'->>'date' BETWEEN $2 AND $3 AND r.state->'waitingDuty'->>'reference' ~ '^auto:[a-f0-9]{64}$' UNION SELECT d.day::text,d.state->'profile'->>'grade',d.state->'profile'->>'section',p.slot->>'period',p.slot->'waiting'->>'reference',p.slot->'waiting'->>'original' FROM hani_student_days d CROSS JOIN LATERAL jsonb_array_elements(d.state->'slots') p(slot) WHERE d.school=$1 AND d.day BETWEEN $2::date AND $3::date AND p.slot->'waiting'->>'reference' ~ '^auto:[a-f0-9]{64}$' AND NOT EXISTS(SELECT 1 FROM hani_sign_records r WHERE r.school=d.school AND r.state ? 'waitingDuty' AND r.state ? 'cancelled' AND r.state ? 'withdrawnByAbsence' AND r.state->'waitingDuty'->>'date'=d.day::text AND r.state->'waitingDuty'->>'grade'=d.state->'profile'->>'grade' AND r.state->'waitingDuty'->>'section'=d.state->'profile'->>'section' AND r.state->'waitingDuty'->>'period'=p.slot->>'period' AND r.state->'waitingDuty'->>'reference'=p.slot->'waiting'->>'reference')) SELECT count(*)::int AS active,count(*) FILTER(WHERE NOT EXISTS(SELECT 1 FROM hani_staff_ledger l WHERE l.school=$1 AND l.kind='absence' AND l.teacher=w.original AND l.from_day<=w.day::date AND l.to_day>=w.day::date))::int AS orphan FROM current_auto w",[a.school,scope.from,scope.to])).rows[0],proven=(await orphanCandidates(c,a,scope,{diagnostic:true})).automaticWaiting;
+ return {active:raw.active,orphan:raw.orphan,proven,unproven:Math.max(0,raw.orphan-proven)};
+}
 // Startup is only for the explicitly configured and active project-owner
 // manager of the exclusive synthetic school. No request token is fabricated,
 // no other school is scanned, and no unreviewed academic scope is touched.
@@ -239,12 +247,12 @@ async function repairOwnerBeforeServe(pool,env){
   await c.query('BEGIN');
   const grant=await c.query("SELECT a.id,a.school,a.role FROM hani_sign_accounts a JOIN hani_project_owner_grant g ON g.account=a.id AND g.school=a.school WHERE a.id=$1 AND a.school=$2 AND a.role='manager' AND a.active=true AND g.enabled=true AND g.singleton=true FOR SHARE OF a",[account,school]);
   if(grant.rowCount!==1){await c.query('ROLLBACK');return {authorized:false,scopes:0,reconciled:0,waitingRemoved:0,remaining:0};}
-  const a=grant.rows[0],scopes=(await c.query('SELECT academic_year AS "academicYear",semester,from_day::text AS "from",to_day::text AS "to",revision FROM hani_academic_terms WHERE school=$1 AND reviewed_at IS NOT NULL AND from_day IS NOT NULL AND to_day IS NOT NULL ORDER BY academic_year,semester',[school])).rows,summary={authorized:true,scopes:scopes.length,before:0,reconciled:0,waitingRemoved:0,remaining:0};
+  const a=grant.rows[0],scopes=(await c.query('SELECT academic_year AS "academicYear",semester,from_day::text AS "from",to_day::text AS "to",revision FROM hani_academic_terms WHERE school=$1 AND reviewed_at IS NOT NULL AND from_day IS NOT NULL AND to_day IS NOT NULL ORDER BY academic_year,semester',[school])).rows,summary={authorized:true,scopes:scopes.length,before:0,reconciled:0,waitingRemoved:0,remaining:0,automaticBefore:{active:0,orphan:0,proven:0,unproven:0},automaticAfter:{active:0,orphan:0,proven:0,unproven:0}};
   for(const scope of scopes){
    const pending=async()=>new Set([...(await simpleCandidates(c,a,scope)),...(await orphanCandidates(c,a,scope))].map(x=>x.id)).size;
-   summary.before+=await pending();
+   summary.before+=await pending();const before=await automaticOrphanCounts(c,a,scope);for(const k of Object.keys(before))summary.automaticBefore[k]+=before[k];
    for(let i=0;i<25;i++){if(!await pending())break;const result=await reconcileSimple(c,a,scope);summary.reconciled+=result.reconciled;summary.waitingRemoved+=result.waitingRemoved||0;if(!result.reconciled)break;}
-   summary.remaining+=await pending();
+   summary.remaining+=await pending();const after=await automaticOrphanCounts(c,a,scope);for(const k of Object.keys(after))summary.automaticAfter[k]+=after[k];
   }
   if(!(await c.query("SELECT 1 FROM hani_project_owner_grant WHERE account=$1 AND school=$2 AND enabled=true AND singleton=true",[account,school])).rowCount)fail(403,'Owner authorization changed');
   await c.query('COMMIT');return summary;

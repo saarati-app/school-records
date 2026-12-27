@@ -86,7 +86,8 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  async function approvedPdf(id,version){guard();if(preparation){const actual=await store.verifyWaitingPreparationArchive(actor,id,version),prior=pdfDigests.get(id);if(prior&&actual!==prior)fail(409,'Approved archive changed');return null;}const bytes=verifiedPdfs.get(id)||await store.pdf(actor,id,version),prior=pdfDigests.get(id);if(prior&&digest(bytes)!==prior)fail(409,'تغير أصل المستند؛ أعد فتح المعاينة.');return bytes;}
  async function verifyCurrent(){
   await mapRecords([...recordRefs.values()],async ref=>{const r=await readState(ref.id);if(r.version!==ref.version||r.cancelled||recordDigests.has(r.id)&&digest(JSON.stringify(r))!==recordDigests.get(r.id).hash)fail(409,'تغير السجل؛ أعد فتح المعاينة.');});
-  if(fingerprint(await readIndex())!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
+  const current=await readIndex(),stableNames=x=>JSON.stringify(Object.entries(x||{}).sort(([a],[b])=>a.localeCompare(b)));
+  if(fingerprint(current)!==fingerprint(data)||wantsProof&&(current.schoolName!==data.schoolName||stableNames(current.names)!==stableNames(data.names)))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
  }
  let cacheInput=null;
  if(cacheable||wantsProof){

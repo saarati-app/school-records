@@ -25,7 +25,7 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  const readIndex=()=>{guard();return preparation?staff.archive(actor,scope,null,null,{preparation:true}):scopedDay?staff.archive(actor,scope,null,scopedDay):staff.archive(actor,scope);};
  const readState=id=>{guard();return preparation?store.readForWaitingPreparation(actor,id):store.read(actor,id);};
  const wantsProof=typeof onWaitingProof==='function'&&kind==='waiting'&&day===null&&scope&&actor.role==='manager'&&!includeIdentity&&!delegatedModule&&typeof staff.waitingFence==='function';
- const publishProof=proof=>{if(!wantsProof)return;if(!proof)fail(409,'تغير السجل؛ أعد فتح المعاينة.');onWaitingProof(async()=>{if(await staff.waitingFence(actor,scope)!==proof)fail(409,'تغير السجل؛ أعد فتح المعاينة.');});};
+ const publishProof=(proof,fallback=null)=>{if(!wantsProof)return;if(proof){onWaitingProof(async()=>{if(await staff.waitingFence(actor,scope)!==proof)fail(409,'تغير السجل؛ أعد فتح المعاينة.');},true);return;}if(typeof fallback!=='function')fail(409,'تغير السجل؛ أعد فتح المعاينة.');onWaitingProof(fallback,false);};
  const mapRecords=(items,fn)=>boundedMap(items,fn,preparation?2:4);
  const preparedCache=require('./private-pdf-cache.cjs'),eligibleFence=kind==='waiting'&&day===null&&scope&&actor.role==='manager'&&!includeIdentity&&!delegatedModule&&preparedCache.enabled()&&typeof staff.waitingFence==='function';
  guard();if(preparation&&!await preparationStillAllowed())fail(403,'Preparation authorization expired');let fence=eligibleFence?await staff.waitingFence(actor,scope):null;if(preparation&&fence!==expectedFence)fail(409,'Preparation source changed');
@@ -89,7 +89,7 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
   if(fingerprint(await readIndex())!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
  }
  let cacheInput=null;
- if(cacheable){
+ if(cacheable||wantsProof){
   await mapRecords([...recordRefs.values()],verifyRecord);
   const historyRefs=new Map(),proofRefs=new Map();
   for(const w of dutyRows){
@@ -99,7 +99,7 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
   }
   await mapRecords([...historyRefs.values()],([ref,type])=>verifyHistory(ref,type));
   await mapRecords([...proofRefs.values()],verifyRecord);
-  cacheInput=['compact-staff-archive-v3',kind,day,teacher,scope||null,digest(JSON.stringify([data.schoolName,data.names,fingerprint(data)])),[...recordDigests].sort(([a],[b])=>a.localeCompare(b)).map(([id,r])=>[digest(id),r.version,r.hash,pdfDigests.get(id)||null])];
+  if(cacheable)cacheInput=['compact-staff-archive-v3',kind,day,teacher,scope||null,digest(JSON.stringify([data.schoolName,data.names,fingerprint(data)])),[...recordDigests].sort(([a],[b])=>a.localeCompare(b)).map(([id,r])=>[digest(id),r.version,r.hash,pdfDigests.get(id)||null])];
  }
  async function build(){
  const output=await PDFDocument.create({updateMetadata:false}),max=(termWaiting?32:16)*1024*1024;
@@ -232,11 +232,15 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  if(bytes.length>16*1024*1024)fail(413,'حجم السجل المجمعة كبير؛ راجع الأصول الفردية.');
  return bytes;
  }
- const bytes=cacheInput&&!fence?await cache.render(cacheInput,build):await build();
+ const bytes=cacheInput&&!fence&&(!wantsProof||deliveryFence)?await cache.render(cacheInput,build):await build();
  // Also recheck on a cache hit or coalesced concurrent request.
  if(cacheInput)await verifyCurrent();
  guard();if(preparation&&!await preparationStillAllowed())fail(403,'Preparation authorization expired');if(fence&&fenceInput){const after=await staff.waitingFence(actor,scope);guard();if((preparation&&after!==fence)||(after&&after!==fence))fail(409,'تغير السجل؛ أعد فتح المعاينة.');if(after===fence){if(preparation&&!await preparationStillAllowed())fail(403,'Preparation authorization expired');guard();preparedCache.remember(fenceInput,bytes);}}
- publishProof(deliveryFence);
+ // A conservative/null exact fence must not make a valid foreground
+ // record unreadable. This branch freshly builds instead of reusing any
+ // derivative; no first-frame ticket is issued, and all current records,
+ // signed archive bytes and the index are verified once more before send.
+ publishProof(deliveryFence,async()=>{await verifyCurrent();await mapRecords([...pdfDigests],async([id,prior])=>{const ref=recordRefs.get(id);if(!ref||digest(await store.pdf(actor,id,ref.version))!==prior)fail(409,'تغير أصل المستند؛ أعد فتح المعاينة.');});await verifyCurrent();});
  return bytes;
  }finally{releaseForeground?.();}
 }

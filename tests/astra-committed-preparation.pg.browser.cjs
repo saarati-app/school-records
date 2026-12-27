@@ -224,7 +224,7 @@ test('manager grouped accountability, dated waiting, and two-sheet cumulative re
   const raceCtx=await (process.env.ENGINE==='chromium'?chrome:safari).newContext(process.env.ENGINE==='chromium'?{viewport:{width:1280,height:800}}:{...devices['iPad Mini']});const raceToken=await auth.issue(m.id);
   await raceCtx.addCookies([{name:'hani_session_manager',value:raceToken,url:origin,httpOnly:true,sameSite:'Strict'}]);
   const frameHeaders={'x-hani-role':'manager','x-hani-academic-year':'1450','x-hani-semester':'1','x-hani-pdf-preview':'manifest','x-hani-pdf-first-size':'1440'},frameUrl=origin+'/api/signing/'+termUrl;
-  const rasterModule=require('../server-development/private-pdf-raster.cjs'),originalFrame=rasterModule.groupedFirstFrame;let frameEntered=false,gated=0,releaseFrame,resumeFrame=new Promise(r=>releaseFrame=r);
+  const rasterModule=require('../server-development/private-pdf-raster.cjs'),originalFrame=rasterModule.groupedFirstFrame;let frameEntered=false,gated=0,releaseFrame,resumeFrame=new Promise(r=>releaseFrame=r),releaseProof,proofGate=new Promise(r=>releaseProof=r),proofBegan=false,proofClaimed=false,insideProof=false;const originalFence=staff.waitingFence;
   try{
    const oldFrame=await raceCtx.request.get(frameUrl,{headers:frameHeaders});assert.equal(oldFrame.status(),200);assert.equal(oldFrame.headers()['x-hani-pdf-pages'],'41');const oldTicket=oldFrame.headers()['x-hani-pdf-ticket'],oldDigest=oldFrame.headers()['x-hani-pdf-digest'];assert.match(oldTicket,/^[0-9a-f-]{36}$/);assert.match(oldDigest,/^[a-f0-9]{64}$/);
    // The callback is invoked only *after* the module actually produced or
@@ -240,7 +240,18 @@ test('manager grouped accountability, dated waiting, and two-sheet cumulative re
    const refreshed=await raceCtx.request.get(frameUrl,{headers:frameHeaders});assert.equal(refreshed.status(),200);assert.equal(refreshed.headers()['x-hani-pdf-pages'],'40');assert.notEqual(refreshed.headers()['x-hani-pdf-digest'],oldDigest);assert.match(refreshed.headers()['x-hani-pdf-ticket'],/^[0-9a-f-]{36}$/);
    const currentBytes=await call(termUrl,termHeaders);assert.equal(currentBytes.status,200);const after=Buffer.from(await currentBytes.arrayBuffer());assert.equal((await PDFDocument.load(after)).getPageCount(),40);assert.ok(!text(after).includes(newDate));assert.equal(hash(await records.pdf(m,signedProof.id,signedProof.version)),signedOriginalHash);
    console.log('ASTRA_WAITING_FRAME_RACE_FAIL_CLOSED_PASS '+process.env.ENGINE+' prepared 41-page current view blocked; existing ticket kept; fresh 40-page view exact');
-  }finally{releaseFrame();rasterModule.groupedFirstFrame=originalFrame;await auth.revoke(raceToken);await raceCtx.close();}
+   // A conservative null fence (e.g. statement timeout/older valid schema)
+   // cannot make an otherwise valid signed current report unavailable. The
+   // fresh full-PDF fallback must have no first-frame or source-cache ticket.
+   staff.waitingFence=async()=>null;
+   try{const fallback=await raceCtx.request.get(frameUrl,{headers:frameHeaders});assert.equal(fallback.status(),200);assert.match(fallback.headers()['content-type'],/application\/pdf/);assert.equal(fallback.headers()['x-hani-pdf-ticket'],undefined);assert.equal(fallback.headers()['x-hani-pdf-digest'],undefined);const fallbackBytes=await fallback.body();assert.equal((await PDFDocument.load(fallbackBytes)).getPageCount(),40);assert.equal(raster(fallbackBytes,1),raster(after,1));assert.ok(!text(fallbackBytes).includes(newDate));assert.equal(hash(await records.pdf(m,signedProof.id,signedProof.version)),signedOriginalHash);console.log('ASTRA_WAITING_FRAME_NULL_FENCE_SIGNED_FALLBACK_PASS');}finally{staff.waitingFence=originalFence;}
+   // Revoke the exact session *inside* the final source proof, after the
+   // real SQL fence is read but before it returns to the ticket issuer.
+   staff.waitingFence=async(...args)=>{const claim=insideProof&&!proofClaimed;if(claim)proofClaimed=true;const result=await originalFence.apply(staff,args);if(claim){proofBegan=true;await proofGate;}return result;};
+   rasterModule.groupedFirstFrame=async(...args)=>{const check=args[6];assert.equal(typeof check,'function');args[6]=async()=>{insideProof=true;try{await check();}finally{insideProof=false;}};return originalFrame(...args);};
+   const revoking=racePage.evaluate(async({url,headers})=>{const r=await fetch(url,{headers,cache:'no-store'});return {status:r.status,ticket:r.headers.get('x-hani-pdf-ticket'),digest:r.headers.get('x-hani-pdf-digest'),type:r.headers.get('content-type')};},{url:frameUrl,headers:frameHeaders});
+   await waitUntil(()=>proofBegan);await auth.revoke(raceToken);releaseProof();const rejected=await revoking;assert.ok([401,403].includes(rejected.status),JSON.stringify(rejected));assert.equal(rejected.ticket,null);assert.equal(rejected.digest,null);assert.match(rejected.type,/json/);console.log('ASTRA_WAITING_FRAME_SESSION_REVOKED_INSIDE_FINAL_PROOF_PASS');
+  }finally{releaseFrame();releaseProof();staff.waitingFence=originalFence;rasterModule.groupedFirstFrame=originalFrame;await auth.revoke(raceToken);await raceCtx.close();}
   // Logout clears the manager interest. A later teacher mutation without an
   // authorized active interest invalidates source data but starts no prep.
   const logoutToken=await auth.issue(m.id),logout=await fetch(origin+'/api/signing/role-logout',{method:'POST',headers:{Authorization:'Bearer '+logoutToken,'x-hani-role':'manager','Content-Type':'application/json'},body:JSON.stringify({expectedAccount:m.id})});assert.equal(logout.status,200);assert.equal(queue.stats().interests,0);

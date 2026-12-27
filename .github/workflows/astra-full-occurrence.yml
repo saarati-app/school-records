@@ -1,7 +1,7 @@
 name: Isolated full occurrence cancellation
 on:
   push:
-    branches: [task/astra-v558-full-occurrence-cancel, task/v559-integrated-clean-audit, hani-v5-6-development]
+    branches: [task/v560-occurrence-derivative-proof]
 permissions:
   contents: read
 jobs:

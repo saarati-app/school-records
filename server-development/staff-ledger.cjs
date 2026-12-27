@@ -309,7 +309,7 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false,req
   const term=require('./academic-terms.cjs');if(scope)term.checkDates(scope,scope.from,scope.to);// Internal PDF projection. The true term still controls authorization and full event containment.
   if(selectedDay!==null){date(selectedDay);if(!scope||delegated||grantId)fail(403,'Manager term preview only');term.checkDates(scope,selectedDay);}
   const waitBounds=selectedDay?{from:selectedDay,to:selectedDay}:scope;
-  if(!delegated)await require('./staff-absence-withdrawal.cjs').reconcileSimple(c,a,scope);
+  const withdrawalReview=delegated?null:await require('./staff-absence-withdrawal.cjs').reconcileSimple(c,a,scope);
   if(!delegated)await require('./waiting-signature-recovery.cjs').reconcileWaiting(c,a,null,waitBounds);
   const activeAccountability=require('./staff-active-day.cjs').activeAccountability,datesArgs=[a.school,scope?.from||null,scope?.to||null];
   const events=(await c.query("SELECT a.id AS teacher,a.active,min(l.from_day)::text AS first,max(l.to_day)::text AS last FROM hani_sign_accounts a LEFT JOIN hani_staff_ledger l ON l.school=a.school AND l.teacher=a.id AND ($2::date IS NULL OR l.from_day>=$2 AND l.to_day<=$3) AND ($4::date IS NULL OR (l.from_day<=$4 AND l.to_day>=$4)) WHERE a.school=$1 AND a.role='teacher' GROUP BY a.id,a.active HAVING a.active OR count(l.event_key)>0 ORDER BY a.id",[...datesArgs,selectedDay])).rows;
@@ -344,7 +344,7 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false,req
   const dates=[...new Set(waiting.map(w=>w.date))].sort();if(reviewedCalendar&&dates.length){const closed=await calendar.closures(c,a.school,dates[0],dates.at(-1));for(const w of waiting)w.calendarConflict=closed.some(x=>calendar.matches(x,'waiting')&&calendar.overlaps(x,w.date,w.date));}
   const allDates=new Set(dates);for(const teacher of teachers)for(const e of teacher.events.filter(activeAccountability)){for(let t=Date.parse(e.from+'T12:00:00Z');t<=Date.parse(e.to+'T12:00:00Z');t+=86400000){const d=new Date(t);if(d.getUTCDay()<5||e.calendarConflict)allDates.add(d.toISOString().slice(0,10));}}
   const crossing=scope?(await c.query("SELECT count(*)::int AS n FROM hani_staff_ledger WHERE school=$1 AND from_day<=$3 AND to_day>=$2 AND NOT(from_day>=$2 AND to_day<=$3)",datesArgs)).rows[0].n:0;
-  return {schoolName:(await require('./school-profile-pdf.cjs').profile(c,a)).schoolName,teachers,roster,waiting,names,dates:[...allDates].sort().reverse(),waitingFrom:dates[0]||null,waitingTo:dates.at(-1)||null,...(scope?{academicTerm:scope,unclassifiedCrossing:crossing}:{})};
+  return {schoolName:(await require('./school-profile-pdf.cjs').profile(c,a)).schoolName,teachers,roster,waiting,names,...(withdrawalReview?.unresolved?{withdrawalReview:withdrawalReview.unresolved}:{}),dates:[...allDates].sort().reverse(),waitingFrom:dates[0]||null,waitingTo:dates.at(-1)||null,...(scope?{academicTerm:scope,unclassifiedCrossing:crossing}:{})};
  })},
  remind(session,b){return tx(session,async(c,a)=>{
   if(a.role!=='manager')fail(403,'Manager only');await authority.guardManagerRecord(c,a,null,b?.record,['issue','approve']);

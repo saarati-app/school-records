@@ -70,6 +70,10 @@ test('full occurrence delete from clean teacher/task lists, linked waiting remov
   // Old confirmed simple document-only tombstones in this scope reconcile,
   // while explicitly document-only formal decisions are not bulk erased.
   const migrated=await staff.archive(m,scope);assert.ok(!migrated.dates.includes(legacyDate));assert.equal(migrated.waiting.length,0);assert.equal((await staff.personal(a)).events.length,0);
+  const successorDate='2027-01-05',successorEvent={...e,key:'ui-absence-'+sha(JSON.stringify(['staff-absence-ui-v1',m.id,a.id,successorDate,successorDate])),from:successorDate,to:successorDate},p0=await staff.waitingPlan(m,{expectedAccount:m.id,events:[successorEvent],createDrafts:true,choices:{}},scope),b0=await staff.batchAbsence(m,{expectedAccount:m.id,events:p0.events,createDrafts:true,waitingPlan:{fingerprint:p0.fingerprint,choices:{}},ink},scope),r0=await records.read(m,b0.results[0].draft.id);
+  await staff.withdrawAbsence(m,{expectedAccount:m.id,record:r0.id,version:r0.version,reason:'old V5.58 simple that was reissued',formal:true,accountabilityOnly:true},scope);await pool.query("UPDATE hani_sign_records SET state=jsonb_set(state,'{simpleCancellation}','true') WHERE id=$1",[r0.id]);
+  const p1=await staff.waitingPlan(m,{expectedAccount:m.id,events:[successorEvent],createDrafts:true,choices:{}},scope),b1=await staff.batchAbsence(m,{expectedAccount:m.id,events:p1.events,createDrafts:true,waitingPlan:{fingerprint:p1.fingerprint,choices:{}},ink},scope);
+  assert.notEqual(b1.results[0].draft.id,r0.id);const activeAfterMigration=await staff.archive(m,scope);assert.ok(activeAfterMigration.dates.includes(successorDate));assert.ok(activeAfterMigration.teachers.find(t=>t.id===a.id).events.some(x=>x.activeAccountability&&x.draft.id===b1.results[0].draft.id));
   console.log('HANI_FULL_OCCURRENCE_CANCEL_CURRENT_AND_IMMUTABLE_HISTORY_PASS '+process.env.ENGINE);await ctx.close();
  }finally{if(chrome)await chrome.close();if(safari)await safari.close();if(server)await new Promise(r=>server.close(r));await pool.end();}
 });

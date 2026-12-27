@@ -167,9 +167,21 @@ async function simpleWithdraw(c,a,b){
 // Only already-confirmed V5.58 simple document-only tombstones, exact facts
 // in this authorized term. Formal/document-only legacy decisions are excluded.
 async function reconcileSimple(c,a,scope){
- if(a.role!=='manager'||!scope)return;
- const pending=(await c.query("SELECT r.id,r.version FROM hani_sign_records r WHERE r.school=$1 AND r.state->>'simpleCancellation'='true' AND r.state->>'withdrawnAccountabilityOnly'='true' AND r.state->'cancelled'->>'source'='staff-absence-withdrawal' AND r.state->'cancelled'->>'by'=$2 AND r.state->'accountability'->>'from'>=$3 AND r.state->'accountability'->>'to'<=$4 ORDER BY r.id LIMIT 20",[a.school,a.id,scope.from,scope.to])).rows;
- if(!pending.length)return;await require('./academic-terms.cjs').lockCurrent(c,a,scope);
- for(const r of pending)await simpleWithdraw(c,a,{expectedAccount:a.id,record:r.id,version:r.version,simple:true,confirmed:true});
+ if(a.role!=='manager'||!scope)return {reconciled:0,unresolved:0};
+ // Match the actual current central ledger before processing; old tombstones
+ // whose facts have already been removed or reissued are historical only.
+ const pending=(await c.query("SELECT r.id,r.version,l.event_key FROM hani_sign_records r JOIN hani_staff_ledger l ON l.school=r.school AND l.kind='absence' AND l.teacher=r.state->'accountability'->>'teacher' AND l.from_day::text=r.state->'accountability'->>'from' AND l.to_day::text=r.state->'accountability'->>'to' WHERE r.school=$1 AND r.state->>'simpleCancellation'='true' AND r.state->>'withdrawnAccountabilityOnly'='true' AND r.state->'cancelled'->>'source'='staff-absence-withdrawal' AND r.state->'cancelled'->>'by'=$2 AND l.from_day>=$3 AND l.to_day<=$4 ORDER BY r.id LIMIT 5001",[a.school,a.id,scope.from,scope.to])).rows;
+ const exact=pending.filter(x=>idFor(a.school,x.event_key)===x.id).slice(0,20);if(!exact.length)return {reconciled:0,unresolved:0};
+ await require('./academic-terms.cjs').lockCurrent(c,a,scope);
+ let reconciled=0,unresolved=0;
+ for(const r of exact){await c.query('SAVEPOINT hani_reconcile_confirmed_absence');try{
+   // Recheck after the occurrence lock; if a concurrent reissue won, do not
+   // affect its successor. The savepoint also contains a corrupt legacy fact.
+   await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[a.school]);
+   if(!(await c.query("SELECT 1 FROM hani_staff_ledger WHERE school=$1 AND event_key=$2 AND kind='absence'",[a.school,r.event_key])).rowCount){await c.query('RELEASE SAVEPOINT hani_reconcile_confirmed_absence');continue;}
+   await simpleWithdraw(c,a,{expectedAccount:a.id,record:r.id,version:r.version,simple:true,confirmed:true});reconciled++;await c.query('RELEASE SAVEPOINT hani_reconcile_confirmed_absence');
+  }catch(e){await c.query('ROLLBACK TO SAVEPOINT hani_reconcile_confirmed_absence');await c.query('RELEASE SAVEPOINT hani_reconcile_confirmed_absence');if(e.status===409||e.status===404){unresolved++;continue;}throw e;}}
+ return {reconciled,unresolved};
 }
+
 module.exports={rejectWithdrawn,successorEvents,reissueLedger,withdraw,simpleWithdraw,reconcileSimple};

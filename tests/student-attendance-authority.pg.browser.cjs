@@ -68,7 +68,12 @@ test('actual student delegated workspace is same-session, exclusive, revocable a
     assert.equal((await method(t,prefix+'archive',{action:'reopen',expectedAccount:t.id,date,expectedRevision:1},grant.id)).status(),403);
     const expired=require('node:crypto').randomUUID();await pool.query("INSERT INTO hani_school_authority_grants(id,school,issuer,grantee,role_label,mode,academic_year,semester,term_revision,from_day,to_day,scopes,reason) SELECT $1,school,issuer,grantee,role_label,mode,academic_year,semester,term_revision,$2,$2,scopes,'expired fixture' FROM hani_school_authority_grants WHERE id=$3",[expired,next(today,-1),grant.id]);
     assert.equal((await method(t,prefix+'list?date='+date,undefined,expired)).status(),403);
-    await ok(await method(m,'attendance/day-archive',{action:'reopen',expectedAccount:m.id,date,expectedRevision:1}));
+    // Deterministic interleaving: the parent reads the still-closed revision,
+    // then a genuine concurrent manager HTTP reopen commits before the PDF row read.
+    let raceReopened=false;
+    const racedStore=require('../server-development/student-store.cjs').open({connect:async()=>{const raw=await pool.connect();return {release:()=>raw.release(),query:async(sql,args)=>{const result=await raw.query(sql,args);if(!raceReopened&&typeof sql==='string'&&sql.startsWith('SELECT revision,closed_at,reopened_at FROM hani_student_day_archive')){raceReopened=true;await ok(await method(m,'attendance/day-archive',{action:'reopen',expectedAccount:m.id,date,expectedRevision:1}));}return result;}};}},{boundRoster:true,requireApprovalStamp:true});
+    await assert.rejects(racedStore.parentDayPdf(p,date,a.id),e=>e.status===404);
+    assert.equal(raceReopened,true);
     assert.equal(digest(await students.dayArchivePdf(m,date,1,scope)),snap.byte_digest);
     assert.equal(await students.dayArchivePdf(m,date,null,scope),null);
     const beforeHttp=await ok(await method(p,'attendance/parent-day?date='+date));assert.equal(beforeHttp.find(x=>x.student===a.id).dailyRelease,null);
@@ -96,6 +101,22 @@ test('actual student delegated workspace is same-session, exclusive, revocable a
     await page.getByRole('heading',{name:'الطلاب وأولياء أمورهم',exact:true}).waitFor();
     assert.equal(unexpected.length,0,'saving must not prompt an unrelated abandon confirmation');
     await page.getByRole('button',{name:new RegExp('Student Edited '+key)}).click();
+    await page.getByLabel('اسم المستخدم',{exact:true}).fill('parent-roster-'+key);
+    await page.getByLabel('كلمة المرور',{exact:true}).fill('SyntheticParent1234');
+    await page.getByRole('button',{name:'إنشاء حساب ولي الأمر',exact:true}).click();
+    await page.getByRole('heading',{name:'الطلاب وأولياء أمورهم',exact:true}).waitFor();
+    await page.getByRole('button',{name:new RegExp('Student Edited '+key)}).click();
+    await page.getByLabel('اسم المستخدم',{exact:true}).fill('parent-roster-new-'+key);
+    await page.getByRole('button',{name:'تغيير اسم المستخدم',exact:true}).click();
+    await page.getByRole('heading',{name:'الطلاب وأولياء أمورهم',exact:true}).waitFor();
+    await page.getByRole('button',{name:new RegExp('Student Edited '+key)}).click();
+    await page.getByLabel('رقم الهوية (اختياري)',{exact:true}).fill('1000000000');
+    await page.getByRole('button',{name:'حفظ الهوية',exact:true}).click();
+    await page.getByRole('heading',{name:'الطلاب وأولياء أمورهم',exact:true}).waitFor();
+    assert.equal(unexpected.length,0,'parent account and identity saves require no abandon prompt');
+    await page.getByRole('button',{name:new RegExp('Student Edited '+key)}).click();
+    await page.getByText('مسجلة — لا تُعرض هنا',{exact:true}).waitFor();
+    assert.equal(await page.getByLabel('رقم الهوية الجديد (للاستبدال فقط)',{exact:true}).inputValue(),'');
     await page.getByRole('button',{name:'إزالة الطالب من القائمة النشطة',exact:true}).click();
     await page.getByRole('heading',{name:'الطلاب وأولياء أمورهم',exact:true}).waitFor();
     assert.equal(await page.getByRole('button',{name:new RegExp('Student Edited '+key)}).count(),0);

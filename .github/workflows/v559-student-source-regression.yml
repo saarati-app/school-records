@@ -17,6 +17,7 @@ jobs:
           --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
     env:
       HANI_DAY_SEAL_DB: postgresql://hani_test:test-only@postgres:5432/hani_day_seal
+      HANI_CLEAN_SCHOOL_DB: postgresql://hani_test:test-only@postgres:5432/hani_clean_school
       HANI_PDF_PYTHON: /usr/bin/python3
       HANI_PDF_TIMEOUT_MS: 30000
     steps:
@@ -29,3 +30,5 @@ jobs:
       - run: |
           for f in student-store student-period-workflow student-day-closure notification-inbox notification-state; do node --check server-development/$f.cjs; done
           node --test tests/student-attendance-authority.pg.browser.cjs
+          node -e "const {Client}=require('pg');(async()=>{const c=new Client({connectionString:process.env.HANI_DAY_SEAL_DB});await c.connect();await c.query('CREATE DATABASE hani_clean_school');await c.end()})().catch(e=>{console.error(e);process.exit(1)})"
+          node --test tests/clean-school.pg.browser.cjs

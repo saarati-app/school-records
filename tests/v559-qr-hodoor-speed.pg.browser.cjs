@@ -45,7 +45,12 @@ test('actual QR shared supervisor, private records, long stored PDF and manager 
   for(const r of [one,long]){const bytes=await records.pdf(m,r.id,r.version);const db=await pool.query('SELECT pdf FROM hani_sign_pdf_archive WHERE record=$1 AND version=$2',[r.id,r.version]);assert.deepEqual(bytes,db.rows[0].pdf);assert.equal((await PDFDocument.load(bytes)).getPageCount(),r.id===one.id?2:41);}
   // Canonical absent teacher record with synthetic civil ID stored separately.
   await students.profile(m,p.id,'طالب اختباري',1,'أ');
-  const date='2026-12-23';for(let day=0;day<5;day++)await students.timetable(m,1,'أ',day,'2026-11-01',[{period:1,start:420,end:455,subject:'علوم',teacher:t.id}]);
+  const date='2026-12-23';const fmt=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');let lesson=0;
+  const periods=Array.from({length:9},(_,i)=>{const kind=i===0?'assembly':i===4?'break':'lesson';return {slot:i+1,kind,period:kind==='lesson'?++lesson:null,label:['الطابور','الأولى','الثانية','الثالثة','الفسحة','الرابعة','الخامسة','السادسة','السابعة'][i],start:fmt(390+i*30),end:fmt(390+(i+1)*30)};});
+  const reference={schema:'hani-timetable-preparation-v2',days:['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس'],periods,subjects:{SCI:{name:'علوم',short:'علوم',color:'#adc',ink:'#111'}},grades:[{grade:1,label:'أول',lessons:Array.from({length:5},()=>[null,'SCI',null,null,null,null,null,null,null])}],assignments:[{account:t.id,grade:1,key:'SCI'}]};
+  let beforeSchedule=await stage.timetableReference(m,true);await stage.saveTimetableReference(m,{expectedAccount:m.id,revision:beforeSchedule.revision,reference});
+  beforeSchedule=await stage.timetableReference(m,true);await stage.publishTimetableReference(m,{expectedAccount:m.id,revision:beforeSchedule.revision,effective:'2026-11-01',sections:{'1':'أ'},activation:'confirmed-school-sections'},scope);
+  assert.equal((await students.timetableRead(m,1,'أ',3,date)).periods[0].teacher,t.id);
   const event={key:'qr-absence-'+engine,teacher:t.id,kind:'absence',from:date,to:date,note:''},plan=await staff.waitingPlan(m,{expectedAccount:m.id,events:[event],createDrafts:true,choices:{}},scope);
   const batch=await staff.batchAbsence(m,{expectedAccount:m.id,events:plan.events,createDrafts:true,waitingPlan:{fingerprint:plan.fingerprint,choices:{}},ink},scope);const absenceId=batch.results[0].draft.id;let absence=await records.read(m,absenceId);
   if(!absence.slots[0].ink)absence=await records.change(m,absenceId,absence.version,'sign',{slot:'manager',ink,method:'remote'},scope);
@@ -53,6 +58,8 @@ test('actual QR shared supervisor, private records, long stored PDF and manager 
   // Generated cumulative Hodoor archive, twelve real signed daily occurrences.
   const hd=[];for(const date of dayList(12)){let r=await records.createPaperAttendance(m,{teacher:t.id,date,recipient:'مدير المدرسة',notes:'تجربة سرعة السجل'},scope);r=await records.change(t,r.id,r.version,'sign',{slot:'arrival',ink,method:'remote',attendanceTime:'07:00'},scope);r=await records.change(t,r.id,r.version,'sign',{slot:'departure',ink,method:'remote',attendanceTime:'12:00'},scope);r=await records.change(m,r.id,r.version,'sign',{slot:'manager',ink,method:'remote'},scope);r=await records.change(m,r.id,r.version,'approve',{},scope);assert.ok(r.approval);hd.push(r);}
   const totalHodoorPages=(await Promise.all(hd.map(async r=>(await PDFDocument.load(await records.pdf(m,r.id,r.version))).getPageCount()))).reduce((a,b)=>a+b,0);
+  // Simulate idle/restart: immutable approved archive remains in PostgreSQL, derivative memory is cold.
+  delete require.cache[require.resolve('../server-development/redacted-approved-pdf.cjs')];assert.equal(require('../server-development/redacted-approved-pdf.cjs').stats().entries,0);
   const raw=require('../server-development/start.cjs').cleanPublicAssets(root,{HANI_PILOT_RELEASE_SHA:'d75c9894582caec78d1134ab3601ce094cb492ec',HANI_PILOT_RELEASE_NUMBER:'559',HANI_PILOT_DEPLOYED_AT:'2026-12-27T00:00:00Z'});
   server=serve(records,auth,raw,{academicTerms:terms,staffLedger:staff,studentStore:students,legacyStage:stage,accountAdmin:accounts,officialIdentity,paperAttendance:true,loginNames:true,notificationInbox:require('../server-development/notification-inbox.cjs').open(pool),ownerDashboard:{allowed:async a=>a.id===m.id},allowInsecureDevelopment:true});
   await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const internal=server.address().port,http=require('node:http');
@@ -73,8 +80,20 @@ test('actual QR shared supervisor, private records, long stored PDF and manager 
   // Warm-up above was direct non-preview bytes of a different document, never the two stored PDFs.
   await probeStart(page);await timeOpen(page,page.getByRole('button',{name:'تقرير اختباري محفوظ قصير',exact:true}),2,requests,'supervisor-stored-one');
   await timeOpen(page,page.getByRole('button',{name:'تقرير اختباري محفوظ طويل',exact:true}),41,requests,'supervisor-stored-forty',{long:true});
-  await page.getByRole('button',{name:'الرئيسية',exact:true}).first().click();await page.getByRole('button',{name:/الأدلة/}).click();
-  const guide=page.getByRole('button',{name:/الإجراءات التنفيذية للائحة تقويم الطالب/});await guide.waitFor();await timeOpen(page,guide,32,requests,'public-guide-32',{long:true});
+  await page.goto(origin+'/clean-v5/index.html?role=supervisor&view=guides');
+  const guide=page.getByRole('button',{name:/الإجراءات التنفيذية للائحة تقويم الطالب/});await guide.waitFor();await probeStart(page);await timeOpen(page,guide,32,requests,'public-guide-32',{long:true});
+  // Actual supervisor timetable after authenticated QR, then one approved edit.
+  await page.goto(origin+'/clean-v5/index.html?role=supervisor&view=timetable');const cell=page.locator('[data-subject=SCI]').first();await cell.waitFor();assert.match(await cell.getAttribute('title'),/معلم تجريبي/);
+  await students.prepare(m,date,scope);const beforeDay=await students.list(m,date);const oldPublished=await stage.timetableReference(m,true);
+  await stage.saveTimetableReference(m,{expectedAccount:m.id,revision:oldPublished.revision,reference:{...oldPublished.reference,assignments:[{account:o.id,grade:1,key:'SCI'}]}});
+  const newDraft=await stage.timetableReference(m,true);assert.equal(newDraft.draftPending,true);assert.match(await cell.getAttribute('title'),/معلم تجريبي/);assert.equal((await stage.timetableReference({id:qr.account},false)).approvedReference.assignments[0].account,t.id);
+  const newDate='2026-12-27';await stage.publishTimetableReference(m,{expectedAccount:m.id,revision:newDraft.revision,effective:newDate,sections:{'1':'أ'},activation:'confirmed-school-sections'},scope);
+  const newOwner=await stage.timetableReference(m,true),newSupervisor=await stage.timetableReference({id:qr.account},false),newTeacher=await stage.timetableReference(o,false);
+  assert.equal(newOwner.draftPending,false);assert.equal(newOwner.reference.assignments[0].account,o.id);assert.deepEqual(newSupervisor.approvedReference,newOwner.reference);assert.equal(newTeacher.approvedReference.assignments[0].account,o.id);assert.equal(newOwner.approvedEffective,newDate);
+  await page.waitForFunction(()=>document.querySelector('[data-subject=SCI]')?.title.includes('معلم بديل تجريبي'),{},{timeout:20000});
+  await students.prepare(m,newDate,scope);assert.ok((await students.lessons(o,newDate)).some(x=>x.subject==='علوم'));assert.equal((await students.lessons(t,newDate)).length,0);assert.equal((await students.timetableRead(m,1,'أ',0,newDate)).periods[0].teacher,o.id);assert.equal((await students.timetableRead(m,1,'أ',3,date)).periods[0].teacher,t.id);assert.deepEqual(await students.list(m,date),beforeDay);
+  const planned=await staff.waitingPlan(m,{expectedAccount:m.id,events:[{key:'qr-post-edit-'+engine,teacher:o.id,kind:'absence',from:'2026-12-28',to:'2026-12-28',note:''}],createDrafts:true,choices:{}},scope);assert.ok(planned.days.flatMap(d=>d.jobs).some(j=>j.original===o.id));
+  console.log('V559_TIMETABLE_SINGLE_PUBLISHED_SOURCE_PASS',JSON.stringify({engine,initialDate:date,effective:newDate,oldDaysPreserved:true,managerTeacherSupervisorCurrent:true,studentAndWaitingFollow:true}));
   await sc.close();
   const mc=await browser.newContext(opts),managerToken=await auth.issue(m.id);await mc.addCookies([{name:'hani_session_manager',value:managerToken,url:origin,httpOnly:true,sameSite:'Strict'}]);
   const mp=await mc.newPage(),mr=[];mp.on('response',r=>{const url=new URL(r.url());if(/\/pdf(?:$)|pdf-raster|\.pdf$/.test(url.pathname))mr.push({route:url.pathname.split('/').pop(),status:r.status(),inline:r.headers()['x-hani-pdf-first-page']==='1',at:performance.now()});});

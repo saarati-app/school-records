@@ -12,7 +12,7 @@ const fmt=d=>esc(dayFormat.format(new Date(d+'T12:00:00Z')))+' هـ / <bdi dir="
 function noteHtml(title,rows,schoolName=''){
  return '<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><style>@page{size:A4;margin:20mm}body{font:15pt/1.7 "Noto Naskh Arabic";color:#173d34}header{border-bottom:2px solid #478b7d;display:flex;align-items:center;gap:20px}img{width:40mm}h1{font-size:24pt;color:#185c4d}section{border:1px solid #9dbeb3;padding:3mm;margin:3mm 0;break-inside:avoid}p{margin:2mm 0}</style><header><img src="'+pdf.logo+'"><div>المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء<br>'+esc(schoolName||'المدرسة')+'</div></header><h1>'+esc(title)+'</h1>'+rows.map(r=>'<section>'+r+'</section>').join('')+'</html>';
 }
-async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,delegatedModule=false,preparation=false,expectedFence=null,signal=null,preparationStillAllowed=null}={}){
+async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,delegatedModule=false,preparation=false,expectedFence=null,signal=null,preparationStillAllowed=null,onWaitingProof=null}={}){
  let releaseForeground=null;const guard=()=>{if(preparation&&signal?.aborted)fail(503,'Preparation preempted');};try{
  const names=[...q.keys()],kind=q.get('kind'),teacher=q.get('teacher'),day=q.get('date');
  if(!['accountability','day','waiting','cumulative'].includes(kind)||names.some(k=>!['kind','teacher','date','expectedAccount','sessionRole','academicYear','semester'].includes(k)||q.getAll(k).length!==1))fail(400,'Invalid archive query');
@@ -24,12 +24,20 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  if(preparation&&(kind!=='waiting'||day!==null||includeIdentity||delegatedModule||actor.role!=='manager'||!scope||!expectedFence||typeof preparationStillAllowed!=='function'||typeof store.readForWaitingPreparation!=='function'||typeof store.verifyWaitingPreparationArchive!=='function'))fail(403,'Invalid preparation scope');
  const readIndex=()=>{guard();return preparation?staff.archive(actor,scope,null,null,{preparation:true}):scopedDay?staff.archive(actor,scope,null,scopedDay):staff.archive(actor,scope);};
  const readState=id=>{guard();return preparation?store.readForWaitingPreparation(actor,id):store.read(actor,id);};
+ const wantsProof=typeof onWaitingProof==='function'&&kind==='waiting'&&day===null&&scope&&actor.role==='manager'&&!includeIdentity&&!delegatedModule&&typeof staff.waitingFence==='function';
+ const publishProof=proof=>{if(!wantsProof)return;if(!proof)fail(409,'تغير السجل؛ أعد فتح المعاينة.');onWaitingProof(async()=>{if(await staff.waitingFence(actor,scope)!==proof)fail(409,'تغير السجل؛ أعد فتح المعاينة.');});};
+ const mapRecords=(items,fn)=>boundedMap(items,fn,preparation?2:4);
  const preparedCache=require('./private-pdf-cache.cjs'),eligibleFence=kind==='waiting'&&day===null&&scope&&actor.role==='manager'&&!includeIdentity&&!delegatedModule&&preparedCache.enabled()&&typeof staff.waitingFence==='function';
  guard();if(preparation&&!await preparationStillAllowed())fail(403,'Preparation authorization expired');let fence=eligibleFence?await staff.waitingFence(actor,scope):null;if(preparation&&fence!==expectedFence)fail(409,'Preparation source changed');
  const fenceInput=fence?['staff-term-waiting-exact-v1',scope,fence]:null;
- if(fenceInput){let prepared=preparedCache.peek(fenceInput);if(prepared){if(await staff.waitingFence(actor,scope)===fence)return prepared;fence=null;if(preparation)fail(409,'Preparation source changed');}
-  if(!preparation&&fence){const queue=require('./private-pdf-preparation.cjs'),waiting=queue.join(actor,scope,fence);if(waiting){await waiting;prepared=preparedCache.peek(fenceInput);if(prepared&&await staff.waitingFence(actor,scope)===fence)return prepared;}releaseForeground=queue.beginForeground(actor,scope,fence);}}
- const data=await readIndex(),note=(title,rows)=>noteHtml(title,rows,data.schoolName),person=(data.roster||data.teachers).find(t=>t.id===teacher);
+ if(fenceInput){let prepared=preparedCache.peek(fenceInput);if(prepared){if(await staff.waitingFence(actor,scope)===fence){publishProof(fence);return prepared;}fence=null;if(preparation)fail(409,'Preparation source changed');}
+  if(!preparation&&fence){const queue=require('./private-pdf-preparation.cjs'),waiting=queue.join(actor,scope,fence);if(waiting){await waiting;prepared=preparedCache.peek(fenceInput);if(prepared&&await staff.waitingFence(actor,scope)===fence){publishProof(fence);return prepared;}}releaseForeground=queue.beginForeground(actor,scope,fence);}}
+ const data=await readIndex();
+ // Ordinary recovery may have reconciled an old tombstone when no initial
+ // exact fence was available. Capture its current fence before reading
+ // records; verifyCurrent below still verifies the already-read index.
+ const deliveryFence=wantsProof?(fence||await staff.waitingFence(actor,scope)):null;
+ const note=(title,rows)=>noteHtml(title,rows,data.schoolName),person=(data.roster||data.teachers).find(t=>t.id===teacher);
  if(teacher&&!person)fail(404,'Teacher unavailable');
  // The index contains no evidence bytes. Actual scoped record reads and exact
  // approved-version checks are made for each document before copying pages.
@@ -77,20 +85,20 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  async function readRecord(id){const r=verifiedRecords.get(id)||await readState(id),prior=recordDigests.get(id);if(prior&&(r.version!==prior.version||digest(JSON.stringify(r))!==prior.hash))fail(409,'تغير السجل؛ أعد فتح المعاينة.');return r;}
  async function approvedPdf(id,version){guard();if(preparation){const actual=await store.verifyWaitingPreparationArchive(actor,id,version),prior=pdfDigests.get(id);if(prior&&actual!==prior)fail(409,'Approved archive changed');return null;}const bytes=verifiedPdfs.get(id)||await store.pdf(actor,id,version),prior=pdfDigests.get(id);if(prior&&digest(bytes)!==prior)fail(409,'تغير أصل المستند؛ أعد فتح المعاينة.');return bytes;}
  async function verifyCurrent(){
-  await boundedMap([...recordRefs.values()],async ref=>{const r=await readState(ref.id);if(r.version!==ref.version||r.cancelled||recordDigests.has(r.id)&&digest(JSON.stringify(r))!==recordDigests.get(r.id).hash)fail(409,'تغير السجل؛ أعد فتح المعاينة.');});
+  await mapRecords([...recordRefs.values()],async ref=>{const r=await readState(ref.id);if(r.version!==ref.version||r.cancelled||recordDigests.has(r.id)&&digest(JSON.stringify(r))!==recordDigests.get(r.id).hash)fail(409,'تغير السجل؛ أعد فتح المعاينة.');});
   if(fingerprint(await readIndex())!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
  }
  let cacheInput=null;
  if(cacheable){
-  await boundedMap([...recordRefs.values()],verifyRecord);
+  await mapRecords([...recordRefs.values()],verifyRecord);
   const historyRefs=new Map(),proofRefs=new Map();
   for(const w of dutyRows){
    const ref=w.formalCancellation;if(ref)historyRefs.set('waiting:'+(typeof ref==='string'?ref:JSON.stringify(ref)),[ref,'waiting']);
    const matching=(data.teachers.find(t=>t.id===w.original)?.events||[]).filter(e=>e.from<=w.date&&e.to>=w.date&&e.draft&&!e.accountabilityCancelled);
    if(matching.length===1)proofRefs.set(matching[0].draft.id+'@'+matching[0].draft.version,matching[0].draft);
   }
-  await boundedMap([...historyRefs.values()],([ref,type])=>verifyHistory(ref,type));
-  await boundedMap([...proofRefs.values()],verifyRecord);
+  await mapRecords([...historyRefs.values()],([ref,type])=>verifyHistory(ref,type));
+  await mapRecords([...proofRefs.values()],verifyRecord);
   cacheInput=['compact-staff-archive-v3',kind,day,teacher,scope||null,digest(JSON.stringify([data.schoolName,data.names,fingerprint(data)])),[...recordDigests].sort(([a],[b])=>a.localeCompare(b)).map(([id,r])=>[digest(id),r.version,r.hash,pdfDigests.get(id)||null])];
  }
  async function build(){
@@ -228,6 +236,7 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  // Also recheck on a cache hit or coalesced concurrent request.
  if(cacheInput)await verifyCurrent();
  guard();if(preparation&&!await preparationStillAllowed())fail(403,'Preparation authorization expired');if(fence&&fenceInput){const after=await staff.waitingFence(actor,scope);guard();if((preparation&&after!==fence)||(after&&after!==fence))fail(409,'تغير السجل؛ أعد فتح المعاينة.');if(after===fence){if(preparation&&!await preparationStillAllowed())fail(403,'Preparation authorization expired');guard();preparedCache.remember(fenceInput,bytes);}}
+ publishProof(deliveryFence);
  return bytes;
  }finally{releaseForeground?.();}
 }

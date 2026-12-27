@@ -92,9 +92,12 @@ async function firstBitmap(school,raw,scale,{background=false}={}){
  return {sha,png,pages:Number(pageCount.toString()),size:raw.length};
 }
 async function primePreparedFirstPage(profile,raw,scale=1440){if(profile?.role!=='manager')return false;return !!(await firstBitmap(profile.school,raw,scale,{background:true}));}
-async function groupedFirstFrame(req,profile,binding,path,raw,scale){
+async function groupedFirstFrame(req,profile,binding,path,raw,scale,beforeSeed=null){
  if(profile?.role!=='manager'||req.method!=='GET'||path.pathname!=='/api/signing/staff-ledger/archive.pdf'||!(path.searchParams.get('kind')==='day'||path.searchParams.get('kind')==='waiting'&&!path.searchParams.has('date'))||![1200,1440,1800].includes(scale))return null;
- const sha=digest(raw),ticket=seed(req,profile,binding,path,raw,sha);if(!ticket)return null;
- const frame=await firstBitmap(profile.school,raw,scale);return frame?{...frame,ticket}:null;
+ const frame=await firstBitmap(profile.school,raw,scale);if(!frame)return null;
+ // A new current waiting preview receives its session-bound ticket only
+ // after the actual frame is ready and the caller revalidates this source.
+ if(beforeSeed)await beforeSeed();
+ const ticket=seed(req,profile,binding,path,raw,frame.sha);return ticket?{...frame,ticket}:null;
 }
 module.exports={render,seed,groupedFirstFrame,primePreparedFirstPage};

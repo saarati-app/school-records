@@ -1,7 +1,7 @@
-name: Isolated preparation after committed relevant mutation
+name: Isolated preparation and current waiting raster source fence
 on:
   push:
-    branches: [task/astra-v559-committed-preparation]
+    branches: [task/astra-v559-committed-preparation, task/astra-v559-waiting-raster-fence]
     paths:
       - 'server-development/**'
       - 'clean-v5/**'

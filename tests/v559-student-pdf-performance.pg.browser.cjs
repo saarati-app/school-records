@@ -51,7 +51,7 @@ test('actual student PDFs cold and repeat first paint and last page scrolling, n
    await students.dayArchiveAction(m,{action:'send',expectedAccount:m.id,expectedRevision:1,date,student:a.id},scope);
    const pp=await parent.newPage();await pp.goto(origin+'/clean-v5/index.html?role=parent&view=parent-records&date='+date);await bench(pp,pp.getByText('معاينة سجل الغياب',{exact:true}),'parent-child-only',1);
    const parentPdf=await students.parentDayPdf(p,date,a.id),parentText=execFileSync('pdftotext',['-','-'],{input:parentPdf,encoding:'utf8'});assert.ok(parentText.includes('Alpha')&&!parentText.includes('Beta')&&!parentText.includes('1234567891'));await assert.rejects(students.parentDayPdf(p2,date,a.id),e=>[403,404,409].includes(e.status));
-   await pg.goto(origin+'/clean-v5/index.html?role=manager&view=student-review&date='+date);await bench(pg,'معاينة الإفادة والمرفقات PDF','manager-followup-aggregate',39);
+   await pg.goto(origin+'/clean-v5/index.html?role=manager&view=student-review&date='+date+'&noticeId='+follow.id);await bench(pg,'معاينة الإفادة والمرفقات PDF','manager-followup-aggregate',39);
    const po=await other.newPage();await po.goto(origin+'/clean-v5/index.html?role=parent&view=parent-records&date='+date);await bench(po,po.getByText('عرض المرفق',{exact:true}),'parent-own-attachment',19);
    await students.dayArchiveAction(m,{action:'reopen',expectedAccount:m.id,expectedRevision:1,date},scope);await assert.rejects(students.parentDayPdf(p,date,a.id),{status:404});assert.equal(sha(await students.dayArchivePdf(m,date,1,scope)),sha(archived));
   }finally{await manager.close();await parent.close();await other.close();}

@@ -149,6 +149,12 @@ test('isolated authority: actual PG grants, own sessions, exact scopes, no imper
   // A factual absence, even awaiting excuse, removes delegated execution during the actual dates.
   await pool.query("INSERT INTO hani_staff_ledger(school,event_key,teacher,kind,from_day,to_day,note,created_by) VALUES($1,'coverage-fixture','t','absence',$2,$2,'Synthetic absent','m')",[school,dates.today]);
   await deny(c=>A.create(c,m,scope,{...base,scopes:[{kind:'module',module:'letters',key:'letters',actions:['read','issue']}]}),409);
+  // No newly allocated responsibility (not merely acting/temporary grants)
+  // can be created over a known absence; nonoverlapping future work is allowed.
+  const absentGrant={...base,mode:'responsibility',scopes:[{kind:'module',module:'letters',key:'letters',actions:['read','issue']}]};
+  await assert.rejects(tx(c=>A.create(c,m,scope,absentGrant)),e=>e.status===409&&/المعلم المختار مسجل غائبًا/.test(e.message));
+  const futureGrant=await tx(c=>A.create(c,m,scope,{...absentGrant,from:dates.future}));assert.equal(futureGrant.mode,'responsibility');
+  await tx(c=>A.revoke(c,m,scope,futureGrant.id,{expectedAccount:'m',revision:1}));
   await deny(c=>A.authorize(c,t,scope,replaced.id,paperTarget,'approve',allowTarget),403);
   assert.equal(await tx(c=>A.managerWrite(c,m,scope,[paperTarget],'approve',allowTargets)),true);
   const managerList=await tx(c=>A.list(c,m,scope,'manager'));assert.equal(managerList.find(x=>x.id===replaced.id).available,false);assert.equal(managerList.find(x=>x.id===replaced.id).absences[0].status,'pending');

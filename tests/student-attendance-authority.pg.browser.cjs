@@ -10,10 +10,11 @@ test('actual student delegated workspace is same-session, exclusive, revocable a
  const pool=new Pool({connectionString:db.href}),auth=sessions(pool),records=require('../server-development/sequential-store.cjs').open(pool,{numbering:true,requireApprovalStamp:true}),stage=require('../server-development/legacy-stage.cjs').open(pool),students=require('../server-development/student-store.cjs').open(pool,{boundRoster:true,requireApprovalStamp:true}),terms=require('../server-development/academic-terms.cjs').open(pool),identity=require('../server-development/manager-identity.cjs').open(pool);
  const adapter=require('../server-development/student-attendance-authority.cjs').open(students);let server,chrome,safari;
  try{
-  for(const f of ['schema.sql','sessions.sql','account-login-name.sql','legacy-stage.sql','staff-account-binding.sql','student-schema.sql','student-period-workflow.sql','student-period-replay.sql','daily-device.sql','notification-receipts.sql','academic-terms.sql','student-day-closure.sql','manager-identity.sql','school-authority.sql','school-authority-coverage.sql'])await pool.query(fs.readFileSync(path.join(root,'server-development',f),'utf8'));
+  for(const f of ['schema.sql','sessions.sql','account-login-name.sql','legacy-stage.sql','staff-account-binding.sql','student-schema.sql','student-period-workflow.sql','student-period-replay.sql','daily-device.sql','notification-receipts.sql','academic-terms.sql','student-day-closure.sql','manager-identity.sql','school-authority.sql','school-authority-coverage.sql','student-official-identity.sql'])await pool.query(fs.readFileSync(path.join(root,'server-development',f),'utf8'));
   const R=require('../server-development/school-authority-runtime.cjs'),schoolAuthority=R.open(pool,{adapters:[adapter]});await R.ready(pool,{required:false,capabilities:schoolAuthority.capabilities});
+  const officialIdentity=require('../server-development/student-official-identity.cjs').open(pool);await officialIdentity.ready();
   const generation='2'.repeat(40),assets=require('../server-development/start.cjs').cleanPublicAssets(root,{HANI_PILOT_RELEASE_SHA:'1'.repeat(40),HANI_PILOT_RELEASE_NUMBER:'954',HANI_CLEAN_GENERATION:generation,HANI_PILOT_DEPLOYED_AT:'2026-12-24T00:00:00Z'});
-  server=serve(records,auth,assets,{cleanCutover:true,cleanGeneration:generation,allowInsecureDevelopment:true,academicTerms:terms,legacyStage:stage,managerIdentity:identity,studentStore:students,schoolAuthority,staffLedger:require('../server-development/staff-ledger.cjs').open(pool,{boundRoster:true}),accountAdmin:require('../server-development/account-admin.cjs').open(pool),notificationInbox:require('../server-development/notification-inbox.cjs').open(pool)});await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port;chrome=await chromium.launch();safari=await webkit.launch();
+  server=serve(records,auth,assets,{cleanCutover:true,cleanGeneration:generation,allowInsecureDevelopment:true,academicTerms:terms,legacyStage:stage,managerIdentity:identity,studentStore:students,officialIdentity,schoolAuthority,staffLedger:require('../server-development/staff-ledger.cjs').open(pool,{boundRoster:true}),accountAdmin:require('../server-development/account-admin.cjs').open(pool),notificationInbox:require('../server-development/notification-inbox.cjs').open(pool)});await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port;chrome=await chromium.launch();safari=await webkit.launch();
   const today=(await pool.query("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Riyadh')::date::text AS d")).rows[0].d;let date=today;while(new Date(date+'T12:00:00Z').getUTCDay()>4)date=next(date,-1);const weekday=new Date(date+'T12:00:00Z').getUTCDay();
   for(const [engine,opts,key,mode] of [[chrome,{viewport:{width:1180,height:820}},'desktop','acting'],[safari,{...devices['iPad Mini'],viewport:{width:1024,height:768}},'ipad','responsibility'],[safari,{...devices['iPhone 13']},'iphone','acting']]){
    const school='student-authority-'+key,m={id:school+'-manager',role:'manager',school},t={id:school+'-teacher',role:'teacher',school},p={id:school+'-parent',role:'parent',school},p2={id:school+'-other-parent',role:'parent',school},a={id:school+'-a',role:'student',school},b={id:school+'-b',role:'student',school},pass='SyntheticProof1234';
@@ -47,6 +48,7 @@ test('actual student delegated workspace is same-session, exclusive, revocable a
     const row=list.find(x=>x.state.student===a.id);
     await ok(await method(t,prefix+'day',{expectedAccount:t.id,student:a.id,date,version:row.version,status:'absent'},grant.id));
     assert.equal((await method(t,prefix+'day',{expectedAccount:m.id,student:b.id,date,version:1,status:'absent'},grant.id)).status(),400);
+    await ok(await method(t,prefix+'workflow',{action:'absence-evidence',expectedAccount:t.id,date,student:a.id,body:'Manual synthetic absence evidence',attachments:[]},grant.id));
     const versions=(await ok(await method(t,prefix+'list?date='+date,undefined,grant.id))).map(x=>[x.state.student,x.version]);const close={action:'close',expectedAccount:t.id,date,expectedRevision:0,versions,ink,stampRevision:seal.revision};
     assert.equal((await method(t,prefix+'archive',{...close,stamp:{type:'image/png',data:png}},grant.id)).status(),400);
     // Exercise actual delegated signing dialog in each engine; refresh exact changes via page route.
@@ -60,13 +62,82 @@ test('actual student delegated workspace is same-session, exclusive, revocable a
     const pdf=await method(t,prefix+'archive.pdf?date='+date+'&revision=1',undefined,grant.id);assert.equal(pdf.status(),200,await pdf.text());assert.equal(digest(await pdf.body()),snap.byte_digest);await page.getByRole('button',{name:'فتح الكشف الرسمي',exact:true}).click();await page.locator('dialog[open]').waitFor({timeout:30000});assert.equal(await page.getByRole('button',{name:'حفظ الملف',exact:true}).count(),0);assert.equal(await page.getByRole('button',{name:'طباعة',exact:true}).count(),0);
     await assert.rejects(students.parentDayPdf(p,date,a.id),e=>e.status===404||e.status===409);await ok(await method(t,prefix+'archive',{action:'send',date,expectedAccount:t.id,expectedRevision:1,student:a.id},grant.id));
     const one=await students.parentDayPdf(p,date,a.id),txt=execFileSync('pdftotext',['-','-'],{input:one,encoding:'utf8'});assert.ok(txt.includes('Alpha')&&!txt.includes('Beta'));await assert.rejects(students.parentDayPdf(p2,date,a.id),e=>[403,404,409].includes(e.status));
+    const parentBefore=await ok(await method(p,'attendance/parent-day?date='+date));assert.equal(parentBefore.find(x=>x.student===a.id).dailyRelease.revision,1);
+    const parentInboxBefore=await ok(await method(p,'notification-timeline'));assert.ok(parentInboxBefore.items.some(x=>x.kind==='daily-absence'));
     await ok(await method(m,'authority-grants/'+grant.id+'/revoke',{expectedAccount:m.id,revision:grant.revision}));
     assert.equal((await method(t,prefix+'list?date='+date,undefined,grant.id)).status(),403);
     assert.equal((await method(t,prefix+'archive',{action:'reopen',expectedAccount:t.id,date,expectedRevision:1},grant.id)).status(),403);
     const expired=require('node:crypto').randomUUID();await pool.query("INSERT INTO hani_school_authority_grants(id,school,issuer,grantee,role_label,mode,academic_year,semester,term_revision,from_day,to_day,scopes,reason) SELECT $1,school,issuer,grantee,role_label,mode,academic_year,semester,term_revision,$2,$2,scopes,'expired fixture' FROM hani_school_authority_grants WHERE id=$3",[expired,next(today,-1),grant.id]);
     assert.equal((await method(t,prefix+'list?date='+date,undefined,expired)).status(),403);
-    await ok(await method(m,'attendance/day-archive',{action:'reopen',expectedAccount:m.id,date,expectedRevision:1}));
+    await ok(await method(p,'attendance/absence-seen',{student:a.id,date}));
+    await ok(await method(p,'attendance/absence-reply',{student:a.id,date,body:'Synthetic parent absence reason',attachments:[]}));
+    await ok(await method(m,'attendance/absence-decision',{student:a.id,date,parent:p.id,decision:'approved',reason:''}));
+    const activeHistory=await ok(await method(m,'attendance/period-workflow/history?student='+a.id+'&from='+date+'&to='+date));
+    assert.ok(activeHistory.days[0].evidence.some(x=>x.kind==='absence-evidence'));
+    assert.ok(activeHistory.days[0].parentEvidence.some(x=>x.body==='Synthetic parent absence reason'));
+
+    // Deterministic interleaving: the parent reads the still-closed revision,
+    // then a genuine concurrent manager HTTP reopen commits before the PDF row read.
+    let raceReopened=false;
+    const racedStore=require('../server-development/student-store.cjs').open({connect:async()=>{const raw=await pool.connect();return {release:()=>raw.release(),query:async(sql,args)=>{const result=await raw.query(sql,args);if(!raceReopened&&typeof sql==='string'&&sql.startsWith('SELECT revision,closed_at,reopened_at FROM hani_student_day_archive')){raceReopened=true;await ok(await method(m,'attendance/day-archive',{action:'reopen',expectedAccount:m.id,date,expectedRevision:1}));}return result;}};}},{boundRoster:true,requireApprovalStamp:true});
+    await assert.rejects(racedStore.parentDayPdf(p,date,a.id),e=>e.status===404);
+    assert.equal(raceReopened,true);
     assert.equal(digest(await students.dayArchivePdf(m,date,1,scope)),snap.byte_digest);
+    assert.equal(await students.dayArchivePdf(m,date,null,scope),null);
+    const beforeHttp=await ok(await method(p,'attendance/parent-day?date='+date));assert.equal(beforeHttp.find(x=>x.student===a.id).dailyRelease,null);
+    assert.equal((await method(p,'attendance/parent-daily.pdf?date='+date+'&student='+a.id+'&expectedAccount='+p.id)).status(),404);
+    const inbox=await ok(await method(p,'notification-timeline'));assert.equal(inbox.items.some(x=>x.kind==='daily-absence'),false);
+    const reopenedParent=(await students.parentDay(p,date)).find(x=>x.student===a.id);assert.equal(reopenedParent.dailyRelease,null);assert.equal(reopenedParent.dayDecision,null);assert.ok(reopenedParent.slots.every(x=>x.status==='unrecorded'));assert.equal(reopenedParent.events.some(x=>x.kind==='daily-absence'),false);
+    assert.equal((await students.parentAlerts(p,date,date)).some(x=>x.kind==='daily-absence'),false);
+    assert.equal((await students.events(p,a.id,date)).some(x=>x.kind==='daily-absence'),false);
+    assert.equal((await students.read(p,a.id,date)).state.dailyRelease,undefined);
+    await assert.rejects(students.parentDayPdf(p,date,a.id),e=>e.status===404);
+    await assert.rejects(students.absenceSeen(p,a.id,date),e=>e.status===404);
+    assert.equal((await require('../server-development/notification-inbox.cjs').open(pool).list(p)).items.some(x=>x.kind==='daily-absence'),false);
+    const currentStudent=await students.read(m,a.id,date);
+    await ok(await method(m,'attendance/'+a.id+'/'+date+'/day',{version:currentStudent.version,status:'present'}));
+    const correctedHistory=await ok(await method(m,'attendance/period-workflow/history?student='+a.id+'&from='+date+'&to='+date));
+    assert.equal(correctedHistory.days[0].evidence.some(x=>x.kind==='absence-evidence'),false);
+    assert.equal(correctedHistory.days[0].parentEvidence.length,0);
+    assert.equal(correctedHistory.days[0].slots.every(x=>x.status==='present'),true);
+    assert.equal((await pool.query("SELECT count(*)::int AS n FROM hani_student_period_work WHERE school=$1 AND student=$2 AND day=$3 AND kind='absence-evidence'",[school,a.id,date])).rows[0].n,1);
+    assert.equal((await pool.query("SELECT count(*)::int AS n FROM hani_absence_replies WHERE school=$1 AND student=$2 AND day=$3 AND status='approved'",[school,a.id,date])).rows[0].n,1);
+    assert.equal(digest(await students.dayArchivePdf(m,date,1,scope)),snap.byte_digest);
+
+    // Real application roster routes: create, edit and deactivate each return to the list.
+    await page.goto(origin+'/clean-v5/index.html?role=manager&view=students');
+    await page.getByRole('button',{name:'إضافة طالب',exact:true}).click();
+    await page.getByLabel('الاسم',{exact:true}).fill('Student Draft '+key);
+    await page.getByLabel('الشعبة',{exact:true}).fill('A');
+    const unexpected=[];const answerDialog=d=>{unexpected.push(d.message());void d.accept();};page.on('dialog',answerDialog);
+    await page.getByRole('button',{name:'حفظ الطالب',exact:true}).click();
+    await page.getByRole('heading',{name:'الطلاب وأولياء أمورهم',exact:true}).waitFor();
+    await page.getByRole('button',{name:new RegExp('Student Draft '+key)}).click();
+    await page.getByLabel('الاسم',{exact:true}).fill('Student Edited '+key);
+    await page.getByRole('button',{name:'حفظ الطالب',exact:true}).click();
+    await page.getByRole('heading',{name:'الطلاب وأولياء أمورهم',exact:true}).waitFor();
+    assert.equal(unexpected.length,0,'saving must not prompt an unrelated abandon confirmation');
+    await page.getByRole('button',{name:new RegExp('Student Edited '+key)}).click();
+    await page.getByLabel('اسم المستخدم',{exact:true}).fill('parent-roster-'+key);
+    await page.getByLabel('كلمة المرور',{exact:true}).fill('SyntheticParent1234');
+    await page.getByRole('button',{name:'إنشاء حساب ولي الأمر',exact:true}).click();
+    await page.getByRole('heading',{name:'الطلاب وأولياء أمورهم',exact:true}).waitFor();
+    await page.getByRole('button',{name:new RegExp('Student Edited '+key)}).click();
+    await page.getByLabel('اسم المستخدم',{exact:true}).fill('parent-roster-new-'+key);
+    await page.getByRole('button',{name:'تغيير اسم المستخدم',exact:true}).click();
+    await page.getByRole('heading',{name:'الطلاب وأولياء أمورهم',exact:true}).waitFor();
+    await page.getByRole('button',{name:new RegExp('Student Edited '+key)}).click();
+    await page.getByLabel('رقم الهوية (اختياري)',{exact:true}).fill('1000000000');
+    await page.getByRole('button',{name:'حفظ الهوية',exact:true}).click();
+    await page.getByRole('heading',{name:'الطلاب وأولياء أمورهم',exact:true}).waitFor();
+    assert.equal(unexpected.length,0,'parent account and identity saves require no abandon prompt');
+    await page.getByRole('button',{name:new RegExp('Student Edited '+key)}).click();
+    await page.getByText('مسجلة — لا تُعرض هنا',{exact:true}).waitFor();
+    assert.equal(await page.getByLabel('رقم الهوية الجديد (للاستبدال فقط)',{exact:true}).inputValue(),'');
+    await page.getByRole('button',{name:'إزالة الطالب من القائمة النشطة',exact:true}).click();
+    await page.getByRole('heading',{name:'الطلاب وأولياء أمورهم',exact:true}).waitFor();
+    assert.equal(await page.getByRole('button',{name:new RegExp('Student Edited '+key)}).count(),0);
+    assert.equal(unexpected.length,1,'deactivation asks only the intended confirmation');page.off('dialog',answerDialog);
     console.log('HANI_STUDENT_AUTHORITY_HTTP_PASS',key,mode);
    }finally{await ctx.close();}
   }

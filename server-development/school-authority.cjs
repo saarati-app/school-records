@@ -73,7 +73,7 @@ async function create(c,session,scope,b,{validateScope,validateAllScopes=false}=
  for(const s of scopes)if((validateAllScopes||s.kind!=='module')&&(typeof validateScope!=='function'||await validateScope(c,a,scope,s,b.mode)!==true))fail(409,'تعذر التحقق من السجل أو الفريق المطلوب.');
  const conflicts=(await c.query('SELECT '+cols+' FROM hani_school_authority_grants WHERE school=$1 AND academic_year=$2 AND semester=$3 AND revoked_at IS NULL AND from_day<=$4 AND to_day>=$5 FOR UPDATE',[a.school,scope.academicYear,scope.semester,b.to,b.from])).rows;
  const absences=await absenceRanges(c,a.school,grantee.id,b.from,b.to);
- if((b.mode==='acting'||b.replacementFor)&&absences.length)fail(409,'المعلم المختار مسجل غائبًا خلال المدة المحددة؛ اختر معلمًا متاحًا أو غيّر الفترة.');
+ if(absences.length)fail(409,'المعلم المختار مسجل غائبًا خلال المدة المحددة؛ اختر معلمًا متاحًا أو غيّر الفترة.');
  let original=null,sourceAbsences=[];
  if(b.replacementFor!==undefined){
   original=conflicts.find(g=>g.id===uuid(b.replacementFor)&&g.issuer===a.id&&!g.replacement_for&&g.grantee!==grantee.id&&g.mode===b.mode&&g.term_revision===scope.revision&&g.from_day<=b.from&&g.to_day>=b.to);

@@ -19,23 +19,26 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  if(q.get('expectedAccount')!==actor.id)fail(409,'Session account changed');
  if(actor.role!=='manager'&&!(delegatedModule&&actor.role==='teacher'&&!includeIdentity))fail(403,'Manager only');
  if(['accountability','cumulative'].includes(kind)?!teacher||day!==null:teacher!==null||kind==='day'&&!validDay(day)||day!==null&&!validDay(day))fail(400,'Invalid archive selection');
- if(scope&&day)require('./academic-terms.cjs').checkDates(scope,day);const data=await staff.archive(actor,scope),note=(title,rows)=>noteHtml(title,rows,data.schoolName),person=(data.roster||data.teachers).find(t=>t.id===teacher);
+ if(scope&&day)require('./academic-terms.cjs').checkDates(scope,day);const scopedDay=kind==='day'&&scope&&actor.role==='manager'&&!includeIdentity&&!delegatedModule?day:null;
+ const readIndex=()=>scopedDay?staff.archive(actor,scope,null,scopedDay):staff.archive(actor,scope);
+ const data=await readIndex(),note=(title,rows)=>noteHtml(title,rows,data.schoolName),person=(data.roster||data.teachers).find(t=>t.id===teacher);
  if(teacher&&!person)fail(404,'Teacher unavailable');
  // The index contains no evidence bytes. Actual scoped record reads and exact
  // approved-version checks are made for each document before copying pages.
- const approvedAbsences=events=>events.filter(e=>e.kind==='absence'&&(e.draft?.approved||e.formalCancellation||e.previousFormalCancellation)),ledgerEvents=events=>events.filter(e=>e.kind!=='absence'||e.draft?.approved||e.accountabilityCancelled);
- const selected=kind==='accountability'?approvedAbsences(person.events).map(e=>({...e,name:person.name})):kind==='day'?data.teachers.flatMap(t=>t.events.filter(e=>e.from<=day&&e.to>=day&&(!e.simpleCancellation||e.formalCancellation||e.previousFormalCancellation)).map(e=>({...e,name:t.name}))):[];
+ const dayActive=require('./staff-active-day.cjs').activeAccountability;
+ const approvedAbsences=events=>events.filter(e=>dayActive(e)&&e.draft?.approved===true),ledgerEvents=events=>events.filter(e=>e.kind!=='absence'||e.draft?.approved||e.accountabilityCancelled);
+ const selected=kind==='accountability'?approvedAbsences(person.events).map(e=>({...e,name:person.name})):kind==='day'?data.teachers.flatMap(t=>t.events.filter(e=>e.from<=day&&e.to>=day&&dayActive(e)).map(e=>({...e,name:t.name}))):[];
  const dutyRows=kind==='waiting'||kind==='day'?data.waiting.filter(w=>!day||w.date===day):[];
  const termWaiting=kind==='waiting'&&day===null,refLimit=termWaiting?1500:100,pageLimit=100;
  if(termWaiting&&dutyRows.length>1000)fail(413,'تجاوز السجل حد الألف إسناد؛ راجع كشوف الأيام دون حذف الأصول.');
  const recordRefs=new Map([...selected,...dutyRows].filter(x=>x.draft).map(x=>[x.draft.id,x.draft]));
  const remember=ref=>{if(!ref?.id||!Number.isInteger(ref.version)||ref.version<1)fail(409,'مرجع مستند غير مطابق');const previous=recordRefs.get(ref.id);if(previous&&previous.version!==ref.version)fail(409,'تغيرت نسخة المستند');recordRefs.set(ref.id,{id:ref.id,version:ref.version});if(recordRefs.size>refLimit)fail(413,'السجل كبير للمعاينة المجمعة؛ راجع الأصول الفردية دون حذفها.');};
  const documentState=({draft,...row})=>({...row,draft:draft?{id:draft.id,version:draft.version,approved:draft.approved,signed:draft.signed,total:draft.total}:null});
- const fingerprint=x=>JSON.stringify({teachers:(x.roster||x.teachers).filter(t=>!teacher||t.id===teacher).map(t=>({id:t.id,name:t.name,events:(kind==='cumulative'?ledgerEvents(t.allEvents):kind==='accountability'?approvedAbsences(t.events):kind==='day'?t.events.filter(e=>e.from<=day&&e.to>=day&&(!e.simpleCancellation||e.formalCancellation||e.previousFormalCancellation)):[]).map(documentState)})),waiting:['day','waiting'].includes(kind)?x.waiting.filter(w=>!day||w.date===day).map(documentState):[]});
+ const fingerprint=x=>JSON.stringify({teachers:(x.roster||x.teachers).filter(t=>!teacher||t.id===teacher).map(t=>({id:t.id,name:t.name,events:(kind==='cumulative'?ledgerEvents(t.allEvents):kind==='accountability'?approvedAbsences(t.events):kind==='day'?t.events.filter(e=>e.from<=day&&e.to>=day&&dayActive(e)):[]).map(documentState)})),waiting:['day','waiting'].includes(kind)?x.waiting.filter(w=>!day||w.date===day).map(documentState):[]});
  if(kind==='cumulative'){
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date()),events=ledgerEvents(person.allEvents),from=events.map(e=>e.from).sort()[0]||scope?.from||today,to=events.map(e=>e.to).sort().at(-1)||scope?.to||today;
   const cache=require('./private-pdf-cache.cjs'),input={schoolName:data.schoolName,teacher,from,to,events,names:data.names,twoSheets:true,approvedOnly:true};const produce=()=>require('./v5-staff-rolling-pdf.cjs').renderLedger(input);const bytes=!includeIdentity&&!delegatedModule&&cache.enabled()?await cache.render(['staff-cumulative-v2',input,scope||null],produce):await produce();
-  if(fingerprint(await staff.archive(actor,scope))!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
+  if(fingerprint(await readIndex())!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
   return bytes;
  }
  if(recordRefs.size>refLimit)fail(413,'السجل كبير للمعاينة المجمعة؛ اختر يومًا أو راجع المستندات الفردية دون حذفها.');
@@ -68,13 +71,12 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  async function approvedPdf(id,version){const bytes=verifiedPdfs.get(id)||await store.pdf(actor,id,version),prior=pdfDigests.get(id);if(prior&&digest(bytes)!==prior)fail(409,'تغير أصل المستند؛ أعد فتح المعاينة.');return bytes;}
  async function verifyCurrent(){
   await boundedMap([...recordRefs.values()],async ref=>{const r=await store.read(actor,ref.id);if(r.version!==ref.version||r.cancelled||recordDigests.has(r.id)&&digest(JSON.stringify(r))!==recordDigests.get(r.id).hash)fail(409,'تغير السجل؛ أعد فتح المعاينة.');});
-  if(fingerprint(await staff.archive(actor,scope))!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
+  if(fingerprint(await readIndex())!==fingerprint(data))fail(409,'تغير السجل؛ أعد فتح المعاينة.');
  }
  let cacheInput=null;
  if(cacheable){
   await boundedMap([...recordRefs.values()],verifyRecord);
   const historyRefs=new Map(),proofRefs=new Map();
-  for(const e of selected)for(const ref of [e.formalCancellation,e.previousFormalCancellation])if(ref)historyRefs.set('absence:'+ (typeof ref==='string'?ref:JSON.stringify(ref)),[ref,'absence']);
   for(const w of dutyRows){
    const ref=w.formalCancellation;if(ref)historyRefs.set('waiting:'+(typeof ref==='string'?ref:JSON.stringify(ref)),[ref,'waiting']);
    const matching=(data.teachers.find(t=>t.id===w.original)?.events||[]).filter(e=>e.from<=w.date&&e.to>=w.date&&e.draft&&!e.accountabilityCancelled);
@@ -82,7 +84,7 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
   }
   await boundedMap([...historyRefs.values()],([ref,type])=>verifyHistory(ref,type));
   await boundedMap([...proofRefs.values()],verifyRecord);
-  cacheInput=['compact-staff-archive-v2',kind,day,teacher,scope||null,digest(JSON.stringify([data.schoolName,data.names,fingerprint(data)])),[...recordDigests].sort(([a],[b])=>a.localeCompare(b)).map(([id,r])=>[digest(id),r.version,r.hash,pdfDigests.get(id)||null])];
+  cacheInput=['compact-staff-archive-v3',kind,day,teacher,scope||null,digest(JSON.stringify([data.schoolName,data.names,fingerprint(data)])),[...recordDigests].sort(([a],[b])=>a.localeCompare(b)).map(([id,r])=>[digest(id),r.version,r.hash,pdfDigests.get(id)||null])];
  }
  async function build(){
  const output=await PDFDocument.create({updateMetadata:false}),max=(termWaiting?32:16)*1024*1024;
@@ -199,7 +201,7 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  const waitingJob=concurrent?waitingPages(true).then(value=>({value}),error=>({error})):null;
  let absenceError=null;
  try{
- for(const e of selected){if(e.draft&&(kind==='day'||e.draft.approved))await record(e.draft,'absence');else if(!e.formalCancellation&&!e.previousFormalCancellation)await copy(await pdf.renderHtml(note(e.accountabilityCancelled?'واقعة غياب — المساءلة ملغاة':'واقعة غياب — لم تصدر المساءلة',[esc(e.name),fmt(e.from)+' إلى '+fmt(e.to),e.accountabilityCancelled?'ألغيت المساءلة مستقلة؛ بقي الغياب والانتظار محفوظين ولم تُحذف التواقيع السابقة.':'المساءلة لم تصدر بعد، ولا يوجد توقيع محفوظ لهذه الواقعة.'])));if(e.formalCancellation)await formalHistory(e.formalCancellation,'absence');if(e.previousFormalCancellation)await formalHistory(e.previousFormalCancellation,'absence');}
+ for(const e of selected){if(e.draft&&(kind==='day'||e.draft.approved))await record(e.draft,'absence');else await copy(await pdf.renderHtml(note('واقعة غياب — لم تصدر المساءلة',[esc(e.name),fmt(e.from)+' إلى '+fmt(e.to),'المساءلة لم تصدر بعد، ولا يوجد توقيع محفوظ لهذه الواقعة.'])));}
  if(kind==='accountability'&&!selected.length)await copy(await pdf.renderHtml(note('مساءلات الغياب التراكمية',[esc(person.name),'لا توجد مساءلات غياب معتمدة لهذا المعلم؛ المساءلات قيد الإجراء تظهر في قائمتها المنفصلة.'])));
  }catch(e){absenceError=e;}
  if(waitingJob){

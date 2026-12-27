@@ -106,34 +106,82 @@ async function withdraw(c,a,b,{simple=false}={}){
 // This deliberately does not produce another signed document: an approved
 // snapshot and its original archive bytes remain immutable. Factual attendance
 // and signed waiting are kept whenever deleting them would rewrite history.
+// Destructive *current* projection removal is one transaction, explicitly
+// confirmed by the manager. Historical approved bytes and student evidence
+// never disappear. A student slot can be restored only when still untouched,
+// open and in agreement with the authoritative timetable.
+async function preserveAndCancel(c,a,r,reason,stamp,extra,action){
+ const policy=require('./sequential-policy.cjs'),history=[...(r.history||[])],snapshots=[...(r.approval?[r]:[]),...history.map(h=>h.snapshot).filter(x=>x?.approval)];
+ for(const snapshot of snapshots){const p=(await c.query('SELECT approval_digest,byte_digest,pdf FROM hani_sign_pdf_archive WHERE record=$1 AND version=$2',[r.id,snapshot.version])).rows[0];if(!p||!policy.verify(snapshot)||p.approval_digest!==snapshot.approval.digest||p.byte_digest!==createHash('sha256').update(p.pdf).digest('hex'))fail(409,'تعذر التحقق من الأصل الرسمي؛ لم يلغ شيء');}
+ if(r.approval){const {history:_old,...snapshot}=r;history.push({reason,by:a.id,at:stamp,snapshot});}
+ return mark(c,a,r,reason,stamp,{...extra,history,approval:null,directorApproval:undefined},action);
+}
+async function fullOccurrence(c,a,r,event){
+ const reason='إلغاء واقعة الغياب وما نشأ عنها بطلب مدير المدرسة',stamp=new Date().toISOString();
+ for(let i=0;i<5;i++)await c.query('SELECT pg_advisory_xact_lock(hashtext($1),18400+$2::integer)',[a.school,i]);
+ for(let t=Date.parse(event.from+'T12:00:00Z');t<=Date.parse(event.to+'T12:00:00Z');t+=86400000)await c.query('SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))',[a.school,new Date(t).toISOString().slice(0,10)]);
+ // New central duties record the exact source key. For old releases, only
+ // automatic waiting created in the SAME database transaction as this exact
+ // fact is inferred. A manually assigned/independent duty is never removed.
+ const ancestorIds=new Set([r.id]);let parent=r.accountability.previousCancelledRecord;
+ for(let i=0;parent&&i<50;i++){if(ancestorIds.has(parent))fail(409,'تعارض سلسلة إعادة الإصدار');const old=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2',[a.school,parent])).rows[0]?.state;if(!old||!sameFact(event,old))fail(409,'تعذر مطابقة مرجع الغياب السابق');ancestorIds.add(parent);parent=old.accountability.previousCancelledRecord;}
+ const raw=(await c.query("SELECT d.id,d.state,EXISTS(SELECT 1 FROM hani_sign_audit au JOIN hani_staff_ledger l ON l.school=au.school AND l.event_key=$5 WHERE au.school=d.school AND au.record=d.id AND au.action='create' AND au.at=l.created_at AND au.actor=l.created_by) AS legacy_generated FROM hani_sign_records d WHERE d.school=$1 AND d.state ? 'waitingDuty' AND NOT(d.state?'cancelled') AND d.state->'waitingDuty'->>'original'=$2 AND d.state->'waitingDuty'->>'date' BETWEEN $3 AND $4 ORDER BY d.id FOR UPDATE",[a.school,event.teacher,event.from,event.to,event.event_key])).rows;
+ const originals=raw.filter(x=>{const w=x.state.waitingDuty,k=w.absenceEventKey;return k?ancestorIds.has(idFor(a.school,k)):x.legacy_generated&&/^auto:[a-f0-9]{64}$/.test(w.reference||'');}),duties=originals.map(x=>dutyModule.row(a.school,x.state)),all=[...originals.map(x=>x.state)];
+ for(const {state} of originals){const decision=state.approval?await formal.lookup(c,a.school,state,{archive:true}):null;if(decision){const replacement=await require('./waiting-document-reissue.cjs').find(c,a.school,state,decision);if(replacement){const locked=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2 FOR UPDATE',[a.school,replacement.id])).rows[0]?.state;if(!locked||locked.version!==replacement.version||JSON.stringify(locked)!==JSON.stringify(replacement))fail(409,'تغير مستند الانتظار البديل');all.push(locked);}}}
+ const records=duties.length?(await c.query('SELECT day::text AS date,student,state,version FROM hani_student_days WHERE school=$1 AND day BETWEEN $2 AND $3 ORDER BY day,student FOR UPDATE',[a.school,event.from,event.to])).rows:[];
+ const hasWork=(await c.query("SELECT to_regclass('public.hani_student_period_work') IS NOT NULL AS work,to_regclass('public.hani_student_period_alerts') IS NOT NULL AS alerts,to_regclass('public.hani_staff_account_bindings') IS NOT NULL AS bindings")).rows[0];
+ const closure=require('./student-day-closure.cjs'),closureReady=await closure.ready(c),closed=new Map(),originalActive=(await c.query("SELECT 1 FROM hani_sign_accounts WHERE school=$1 AND id=$2 AND role='teacher' AND active=true FOR SHARE",[a.school,event.teacher])).rowCount>0;let restored=0,preserved=0;
+ for(const row of records){const grade=row.state.profile?.grade,section=row.state.profile?.section,targets=[];
+  for(const p of row.state.slots||[]){
+   const d=duties.find(x=>x.date===row.date&&x.grade===grade&&x.section===section&&x.period===p.period&&x.reference===p.waiting?.reference);if(!d)continue;
+   if(!closed.has(row.date)){const cday=closureReady?await closure.current(c,a,row.date):null;closed.set(row.date,!!cday&&!cday.reopened_at);}
+   let safe=originalActive&&!closed.get(row.date)&&p.waiting.original===event.teacher&&p.teacher===d.cover&&p.waiting.cover===d.cover&&p.start===d.start&&p.end===d.end&&p.subject===d.subject&&p.status==='unrecorded'&&!p.followup&&!p.leftDuring&&!row.state.dayDecision&&!row.state.leave;
+   if(safe&&hasWork.work&&(await c.query('SELECT 1 FROM hani_student_period_work WHERE school=$1 AND student=$2 AND day=$3 AND period=$4 LIMIT 1',[a.school,row.student,row.date,p.period])).rowCount)safe=false;
+   if(safe&&(await c.query('SELECT 1 FROM hani_student_messages WHERE school=$1 AND student=$2 AND day=$3 AND period=$4 LIMIT 1',[a.school,row.student,row.date,p.period])).rowCount)safe=false;
+   if(safe&&hasWork.alerts&&(await c.query('SELECT 1 FROM hani_student_period_alerts WHERE school=$1 AND day=$2 AND grade=$3 AND section=$4 AND period=$5 AND submitted_at IS NOT NULL',[a.school,row.date,grade,section,p.period])).rowCount)safe=false;
+   if(safe){const weekday=new Date(row.date+'T12:00:00Z').getUTCDay(),periods=(await c.query('SELECT periods FROM hani_class_timetable WHERE school=$1 AND grade=$2 AND section=$3 AND weekday=$4 AND effective<=$5 ORDER BY effective DESC LIMIT 1',[a.school,grade,section,weekday,row.date])).rows[0]?.periods,canonical=periods?.find(x=>x.period===p.period);let teacher=canonical?.teacher;if(teacher&&teacher!==event.teacher&&hasWork.bindings){const links=(await c.query('SELECT account FROM hani_staff_account_bindings WHERE school=$1 AND source_staff_id=$2',[a.school,teacher])).rows;if(links.length===1)teacher=links[0].account;}
+    safe=teacher===event.teacher&&canonical.start===p.start&&canonical.end===p.end&&canonical.subject===p.subject;}
+   if(safe)targets.push(p.period);else preserved++;
+  }
+  if(targets.length){const n={...row.state,slots:row.state.slots.map(p=>{if(!targets.includes(p.period))return p;const {waiting,...slot}=p;return {...slot,teacher:event.teacher};})};const q=await c.query('UPDATE hani_student_days SET state=$1::jsonb,version=$2 WHERE school=$3 AND student=$4 AND day=$5 AND version=$6',[JSON.stringify(n),row.version+1,a.school,row.student,row.date,row.version]);if(q.rowCount!==1)fail(409,'تغير سجل الطالب أثناء الإلغاء');await c.query('INSERT INTO hani_student_audit(school,student,day,actor,action,version) VALUES($1,$2,$3,$4,$5,$6)',[a.school,row.student,row.date,a.id,'waiting-withdrawn',row.version+1]);restored+=targets.length;}
+ }
+ for(const d of duties)if(hasWork.alerts)await c.query('DELETE FROM hani_student_period_alerts WHERE school=$1 AND day=$2 AND grade=$3 AND section=$4 AND period=$5 AND teacher=$6 AND submitted_at IS NULL',[a.school,d.date,d.grade,d.section,d.period,d.cover]);
+ for(const state of all)await preserveAndCancel(c,a,state,reason,stamp,{withdrawnByAbsence:r.id},'withdraw-waiting-occurrence');
+ const ids=all.map(x=>x.id),record=await preserveAndCancel(c,a,r,reason,stamp,{withdrawnAbsence:event,withdrawnWaiting:ids,withdrawnSlots:restored,withdrawnPreservedStudentSlots:preserved,withdrawnAccountabilityOnly:false,simpleCancellation:true},'withdraw-absence-occurrence');
+ const removed=await c.query('DELETE FROM hani_staff_ledger WHERE school=$1 AND event_key=$2',[a.school,event.event_key]);if(removed.rowCount!==1)fail(409,'تغيرت واقعة الغياب أثناء الإلغاء');
+ return {record:{id:record.id,version:record.version,cancelled:true},waiting:ids,restoredSlots:restored,preservedStudentSlots:preserved,accountabilityOnly:false,existing:false};
+}
 async function simpleWithdraw(c,a,b){
  if(a.role!=='manager'||b?.expectedAccount!==a.id)fail(403,'Manager only');
  if(b.confirmed!==true||typeof b.record!=='string'||!/^absence-[a-f0-9]{64}$/.test(b.record)||!Number.isSafeInteger(b.version)||b.version<1)fail(400,'أكد إلغاء المساءلة');
- const reason='إلغاء المساءلة بطلب مدير المدرسة',input={expectedAccount:a.id,record:b.record,version:b.version,reason,formal:true};
  await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[a.school]);
- const r=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2 FOR UPDATE',[a.school,b.record])).rows[0]?.state;
- if(!r)fail(404,'Record not found');
- const result=(record,waiting,restoredSlots,accountabilityOnly,existing=false)=>({record:{id:record.id,version:record.version,cancelled:true},waiting,restoredSlots,accountabilityOnly,existing});
- if(r.cancelled){if(r.simpleCancellation&&r.cancelled.source==='staff-absence-withdrawal'&&r.cancelled.by===a.id&&[r.version,r.version-1].includes(b.version))return result(r,r.withdrawnWaiting||[],r.withdrawnSlots||0,r.withdrawnAccountabilityOnly===true,true);fail(409,'المساءلة ملغاة بالفعل');}
- if(r.version!==b.version)fail(409,'تغيرت المساءلة؛ أعد فتحها');
+ const r=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2 FOR UPDATE',[a.school,b.record])).rows[0]?.state;if(!r)fail(404,'Record not found');
+ const oldSimple=r.cancelled?.source==='staff-absence-withdrawal'&&r.cancelled.by===a.id&&r.simpleCancellation===true;
+ if(r.cancelled&&!oldSimple)fail(409,'المساءلة ملغاة سابقاً');
+ if(r.version!==b.version&&!(oldSimple&&r.version-1===b.version))fail(409,'تغيرت المساءلة؛ أعد فتحها');
+ if(oldSimple&&r.withdrawnAbsence&&!r.withdrawnAccountabilityOnly)return {record:{id:r.id,version:r.version,cancelled:true},waiting:r.withdrawnWaiting||[],restoredSlots:r.withdrawnSlots||0,preservedStudentSlots:r.withdrawnPreservedStudentSlots||0,accountabilityOnly:false,existing:true};
  const m=r.accountability;if(m?.schema!==1||r.slots?.length!==2||r.slots[1].account!==m.teacher||r.slots[1].role!=='teacher')fail(409,'لا يمكن تأكيد ارتباط المساءلة بواقعة الغياب الأصلية');
- if(r.approval||r.history?.some(h=>h.snapshot?.approval)){
-  const row=(await currentExact(c,a,m)).filter(e=>idFor(a.school,e.event_key)===r.id);if(row.length!==1)fail(409,'لم تتطابق واقعة الغياب الأصلية؛ لم يلغ شيء');
-  if(r.approval&&await formal.lookup(c,a.school,r))fail(409,'المساءلة ملغاة بالفعل');
-  const policy=require('./sequential-policy.cjs'),history=[...(r.history||[])],snapshots=[...(r.approval?[r]:[]),...history.map(h=>h.snapshot).filter(x=>x?.approval)];
-  for(const snapshot of snapshots){const p=(await c.query('SELECT approval_digest,byte_digest,pdf FROM hani_sign_pdf_archive WHERE record=$1 AND version=$2',[r.id,snapshot.version])).rows[0];if(!p||!policy.verify(snapshot)||p.approval_digest!==snapshot.approval.digest||p.byte_digest!==createHash('sha256').update(p.pdf).digest('hex'))fail(409,'تعذر التحقق من الأصل الرسمي؛ لم يلغ شيء');}
-  const stamp=new Date().toISOString();if(r.approval){const {history:_old,...snapshot}=r;history.push({reason,by:a.id,at:stamp,snapshot});}
-  const record=await mark(c,a,r,reason,stamp,{history,approval:null,directorApproval:undefined,withdrawnAccountabilityOnly:true,simpleCancellation:true},'withdraw-approved-accountability');return result(record,[],0,true);
- }
- // A normal unsigned withdrawal is atomic. If factual derivatives are already
- // recorded or changed, undo its local attempt and cancel only the document.
- await c.query('SAVEPOINT hani_simple_absence_withdraw');
- let out;
- try{out=await withdraw(c,a,input,{simple:true});await c.query('RELEASE SAVEPOINT hani_simple_absence_withdraw');}
- catch(e){await c.query('ROLLBACK TO SAVEPOINT hani_simple_absence_withdraw');await c.query('RELEASE SAVEPOINT hani_simple_absence_withdraw');
-  if(e.status!==409||!/انتظار معتمد|الحضور|متابعة للحصة|مراسلة مرتبطة|تم تسليم متابعة|تغير الجدول|تعارض انتظار سابق|حساب المعلم الأصلي|الواقعة لها أصل معتمد|اليوم.*مغلق/.test(e.message||''))throw e;
-  out=await withdraw(c,a,{...input,accountabilityOnly:true},{simple:true});
- }
- return result(out.record,out.waiting,out.restoredSlots,out.accountabilityOnly===true,!!out.existing);
+ const rows=(await currentExact(c,a,m)).filter(e=>idFor(a.school,e.event_key)===r.id);if(rows.length!==1)fail(409,'لم تتطابق واقعة الغياب الأصلية؛ لم يلغ شيء');
+ return fullOccurrence(c,a,r,rows[0]);
 }
-module.exports={rejectWithdrawn,successorEvents,reissueLedger,withdraw,simpleWithdraw};
+// Only already-confirmed V5.58 simple document-only tombstones, exact facts
+// in this authorized term. Formal/document-only legacy decisions are excluded.
+async function reconcileSimple(c,a,scope){
+ if(a.role!=='manager'||!scope)return {reconciled:0,unresolved:0};
+ // Match the actual current central ledger before processing; old tombstones
+ // whose facts have already been removed or reissued are historical only.
+ const pending=(await c.query("SELECT r.id,r.version,l.event_key FROM hani_sign_records r JOIN hani_staff_ledger l ON l.school=r.school AND l.kind='absence' AND l.teacher=r.state->'accountability'->>'teacher' AND l.from_day::text=r.state->'accountability'->>'from' AND l.to_day::text=r.state->'accountability'->>'to' WHERE r.school=$1 AND r.state->>'simpleCancellation'='true' AND r.state->>'withdrawnAccountabilityOnly'='true' AND r.state->'cancelled'->>'source'='staff-absence-withdrawal' AND r.state->'cancelled'->>'by'=$2 AND l.from_day>=$3 AND l.to_day<=$4 ORDER BY r.id LIMIT 5001",[a.school,a.id,scope.from,scope.to])).rows;
+ const exact=pending.filter(x=>idFor(a.school,x.event_key)===x.id).slice(0,20);if(!exact.length)return {reconciled:0,unresolved:0};
+ await require('./academic-terms.cjs').lockCurrent(c,a,scope);
+ let reconciled=0,unresolved=0;
+ for(const r of exact){await c.query('SAVEPOINT hani_reconcile_confirmed_absence');try{
+   // Recheck after the occurrence lock; if a concurrent reissue won, do not
+   // affect its successor. The savepoint also contains a corrupt legacy fact.
+   await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[a.school]);
+   if(!(await c.query("SELECT 1 FROM hani_staff_ledger WHERE school=$1 AND event_key=$2 AND kind='absence'",[a.school,r.event_key])).rowCount){await c.query('RELEASE SAVEPOINT hani_reconcile_confirmed_absence');continue;}
+   await simpleWithdraw(c,a,{expectedAccount:a.id,record:r.id,version:r.version,simple:true,confirmed:true});reconciled++;await c.query('RELEASE SAVEPOINT hani_reconcile_confirmed_absence');
+  }catch(e){await c.query('ROLLBACK TO SAVEPOINT hani_reconcile_confirmed_absence');await c.query('RELEASE SAVEPOINT hani_reconcile_confirmed_absence');if(e.status===409||e.status===404){unresolved++;continue;}throw e;}}
+ return {reconciled,unresolved};
+}
+
+module.exports={rejectWithdrawn,successorEvents,reissueLedger,withdraw,simpleWithdraw,reconcileSimple};

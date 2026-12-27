@@ -47,6 +47,19 @@ test('actual clean candidate portfolio preparation and broad PDF benchmark: firs
     before=prep.stats().completed;await page.goto(portfolioUrl+(role==='manager'?'&teacher='+encodeURIComponent(f.t.id):'&owner='+encodeURIComponent(f.t.id)+'&kind=teacher'));await page.locator('[data-portfolio-action=pdf]').waitFor({state:'visible'});await waitReady(before);await measure(page,page.locator('[data-portfolio-action=pdf]'),'teacherPortfolioReady',role);assert.ok(metrics.at(-1).cold.pages>=100);
     const previous=metrics.at(-1).cold.pages,extra=await createEvidence('mutation');await teacherPortfolio.upload(f.t,{id:randomUUID(),expectedAccount:f.t.id,year:'2026-2027',category:1,subcategory:1,title:'شاهد جديد بعد التجهيز',file:{name:'new.pdf',type:'application/pdf',data:extra.toString('base64')}},f.scope);
     await measure(page,page.locator('[data-portfolio-action=pdf]'),'teacherPortfolioChangedEarly',role);assert.ok(metrics.at(-1).cold.pages>=previous+40,'fresh evidence never reuses prepared original');
+    if(role==='manager'){
+      // Actual HTTP foreground save must preempt a running portfolio job
+      // even though the edit is unrelated to the portfolio's evidence.
+      const third=await createEvidence('preemption');await teacherPortfolio.upload(f.t,{id:randomUUID(),expectedAccount:f.t.id,year:'2026-2027',category:1,subcategory:1,title:'شاهد أثناء الحفظ',file:{name:'third.pdf',type:'application/pdf',data:third.toString('base64')}},f.scope);
+      const headers={'x-hani-role':'manager','x-hani-academic-year':'1448','x-hani-semester':'1','x-hani-clean-client':'1','x-hani-clean-generation':generation,'x-hani-expected-account':f.m.id};
+      const statusBefore=prep.stats(),portfolioApi=origin+'/api/signing/teacher-portfolio/pdf?year=2026-2027&teacher='+encodeURIComponent(f.t.id);
+      const admission=await page.request.get(portfolioApi,{headers:{...headers,'X-Hani-Pdf-Prepare':'1'}});assert.equal(admission.status(),202);assert.equal((await admission.json()).accepted,true);
+      let until=Date.now()+8000;while(!prep.stats().active&&Date.now()<until)await new Promise(r=>setTimeout(r,20));assert.equal(prep.stats().active,1);
+      const save=await page.request.post(origin+'/api/signing/records/'+f.cases.letter.id+'/supervisor-visibility',{headers:{...headers,'Content-Type':'application/json'},data:{mode:'hidden'}});assert.equal(save.status(),200);assert.ok(prep.stats().preempted>statusBefore.preempted);
+      until=Date.now()+8000;while(prep.stats().active&&Date.now()<until)await new Promise(r=>setTimeout(r,20));assert.equal(prep.stats().active,0);assert.ok(prep.stats().discarded>statusBefore.discarded);
+      await measure(page,page.locator('[data-portfolio-action=pdf]'),'teacherPortfolioAfterPreempt',role);assert.ok(metrics.at(-1).cold.pages>=previous+80);
+      console.log('HANI_PORTFOLIO_FOREGROUND_PREEMPTION '+JSON.stringify(prep.stats()));
+    }
     for(const [k,r] of Object.entries(f.cases))assert.equal(hash(await records.pdf(f.m,r.id,r.version)),f.original.get(k).hash,'immutable bytes '+k);
     if(role==='supervisor'){
       const other={id:'wrong-'+randomUUID().slice(0,8),school:'foreign-perf',role:'manager'};await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[other.id,other.school,other.role]);

@@ -479,7 +479,7 @@ async function parentView(root,ctx,route){
 }
 async function supervisorView(root,ctx){
  if(ctx.me.role!=='supervisor')throw Error('هذه الشاشة للمشرف التربوي فقط.');
- root.append(heading('السجلات المدرسية المصرح بها'));const rows=await ctx.api('records');await verify(ctx);const list=elem('div',null,'grid');root.append(list);for(const r of rows.filter(x=>!x.cancelled)){
+ root.append(heading('السجلات المدرسية المصرح بها'));const rows=await ctx.api('records');await verify(ctx);const list=elem('div',null,'grid');root.append(list);for(const r of rows.filter(x=>!x.cancelled&&!cancelledOfficial(x)&&!/^formal-(?:absence|waiting)-cancel-/.test(x.id))){
   const c=elem('article',null,'card clean-task-card');c.append(button(taskTitle(r),()=>r.approved&&Number.isInteger(r.version)?ctx.pdf(pdfPath(r),taskTitle(r)):ctx.task(r.id)),elem('small',dateLabel(taskDate(r)),'muted'),badge(r.approved?'ملف رسمي':'قيد الإجراء',r.approved?'complete':'pending'));if(r.approved)c.append(button('إثبات الاطلاع',()=>ctx.task(r.id)));list.append(c)
  }if(!list.childElementCount)list.append(elem('p','لا توجد سجلات مصرح بها.','muted'))
 }

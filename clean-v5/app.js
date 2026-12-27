@@ -322,7 +322,16 @@ function makeContinuousPdf({doc,stage,content,controls,raw,actor,signal,context,
  for(let n=1;n<=doc.numPages;n++){const slot=el('div',undefined,'pdf-page-slot');slot.dataset.pdfPage=String(n);slot.setAttribute('role','group');slot.setAttribute('aria-label','الصفحة '+n+' من '+doc.numPages);const place=el('span','الصفحة '+n,'pdf-page-placeholder');slot.append(place);stage.append(slot);slots.push({n,slot,place,canvas:null,png:null,fallback:null,fallbackUrl:null,failed:false,prefetch:null,prefetchFailed:false});}
  function clearFallback(s){if(s.fallback){s.fallback.remove();s.fallback=null;}if(s.fallbackUrl){URL.revokeObjectURL(s.fallbackUrl);s.fallbackUrl=null;}}
  function dropBitmap(s){clearFallback(s);if(s.png){pageCacheBytes-=s.png.size;s.png=null;s.slot.removeAttribute('data-bitmap-ready');}if(!s.canvas)s.place.hidden=false;}
- function keepBitmap(s,png,background=false){if(!png||s.png)return; if(background&&pageCacheBytes+png.size>PAGE_CACHE_LIMIT){prefetchSaturated=true;return;}while(pageCacheBytes+png.size>PAGE_CACHE_LIMIT){const old=slots.find(x=>x.png&&!desired.has(x.n)&&x!==s);if(!old)break;dropBitmap(old);}if(pageCacheBytes+png.size<=PAGE_CACHE_LIMIT){s.png=png;pageCacheBytes+=png.size;s.slot.dataset.bitmapReady='true';if(png.haniWidth&&png.haniHeight)s.slot.style.aspectRatio=png.haniWidth+' / '+png.haniHeight;}}
+ // A late portrait bitmap may enlarge placeholders above the active page.
+ // Chromium scroll anchoring adjusts that geometry; WebKit may not. Preserve
+ // the actual first visible slot's viewport position across each ratio change.
+ function setPageAspect(s,width,height){
+  if(!width||!height)return;const ratio=width+' / '+height;if(s.slot.style.aspectRatio===ratio)return;
+  let anchor=null,offset=0;if(content.scrollTop>0){const top=content.getBoundingClientRect().top+controls.getBoundingClientRect().height;if(s.slot.getBoundingClientRect().top<top){anchor=slots.find(x=>x.slot.getBoundingClientRect().bottom>top+.5)||null;if(anchor)offset=anchor.slot.getBoundingClientRect().top;}}
+  s.slot.style.aspectRatio=ratio;
+  if(anchor){const delta=anchor.slot.getBoundingClientRect().top-offset;if(Number.isFinite(delta)&&Math.abs(delta)>.5)content.scrollTop+=delta;}
+ }
+ function keepBitmap(s,png,background=false){if(!png||s.png)return; if(background&&pageCacheBytes+png.size>PAGE_CACHE_LIMIT){prefetchSaturated=true;return;}while(pageCacheBytes+png.size>PAGE_CACHE_LIMIT){const old=slots.find(x=>x.png&&!desired.has(x.n)&&x!==s);if(!old)break;dropBitmap(old);}if(pageCacheBytes+png.size<=PAGE_CACHE_LIMIT){s.png=png;pageCacheBytes+=png.size;s.slot.dataset.bitmapReady='true';if(png.haniWidth&&png.haniHeight)setPageAspect(s,png.haniWidth,png.haniHeight);}}
  function releasePage(s,closing=false){if(s.canvas){if(!closing&&s.png&&!s.fallback){const visibleFallbacks=slots.filter(x=>x.fallback);if(visibleFallbacks.length>=MAX_FALLBACK){const far=visibleFallbacks.sort((a,b)=>Math.abs(b.n-s.n)-Math.abs(a.n-s.n))[0];clearFallback(far);far.place.hidden=false;}s.fallback=el('img');s.fallback.alt='الصفحة '+s.n;s.fallback.style.cssText='display:block;width:100%;height:auto';s.fallbackUrl=URL.createObjectURL(s.png);s.fallback.src=s.fallbackUrl;s.slot.append(s.fallback);}freeCanvas(s.canvas);s.canvas=null;s.place.hidden=!!s.fallback;s.slot.removeAttribute('data-rendered');}if(closing)dropBitmap(s);}
  function refresh(){
   frame=0;if(stopped)return;
@@ -351,7 +360,7 @@ function makeContinuousPdf({doc,stage,content,controls,raw,actor,signal,context,
    else{
     page=await doc.getPage(s.n);if(stale())return;
     const base=page.getViewport({scale:1});if(!Number.isFinite(base.width)||!Number.isFinite(base.height)||base.width<=0||base.height<=0)throw Error('Invalid PDF page dimensions');
-    s.slot.style.aspectRatio=base.width+' / '+base.height;
+    setPageAspect(s,base.width,base.height);
     const target=Math.min(1800,Math.max(720,Math.ceil(s.slot.clientWidth*Math.min(2,window.devicePixelRatio||1))));
     const scale=Math.min(target/base.width,3,4096/base.width,4096/base.height,Math.sqrt(3500000/(base.width*base.height))),vp=page.getViewport({scale});
     canvas=el('canvas');canvas.width=Math.max(1,Math.ceil(vp.width));canvas.height=Math.max(1,Math.ceil(vp.height));
@@ -367,7 +376,7 @@ function makeContinuousPdf({doc,stage,content,controls,raw,actor,signal,context,
 
   }finally{
    local.signal.removeEventListener('abort',abortDraw);try{page?.cleanup();}catch{}
-   if(canvas&&!stale()){if(canvas.width>0&&canvas.height>0)s.slot.style.aspectRatio=canvas.width+' / '+canvas.height;s.canvas=canvas;s.place.hidden=true;s.slot.append(canvas);clearFallback(s);s.slot.dataset.rendered='true';settle(true);if(!s.png&&raw.byteLength>ordinaryPdfLimit)canvas.toBlob(png=>{if(!stopped&&s.canvas===canvas)keepBitmap(s,png);},'image/png');if(!desired.has(s.n))releasePage(s);}else freeCanvas(canvas);
+   if(canvas&&!stale()){if(canvas.width>0&&canvas.height>0)setPageAspect(s,canvas.width,canvas.height);s.canvas=canvas;s.place.hidden=true;s.slot.append(canvas);clearFallback(s);s.slot.dataset.rendered='true';settle(true);if(!s.png&&raw.byteLength>ordinaryPdfLimit)canvas.toBlob(png=>{if(!stopped&&s.canvas===canvas)keepBitmap(s,png);},'image/png');if(!desired.has(s.n))releasePage(s);}else freeCanvas(canvas);
    if(job===work)job=null;schedule();
   }
  }

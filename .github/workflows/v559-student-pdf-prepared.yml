@@ -4,6 +4,10 @@ on:
     branches: [task/v559-student-pdf-prepared]
 jobs:
   browser:
+    strategy:
+      matrix:
+        test: [v559-student-pdf-prepared.pg.browser.cjs, v559-student-readiness.pg.browser.cjs]
+    timeout-minutes: 4
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright:v1.58.2-noble
     services:
@@ -26,4 +30,4 @@ jobs:
           node-version: 22
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
-      - run: node --test tests/v559-student-pdf-prepared.pg.browser.cjs
+      - run: timeout --kill-after=5s 120s node --test --test-force-exit tests/${{ matrix.test }}

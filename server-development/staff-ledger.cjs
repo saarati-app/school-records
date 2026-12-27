@@ -426,7 +426,7 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false,req
    }
    return {schoolName:(await require('./school-profile-pdf.cjs').profile(c,a)).schoolName,teacher,from,to,...result,names};
   });
-  return require('./v5-staff-rolling-pdf.cjs').renderLedger(data);
+  const renderer=require('./v5-staff-rolling-pdf.cjs');return renderer.renderLedger(scope?renderer.currentLedgerInput(data,scope):data);
  }
  }
 }

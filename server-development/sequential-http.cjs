@@ -42,13 +42,14 @@ if(cleanAcademic){
  const scopedRecord=p.match(/^\/api\/signing\/(?:in-person\/)?records\/([a-zA-Z0-9_-]{1,128})(?:\/|$)/)?.[1]||(p==='/api/signing/pdf-raster'?parsedUrl.searchParams.get('record'):null);
  if(scopedRecord)await store.assertAcademicScope(a,scopedRecord,await cleanTermScope());
 }
+let bypassPreviewSeed=false;
 const pdfResponseProfile=req.method==='GET'&&(/(?:pdf|clean-documents\/templates\/[^/]+)$/.test(p))?await auth.profile(a):null;
 if(pdfResponseProfile)require('./private-pdf-cache.cjs').enter(pdfResponseProfile,req,p);
 // The actual route still performs all authorization, scope and revision
 // checks. Only the completed authorized PDF response may avoid retransmitting
 // an identical exact digest; no private HTTP/browser cache is enabled.
 if(req.method==='GET'&&p.startsWith('/api/signing/')&&req.headers['x-hani-official-export']===undefined){
- const send=res.end;res.end=function(chunk,...args){if(this.statusCode===200&&Buffer.isBuffer(chunk)&&String(this.getHeader('Content-Type')||'').split(';')[0]==='application/pdf'){
+ const send=res.end;res.end=function(chunk,...args){if(!bypassPreviewSeed&&this.statusCode===200&&Buffer.isBuffer(chunk)&&String(this.getHeader('Content-Type')||'').split(';')[0]==='application/pdf'){
   const exact=digest(chunk);this.setHeader('X-Hani-Pdf-Digest',exact);if(['1','manifest'].includes(req.headers['x-hani-pdf-preview'])&&pdfResponseProfile){const ticket=require('./private-pdf-raster.cjs').seed(req,pdfResponseProfile,digest(token),parsedUrl,chunk,exact);if(ticket){this.setHeader('X-Hani-Pdf-Ticket',ticket);if(req.headers['x-hani-pdf-preview']==='manifest'){this.setHeader('X-Hani-Pdf-Manifest','1');this.setHeader('X-Hani-Pdf-Byte-Length',String(chunk.length));this.setHeader('Content-Length','0');return send.call(this,undefined,...args);}}}if(req.headers['x-hani-pdf-digest']===exact){this.setHeader('X-Hani-Pdf-Unchanged','1');this.setHeader('Content-Length','0');return send.call(this,undefined,...args);}
  }return send.call(this,chunk,...args);};
 }
@@ -188,6 +189,7 @@ if(options.studentStore&&(selectedAcademic||cleanAcademic)){if(req.method==='GET
  const waitingCurrent=parsedUrl.searchParams.get('kind')==='waiting'&&!parsedUrl.searchParams.has('date')&&profile.role==='manager'&&scope&&typeof options.staffLedger.waitingFence==='function';
  const bytes=await require('./staff-grouped-archive.cjs').grouped(options.staffLedger,store,profile,parsedUrl.searchParams,scope,waitingCurrent?{onWaitingProof:(check,inline)=>{waitingProof=check;waitingInline=inline;}}:{});
  if(waitingCurrent&&!waitingProof)fail(409,'تغير السجل؛ أعد فتح المعاينة.');
+ if(waitingCurrent&&!waitingInline)bypassPreviewSeed=true;
  const verifyDelivery=async()=>{if(waitingProof)await waitingProof();const verified=await checkRole(await auth.verify(token)),current=await auth.profile(verified);if(current.id!==profile.id||current.role!=='manager'||current.school!==profile.school)fail(403,'Account changed');deliveryVerified=true;};
  const first=(!waitingCurrent||waitingInline)&&req.headers['x-hani-pdf-preview']==='manifest'&&req.headers['x-hani-pdf-first-size']?await require('./private-pdf-raster.cjs').groupedFirstFrame(req,profile,digest(token),parsedUrl,bytes,Number(req.headers['x-hani-pdf-first-size']),waitingProof?verifyDelivery:null):null;
  if(!deliveryVerified)await verifyDelivery();

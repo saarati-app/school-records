@@ -32,6 +32,16 @@ test('explicit active-roster section transition preserves historical timetable',
   await students.profile(m,p.id,'طالب اختباري',1,'1');let pending=await stage.timetableReference(m,true);
   assert.equal(pending.sectionChoices[0].section,'1');assert.equal(pending.sectionChoices[0].requiresExplicit,true);assert.equal(pending.draftPending,true);assert.equal(pending.activationSections,null);
   await assert.rejects(stage.publishTimetableReference(m,{expectedAccount:m.id,revision:pending.revision,effective:'2026-12-27',activation:'saved-profile-assignments'},scope));
+  // Real registration and publication must serialize under the existing
+  // school roster lock. Registration into the previous section arrives first;
+  // publication must re-read the now-ambiguous roster and reject, no phantom.
+  const gate=await pool.connect();let reg,pub;
+  try{await gate.query('BEGIN');await gate.query('SELECT pg_advisory_xact_lock(hashtext($1),74019)',[school]);
+   const waiting=async n=>{const stop=Date.now()+5000;while(Date.now()<stop){const q=await pool.query("SELECT count(*)::int AS n FROM pg_locks WHERE locktype='advisory' AND classid=hashtext($1)::oid AND objid=74019 AND NOT granted",[school]);if(q.rows[0].n>=n)return;await new Promise(r=>setTimeout(r,20));}throw Error('Roster lock waiter absent')};
+   reg=accounts.change(m,{action:'register-student',expectedManager:m.id,name:'طالب سابق في سباق الاختبار',grade:1,section:'أ'});await waiting(1);
+   pub=stage.publishTimetableReference(m,{expectedAccount:m.id,revision:pending.revision,effective:'2026-12-27',sections:{'1':'1'},activation:'confirmed-school-sections'},scope);pub.catch(()=>{});await waiting(2);await gate.query('COMMIT');
+   const added=await reg;await assert.rejects(pub,/حدد الشعب الفعلية/);assert.equal((await stage.timetableReference(m,true)).approvedSections['1'],'أ');await pool.query('UPDATE hani_sign_accounts SET active=false WHERE id=$1',[added.id]);
+  }finally{await gate.query('ROLLBACK').catch(()=>{});gate.release();}
   const raw=require('../server-development/start.cjs').cleanPublicAssets(root,{HANI_PILOT_RELEASE_SHA:'d75c9894582caec78d1134ab3601ce094cb492ec',HANI_PILOT_RELEASE_NUMBER:'559',HANI_PILOT_DEPLOYED_AT:'2026-12-27T00:00:00Z'});
   server=serve(records,auth,raw,{academicTerms:terms,staffLedger:staff,studentStore:students,legacyStage:stage,accountAdmin:accounts,officialIdentity,paperAttendance:true,loginNames:true,notificationInbox:require('../server-development/notification-inbox.cjs').open(pool),ownerDashboard:{allowed:async a=>a.id===m.id},allowInsecureDevelopment:true});
   await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const internal=server.address().port,http=require('node:http');

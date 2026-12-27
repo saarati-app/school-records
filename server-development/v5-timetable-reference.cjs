@@ -131,7 +131,8 @@ async function publishWeek(c,actor,reference,sections,effective,{allowCoreVacanc
    OR (state->'waitingReissue'->'waiting'->>'grade'=$2::text AND state->'waitingReissue'->'waiting'->>'section'=$3 AND state->'waitingReissue'->'waiting'->>'date'>=$4::text)
    OR (state->'cleanDocument'->>'kind'='weekly' AND state->'cleanDocument'->'fields'->>'grade'=$2::text AND state->'cleanDocument'->'fields'->>'section'=$3 AND state->'cleanDocument'->>'date'>=$4::text)) LIMIT 1`,keys);
   if(tasks.rowCount)fail(409,'توجد معاملات مرتبطة بالشعبة السابقة في فترة السريان؛ اختر تاريخًا لاحقًا.');
-  const workflow=(await c.query("SELECT to_regclass('public.hani_student_period_alerts') IS NOT NULL AS alerts")).rows[0].alerts;
+  const tables=(await c.query("SELECT to_regclass('public.hani_student_period_alerts') IS NOT NULL AS alerts,to_regclass('public.hani_student_period_work') IS NOT NULL AS work")).rows[0],workflow=tables.alerts;
+  if(tables.work&&(await c.query('SELECT 1 FROM hani_student_period_work WHERE school=$1 AND grade=$2 AND section=$3 AND day>=$4::date LIMIT 1',keys)).rowCount)fail(409,'توجد متابعات طلاب محفوظة للشعبة السابقة في فترة السريان.');
   if(workflow&&(await c.query('SELECT 1 FROM hani_student_period_alerts WHERE school=$1 AND grade=$2 AND section=$3 AND day>=$4::date LIMIT 1',keys)).rowCount)fail(409,'توجد مهام متابعة مرتبطة بالشعبة السابقة في فترة السريان.');
  }
 

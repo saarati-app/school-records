@@ -138,6 +138,17 @@ function open(pool,{paperAttendance=false,appreciation=false,paperBoundRoster=fa
   // Internal read-only projection for term-waiting preparation. The actual
   // account is revalidated and SQL enforces no writes, including recovery.
   readForWaitingPreparation(session,id){return tx(async c=>{const a=await actor(c,session,{readOnly:true});return projectRecord(c,a,id);},{readOnly:true});},
+  // Internal read-only staff aggregate preparation. Verify persisted
+  // approved bytes independently before reproducing the same manager-only
+  // redacted preview. Rendering is outside the transaction and background
+  // priority; never read identity tables or return original legacy sources.
+  async staffAccountabilityPreparation(session,id,version,{signal=null}={}){
+   const verified=await tx(async c=>{const a=await actor(c,session,{readOnly:true});const r=await read(c,a,id);if(r.version!==version||r.cancelled||r.accountability?.schema!==1||r.source)fail(409,'Current safe accountability required');let archiveDigest=null;
+    if(r.approval){if(!policy.verify(r))fail(409,'Approved snapshot required');const q=await c.query('SELECT approval_digest,byte_digest,pdf FROM hani_sign_pdf_archive WHERE record=$1 AND version=$2',[id,version]),row=q.rows[0];if(!row||row.approval_digest!==r.approval.digest||row.byte_digest!==sha(row.pdf))fail(409,'Archive integrity conflict');archiveDigest=row.byte_digest;}
+    return {record:r,archiveDigest};
+   },{readOnly:true});
+   if(signal?.aborted)fail(503,'Preparation preempted');const pdf=require('./accountability-pdf.cjs'),bytes=verified.record.approval?await pdf.renderForm(verified.record,{priority:'background',printProfile:{},includeCivilId:false,signal}):await pdf.renderHtml(pdf.formHtml(verified.record,{preview:true,includeCivilId:false}),{priority:'background',signal});if(signal?.aborted)fail(503,'Preparation preempted');return {bytes,archiveDigest:verified.archiveDigest};
+  },
   verifyWaitingPreparationArchive(session,id,version){return tx(async c=>{
    const a=await actor(c,session,{readOnly:true});if(!Number.isSafeInteger(version)||version<1)fail(409,'Invalid approved version');
    const r=await read(c,a,id),snapshot=[r,...(r.history||[]).map(h=>h.snapshot)].find(x=>x.version===version);

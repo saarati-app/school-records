@@ -1,7 +1,7 @@
-name: Isolated all manager grouped current PDF source and real first-paint comparison
+name: Isolated manager staff screen-interest preparation and canonical current PDF lifecycle
 on:
   push:
-    branches: [task/astra-v559-manager-grouped-current]
+    branches: [task/astra-v559-manager-staff-preparation]
     paths:
       - 'server-development/**'
       - 'clean-v5/**'
@@ -14,10 +14,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [baseline, candidate]
+        mode: [candidate]
         engine: [webkit, chromium]
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     container: mcr.microsoft.com/playwright:v1.58.2-noble
     services:
       postgres:
@@ -29,6 +29,7 @@ jobs:
         options: --health-cmd "pg_isready -U hani_test -d hani_group_archive" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       HANI_PDF_PYTHON: /usr/bin/python3
+      STAFF_PREP: '1'
       HANI_GROUP_ARCHIVE_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_group_archive
     steps:
       - uses: actions/checkout@v4

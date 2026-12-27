@@ -307,7 +307,7 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false,req
  // This is an internal read-only digest, never an API endpoint.
  async waitingFence(session,scope){try{return await tx(session,async(c,a)=>require('./staff-waiting-fence.cjs').exactFence(c,a,scope),{readOnly:true});}catch(e){if(e.code==='57014'||e.code==='42883'||e.code==='42P01')return null;throw e;}},
  archive(session,scope=null,grantId=null,selectedDay=null,{preparation=false}={}){return tx(session,async(c,a)=>{
-  if(preparation&&(a.role!=='manager'||!scope||grantId||selectedDay!==null))fail(403,'Manager preparation only');
+  if(preparation&&(a.role!=='manager'||!scope||grantId))fail(403,'Manager preparation only');
   const delegated=a.role==='teacher';if(delegated){if(!authorityEnabled||!grantId)fail(403,'Manager only');await authority.readModule(c,session,scope,grantId);}else if(grantId)fail(403,'Invalid authority scope');
   const term=require('./academic-terms.cjs');if(scope)term.checkDates(scope,scope.from,scope.to);// Internal PDF projection. The true term still controls authorization and full event containment.
   if(selectedDay!==null){date(selectedDay);if(!scope||delegated||grantId)fail(403,'Manager term preview only');term.checkDates(scope,selectedDay);}

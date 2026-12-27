@@ -9,9 +9,12 @@ function key(a,scope,fence){return JSON.stringify([a.school,a.id,a.role,scope.ac
 function finish(j,ok){if(job===j)job=null;clearTimeout(j.timer);if(ok)completed++;else discarded++;j.resolve(ok);}
 function schedule(a,scope,fence,run){
  if(a.role!=='manager'||!scope||!/^[a-f0-9]{64}$/.test(fence||''))return false;
- const k=key(a,scope,fence);if(foreground.has(k))return false;if(job)return job.key===k;
+ return scheduleKey(a,key(a,scope,fence),run,'waiting');
+}
+function scheduleKey(a,k,run,family){
+ if(foreground.has(k))return false;if(job)return job.key===k;
  let resolve;const promise=new Promise(r=>resolve=r),controller=new AbortController();
- const entry={key:k,account:a.id,school:a.school,controller,resolve,promise,running:false,timer:null};
+ const entry={key:k,account:a.id,school:a.school,family,controller,resolve,promise,running:false,timer:null};
  job=entry;entry.timer=setTimeout(async()=>{if(job!==entry||controller.signal.aborted){finish(entry,false);return;}entry.running=true;started++;try{const ok=await run(controller.signal);finish(entry,!!ok&&!controller.signal.aborted);}catch{finish(entry,false);}},350);entry.timer.unref?.();return true;
 }
 function cancel(j){if(!j)return;preempted++;j.controller.abort();if(!j.running)finish(j,false);}
@@ -20,6 +23,36 @@ function cancelAccount(account){if(job?.account===account)cancel(job);while(acco
 function interrupt(){cancel(job);}
 function cancelSchool(school){if(job?.school===school)cancel(job);for(const [k,x] of intents)if(x.principal.school===school)dropIntent(k);}
 function beginForeground(a,scope,fence){const k=key(a,scope,fence);foreground.set(k,(foreground.get(k)||0)+1);return ()=>{const n=foreground.get(k)||0;if(n<=1)foreground.delete(k);else foreground.set(k,n-1);};}
+// Portfolio preparation shares the single existing lane. Only an already
+// authorized HTTP route may submit a selection. No token or PDF is stored here.
+function dayKey(value){return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;}
+function derivedKey(a,scope,selection){
+ if(!['manager','teacher','supervisor'].includes(a?.role)||!a.id||!a.school||!scope?.academicYear||!scope?.semester||!scope?.from||!scope?.to||!Number.isSafeInteger(scope.revision)||!selection)return null;
+ const common=[a.school,a.id,a.role,scope.academicYear,scope.semester,scope.revision,scope.from,scope.to],family=selection.family,route=selection.route;
+ if(family==='portfolio'){
+  if(!['teacher-portfolio/pdf','director-portfolio/pdf','supervisor-portfolio/pdf'].includes(route)||!['teacher','director'].includes(selection.kind)||typeof selection.owner!=='string'||!selection.owner||typeof selection.year!=='string')return null;
+  if((a.role==='teacher'&&(route!=='teacher-portfolio/pdf'||selection.kind!=='teacher'||selection.owner!==a.id))||(a.role==='supervisor'&&route!=='supervisor-portfolio/pdf')||(a.role==='manager'&&(route==='supervisor-portfolio/pdf'||(route==='director-portfolio/pdf'&&(selection.kind!=='director'||selection.owner!==a.id))||(route==='teacher-portfolio/pdf'&&selection.kind!=='teacher'))))return null;
+  return JSON.stringify(['derived',family,...common,route,selection.kind,selection.owner,selection.year]);
+ }
+ if(a.role!=='manager')return null;
+ if(family==='student'&&route==='attendance/daily.pdf'){
+  if(!dayKey(selection.date)||selection.date<scope.from||selection.date>scope.to)return null;
+  return JSON.stringify(['derived',family,...common,route,selection.date]);
+ }
+ if(family==='staff-grouped'&&route==='staff-ledger/archive.pdf'){
+  const {kind,date,teacher,fence}=selection;
+  if(!/^[a-f0-9]{64}$/.test(fence||'')||!['day','accountability','cumulative'].includes(kind))return null;
+  if(kind==='day'&&(!dayKey(date)||date<scope.from||date>scope.to||teacher!=null))return null;
+  if(['accountability','cumulative'].includes(kind)&&(date!=null||typeof teacher!=='string'||!teacher))return null;
+  return JSON.stringify(['derived',family,...common,route,kind,date??null,teacher??null,fence]);
+ }
+ return null;
+}
+function scheduleDerived(a,scope,selection,run){const k=derivedKey(a,scope,selection);return !!k&&typeof run==='function'&&scheduleKey(a,k,run,selection.family);}
+function beginDerivedForeground(a,scope,selection){const k=derivedKey(a,scope,selection);if(!k)return ()=>{};if(job?.key===k&&!job.running)cancel(job);foreground.set(k,(foreground.get(k)||0)+1);return ()=>{const n=foreground.get(k)||0;if(n<=1)foreground.delete(k);else foreground.set(k,n-1);};}
+function joinDerived(a,scope,selection){const k=derivedKey(a,scope,selection);if(!k||job?.key!==k)return null;if(!job.running){cancel(job);return null;}joined++;return job.promise;}
+function cancelDerived(a,scope,selection){const k=derivedKey(a,scope,selection);if(k&&job?.key===k)cancel(job);}
+function cancelDerivedSchool(school,family='portfolio'){if(['portfolio','student','staff-grouped'].includes(family)&&job?.family===family&&job.school===school)cancel(job);}
 function join(a,scope,fence){if(!job||job.key!==key(a,scope,fence))return null;if(!job.running){cancel(job);return null;}joined++;return job.promise;}
 function stats(){return {started,completed,discarded,joined,preempted,committedScheduled,committedSkipped,interests:interest.size,intents:intents.size,active:job?.running?1:0,queued:job&&!job.running?1:0};}
 function scheduleWaitingArtifact(staff,store,principal,selected,fence,{rememberManager=true,auth=null}={}){if(!auth?.hasActiveSession)return false;if(rememberManager)rememberInterest(principal,selected);const live=async()=>{const ok=await auth.hasActiveSession(principal.id,principal.school,'manager');if(!ok)cancelAccount(principal.id);return ok;};const query=new URLSearchParams({kind:'waiting',expectedAccount:principal.id,sessionRole:'manager'});return schedule(principal,selected,fence,async signal=>require('./private-pdf-cache.cjs').runWaitingPreparation(principal,selected,async()=>{
@@ -69,4 +102,4 @@ function afterCommittedMutation(auth,staff,store,account,roleHint,scope){
    if(!auth.hasActiveSession||!await auth.hasActiveSession(principal.id,principal.school,'manager')){cancelAccount(principal.id);committedSkipped++;return;}enqueueCommitted(auth,staff,store,principal,selected);
   }catch{committedSkipped++;}},0);timer.unref?.();
 }
-module.exports={scheduleWaitingArtifact,afterCommittedMutation,join,beginForeground,cancelAccount,cancelSchool,interrupt,stats};
+module.exports={scheduleWaitingArtifact,afterCommittedMutation,join,beginForeground,cancelAccount,cancelSchool,interrupt,stats,scheduleDerived,beginDerivedForeground,joinDerived,cancelDerived,cancelDerivedSchool};

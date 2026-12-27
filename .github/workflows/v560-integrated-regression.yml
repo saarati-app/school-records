@@ -23,6 +23,7 @@ jobs:
           - {name: student-prep, db: hani_day_seal, variable: HANI_DAY_SEAL_DB, file: v559-student-prep-ui.pg.browser.cjs}
           - {name: student-prep-http, db: hani_day_seal, variable: HANI_DAY_SEAL_DB, file: v559-student-prep-http.pg.cjs}
           - {name: section, db: hani_section_transition, variable: HANI_SECTION_TRANSITION_DB, file: v560-section-transition.pg.browser.cjs}
+          - {name: hodoor, db: hani_hodoor_prep, variable: HANI_HODOOR_PREP_DB, file: v560-hodoor-prep.pg.browser.cjs}
           - {name: signature, db: hani_v555_task, variable: HANI_V555_TASK_DB, file: v555-compact-task-ink.pg.browser.cjs}
         exclude:
           - {engine: webkit, suite: {name: readiness, db: hani_day_seal, variable: HANI_DAY_SEAL_DB, file: v559-student-readiness.pg.browser.cjs}}
@@ -70,4 +71,5 @@ jobs:
           if [[ "$TEST_SUITE" == portfolio ]]; then node --test tests/v559-derived-pdf-lane.test.cjs; fi
           if [[ "$TEST_SUITE" == student-prep ]]; then timeout --kill-after=5s 155s node --test --test-force-exit "tests/$TEST_FILE";
           elif [[ "$TEST_SUITE" == student-prep-http ]]; then timeout --kill-after=5s 90s node --test --test-force-exit "tests/$TEST_FILE";
+          elif [[ "$TEST_SUITE" == hodoor ]]; then timeout --kill-after=5s 210s node --test --test-force-exit "tests/$TEST_FILE";
           else node --test "tests/$TEST_FILE"; fi

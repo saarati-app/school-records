@@ -34,6 +34,7 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils python3-pil
+      - run: bash -n deploy/mrfqy-staging-update.sh && test "$(cut -d' ' -f2 deploy/supervisor-review-title-release.txt)" = "$(sha256sum server-development/migrations/supervisor-review-title-v2.sql | cut -d' ' -f1)"
       - run: node --test tests/v561-compact-review-footer.pg.browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()

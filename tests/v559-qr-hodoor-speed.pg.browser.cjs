@@ -80,8 +80,12 @@ test('actual QR shared supervisor, private records, long stored PDF and manager 
   // Warm-up above was direct non-preview bytes of a different document, never the two stored PDFs.
   await probeStart(page);await timeOpen(page,page.getByRole('button',{name:'تقرير اختباري محفوظ قصير',exact:true}),2,requests,'supervisor-stored-one');
   await timeOpen(page,page.getByRole('button',{name:'تقرير اختباري محفوظ طويل',exact:true}),41,requests,'supervisor-stored-forty',{long:true});
+  const mc=await browser.newContext(opts),managerToken=await auth.issue(m.id);await mc.addCookies([{name:'hani_session_manager',value:managerToken,url:origin,httpOnly:true,sameSite:'Strict'}]);
+  const mp=await mc.newPage(),mr=[];mp.on('response',r=>{const url=new URL(r.url());if(/\/pdf(?:$)|pdf-raster|\.pdf$/.test(url.pathname))mr.push({route:url.pathname.split('/').pop(),status:r.status(),inline:r.headers()['x-hani-pdf-first-page']==='1',at:performance.now()});});
+  await mp.goto(origin+'/clean-v5/index.html?role=manager&view=hodoor');const agg=mp.getByRole('button',{name:/السجل الكامل PDF/});await agg.waitFor();await probeStart(mp);await timeOpen(mp,agg,totalHodoorPages,mr,'hodoor-aggregate',{long:true});await mc.close();
+
   await page.goto(origin+'/clean-v5/index.html?role=supervisor&view=guides');
-  const guide=page.getByRole('button',{name:/الإجراءات التنفيذية للائحة تقويم الطالب/});await guide.waitFor();await probeStart(page);await timeOpen(page,guide,32,requests,'public-guide-32',{long:true});
+  const guide=page.getByRole('button',{name:/الإجراءات التنفيذية للائحة تقويم الطالب/});await guide.waitFor();assert.equal((await sc.request.get(ep+'/clean-documents/catalog',{headers:sh})).status(),403);await probeStart(page);await timeOpen(page,guide,32,requests,'public-guide-32',{long:true});
   // Actual supervisor timetable after authenticated QR, then one approved edit.
   await page.goto(origin+'/clean-v5/index.html?role=supervisor&view=timetable');const cell=page.locator('[data-subject=SCI]').first();await cell.waitFor();assert.match(await cell.getAttribute('title'),/معلم تجريبي/);
   await students.prepare(m,date,scope);const beforeDay=await students.list(m,date);const oldPublished=await stage.timetableReference(m,true);
@@ -95,9 +99,6 @@ test('actual QR shared supervisor, private records, long stored PDF and manager 
   const planned=await staff.waitingPlan(m,{expectedAccount:m.id,events:[{key:'qr-post-edit-'+engine,teacher:o.id,kind:'absence',from:'2026-12-28',to:'2026-12-28',note:''}],createDrafts:true,choices:{}},scope);assert.ok(planned.days.flatMap(d=>d.jobs).some(j=>j.original===o.id));
   console.log('V559_TIMETABLE_SINGLE_PUBLISHED_SOURCE_PASS',JSON.stringify({engine,initialDate:date,effective:newDate,oldDaysPreserved:true,managerTeacherSupervisorCurrent:true,studentAndWaitingFollow:true}));
   await sc.close();
-  const mc=await browser.newContext(opts),managerToken=await auth.issue(m.id);await mc.addCookies([{name:'hani_session_manager',value:managerToken,url:origin,httpOnly:true,sameSite:'Strict'}]);
-  const mp=await mc.newPage(),mr=[];mp.on('response',r=>{const url=new URL(r.url());if(/\/pdf(?:$)|pdf-raster|\.pdf$/.test(url.pathname))mr.push({route:url.pathname.split('/').pop(),status:r.status(),inline:r.headers()['x-hani-pdf-first-page']==='1',at:performance.now()});});
-  await mp.goto(origin+'/clean-v5/index.html?role=manager&view=hodoor');const agg=mp.getByRole('button',{name:/السجل الكامل PDF/});await agg.waitFor();await probeStart(mp);await timeOpen(mp,agg,totalHodoorPages,mr,'hodoor-aggregate',{long:true});await mc.close();
   console.log('V559_SUPERVISOR_PERMISSIONS_PASS',engine);
  }finally{if(browser)await browser.close();if(link)await new Promise(r=>link.close(r));if(server)await new Promise(r=>server.close(r));await pool.end();}
 });

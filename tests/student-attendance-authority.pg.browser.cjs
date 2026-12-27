@@ -10,10 +10,11 @@ test('actual student delegated workspace is same-session, exclusive, revocable a
  const pool=new Pool({connectionString:db.href}),auth=sessions(pool),records=require('../server-development/sequential-store.cjs').open(pool,{numbering:true,requireApprovalStamp:true}),stage=require('../server-development/legacy-stage.cjs').open(pool),students=require('../server-development/student-store.cjs').open(pool,{boundRoster:true,requireApprovalStamp:true}),terms=require('../server-development/academic-terms.cjs').open(pool),identity=require('../server-development/manager-identity.cjs').open(pool);
  const adapter=require('../server-development/student-attendance-authority.cjs').open(students);let server,chrome,safari;
  try{
-  for(const f of ['schema.sql','sessions.sql','account-login-name.sql','legacy-stage.sql','staff-account-binding.sql','student-schema.sql','student-period-workflow.sql','student-period-replay.sql','daily-device.sql','notification-receipts.sql','academic-terms.sql','student-day-closure.sql','manager-identity.sql','school-authority.sql','school-authority-coverage.sql'])await pool.query(fs.readFileSync(path.join(root,'server-development',f),'utf8'));
+  for(const f of ['schema.sql','sessions.sql','account-login-name.sql','legacy-stage.sql','staff-account-binding.sql','student-schema.sql','student-period-workflow.sql','student-period-replay.sql','daily-device.sql','notification-receipts.sql','academic-terms.sql','student-day-closure.sql','manager-identity.sql','school-authority.sql','school-authority-coverage.sql','student-official-identity.sql'])await pool.query(fs.readFileSync(path.join(root,'server-development',f),'utf8'));
   const R=require('../server-development/school-authority-runtime.cjs'),schoolAuthority=R.open(pool,{adapters:[adapter]});await R.ready(pool,{required:false,capabilities:schoolAuthority.capabilities});
+  const officialIdentity=require('../server-development/student-official-identity.cjs').open(pool);await officialIdentity.ready();
   const generation='2'.repeat(40),assets=require('../server-development/start.cjs').cleanPublicAssets(root,{HANI_PILOT_RELEASE_SHA:'1'.repeat(40),HANI_PILOT_RELEASE_NUMBER:'954',HANI_CLEAN_GENERATION:generation,HANI_PILOT_DEPLOYED_AT:'2026-12-24T00:00:00Z'});
-  server=serve(records,auth,assets,{cleanCutover:true,cleanGeneration:generation,allowInsecureDevelopment:true,academicTerms:terms,legacyStage:stage,managerIdentity:identity,studentStore:students,schoolAuthority,staffLedger:require('../server-development/staff-ledger.cjs').open(pool,{boundRoster:true}),accountAdmin:require('../server-development/account-admin.cjs').open(pool),notificationInbox:require('../server-development/notification-inbox.cjs').open(pool)});await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port;chrome=await chromium.launch();safari=await webkit.launch();
+  server=serve(records,auth,assets,{cleanCutover:true,cleanGeneration:generation,allowInsecureDevelopment:true,academicTerms:terms,legacyStage:stage,managerIdentity:identity,studentStore:students,officialIdentity,schoolAuthority,staffLedger:require('../server-development/staff-ledger.cjs').open(pool,{boundRoster:true}),accountAdmin:require('../server-development/account-admin.cjs').open(pool),notificationInbox:require('../server-development/notification-inbox.cjs').open(pool)});await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});const origin='http://127.0.0.1:'+server.address().port;chrome=await chromium.launch();safari=await webkit.launch();
   const today=(await pool.query("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Riyadh')::date::text AS d")).rows[0].d;let date=today;while(new Date(date+'T12:00:00Z').getUTCDay()>4)date=next(date,-1);const weekday=new Date(date+'T12:00:00Z').getUTCDay();
   for(const [engine,opts,key,mode] of [[chrome,{viewport:{width:1180,height:820}},'desktop','acting'],[safari,{...devices['iPad Mini'],viewport:{width:1024,height:768}},'ipad','responsibility'],[safari,{...devices['iPhone 13']},'iphone','acting']]){
    const school='student-authority-'+key,m={id:school+'-manager',role:'manager',school},t={id:school+'-teacher',role:'teacher',school},p={id:school+'-parent',role:'parent',school},p2={id:school+'-other-parent',role:'parent',school},a={id:school+'-a',role:'student',school},b={id:school+'-b',role:'student',school},pass='SyntheticProof1234';
@@ -81,6 +82,24 @@ test('actual student delegated workspace is same-session, exclusive, revocable a
     await assert.rejects(students.absenceSeen(p,a.id,date),e=>e.status===404);
     assert.equal((await require('../server-development/notification-inbox.cjs').open(pool).list(p)).items.some(x=>x.kind==='daily-absence'),false);
 
+    // Real application roster routes: create, edit and deactivate each return to the list.
+    await page.goto(origin+'/clean-v5/index.html?role=manager&view=students');
+    await page.getByRole('button',{name:'إضافة طالب',exact:true}).click();
+    await page.getByLabel('الاسم',{exact:true}).fill('Student Draft '+key);
+    await page.getByLabel('الشعبة',{exact:true}).fill('A');
+    const unexpected=[];const answerDialog=d=>{unexpected.push(d.message());void d.accept();};page.on('dialog',answerDialog);
+    await page.getByRole('button',{name:'حفظ الطالب',exact:true}).click();
+    await page.getByRole('heading',{name:'الطلاب وأولياء أمورهم',exact:true}).waitFor();
+    await page.getByRole('button',{name:new RegExp('Student Draft '+key)}).click();
+    await page.getByLabel('الاسم',{exact:true}).fill('Student Edited '+key);
+    await page.getByRole('button',{name:'حفظ الطالب',exact:true}).click();
+    await page.getByRole('heading',{name:'الطلاب وأولياء أمورهم',exact:true}).waitFor();
+    assert.equal(unexpected.length,0,'saving must not prompt an unrelated abandon confirmation');
+    await page.getByRole('button',{name:new RegExp('Student Edited '+key)}).click();
+    await page.getByRole('button',{name:'إزالة الطالب من القائمة النشطة',exact:true}).click();
+    await page.getByRole('heading',{name:'الطلاب وأولياء أمورهم',exact:true}).waitFor();
+    assert.equal(await page.getByRole('button',{name:new RegExp('Student Edited '+key)}).count(),0);
+    assert.equal(unexpected.length,1,'deactivation asks only the intended confirmation');page.off('dialog',answerDialog);
     console.log('HANI_STUDENT_AUTHORITY_HTTP_PASS',key,mode);
    }finally{await ctx.close();}
   }

@@ -211,6 +211,11 @@ test('manager grouped accountability, dated waiting, and two-sheet cumulative re
   // authorized active interest invalidates source data but starts no prep.
   const logoutToken=await auth.issue(m.id),logout=await fetch(origin+'/api/signing/role-logout',{method:'POST',headers:{Authorization:'Bearer '+logoutToken,'x-hani-role':'manager','Content-Type':'application/json'},body:JSON.stringify({expectedAccount:m.id})});assert.equal(logout.status,200);assert.equal(queue.stats().interests,0);
   const noInterest=queue.stats(),independentDuty=termIndex.waiting.find(w=>w.date===fixtureDates.at(-5));await signActual(independentDuty);await waitUntil(()=>queue.stats().committedSkipped>noInterest.committedSkipped);assert.equal(queue.stats().committedScheduled,noInterest.committedScheduled);assert.equal(queue.stats().active,0);console.log('ASTRA_COMMITTED_TEACHER_WITHOUT_MANAGER_INTEREST_REFUSED_PASS');
+  // Administrative session revocation (not just UI logout) must suppress
+  // queued preparation when the manager no longer has any live session.
+  const beforeRevocation=queue.stats(),revocationRequest=await fetch(origin+'/api/signing/'+termUrl,{headers:{...termHeaders,'X-Hani-Pdf-Prepare':'1'}});assert.equal(revocationRequest.status,202);assert.equal((await revocationRequest.json()).accepted,true);
+  await pool.query('DELETE FROM hani_sign_sessions WHERE account=$1',[m.id]);await waitUntil(()=>queue.stats().discarded>beforeRevocation.discarded&&!queue.stats().active&&!queue.stats().queued);assert.equal(queue.stats().completed,beforeRevocation.completed);assert.equal(queue.stats().interests,0);
+  assert.equal((await call(termUrl,termHeaders)).status,401);const freshManager=await auth.issue(m.id);managerHeaders.cookie='hani_session_manager='+freshManager;termHeaders.cookie=managerHeaders.cookie;console.log('ASTRA_COMMITTED_REVOKED_ALL_SESSIONS_PREP_REFUSED_PASS');
   // A prior V5.58 confirmed document-only tombstone needs foreground
   // reconciliation. A prepare request must refuse without touching evidence.
   const oldEvent=termBefore.teachers.find(x=>x.id===ta.id).events.find(x=>x.from===fixtureDates[0]),legacy=await records.read(m,oldEvent.draft.id);

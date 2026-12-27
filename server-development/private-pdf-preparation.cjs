@@ -22,9 +22,10 @@ function cancelSchool(school){if(job?.school===school)cancel(job);for(const [k,x
 function beginForeground(a,scope,fence){const k=key(a,scope,fence);foreground.set(k,(foreground.get(k)||0)+1);return ()=>{const n=foreground.get(k)||0;if(n<=1)foreground.delete(k);else foreground.set(k,n-1);};}
 function join(a,scope,fence){if(!job||job.key!==key(a,scope,fence))return null;if(!job.running){cancel(job);return null;}joined++;return job.promise;}
 function stats(){return {started,completed,discarded,joined,preempted,committedScheduled,committedSkipped,interests:interest.size,intents:intents.size,active:job?.running?1:0,queued:job&&!job.running?1:0};}
-function scheduleWaitingArtifact(staff,store,principal,selected,fence,{rememberManager=true}={}){if(rememberManager)rememberInterest(principal,selected);const query=new URLSearchParams({kind:'waiting',expectedAccount:principal.id,sessionRole:'manager'});return schedule(principal,selected,fence,async signal=>require('./private-pdf-cache.cjs').runWaitingPreparation(principal,selected,async()=>{
- const bytes=await require('./staff-grouped-archive.cjs').grouped(staff,store,principal,query,selected,{preparation:true,expectedFence:fence,signal});
- if(signal.aborted||await staff.waitingFence(principal,selected)!==fence)return false;
+function scheduleWaitingArtifact(staff,store,principal,selected,fence,{rememberManager=true,auth=null}={}){if(!auth?.hasActiveSession)return false;if(rememberManager)rememberInterest(principal,selected);const live=async()=>{const ok=await auth.hasActiveSession(principal.id,principal.school,'manager');if(!ok)cancelAccount(principal.id);return ok;};const query=new URLSearchParams({kind:'waiting',expectedAccount:principal.id,sessionRole:'manager'});return schedule(principal,selected,fence,async signal=>require('./private-pdf-cache.cjs').runWaitingPreparation(principal,selected,async()=>{
+ if(!await live()||signal.aborted)return false;
+ const bytes=await require('./staff-grouped-archive.cjs').grouped(staff,store,principal,query,selected,{preparation:true,expectedFence:fence,signal,preparationStillAllowed:live});
+ if(signal.aborted||!await live()||await staff.waitingFence(principal,selected)!==fence)return false;
  await require('./private-pdf-raster.cjs').primePreparedFirstPage(principal,bytes,1440);return !signal.aborted;
 }));}
 // Interest is an in-memory *manager authorization descriptor*, not a session.
@@ -39,14 +40,14 @@ function rememberInterest(principal,scope){
  interest.delete(k);while(interest.size>=MAX_INTEREST)interest.delete(interest.keys().next().value);
  interest.set(k,{principal:{id:principal.id,school:principal.school,role:'manager'},scope:{...scope},until:now+INTEREST_TTL});
 }
-function enqueueCommitted(staff,store,principal,scope){
+function enqueueCommitted(auth,staff,store,principal,scope){
  const k=termKey(principal.school,scope);dropIntent(k);while(intents.size>=MAX_INTEREST)dropIntent(intents.keys().next().value);
  const item={principal,scope:{...scope},staff,store,timer:null,cancelled:false,attempts:0};intents.set(k,item);
  const retry=()=>{item.timer=setTimeout(run,650);item.timer.unref?.();};
  async function run(){
   if(item.cancelled||intents.get(k)!==item)return;
   try{const fence=await staff.waitingFence(principal,scope);if(item.cancelled||intents.get(k)!==item)return;if(!fence){dropIntent(k);committedSkipped++;return;}
-   if(scheduleWaitingArtifact(staff,store,principal,scope,fence,{rememberManager:false})){dropIntent(k);committedScheduled++;return;}
+   if(scheduleWaitingArtifact(staff,store,principal,scope,fence,{rememberManager:false,auth})){dropIntent(k);committedScheduled++;return;}
    // An interrupted/finishing preparation may occupy the single lane
    // briefly. Try a bounded number of times; do not compete with foreground.
    if(++item.attempts<3){retry();return;}dropIntent(k);committedSkipped++;
@@ -65,7 +66,7 @@ function afterCommittedMutation(auth,staff,store,account,roleHint,scope){
    let principal;
    if(live.role==='manager'){principal={id:live.id,school:live.school,role:'manager'};rememberInterest(principal,selected);}
    else {const k=termKey(live.school,selected),lease=interest.get(k);if(!lease||lease.until<=Date.now()||!sameScope(lease.scope,selected)){committedSkipped++;return;}principal={...lease.principal};}
-   enqueueCommitted(staff,store,principal,selected);
+   if(!auth.hasActiveSession||!await auth.hasActiveSession(principal.id,principal.school,'manager')){cancelAccount(principal.id);committedSkipped++;return;}enqueueCommitted(auth,staff,store,principal,selected);
   }catch{committedSkipped++;}},0);timer.unref?.();
 }
 module.exports={scheduleWaitingArtifact,afterCommittedMutation,join,beginForeground,cancelAccount,cancelSchool,interrupt,stats};

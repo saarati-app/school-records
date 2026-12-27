@@ -80,13 +80,47 @@ stop_maintenance(){
     maintenance_started=false
   fi
 }
+candidate_repair_failure_report(){
+  # Candidate logs may contain sensitive data. Never print raw output. Parse
+  # only the two explicitly structured repair markers, retaining allowlisted
+  # aggregate counts, booleans and a fixed error category.
+  podman logs "$app" 2>&1 | python3 -c '
+import json,sys
+numeric={"scopes","before","reconciled","waitingRemoved","remaining","legacyFormalReconciled","legacyDocumentReconciled","legacyBlocked409","legacyBlocked404"}
+automatic={"active","orphan","proven","unproven"}
+coverage={"ledgerOccurrences","activeAccountability","missingAccountability","mismatchedAccountability","documentCancelled","simpleConfirmed","legacyDocumentConfirmed","legacyFormalConfirmed","formalMismatchOrOtherActor","unverifiedCancelled","waitingActive","waitingCoveringActive","waitingCoveringMissing","waitingCoveringCancelled","waitingCoveringFormal","waitingCoveringAmbiguous","waitingNoCover","waitingProvenTyped","waitingProvenAudit","waitingUnprovenOnConfirmed"}
+phases={"begin","owner-authorization","reviewed-scopes","coverage-before","simple-repair","legacy-repair","coverage-after","final-owner-authorization","unresolved","commit"}
+codes={"42501","42P01","42703","23505","23503","23514","40001","40P01","57014"}
+def counts(x,keys):
+ return {k:v for k,v in x.items() if k in keys and type(v) is int and 0<=v<=10000000} if isinstance(x,dict) else {}
+found=False
+for line in sys.stdin:
+ for prefix in ("HANI_CONFIRMED_ABSENCE_REPAIR ","HANI_CONFIRMED_ABSENCE_REPAIR_FAILURE "):
+  if not line.startswith(prefix): continue
+  try: x=json.loads(line[len(prefix):])
+  except (ValueError,TypeError): continue
+  if not isinstance(x,dict): continue
+  if prefix.endswith("FAILURE "):
+   v={"phase":x.get("phase") if x.get("phase") in phases else "unknown","code":x.get("code") if x.get("code") in codes else None,"status":x.get("status") if x.get("status") in (400,403,404,409,503) else None}
+  else:
+   v=counts(x,numeric)
+   for k in ("authorized","committed"):
+    if type(x.get(k)) is bool: v[k]=x[k]
+   for k in ("automaticBefore","automaticAfter"): v[k]=counts(x.get(k),automatic)
+   for k in ("coverageBefore","coverageAfter"): v[k]=counts(x.get(k),coverage)
+  found=True
+  print("HANI_STAGE_CANDIDATE_REPAIR_DIAGNOSTIC "+json.dumps(v,separators=(",",":")))
+ if line.strip()=="Hani startup failed; check configuration and database schema": print("HANI_STAGE_CANDIDATE_STARTUP_FAILED")
+if not found: print("HANI_STAGE_CANDIDATE_REPAIR_DIAGNOSTIC_UNAVAILABLE")
+' || true
+}
 recover(){
   rc=$?
   trap - EXIT
   stop_maintenance || true
   if [[ "$verify_created" == true ]]; then podman exec "$db" dropdb -U postgres "$verify" >/dev/null 2>&1 || true; fi
   if [[ "$committed" != true && "$stopped" == true ]]; then
-    if [[ "$new_attempted" == true ]]; then podman rm -f "$app" >/dev/null 2>&1 || true; fi
+    if [[ "$new_attempted" == true ]]; then candidate_repair_failure_report; podman rm -f "$app" >/dev/null 2>&1 || true; fi
     if [[ "$clean_reset_prepared" == true ]]; then
       clean_reset_rollback "$db" "$state" "$release_sha" || { echo 'Clean database rollback requires review'; exit 7; }
     fi

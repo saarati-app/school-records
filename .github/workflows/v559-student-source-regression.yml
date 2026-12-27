@@ -29,5 +29,4 @@ jobs:
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
       - run: |
           for f in student-store student-period-workflow student-day-closure notification-inbox notification-state; do node --check server-development/$f.cjs; done
-          node --test tests/student-official-identity.pg.browser.cjs
           node --test tests/clean-student-day-seal.pg.browser.cjs

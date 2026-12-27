@@ -29,7 +29,10 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
       - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
+      - run: node -e 'const {Client}=require("pg");(async()=>{const c=new Client({connectionString:process.env.HANI_CLEAN_DOC_DB});await c.connect();await c.query("CREATE DATABASE hani_weekly_source");await c.end()})().catch(e=>{console.error(e);process.exitCode=1})'
       - run: node --test tests/v559-meeting-source.pg.cjs
+        env:
+          HANI_CLEAN_DOC_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_weekly_source
       - run: node --test tests/clean-documents.pg.browser.cjs
 
       - uses: actions/upload-artifact@v4

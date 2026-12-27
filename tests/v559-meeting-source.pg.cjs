@@ -3,7 +3,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const root=path.join(__dirname,'..'),clean=require('../server-development/clean-documents.cjs'),policy=require('../server-development/sequential-policy.cjs');
 const ink={version:1,strokes:[{width:.014,points:[[.12,.15],[.45,.55],[.88,.2]]}]},hash=x=>createHash('sha256').update(x).digest('hex');
 test('current weekly aggregate and portfolio use exact canonical row versions; approved originals remain immutable',{timeout:120000},async()=>{
- const dsn=new URL(process.env.HANI_CLEAN_DOC_DB);assert.equal(dsn.pathname,'/hani_clean_docs');assert.ok(['127.0.0.1','localhost'].includes(dsn.hostname)||process.env.GITHUB_ACTIONS==='true'&&dsn.hostname==='postgres');
+ const dsn=new URL(process.env.HANI_CLEAN_DOC_DB);assert.equal(dsn.pathname,'/hani_weekly_source');assert.ok(['127.0.0.1','localhost'].includes(dsn.hostname)||process.env.GITHUB_ACTIONS==='true'&&dsn.hostname==='postgres');
  const pool=new Pool({connectionString:dsn.href}),school='weekly-single-source-fixture',m={id:'weekly-source-owner',school,role:'manager'},t={id:'weekly-source-teacher',school,role:'teacher'},student='weekly-source-student';
  try{
  for(const n of ['schema','sessions','student-schema','legacy-stage','staff-account-binding','daily-device','academic-terms','manager-identity','director-portfolio'])await pool.query(fs.readFileSync(path.join(root,'server-development',n+'.sql'),'utf8'));

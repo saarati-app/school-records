@@ -132,5 +132,5 @@ function runHtml(html,schoolStamp,issuerStamp){
  });
 }
 // Aggregate counters useful for fixture diagnostics only; never record content.
-function workerStats(){return {startedWorkers,warmJobs,completedJobs,live:workerSlots.size};}
+function workerStats(){return {startedWorkers,warmJobs,completedJobs,live:workerSlots.size,backgroundActive:!!activeBackground};}
 module.exports={formHtml,renderHtml,workerStats,vectors,logo,renderForm:(r,options)=>renderHtml(formHtml(r,{printProfile:options?.printProfile||{},includeCivilId:options?.includeCivilId===true}),{...options,schoolStamp:require('./approval-stamp.cjs').resource(r)})};

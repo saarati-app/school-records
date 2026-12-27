@@ -96,7 +96,7 @@ async function planEmptyPreparedRebase(c,actor,row,periods,archiveReady,workflow
 // Publish an explicitly confirmed week as a new canonical revision, without
 // overwriting historical attendance, any previously approved revision, or
 // assignments for a different school.
-async function publishWeek(c,actor,reference,sections,effective,{allowCoreVacancies=false}={}){
+async function publishWeek(c,actor,reference,sections,effective,{allowCoreVacancies=false,retireSections=[]}={}){
  const {dayRecord}=require('./student-attendance.cjs'),{findConflict}=require('./timetable-conflicts.cjs');
  if(typeof effective!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(effective)||!Number.isFinite(Date.parse(effective+'T00:00:00Z'))||new Date(effective+'T00:00:00Z').toISOString().slice(0,10)!==effective)fail(400,'حدد تاريخ سريان صحيحًا');
  const groups=reference.grades.map(g=>{
@@ -112,6 +112,29 @@ async function publishWeek(c,actor,reference,sections,effective,{allowCoreVacanc
   })};
  });
  for(let weekday=0;weekday<5;weekday++)await c.query('SELECT pg_advisory_xact_lock(hashtext($1),18400+$2::integer)',[actor.school,weekday]);
+ // A bounded effective retirement is an immutable empty edition, not deletion
+ // of any older table, class, record or signed student/day snapshot.
+ if(!Array.isArray(retireSections)||retireSections.length>6||retireSections.length&&!allowCoreVacancies||new Set(retireSections.map(x=>JSON.stringify([x.grade,x.section]))).size!==retireSections.length)fail(409,'تغيير الشعبة يحتاج اعتمادًا صريحًا.');
+ for(const old of retireSections){
+  if(!Number.isInteger(old.grade)||!safe(old.section,40)||!groups.some(g=>g.grade===old.grade&&g.section!==old.section)||groups.some(g=>g.grade===old.grade&&g.section===old.section))fail(409,'مرجع الشعبة السابقة غير مطابق.');
+  const keys=[actor.school,old.grade,old.section,effective];
+  const pupils=await c.query("SELECT p.student FROM hani_student_profiles p JOIN hani_sign_accounts s ON s.school=p.school AND s.id=p.student AND s.role='student' AND s.active WHERE p.school=$1 AND p.grade=$2 AND p.section=$3 FOR SHARE OF p,s",keys.slice(0,3));
+  if(pupils.rowCount)fail(409,'ما زال هناك طلاب نشطون في الشعبة السابقة؛ لم يتم تغيير الإسناد.');
+  if((await c.query('SELECT 1 FROM hani_class_timetable WHERE school=$1 AND grade=$2 AND section=$3 AND effective >= $4::date LIMIT 1',keys)).rowCount)fail(409,'توجد طبعة جدول للشعبة السابقة في تاريخ السريان أو بعده.');
+  const oldWeek=await c.query('SELECT DISTINCT ON(weekday) weekday,periods FROM hani_class_timetable WHERE school=$1 AND grade=$2 AND section=$3 AND effective<$4::date ORDER BY weekday,effective DESC',keys);
+  if(oldWeek.rowCount!==5||oldWeek.rows.some(x=>!Array.isArray(x.periods)||!x.periods.length))fail(409,'تعذر مطابقة الجدول السابق للشعبة؛ لم يتغير شيء.');
+  if((await c.query("SELECT 1 FROM hani_student_days WHERE school=$1 AND state->'profile'->>'grade'=$2::text AND state->'profile'->>'section'=$3 AND day >= $4::date LIMIT 1",keys)).rowCount)fail(409,'للشعبة السابقة كشوف حضور محفوظة في فترة السريان؛ اختر تاريخًا لاحقًا.');
+  // Never retire an existing dated assignment or signed/pending document.
+  // Historical rows before the effective boundary remain intact.
+  const tasks=await c.query(`SELECT 1 FROM hani_sign_records WHERE school=$1 AND NOT(state?'cancelled') AND (
+   (state->'waitingDuty'->>'grade'=$2::text AND state->'waitingDuty'->>'section'=$3 AND state->'waitingDuty'->>'date'>=$4::text)
+   OR (state->'waitingReissue'->'waiting'->>'grade'=$2::text AND state->'waitingReissue'->'waiting'->>'section'=$3 AND state->'waitingReissue'->'waiting'->>'date'>=$4::text)
+   OR (state->'cleanDocument'->>'kind'='weekly' AND state->'cleanDocument'->'fields'->>'grade'=$2::text AND state->'cleanDocument'->'fields'->>'section'=$3 AND state->'cleanDocument'->>'date'>=$4::text)) LIMIT 1`,keys);
+  if(tasks.rowCount)fail(409,'توجد معاملات مرتبطة بالشعبة السابقة في فترة السريان؛ اختر تاريخًا لاحقًا.');
+  const workflow=(await c.query("SELECT to_regclass('public.hani_student_period_alerts') IS NOT NULL AS alerts")).rows[0].alerts;
+  if(workflow&&(await c.query('SELECT 1 FROM hani_student_period_alerts WHERE school=$1 AND grade=$2 AND section=$3 AND day>=$4::date LIMIT 1',keys)).rowCount)fail(409,'توجد مهام متابعة مرتبطة بالشعبة السابقة في فترة السريان.');
+ }
+
  const rebases=[],closure=require('./student-day-closure.cjs'),archiveReady=allowCoreVacancies&&await closure.ready(c),workflowTables=allowCoreVacancies?(await c.query("SELECT to_regclass('public.hani_student_period_work') IS NOT NULL AS work,to_regclass('public.hani_student_period_alerts') IS NOT NULL AS alerts")).rows[0]:null;if(workflowTables&&workflowTables.work!==workflowTables.alerts)fail(409,'محرك المتابعة غير مكتمل؛ لم يتم تعديل الكشوف.');const workflowReady=workflowTables?.work===true;
  if(archiveReady){
   const dates=(await c.query("SELECT DISTINCT day::text AS day FROM hani_student_days WHERE school=$1 AND day >= $2::date ORDER BY day LIMIT 501",[actor.school,effective])).rows;
@@ -129,12 +152,13 @@ async function publishWeek(c,actor,reference,sections,effective,{allowCoreVacanc
  for(let weekday=0;weekday<5;weekday++){
   const old=(await c.query(`WITH versions AS (SELECT grade,section,effective,periods,lead(effective) OVER(PARTITION BY grade,section ORDER BY effective) AS ends FROM hani_class_timetable WHERE school=$1 AND weekday=$2) SELECT grade,section,effective::text,periods FROM versions WHERE ends IS NULL OR ends>$3::date LIMIT 5001`,[actor.school,weekday,effective])).rows;
   if(old.length>5000)fail(409,'يلزم مراجعة نسخ الجدول السابقة');
-  const unchanged=old.filter(r=>!groups.some(g=>g.grade===r.grade&&g.section===r.section));
+  const unchanged=old.filter(r=>!groups.some(g=>g.grade===r.grade&&g.section===r.section)&&!retireSections.some(g=>g.grade===r.grade&&g.section===r.section));
   for(const group of groups){
    const proposed=group.days[weekday],otherGroups=groups.filter(g=>g!==group).map(g=>({grade:g.grade,section:g.section,effective,periods:g.days[weekday]}));
    if(findConflict(proposed,[...unchanged,...otherGroups]))fail(409,'تعارض حصص في اليوم '+String(weekday+1)+'؛ عدّل تكليف المعلم قبل الاعتماد.');
   }
  }
+ for(const old of retireSections)for(let weekday=0;weekday<5;weekday++){const result=await c.query("INSERT INTO hani_class_timetable(school,grade,section,weekday,effective,periods,approved_by) VALUES($1,$2,$3,$4,$5,'[]'::jsonb,$6) ON CONFLICT DO NOTHING",[actor.school,old.grade,old.section,weekday,effective,actor.id]);if(result.rowCount!==1)fail(409,'تغير الجدول السابق أثناء الاعتماد.');}
  for(const g of groups)for(let weekday=0;weekday<5;weekday++){
   const result=await c.query('INSERT INTO hani_class_timetable(school,grade,section,weekday,effective,periods,approved_by) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7) ON CONFLICT DO NOTHING',[actor.school,g.grade,g.section,weekday,effective,JSON.stringify(g.days[weekday]),actor.id]);
   if(result.rowCount!==1)fail(409,'تغير الجدول أثناء الاعتماد');

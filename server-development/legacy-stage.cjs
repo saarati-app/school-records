@@ -147,7 +147,7 @@ function open(pool,{numbering=false}={}){
    }
    let legacy={pending:false,items:[],unresolved:0};
    if(reference&&row?.payload?.schedule20){const bindingTable=(await c.query("SELECT to_regclass('public.hani_staff_account_bindings') IS NOT NULL AS present")).rows[0].present;const bindings=bindingTable?(await c.query('SELECT source_staff_id,account FROM hani_staff_account_bindings WHERE school=$1',[w.school])).rows:[];legacy=require('./v5-timetable-reference.cjs').legacyAssignmentSuggestions(row.payload,reference,accounts,bindings);}
-   const approved=row?.payload?.v5ApprovedTimetableReference;const saved=reference&&Object.fromEntries(Object.entries(reference).filter(([k])=>k!=='originalPdf'));const canonical=require('../v5-original/raw-central-sync-model.js').canonical;const draftPending=!!saved&&(!approved?.reference||canonical(saved)!==canonical(approved.reference));const activationSections=reference&&draftPending?await exactActivationSections(c,w.school,reference,approved?.sections):null;return {revision:row?.revision||0,actor:w.id,reference,approvedEffective:approved?.effective||null,approvedSections:approved?.sections||{},draftPending,activationSections,accounts,legacyAssignmentSuggestions:legacy.items,legacyAssignmentPending:legacy.pending,legacyAssignmentUnresolved:legacy.unresolved};
+   const approved=row?.payload?.v5ApprovedTimetableReference;const saved=reference&&Object.fromEntries(Object.entries(reference).filter(([k])=>k!=='originalPdf'));const canonical=require('../v5-original/raw-central-sync-model.js').canonical;const sectionChoices=reference?await activationSectionChoices(c,w.school,reference,approved?.sections):null;const draftPending=!!saved&&(!approved?.reference||canonical(saved)!==canonical(approved.reference)||sectionChoices?.some(x=>x.requiresExplicit||x.ambiguous));const activationSections=reference&&draftPending?await exactActivationSections(c,w.school,reference,approved?.sections):null;return {revision:row?.revision||0,actor:w.id,reference,approvedEffective:approved?.effective||null,approvedSections:approved?.sections||{},draftPending,activationSections,sectionChoices,accounts,legacyAssignmentSuggestions:legacy.items,legacyAssignmentPending:legacy.pending,legacyAssignmentUnresolved:legacy.unresolved};
   };
   if(owner)return transaction(a,(c,w)=>q(c,w,false));
   return (async()=>{const c=await pool.connect();try{await c.query('BEGIN');const r=await c.query("SELECT id,school,role FROM hani_sign_accounts WHERE id=$1 AND active=true AND role IN ('teacher','supervisor') FOR SHARE",[a.id]);if(r.rowCount!==1)fail(403,'Forbidden');const w=r.rows[0];let out;
@@ -354,16 +354,20 @@ async function publishTimetableReferenceTx(c,w,b,scope=null){
   for(let weekday=0;weekday<5;weekday++)await c.query('SELECT pg_advisory_xact_lock(hashtext($1),18400+$2::integer)',[w.school,weekday]);
   const old=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1 FOR UPDATE',[w.school])).rows[0];if(!old||old.revision!==b.revision||!old.payload.v5TimetableReference)fail(409,'تغيرت مسودة الجدول؛ أعد تحميلها');
   const svc=require('./v5-timetable-reference.cjs'),reference=svc.normalize(old.payload.v5TimetableReference,(await c.query("SELECT id,role FROM hani_sign_accounts WHERE school=$1 AND active=true AND role IN ('manager','teacher') ORDER BY role,id FOR SHARE",[w.school])).rows);
+  let retireSections=[];
   if(activating){
    const exact=confirmed?await confirmedActivationSections(c,w.school,reference,old.payload.v5ApprovedTimetableReference?.sections,b.sections):await exactActivationSections(c,w.school,reference,old.payload.v5ApprovedTimetableReference?.sections);
    if(!exact||require('../v5-original/raw-central-sync-model.js').canonical(exact)!==require('../v5-original/raw-central-sync-model.js').canonical(b.sections))fail(409,'حدد الشعب الفعلية المطابقة لبيانات الطلاب والجدول قبل التفعيل.');
+   // Section correction is never part of automatic absence activation. It is
+   // only the already-authorized explicit timetable publication at a new date.
+   if(confirmed){const choices=await activationSectionChoices(c,w.school,reference,old.payload.v5ApprovedTimetableReference?.sections);retireSections=choices.flatMap(x=>(x.retireSections||[]).map(section=>({grade:x.grade,section})));}
    if(!reference.assignments.length)fail(409,'احفظ إسناد المعلمين أولًا.');
    const linked=(await c.query("SELECT b.source_staff_id AS source,b.account FROM hani_staff_account_bindings b JOIN hani_sign_accounts a ON a.id=b.account AND a.school=b.school AND a.active=true AND a.role='teacher' WHERE b.school=$1 FOR SHARE OF a",[w.school])).rows;
    const activeRoster=old.payload.staff||[];for(const account of new Set(reference.assignments.map(x=>x.account))){const matches=linked.filter(x=>x.account===account);if(matches.length!==1||activeRoster.filter(x=>String(x.id)===matches[0].source).length!==1||(old.payload.rawRetiredStaff2026||[]).some(x=>String(x.id)===matches[0].source))fail(409,'إسناد مرتبط بمعلم غير متاح؛ راجع ملف المعلم أولًا.');}
    const already=(await c.query("SELECT 1 FROM hani_staff_ledger WHERE school=$1 AND kind='absence' AND to_day >= $2::date LIMIT 1",[w.school,b.effective])).rowCount;
    if(already)fail(409,'توجد مساءلات غياب محفوظة من تاريخ السريان؛ اختر تاريخًا لاحقًا لحماية السجلات السابقة.');
   }
-  const {originalPdf,...schedule}=reference,approved=await svc.publishWeek(c,w,schedule,b.sections,b.effective,{allowCoreVacancies:activating});
+  const {originalPdf,...schedule}=reference,approved=await svc.publishWeek(c,w,schedule,b.sections,b.effective,{allowCoreVacancies:activating,retireSections});
   const payload={...old.payload,v5ApprovedTimetableReference:{reference:schedule,...approved}},manifest=inventory(payload),json=JSON.stringify(payload);
   const q=await c.query('UPDATE hani_legacy_stage SET revision=revision+1,payload=$2::jsonb,updated_by=$3,updated_at=now() WHERE school=$1 AND revision=$4 RETURNING revision',[w.school,json,w.id,b.revision]);if(q.rowCount!==1)fail(409,'تغير الجدول');
   await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[w.school,q.rows[0].revision,json,manifest.sha256,w.id]);
@@ -374,12 +378,22 @@ async function publishTimetableReferenceTx(c,w,b,scope=null){
 async function activationSectionChoices(c,school,reference,approved={}){
  const present=(await c.query("SELECT to_regclass('public.hani_class_timetable') IS NOT NULL AND to_regclass('public.hani_student_profiles') IS NOT NULL AS yes")).rows[0]?.yes;
  if(!present)return null;
- const rows=(await c.query("SELECT grade,section FROM hani_student_profiles WHERE school=$1 UNION SELECT grade,section FROM hani_class_timetable WHERE school=$1",[school])).rows;
- return reference.grades.map(g=>{const matches=[...new Set(rows.filter(x=>Number(x.grade)===g.grade).map(x=>x.section))],old=approved?.[g.grade];const ambiguous=matches.length>1||matches.length===1&&old&&matches[0]!==old;return {grade:g.grade,label:g.label,section:!ambiguous?(matches[0]||old||null):null,ambiguous:!!ambiguous}});
+ // Only actual active roster is authoritative for a currently occupied class.
+ // Old effective revisions are evidence, not alternative live roster names.
+ const roster=(await c.query("SELECT p.grade,p.section FROM hani_student_profiles p JOIN hani_sign_accounts s ON s.school=p.school AND s.id=p.student AND s.role='student' AND s.active WHERE p.school=$1 FOR SHARE OF p,s",[school])).rows;
+ const current=(await c.query("SELECT grade,section FROM (SELECT DISTINCT ON(grade,section,weekday) grade,section,weekday,periods FROM hani_class_timetable WHERE school=$1 ORDER BY grade,section,weekday,effective DESC) x WHERE jsonb_array_length(periods)>0",[school])).rows;
+ return reference.grades.map(g=>{
+  const active=[...new Set(roster.filter(x=>Number(x.grade)===g.grade).map(x=>x.section))],operational=[...new Set(current.filter(x=>Number(x.grade)===g.grade).map(x=>x.section))],old=approved?.[g.grade]||null;
+  if(active.length===1){const section=active[0],extras=operational.filter(x=>x!==section),ambiguous=extras.some(x=>x!==old);
+   return {grade:g.grade,label:g.label,section:ambiguous?null:section,ambiguous,requiresExplicit:!ambiguous&&!!old&&old!==section,retireSections:!ambiguous?extras:[]};
+  }
+  const ambiguous=active.length>1||operational.length>1||operational.length===1&&old&&operational[0]!==old;
+  return {grade:g.grade,label:g.label,section:!ambiguous?(operational[0]||old||null):null,ambiguous:!!ambiguous,requiresExplicit:false,retireSections:[]};
+ });
 }
 async function exactActivationSections(c,school,reference,approved={}){
  const choices=await activationSectionChoices(c,school,reference,approved);
- if(!choices||choices.some(x=>x.ambiguous||typeof x.section!=='string'||!x.section.trim()))return null;
+ if(!choices||choices.some(x=>x.ambiguous||x.requiresExplicit||typeof x.section!=='string'||!x.section.trim()))return null;
  return Object.fromEntries(choices.map(x=>[x.grade,x.section]));
 }
 async function confirmedActivationSections(c,school,reference,approved={},provided){

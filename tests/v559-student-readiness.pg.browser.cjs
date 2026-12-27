@@ -12,7 +12,7 @@ test('Sunday student readiness explains missing exact approved class, auto prepa
  chrome=await chromium.launch();safari=await webkit.launch();
  for(const [engine,opts,key]of[[chrome,{viewport:{width:1280,height:800}},'chromium'],[safari,{...devices['iPad Mini'],viewport:{width:1024,height:768}},'webkit-ipad']]){
   const school='student-ready-'+key,m={id:school+'-manager',role:'manager',school},guardian={id:school+'-parent',role:'parent',school};
-  const teachers=[1,2,5].map(g=>({id:school+'-teacher-'+g,role:'teacher',school,g})),pupils=[1,2,5].flatMap(g=>[1,2].map(n=>({id:school+'-student-'+g+'-'+n,role:'student',school,g})));
+  const teachers=[1,2,5,6].map(g=>({id:school+'-teacher-'+g,role:'teacher',school,g})),pupils=[1,2,5,6].flatMap(g=>(g<=2?[1,2]:[1]).map(n=>({id:school+'-student-'+g+'-'+n,role:'student',school,g})));
   for(const x of [m,guardian,...teachers,...pupils]){await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',[x.id,x.school,x.role]);if(x.role!=='student')await auth.provision(x.id,'SyntheticReady1234');}
   await terms.save(m,{expectedAccount:m.id,reviewed:true,expectedRevision:0,academicYear:'1448',semester:1,from:'2026-08-23',to:'2027-01-07'});const scope=await terms.resolve(m,{academicYear:'1448',semester:1});
   const initial=await stage.write(m,{revision:0,expectedAccount:m.id,payload:{schema:1,school:'مدرسة اختبار',director:'مدير الاختبار',year:'١٤٤٨',staff:teachers.map(t=>({id:'raw-'+t.g,name:'معلم الصف '+t.g,roles:['معلم']})),events:[],students:[],letters:[],meetings:[],duties:[]}});
@@ -35,12 +35,13 @@ test('Sunday student readiness explains missing exact approved class, auto prepa
    // Explicit genuine manager approval from another authorized request,
    // then the already-open attendance screen's existing synchronization
    // must materialize all six records automatically, without a fresh page.
-   const published=await fetch(origin+'/api/signing/v5-timetable-reference/publish',{method:'POST',headers:actualHeaders,body:JSON.stringify({expectedAccount:m.id,revision:draft.revision,effective:date,sections:{'1':'1','2':'1','5':'1'},activation:'confirmed-school-sections'})});assert.equal(published.status,200,await published.text());
-   assert.equal((await pool.query("SELECT count(*)::int AS n FROM hani_class_timetable WHERE school=$1 AND weekday=0 AND effective<=$2",[school,date])).rows[0].n,3);
+   const published=await fetch(origin+'/api/signing/v5-timetable-reference/publish',{method:'POST',headers:actualHeaders,body:JSON.stringify({expectedAccount:m.id,revision:draft.revision,effective:date,sections:{'1':'1','2':'1','5':'1','6':'1'},activation:'confirmed-school-sections'})});assert.equal(published.status,200,await published.text());
+   assert.equal((await pool.query("SELECT count(*)::int AS n FROM hani_class_timetable WHERE school=$1 AND weekday=0 AND effective<=$2",[school,date])).rows[0].n,4);
    await page.evaluate(()=>document.dispatchEvent(new CustomEvent('hani-clean-sync')));
    await page.locator('[data-student] [data-period="1"]').first().waitFor({timeout:30000});assert.equal(await page.locator('[data-student] [data-period="1"]').count(),6);
    const prepared=await students.list(m,date,scope);assert.ok(prepared.every(x=>x.version===1&&x.state.slots[0].status==='unrecorded'&&x.state.slots[0].teacher===teachers.find(t=>t.g===x.state.profile.grade).id));
    assert.equal(await page.getByRole('button',{name:'مراجعة الجدول المعتمد',exact:true}).count(),0);
+   for(const t of teachers){const lessons=await students.lessons(t,date);assert.equal(lessons.length,1);assert.equal(lessons[0].grade,t.g);assert.equal(lessons[0].subject,'علوم');assert.ok(lessons[0].students.every(s=>pupils.some(p=>p.id===s.student&&p.g===t.g)));assert.equal(lessons[0].students.length,pupils.filter(p=>p.g===t.g).length);}
    await page.evaluate(()=>document.dispatchEvent(new CustomEvent('hani-clean-sync')));assert.deepEqual(await students.list(m,date,scope),prepared);
    const t=teachers[0],p=pupils[0],teacherToken=await auth.issue(t.id),teacherHeaders={...actualHeaders,Authorization:'Bearer '+teacherToken,'x-hani-role':'teacher'};
    const mark=await fetch(origin+'/api/signing/attendance/period-workflow',{method:'POST',headers:teacherHeaders,body:JSON.stringify({action:'mark',date,student:p.id,period:1,status:'absent',version:1})});assert.equal(mark.status,200,await mark.text());
@@ -52,6 +53,13 @@ test('Sunday student readiness explains missing exact approved class, auto prepa
    const oldDay=(await students.list(m,'2026-12-20',scope)).find(x=>x.state.student===p.id);assert.equal(oldDay.state.readiness.code,'not-effective');assert.equal(oldDay.state.readiness.effective,date);
    await assert.rejects(students.prepare(m,'2026-12-26',scope),e=>[400,409].includes(e.status));assert.equal((await pool.query("SELECT count(*)::int AS n FROM hani_student_days WHERE school=$1 AND day='2026-12-26'",[school])).rows[0].n,0);
    await page.goto(origin+'/clean-v5/index.html?role=manager&view=student-attendance&date=2026-12-26');await page.getByText('اختر يوم دوام من الأحد إلى الخميس داخل الفصل الدراسي.',{exact:true}).waitFor();assert.equal(await page.locator('[data-student]').count(),0);
+   // Defensive synthetic exact latest empty row: it must not resurrect an older
+   // approved timetable or alter any already-recorded historical attendance.
+   const past=await students.read(m,p.id,date),future='2027-01-03';
+   await pool.query("INSERT INTO hani_class_timetable(school,grade,section,weekday,effective,periods,approved_by) VALUES($1,1,'1',0,$2,'[]'::jsonb,$3)",[school,future,m.id]);
+   const futureState=await students.prepare(m,future,scope);assert.ok(futureState.missing.includes(p.id));assert.equal(futureState.created,4);
+   const futureRows=await students.list(m,future,scope);const retired=futureRows.find(x=>x.state.student===p.id);assert.equal(retired.version,0);assert.equal(retired.state.readiness.code,'not-approved');assert.deepEqual(retired.state.slots,[]);
+   assert.equal((await students.lessons(teachers[0],future)).length,0);assert.deepEqual(await students.read(m,p.id,date),past);
    console.log('HANI_STUDENT_SUNDAY_AUTO_READY_PASS',key);
   }finally{await ctx.close();}
  }

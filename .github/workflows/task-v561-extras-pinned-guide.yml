@@ -1,0 +1,34 @@
+name: Independent clean extras guide pinned-page assurance
+on:
+  push:
+    branches: ['task/v561-extras-pinned-guide-test']
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: test-only
+          POSTGRES_DB: hani_extras
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_EXTRAS_DB: postgresql://hani_test:test-only@postgres:5432/hani_extras
+      HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_PDF_TIMEOUT_MS: '30000'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
+      - run: node --test tests/hani-clean-extras.pg.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: extras-pdf-reader-visual
+          path: test-artifacts/pdf-reader-visual/

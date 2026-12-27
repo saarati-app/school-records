@@ -48,6 +48,7 @@ test('actual student delegated workspace is same-session, exclusive, revocable a
     const row=list.find(x=>x.state.student===a.id);
     await ok(await method(t,prefix+'day',{expectedAccount:t.id,student:a.id,date,version:row.version,status:'absent'},grant.id));
     assert.equal((await method(t,prefix+'day',{expectedAccount:m.id,student:b.id,date,version:1,status:'absent'},grant.id)).status(),400);
+    await ok(await method(t,prefix+'workflow',{action:'absence-evidence',expectedAccount:t.id,date,student:a.id,body:'Manual synthetic absence evidence',attachments:[]},grant.id));
     const versions=(await ok(await method(t,prefix+'list?date='+date,undefined,grant.id))).map(x=>[x.state.student,x.version]);const close={action:'close',expectedAccount:t.id,date,expectedRevision:0,versions,ink,stampRevision:seal.revision};
     assert.equal((await method(t,prefix+'archive',{...close,stamp:{type:'image/png',data:png}},grant.id)).status(),400);
     // Exercise actual delegated signing dialog in each engine; refresh exact changes via page route.
@@ -68,6 +69,13 @@ test('actual student delegated workspace is same-session, exclusive, revocable a
     assert.equal((await method(t,prefix+'archive',{action:'reopen',expectedAccount:t.id,date,expectedRevision:1},grant.id)).status(),403);
     const expired=require('node:crypto').randomUUID();await pool.query("INSERT INTO hani_school_authority_grants(id,school,issuer,grantee,role_label,mode,academic_year,semester,term_revision,from_day,to_day,scopes,reason) SELECT $1,school,issuer,grantee,role_label,mode,academic_year,semester,term_revision,$2,$2,scopes,'expired fixture' FROM hani_school_authority_grants WHERE id=$3",[expired,next(today,-1),grant.id]);
     assert.equal((await method(t,prefix+'list?date='+date,undefined,expired)).status(),403);
+    await ok(await method(p,'attendance/absence-seen',{student:a.id,date}));
+    await ok(await method(p,'attendance/absence-reply',{student:a.id,date,body:'Synthetic parent absence reason',attachments:[]}));
+    await ok(await method(m,'attendance/absence-decision',{student:a.id,date,parent:p.id,decision:'approved',reason:''}));
+    const activeHistory=await ok(await method(m,'attendance/period-workflow/history?student='+a.id+'&from='+date+'&to='+date));
+    assert.ok(activeHistory.days[0].evidence.some(x=>x.kind==='absence-evidence'));
+    assert.ok(activeHistory.days[0].parentEvidence.some(x=>x.body==='Synthetic parent absence reason'));
+
     // Deterministic interleaving: the parent reads the still-closed revision,
     // then a genuine concurrent manager HTTP reopen commits before the PDF row read.
     let raceReopened=false;
@@ -86,6 +94,15 @@ test('actual student delegated workspace is same-session, exclusive, revocable a
     await assert.rejects(students.parentDayPdf(p,date,a.id),e=>e.status===404);
     await assert.rejects(students.absenceSeen(p,a.id,date),e=>e.status===404);
     assert.equal((await require('../server-development/notification-inbox.cjs').open(pool).list(p)).items.some(x=>x.kind==='daily-absence'),false);
+    const currentStudent=await students.read(m,a.id,date);
+    await ok(await method(m,'attendance/'+a.id+'/'+date+'/day',{version:currentStudent.version,status:'present'}));
+    const correctedHistory=await ok(await method(m,'attendance/period-workflow/history?student='+a.id+'&from='+date+'&to='+date));
+    assert.equal(correctedHistory.days[0].evidence.some(x=>x.kind==='absence-evidence'),false);
+    assert.equal(correctedHistory.days[0].parentEvidence.length,0);
+    assert.equal(correctedHistory.days[0].slots.every(x=>x.status==='present'),true);
+    assert.equal((await pool.query("SELECT count(*)::int AS n FROM hani_student_period_work WHERE school=$1 AND student=$2 AND day=$3 AND kind='absence-evidence'",[school,a.id,date])).rows[0].n,1);
+    assert.equal((await pool.query("SELECT count(*)::int AS n FROM hani_absence_replies WHERE school=$1 AND student=$2 AND day=$3 AND status='approved'",[school,a.id,date])).rows[0].n,1);
+    assert.equal(digest(await students.dayArchivePdf(m,date,1,scope)),snap.byte_digest);
 
     // Real application roster routes: create, edit and deactivate each return to the list.
     await page.goto(origin+'/clean-v5/index.html?role=manager&view=students');

@@ -4,6 +4,10 @@ const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 const text=(v,n=2000)=>{if(v===undefined)return '';if(typeof v!=='string'||v.length>n)fail(400,'Invalid text');return v.trim()};
 const closure=require('./student-day-closure.cjs');
 const op=x=>Number.isInteger(x)&&x>=1&&x<=7;
+function absenceContext(state){
+ const absent=new Set(state.slots.filter(p=>p.status==='absent').map(p=>p.period)),fullDay=state.dayDecision==='absent';
+ return {absent,official:fullDay||absent.size>0,applies:period=>fullDay||absent.has(period)};
+}
 const minute=t=>t.getUTCHours()*60+t.getUTCMinutes();
 const nowRiyadh=()=>new Date(Date.now()+10800000);
 function packed(input){return files.validate(input).map(f=>({id:randomUUID(),name:f.name,mime:f.type,sha256:f.sha,data:f.bytes.toString('base64')}))}
@@ -142,7 +146,7 @@ function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=nu
   function add(studentId,x){const data=x.data||x.content.toString('base64');bytes+=data.length;if(bytes>24000000)fail(413,'Export evidence exceeds safe size');ev.push({studentId,date,id:x.id,name:x.name,type:x.mime,data,sha:x.sha256,status:'approved'})}
   const students=[];
   for(const {student,state:s} of q.rows){
-   const absent=new Set(s.slots.filter(p=>p.status==='absent').map(p=>p.period)),official=s.dayDecision==='absent'||absent.size>0,replies=official?approved.filter(x=>x.student===student):[],manuals=official?direct.filter(x=>x.student===student&&(s.dayDecision==='absent'||absent.has(x.period))):[];
+   const {absent,official,applies}=absenceContext(s),replies=official?approved.filter(x=>x.student===student):[],manuals=official?direct.filter(x=>x.student===student&&applies(x.period)):[];
    const periodReplies=educational.filter(x=>x.student===student&&absent.has(x.period)&&x.status==='forwarded'&&x.parent_reply);
    for(const reply of replies){const f=await c.query('SELECT id,name,mime,content,sha256 FROM hani_absence_reply_files WHERE school=$1 AND day=$2 AND student=$3 AND parent=$4 ORDER BY id',[a.school,date,student,reply.parent]);for(const x of f.rows)add(student,x)}
    for(const manual of manuals)for(const x of manual.attachments)add(student,x);
@@ -182,8 +186,9 @@ function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=nu
     const periodSubmitted=submitted.some(x=>x.date===r.date&&x.grade===r.profile?.grade&&x.section===r.profile?.section&&x.period===p.period&&x.teacher===p.teacher);
     return {period:p.period,status:p.status,teacher:p.teacher,subject:p.subject,lateMinutes,fields:f,workflowStatus:record?.status||null,periodSubmitted,noticeId:record?.id||null,attachments:record?evidenceFiles(record.id,record.attachments):[],parentReply:reply?{body:reply.body,signature:reply.signature,attachments:evidenceFiles(record.id,reply.attachments)}:null};
    });
-   const evidence=relevant.filter(x=>x.kind!=='educational').map(x=>({kind:x.kind,period:x.period,note:x.fields.note,attachments:evidenceFiles(x.id,x.attachments)}));
-   const parentEvidence=excuses.filter(x=>x.date===r.date).map(x=>({...x,attachments:x.attachments.map(f=>({...f,url:'/api/signing/attendance/absence-file/'+f.id}))}));
+   const {official,applies}=absenceContext(r);
+    const evidence=relevant.filter(x=>x.kind!=='educational'&&(x.kind!=='absence-evidence'||official&&applies(x.period))).map(x=>({kind:x.kind,period:x.period,note:x.fields.note,attachments:evidenceFiles(x.id,x.attachments)}));
+   const parentEvidence=excuses.filter(x=>official&&x.date===r.date).map(x=>({...x,attachments:x.attachments.map(f=>({...f,url:'/api/signing/attendance/absence-file/'+f.id}))}));
    return {date:r.date,dayDecision:r.dayDecision,leave:r.leave,scopedLeave:r.scopedLeave||{},slots:slotList,evidence,parentEvidence};
   });
   return {student:studentRow.id,name:studentRow.name,from,to,days,counts:counters};

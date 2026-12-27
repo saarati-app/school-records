@@ -399,6 +399,6 @@ async function exactActivationSections(c,school,reference,approved={}){
 async function confirmedActivationSections(c,school,reference,approved={},provided){
  const choices=await activationSectionChoices(c,school,reference,approved);
  if(!choices||!provided||typeof provided!=='object'||Array.isArray(provided)||Object.keys(provided).length!==choices.length)return null;
- const result={};for(const x of choices){const value=provided[x.grade];if(x.ambiguous||typeof value!=='string'||!value.trim()||value!==value.trim()||value.length>40||/[\u0000-\u001f\u007f]/.test(value)||x.section&&x.section!==value)return null;result[x.grade]=value}return result;
+ const gradeOnly=require('./school-grade-authority.cjs').enabled(school),result={};for(const x of choices){const value=provided[x.grade];if(x.ambiguous||gradeOnly&&x.requiresExplicit||typeof value!=='string'||!value.trim()||value!==value.trim()||value.length>40||/[\u0000-\u001f\u007f]/.test(value)||x.section&&x.section!==value||gradeOnly&&!x.section&&value!=='1')return null;result[x.grade]=value}return result;
 }
 module.exports={open,exactActivationSections,activationSectionChoices,confirmedActivationSections,publishTimetableReferenceTx};

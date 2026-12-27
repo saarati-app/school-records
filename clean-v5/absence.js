@@ -114,7 +114,7 @@ function eventCard(view,t,e,compact=false){
  const s=e.draft?.signers?.find(x=>x.role==='teacher');card.dataset.status=e.accountabilityCancelled?'cancelled':e.draft?.approved?'done':s?.state||'new';return card;
 }
 function waitingCard(view,data,w,compact=false){
- const {ctx}=view,title='الحصة '+ar(w.period)+' · الصف '+ar(w.grade)+' / '+w.section,d=w.draft,original=w.originalDocument,cancel=w.formalCancellation;
+ const {ctx}=view,title='الحصة '+ar(w.period)+' · الصف '+ar(w.grade)+(ctx.me?.gradeOnly?'':' / '+w.section),d=w.draft,original=w.originalDocument,cancel=w.formalCancellation;
  const cancelled=w.documentCancelled===true,canReissue=!ctx.authority&&cancelled&&w.canReissueWaitingDocument===true&&original?.id;
  const state=w.calendarConflict?'للمراجعة التقويمية':cancelled?'مستند الانتظار ملغى — التكليف محفوظ':w.documentConflict?'مستند سابق محفوظ':draftState(d);
  const sub=[w.subject,nameOf(data,w.original,ctx)+' ← '+nameOf(data,w.cover,ctx),state].filter(Boolean).join(' · ');
@@ -209,9 +209,9 @@ async function renderNew(view,data){
  const dateProblem=()=>absenceDateError(from.value,to.value,term);
  function changed(){if(busy||committed||retry)return;choices={};void compute()}
  function disableInputs(disabled){teachers.querySelectorAll('input').forEach(i=>i.disabled=disabled);from.disable(disabled);to.disable(disabled);note.disabled=disabled;clear.disabled=disabled;if(saved)saved.disabled=disabled;signCanvas.style.pointerEvents=disabled?'none':'';for(const s of planRows.querySelectorAll('select'))s.disabled=disabled}
- function renderPlan(result){planRows.replaceChildren();let added=0,saved=0;for(const day of result.days||[]){const group=E('div','absence-plan-day');group.append(E('strong','',dayLabel(day.date)));for(const job of [...(day.jobs||[]),...(day.unassigned||[])]){added++;const row=E('div','absence-plan-job');row.append(E('span','','الحصة '+ar(job.period)+' · '+job.subject+' · الصف '+(job.classes||[]).map(c=>ar(c.grade)+' / '+c.section).join(' + ')+' · غائب: '+nameOf(data,job.original,ctx)));
+ function renderPlan(result){planRows.replaceChildren();let added=0,saved=0;for(const day of result.days||[]){const group=E('div','absence-plan-day');group.append(E('strong','',dayLabel(day.date)));for(const job of [...(day.jobs||[]),...(day.unassigned||[])]){added++;const row=E('div','absence-plan-job');row.append(E('span','','الحصة '+ar(job.period)+' · '+job.subject+' · الصف '+(job.classes||[]).map(c=>ar(c.grade)+(ctx.me?.gradeOnly?'':' / '+c.section)).join(' + ')+' · غائب: '+nameOf(data,job.original,ctx)));
   if(job.cover){const select=E('select','');select.setAttribute('aria-label','بديل الحصة '+job.period);for(const id of job.options||[]){const o=E('option','',nameOf(data,id,ctx));o.value=id;select.append(o)}select.value=job.cover;select.onchange=()=>{choices[job.planKey]=select.value;void compute(true)};row.append(select)}else row.append(E('span','muted','لا يوجد بديل متاح'));group.append(row)}
-  for(const w of day.preservedWaiting||[]){saved++;group.append(E('p','absence-preserved','محفوظة: الحصة '+ar(w.period)+' · الصف '+ar(w.grade)+' / '+w.section+' · '+nameOf(data,w.original,ctx)+' ← '+nameOf(data,w.cover,ctx)+(w.approved?' · مكتملة':w.signed?' · موقعة':' · محفوظة')));}
+  for(const w of day.preservedWaiting||[]){saved++;group.append(E('p','absence-preserved','محفوظة: الحصة '+ar(w.period)+' · الصف '+ar(w.grade)+(ctx.me?.gradeOnly?'':' / '+w.section)+' · '+nameOf(data,w.original,ctx)+' ← '+nameOf(data,w.cover,ctx)+(w.approved?' · مكتملة':w.signed?' · موقعة':' · محفوظة')));}
   if(day.skipped&&!result.activation?.lessons?.some(l=>l.date===day.date))group.append(empty(day.skipped==='reviewed-calendar'?'يوم مستثنى بالتقويم.':'لا يوجد جدول معتمد لهذا اليوم.'));
   if(!day.skipped&&!day.jobs?.length&&!day.unassigned?.length&&!day.preservedWaiting?.length&&!result.activation?.lessons?.some(l=>l.date===day.date))group.append(empty('لا توجد حصص للمعلم في هذا اليوم.'));planRows.append(group)}
   planStatus.textContent=[added?ar(added)+' حصة جديدة':'',saved?ar(saved)+' حصة محفوظة لن تتكرر':''].filter(Boolean).join(' · ')||'لا توجد حصص انتظار جديدة.';

@@ -133,7 +133,7 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
   if(r.cancelled||r.version!==ref.version)fail(409,'تغير السجل؛ أعد فتح المعاينة.');
   if(type==='absence'&&!r.id.startsWith('absence-')||type==='waiting'&&!r.id.startsWith('waiting-'))fail(409,'تعارض مصدر المستند');
   if(r.approval)await copy(await (includeIdentity&&type==='absence'?store.exportAccountabilityIdentity(actor,r.id,r.version,scope):approvedPdf(r.id,r.version,true)));
-  else if(type==='waiting'&&r.source){const w=r.waitingDuty||r.waitingReissue?.waiting;await copy(await pdf.renderHtml(note('مستند انتظار قيد التوقيع — معاينة غير معتمدة',[w?fmt(w.date)+' · الحصة '+esc(w.period)+' · الفصل '+esc(w.grade)+' / '+esc(w.section):'تواقيع غير مكتملة','رقم المستند: '+esc(r.transactionNumber||'—')])));await copy(await seq.previewSourceRecord(r));}
+  else if(type==='waiting'&&r.source){const w=r.waitingDuty||r.waitingReissue?.waiting;await copy(await pdf.renderHtml(note('مستند انتظار قيد التوقيع — معاينة غير معتمدة',[w?fmt(w.date)+' · الحصة '+esc(w.period)+' · الفصل '+esc(w.grade)+(require('./school-grade-authority.cjs').enabled(actor.school)?'':' / '+esc(w.section)):'تواقيع غير مكتملة','رقم المستند: '+esc(r.transactionNumber||'—')])));await copy(await seq.previewSourceRecord(r));}
   else if(r.accountability?.schema===1)await copy(preparation?(await store.staffAccountabilityPreparation(actor,r.id,r.version,{signal})).bytes:typeof store.accountabilityPreview==='function'?await store.accountabilityPreview(actor,r.id,r.version):await pdf.renderHtml(pdf.formHtml(r,{preview:true})));
   else if(type==='absence')fail(409,'تعذر عرض نموذج المساءلة السابق بأمان.');
   else if(r.source)await copy(await seq.previewSourceRecord(r));
@@ -208,7 +208,7 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
     }
     if(proof.slots[0].account!==w.cover)fail(409,'تعارض اسم المنتظر مع المستند');
    }
-   const params={schoolName:data.schoolName,day:date,from:date,to:date,rows,names:data.names,daily:true,proofsById,directorProofs,compactArchive:true},size=Buffer.byteLength(waiting.waitingHtml(params));
+   const params={schoolName:data.schoolName,gradeOnly:require('./school-grade-authority.cjs').enabled(actor.school),day:date,from:date,to:date,rows,names:data.names,daily:true,proofsById,directorProofs,compactArchive:true},size=Buffer.byteLength(waiting.waitingHtml(params));
    if(dateBatch.length>=20||batchBytes+size>850000)await flush();
    if(size>850000)fail(413,'توقيعات هذا اليوم كبيرة؛ راجع الأصول الفردية دون حذفها.');
    dateBatch.push(params);batchBytes+=size;

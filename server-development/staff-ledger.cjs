@@ -103,7 +103,7 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false,req
   const text='سجل توزيع الانتظار اليومي\nالتاريخ: '+w.date+'\nالحصة: '+w.period+'\nالفصل: '+w.grade+' / '+w.section+'\nالمادة: '+w.subject+'\nالغائب: '+w.original+'\nالمنتظر: '+w.cover;
   const old=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2 FOR UPDATE',[a.school,id])).rows[0]?.state;
   if(old){if(old.body!==text||old.slots[0]?.account!==w.cover||old.waitingDuty&&!dutyModule.same(dutyModule.row(a.school,old),w))fail(409,'يوجد أصل انتظار بتكليف سابق؛ راجعه قبل إنشاء مستند آخر');return {id,created:false};}
-  const originalNames=await accountabilityNames(c,a,w.original),coverNames=await accountabilityNames(c,a,w.cover),directorName=a.role==='teacher'?authority.batchPrincipalName(c,a):coverNames.managerName;const source=await require('./v5-waiting-identity.cjs').sourceFor({...w,originalName:originalNames.teacherName,coverName:account.role==='manager'?directorName:coverNames.teacherName},directorName||'مدير المدرسة',{coverOnly:true,schoolName:(await require('./school-profile-pdf.cjs').profile(c,a)).schoolName});
+  const originalNames=await accountabilityNames(c,a,w.original),coverNames=await accountabilityNames(c,a,w.cover),directorName=a.role==='teacher'?authority.batchPrincipalName(c,a):coverNames.managerName;const source=await require('./v5-waiting-identity.cjs').sourceFor({...w,originalName:originalNames.teacherName,coverName:account.role==='manager'?directorName:coverNames.teacherName},directorName||'مدير المدرسة',{coverOnly:true,gradeOnly:require('./school-grade-authority.cjs').enabled(a.school),schoolName:(await require('./school-profile-pdf.cjs').profile(c,a)).schoolName});
   const policy=require('./sequential-policy.cjs'),slots=[{id:'cover',account:w.cover,role:account.role}],r=a.role==='manager'?policy.create(a,id,text,slots,source):policy.createDelegatedWaiting(c,a,id,text,slots,source,w);r.waitingDuty={...dutyModule.meta(w,a.id),...(absenceKey?{absenceEventKey:absenceKey}:{})};dutyModule.shape(a.school,r);
   if(numbering)r.transactionNumber=await (a.role==='manager'?require('./document-numbers.cjs').assign(c,a,id):require('./document-numbers.cjs').assign(c,a,id,await authority.authorization(c,a,authority.batchReceiptForDate(c,a,w.date,w.original))));
   await c.query('INSERT INTO hani_sign_records(id,school,version,state) VALUES($1,$2,$3,$4::jsonb)',[id,a.school,r.version,JSON.stringify(r)]);
@@ -401,7 +401,7 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false,req
      const director=valid(stage.payload?.director);if(director&&director!=='مدير المدرسة'&&stage.updated_by===a.id&&managers.length===1&&managers[0].id===a.id)names[a.id]=director;
     }
    }
-   return {schoolName:(await require('./school-profile-pdf.cjs').profile(c,a)).schoolName,day:from,from,to,rows,names,daily};
+   return {schoolName:(await require('./school-profile-pdf.cjs').profile(c,a)).schoolName,gradeOnly:require('./school-grade-authority.cjs').enabled(a.school),day:from,from,to,rows,names,daily};
   });
   return require('./v5-staff-waiting-report.cjs').renderWaiting(data);
  },

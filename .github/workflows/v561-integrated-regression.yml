@@ -1,0 +1,78 @@
+name: V5.61 integrated source repairs, signatures and PDF regressions
+on:
+  push:
+    branches: [task/v561-integrated, hani-v5-6-development]
+    paths: ['clean-v5/**', 'server-development/**', 'tests/**', '.github/workflows/v561-integrated-regression.yml']
+permissions:
+  contents: read
+jobs:
+  actual-browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+        suite:
+          - {name: staff, db: hani_group_archive, variable: HANI_GROUP_ARCHIVE_DB, file: astra-committed-preparation.pg.browser.cjs}
+          - {name: staff-auth, db: hani_group_archive, variable: HANI_GROUP_ARCHIVE_DB, file: v560-staff-preparation-auth.pg.cjs}
+          - {name: portfolio, db: hani_broad_pdf, variable: HANI_BROAD_PDF_DB, file: v559-broad-pdf-baseline.pg.browser.cjs}
+          - {name: weekly, db: hani_weekly_catalog, variable: HANI_WEEKLY_CATALOG_DB, file: v559-weekly-catalog.pg.browser.cjs}
+          - {name: direct, db: hani_qr_pdf_audit, variable: HANI_QR_PDF_AUDIT_DB, file: v560-direct-approved-first-frame.pg.browser.cjs}
+          - {name: guides, db: hani_qr_pdf_audit, variable: HANI_QR_PDF_AUDIT_DB, file: v559-qr-hodoor-speed.pg.browser.cjs}
+          - {name: readiness, db: hani_day_seal, variable: HANI_DAY_SEAL_DB, file: v559-student-readiness.pg.browser.cjs}
+          - {name: student-pdf, db: hani_day_seal, variable: HANI_DAY_SEAL_DB, file: v559-student-pdf-performance.pg.browser.cjs}
+          - {name: student-prep, db: hani_day_seal, variable: HANI_DAY_SEAL_DB, file: v559-student-prep-ui.pg.browser.cjs}
+          - {name: student-prep-http, db: hani_day_seal, variable: HANI_DAY_SEAL_DB, file: v559-student-prep-http.pg.cjs}
+          - {name: section, db: hani_section_transition, variable: HANI_SECTION_TRANSITION_DB, file: v560-section-transition.pg.browser.cjs}
+          - {name: hodoor, db: hani_hodoor_prep, variable: HANI_HODOOR_PREP_DB, file: v560-hodoor-prep.pg.browser.cjs}
+          - {name: signature, db: hani_v555_task, variable: HANI_V555_TASK_DB, file: v555-compact-task-ink.pg.browser.cjs}
+          - {name: legacy-grade, db: hani_day_seal, variable: HANI_DAY_SEAL_DB, file: v561-grade-authority.pg.browser.cjs}
+          - {name: legacy-orphans, db: hani_group_archive, variable: HANI_GROUP_ARCHIVE_DB, file: v560-existing-orphan-waiting.pg.browser.cjs}
+        exclude:
+          - {engine: webkit, suite: {name: readiness, db: hani_day_seal, variable: HANI_DAY_SEAL_DB, file: v559-student-readiness.pg.browser.cjs}}
+          - {engine: webkit, suite: {name: student-pdf, db: hani_day_seal, variable: HANI_DAY_SEAL_DB, file: v559-student-pdf-performance.pg.browser.cjs}}
+          - {engine: webkit, suite: {name: student-prep-http, db: hani_day_seal, variable: HANI_DAY_SEAL_DB, file: v559-student-prep-http.pg.cjs}}
+          - {engine: webkit, suite: {name: signature, db: hani_v555_task, variable: HANI_V555_TASK_DB, file: v555-compact-task-ink.pg.browser.cjs}}
+          - {engine: webkit, suite: {name: staff-auth, db: hani_group_archive, variable: HANI_GROUP_ARCHIVE_DB, file: v560-staff-preparation-auth.pg.cjs}}
+    name: ${{ matrix.suite.name }} (${{ matrix.engine }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: ${{ matrix.suite.db }}
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      ENGINE: ${{ matrix.engine }}
+      HANI_PDF_PYTHON: /usr/bin/python3
+      HANI_PDF_TIMEOUT_MS: '30000'
+      STAFF_PREP: '1'
+      MODE: candidate
+      HANI_BROWSER: ${{ matrix.engine }}
+      FIXTURE_DB: ${{ matrix.suite.db }}
+      FIXTURE_VAR: ${{ matrix.suite.variable }}
+      TEST_FILE: ${{ matrix.suite.file }}
+      TEST_SUITE: ${{ matrix.suite.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils python3-pil
+      - name: Run isolated PostgreSQL and actual clean browser verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          export "$FIXTURE_VAR=postgresql://hani_test:synthetic_fixture@postgres:5432/$FIXTURE_DB"
+          if [[ "$TEST_SUITE" == legacy-grade && "$ENGINE" == webkit ]]; then export ENGINE=webkit-ipad; fi
+          if [[ "$TEST_SUITE" == portfolio ]]; then node --test tests/v559-derived-pdf-lane.test.cjs; fi
+          if [[ "$TEST_SUITE" == student-prep ]]; then timeout --kill-after=5s 155s node --test --test-force-exit "tests/$TEST_FILE";
+          elif [[ "$TEST_SUITE" == student-prep-http ]]; then timeout --kill-after=5s 90s node --test --test-force-exit "tests/$TEST_FILE";
+          elif [[ "$TEST_SUITE" == hodoor ]]; then timeout --kill-after=5s 210s node --test --test-force-exit "tests/$TEST_FILE";
+          else node --test "tests/$TEST_FILE"; fi

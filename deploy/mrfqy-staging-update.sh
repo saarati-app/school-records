@@ -606,6 +606,8 @@ if [[ -f deploy/school-authority-operational.txt ]]; then
     server-development/sequential-store.cjs server-development/sequential-http.cjs
     server-development/document-numbers.cjs server-development/start.cjs
     server-development/redacted-approved-pdf.cjs
+    server-development/school-grade-authority.cjs server-development/staff-absence-withdrawal.cjs
+    server-development/staff-waiting-fence.cjs
   )
   authority_operational_hash=$(sha256sum "${authority_operational_files[@]}" | sha256sum | cut -d' ' -f1)
   [[ "$(cat deploy/school-authority-operational.txt)" == "SYNTHETIC_SCHOOL_AUTHORITY_OPERATIONAL_V1 $authority_operational_hash" ]] || exit 8
@@ -632,6 +634,7 @@ if [[ -f deploy/owner-dashboard-release.txt ]]; then
   [[ "$(podman exec "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d hani_acceptance -Atqc "SELECT count(*) FROM hani_project_owner_grant WHERE singleton AND enabled AND account='$bound_account' AND school='hani-acceptance-synthetic'")" == 1 ]] || exit 8
   unset bound_account
   owner_prepared=true
+  if [[ "$clean_mode" == true && -f server-development/school-grade-authority.cjs ]]; then clean_env+=(-e HANI_GRADE_ONLY_SCHOOL=hani-acceptance-synthetic); fi
 else
   cmp -s "$work/old.schema" "$work/new.schema" || { echo 'Schema change requires a separately tested migration and rollback'; exit 8; }
 fi
@@ -1267,6 +1270,20 @@ if [[ "$clean_mode" == true ]]; then
   done
   test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' https://127.0.0.1:18443/api/signing/login)" = 409
   echo HANI_CLEAN_ONLY_ENTRY_AND_RETIRED_SURFACES_OK
+  if [[ -f server-development/school-grade-authority.cjs && "$owner_prepared" == true ]]; then
+    podman logs "$app" 2>&1 | grep -E '^(Hani grade-only normalization|HANI_CONFIRMED_ABSENCE_REPAIR) ' > "$work/source-repair-aggregate.log"
+    python3 - "$work/source-repair-aggregate.log" <<'PY'
+import json,sys
+lines=open(sys.argv[1]).read().splitlines()
+grade=[json.loads(s.removeprefix('Hani grade-only normalization ')) for s in lines if s.startswith('Hani grade-only normalization ')]
+absence=[json.loads(s.removeprefix('HANI_CONFIRMED_ABSENCE_REPAIR ')) for s in lines if s.startswith('HANI_CONFIRMED_ABSENCE_REPAIR ')]
+assert grade and absence
+assert grade[-1]['after']['mismatches']==0 and grade[-1]['after']['ambiguousGrades']==0
+assert absence[-1]['remaining']==0
+print('HANI_GRADE_SOURCE_REPAIR_AGGREGATE',json.dumps(grade[-1],separators=(',',':')))
+print('HANI_ABSENCE_SOURCE_REPAIR_AGGREGATE',json.dumps(absence[-1],separators=(',',':')))
+PY
+  fi
 else
   for endpoint in healthz readyz hani-portal.html hani-attendance-ui.html hani-sequential-ui.html; do probe "$endpoint"; done
 fi

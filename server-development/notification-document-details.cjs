@@ -43,7 +43,32 @@ async function staffNames(c,school){
  return names;
 }
 const staffDisplay=(original,cover,names)=>({...(names?.has(original)?{documentOriginalName:names.get(original)}:{}),...(names?.has(cover)?{documentPersonName:names.get(cover)}:{})});
+// Hydrate only already-authorized display rows, after stable receipt identity
+// and state have been calculated. Match the alert's exact dated assignment;
+// never guess at a subject or return pupil names, notes, IDs or attendance.
+async function hydrateLessonDetails(c,a,items){
+ if(!['manager','teacher'].includes(a.role))return items;
+ const safe=x=>iso(x.date)&&Number.isInteger(x.grade)&&x.grade>=1&&x.grade<=6&&Number.isInteger(x.period)&&x.period>=1&&x.period<=8&&typeof x.section==='string'&&x.section.length<=40&&typeof x.teacher==='string';
+ const alerts=items.flatMap((x,i)=>x.kind==='period-missing-submission'&&safe(x)&&(a.role==='manager'||x.teacher===a.id)?[{i,date:x.date,grade:x.grade,section:x.section,period:x.period,teacher:x.teacher}]:[]);
+ const noticeRefs=items.flatMap((x,i)=>iso(x.date)&&/^[a-f0-9-]{36}$/i.test(x.noticeId||'')&&(a.role==='manager'?['period-followup-review','period-followup-reply-review'].includes(x.kind):x.kind==='period-followup-reply')?[{i,id:x.noticeId,date:x.date,kind:x.kind}]:[]);
+ const notices=noticeRefs.length?(await c.query(`SELECT r.i,w.day::text AS date,w.grade,w.section,w.period,w.teacher
+ FROM jsonb_to_recordset($4::jsonb) AS r(i int,id uuid,date date,kind text)
+ JOIN hani_student_period_work w ON w.school=$1 AND w.id=r.id AND w.day=r.date AND w.kind='educational'
+ JOIN hani_sign_accounts pupil ON pupil.school=w.school AND pupil.id=w.student AND pupil.active AND pupil.role='student'
+ WHERE ($3='manager' AND ((r.kind='period-followup-review' AND w.status IN('submitted','internal','parent-notified','replied','forwarded')) OR (r.kind='period-followup-reply-review' AND w.status IN('replied','forwarded')))) OR ($3='teacher' AND w.teacher=$2 AND r.kind='period-followup-reply' AND w.status='forwarded')`,[a.school,a.id,a.role,JSON.stringify(noticeRefs)])).rows.filter(safe):[];
+ const refs=[...alerts,...notices];if(!refs.length)return items;
+ const rows=(await c.query(`SELECT r.i,CASE WHEN count(DISTINCT s.slot->>'subject')=1 THEN min(s.slot->>'subject') END AS subject
+ FROM jsonb_to_recordset($2::jsonb) AS r(i int,date date,grade int,section text,period int,teacher text)
+ JOIN hani_student_days d ON d.school=$1 AND d.day=r.date AND d.state->'profile'->>'grade'=r.grade::text AND d.state->'profile'->>'section'=r.section
+ JOIN hani_sign_accounts pupil ON pupil.school=d.school AND pupil.id=d.student AND pupil.active AND pupil.role='student'
+ CROSS JOIN LATERAL jsonb_array_elements(d.state->'slots') AS s(slot)
+ WHERE s.slot->>'period'=r.period::text AND s.slot->>'teacher'=r.teacher
+ GROUP BY r.i`,[a.school,JSON.stringify(refs)])).rows;
+ const subjects=new Map(rows.map(r=>[r.i,clean(r.subject)])),noticeDetails=new Map(notices.map(r=>[r.i,{documentGrade:r.grade,documentSection:r.section}]));
+ return items.map((x,i)=>({...x,...noticeDetails.get(i),...(subjects.get(i)?{documentSubject:subjects.get(i)}:{})}));
+}
 async function hydrate(c,a,items){
+ items=await hydrateLessonDetails(c,a,items);
  const ids=[...new Set(items.filter(signature).map(x=>x.id))];if(!ids.length)return items;
  const rows=(await c.query(`SELECT id,left(state->>'body',4000) AS body,state->'cleanDocument'->>'kind' AS "cleanKind",state->'cleanDocument'->'fields'->>'committee' AS "cleanCommittee",state->'cleanDocument'->'fields'->>'roleName' AS "cleanRoleName",state->'cleanDocument'->'fields'->>'templateId' AS "cleanTemplateId",state->'cleanDocument'->>'title' AS "cleanTitle",state->'cleanDocument'->>'date' AS "cleanDate",state->'cleanDocument'->'participants' AS "cleanParticipants",state->'accountability'->>'schema' AS "accountabilitySchema",state->'accountability'->>'from' AS "accountabilityFrom",state->'accountability'->>'to' AS "accountabilityTo",state->'paperAttendance'->>'schema' AS "paperSchema",state->'paperAttendance'->>'date' AS "paperDate",COALESCE(state->'waitingDuty'->>'schema',state->'waitingReissue'->>'schema') AS "waitingSchema",COALESCE(state->'waitingDuty'->>'date',state->'waitingReissue'->'waiting'->>'date') AS "waitingDate",COALESCE(state->'waitingDuty'->>'period',state->'waitingReissue'->'waiting'->>'period') AS "waitingPeriod",COALESCE(state->'waitingDuty'->>'grade',state->'waitingReissue'->'waiting'->>'grade') AS "waitingGrade",COALESCE(state->'waitingDuty'->>'section',state->'waitingReissue'->'waiting'->>'section') AS "waitingSection",COALESCE(state->'waitingDuty'->>'subject',state->'waitingReissue'->'waiting'->>'subject') AS "waitingSubject",COALESCE(state->'waitingDuty'->>'original',state->'waitingReissue'->'waiting'->>'original') AS "waitingOriginal",COALESCE(state->'waitingDuty'->>'cover',state->'waitingReissue'->'waiting'->>'cover') AS "waitingCover",state->'accountability'->>'teacherName' AS "accountabilityName",state->'paperAttendance'->>'displayName' AS "paperName",state->'appreciation'->>'schema' AS "appreciationSchema",state->'appreciation'->>'date' AS "appreciationDate",state->'source'->>'templateId' AS "templateId" FROM hani_sign_records r WHERE school=$1 AND id=ANY($2::text[]) AND NOT(state?'cancelled') AND ($4='manager' OR EXISTS(SELECT 1 FROM jsonb_array_elements(r.state->'slots') t WHERE t->>'account'=$3 AND t->>'role'=$4)) AND ($4<>'parent' OR EXISTS(SELECT 1 FROM hani_sign_parent_links l JOIN hani_sign_accounts s ON s.id=l.student AND s.school=l.school AND s.role='student' AND s.active=true WHERE l.school=r.school AND l.parent=$3 AND l.student=r.state->>'student'))`,[a.school,ids,a.id,a.role])).rows;
  const names=rows.some(r=>r.waitingSchema==='1')?await staffNames(c,a.school):new Map();

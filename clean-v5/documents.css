@@ -122,3 +122,21 @@
 .clean-documents .doc-status.not-started{background:#eef0f1;color:#52635c}.clean-documents .doc-letter-archive .doc-record-main{min-height:94px;padding:10px 14px}.clean-documents .doc-letter-archive{min-height:0}
 
 .clean-documents .doc-period-label{font-weight:800;color:#176b50;background:#e5f3eb;border-radius:.65rem;padding:.45rem .7rem;margin:0}
+
+/* One live meeting collection index per category. Source record controls remain canonical. */
+.meeting-collection-categories>.doc-record .doc-record-main{min-height:105px;background:linear-gradient(140deg,#fffdf8,#eaf3ec);border-radius:15px;color:#335d4b;font-size:1.1rem}
+.meeting-collection-categories>[data-meeting-category=teams] .doc-record-main{background:linear-gradient(140deg,#fffdf8,#fbf0d8);color:#805c2b}
+.meeting-collection-categories>[data-meeting-category=committees] .doc-record-main{background:linear-gradient(140deg,#fffdf8,#f2e8f0);color:#75526b}
+.meeting-collection-toolbar{display:flex;flex-wrap:wrap;align-items:end;gap:10px}
+.meeting-collection-toolbar .doc-field{flex:0 1 175px;margin:0}
+.meeting-collection-index{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:12px}
+.meeting-collection-index h2{grid-column:1/-1;margin:2px 0 8px;color:#215b4c;font-size:1.15rem}
+.meeting-index-link{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:start;min-height:58px;border:1px solid #cadfd4;border-radius:12px;background:#f7faf7;padding:10px;color:#285849}
+.meeting-index-link strong{min-width:0;overflow-wrap:anywhere;line-height:1.4;font-size:.9rem}
+.meeting-index-link small{flex:none;max-width:45%;white-space:normal;text-align:center;font-size:.73rem}
+.meeting-collection-sections{display:grid;gap:12px}
+.meeting-collection-section{scroll-margin-top:75px;min-width:0}
+.meeting-collection-section:focus{outline:2px solid #b89345;outline-offset:3px}
+.meeting-collection-section h2{margin:0 0 4px;font-size:1.15rem;color:#255849}
+.meeting-collection-section>.doc-record{margin:8px 0}
+@media(max-width:640px){.meeting-collection-index{grid-template-columns:minmax(0,1fr)}.meeting-collection-toolbar .doc-field{flex:1 1 120px}.meeting-collection-toolbar .btn{min-width:0}}

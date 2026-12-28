@@ -234,4 +234,19 @@ function authorityKeys(){
  const teams=Object.keys(committees).map(name=>({kind:'team',key:'committee-'+committeeRefs[name],title:name,fields:{templateId:committeeRefs[name],committee:name}}));
  return [...general,...roles,...teams];
 }
-module.exports={authorityKeys,info,profile,templateIds:()=>templates.map(t=>t.id),build,reference,shape,isClean,available,eligible,ownsNext,sourceBytes,weeklyRows,rowData,footer,requestHash:input=>sha(JSON.stringify(canonical(input)))};
+// Minimal catalogue projection shared by manager and supervisor. No roster, draft text or identities.
+const meetingCollectionKey=(templateId,roleName='',committee='')=>[String(Number(templateId)),String(roleName||''),String(committee||'')].join('|');
+function meetingCollectionCatalog(){
+ const rows=[],add=(category,templateId,title,roleName='',committee='')=>{rows.push({category,key:meetingCollectionKey(templateId,roleName,committee),templateId,title,...(roleName?{roleName}:{}),...(committee?{committee}:{})});};
+ for(const t of templates.filter(t=>generalIds.includes(t.id)))add('general',t.id,t.title);
+ for(const t of templates.filter(t=>[14,19,20].includes(t.id)))add('teams',t.id,t.title);
+ for(const [name] of Object.entries(data.role))add('teams',roleRefs[name]||14,name,name);
+ for(const t of templates.filter(t=>t.id===18))add('committees',t.id,t.title);
+ for(const name of Object.keys(committees))add(name.startsWith('فريق')?'teams':'committees',committeeRefs[name],name,'',name);
+ return rows;
+}
+function meetingCollectionPlan(record,plans=meetingCollectionCatalog()){
+ const f=record?.cleanDocument?.fields||{},id=Number(f.templateId),roleName=String(f.roleName||''),committee=String(f.committee||'');
+ return plans.find(p=>p.key===meetingCollectionKey(id,roleName,committee))||(!roleName&&!committee?plans.find(p=>p.templateId===id&&!p.roleName&&p.committee):null)||null;
+}
+module.exports={authorityKeys,info,profile,meetingCollectionCatalog,meetingCollectionPlan,templateIds:()=>templates.map(t=>t.id),build,reference,shape,isClean,available,eligible,ownsNext,sourceBytes,weeklyRows,rowData,footer,requestHash:input=>sha(JSON.stringify(canonical(input)))};

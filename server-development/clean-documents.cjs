@@ -157,7 +157,7 @@ async function assignmentStamp(c,a,fields,authority=null){
 async function build(c,a,input,scope,number,recordId,authority=null){
  if(authority&&!require('./clean-document-authority.cjs').allows(authority,a,['fill','issue','approve']))fail(403,'غير مصرح.');
  if(authority&&input.kind==='weekly'&&authority.target.module!=='weekly-editorial')fail(403,'نطاق المتابعة غير مصرح.');
- if(!scope||scope.semester!==1)fail(409,'اعتمد حدود الفصل الأول قبل إنشاء المعاملة');
+ if(!scope||![1,2].includes(Number(scope.semester)))fail(409,'اعتمد حدود الفصل الدراسي قبل إنشاء المعاملة');
  const kind=input.kind,fields=input.fields||{},date=day(fields.date),doc=await info(c,a,scope,{authority,...(kind==='weekly'?{assignmentDate:date}:{})}),manager=doc.roster[0];await term.lockCurrent(c,a,scope,date,date);await require('./reviewed-calendar.cjs').assertActualSchoolDay(c,a.school,date);
  const person=(slot,p,purpose)=>({slot,account:p.account,role:p.role,name:p.name,purpose}),managerEntry=person('manager',authority?{account:a.id,role:a.role,name:authority.actorName}:manager,authority?'توقيع المكلف المخول':'توقيع المدير'),participants=[],school=doc.school;
  if(authority&&kind!=='meeting'){
@@ -179,7 +179,7 @@ async function build(c,a,input,scope,number,recordId,authority=null){
   const attending=attendees.map(p=>p.name+' — '+(p.roles[0]||'معلم')),duty=teacherDuties.map(p=>p.name+' — '+dutyLabels.get(p.account));
   participants.push(managerEntry,...attendees.map((p,i)=>person('attendance-'+(i+1),p,'حضور الاجتماع')),...teacherDuties.map((p,i)=>person('duty-'+(i+1),p,'تكليف – '+dutyLabels.get(p.account))));
   const digest=sha(sourceBytes(t.id));title=selectedCommittee||selectedRole||t.title;
-  body=[t.title,'المدرسة: '+school,'رئيس الاجتماع: '+manager.name,'التاريخ: '+date,'رقم الاجتماع: '+number,'الفصل والفترة: الأول / '+(period?'الثانية':'الأولى'),'المكان: '+place,'الوقت: '+time,'جدول الأعمال:\n'+(exam?'بداية الاختبارات الشهرية: '+exam+'\n':'')+agenda,'التوصيات المقترحة:\n'+recs,'القرارات المعتمدة:\n'+decisions,'موعد الاجتماع القادم: '+next,'مسار التوقيعات: حضور / '+(teacherDuties.length?'إقرار المهام / ':'')+'توقيع المدير','الحاضرون:\n'+attending.join('\n'),...(teacherDuties.length?['المقرون بالمهام والمسؤوليات:\n'+duty.join('\n')]:[])].join('\n');
+  body=[t.title,'المدرسة: '+school,'رئيس الاجتماع: '+manager.name,'التاريخ: '+date,'رقم الاجتماع: '+number,'الفصل والفترة: '+(Number(scope.semester)===2?'الثاني':'الأول')+' / '+(period?'الثانية':'الأولى'),'المكان: '+place,'الوقت: '+time,'جدول الأعمال:\n'+(exam?'بداية الاختبارات الشهرية: '+exam+'\n':'')+agenda,'التوصيات المقترحة:\n'+recs,'القرارات المعتمدة:\n'+decisions,'موعد الاجتماع القادم: '+next,'مسار التوقيعات: حضور / '+(teacherDuties.length?'إقرار المهام / ':'')+'توقيع المدير','الحاضرون:\n'+attending.join('\n'),...(teacherDuties.length?['المقرون بالمهام والمسؤوليات:\n'+duty.join('\n')]:[])].join('\n');
   details={templateId:t.id,templateDigest:digest,period,place,time,agenda,recommendations:recs,decisions,next:fields.next||'',examStart:exam,roleName:selectedRole,committee:selectedCommittee,tasks,issuerSignsAllRoles:true,dutyAssignments:duties.map(p=>({name:authority?.mode==='acting'&&p.account===authority.principalAccount?p.name+' (عنه '+authority.actorName+')':p.name,role:selectedRole||p.roles.filter(x=>x!=='معلم').join('، ')||'معلم',purpose:dutyLabels.get(p.account),issuer:issuerAccounts.has(p.account)})),...(formationDetails?{formation:formationDetails}:{}),attendance:attendees.map(p=>p.account),duties:duties.map(p=>p.account),...await assignmentStamp(c,a,fields,authority)};
  }else if(kind==='letter'){
   const recipient=clean(fields.recipient,250,true),topic=clean(fields.topic,200,true),content=text(fields.content,8000,true);let table=[];
@@ -200,7 +200,7 @@ function shape(r){if(r?.cleanDocument?.authority)require('./clean-document-autho
 
 async function weeklyRows(c,a,{teacher,scope,anchor=null,approvedOnly=false,authority=null}){
  const delegated=authority&&require('./clean-document-authority.cjs').allows(authority,a,['read','fill','issue','approve'])&&authority.target.module==='weekly-editorial';
- if(!scope||scope.semester!==1)fail(409,'حدد الفصل الدراسي الأول');
+ if(!scope||![1,2].includes(Number(scope.semester)))fail(409,'حدد الفصل الدراسي');
  let owner=teacher,anchorRow=null;
  if(anchor){const q=await c.query("SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2",[a.school,anchor]);anchorRow=q.rows[0]?.state;if(anchorRow?.cleanDocument?.kind!=='weekly'||anchorRow.cancelled||anchorRow.academicScope?.academicYear!==scope.academicYear||anchorRow.academicScope?.semester!==scope.semester||a.role!=='manager'&&!delegated&&(a.role!=='teacher'||anchorRow.cleanDocument.fields.teacher!==a.id||anchorRow.cleanDocument.published!==true))fail(404,'المتابعة غير متاحة');owner=anchorRow.cleanDocument.fields.teacher;}
  if(!idRe.test(owner||'')||a.role!=='manager'&&!delegated&&(a.role!=='teacher'||owner!==a.id||!anchor))fail(403,'المعلم أو المدير المصرح فقط');

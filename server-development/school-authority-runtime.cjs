@@ -16,7 +16,7 @@ async function ready(pool,{required=false,capabilities=[]}={}){
  if(rows.some(g=>g.scopes.some(s=>!capabilities.some(cap=>cap.module===s.module&&cap.modes.includes(g.mode)&&cap.kinds.includes(s.kind)&&s.actions.every(action=>cap.actions.includes(action))))))throw Error('School authority registry incompatible with unrevoked grants');
  return true;
 }
-function open(pool,{adapters=[]}={}){
+function open(pool,{adapters=[],secondTermRecords=false}={}){
  if(!Array.isArray(adapters))throw Error('Invalid school authority adapters');
  const routeMap=new Map(),capabilities=[];
  for(const adapter of adapters){
@@ -34,9 +34,9 @@ function open(pool,{adapters=[]}={}){
   // adapter does not accidentally advertise issue/approve via a generic handler.
   for(const action of cap.actions)if(![...routeMap.values()].some(x=>x.cap===cap&&x.action===action))throw Error('Unimplemented authority action');
  }
- const registry=H.buildRegistry(capabilities),admin=H.open(pool,{registry});
+ const registry=H.buildRegistry(capabilities),admin=H.open(pool,{registry,secondTermRecords});
  async function dispatch({req,res,actor,scope,grantId,module,suffix,body}){
-  if(!UUID.test(grantId||'')||actor?.role!=='teacher'||!scope||scope.semester!==1)fail(403,'مساحة التكليف غير مصرح بها.');
+  if(!UUID.test(grantId||'')||actor?.role!=='teacher'||!scope||(scope.semester!==1&&!(secondTermRecords===true&&scope.semester===2)))fail(403,'مساحة التكليف غير مصرح بها.');
   const route=routeMap.get(req.method+' '+module+'/'+suffix);
   if(!route)fail(404,'هذا المسار غير متاح للتكليف.');
   const c=await pool.connect();let grants;try{await c.query('BEGIN');grants=await A.list(c,actor,scope,'teacher');await c.query('COMMIT')}catch(e){await c.query('ROLLBACK');throw e}finally{c.release();}

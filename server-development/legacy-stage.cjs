@@ -133,21 +133,21 @@ function open(pool,{numbering=false}={}){
   if(!ledger||ledger.teacher!==old.teacher||ledger.created_by!==w.id||ledger.from!==old.from||ledger.to!==old.to||ledger.note!==old.notes||!signed||state.cancelled||state.accountability?.schema!==1||state.accountability.teacher!==old.teacher||state.accountability.from!==old.from||state.accountability.to!==old.to)fail(409,'لم يتأكد تسجيل الغياب وتوقيع المدير لهذه المسودة؛ بقيت للمراجعة');
   const item={...old,status:'sent-for-teacher',eventKey:expectedKey,recordId,sentAt:new Date().toISOString()},revision=await savePending(c,w,stage,items.map(x=>x.id===b.id?item:x));return {item,revision};
  })},
- timetableReference(a,owner){const q=async(c,w,teacherOnly)=>{
+ timetableReference(a,owner,scope=null){const scopedApproved=async(c,w,row)=>{const latest=row?.payload?.v5ApprovedTimetableReference;if(!scope||!latest||latest.effective<=scope.to)return latest;const historic=(await c.query("SELECT payload->'v5ApprovedTimetableReference' AS approved FROM hani_legacy_stage_history WHERE school=$1 AND payload->'v5ApprovedTimetableReference'->>'effective'<=$2 ORDER BY payload->'v5ApprovedTimetableReference'->>'effective' DESC,revision DESC LIMIT 1",[w.school,scope.to])).rows[0];return historic?.approved||null;};const q=async(c,w,teacherOnly)=>{
    const row=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1',[w.school])).rows[0];
-   const reference=row?.payload?.v5TimetableReference||null,accounts=await referenceAccounts(c,w.school);
+   const selectedApproval=await scopedApproved(c,w,row),historical=!!scope&&!!row?.payload?.v5ApprovedTimetableReference&&row.payload.v5ApprovedTimetableReference.effective>scope.to,reference=historical?(selectedApproval?.reference||null):(row?.payload?.v5TimetableReference||null),accounts=await referenceAccounts(c,w.school);
    if(teacherOnly){
     const {teacherView}=require('./v5-timetable-reference.cjs');
-    const approved=teacherView(row?.payload?.v5ApprovedTimetableReference?.reference,w.id);
+    const approved=teacherView(selectedApproval?.reference,w.id);
     const draft=teacherView(reference,w.id);
     // A teacher may read only their own saved assignments, even before every
     // other class is linked. The approved canonical week remains separate.
     const draftPending=!!draft&&JSON.stringify(draft)!==JSON.stringify(approved);
-    return {revision:row?.revision||0,actor:w.id,reference:draftPending?draft:approved,approvedReference:approved,draftPending,approvedEffective:row?.payload?.v5ApprovedTimetableReference?.effective||null,approvedSections:{},accounts:accounts.filter(x=>x.id===w.id)};
+    return {revision:row?.revision||0,actor:w.id,reference:draftPending?draft:approved,approvedReference:approved,draftPending,approvedEffective:selectedApproval?.effective||null,historical,approvedSections:{},accounts:accounts.filter(x=>x.id===w.id)};
    }
    let legacy={pending:false,items:[],unresolved:0};
    if(reference&&row?.payload?.schedule20){const bindingTable=(await c.query("SELECT to_regclass('public.hani_staff_account_bindings') IS NOT NULL AS present")).rows[0].present;const bindings=bindingTable?(await c.query('SELECT source_staff_id,account FROM hani_staff_account_bindings WHERE school=$1',[w.school])).rows:[];legacy=require('./v5-timetable-reference.cjs').legacyAssignmentSuggestions(row.payload,reference,accounts,bindings);}
-   const approved=row?.payload?.v5ApprovedTimetableReference;const saved=reference&&Object.fromEntries(Object.entries(reference).filter(([k])=>k!=='originalPdf'));const canonical=require('../v5-original/raw-central-sync-model.js').canonical;const sectionChoices=reference?await activationSectionChoices(c,w.school,reference,approved?.sections):null;const draftPending=!!saved&&(!approved?.reference||canonical(saved)!==canonical(approved.reference)||sectionChoices?.some(x=>x.requiresExplicit||x.ambiguous));const activationSections=reference&&draftPending?await exactActivationSections(c,w.school,reference,approved?.sections):null;return {revision:row?.revision||0,actor:w.id,reference,approvedEffective:approved?.effective||null,approvedSections:approved?.sections||{},draftPending,activationSections,sectionChoices,accounts,legacyAssignmentSuggestions:legacy.items,legacyAssignmentPending:legacy.pending,legacyAssignmentUnresolved:legacy.unresolved};
+   const approved=selectedApproval;const saved=reference&&Object.fromEntries(Object.entries(reference).filter(([k])=>k!=='originalPdf'));const canonical=require('../v5-original/raw-central-sync-model.js').canonical;const sectionChoices=reference?await activationSectionChoices(c,w.school,reference,approved?.sections):null;const draftPending=!historical&&!!saved&&(!approved?.reference||canonical(saved)!==canonical(approved.reference)||sectionChoices?.some(x=>x.requiresExplicit||x.ambiguous));const activationSections=reference&&draftPending?await exactActivationSections(c,w.school,reference,approved?.sections):null;return {revision:row?.revision||0,actor:w.id,reference,approvedReference:approved?.reference||null,historical,approvedEffective:approved?.effective||null,approvedSections:approved?.sections||{},draftPending,activationSections,sectionChoices,accounts,legacyAssignmentSuggestions:legacy.items,legacyAssignmentPending:legacy.pending,legacyAssignmentUnresolved:legacy.unresolved};
   };
   if(owner)return transaction(a,(c,w)=>q(c,w,false));
   return (async()=>{const c=await pool.connect();try{await c.query('BEGIN');const r=await c.query("SELECT id,school,role FROM hani_sign_accounts WHERE id=$1 AND active=true AND role IN ('teacher','supervisor') FOR SHARE",[a.id]);if(r.rowCount!==1)fail(403,'Forbidden');const w=r.rows[0];let out;
@@ -157,7 +157,7 @@ function open(pool,{numbering=false}={}){
     // unassigned staff directory. Revoked or unrelated accounts are denied.
     const expected='supervisor-shared-'+require('node:crypto').createHash('sha256').update(w.school).digest('hex').slice(0,24);
     if(w.id!==expected||!(await c.query('SELECT 1 FROM hani_sign_credentials WHERE account=$1 FOR SHARE',[w.id])).rowCount)fail(403,'لا يوجد تصريح مشرف فعّال لهذه المدرسة.');
-    const row=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1',[w.school])).rows[0],approved=row?.payload?.v5ApprovedTimetableReference,reference=approved?.reference?Object.fromEntries(Object.entries(approved.reference).filter(([k])=>k!=='originalPdf')):null;
+    const row=(await c.query('SELECT revision,payload FROM hani_legacy_stage WHERE school=$1',[w.school])).rows[0],approved=await scopedApproved(c,w,row),reference=approved?.reference?Object.fromEntries(Object.entries(approved.reference).filter(([k])=>k!=='originalPdf')):null;
     const assigned=new Set(reference?.assignments?.map(x=>x.account)||[]),accounts=reference?(await referenceAccounts(c,w.school)).filter(x=>assigned.has(x.id)).map(({id,role,name,color})=>({id,role,name,color})):[];
     out={revision:row?.revision||0,actor:w.id,reference,approvedReference:reference,approvedEffective:approved?.effective||null,draftPending:false,accounts};
    }else out=await q(c,w,true);
@@ -348,6 +348,7 @@ function open(pool,{numbering=false}={}){
 // hold the authenticated manager's school transaction.
 async function publishTimetableReferenceTx(c,w,b,scope=null){
   if(b?.expectedAccount!==w.id||!Number.isSafeInteger(b.revision)||b.revision<1)fail(409,'تغيرت جلسة الدخول أو نسخة الجدول');
+  if(scope)await require('./academic-terms.cjs').lockCurrent(c,w,scope,b.effective,b.effective);
   const confirmed=b.activation==='confirmed-school-sections',activating=b.activation==='saved-profile-assignments'||confirmed;if(b.activation!==undefined&&!activating)fail(400,'طلب تفعيل غير صالح');
   if(activating){if(typeof b.effective!=='string'||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(b.effective)||!Number.isFinite(Date.parse(b.effective+'T00:00:00Z'))||new Date(b.effective+'T00:00:00Z').toISOString().slice(0,10)!==b.effective)fail(400,'حدد تاريخ سريان صحيحًا');require('./reviewed-calendar.cjs').assertSchoolDay(b.effective);if(scope)await require('./academic-terms.cjs').lockCurrent(c,w,scope,b.effective,b.effective);await c.query('SELECT pg_advisory_xact_lock(hashtext($1),193822)',[w.school]);await c.query('SELECT pg_advisory_xact_lock(hashtext($1),74019)',[w.school]);}
   // Use the same weekday-before-stage sequence as automatic daily preparation.

@@ -349,11 +349,11 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false,req
   const crossing=scope?(await c.query("SELECT count(*)::int AS n FROM hani_staff_ledger WHERE school=$1 AND from_day<=$3 AND to_day>=$2 AND NOT(from_day>=$2 AND to_day<=$3)",datesArgs)).rows[0].n:0;
   return {schoolName:(await require('./school-profile-pdf.cjs').profile(c,a,{readOnly:preparation})).schoolName,teachers,roster,waiting,names,...(withdrawalReview?.unresolved?{withdrawalReview:withdrawalReview.unresolved}:{}),dates:[...allDates].sort().reverse(),waitingFrom:dates[0]||null,waitingTo:dates.at(-1)||null,...(scope?{academicTerm:scope,unclassifiedCrossing:crossing}:{})};
  },{readOnly:preparation})},
- remind(session,b){return tx(session,async(c,a)=>{
+ remind(session,b,scope=null){return tx(session,async(c,a)=>{
   if(a.role!=='manager')fail(403,'Manager only');await authority.guardManagerRecord(c,a,null,b?.record,['issue','approve']);
   if(!b||b.expectedAccount!==a.id||typeof b.record!=='string'||!/^(absence|waiting|waiting-ack-reissue)-[a-f0-9]{64}$/.test(b.record)||!Number.isSafeInteger(b.version)||b.version<1||!['teacher','cover'].includes(b.slot))fail(400,'Invalid reminder');
   const row=(await c.query("SELECT version,state FROM hani_sign_records WHERE school=$1 AND id=$2 FOR UPDATE",[a.school,b.record])).rows[0];
-  if(!row)fail(404,'Record unavailable');const r=row.state,next=r.slots.find(s=>!s.ink);
+  if(!row)fail(404,'Record unavailable');const r=row.state,next=r.slots.find(s=>!s.ink);if(scope){await require('./academic-terms.cjs').lockCurrent(c,a,scope);if(!(await require('./academic-terms.cjs').filterRecords(c,a,scope,[r])).length)fail(404,'Record outside selected term');}
   if(r.cancelled||r.approval||row.version!==b.version||next?.id!==b.slot||next.role!=='teacher')fail(409,'تغيرت مرحلة المستند أو اكتمل التوقيع؛ حدّث القائمة.');
   if(b.record.startsWith('absence-')){
    const matches=(await c.query("SELECT event_key,teacher,from_day::text AS \"from\",to_day::text AS \"to\" FROM hani_staff_ledger WHERE school=$1 AND kind='absence' AND teacher=$2",[a.school,next.account])).rows.filter(e=>accountabilityId(a.school,e.event_key)===r.id);

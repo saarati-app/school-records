@@ -36,11 +36,11 @@ function buildRegistry(entries=[]){
   async check(c,a,scope,mode,s){const e=m.get(s.module);return supports(mode,s)&&await e.validateScope(c,a,scope,s,mode)===true;}
  });
 }
-function open(pool,{registry=buildRegistry()}={}){
+function open(pool,{registry=buildRegistry(),secondTermRecords=false}={}){
  if(!pool||typeof pool.connect!=='function')throw Error('Authority requires a database pool');
  async function tx(fn){const c=await pool.connect();try{await c.query('BEGIN');const result=await fn(c);await c.query('COMMIT');return result}catch(e){await c.query('ROLLBACK');throw e}finally{c.release();}}
  const enabled=registry.capabilities.length>0;
- const checkTerm=scope=>{if(!scope||scope.semester!==1||!scope.from||!scope.to||!Number.isSafeInteger(scope.revision))fail(409,'الفصل الدراسي غير مفعل للتكليف.');};
+ const checkTerm=scope=>{if(!scope||(scope.semester!==1&&!(secondTermRecords===true&&scope.semester===2))||!scope.from||!scope.to||!Number.isSafeInteger(scope.revision))fail(409,'الفصل الدراسي غير مفعل للتكليف.');};
  async function teachers(c,a,scope){return A.directory(c,a,scope);}
  return {
   async list(session,scope,role){checkTerm(scope);return tx(async c=>{

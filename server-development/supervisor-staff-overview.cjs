@@ -11,7 +11,7 @@ const isStaffRecord=r=>!!(r?.accountability||r?.waitingDuty||r?.waitingReissue||
 function datesFor(from,to,closures){const dates=[];for(let time=Date.parse(from+'T12:00:00Z'),last=Date.parse(to+'T12:00:00Z');time<=last;time+=86400000){const day=new Date(time).toISOString().slice(0,10);if(!calendar.closedOn(closures,day,'staff'))dates.push(day);}return dates;}
 function safeAbsencePdf(r){const a=r.accountability;return !r.source&&!a.attachments?.length&&!a.correctionNote&&!a.rejectionReason&&!a.issuerAuthority&&!a.decisionAuthority&&['','لا يوجد','لا توجد إفادة إضافية','تم الاطلاع'].includes((a.reply||'').trim())&&(!a.decision||/^(?:قبول العذر|عدم قبول العذر) — (?:غياب بعذر|غياب دون عذر|إجازة اضطرارية|إجازة رياضية)$/.test(a.decision))&&[a.teacherName,a.managerName,a.schoolName,a.jobCadre,a.rankLevel].every(x=>!x||!!clean(x));}
 async function load(pool,session,scope){
- if(!scope||Number(scope.semester)!==1||!scope.from||!scope.to||!Number.isSafeInteger(scope.revision))fail(403,'العرض متاح للفصل الأول المعتمد فقط.');
+ if(!scope||![1,2].includes(Number(scope.semester))||!scope.from||!scope.to||!Number.isSafeInteger(scope.revision))fail(403,'العرض متاح للفصل الدراسي المعتمد فقط.');
  const c=await pool.connect();try{
  await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
  const a=(await c.query("SELECT id,school,role FROM hani_sign_accounts WHERE id=$1 AND active=true AND role='supervisor'",[session.id])).rows[0];if(!a||session.role!=='supervisor'||session.school!==a.school)fail(403,'العرض للمشرف في مدرسته فقط.');

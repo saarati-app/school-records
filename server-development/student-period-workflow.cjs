@@ -225,7 +225,7 @@ function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=nu
  })},
  review(session,id,revision){return tx(async c=>{const a=await actor(c,session);if(!['manager','teacher'].includes(a.role))fail(403,'Forbidden');await ready(c);const r=await noteRow(c,a,id);if(a.role==='teacher'&&(r.kind!=='educational'||r.status!=='forwarded'||!r.parent_reply))fail(403,'Reply not forwarded');if(r.workflow_revision!==revision)fail(409,'Notice changed');const state=(await read(c,a,r.student,r.date)).state;return {...DTO(r,a),studentName:state.profile?.name||r.student};})},
  teacherTasks(session,academicScope=null){return tx(async c=>{const a=await actor(c,session);if(a.role!=='teacher')fail(403,'Teacher only');await ready(c);const q=await c.query("SELECT w.id,w.day::text AS date,w.grade,w.section,w.period,w.status,w.student,p.name FROM hani_student_period_work w JOIN hani_sign_accounts s ON s.id=w.student AND s.school=w.school AND s.active=true AND s.role='student' LEFT JOIN hani_student_profiles p ON p.student=w.student AND p.school=w.school WHERE w.school=$1 AND w.teacher=$2 AND w.kind='educational' ORDER BY w.day DESC,w.grade,w.section,w.period,w.student",[a.school,a.id]);return q.rows.filter(r=>!academicScope||require('./academic-terms.cjs').contained(academicScope,r.date)).map(r=>({id:'period:'+r.id,kind:'period',date:r.date,grade:r.grade,section:r.section,period:r.period,student:r.student,title:'متابعة '+(r.name||'طالب')+' · الحصة '+r.period+' · صف '+r.grade+' / '+r.section,state:['internal','forwarded'].includes(r.status)?'completed':'awaiting',detail:({submitted:'بانتظار اعتماد المدير',internal:'حُفظت المتابعة داخليًا', 'parent-notified':'بانتظار إفادة ولي الأمر',replied:'وصلت الإفادة وتنتظر اعتماد المدير',forwarded:'اعتُمد الرد وأُعيد للمعلم'})[r.status]||'قيد المراجعة'}))});},
- managerPending(session,scope){return tx(async c=>{const a=await actor(c,session);if(a.role!=='manager')fail(403,'المدير فقط');if(!scope?.from||!scope?.to||Number(scope.semester)!==1)return {items:[]};validDate(scope.from);validDate(scope.to);await ready(c);const r=await pendingEducational(c,a.school,scope);let absences=[];if(await closure.ready(c)){const q=await c.query(`SELECT d.student||':'||d.day::text AS id,d.day::text AS date,d.student,sp.name AS "studentName",sp.grade,sp.section,'parent-absence-pending' AS status
+ managerPending(session,scope){return tx(async c=>{const a=await actor(c,session);if(a.role!=='manager')fail(403,'المدير فقط');if(!scope?.from||!scope?.to||![1,2].includes(Number(scope.semester)))return {items:[]};validDate(scope.from);validDate(scope.to);await ready(c);const r=await pendingEducational(c,a.school,scope);let absences=[];if(await closure.ready(c)){const q=await c.query(`SELECT d.student||':'||d.day::text AS id,d.day::text AS date,d.student,sp.name AS "studentName",sp.grade,sp.section,'parent-absence-pending' AS status
    FROM hani_student_days d JOIN hani_student_day_archive x ON x.school=d.school AND x.day=d.day AND x.reopened_at IS NULL AND d.state->'dailyParentRelease'->>'revision'=x.revision::text
    JOIN hani_student_profiles sp ON sp.school=d.school AND sp.student=d.student
    JOIN hani_sign_accounts s ON s.school=d.school AND s.id=d.student AND s.active AND s.role='student'
@@ -290,7 +290,7 @@ function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=nu
     if(b.fields!==undefined||b.attachments!==undefined||b.waitingNote)fail(400,'Student required for evidence');
     await alert(c,a,{...b,teacher},'submit');return {status:'submitted'};
    }
-   const r=await noteRow(c,a,b.noticeId,true);
+   const r=await noteRow(c,a,b.noticeId,true);if(scope)await require('./academic-terms.cjs').lockCurrent(c,a,scope,r.date);
    if(r.kind!=='educational')fail(403,'Internal evidence');
    let status,parent=r.parent,reply=r.parent_reply,signatureRequired=r.requires_signature;
    if(action==='internal-save'&&a.role==='manager'&&r.status==='submitted')status='internal';
@@ -307,7 +307,7 @@ function build({actor,tx,read,audit,validDate,gradeSection,canonicalDirectory=nu
    if(b.replay===undefined)return run();
    return applyReplay(c,a,b,run);
  })},
- file(session,id,fileId){return tx(async c=>{const a=await actor(c,session);await ready(c);const r=await noteRow(c,a,id);const reply=a.role==='manager'||a.role==='parent'||a.role==='teacher'&&r.status==='forwarded'?r.parent_reply?.attachments:[];const x=[...r.attachments,...reply||[]].find(f=>f.id===fileId);if(!x)fail(404,'Attachment not found');return {name:x.name,mime:x.mime,bytes:Buffer.from(x.data,'base64')}})}
+ file(session,id,fileId,scope=null){return tx(async c=>{const a=await actor(c,session);await ready(c);const r=await noteRow(c,a,id);if(scope)await require('./academic-terms.cjs').lockCurrent(c,a,scope,r.date);const reply=a.role==='manager'||a.role==='parent'||a.role==='teacher'&&r.status==='forwarded'?r.parent_reply?.attachments:[];const x=[...r.attachments,...reply||[]].find(f=>f.id===fileId);if(!x)fail(404,'Attachment not found');return {name:x.name,mime:x.mime,bytes:Buffer.from(x.data,'base64')}})}
  };
 }
 module.exports={build,fields,pendingEducational};

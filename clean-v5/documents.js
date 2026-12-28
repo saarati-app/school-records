@@ -1,3 +1,4 @@
+import {recordCover} from './record-cover.js';
 import {positionPopup} from './popup.js';
 import {isolatedDate,todayISO,schoolDatePicker,schoolDateDefault} from './dates.js';
 // Clean document authoring. Single route/screen, no historical scripts or iframes.
@@ -63,13 +64,13 @@ function meetings(root,ctx,c,state,selected,org,params={}){
  if(chosen!==null&&![1,2].includes(chosen))throw Error('اختر الفترة الأولى أو الثانية.');
  const semester='الفصل الدراسي '+(Number(ctx.term?.semester)===2?'الثاني':'الأول');
  if(chosen===null){
-  heading(root,'الاجتماعات المدرسية',semester);const g=make('div',undefined,'grid doc-grid');
+  root.append(recordCover('meeting',{subtitle:semester}));const g=make('div',undefined,'grid doc-grid');
   for(const period of [1,2]){const card=newCard(periodLabel(period),'الاجتماعات واللجان والفرق والتكاليف',()=>ctx.navigate('meetings',{meetingPeriod:String(period)}),null,null,null,period===2?[['توقيت / تذكير',()=>ctx.navigate('reminders',{targetView:'meetings',targetParams:JSON.stringify({meetingPeriod:'2'}),targetTitle:'اجتماعات الفترة الثانية'})]]:[]);card.dataset.meetingPeriod=String(period);card.classList.add('doc-letter-archive');g.append(card);}root.append(g);return ()=>{};
  }
- const selectedPeriod=chosen;heading(root,'الاجتماعات المدرسية',semester+' · '+periodLabel(selectedPeriod));root.append(button('رجوع إلى الفترات',()=>ctx.navigate('meetings'),'btn secondary'));
+ const selectedPeriod=chosen,cover=recordCover('meeting',{subtitle:semester+' · '+periodLabel(selectedPeriod)});root.append(cover);root.append(button('رجوع إلى الفترات',()=>ctx.navigate('meetings'),'btn secondary'));
 
  const groups=make('div',undefined,'doc-tabs'),content=make('section',undefined,'doc-content'),tabs=[['general','الاجتماعات العامة'],['role','التكليف والوصف الوظيفي'],['committee','اللجان والفرق'],['saved','المحاضر المحفوظة']];
- let activeKey=selected;const render=key=>{activeKey=key;content.replaceChildren();for(const x of groups.children)x.setAttribute('aria-pressed',String(x.dataset.key===key));const g=make('div',undefined,'grid doc-grid');
+ let activeKey=selected;let currentCover=cover;const render=key=>{activeKey=key;const next=recordCover(key==='role'?'assignment':'meeting',{title:key==='role'?'التكليف والوصف الوظيفي':key==='committee'?'اللجان والفرق':key==='saved'?'المحاضر المحفوظة':'الاجتماعات المدرسية',subtitle:semester+' · '+periodLabel(selectedPeriod)});currentCover.replaceWith(next);currentCover=next;content.replaceChildren();for(const x of groups.children)x.setAttribute('aria-pressed',String(x.dataset.key===key));const g=make('div',undefined,'grid doc-grid');
   const add=(t,route,detail)=>{if(selectedPeriod===2)route={...route,params:{...route.params,meetingPeriod:'2'}};const item=templateCard(ctx,org,route,t,detail,'meetings');if(item){const badge=make('span',undefined,'doc-status');badge.dataset.meetingTemplateState='true';item.querySelector('.doc-record-main').append(badge);meetingTemplateState(item,state,route);item.meetingTemplateRoute=route;g.append(item);}};
   if(key==='general'){for(const t of c.meetingTemplates.filter(t=>t.group==='general'&&(t.id!==41||selectedPeriod===1)&&(t.id!==42||selectedPeriod===2)))add(t.title,{name:'meeting',params:{templateId:t.id}},'نموذج وزاري معتمد');g.append(...relocatedCards(ctx,org,'meetings').filter(card=>!card.meetingTemplateRoute||routeMeetingPeriod(card.meetingTemplateRoute.params)===selectedPeriod));}
   if(key==='role'){for(const t of c.roles)add(t.name,{name:'meeting',params:{templateId:t.templateId,roleName:t.name}},'تكليف ووصف وظيفي');for(const t of c.meetingTemplates.filter(t=>[14,18,19,20].includes(t.id)))add(t.title,{name:'meeting',params:{templateId:t.id}},'محضر وتكليف مشترك');}
@@ -81,7 +82,7 @@ function meetings(root,ctx,c,state,selected,org,params={}){
 }
 function letters(root,ctx,c,state,org,selected=''){
  const archiveTypes=[['assignment','تكليفاتي'],['letter','خطاباتي']],chosen=archiveTypes.find(([key])=>key===selected);
- heading(root,chosen?.[1]||'خطاباتي',chosen?'المستندات المحفوظة مرتبة حسب التاريخ':'الخطاب الرسمي وخطاب التكليف بالهوية الوزارية');
+ if(selected==='assignment')root.append(recordCover('assignment',{title:chosen[1],subtitle:'المستندات المحفوظة مرتبة حسب التاريخ'}));else heading(root,chosen?.[1]||'خطاباتي',chosen?'المستندات المحفوظة مرتبة حسب التاريخ':'الخطاب الرسمي وخطاب التكليف بالهوية الوزارية');
  if(!chosen){const g=make('div',undefined,'grid doc-grid');g.append(...[templateCard(ctx,org,{name:'blank-letter',params:{}},'خطاب فارغ','كتابة النص وإضافة جدول وتواقيع','letters'),templateCard(ctx,org,{name:'assignment-letter',params:{}},'تكليف معلم','اختيار المعلم والمدة والتوقيع','letters'),...relocatedCards(ctx,org,'letters')].filter(Boolean));root.append(g);root.append(make('h2','المحفوظات'));}
  else root.append(button('رجوع إلى الخطابات',()=>ctx.navigate('letters'),'btn secondary'));
  const box=make('div',undefined,'grid doc-grid');root.append(box);
@@ -197,7 +198,7 @@ async function author(root,ctx,c,kind,params){
  let original=ctx.authority?params.original||null:params.id?await ctx.api('records/'+encodeURIComponent(params.id)):null;if(!live(ctx))return;if(original&&original.cleanDocument?.kind!==kind)throw Error('المعاملة غير صحيحة');
  let record=original,baseline=original?normalized(original.cleanDocument.fields):null,working=original?.cleanDocument.fields||params,requestId=crypto.randomUUID(),busy=false;
  const title=kind==='meeting'?(working.committee||(working.roleName?'توزيع مهام — '+working.roleName:'')||c.meetingTemplates.find(x=>x.id===Number(working.templateId))?.title||'محضر اجتماع'):kind==='weekly'?'متابعة الأعمال التحريرية':kind==='letter'?'إنشاء خطاب فارغ':'خطاب تكليف معلم';
- heading(root,title,ctx.authority?'صلاحية '+(ctx.authority.grant.mode==='acting'?'الإنابة':'مسؤولية السجل')+' · وقّع باسمك الفعلي':kind==='meeting'?'جهّز البيانات، راجع المحضر، وقّع وأرسل.':'املأ البيانات، عاين، ثم أرسل من هذه الشاشة.');
+ if(kind==='assignment'||kind==='meeting')root.append(recordCover(kind==='assignment'||working.roleName?'assignment':'meeting',{title,subtitle:ctx.authority?'وقّع باسمك الفعلي':'راجع المعاملة ثم وقّع وأرسل',compact:true}));else heading(root,title,ctx.authority?'صلاحية '+(ctx.authority.grant.mode==='acting'?'الإنابة':'مسؤولية السجل')+' · وقّع باسمك الفعلي':'املأ البيانات، عاين، ثم أرسل من هذه الشاشة.');
  const form=make('form',undefined,'doc-form panel doc-kind-'+kind),group=make('div',undefined,'doc-fields'),foot=make('div',undefined,'doc-actions row'),status=make('p','','doc-form-status muted'),fieldsBox=make('div',undefined,'doc-author-fields'),area=make('div',undefined,'doc-sign-layout');form.addEventListener('submit',e=>e.preventDefault());append(fieldsBox,make('h3','بيانات المعاملة'),group);append(area,fieldsBox);append(form,area);root.append(form);
  let stampRevision=null;
  const getFields=kind==='meeting'?meetingFields(group,ctx,c,working):kind==='letter'?letterFields(group,ctx,c,working):kind==='assignment'?assignmentFields(group,ctx,c,working):weeklyFields(group,ctx,c,working,original?.id);

@@ -7,6 +7,8 @@ const linked=(s,p)=>`EXISTS(SELECT 1 FROM hani_sign_parent_links l JOIN hani_sig
 async function authority(c,a,x,periodReady){
   const q=async(sql,args=[])=> (await c.query(sql,[a.school,...args])).rows[0]?.state;
   const {kind,id,slot,student,date,period,grade,section,teacher,parent,noticeId}=x;
+  // Historical receipts are retained, but a stale weekly-footer snapshot is not an active notification.
+  if(['signature-request','signature-approval'].includes(kind)&&typeof id==='string'&&id.startsWith('clean-weekly-footer-')){const live=await c.query(`SELECT 1 FROM hani_sign_records r WHERE r.school=$1 AND r.id=$2 AND ${require('./record-lifecycle.cjs').currentWeeklyFooter}`,[a.school,id]);if(!live.rowCount)return;}
   switch(kind){
     case 'authority-absence': return a.role==='manager'&&(await c.query("SELECT to_regclass('public.hani_school_authority_grants') IS NOT NULL AS ready")).rows[0]?.ready===true&&q("SELECT 'completed' AS state FROM hani_school_authority_grants WHERE school=$1 AND id::text=$2 AND issuer=$3",[id,a.id]);
     case 'authority-acting': case 'authority-responsibility': {

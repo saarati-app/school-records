@@ -74,7 +74,6 @@ async function apply(c,a,r,expected,input){
   await c.query('INSERT INTO hani_legacy_stage_history(school,revision,payload,sha256,updated_by) VALUES($1,$2,$3::jsonb,$4,$5)',[a.school,changed.rows[0].revision,json,manifest.sha256,a.id]);
  }
  n.history.push({reason,by:a.id,at:new Date().toISOString(),snapshot,reissue:{requestId:input.requestId,hash}});
- if((await c.query("SELECT to_regclass('public.hani_notification_receipts') IS NOT NULL AS ready")).rows[0].ready)await c.query("UPDATE hani_notification_receipts SET opened_at=NULL,completed_at=NULL,observed_at=now() WHERE school=$1 AND item->>'id'=$2 AND item->>'kind' IN ('signature-request','signature-approval')",[a.school,r.id]);
  n.approval=null;delete n.directorApproval;n.slots=n.slots.map(({id,account,role})=>({id,account,role,ink:null}));n.version++;
  return n;
 }

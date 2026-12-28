@@ -105,6 +105,7 @@ async function revise(c,a,ctx,module,b,{previewOnly=false,cancel=false}={}){
  const {snapshot,history}=await priorSnapshot(c,r),reason=reasonText(b.reason);history.push({reason,by:a.id,authority:W.snapshot(proof),at:new Date().toISOString(),snapshot});
  draft.version=r.version+1;draft.history=history;
  const n=policy.sign(a,draft,draft.version,'manager',b.ink,'remote');
+ await require('./record-lifecycle.cjs').prepareReissue(c,r,n);
  const q=await c.query('UPDATE hani_sign_records SET state=$1::jsonb,version=$2 WHERE id=$3 AND school=$4 AND version=$5',[JSON.stringify(n),n.version,r.id,a.school,r.version]);if(q.rowCount!==1)fail(409,'تغيرت المعاملة.');
  await c.query('INSERT INTO hani_sign_audit(record,school,actor,action,version) VALUES($1,$2,$3,$4,$5)',[r.id,a.school,a.id,'authority-reissue',n.version]);
  if(n.approval){const bytes=await require('./sequential-pdf.cjs').exportApproved(n);await c.query('INSERT INTO hani_sign_pdf_archive(record,version,approval_digest,byte_digest,pdf) VALUES($1,$2,$3,$4,$5)',[r.id,n.version,n.approval.digest,require('node:crypto').createHash('sha256').update(bytes).digest('hex'),bytes]);}

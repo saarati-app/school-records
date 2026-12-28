@@ -45,6 +45,7 @@ async function weeklyRevision(c,a,ctx,b,{preview=false,cancel=false,footerCancel
   const draft=await docs.build(c,a,b.input,ctx.scope,r.transactionNumber,r.id,p);draft.cleanDocument.published=true;draft.version=r.version+1;
   if(preview)return {previewPdf:(await require('./clean-document-pdf.cjs').render(draft,{preview:true})).toString('base64')};
   n={...draft,history:await snapshot(c,r,p,a,b.reason)};
+  await require('./record-lifecycle.cjs').prepareReissue(c,r,n);
  }
  const q=await c.query('UPDATE hani_sign_records SET state=$1::jsonb,version=$2 WHERE id=$3 AND school=$4 AND version=$5',[JSON.stringify(n),n.version,r.id,a.school,r.version]);if(q.rowCount!==1)fail(409,'تغيرت المعاملة.');
  await c.query('INSERT INTO hani_sign_audit(record,school,actor,action,version) VALUES($1,$2,$3,$4,$5)',[r.id,a.school,a.id,cancel?'authority-weekly-cancel':'authority-weekly-reissue',n.version]);return summary(n);

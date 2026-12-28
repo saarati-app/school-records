@@ -1,5 +1,5 @@
 import {renderTimetable,timetableModel} from './timetable-view.js';
-import {isolatedDate,todayISO,schoolDatePicker,schoolDateDefault} from './dates.js';
+import {isolatedDate,todayISO,schoolDatePicker,schoolDateDefault,dateShift} from './dates.js';
 import {draw as drawQr} from './qr.js';
 import {mountPrincipalReview} from './authority-review-ui.js';
 /* Clean V5 school module. Central endpoints only; no legacy UI or private browser storage. */
@@ -143,8 +143,14 @@ async function settingsIdentity(root,ctx){
 }
 
 async function settingsTerm(root,ctx){checkManager(ctx);wrap(root,'الفترات الدراسية');let stage=await schoolData(ctx);if(!active(ctx,root))return;
- let terms=await ctx.api('academic-terms',{term:false});if(!active(ctx,root))return;const chosen=terms.terms.find(t=>t.semester===1&&String(t.academicYear)===yearDigits(ctx.term?.academicYear||stage.stage.year)),y=input(chosen?.academicYear||String(stage.stage.year||''),'text',4),f=dateEditor(chosen?.from||'','بداية الفصل'),t=dateEditor(chosen?.to||'','نهاية الفصل');
- root.append(box('الفصل الدراسي الأول',label('العام الدراسي الهجري',y),row(f.view,t.view),action(root,ctx,'اعتماد الفصل الدراسي الأول',async()=>{if(!f.d.value||!t.d.value||f.d.value>t.d.value)throw Error('راجع نطاق التواريخ');if(!confirm('اعتماد تواريخ الفصل الأول للمدرسة؟'))return;await post(ctx,'academic-terms',{expectedAccount:ctx.me.id,reviewed:true,expectedRevision:chosen?.revision||0,academicYear:yearDigits(y.value.trim()),semester:1,from:f.d.value,to:t.d.value},false);await ctx.refreshIdentity?.();ctx.notice('تم اعتماد الفصل الأول','success');ctx.navigate('settings')}),E('p','الفصل الثاني غير مفعّل.','muted')));
+ const terms=await ctx.api('academic-terms',{term:false});if(!active(ctx,root))return;
+ const year=yearDigits(ctx.term?.academicYear||stage.stage.year),first=terms.terms.find(t=>Number(t.semester)===1&&String(t.academicYear)===year),second=terms.terms.find(t=>Number(t.semester)===2&&String(t.academicYear)===year),pilot=terms.secondTermPortfolio===true;
+ const panel=E('section',null,'card school-panel'),editor=E('div');
+ if(pilot){const chooser=E('select');chooser.setAttribute('aria-label','الفصل الدراسي المراد اعتماده');for(const [v,name] of [[1,'الفصل الدراسي الأول'],[2,'الفصل الدراسي الثاني']]){const o=E('option',name);o.value=String(v);if(v===2&&!first?.revision)o.disabled=true;chooser.append(o)}panel.append(label('اختر الفصل الدراسي المراد اعتماده',chooser),E('p','اعتماد تواريخ الفصل الثاني يفتح ملف الإنجاز فقط؛ لا يبدل الفصل الجاري للسجلات الأخرى. أدخل تواريخ المدرسة التي راجعتها، ويمكن تعديلها لاحقًا دون نقل السجلات المحفوظة.','muted'));chooser.addEventListener('change',()=>paint(Number(chooser.value)));}
+ function paint(semester){editor.replaceChildren();const chosen=semester===1?first:second,name=semester===1?'الفصل الدراسي الأول':'الفصل الدراسي الثاني',y=input(chosen?.academicYear||year,'text',4),bounds=semester===2&&first?.to?{from:dateShift(first.to,1)}:null,f=dateEditor(chosen?.from||'','بداية الفصل',bounds),t=dateEditor(chosen?.to||'','نهاية الفصل',bounds);if(semester===2)y.readOnly=true;
+  editor.append(E('h2',name),label('العام الدراسي الهجري',y),row(f.view,t.view),action(root,ctx,'اعتماد '+name,async()=>{if(!f.d.value||!t.d.value||f.d.value>t.d.value||semester===2&&(!first?.to||f.d.value<=first.to))throw Error('راجع نطاق التواريخ');if(!confirm('اعتماد تواريخ '+name+' للمدرسة؟'))return;await post(ctx,'academic-terms',{expectedAccount:ctx.me.id,reviewed:true,expectedRevision:chosen?.revision||0,academicYear:yearDigits(y.value.trim()),semester,from:f.d.value,to:t.d.value},false);await ctx.refreshIdentity?.();ctx.notice('تم اعتماد '+name,'success');ctx.navigate('settings')}),E('p',chosen?.revision?'النطاق معتمد · المراجعة '+chosen.revision:'بانتظار اعتماد حدود الفصل.','muted'));
+ }
+ panel.append(editor);paint(1);if(!pilot)panel.append(E('p','الفصل الثاني غير مفعّل.','muted'));root.append(panel);
 
 }
 async function settingsSupervisor(root,ctx){checkManager(ctx);wrap(root,'بوابة المشرف التربوي');

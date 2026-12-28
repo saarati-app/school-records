@@ -37,6 +37,12 @@ function open(pool){
    const args=[a.school,key.academicYear,key.semester],old=(await c.query('SELECT '+meta+' FROM hani_academic_terms WHERE school=$1 AND academic_year=$2 AND semester=$3 FOR UPDATE',args)).rows[0];
    if((old?.revision||0)!==input.expectedRevision)fail(409,'تغيرت تواريخ الفصل؛ حدّث الصفحة وأعد المراجعة.');
    if(old?.from===from&&old?.to===to)return old;
+   const sibling=(await c.query('SELECT '+meta+' FROM hani_academic_terms WHERE school=$1 AND academic_year=$2 AND semester=$3 FOR SHARE',[a.school,key.academicYear,key.semester===1?2:1])).rows[0];
+   if(key.semester===2&&!sibling)fail(409,'اعتمد الفصل الدراسي الأول للعام ذاته أولًا.');
+   if(sibling){const first=key.semester===1?{from,to}:sibling,second=key.semester===2?{from,to}:sibling;
+    const start=Number(first.from.slice(0,4));
+    if(first.to>=second.from||Number(second.to.slice(0,4))>start+1)fail(409,'يجب أن يبدأ الفصل الثاني بعد نهاية الأول وداخل العام الدراسي نفسه.');
+   }
    if((await c.query('SELECT 1 FROM hani_academic_terms WHERE school=$1 AND NOT(academic_year=$2 AND semester=$3) AND from_day<=$5 AND to_day>=$4 LIMIT 1',[...args,from,to])).rowCount)fail(409,'يتداخل هذا النطاق مع فصل دراسي آخر بالمدرسة.');
    // Once a reviewed term exists, never move an existing dated record in or
    // out merely by editing its boundary. Initial configuration is explicit

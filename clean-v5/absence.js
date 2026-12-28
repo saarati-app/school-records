@@ -193,7 +193,7 @@ async function renderNew(view,data){
  if(active.some(t=>t.id===p.teacher))selection.add(p.teacher);
  const body=E('div','absence-form'),left=E('div','absence-fields'),right=E('div','panel absence-signature'),teachers=E('div','grid absence-teachers'),dateRow=E('div','absence-date-row'),hint=E('p','muted absence-date-hint'),planBox=section('حصص الانتظار المقترحة'),planStatus=E('p','muted'),planRows=E('div','absence-plan-rows'),refresh=B('إعادة المحاولة',()=>void compute(),'btn'),note=E('textarea',''),optional=E('details','absence-note'),signCanvas=E('canvas','absence-canvas'),publish=B('نشر الغياب وإرسال المساءلات',()=>void publishAbsence(),'btn primary absence-publish');
  if(ctx.authority){body.dataset.authority='true';planBox.classList.add('authority-absence-plan');}
- let ready=null,sequence=0,choices={},busy=false,committed=false,retry=null;
+ let ready=null,sequence=0,choices={},busy=false,committed=false,retry=null,noteTimer=0;
  publish.disabled=true;if(!mayIssue(ctx))publish.textContent='التحضير فقط — النشر غير مشمول بالتكليف';planStatus.setAttribute('role','status');hint.setAttribute('role','status');note.maxLength=2000;note.placeholder='ملاحظات اختيارية';optional.append(E('summary','','ملاحظات اختيارية'),note);
  const from=dateButton('من',initialFrom,term,val=>{if(val>to.value||!validDay(to.value))to.set(val);changed()},ctx.signal),to=dateButton('إلى',initialTo,term,changed,ctx.signal);dateRow.append(from.node,to.node);
  left.append(E('h2','','١. حدد الغائبين'),teachers,dateRow,hint,optional,planBox);planBox.append(planStatus,planRows,refresh);refresh.hidden=true;
@@ -203,7 +203,10 @@ async function renderNew(view,data){
  let signature;signature=ctx.signature(signCanvas,{onChange:()=>{ctx.setDirty?.(!!signature?.vector?.().strokes?.length||!!retry);paintPublish()}});const preferences=right.querySelectorAll('.hani-ink-control');if(preferences.length){const d=E('details','absence-signature-options');d.append(E('summary','','خيارات القلم'));for(const el of preferences)d.append(el);right.append(d)};
  for(const t of active){const label=E('label','card absence-teacher-option'),cb=E('input','');cb.type='checkbox';cb.checked=selection.has(t.id);cb.value=t.id;cb.onchange=()=>{if(cb.checked)selection.add(t.id);else selection.delete(t.id);changed()};label.append(cb,E('span','',t.name));teachers.append(label)}
  if(!active.length)teachers.append(empty('لا توجد حسابات معلمين مرتبطة. اربط الحساب من الإعدادات أولًا.'));
- note.addEventListener('change',changed);
+ // A drawing pointerdown deliberately prevents blur. Invalidate on actual edits, not blur.
+ // Debounce only the server plan; the publish guard and pending-response fence update immediately.
+ note.addEventListener('input',()=>{if(busy||committed||retry)return;clearTimeout(noteTimer);sequence++;ready=null;choices={};paintPublish();planStatus.textContent='جارٍ مراجعة خطة الانتظار…';noteTimer=setTimeout(()=>{noteTimer=0;if(view.live())void compute()},220)});
+ ctx.signal?.addEventListener('abort',()=>clearTimeout(noteTimer),{once:true});
  const inputKey=()=>JSON.stringify([[...selection].sort(),from.value,to.value,note.value.trim()]);
  function paintPublish(){if(!view.live())return;const ink=signature?.vector?.();publish.disabled=!mayIssue(ctx)||busy||(!retry&&(!ready||ready.key!==inputKey()))||!ink?.strokes?.some(s=>s.points?.length>1);}
  const dateProblem=()=>absenceDateError(from.value,to.value,term);
@@ -218,7 +221,7 @@ async function renderNew(view,data){
   if(result.events?.some(e=>e.reissueOf))planRows.prepend(E('p','absence-preserved','إعادة إصدار المساءلة؛ تبقى حصص الانتظار السابقة محفوظة.'));
  }
  async function compute(retain=false){
-  const epoch=++sequence,key=inputKey(),problem=dateProblem();
+  clearTimeout(noteTimer);noteTimer=0;const epoch=++sequence,key=inputKey(),problem=dateProblem();
   if(!retain)choices={};ready=null;paintPublish();refresh.hidden=true;planRows.replaceChildren();hint.textContent=!from.value&&!workingDay(now)?'اليوم عطلة أسبوعية؛ اختر تاريخ يوم الدوام من التقويم.':problem||'';hint.classList.toggle('danger',!!problem);
   if(problem||!selection.size){planStatus.textContent=problem?'اختر فترة دوام صالحة.':'تظهر الحصص فور اختيار المعلم.';return}
   planStatus.textContent='جارٍ قراءة الجدول المعتمد…';

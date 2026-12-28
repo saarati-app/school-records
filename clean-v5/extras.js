@@ -175,9 +175,15 @@ async function reminders(root,ctx,route){
   const target=s.value==='@selected'?targetRoute:safeRoute({name:s.value,params:{}}),item={id:existing?.id||crypto.randomUUID(),target,frequency:f.value,start:f.value==='term-start'?(existing?.frequency==='term-start'?existing.start:'1970-01-01'):start.value,weekday:+w.value,day:+day.value,...(s.value==='@selected'&&displayName(targetTitle)?{title:targetTitle}:{})};
   if(!target)throw Error('اختر سجلًا صالحًا');if(target.name==='meetings'&&target.params.meetingPeriod==='2'&&(item.frequency!=='date'||!ctx.term||item.start<ctx.term.from||item.start>ctx.term.to||new Date(item.start+'T12:00:00Z').getUTCDay()>4))throw Error('اختر تاريخ دوام محددًا داخل الفصل الدراسي للفترة الثانية.');await mutate(ctx,d=>({...d,reminders:[...d.reminders.filter(x=>x.id!==item.id),item]}));ctx.notice('تم حفظ التذكير');ctx.navigate('reminders')
  },'btn primary'));root.append(panel);
- const list=el('section','grid');root.append(list);if(!data.reminders.length)list.append(el('p','muted','لا توجد تذكيرات.'));
+ const groups=[['daily','التذكيرات اليومية'],['weekly','التذكيرات الأسبوعية'],['monthly','التذكيرات الشهرية الهجرية'],['term-start','تذكيرات بداية كل فصل دراسي'],['date','تذكيرات بتاريخ محدد']];
+ const sections=el('div','extra-reminder-groups');root.append(sections);
+ if(!data.reminders.length)sections.append(el('p','muted','لا توجد تذكيرات.'));
  const days=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
- for(const r of data.reminders){const c=el('article','card');c.append(el('strong','',routeTitle(data,r.target,r.title)),el('p','muted',[timingLabels[r.frequency],r.frequency==='weekly'?days[r.weekday]:r.frequency==='monthly'?ar(r.day):'',r.frequency==='term-start'?'':hijri(r.start)].filter(Boolean).join(' · ')),button('تعديل التذكير',()=>ctx.navigate('reminders',{editReminder:r.id})),button('حذف التذكير',async()=>{if(!confirm('حذف هذا التذكير؟'))return;await mutate(ctx,d=>({...d,reminders:d.reminders.filter(x=>x.id!==r.id)}));ctx.navigate('reminders')}));list.append(c)}
+ for(const [frequency,heading] of groups){
+  const section=el('section','panel extra-reminder-group'),headingId='reminder-group-'+frequency;section.dataset.reminderFrequency=frequency;section.setAttribute('aria-labelledby',headingId);const h=el('h2','',heading);h.id=headingId;section.append(h);
+  const list=el('div','grid');section.append(list);sections.append(section);const rows=data.reminders.filter(r=>r.frequency===frequency);if(!rows.length)list.append(el('p','muted','لا توجد تذكيرات ضمن هذا النوع.'));
+  for(const r of rows){const c=el('article','card');c.dataset.reminderId=r.id;c.append(el('strong','',routeTitle(data,r.target,r.title)),el('p','muted',[timingLabels[r.frequency],r.frequency==='weekly'?days[r.weekday]:r.frequency==='monthly'?ar(r.day):'',r.frequency==='term-start'?'':hijri(r.start)].filter(Boolean).join(' · ')),button('تعديل التذكير',()=>ctx.navigate('reminders',{editReminder:r.id})),button('حذف التذكير',async()=>{if(!confirm('حذف هذا التذكير؟'))return;await mutate(ctx,d=>({...d,reminders:d.reminders.filter(x=>x.id!==r.id)}));ctx.navigate('reminders')}));list.append(c)}
+ }
 }
 function renderNoticeCard(root,ctx,row,date,before){
  const c=el('article','card extra-notice'),h=el('h2','',row.title),status=ctx.me.role==='manager'?(row.published?(date>row.through?'انتهى العرض':date<row.from?'مجدول للنشر':'منشور'):'مسودة / موقوف'):'';

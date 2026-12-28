@@ -1,3 +1,4 @@
+import {recordCover} from './record-cover.js';
 import {positionPopup} from './popup.js';
 import {calendarParts,isolatedDate,todayISO,schoolDatePicker,schoolDateDefault} from './dates.js';
 /* Clean, same-document manager absence workflow. No legacy or hidden forms. */
@@ -41,7 +42,7 @@ function life(root,ctx,route){
  const token={};activeMounts.set(root,token);return {root,ctx,route,live:()=>activeMounts.get(root)===token&&root.isConnected&&!ctx.signal?.aborted};
 }
 function display(view,title,body){
- if(!view.live())return;const content=E('div','absence-page');content.dataset.absenceView=view.route.name;content.append(E('h1','',title),body);view.root.replaceChildren(content);
+ if(!view.live())return;const content=E('div','absence-page');content.dataset.absenceView=view.route.name;const kind=({'absence':'accountability','absence-teacher':'accountability','absence-days':'day','absence-day':'day','absence-open':'day','cumulative':'cumulative'})[view.route.name];content.append(kind?recordCover(kind,{title}):E('h1','',title),body);view.root.replaceChildren(content);
 }
 function menuCard(title,sub,open,actions=[],thumbnail=null){
  const wrap=E('div','absence-card-shell'),card=B(title,open,'card absence-card');card.append(E('small','muted',sub));wrap.append(card);if(thumbnail){const holder=E('span','absence-thumb');holder.textContent='نموذج السجل';holder.setAttribute('aria-label','نموذج السجل');card.prepend(holder);thumbnail(holder);}

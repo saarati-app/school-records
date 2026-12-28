@@ -1,3 +1,4 @@
+import {recordCover} from './record-cover.js';
 import {positionPopup} from './popup.js';
 import {isolatedDate,todayISO,schoolDatePicker,schoolDateDefault} from './dates.js';
 // Clean, independently mounted task and notification views. No legacy DOM or navigation.
@@ -256,7 +257,7 @@ async function authorityAbsenceTaskView(root,ctx,route){
   const self=!!a&&(a.teacher===ctx.me.id||(r.slots||[]).some(s=>s.role==='teacher'&&s.account===ctx.me.id)),ready=!!a&&!approved(r)&&Array.isArray(r.slots)&&r.slots.length>0&&r.slots.every(s=>s.ink),can=ready&&!self&&ctx.authority.scope.actions.includes('approve');
   if(!can){right.append(badge(approved(r)?'مكتمل':waiting?'الانتظار للاطلاع فقط':self?'مساءلتك الشخصية':ready?'الاعتماد خارج نطاق تكليفك':'بانتظار إفادة المعلم',approved(r)?'complete':'pending'));if(self&&!approved(r))right.append(elem('p','لا يمكنك اعتماد مساءلة غيابك الشخصية.','muted'));if(waiting&&!approved(r))right.append(elem('p','يكتمل الانتظار بتوقيع المعلم نفسه دون اعتماد إضافي.','muted'));root.append(right);return}
   root.classList.add('clean-authority-absence-decision');
-  right.append(elem('h3',ctx.authority.grant.mode==='acting'?'قرار القائم بالأعمال':'قرار المسؤول المكلّف'));
+  right.append(recordCover('decision',{title:ctx.authority.grant.mode==='acting'?'قرار القائم بالأعمال':'قرار المسؤول المكلّف',level:3,compact:true}));
   const classification=dirty(ctx,options([['','اختر نوع الغياب'],['إجازة مرضية','إجازة مرضية'],['إجازة اضطرارية','إجازة اضطرارية'],['إجازة مرافق مريض','إجازة مرافق مريض'],['إجازة رياضية','إجازة رياضية'],['غياب بعذر','غياب بعذر'],['غياب دون عذر','غياب دون عذر']])),reason=dirty(ctx,area(500,'سبب الرفض')),reasonLabel=label('سبب الرفض (إلزامي)',reason),choices=elem('div',null,'clean-task-decision-choices');classification.setAttribute('aria-label','تصنيف الغياب');reasonLabel.hidden=true;let decision='';
   choices.setAttribute('role','group');choices.setAttribute('aria-label','قرار قبول أو رفض العذر');for(const [value,name] of [['accept','قبول العذر'],['reject','رفض العذر']]){const b=button(name,()=>{decision=value;dirtyLocal=true;ctx.setDirty?.(true);classification.value=value==='reject'?'غياب دون عذر':'';classification.disabled=value==='reject';reasonLabel.hidden=value!=='reject';for(const x of choices.children)x.setAttribute('aria-pressed',String(x.dataset.decision===decision));});b.dataset.decision=value;b.setAttribute('aria-pressed','false');choices.append(b)}right.append(choices,label('تصنيف الغياب',classification),reasonLabel);
   const pad=signature(ctx,left,'توقيع المكلّف الشخصي',false);let stampRevision=null;
@@ -336,7 +337,7 @@ async function recordView(root,ctx,route){
   return pane
  }
  function decisionForm(r,pv,right){
-  const box=elem('section',null,'panel clean-task-form'),a=r.accountability;(right||box).append(elem('h3','قرار المدير'));
+  const box=elem('section',null,'panel clean-task-form'),a=r.accountability;(right||box).append(recordCover('decision',{title:'قرار المدير',level:3,compact:true}));
   const decision=dirty(ctx,options([['','اختر القرار'],['accept','قبول العذر'],['reject','رفض العذر']])),classification=dirty(ctx,options([['','اختر نوع الغياب'],['إجازة مرضية','إجازة مرضية'],['إجازة اضطرارية','إجازة اضطرارية'],['إجازة مرافق مريض','إجازة مرافق مريض'],['إجازة رياضية','إجازة رياضية'],['غياب بعذر','غياب بعذر'],['غياب دون عذر','غياب دون عذر']]));
   classification.setAttribute('aria-label','تصنيف الغياب');const needsReason=a.approvalContract==='classified-signature-v2';const reason=dirty(ctx,area(500,'سبب الرفض')),reasonLabel=label('سبب الرفض (إلزامي)',reason);reasonLabel.hidden=true;
   decision.hidden=true;const decisionCards=elem('div',null,'clean-task-decision-choices');decisionCards.setAttribute('role','group');decisionCards.setAttribute('aria-label','قرار قبول أو رفض العذر');for(const [value,title] of [['accept','قبول العذر'],['reject','رفض العذر']]){const choose=button(title,()=>{decision.value=value;decision.dispatchEvent(new Event('change',{bubbles:true}))});choose.dataset.decision=value;choose.setAttribute('aria-pressed','false');decisionCards.append(choose)}

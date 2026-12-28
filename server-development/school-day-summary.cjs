@@ -15,7 +15,7 @@ async function forSupervisor(pool,actor,now=new Date(),scope=null){
  if(actor?.role!=='supervisor'||typeof actor.id!=='string'||typeof actor.school!=='string')fail(403,'المشرف فقط.');
  const auth=await pool.query("SELECT 1 FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role='supervisor' AND active=true",[actor.id,actor.school]);if(auth.rowCount!==1)fail(403,'الحساب غير متاح.');
  const day=dayAt(now),ready=(await pool.query("SELECT to_regclass('public.hani_academic_terms') IS NOT NULL AS ready")).rows[0]?.ready;const term=scope||ready&&(await pool.query("SELECT from_day::text AS \"from\",to_day::text AS \"to\" FROM hani_academic_terms WHERE school=$1 AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL AND semester=1 ORDER BY academic_year DESC LIMIT 1",[actor.school])).rows[0];let schoolDay=!!term&&day>=term.from&&day<=term.to&&new Date(day+'T12:00:00Z').getUTCDay()<5;
- if(schoolDay&&(await pool.query("SELECT to_regclass('hani_staff_evidence') AS relation")).rows[0]?.relation&&require('./reviewed-calendar.cjs').closedOn(await require('./reviewed-calendar.cjs').closures(pool,actor.school,day,day),day,'staff'))schoolDay=false;
+ if(schoolDay&&await require('./reviewed-calendar.cjs').ready(pool)&&require('./reviewed-calendar.cjs').closedOn(await require('./reviewed-calendar.cjs').closures(pool,actor.school,day,day),day,'staff'))schoolDay=false;
  if(!schoolDay)return {day,schoolDay,attendanceState:'unavailable',students:null,teacherAbsences:null,waiting:null};
  // Even when separately enabled, supervisor sees no pupil attendance values before closure.
  return {schoolDay,...await counts(pool,actor.school,day,{closedOnly:true})};

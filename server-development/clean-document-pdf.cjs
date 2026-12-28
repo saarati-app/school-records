@@ -47,7 +47,7 @@ function html(r,{preview=false,blank=false}={}){
 
   content+='<h2>التوقيعات</h2>'+(blank?'<section>مدير المدرسة: ........................<br>التوقيع: ........................</section>':r.slots.filter(s=>!s.id.startsWith('cell-')).map(s=>'<section>'+sign(r,s.id)+'</section>').join(''))+schoolStamp(r);
  }else throw Error('Unsupported clean renderer');
- const title=kind==='weekly'?'سجل متابعة الأعمال التحريرية للطلاب':'خطاب رسمي';
+ const title=kind==='weekly'?'سجل متابعة الأعمال التحريرية للطلاب':f.calendarDocumentRole==='minutes'?'محضر إثبات حالة وإقرار المعلمين':'خطاب رسمي';
  return '<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><title>'+title+'</title><style>@page{size:A4 '+(weekly?'landscape':'portrait')+';margin:12mm;@bottom-center{content:"صفحة " counter(page) " من " counter(pages)}}'+css+'</style>'+header(r)+'<div class="title"><h1>'+title+'</h1></div>'+(blank||preview?'<p class="state">'+(blank?'نموذج فارغ — الهوية الوزارية الجديدة':'معاينة المستند قبل اكتمال الإجراء')+'</p>':'')+content+footer(r,blank)+'</html>';
 }
 async function blank(kind,school='',director=''){if(!['letter','assignment','weekly'].includes(kind))throw Error('Unknown template');if(kind==='weekly')return require('./clean-weekly-pdf.cjs').render({school,blank:true});return renderHtml(html({cleanDocument:{kind,school,director,fields:{},participants:[]},slots:[]},{preview:true,blank:true}));}

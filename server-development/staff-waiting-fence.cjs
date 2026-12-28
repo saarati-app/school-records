@@ -9,7 +9,7 @@ const {createHash}=require('node:crypto');
 const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const sourcePredicate="(r.id LIKE 'waiting-%' OR r.id LIKE 'absence-%' OR r.state ? 'waitingDuty' OR r.state ? 'waitingReissue' OR r.state ? 'accountability' OR r.state ? 'formalCancellation')";
 const required=['hani_sign_accounts','hani_sign_records','hani_sign_pdf_archive','hani_sign_audit','hani_staff_ledger','hani_student_days','hani_legacy_stage','hani_staff_account_bindings','hani_academic_terms'];
-const optional=['hani_staff_evidence','hani_school_authority_grants','hani_authority_reviews','hani_academic_object_scope','hani_manager_identity','hani_class_timetable','hani_sign_receipts'];
+const optional=['hani_staff_evidence','hani_school_calendar_events','hani_school_authority_grants','hani_authority_reviews','hani_academic_object_scope','hani_manager_identity','hani_class_timetable','hani_sign_receipts'];
 function aggregate(source,where,expression){return "(SELECT encode(sha256(convert_to(COALESCE(string_agg(rowhash,',' ORDER BY rowhash),''),'UTF8')),'hex') FROM (SELECT encode(sha256(convert_to("+expression+",'UTF8')),'hex') AS rowhash FROM "+source+" WHERE "+where+") x)";}
 const rowExpr="jsonb_build_array(r.xmin::text,to_jsonb(r))::text";
 async function exactFence(c,a,scope){

@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
 const roles={manager:'الإدارة المدرسية',teacher:'بوابة المعلم',parent:'بوابة ولي الأمر',supervisor:'بوابة المشرف'};
-const FILES=['index.html','app.js','record-cover.js','dates.js','popup.js','app.css','worker.js','landing.html','absence.js','absence.css','documents.js','documents.css','school.js','timetable-view.js','school.css','tasks.js','tasks.css','extras.js','portfolio-art.mjs','portfolio-annual.js','extras.css','qr.js','offline.js','authority-ui.js','authority-ui.css','authority-review-ui.js','authority-review-ui.css'];
+const FILES=['index.html','app.js','record-cover.js','dates.js','popup.js','app.css','worker.js','landing.html','absence.js','absence.css','documents.js','documents.css','school.js','school-calendar.js','timetable-view.js','school.css','tasks.js','tasks.css','extras.js','portfolio-art.mjs','portfolio-annual.js','extras.css','qr.js','offline.js','authority-ui.js','authority-ui.css','authority-review-ui.js','authority-review-ui.css'];
 function assets(root,env=process.env){
  const result=Object.create(null),prefix='/clean-v5/',sha=env.HANI_PILOT_RELEASE_SHA,number=env.HANI_PILOT_RELEASE_NUMBER,at=env.HANI_PILOT_DEPLOYED_AT;
  const valid=/^[a-f0-9]{40}$/.test(sha||'')&&/^[1-9][0-9]{0,5}$/.test(String(number||''))&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(at||'')&&Number.isFinite(Date.parse(at));const release=valid?sha:null,generation=/^[a-f0-9]{40}$/.test(env.HANI_CLEAN_GENERATION||'')?env.HANI_CLEAN_GENERATION:release;

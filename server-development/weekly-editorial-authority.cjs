@@ -23,6 +23,7 @@ async function issue(c,a,ctx,input){validateInput(a,input);const p=await teacher
  await c.query('SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))',['clean-document:'+a.school,id]);
  const old=(await c.query('SELECT state FROM hani_sign_records WHERE school=$1 AND id=$2 FOR UPDATE',[a.school,id])).rows[0]?.state;
  if(old){if(old.cleanDocument?.requestHash!==docs.requestHash(input)||old.cleanDocument?.authority?.grantId!==p.grantId||old.cancelled)fail(409,'تعارض المعاملة.');return summary(old);}
+ await require('./academic-terms.cjs').lockCurrent(c,a,ctx.scope,input.fields?.date);await require('./reviewed-calendar.cjs').assertActualSchoolDay(c,a.school,input.fields?.date);
  const r=await docs.build(c,a,input,ctx.scope,await numbers.assign(c,a,id,p),id,p);r.version++;r.cleanDocument.published=true;return insert(c,a,r,'authority-publish-weekly');
 }
 async function footer(c,a,ctx,b){const p=await teacherProof(c,a,ctx,b.teacher,'approve');if(b.expectedAccount!==a.id||typeof b.requestId!=='string'||!(/^[a-f0-9-]{36}$/i.test(b.requestId))||!policy.validInk(b.ink))fail(400,'اختر توقيعك الشخصي.');

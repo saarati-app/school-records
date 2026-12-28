@@ -23,16 +23,31 @@ function project(rows,now=new Date(),organizer=null,terms=[],shortcuts=null){
  }
  return {day,hijri,items};
 }
+function mergeCarried(items,carried){
+ const current=new Map(items.map(x=>[x.id,x]));
+ for(const moved of carried){
+  const id=moved.reminderId||moved.id,prior=current.get(id),original={date:moved.originalDue,academicYear:moved.originalAcademicYear,semester:moved.originalSemester,event:moved.calendarEventId};
+  if(prior){
+   if(!prior.originalOccurrences)prior.nativeDue=true;
+   const dates=prior.originalOccurrences||[];
+   if(!dates.some(d=>d.date===original.date&&d.academicYear===original.academicYear&&d.semester===original.semester&&d.event===original.event))prior.originalOccurrences=[...dates,original];
+   if(moved.requiresReview){prior.route=moved.route;prior.requiresReview=true;}
+   continue;
+  }
+  const entry={...moved,originalOccurrences:[original],nativeDue:false};current.set(id,entry);items.push(entry);
+ }
+ return items;
+}
 async function forActor(client,actor,now=new Date(),scope=null){
  if(!actor||actor.role!=='manager'||typeof actor.id!=='string'||typeof actor.school!=='string')fail(403,'تذكيرات الإدارة للمدير فقط.');
  const q=await client.query("SELECT s.payload #> '{cleanPreferences,reminders}' AS reminders,s.payload #> '{cleanPreferences,organizer}' AS organizer,s.payload #> '{cleanPreferences,shortcuts}' AS shortcuts,s.payload #> '{cleanPreferences,termRemindersInitialized}' AS initialized FROM hani_sign_accounts a LEFT JOIN hani_legacy_stage s ON s.school=a.school WHERE a.id=$1 AND a.school=$2 AND a.role='manager' AND a.active=true",[actor.id,actor.school]);
  if(q.rowCount!==1)fail(403,'تذكيرات الإدارة غير متاحة للحساب.');
  const ready=(await client.query("SELECT to_regclass('hani_academic_terms') AS relation")).rows[0]?.relation;let terms=[];
  if(ready){const dates=await client.query('SELECT academic_year AS "academicYear",semester,from_day::text AS "from",to_day::text AS "to" FROM hani_academic_terms WHERE school=$1 AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL ORDER BY academic_year,semester',[actor.school]);terms=dates.rows;}
- const p=q.rows[0];if(scope)terms=terms.filter(t=>String(t.academicYear)===String(scope.academicYear)&&Number(t.semester)===Number(scope.semester));const result=scope&&(!scope.from||!scope.to||dayAt(now)<scope.from||dayAt(now)>scope.to)?{day:dayAt(now),hijri:hijriParts(dayAt(now)),items:[]}:project(withDefaults(p.reminders,p.initialized),now,p.organizer,terms,p.shortcuts);const relation=(await client.query("SELECT to_regclass('hani_staff_evidence') AS relation")).rows[0]?.relation;if(relation&&require('./reviewed-calendar.cjs').closedOn(await require('./reviewed-calendar.cjs').closures(client,actor.school,result.day,result.day),result.day,'staff'))result.items=[];return result;
+ const p=q.rows[0];if(scope)terms=terms.filter(t=>String(t.academicYear)===String(scope.academicYear)&&Number(t.semester)===Number(scope.semester));const result=scope&&(!scope.from||!scope.to||dayAt(now)<scope.from||dayAt(now)>scope.to)?{day:dayAt(now),hijri:hijriParts(dayAt(now)),items:[]}:project(withDefaults(p.reminders,p.initialized),now,p.organizer,terms,p.shortcuts);const calendar=require('./reviewed-calendar.cjs');if(await calendar.ready(client)&&calendar.closedOn(await calendar.closures(client,actor.school,result.day,result.day),result.day,'staff'))result.items=[];else if((!scope||scope.from&&scope.to&&scope.from<=result.day&&scope.to>=result.day)&&terms.some(t=>t.from<=result.day&&t.to>=result.day)&&!calendar.weeklyOff(result.day)){const carried=await require('./school-calendar.cjs').deferredItems(client,actor,result.day,withDefaults(p.reminders,p.initialized));mergeCarried(result.items,carried);}return result;
 }
 const genericPush=new Set(['records','records-daily','records-weekly','records-monthly','records-annual','records-general','student-review','absence-folder','absence','absence-new','absence-days','waiting','cumulative','meetings','letters','blank-letter','assignment-letter','guides','timetable','student-attendance','hodoor','notices','portfolio','tasks','documents-archive','other-files','messages','reminders']);
-function pushTarget(due){if(due.length===1){const item=due[0];if(item.route?.name==='weekly'&&validDate(item.day))return {view:'weekly',date:item.day};if(item.route?.name==='meetings'&&item.route.params?.meetingPeriod==='2')return {view:'meetings',meetingPeriod:'2'};if(genericPush.has(item.route?.name)&&!Object.keys(item.route.params||{}).length)return {view:item.route.name};}return {view:'reminders'};}
+function pushTarget(due){if(due.length===1){const item=due[0];if(item.requiresReview)return {view:'reminders'};if(item.route?.name==='weekly'&&validDate(item.day))return {view:'weekly',date:item.day};if(item.route?.name==='meetings'&&item.route.params?.meetingPeriod==='2')return {view:'meetings',meetingPeriod:'2'};if(genericPush.has(item.route?.name)&&!Object.keys(item.route.params||{}).length)return {view:item.route.name};}return {view:'reminders'};}
 function validateChanges(previous,next){
  const before=new Map((Array.isArray(previous)?previous:[]).map(x=>[x?.id,x]));
  for(const r of Array.isArray(next)?next:[]){const old=before.get(r?.id);if(old&&old.frequency===r.frequency&&old.start===r.start&&old.weekday===r.weekday&&old.day===r.day)continue;
@@ -42,5 +57,5 @@ function validateChanges(previous,next){
   if(r.frequency==='monthly'&&(!Number.isInteger(r.day)||r.day<1||r.day>30))fail(400,'حدد يوم الشهر الهجري.');
  }
 }
-module.exports={validateChanges,validDate,dayAt,hijriParts,project,forActor,pushTarget,withDefaults};
+module.exports={mergeCarried,validateChanges,validDate,dayAt,hijriParts,project,forActor,pushTarget,withDefaults};
 

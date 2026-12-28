@@ -58,7 +58,7 @@ function open(pool){
     const taggedNotices=noticesReady?await c.query("SELECT 1 FROM hani_school_notices n JOIN hani_academic_object_scope s ON s.school=n.school AND s.object_kind='notice' AND s.object_id=n.id WHERE n.school=$1 AND s.academic_year=$6 AND s.semester=$7 AND n.visible_from >= $2 AND n.visible_through <= $3 AND NOT(n.visible_from >= $4 AND n.visible_through <= $5) LIMIT 1",[...p,key.academicYear,key.semester]):{rowCount:0};
     if(staff.rowCount||students.rowCount||sign.rowCount||clean.rowCount||notices.rowCount||taggedNotices.rowCount)fail(409,'تعديل الحدود سينقل سجلات موجودة بين الفصول؛ لا يمكن نقله تلقائيًا. راجع السجلات أولًا.');
    }
-   const q=await c.query('INSERT INTO hani_academic_terms(school,academic_year,semester,from_day,to_day,revision,reviewed_by) VALUES($1,$2,$3,$4,$5,1,$6) ON CONFLICT(school,academic_year,semester) DO UPDATE SET from_day=EXCLUDED.from_day,to_day=EXCLUDED.to_day,revision=hani_academic_terms.revision+1,reviewed_by=EXCLUDED.reviewed_by,reviewed_at=now() RETURNING '+meta,[...args,from,to,a.id]);return q.rows[0];
+   const q=await c.query('INSERT INTO hani_academic_terms(school,academic_year,semester,from_day,to_day,revision,reviewed_by) VALUES($1,$2,$3,$4,$5,1,$6) ON CONFLICT(school,academic_year,semester) DO UPDATE SET from_day=EXCLUDED.from_day,to_day=EXCLUDED.to_day,revision=hani_academic_terms.revision+1,reviewed_by=EXCLUDED.reviewed_by,reviewed_at=now() RETURNING '+meta,[...args,from,to,a.id]);await require('./school-calendar.cjs').reconcileDeferrals(c,a,'reviewed-term-change');return q.rows[0];
   });}
  };
 }

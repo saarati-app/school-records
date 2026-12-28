@@ -75,6 +75,7 @@ async function issue(c,a,scope,grant,input,ink){
   if(prior.approval&&!policy.verify(prior))fail(409,'تعارض الاعتماد.');
   return prior;
  }
+ await term.lockCurrent(c,a,scope,input.fields?.date);await require('./reviewed-calendar.cjs').assertActualSchoolDay(c,a.school,input.fields?.date);
  const n=await require('./document-numbers.cjs').assign(c,a,id,ctx);
  const draft=await docs.build(c,a,input,scope,n,id,ctx);
  const r=policy.sign(a,draft,draft.version,'manager',ink,'remote');

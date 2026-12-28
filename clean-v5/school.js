@@ -262,8 +262,8 @@ async function dailyAttendance(root,ctx,params){
    toolbar.append(E('p',(name?(assignee?.grant?.mode==='acting'?'مناب عنه: ':'مسند إلى ')+name+' — ':'')+detail,'school-warning'));
   }
   if(!archive.closed){
-   const prepare=action(root,ctx,delegated?'تجهيز كشف اليوم':'إعادة محاولة تجهيز الكشف',async()=>{await post(ctx,'attendance/prepare',{date});preparationError='';await reOpen()},'secondary');prepare.disabled=!isSchoolDay;
-   toolbar.append(row(...(canFill()&&(delegated||pending)?[prepare]:[]),action(root,ctx,'معاينة الكشف',()=>ctx.pdf('attendance/daily.pdf?'+query({date,expectedAccount:ctx.me.id}),'كشف الحضور'),'secondary')));
+   const prepare=action(root,ctx,delegated?'تجهيز كشف اليوم':pending?'إعادة محاولة تجهيز الكشف':'تحديث تجهيز كشف اليوم',async()=>{const reconcile=!delegated&&date===today();if(reconcile&&!confirm('تحديث الكشف من الجدول المعتمد؟ لن يتغير حضور مسجل أو كشف مؤرشف.'))return;const result=await post(ctx,'attendance/prepare',{date,...(reconcile?{reconcile:true}:{})});preparationError='';await reOpen();if(reconcile)ctx.notice('تم تجهيز '+(result.created||0)+' وتحديث '+(result.reconciled||0)+' كشف غير مرصود'+(result.preserved?'؛ بقي '+result.preserved+' كشف محفوظ دون تغيير':'')+(result.requiresReview?'؛ '+result.requiresReview+' يحتاج مراجعة':'')+(result.reconciliationAvailable===false?'؛ التحديث الآمن غير متاح لهذا الكشف':''),'success')},'secondary');prepare.disabled=!isSchoolDay;
+   toolbar.append(row(...(canFill()&&(delegated||pending||date===today())?[prepare]:[]),action(root,ctx,'معاينة الكشف',()=>ctx.pdf('attendance/daily.pdf?'+query({date,expectedAccount:ctx.me.id}),'كشف الحضور'),'secondary')));
    if(pending){
     const missing=list.filter(x=>x.state.unprepared),classes=new Map();
     for(const {state:x}of missing){const p=x.profile||{},r=x.readiness||{},key=JSON.stringify([r,r.code==='section-mismatch'?p.section:null]);if(!classes.has(key))classes.set(key,{p,r,count:0,labels:new Set()});const item=classes.get(key);item.count++;item.labels.add(ctx.me?.gradeOnly?'الصف '+p.grade:'الصف '+p.grade+' / الشعبة '+p.section);}

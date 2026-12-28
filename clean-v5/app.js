@@ -254,6 +254,23 @@ async function readGuidePng(source,n,actor,signal){
  const png=await r.blob();if(png.size<24||png.size>4*1024*1024||signal?.aborted||sessionKey(actor)!==sessionKey(me))throw Error('تعذر عرض صفحة الدليل.');
  return png;
 }
+// Collection index geometry is an authenticated, same-response derivative
+// of the exact PDF. Bind it to that response's bytes/digest and raster ticket;
+// it cannot activate URL actions, evidence annotations or a second PDF fetch.
+const collectionIndexes=new WeakMap(),INDEX_UNITS=100000;
+function bindCollectionIndex(bytes,path,r,digest,ticket){
+ collectionIndexes.delete(bytes);
+ const boundDigest=digest||(!bytes.manifest?r.headers.get('x-hani-collection-digest'):null);
+ if(!pdfContext(path).collectionIndex||!(/^[a-f0-9]{64}$/.test(boundDigest||'')))return;
+ if(bytes.manifest&&(bytes.digest!==digest||rasterSessions.get(bytes)?.digest!==digest||rasterSessions.get(bytes)?.ticket!==ticket||!(/^[a-f0-9-]{36}$/.test(ticket||''))))return;
+ const header=r.headers.get('x-hani-collection-index');if(!header||header.length>4096)return;
+ try{
+  const m=JSON.parse(header);if(!m||Object.keys(m).sort().join(',')!=='indexPages,links,pages,rects,sha,v'||m.v!==1||m.sha!==boundDigest||!Number.isInteger(m.pages)||m.pages<2||m.pages>250||!Number.isInteger(m.indexPages)||m.indexPages<1||m.indexPages>20||m.indexPages>=m.pages||!Array.isArray(m.rects)||m.rects.length>20||!Array.isArray(m.links)||m.links.length>200)return;
+  if(m.rects.some(r=>!Array.isArray(r)||r.length!==4||r.some(x=>!Number.isInteger(x)||x<0||x>INDEX_UNITS)||!r[2]||!r[3]||r[0]+r[2]>INDEX_UNITS||r[1]+r[3]>INDEX_UNITS))return;
+  const seen=new Set();for(const l of m.links){if(!Array.isArray(l)||l.length!==3||l.some(x=>!Number.isInteger(x))||l[0]<2||l[0]>m.indexPages+1||l[1]<=m.indexPages+1||l[1]>m.pages||l[2]<0||l[2]>=m.rects.length)return;const k=l[0]+':'+l[2];if(seen.has(k))return;seen.add(k);}
+  collectionIndexes.set(bytes,m);
+ }catch{}
+}
 async function pdfBytes(path,actor,signal,{manifest=false,firstFrame=false}={}){
  const guideId=manifest?guideDocumentId(path):null;
  if(guideId){const catalog=await request('/hani-guides/manifest.json',{signal,term:false},actor),manifestData=await catalog.json(),entry=manifestData?.schema===1&&Array.isArray(manifestData.documents)?manifestData.documents.find(x=>x.id===guideId):null;
@@ -268,12 +285,12 @@ async function pdfBytes(path,actor,signal,{manifest=false,firstFrame=false}={}){
  const r=await request(path,{signal,headers},actor),digest=r.headers.get('x-hani-pdf-digest'),ticket=r.headers.get('x-hani-pdf-ticket');
  if(r.headers.get('x-hani-pdf-manifest')==='1'){const length=Number(r.headers.get('x-hani-pdf-byte-length'));if(!manifest||!Number.isSafeInteger(length)||length<16||length>ordinaryPdfLimit||!/^[a-f0-9]{64}$/.test(digest||'')||!/^[a-f0-9-]{36}$/.test(ticket||'')||signal?.aborted||stamp!==epoch||sessionKey(actor)!==sessionKey(me))throw Error('تعذر إعداد المعاينة.');const bytes={manifest:true,path,byteLength:length,digest};
   if(r.headers.get('x-hani-pdf-first-page')==='1'){const pages=Number(r.headers.get('x-hani-pdf-pages')),n=Number(r.headers.get('content-length'));if(!firstFrame||r.headers.get('content-type')!=='image/png'||!Number.isSafeInteger(n)||n<24||n>8*1024*1024||!Number.isSafeInteger(pages)||pages<1||pages>250)throw Error('تعذر عرض الصفحة الأولى.');const png=await r.blob();if(png.size!==n||signal?.aborted||stamp!==epoch||sessionKey(actor)!==sessionKey(me))throw Error('تغير المستند.');bytes.firstFrame={png,pages};}
-  seedRaster(bytes,digest,ticket);return {bytes,mime:'application/pdf'};}
- if(r.headers.get('x-hani-pdf-unchanged')==='1'){if(!cached||digest!==cached.digest||signal?.aborted||stamp!==epoch||sessionKey(actor)!==sessionKey(me))throw Error('تغير الملف؛ افتحه مرة أخرى.');cached.until=Date.now()+60000;seedRaster(cached.bytes,digest,ticket);return {bytes:cached.bytes,mime:cached.mime};}
+  seedRaster(bytes,digest,ticket);bindCollectionIndex(bytes,path,r,digest,ticket);return {bytes,mime:'application/pdf'};}
+ if(r.headers.get('x-hani-pdf-unchanged')==='1'){if(!cached||digest!==cached.digest||signal?.aborted||stamp!==epoch||sessionKey(actor)!==sessionKey(me))throw Error('تغير الملف؛ افتحه مرة أخرى.');cached.until=Date.now()+60000;seedRaster(cached.bytes,digest,ticket);bindCollectionIndex(cached.bytes,path,r,digest,ticket);return {bytes:cached.bytes,mime:cached.mime};}
  const mime=(r.headers.get('content-type')||'').split(';')[0],limit=pdfContext(path).portfolio?portfolioPdfLimit:ordinaryPdfLimit;
  if(!['application/pdf','image/png','image/jpeg'].includes(mime))throw Error('هذا الملف ليس مستندًا قابلًا للمعاينة.');if(Number(r.headers.get('content-length'))>limit)throw Error('الملف أكبر من حد المعاينة.');const bytes=await r.arrayBuffer();if(bytes.byteLength>limit)throw Error('الملف أكبر من حد المعاينة.');
  if(!signal?.aborted&&stamp===epoch&&sessionKey(actor)===sessionKey(me)&&mime==='application/pdf'&&/^[a-f0-9]{64}$/.test(digest||'')&&bytes.byteLength<=PDF_BYTE_MAX){dropPdfBytes(key);while(pdfByteCache.size>=4||pdfByteTotal+bytes.byteLength>PDF_BYTE_MAX)dropPdfBytes(pdfByteCache.keys().next().value);pdfByteCache.set(key,{bytes,mime,digest,until:Date.now()+60000});pdfByteTotal+=bytes.byteLength;}
- seedRaster(bytes,digest,ticket);return {bytes,mime};
+ seedRaster(bytes,digest,ticket);if(!signal?.aborted&&stamp===epoch&&sessionKey(actor)===sessionKey(me)&&mime==='application/pdf')bindCollectionIndex(bytes,path,r,digest,ticket);return {bytes,mime};
 }
 async function canvasFromPng(png){if(png.type!=='image/png')throw Error('الصفحة غير متاحة.');const url=URL.createObjectURL(png);try{const im=await new Promise((resolve,reject)=>{const image=el('img');image.onload=()=>resolve(image);image.onerror=reject;image.src=url;});const c=el('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);return c;}finally{URL.revokeObjectURL(url);}}
 const rasterSessions=new WeakMap();
@@ -382,32 +399,16 @@ function makeContinuousPdf({doc,stage,content,controls,raw,actor,signal,context,
    if(job===work)job=null;schedule();
   }
  }
- // The raster viewer remains authoritative for the picture. Only the
- // scoped collection's own direct internal PDF destinations are interactive.
- // Never activate a PDF URL, action, script, or annotation from evidence.
- async function installCollectionLinks(){
-  if(!context.collectionIndex)return;
-  let indexDoc=null,owned=false;
-  try{
-   if(stopped||local.signal.aborted)return;
-   if(typeof doc.getPage==='function')indexDoc=doc;
-   else {const full=raw.manifest?await originalPdf(raw,actor,local.signal):raw;indexDoc=await documentFrom(full.slice(0));owned=true;}
-   if(stopped||local.signal.aborted||indexDoc.numPages!==slots.length)return;
-   let sourceStart=indexDoc.numPages+1;for(let n=2;n<sourceStart&&n<=Math.min(indexDoc.numPages,21);n++){
-    if(stopped||local.signal.aborted)return;
-    const page=await indexDoc.getPage(n),vp=page.getViewport({scale:1}),annotations=await page.getAnnotations({intent:'display'}),links=[];
-    for(const a of annotations){
-     if(a.subtype!=='Link'||a.url||a.unsafeUrl||!Array.isArray(a.dest)||!a.rect||a.rect.length!==4||!a.rect.every(Number.isFinite)||!a.dest[0]||typeof a.dest[0]!=='object')continue;
-     const target=await indexDoc.getPageIndex(a.dest[0])+1;if(target<=n||target>slots.length)continue;
-     const r=vp.convertToViewportRectangle(a.rect),x=Math.min(r[0],r[2])/vp.width,y=Math.min(r[1],r[3])/vp.height,w=Math.abs(r[2]-r[0])/vp.width,h=Math.abs(r[3]-r[1])/vp.height;
-     if(x<0||y<0||w<=0||h<=0||x+w>1.001||y+h>1.001)continue;
-     links.push({target,x,y,w,h});
-    }
-    page.cleanup();if(!links.length||stopped||local.signal.aborted)break;sourceStart=Math.min(sourceStart,...links.map(x=>x.target));
-    for(const link of links){const a=el('button');a.type='button';a.className='collection-index-link';a.setAttribute('aria-label','انتقل إلى الصفحة '+link.target);a.style.cssText='position:absolute;z-index:2;cursor:pointer;background:transparent;border:0;min-width:0;min-height:0;padding:0;left:'+(100*link.x)+'%;top:'+(100*link.y)+'%;width:'+(100*link.w)+'%;height:'+(100*link.h)+'%';a.addEventListener('click',()=>{if(stopped||local.signal.aborted)return;const top=content.getBoundingClientRect().top+controls.getBoundingClientRect().height;content.scrollTop+=slots[link.target-1].slot.getBoundingClientRect().top-top;schedule();});slots[n-1].slot.append(a);}
-   }
-  }catch(e){if(e?.name==='AbortError'||local.signal.aborted)return;/* The PDF itself remains viewable; preserve the exact download. */}
-  finally{if(owned)await indexDoc?.destroy();}
+ // The current raster/PDF viewer remains authoritative for the picture.
+ // Only same-response authenticated numeric index links can navigate.
+ function installCollectionLinks(){
+  if(!context.collectionIndex||stopped||local.signal.aborted||sessionKey(actor)!==sessionKey(me))return;
+  const m=collectionIndexes.get(raw);if(!m||m.pages!==slots.length)return;
+  for(const [page,target,i] of m.links){
+   const [x,y,w,h]=m.rects[i].map(v=>v/INDEX_UNITS),a=el('button');a.type='button';a.className='collection-index-link';a.setAttribute('aria-label','انتقل إلى الصفحة '+target);
+   a.style.cssText='position:absolute;z-index:2;cursor:pointer;background:transparent;border:0;min-width:0;min-height:0;padding:0;left:'+(100*x)+'%;top:'+(100*y)+'%;width:'+(100*w)+'%;height:'+(100*h)+'%';
+   a.addEventListener('click',()=>{if(stopped||local.signal.aborted||sessionKey(actor)!==sessionKey(me))return;const top=content.getBoundingClientRect().top+controls.getBoundingClientRect().height;content.scrollTop+=slots[target-1].slot.getBoundingClientRect().top-top;schedule();});slots[page-1].slot.append(a);
+  }
  }
  void first.then(ok=>{if(ok&&!stopped)void installCollectionLinks();});
  const stop=()=>{if(stopped)return;stopped=true;local.abort();if(frame)cancelAnimationFrame(frame);frame=0;content.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);signal?.removeEventListener('abort',stop);resizeObserver?.disconnect();if(job){job.cancelled=true;job.abort?.abort();job.task?.cancel();}for(const s of slots)releasePage(s,true);settle(false);};

@@ -46,7 +46,7 @@ function open(pool,{adapters=[]}={}){
   // canonical A.authorize in its own operational transaction. No generic owner
   // actor conversion: original teacher identity only.
   const out=await route.fn({pool,a:actor,scope,grantId,req,url:new URL(req.url,'http://localhost'),body:(limit=32768)=>body(req,Math.min(limit,7500000)),module,action:route.action});
-  if(out?.pdf!==undefined){if(!Buffer.isBuffer(out.pdf)||out.pdf.length<5||out.pdf.subarray(0,5).toString()!=='%PDF-'||out.pdf.length>96*1024*1024)fail(500,'تعذر عرض المستند.');res.setHeader('Content-Type','application/pdf');res.setHeader('Content-Disposition','inline');res.end(out.pdf);}
+  if(out?.pdf!==undefined){if(!Buffer.isBuffer(out.pdf)||out.pdf.length<5||out.pdf.subarray(0,5).toString()!=='%PDF-'||out.pdf.length>96*1024*1024)fail(500,'تعذر عرض المستند.');if(req.method==='GET'&&module==='teacher-absence'&&suffix==='archive.pdf')await require('./admin-collection-pdf.cjs').setCollectionIndex(res,out.pdf);res.setHeader('Content-Type','application/pdf');res.setHeader('Content-Disposition','inline');res.end(out.pdf);}
   else res.end(JSON.stringify(out));
  }
  return Object.freeze({...admin,dispatch,enabled:capabilities.length>0,capabilities:registry.capabilities});

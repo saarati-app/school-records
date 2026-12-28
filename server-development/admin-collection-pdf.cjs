@@ -1,6 +1,6 @@
 'use strict';
 // Collection-only presentation. Never save over or modify individually approved archives.
-const {PDFDocument,PDFName,PDFArray}=require('pdf-lib'),{renderHtml,logo}=require('./accountability-pdf.cjs');
+const {PDFDocument,PDFName,PDFArray,PDFDict,PDFNumber,PDFRef}=require('pdf-lib'),{renderHtml,logo}=require('./accountability-pdf.cjs');
 const person=(x,y,shirt='#679e8f',skin='#d9a47b',s=1)=>'<g transform="translate('+x+' '+y+') scale('+s+')" stroke="#325e54" stroke-width="2.6" stroke-linejoin="round"><circle cx="0" cy="-19" r="16" fill="'+skin+'"/><path d="M-16 -18c0-21 31-22 32 0-10-11-20-12-32 0Z" fill="#344f48"/><path d="M-25 47v-12C-25 7-15-3 0-3s25 10 25 38v12Z" fill="'+shirt+'"/><path d="M-12 47v17m24-17v17" stroke-linecap="round"/><path d="M-8-3 0 9 8-3" fill="#fff7e4" stroke="none"/></g>';
 const paper=(x,y,w=72,h=95,angle=0,lines=true)=>'<g transform="translate('+x+' '+y+') rotate('+angle+')"><rect width="'+w+'" height="'+h+'" rx="8" fill="#fffdf5" stroke="#759f94" stroke-width="2.6"/>'+(lines?'<path d="M12 19h'+(w-24)+'M12 31h'+(w-30)+'M12 43h'+(w-24)+'M12 55h'+(w-36)+'" stroke="#b5d1c1" stroke-width="3.5" stroke-linecap="round"/>':'')+'</g>';
 const clock=(x,y,r=31)=>'<g><circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#f8e1ab" stroke="#bd9854" stroke-width="3"/><circle cx="'+x+'" cy="'+y+'" r="3" fill="#816b42"/><path d="M'+x+' '+(y-r*.63)+'V'+y+'l'+(r*.43)+' '+(r*.28)+'" stroke="#816b42" stroke-width="3.5" fill="none" stroke-linecap="round"/></g>';
@@ -36,14 +36,16 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const indexText=(v,n)=>Array.from(v).length>n?Array.from(v).slice(0,n-1).join('')+'…':v;
 const ar=x=>String(x??'').replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const mm=x=>x*72/25.4,PAGE_H=841.89,TOC_ROW_MM=17,TOC_START_MM=75,TOC_LIMIT=10;
-const VERSION='admin-a4-collection-index-v1';
+const VERSION='admin-a4-collection-index-v2';
+const INDEX_MARK=PDFName.of('HaniCollectionIndexV1');
 const footer='غلاف الملف التجميعي · المستندات الأصلية تلي الغلاف والفهرس دون تعديل';
 function scopeText(scope){return scope?.academicYear?'العام الدراسي '+ar(scope.academicYear)+' هـ • الفصل الدراسي '+(Number(scope.semester)===2?'الثاني':'الأول'):''}
 function layout(t){return `@page{size:A4 portrait;margin:0}html{direction:rtl;font-family:"Noto Naskh Arabic","DejaVu Sans",sans-serif;color:${t.ink};margin:0}body{margin:0}.page{position:relative;width:210mm;height:297mm;box-sizing:border-box;background:linear-gradient(180deg,#fffdf7 0%,#fffdf9 45%,${t.pale} 100%);overflow:hidden;break-after:page}.page:last-child{break-after:auto}.edge{position:absolute;top:0;right:0;left:0;height:4mm;background:${t.ink}}.side{position:absolute;top:0;left:0;width:5mm;height:297mm;background:${t.tone};opacity:.55}.frame{position:absolute;top:9mm;right:9mm;bottom:9mm;left:9mm;border:.8pt solid ${t.tone};border-radius:4mm}.header{position:absolute;top:16mm;right:20mm;left:20mm;height:34mm;display:table;width:170mm;border-bottom:1pt solid ${t.tone};padding-bottom:5mm;box-sizing:border-box}.header>div{display:table-cell;vertical-align:middle;width:50%}.header .official{font-size:11pt;line-height:1.4;text-align:right;color:#23483e}.header .official strong{display:block;font-size:13pt;margin-top:2mm;color:${t.ink};overflow-wrap:anywhere}.header .logo{text-align:left}.header img{width:42mm;height:auto}.term{position:absolute;top:58mm;left:20mm;right:20mm;font-size:10.5pt;text-align:center;color:#61766b}.tag{position:absolute;top:71mm;left:0;right:0;text-align:center}.tag span{display:inline-block;border:.6pt solid ${t.tone};border-radius:12mm;padding:1.2mm 7mm;background:${t.pale};font-size:10pt;color:${t.ink};font-weight:bold}.title{position:absolute;top:81mm;left:18mm;right:18mm;text-align:center;font-size:33pt;line-height:1.2;font-weight:bold;margin:0;color:${t.ink};overflow-wrap:anywhere}.subtitle{position:absolute;top:107mm;left:20mm;right:20mm;text-align:center;line-height:1.45;font-size:13pt;color:#526b61;margin:0;overflow-wrap:anywhere}.art{position:absolute;top:121mm;left:19mm;right:19mm;height:115mm;text-align:center}.art svg{height:100%;width:100%}.base{position:absolute;top:240mm;left:22mm;right:22mm;padding:6mm 5mm;background:#fffdf9;border:1pt solid ${t.tone};border-radius:4mm;box-sizing:border-box;text-align:center}.base strong{font-size:13pt;color:${t.ink};font-weight:bold;display:block}.base span{display:block;color:#647a70;font-size:10pt;margin-top:1mm}.footer{position:absolute;left:20mm;right:20mm;bottom:13mm;padding-top:2mm;border-top:.7pt solid ${t.tone};text-align:center;font-size:9pt;color:#687a70}.decor{position:absolute;bottom:5mm;right:-19mm;width:55mm;height:55mm;border:1pt solid ${t.tone};border-radius:50%;opacity:.2}.decor2{position:absolute;top:7mm;left:-31mm;width:61mm;height:61mm;border:1pt solid ${t.tone};border-radius:50%;opacity:.16}.index-title{position:absolute;top:53mm;left:20mm;right:20mm;font-size:24pt;margin:0}.index-note{position:absolute;top:65mm;left:20mm;right:20mm;font-size:10pt;margin:0;color:#527469}.toc{position:absolute;top:${TOC_START_MM}mm;left:20mm;right:20mm}.toc-row{position:relative;display:block;width:100%;height:${TOC_ROW_MM}mm;border-bottom:.6pt solid ${t.tone};box-sizing:border-box;background:#fffdf8;overflow:hidden}.toc-row:nth-child(even){background:${t.pale}}.toc-row>span{position:absolute;top:0;bottom:0;display:block;padding:2mm 2mm;font-size:10.5pt;line-height:1.25;overflow-wrap:anywhere;overflow:hidden;box-sizing:border-box}.toc-row .caption{right:0;width:70%;font-weight:bold}.toc-row .state{right:70%;width:20%;font-size:9pt;color:#42665b}.toc-row .num{right:90%;width:10%;text-align:center;font-weight:bold}.toc-row small{font-size:9pt;color:#58776b;display:block;font-weight:normal}.detail{position:absolute;top:67mm;left:20mm;right:20mm;border:1pt solid ${t.tone};border-radius:5mm;background:#fffdf8;padding:12mm;text-align:center;box-sizing:border-box}.detail h2{font-size:24pt;line-height:1.35;margin:3mm 0;color:${t.ink};overflow-wrap:anywhere}.detail p{font-size:13pt;color:#58776b;overflow-wrap:anywhere}.detail .state{display:inline-block;background:${t.pale};padding:2mm 6mm;border-radius:9mm;font-size:12pt;font-weight:bold}`;}
 function header(school){return '<header class="header"><div class="official">المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء<strong>'+esc(school)+'</strong></div><div class="logo"><img src="'+logo+'" alt="شعار وزارة التعليم"></div></header>'}
 function page(inner,school){return '<section class="page"><div class="edge"></div><div class="side"></div><div class="frame"></div>'+header(school)+inner+'</section>'}
 function cover(t,school,scope,title,subtitle){return page('<div class="decor"></div><div class="decor2"></div><div class="term">'+esc(scopeText(scope))+'</div><div class="tag"><span>الملفات الإدارية المدرسية</span></div><h1 class="title">'+esc(title)+'</h1><p class="subtitle">'+esc(subtitle||t.intro)+'</p><div class="art">'+art(t.key,t.pale,t.ink)+'</div><div class="base"><strong>غلاف الملف التجميعي</strong><span>تلي هذه الصفحة محتويات الملف بحسب الفهرس.</span></div><div class="footer">'+esc(footer)+'</div>',school)}
-function addLink(doc,page,target,row){const bottom=PAGE_H-mm(TOC_START_MM+(row+1)*TOC_ROW_MM),top=PAGE_H-mm(TOC_START_MM+row*TOC_ROW_MM),ref=doc.context.register(doc.context.obj({Type:'Annot',Subtype:'Link',Rect:[mm(20),bottom,mm(190),top],Border:[0,0,0],Dest:[target.ref,PDFName.of('Fit')]}));let annots=page.node.lookupMaybe(PDFName.of('Annots'),PDFArray);if(!annots){annots=doc.context.obj([]);page.node.set(PDFName.of('Annots'),annots)}annots.push(ref);}
+function indexRect(row){return [mm(20),PAGE_H-mm(TOC_START_MM+(row+1)*TOC_ROW_MM),mm(190),PAGE_H-mm(TOC_START_MM+row*TOC_ROW_MM)];}
+function addLink(doc,page,target,row){const ref=doc.context.register(doc.context.obj({Type:'Annot',Subtype:'Link',Rect:indexRect(row),Border:[0,0,0],Dest:[target.ref,PDFName.of('Fit')]}));let annots=page.node.lookupMaybe(PDFName.of('Annots'),PDFArray);if(!annots){annots=doc.context.obj([]);page.node.set(PDFName.of('Annots'),annots)}annots.push(ref);}
 async function renderCollection({kind,schoolName,scope,title,subtitle,entries,sourceBytes=null},{priority='normal',signal=null,maxPages=250,maxBytes=64*1024*1024}={}){
  const t=themes[kind];if(!t||typeof schoolName!=='string'||!schoolName.trim()||!Array.isArray(entries)||entries.length>200)fail(400,'تعذر تحديد الملف التجميعي.');
  if(signal?.aborted)fail(503,'توقف تجهيز الملف التجميعي.');
@@ -62,6 +64,34 @@ async function renderCollection({kind,schoolName,scope,title,subtitle,entries,so
  const output=await PDFDocument.create({updateMetadata:false});for(const p of await output.copyPages(rendered,Array.from({length:1+tocCount},(_,i)=>i)))output.addPage(p);
  if(sourceDoc){for(const p of await output.copyPages(sourceDoc,sourceDoc.getPageIndices()))output.addPage(p);}else for(const e of list){if(signal?.aborted)fail(503,'توقف تجهيز الملف التجميعي.');const src=e.doc||rendered,indices=e.doc?src.getPageIndices():[1+tocCount+e.placeholder];for(const p of await output.copyPages(src,indices))output.addPage(p);}
  if(output.getPageCount()!==pageNo-1)fail(409,'تعذر مطابقة صفحات الفهرس.');for(const [i,e] of list.entries())addLink(output,output.getPage(1+Math.floor(i/TOC_LIMIT)),output.getPage(e.start-1),i%TOC_LIMIT);
- output.setTitle(label);output.setCreator('منظومتي المدرسية');const bytes=Buffer.from(await output.save({updateFieldAppearances:false}));if(bytes.length>maxBytes)fail(413,'حجم الملف التجميعي كبير.');return bytes;
+ output.catalog.set(INDEX_MARK,PDFNumber.of(tocCount));output.setTitle(label);output.setCreator('منظومتي المدرسية');const bytes=Buffer.from(await output.save({updateFieldAppearances:false}));if(bytes.length>maxBytes)fail(413,'حجم الملف التجميعي كبير.');return bytes;
 }
-module.exports={VERSION,themes,renderCollection};
+// The authenticated route calls this on its exact, finalized PDF bytes. Only
+// the renderer-owned TOC pages count, never annotations embedded in original
+// signed documents. Direct internal Fit destinations and the exact generated
+// row rectangles are the entire allowlist. No PDF scripts, URLs or names.
+async function collectionIndexHeader(bytes){
+ try{
+  if(!Buffer.isBuffer(bytes)||bytes.length<16||bytes.length>64*1024*1024)return null;
+  const doc=await PDFDocument.load(bytes,{updateMetadata:false}),pages=doc.getPages(),count=doc.catalog.lookupMaybe(INDEX_MARK,PDFNumber)?.asNumber();
+  if(!Number.isInteger(count)||count<1||count>20||pages.length<1+count||pages.length>250)return null;
+  const byRef=new Map(pages.map((p,i)=>[p.ref.toString(),i+1])),rects=[],links=[],rectKeys=new Map();
+  for(let n=2;n<=count+1;n++){
+   const page=pages[n-1],size=page.getSize();if(Math.abs(size.width-mm(210))>.5||Math.abs(size.height-PAGE_H)>.5||page.getRotation().angle!==0)return null;
+   const rows=page.node.lookupMaybe(PDFName.of('Annots'),PDFArray);if(!rows){if(count===1)break;return null;}if(rows.size()>TOC_LIMIT||n<count+1&&rows.size()!==TOC_LIMIT)return null;
+   for(let k=0;k<rows.size();k++){
+    const a=doc.context.lookup(rows.get(k),PDFDict);if(a.lookup(PDFName.of('Subtype'),PDFName).toString()!=='/Link'||a.has(PDFName.of('A'))||a.has(PDFName.of('AA')))return null;
+    const dest=a.lookup(PDFName.of('Dest'),PDFArray),rect=a.lookup(PDFName.of('Rect'),PDFArray);if(dest.size()!==2||!(dest.get(0) instanceof PDFRef)||dest.get(1).toString()!=='/Fit'||rect.size()!==4)return null;
+    const target=byRef.get(dest.get(0).toString()),actual=Array.from({length:4},(_,i)=>rect.lookup(i,PDFNumber).asNumber()),expected=indexRect(k);
+    if(!target||target<=count+1||actual.some((x,i)=>!Number.isFinite(x)||Math.abs(x-expected[i])>.05))return null;
+    const [left,bottom,right,top]=actual,R=100000,box=[left/size.width,(size.height-top)/size.height,(right-left)/size.width,(top-bottom)/size.height].map(x=>Math.round(x*R));
+    if(box.some(x=>!Number.isInteger(x)||x<0||x>R)||!box[2]||!box[3]||box[0]+box[2]>R||box[1]+box[3]>R)return null;
+    const key=box.join(',');let i=rectKeys.get(key);if(i===undefined){i=rects.length;rectKeys.set(key,i);rects.push(box);}links.push([n,target,i]);
+   }
+  }
+  const sha=require('node:crypto').createHash('sha256').update(bytes).digest('hex'),header=JSON.stringify({v:1,sha,pages:pages.length,indexPages:count,rects,links});
+  return header.length<=4096?header:null;
+ }catch{return null;}
+}
+async function setCollectionIndex(res,bytes){const index=await collectionIndexHeader(bytes);if(index)res.setHeader('X-Hani-Collection-Index',index);}
+module.exports={VERSION,themes,renderCollection,collectionIndexHeader,setCollectionIndex};

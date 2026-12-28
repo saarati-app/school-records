@@ -1,4 +1,5 @@
 import {addAnnualPortfolioAction} from './portfolio-annual.js';
+import {portfolioIllustrations,portfolioIcons,portfolioCategoryIcon,portfolioScene} from './portfolio-art.mjs';
 import {positionPopup} from './popup.js';
 import {managerAssignmentOptions,managerAssignmentBadge} from './authority-ui.js';
 import {isolatedDate,todayISO,schoolDatePicker,schoolDateDefault,schoolDay} from './dates.js';
@@ -217,17 +218,30 @@ async function notices(root,ctx,route){
  for(const row of data.items||[])renderNoticeCard(root,ctx,row,data.date,route.params?.before);
  if(data.next)root.append(button('الإعلانات الأقدم',()=>ctx.navigate('notices',{before:data.next})));
 }
+// Decorative, local-only marks; routes and portfolio authority are unchanged.
+const portfolioTones=['jade','blue','gold','plum','rose','teal','olive'];
+// Hand-drawn local vector illustrations: no identities, network images or resources.
+function portfolioVector(kind,cls){const svg=portfolioIllustrations[kind];if(!svg)return null;return portfolioSvg(svg,cls)}
+function portfolioSvg(source,cls){const node=new DOMParser().parseFromString(source,'image/svg+xml').documentElement;node.setAttribute('class',cls);node.setAttribute('aria-hidden','true');node.setAttribute('focusable','false');return document.importNode(node,true)}
+function portfolioIcon(kind,cls){return portfolioSvg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">'+(portfolioIcons[kind]||portfolioIcons.book)+'</svg>',cls)}
+function portfolioHero(root,heading,subtitle,kind){
+ const hero=el('section','portfolio-hero'),copy=el('div','portfolio-hero-copy'),mark=el('div','portfolio-emblem');mark.setAttribute('aria-hidden','true');mark.append(portfolioVector(kind==='director'?'director':'teacher','portfolio-hero-art'));hero.dataset.kind=kind;copy.append(el('span','portfolio-kicker','منظومتي المدرسية • ملف الإنجاز'),el('h1','',heading),el('p','',subtitle));hero.append(copy,mark);root.append(hero);
+}
+function portfolioIdentity(root,role,school,term,year){
+ const meta=el('div','portfolio-identity');const value=(label,text)=>{if(!text)return;const item=el('span','portfolio-identity-field');item.append(el('small','',label),el('strong','',String(text)));meta.append(item)};
+ value('الصفة المهنية',role);value('المدرسة',school);value('العام الدراسي',ar(term?.academicYear||year)+(term?.academicYear?' هـ':''));if(term?.semester)value('الفصل الدراسي',Number(term.semester)===2?'الثاني':'الأول');root.append(meta);
+}
 function preparePortfolioIdle(ctx,path){const timer=setTimeout(()=>{if(ctx.signal?.aborted||document.hidden||document.querySelector('dialog[open]'))return;ctx.api(path,{headers:{'X-Hani-Pdf-Prepare':'1'}}).catch(()=>{});},350);ctx.signal?.addEventListener('abort',()=>clearTimeout(timer),{once:true});}
 async function supervisorPortfolio(root,ctx,route){
  const from=ctx.term?.from||today(),year=String(from.slice(0,4))+'-'+(Number(from.slice(0,4))+1),data=await ctx.api('supervisor-portfolio?'+new URLSearchParams({year}));
  if(ctx.signal?.aborted)return;
- title(root,'ملفات الإنجاز','عرض الملفات المصرح بها فقط');
+ portfolioHero(root,'ملفات الإنجاز','عرض الملفات المصرح بها فقط','supervisor');
  const owners=Array.isArray(data.owners)?data.owners.filter(o=>['teacher','director'].includes(o.kind)&&typeof o.id==='string'&&typeof o.name==='string'):[],selected=owners.find(o=>o.id===route.params?.owner&&o.kind===route.params?.kind)||owners.find(o=>o.kind==='director')||owners[0];
- if(!selected){root.append(el('p','muted','لا توجد ملفات إنجاز مصرح بعرضها.'));return;}
- const key=o=>o.kind+':'+o.id,chooser=select(owners.map(o=>[key(o),(o.kind==='director'?'مدير المدرسة — ':'المعلم — ')+o.name]),key(selected));chooser.setAttribute('aria-label','اختر ملف الإنجاز');root.append(chooser);
+ if(!selected){root.append(el('p','muted','لا توجد ملفات إنجاز مصرح بعرضها.'));return;}portfolioIdentity(root,selected.kind==='director'?'مدير المدرسة':'معلم',data.schoolName,ctx.term,year);
+ const key=o=>o.kind+':'+o.id,chooser=select(owners.map(o=>[key(o),(o.kind==='director'?'مدير المدرسة — ':'المعلم — ')+o.name]),key(selected));chooser.setAttribute('aria-label','اختر ملف الإنجاز');const selector=el('label','portfolio-selector');selector.append(el('span','','الملف المصرح بعرضه'),chooser);root.append(selector);
  chooser.addEventListener('change',()=>{const owner=owners.find(o=>key(o)===chooser.value);if(owner)ctx.navigate('portfolio',{owner:owner.id,kind:owner.kind})});
  const pdfPath='supervisor-portfolio/pdf?'+new URLSearchParams({year,owner:selected.id,kind:selected.kind});preparePortfolioIdle(ctx,pdfPath);
- const actions=el('section','portfolio-actions');actions.setAttribute('aria-label','ملف الإنجاز');const hint=el('small','','ملف واحد بجميع البنود والشواهد'),b=button('',async()=>{hint.textContent='جارٍ تجهيز الملف الكامل…';try{await ctx.pdf(pdfPath,'ملف الإنجاز — '+selected.name)}finally{hint.textContent='ملف واحد بجميع البنود والشواهد'}},'card portfolio-command');b.dataset.portfolioAction='pdf';b.setAttribute('aria-label','عرض ملف الإنجاز الكامل');const icon=el('span','portfolio-command-icon','PDF');icon.setAttribute('aria-hidden','true');b.append(icon,el('strong','','عرض ملف الإنجاز الكامل'),hint);actions.append(b);root.append(actions);
+ const actions=el('section','portfolio-actions');actions.setAttribute('aria-label','ملف الإنجاز');const hint=el('small','','ملف واحد بجميع البنود والشواهد'),b=button('',async()=>{hint.textContent='جارٍ تجهيز الملف الكامل…';try{await ctx.pdf(pdfPath,'ملف الإنجاز — '+selected.name)}finally{hint.textContent='ملف واحد بجميع البنود والشواهد'}},'card portfolio-command');b.dataset.portfolioAction='pdf';b.setAttribute('aria-label','عرض ملف الإنجاز الكامل');const icon=el('span','portfolio-command-icon');icon.append(portfolioVector('pdf','portfolio-command-art'));icon.setAttribute('aria-hidden','true');b.append(icon,el('strong','','عرض ملف الإنجاز الكامل'),hint);actions.append(b);root.append(actions);
 }
 async function portfolio(root,ctx,route){
  if(ctx.me.role==='supervisor')return supervisorPortfolio(root,ctx,route);
@@ -235,14 +249,14 @@ async function portfolio(root,ctx,route){
  if(ctx.signal?.aborted)return;
  if(!data.teacher){title(root,'ملف الإنجاز');root.append(el('p','muted',ownDirector?'تعذر تحديد ملف المدير.':'لا يوجد معلم مسجل.'));return}
  const teacher=(data.teachers||[]).find(t=>t.id===data.teacher),ownerName=ownDirector?(data.director||data.name||data.owner?.name||ctx.profile?.director||ctx.me.displayName||'مدير المدرسة'):(teacher?.name||data.name||'المعلم'),canAdd=ctx.me.role==='teacher'||ownDirector,adding=canAdd&&(route.params?.mode==='add'||!!route.params?.category),baseParams=ownDirector?{}:{teacher:data.teacher};
- title(root,'ملف الإنجاز — '+ownerName);
- if(manager){const s=select([[ctx.me.id,'ملف إنجازي — مدير المدرسة'],...(data.teachers||[]).filter(t=>t.id!==ctx.me.id).map(t=>[t.id,t.name])],ownDirector?ctx.me.id:data.teacher);s.setAttribute('aria-label','اختر ملف الإنجاز');root.append(s);s.addEventListener('change',()=>ctx.navigate('portfolio',s.value===ctx.me.id?{}:{teacher:s.value}))}
+ portfolioHero(root,'ملف الإنجاز — '+ownerName,adding?'أقسام الإنجاز والبنود والشواهد':'وثّق إنجازاتك وراجع الشواهد في ملف واحد',ownDirector?'director':manager?'teacher-read':'teacher');portfolioIdentity(root,ownDirector?'مدير المدرسة':'معلم',data.schoolName,ctx.term,year);
+ if(manager){const s=select([[ctx.me.id,'ملف إنجازي — مدير المدرسة'],...(data.teachers||[]).filter(t=>t.id!==ctx.me.id).map(t=>[t.id,t.name])],ownDirector?ctx.me.id:data.teacher);s.setAttribute('aria-label','اختر ملف الإنجاز');const selector=el('label','portfolio-selector');selector.append(el('span','','عرض ملف الإنجاز'),s);root.append(selector);s.addEventListener('change',()=>ctx.navigate('portfolio',s.value===ctx.me.id?{}:{teacher:s.value}))}
  const evidenceRows=d=>[...new Map([...(d.sharedRows||[]).map(r=>({...r,annual:true})),...(d.rows||[])].map(r=>[r.id,r])).values()];
  let all=evidenceRows(data),activeEditor=null,refreshing=false;
- const catalog=data.catalog,summary=el('p','muted portfolio-summary'),list=el('section','portfolio-ledger');
+ const catalog=data.catalog,summary=el('div','portfolio-summary'),list=el('section','portfolio-ledger');summary.setAttribute('role','status');
  list.setAttribute('aria-label','بنود إضافة الشواهد');root.append(summary);
  const pdfQuery=new URLSearchParams({year,...(!ownDirector?{teacher:data.teacher}:{})});
- const command=(icon,label,hint,action,fn)=>{const b=button('',fn,'card portfolio-command');b.dataset.portfolioAction=action;b.setAttribute('aria-label',label);const mark=el('span','portfolio-command-icon',icon);mark.setAttribute('aria-hidden','true');b.append(mark,el('strong','',label),el('small','',hint));return b;};
+ const command=(icon,label,hint,action,fn)=>{const b=button('',fn,'card portfolio-command');b.dataset.portfolioAction=action;b.setAttribute('aria-label',label);const mark=el('span','portfolio-command-icon');mark.append(portfolioVector(action==='pdf'?'pdf':'add','portfolio-command-art'));mark.setAttribute('aria-hidden','true');b.append(mark,el('strong','',label),el('small','',hint));return b;};
  if(!adding){preparePortfolioIdle(ctx,endpoint+'/pdf?'+pdfQuery);const actions=el('section','portfolio-actions');actions.setAttribute('aria-label','ملف الإنجاز');let view;view=command('PDF','عرض ملف الإنجاز الكامل','ملف واحد بجميع البنود والشواهد','pdf',async()=>{const label=view.querySelector('small');label.textContent='جارٍ تجهيز الملف الكامل…';try{await ctx.pdf(endpoint+'/pdf?'+pdfQuery,'ملف الإنجاز — '+ownerName)}finally{label.textContent='ملف واحد بجميع البنود والشواهد'}});actions.append(view);if(canAdd)actions.append(command('＋','إضافة شاهد','اختر البند ثم أرفق شاهدك','add',()=>ctx.navigate('portfolio',{...baseParams,mode:'add'})));root.append(actions);}
  else{root.append(button('الرجوع لملف الإنجاز',()=>ctx.navigate('portfolio',baseParams),'btn portfolio-back'),list);}
  if(!adding&&canAdd)addAnnualPortfolioAction(root.querySelector('.portfolio-actions'),ctx);
@@ -250,21 +264,23 @@ async function portfolio(root,ctx,route){
  const entryTitle=r=>r.title?.trim()||'شاهد مرفق';
  const cards=[];
  function renderEvidence(box,rows){
-  if(!rows.length){box.replaceChildren(el('small','muted','لا توجد شواهد بعد'));return}
-  box.replaceChildren(...rows.map(r=>{const row=el('div','portfolio-evidence-row'),caption=el('span','portfolio-evidence-title');caption.append(el('span','',entryTitle(r)));if(r.annual)caption.append(el('small','muted','شاهد سنوي محفوظ'));if(r.automatic||r.derived)caption.append(el('small','muted','شاهد مرتبط بسجل معتمد'));row.append(caption,button('عرض الملف',()=>ctx.pdf(endpoint+'/files/'+encodeURIComponent(r.id),entryTitle(r)),'btn portfolio-view'));row.dataset.evidenceId=r.id;return row}));
+  if(!rows.length){box.replaceChildren(el('small','portfolio-empty','لا توجد شواهد بعد'));return}
+  box.replaceChildren(...rows.map(r=>{const row=el('div','portfolio-evidence-row'),caption=el('span','portfolio-evidence-title');const mark=el('span','portfolio-file-mark');mark.append(portfolioIcon(r.mime==='application/pdf'?'file':'image','portfolio-file-icon'));mark.setAttribute('aria-hidden','true');caption.append(el('span','',entryTitle(r)));if(r.annual)caption.append(el('small','muted','شاهد سنوي محفوظ'));if(r.automatic||r.derived)caption.append(el('small','muted','شاهد مرتبط بسجل معتمد'));row.append(mark,caption,button('عرض الملف',()=>ctx.pdf(endpoint+'/files/'+encodeURIComponent(r.id),entryTitle(r)),'btn portfolio-view'));row.dataset.evidenceId=r.id;return row}));
  }
  function paint(){
   const total=catalog.reduce((n,g)=>n+g.length-1,0),withEvidence=new Set(all.map(r=>r.category+':'+r.subcategory)).size;
-  summary.textContent=ar(withEvidence)+' من '+ar(total)+' بندًا لها شواهد · '+ar(all.length)+' شاهدًا محفوظًا';
-  for(const c of cards){const groupRows=getRows(c.cat),covered=new Set(groupRows.map(r=>r.subcategory)).size;c.count.textContent=ar(covered)+' / '+ar(c.items.length);c.count.title=ar(groupRows.length)+' شاهدًا محفوظًا';for(const item of c.items){const rows=getRows(c.cat,item.sub);renderEvidence(item.box,rows);if(item.add){item.add.disabled=rows.filter(r=>!r.automatic&&!r.derived).length>=5;item.add.textContent=item.add.disabled?'اكتمل الحد':'＋ إضافة شاهد';item.add.title=item.add.disabled?'الحد خمسة شواهد لهذا البند':'';}}}
+  const progress=el('div','portfolio-summary-progress'),fill=el('span');progress.setAttribute('aria-hidden','true');fill.style.width=(total?Math.round(100*withEvidence/total):0)+'%';progress.append(fill);
+  const metric=(num,label)=>{const m=el('span','portfolio-metric');m.append(el('strong','',num),el('small','',label));return m;};
+  summary.replaceChildren(metric(ar(withEvidence)+' من '+ar(total),'بندًا لها شواهد'),metric(ar(all.length),'شاهدًا محفوظًا'),metric(ar(catalog.length),'أقسام'),progress);
+  for(const c of cards){const groupRows=getRows(c.cat),covered=new Set(groupRows.map(r=>r.subcategory)).size;c.count.textContent=ar(covered)+' من '+ar(c.items.length);c.count.title=ar(groupRows.length)+' شاهدًا محفوظًا';c.progress.style.width=(c.items.length?100*covered/c.items.length:0)+'%';for(const item of c.items){const rows=getRows(c.cat,item.sub);renderEvidence(item.box,rows);if(item.add){item.add.disabled=rows.filter(r=>!r.automatic&&!r.derived).length>=5;item.add.textContent=item.add.disabled?'اكتمل الحد':'＋ إضافة شاهد';item.add.title=item.add.disabled?'الحد خمسة شواهد لهذا البند':'';}}}
  }
  function openEditor(cat,sub,label){
   if(activeEditor)return;
   const d=el('dialog','extra-organizer-dialog portfolio-upload'),status=el('p','muted');status.setAttribute('role','status');
   d.setAttribute('aria-label','إضافة شاهد — '+label);
-  const form=el('div','portfolio-upload-fields'),name=line(form,'عنوان الشاهد',input('text')),file=attachmentPicker(form);name.maxLength=160;
-  let uploadId=null,priorKey=null,pending=false;activeEditor=d;
-  const changed=()=>{ctx.setDirty?.(true);uploadId=null;priorKey=null};name.addEventListener('input',changed);file.addEventListener('change',changed);
+  const form=el('div','portfolio-upload-fields'),name=line(form,'عنوان الشاهد',input('text')),file=attachmentPicker(form),localPreview=el('div','portfolio-attachment-preview');name.maxLength=160;localPreview.hidden=true;form.append(localPreview);
+  let uploadId=null,priorKey=null,pending=false,previewUrl=null;activeEditor=d;
+  const changed=()=>{ctx.setDirty?.(true);uploadId=null;priorKey=null};name.addEventListener('input',changed);file.addEventListener('change',()=>{changed();if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null}localPreview.replaceChildren();const f=file.files[0];localPreview.hidden=!f;if(!f)return;const valid=['image/png','image/jpeg','application/pdf'].includes(f.type)&&f.size>0&&f.size<=5*1024*1024;if(!valid){localPreview.append(el('p','portfolio-empty','اختر صورة PNG أو JPEG أو ملف PDF حتى ٥ ميغابايت.'));return}if(f.type.startsWith('image/')){previewUrl=URL.createObjectURL(f);const img=el('img');img.src=previewUrl;img.alt='معاينة الصورة المحددة';localPreview.append(img)}else{const badge=el('span','portfolio-file-mark');badge.append(portfolioIcon('file','portfolio-file-icon'));badge.setAttribute('aria-hidden','true');localPreview.append(badge)}const meta=el('div','portfolio-attachment-meta');meta.append(el('strong','',f.name),el('small','',ar(Math.ceil(f.size/1024))+' كيلوبايت • '+(f.type==='application/pdf'?'ملف PDF':'صورة')));localPreview.append(meta);});
   const cancel=button('إلغاء',()=>{if(!pending)d.close()});
   const save=button('رفع الشاهد',async()=>{
    if(pending)return;status.textContent='';let f;pending=true;save.disabled=cancel.disabled=name.disabled=file.disabled=true;ctx.setBusy?.(true);
@@ -275,15 +291,15 @@ async function portfolio(root,ctx,route){
     all=[...all.filter(r=>r.id!==saved.id),saved];paint();ctx.setDirty?.(false);d.close();ctx.notice('تم حفظ الشاهد');
    }catch(e){if(!ctx.signal?.aborted)status.textContent=e.message||'تعذر حفظ الشاهد'}finally{pending=false;save.disabled=cancel.disabled=name.disabled=file.disabled=false;ctx.setBusy?.(false)}
   },'btn primary');
-  d.append(el('h2','','إضافة شاهد'),el('p','portfolio-upload-item',label),el('p','muted','الحد خمسة شواهد لهذا البند، و٥ ميغابايت لكل ملف.'),form,status,save,cancel);
-  d.addEventListener('cancel',e=>{if(pending)e.preventDefault()});d.addEventListener('close',()=>{d.remove();if(activeEditor===d){activeEditor=null;ctx.setDirty?.(false)}},{once:true});root.append(d);d.showModal();
+  const editorHead=el('header','portfolio-upload-head'),editorCopy=el('div','portfolio-upload-copy'),actions=el('div','portfolio-upload-actions');editorCopy.append(el('span','portfolio-kicker','البند '+ar(cat)+'.'+ar(sub)),el('h2','','إضافة شاهد'),el('p','portfolio-upload-item',label));editorHead.append(editorCopy,portfolioVector('add','portfolio-upload-art'));actions.append(save,cancel);d.append(editorHead,el('p','muted portfolio-upload-limit','الحد خمسة شواهد لهذا البند، و٥ ميغابايت لكل ملف.'),form,status,actions);
+  d.addEventListener('cancel',e=>{if(pending)e.preventDefault()});d.addEventListener('close',()=>{if(previewUrl)URL.revokeObjectURL(previewUrl);d.remove();if(activeEditor===d){activeEditor=null;ctx.setDirty?.(false)}},{once:true});root.append(d);d.showModal();
  }
  if(adding)for(const [i,group] of catalog.entries()){
   const cat=i+1,entry=el('details','portfolio-category'),head=el('summary','portfolio-category-head'),count=el('span','portfolio-count'),items=el('div','portfolio-items');entry.dataset.category=String(cat);entry.open=String(route.params?.category||'')===String(cat);
-  head.append(el('strong','',group[0]),count);entry.append(head,items);
-  const card={cat,count,items:[]};cards.push(card);
+  entry.dataset.tone=portfolioTones[i%portfolioTones.length];const emblem=el('span','portfolio-category-mark'),info=el('span','portfolio-category-info'),track=el('span','portfolio-category-track'),progress=el('span');emblem.setAttribute('aria-hidden','true');emblem.append(portfolioSvg(portfolioScene(i,ownDirector),'portfolio-category-art'),el('small','portfolio-category-number',ar(cat)));track.setAttribute('aria-hidden','true');track.append(progress);info.append(el('strong','',group[0]),track);head.append(emblem,info,count);entry.append(head,items);
+  const card={cat,count,progress,items:[]};cards.push(card);
   for(const [j,label] of group.slice(1).entries()){
-   const sub=j+1,item=el('section','portfolio-item'),caption=el('div','portfolio-item-head'),box=el('div','portfolio-evidence');item.dataset.subcategory=String(sub);caption.append(el('strong','',label));let add=null;
+   const sub=j+1,item=el('section','portfolio-item'),caption=el('div','portfolio-item-head'),box=el('div','portfolio-evidence');item.dataset.subcategory=String(sub);const itemNumber=el('span','portfolio-item-number');itemNumber.append(portfolioIcon(portfolioCategoryIcon(group[0],i),'portfolio-item-icon'),el('small','',ar(cat)+'.'+ar(sub)));itemNumber.setAttribute('aria-hidden','true');const itemLabel=el('strong','',label);caption.append(itemNumber,itemLabel);let add=null;
    if(canAdd){add=button('＋ إضافة شاهد',()=>openEditor(cat,sub,label),'btn portfolio-add');add.setAttribute('aria-label','إضافة شاهد — '+label);caption.append(add)}
    item.append(caption,box);items.append(item);card.items.push({sub,box,add});
   }

@@ -3,7 +3,7 @@
 // authenticated school account. Never masquerade as a teacher or manager.
 const academic=require('./academic-terms.cjs');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
-const name=v=>typeof v==='string'&&v.trim()&&v.length<=150&&!/[\p{Cc}\p{Cf}]/u.test(v)?v.trim():null;
+const name=v=>typeof v==='string'&&v.trim()&&v.length<=150&&!/[\p{Cc}\p{Cf}]/u.test(v)?v.trim().replace(/\p{Nd}{10,}/gu,'').trim()||null:null;
 function checkScope(scope,year){if(!scope||scope.semester!==1)fail(409,'ملفات الإنجاز متاحة للفصل الدراسي الأول المعتمد فقط.');academic.checkDates(scope,scope.from,scope.to);if(typeof year!=='string'||!/^\d{4}-\d{4}$/.test(year)||Number(year.slice(5))!==Number(year.slice(0,4))+1||Number(scope.from.slice(0,4))<Number(year.slice(0,4))||Number(scope.to.slice(0,4))>Number(year.slice(5)))fail(409,'العام لا يطابق الفصل المحدد.');}
 async function tx(pool,session,scope,year,fn){
  const c=await pool.connect();try{await c.query('BEGIN');const a=(await c.query("SELECT s.id,s.role,s.school FROM hani_sign_accounts s JOIN hani_sign_credentials k ON k.account=s.id WHERE s.id=$1 AND s.active=true AND s.role='supervisor' FOR SHARE OF s,k",[session.id])).rows[0];if(!a||session.school!==undefined&&a.school!==session.school)fail(403,'اطلاع المشرف غير مفعل.');checkScope(scope,year);await academic.lockCurrent(c,a,scope,scope.from,scope.to);const result=await fn(c,a);await c.query('COMMIT');return result}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}

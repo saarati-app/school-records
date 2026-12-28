@@ -4,6 +4,7 @@ const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 const year=v=>{if(typeof v!=='string'||!/^\d{4}-\d{4}$/.test(v)||Number(v.slice(5))!==Number(v.slice(0,4))+1)fail(400,'حدد عامًا دراسيًا متتابعًا');return v};
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(v);
 const text=(v,n)=>typeof v==='string'&&v.length<=n&&!/[\p{Cc}\p{Cf}]/u.test(v);
+const professionalText=v=>String(v??'').replace(/\p{Nd}{10,}/gu,'').trim();
 const meta='id::text,teacher,school_year AS year,category,subcategory,title,name,mime,sha256,octet_length(content) AS size,created_at AS "createdAt"';
 const academic=require('./academic-terms.cjs');
 function validateTermYear(scope,schoolYear){if(!scope)return;academic.checkDates(scope,scope.from,scope.to);const start=Number(schoolYear.slice(0,4)),end=Number(schoolYear.slice(5));if(Number(scope.from.slice(0,4))<start||Number(scope.to.slice(0,4))>end)fail(409,'الفصل المحدد لا يطابق العام السنوي لملف الإنجاز.');}
@@ -11,10 +12,10 @@ function open(pool,{boundRoster=false}={}){
  async function tx(session,fn){const c=await pool.connect();try{await c.query('BEGIN');const q=await c.query("SELECT id,role,school FROM hani_sign_accounts WHERE id=$1 AND active=true FOR SHARE",[session.id]);if(!q.rowCount)fail(401,'Unauthorized');const a=q.rows[0];if(!['manager','teacher'].includes(a.role))fail(403,'Forbidden');const result=await fn(c,a);await c.query('COMMIT');return result}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}}
  async function directory(c,a){
   const accounts=(await c.query("SELECT id FROM hani_sign_accounts WHERE active=true AND role='teacher' AND school=$1 AND ($2='manager' OR id=$3) ORDER BY id",[a.school,a.role,a.id])).rows;
-  if(!boundRoster)return accounts.map(x=>({id:x.id,name:x.id}));
+  if(!boundRoster)return accounts.map(x=>({id:x.id,name:'معلم'}));
   const roster=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1',[a.school])).rows[0]?.payload?.staff||[];
   const bindings=(await c.query('SELECT account,source_staff_id FROM hani_staff_account_bindings WHERE school=$1 AND account=ANY($2::text[])',[a.school,accounts.map(x=>x.id)])).rows;
-  return accounts.map(x=>{const map=bindings.find(b=>b.account===x.id),matches=map?roster.filter(r=>String(r.id??'')===map.source_staff_id):[],name=matches.length===1&&text(matches[0].name,150)&&matches[0].name.trim()?matches[0].name.trim():x.id;return {id:x.id,name}});
+  return accounts.map(x=>{const map=bindings.find(b=>b.account===x.id),matches=map?roster.filter(r=>String(r.id??'')===map.source_staff_id):[],name=matches.length===1&&text(matches[0].name,150)&&matches[0].name.trim()?professionalText(matches[0].name)||'معلم غير مرتبط':'معلم غير مرتبط';return {id:x.id,name}});
  }
  async function select(c,a,teacher,schoolYear,scope,explicit=false){
   year(schoolYear);validateTermYear(scope,schoolYear);const teachers=await directory(c,a);
@@ -22,7 +23,7 @@ function open(pool,{boundRoster=false}={}){
   if(explicit&&a.role==='manager'&&!teacher)fail(400,'اختر المعلم أولًا.');
   const selected=a.role==='teacher'?a.id:teacher||teachers[0]?.id||null;
   if(selected&&!teachers.some(x=>x.id===selected))fail(404,'Teacher unavailable');
-  return {...await evidence(c,a,selected,schoolYear,scope),teachers};
+  const stage=boundRoster?(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1',[a.school])).rows[0]?.payload:null,schoolName=text(stage?.school,150)&&stage.school.trim()?professionalText(stage.school)||null:null;return {...await evidence(c,a,selected,schoolYear,scope),teachers,schoolName};
  }
  async function evidence(c,a,selected,schoolYear,scope){
   const rows=selected?(await c.query('SELECT '+meta+' FROM hani_teacher_portfolio_evidence WHERE school=$1 AND teacher=$2 AND school_year=$3 ORDER BY category,created_at,id',[a.school,selected,schoolYear])).rows:[];
@@ -55,7 +56,7 @@ function open(pool,{boundRoster=false}={}){
    const load=()=>tx(session,async(c,a)=>{
     const data=await select(c,a,teacher,schoolYear,scope,true),owner=data.teachers.find(t=>t.id===data.teacher);if(!owner)fail(404,'Teacher unavailable');
     const stage=boundRoster?(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1',[a.school])).rows[0]?.payload:null;
-    return pdfInput(c,a,data,owner,schoolYear,scope,stage?.school||stage?.schoolName||'المدرسة');
+    return pdfInput(c,a,data,owner,schoolYear,scope,professionalText(stage?.school||stage?.schoolName)||'المدرسة');
    });return renderCurrent(load,options);
   },
   async supervisorPdf(session,teacher,schoolYear,scope,options={}){

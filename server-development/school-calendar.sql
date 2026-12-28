@@ -2,11 +2,18 @@
 CREATE TABLE IF NOT EXISTS hani_school_calendar_events (
  school text NOT NULL,id uuid NOT NULL,request_id uuid NOT NULL,request_digest text NOT NULL CHECK(request_digest ~ '^[a-f0-9]{64}$'),kind text NOT NULL CHECK(kind IN ('official','extended','weather','water','electricity','maintenance','other')),
  from_day date NOT NULL,to_day date NOT NULL CHECK(to_day>=from_day AND to_day-from_day<=366),
- reason text NOT NULL CHECK(length(reason) BETWEEN 1 AND 1000),decision_reference text NOT NULL DEFAULT '' CHECK(length(decision_reference)<=250),recipient text NOT NULL DEFAULT '' CHECK(length(recipient)<=250),nonworking boolean NOT NULL,
+ reason text NOT NULL CHECK(length(reason) BETWEEN 1 AND 1000),decision_reference text NOT NULL DEFAULT '' CHECK(length(decision_reference)<=250),recipient text NOT NULL DEFAULT '' CHECK(length(recipient)<=250),nonworking boolean NOT NULL,day_mode text NOT NULL DEFAULT 'legacy-review',
  state text NOT NULL DEFAULT 'draft' CHECK(state IN ('draft','active','revoked')),revision integer NOT NULL DEFAULT 1 CHECK(revision>0),
  created_by text NOT NULL REFERENCES hani_sign_accounts(id),created_at timestamptz NOT NULL DEFAULT now(),
  PRIMARY KEY(school,id),UNIQUE(school,request_id)
 );
+-- Existing prototype rows retain their original semantics and are explicitly marked for review.
+ALTER TABLE hani_school_calendar_events ADD COLUMN IF NOT EXISTS day_mode text NOT NULL DEFAULT 'legacy-review';
+DO $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='hani_school_calendar_events'::regclass AND conname='hani_calendar_day_mode_check') THEN
+  ALTER TABLE hani_school_calendar_events ADD CONSTRAINT hani_calendar_day_mode_check CHECK(day_mode='legacy-review' OR (day_mode='holiday' AND nonworking AND kind IN ('official','extended')) OR (day_mode='remote' AND NOT nonworking AND kind IN ('weather','water','electricity','maintenance')) OR (day_mode='incident' AND NOT nonworking AND kind NOT IN ('official','extended')));
+ END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS hani_school_calendar_event_days ON hani_school_calendar_events(school,from_day,to_day,state);
 CREATE TABLE IF NOT EXISTS hani_school_calendar_files (
  school text NOT NULL,event_id uuid NOT NULL,id uuid NOT NULL,name text NOT NULL,media_type text NOT NULL CHECK(media_type IN ('application/pdf','image/png','image/jpeg')),

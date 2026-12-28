@@ -34,10 +34,36 @@ test('offline exact calendar migration on independent synthetic backup restore, 
   assert.deepEqual(await inventory(source),baseline);assert.equal(sha(await require('../server-development/sequential-store.cjs').open(target).pdf(m,letter.id,letter.version)),signed);
   // Test explicit activation on the restored synthetic school only; disabling
   // authoring never withdraws a previously approved closure.
-  const service=require('../server-development/school-calendar.cjs').open(target),event=await service.create(m,{expectedAccount:m.id,requestId:randomUUID(),kind:'maintenance',reason:'SYNTHETIC RESTORE TEST ONLY',from:'2027-01-11',to:'2027-01-11',nonworking:true,attachments:[]});
+  const service=require('../server-development/school-calendar.cjs').open(target),event=await service.create(m,{expectedAccount:m.id,requestId:randomUUID(),kind:'official',reason:'SYNTHETIC RESTORE TEST ONLY',from:'2027-01-11',to:'2027-01-11',dayMode:'holiday',attachments:[]});
   await service.change(m,event.id,{expectedAccount:m.id,revision:event.revision,action:'activate',confirmed:true});assert.equal(await calendarReadiness(runtime,false),true);await assert.rejects(require('../server-development/reviewed-calendar.cjs').assertIncidentWorkingDay(target,school,'2027-01-11'),{status:409});
   const {serve,sessions}=require('../server-development/sequential-http.cjs'),auth=sessions(target),offTerms=require('../server-development/academic-terms.cjs').open(target);offServer=serve(require('../server-development/sequential-store.cjs').open(target),auth,null,{academicTerms:offTerms,schoolCalendar:null,allowInsecureDevelopment:true});await new Promise(r=>offServer.listen(0,'127.0.0.1',r));const off=await fetch('http://127.0.0.1:'+offServer.address().port+'/api/signing/school-calendar',{headers:{Authorization:'Bearer '+await auth.issue(m.id),'X-Hani-Role':'manager'}});assert.equal(off.status,404);await assert.rejects(require('../server-development/reviewed-calendar.cjs').assertIncidentWorkingDay(target,school,'2027-01-11'),{status:409});
   assert.equal(sha(await require('../server-development/sequential-store.cjs').open(target).pdf(m,letter.id,letter.version)),signed);assert.deepEqual(await inventory(source),baseline);
+  // Rehearse the prior unpublished prototype shape. Every original column,
+  // digest, audit and archive is preserved; only the new mode is explicit review.
+  await target.query('ALTER TABLE hani_school_calendar_events DROP COLUMN day_mode');
+  await assert.rejects(calendarReadiness(runtime,false),/schema columns not ready/);
+  const legacyActive=randomUUID(),legacyDraft=randomUUID(),legacyIncident=randomUUID();
+  for(const [id,day,state,closed] of [[legacyActive,'2027-01-12','active',true],[legacyDraft,'2027-01-13','draft',true],[legacyIncident,'2027-01-14','active',false]]){
+   await target.query("INSERT INTO hani_school_calendar_events(school,id,request_id,request_digest,kind,from_day,to_day,reason,nonworking,state,created_by) VALUES($1,$2,$3,$4,'weather',$5,$5,'SYNTHETIC PRIOR PROTOTYPE',$6,$7,$8)",[school,id,randomUUID(),'a'.repeat(64),day,closed,state,m.id]);
+   await target.query("INSERT INTO hani_school_calendar_audit(school,event_id,revision,actor,action,reason) VALUES($1,$2,1,$3,'create','SYNTHETIC PRIOR PROTOTYPE')",[school,id,m.id]);
+  }
+  const prior=await inventory(target);
+  await apply();await apply();
+  for(const [name,row] of Object.entries(await inventory(target)))if(name!=='hani_school_calendar_events')assert.deepEqual(row,prior[name],name);
+  const oldFacts=(await target.query("SELECT (to_jsonb(r)-'day_mode')::text AS item FROM hani_school_calendar_events r ORDER BY (to_jsonb(r)-'day_mode')::text")).rows;
+  assert.equal(sha(JSON.stringify(oldFacts.map(x=>x.item))),prior.hani_school_calendar_events.sha256);
+  assert.equal((await target.query("SELECT count(*)::int n FROM hani_school_calendar_events WHERE day_mode<>'legacy-review'")).rows[0].n,0);
+  assert.equal(await calendarReadiness(runtime,false),true);
+  assert.equal((await service.dayMode(t,'2027-01-12')).mode,'legacy-review');
+  assert.equal((await service.dayMode(t,'2027-01-14')).mode,'ordinary');
+  await assert.rejects(service.change(m,legacyDraft,{expectedAccount:m.id,revision:1,action:'activate',confirmed:true}),{status:409});
+  await assert.rejects(require('../server-development/reviewed-calendar.cjs').assertIncidentWorkingDay(target,school,'2027-01-12'),{status:409});
+  await require('../server-development/reviewed-calendar.cjs').assertIncidentWorkingDay(target,school,'2027-01-14');
+  await assert.rejects(runtime.query("UPDATE hani_school_calendar_events SET day_mode='holiday' WHERE id=$1",[legacyActive]),{code:'42501'});
+  await assert.rejects(target.query("UPDATE hani_school_calendar_events SET day_mode='remote' WHERE id=$1",[legacyActive]),{code:'23514'});
+  await assert.rejects(target.query("UPDATE hani_school_calendar_events SET day_mode='holiday' WHERE id=$1",[legacyActive]),{code:'23514'});
+  assert.equal(sha(await require('../server-development/sequential-store.cjs').open(target).pdf(m,letter.id,letter.version)),signed);
+  console.log('CALENDAR_LEGACY_PROTOTYPE_UPGRADE_MODE_IMMUTABLE_NO_RECLASSIFICATION_PASS');
   console.log('CALENDAR_OFFLINE_BACKUP_RESTORE_MIGRATION_PASS',{backupSha256:backupDigest,migrationSha256:sha(schema),legacyTables:Object.keys(baseline).length,addedTables:newTables.length,originalArchivePreserved:true,idempotent:true,leastPrivilege:true,flagOffClosurePreserved:true});
  }finally{if(offServer){offServer.closeAllConnections();await new Promise(r=>offServer.close(r))}if(runtime)await runtime.end();await source.end();await target.end();fs.rmSync(dir,{recursive:true,force:true});}
 });

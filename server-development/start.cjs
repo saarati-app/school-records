@@ -57,7 +57,7 @@ async function calendarReadiness(pool,enabled,local=false){
  if(!present&&!enabled)return false;
  if(present!==names.length)throw Error('School calendar schema not ready');
  const expected={
-  hani_school_calendar_events:{school:'text',id:'uuid',request_id:'uuid',request_digest:'text',kind:'text',from_day:'date',to_day:'date',reason:'text',decision_reference:'text',recipient:'text',nonworking:'boolean',state:'text',revision:'integer',created_by:'text',created_at:'timestamp with time zone'},
+  hani_school_calendar_events:{school:'text',id:'uuid',request_id:'uuid',request_digest:'text',kind:'text',from_day:'date',to_day:'date',reason:'text',decision_reference:'text',recipient:'text',nonworking:'boolean',day_mode:'text',state:'text',revision:'integer',created_by:'text',created_at:'timestamp with time zone'},
   hani_school_calendar_files:{school:'text',event_id:'uuid',id:'uuid',name:'text',media_type:'text',byte_digest:'text',source_bytes:'bytea'},
   hani_school_calendar_audit:{school:'text',event_id:'uuid',revision:'integer',actor:'text',action:'text',reason:'text',at:'timestamp with time zone'},
   hani_school_calendar_deferrals:{school:'text',reminder_id:'text',original_due:'date',original_year:'text',original_semester:'integer',original_term_revision:'integer',event_id:'uuid',effective_due:'date',effective_year:'text',effective_semester:'integer',effective_term_revision:'integer',rule_digest:'text',snapshot:'jsonb',history:'jsonb',revoked:'boolean'}

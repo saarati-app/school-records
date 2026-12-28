@@ -3,6 +3,7 @@
 // authoritative immutable originals; the combined files never overwrite them.
 const {PDFDocument,PDFName}=require('pdf-lib'),{createHash}=require('node:crypto');
 const pdf=require('./accountability-pdf.cjs'),seq=require('./sequential-pdf.cjs'),waiting=require('./v5-staff-waiting-report.cjs');
+const collection=require('./admin-collection-pdf.cjs');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 async function boundedMap(items,fn,limit=4){let index=0;const result=new Array(items.length);await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{for(;;){const i=index++;if(i>=items.length)return;result[i]=await fn(items[i]);}}));return result;}
 const validDay=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&!Number.isNaN(Date.parse(d))&&new Date(d+'T12:00:00Z').toISOString().slice(0,10)===d;
@@ -29,7 +30,7 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  const mapRecords=(items,fn)=>boundedMap(items,fn,preparation?2:4);
  const preparedCache=require('./private-pdf-cache.cjs'),eligibleFence=(termWaiting||wantsProof||preparation)&&scope&&actor.role==='manager'&&!includeIdentity&&!delegatedModule&&preparedCache.enabled()&&typeof staff.waitingFence==='function';
  guard();if(preparation&&!await preparationStillAllowed())fail(403,'Preparation authorization expired');let fence=eligibleFence?await staff.waitingFence(actor,scope):null;if(preparation&&fence!==expectedFence)fail(409,'Preparation source changed');
- const fenceInput=fence?(termWaiting?['staff-term-waiting-exact-v1',scope,fence]:['staff-grouped-current-v1',kind,day,teacher,scope,fence]):null;
+ const fenceInput=fence?(termWaiting?['staff-term-waiting-exact-v2',collection.VERSION,scope,fence]:['staff-grouped-current-v2',collection.VERSION,kind,day,teacher,scope,fence]):null;
  if(fenceInput){let prepared=preparedCache.peek(fenceInput);if(prepared){if(wantsProof||await staff.waitingFence(actor,scope)===fence){publishProof(fence);return prepared;}fence=null;if(preparation)fail(409,'Preparation source changed');}
   if(termWaiting&&!preparation&&fence){const queue=require('./private-pdf-preparation.cjs'),waiting=queue.join(actor,scope,fence);if(waiting){await waiting;prepared=preparedCache.peek(fenceInput);if(prepared&&(wantsProof||await staff.waitingFence(actor,scope)===fence)){publishProof(fence);return prepared;}}releaseForeground=queue.beginForeground(actor,scope,fence);}
   else if(wantsProof&&!preparation&&fence&&['day','accountability','cumulative'].includes(kind)){const queue=require('./private-pdf-preparation.cjs'),spec=require('./staff-grouped-preparation.cjs').selection(kind,day,teacher,fence),waiting=queue.joinDerived(actor,scope,spec);if(waiting){await waiting;prepared=preparedCache.peek(fenceInput);if(prepared){publishProof(fence);return prepared;}}releaseForeground=queue.beginDerivedForeground(actor,scope,spec);}}
@@ -38,6 +39,7 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  // exact fence was available. Capture its current fence before reading
  // records; verifyCurrent below still verifies the already-read index.
  const deliveryFence=wantsProof?(fence||await staff.waitingFence(actor,scope)):null;
+ const decorate=(bytes,entries,subtitle)=>includeIdentity?bytes:collection.renderCollection({kind,schoolName:data.schoolName||'المدرسة',scope,subtitle,sourceBytes:bytes,entries},{maxPages:100,maxBytes:16*1024*1024,...(preparation?{priority:'background',signal}:{signal})});
  const note=(title,rows)=>noteHtml(title,rows,data.schoolName),person=(data.roster||data.teachers).find(t=>t.id===teacher);
  if(teacher&&!person)fail(404,'Teacher unavailable');
  // The index contains no evidence bytes. Actual scoped record reads and exact
@@ -55,7 +57,7 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  const documentState=({draft,...row})=>({...row,draft:draft?{id:draft.id,version:draft.version,approved:draft.approved,signed:draft.signed,total:draft.total}:null});
  const fingerprint=x=>JSON.stringify({teachers:(x.roster||x.teachers).filter(t=>!teacher||t.id===teacher).map(t=>({id:t.id,name:t.name,events:(kind==='cumulative'?ledgerEvents(t.allEvents):kind==='accountability'?approvedAbsences(t.events):kind==='day'?t.events.filter(e=>e.from<=day&&e.to>=day&&dayActive(e)):[]).map(documentState)})),waiting:['day','waiting'].includes(kind)?x.waiting.filter(w=>!day||w.date===day).map(documentState):[]});
  if(kind==='cumulative'){
-  const renderer=require('./v5-staff-rolling-pdf.cjs'),cache=require('./private-pdf-cache.cjs'),input=renderer.currentLedgerInput({schoolName:data.schoolName,teacher,events:person.allEvents,names:data.names},scope);const produce=()=>require('./v5-staff-rolling-pdf.cjs').renderLedger(input,{fresh:!!wantsProof||preparation,...(preparation?{priority:'background',signal}:{})});const bytes=!includeIdentity&&!delegatedModule&&cache.enabled()&&!fence&&(!wantsProof||deliveryFence)?await cache.render(['staff-cumulative-v2',input,scope||null],produce):await produce();
+  const renderer=require('./v5-staff-rolling-pdf.cjs'),cache=require('./private-pdf-cache.cjs'),input=renderer.currentLedgerInput({schoolName:data.schoolName,teacher,events:person.allEvents,names:data.names},scope);const produce=async()=>{const source=await renderer.renderLedger(input,{fresh:!!wantsProof||preparation,...(preparation?{priority:'background',signal}:{})}),doc=await PDFDocument.load(source,{updateMetadata:false});const entries=[{title:'سجل التأخر والاستئذان والانصراف',detail:person.name,pageIndex:0}];if(doc.getPageCount()===2)entries.push({title:'سجل الغياب التراكمي',detail:person.name,pageIndex:1});return decorate(source,entries,person.name+' · '+input.from+' — '+input.to);};const bytes=!includeIdentity&&!delegatedModule&&cache.enabled()&&!fence&&(!wantsProof||deliveryFence)?await cache.render(['staff-cumulative-v3',collection.VERSION,input,scope||null],produce):await produce();
   const check=async()=>{const current=await readIndex(),names=x=>JSON.stringify(Object.entries(x||{}).sort(([a],[b])=>a.localeCompare(b)));if(fingerprint(current)!==fingerprint(data)||wantsProof&&(current.schoolName!==data.schoolName||names(current.names)!==names(data.names)))fail(409,'تغير السجل؛ أعد فتح المعاينة.');};await check();
   guard();if(preparation&&!await preparationStillAllowed())fail(403,'Preparation authorization expired');if(fence&&fenceInput){const after=await staff.waitingFence(actor,scope);guard();if(after!==fence)fail(409,'تغير السجل؛ أعد فتح المعاينة.');if(preparation&&!await preparationStillAllowed())fail(403,'Preparation authorization expired');guard();preparedCache.remember(fenceInput,bytes);}
   publishProof(deliveryFence,check);return bytes;
@@ -102,11 +104,12 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
   }
   await mapRecords([...historyRefs.values()],([ref,type])=>verifyHistory(ref,type));
   await mapRecords([...proofRefs.values()],verifyRecord);
-  if(cacheable)cacheInput=['compact-staff-archive-v3',kind,day,teacher,scope||null,digest(JSON.stringify([data.schoolName,data.names,fingerprint(data)])),[...recordDigests].sort(([a],[b])=>a.localeCompare(b)).map(([id,r])=>[digest(id),r.version,r.hash,pdfDigests.get(id)||null])];
+  if(cacheable)cacheInput=['compact-staff-archive-v4',collection.VERSION,kind,day,teacher,scope||null,digest(JSON.stringify([data.schoolName,data.names,fingerprint(data)])),[...recordDigests].sort(([a],[b])=>a.localeCompare(b)).map(([id,r])=>[digest(id),r.version,r.hash,pdfDigests.get(id)||null])];
  }
  async function build(){
  const output=await PDFDocument.create({updateMetadata:false}),max=(termWaiting?32:16)*1024*1024;
- let inputBytes=0;
+ let inputBytes=0;const entries=[];
+ function mark(title,detail='',status=''){entries.push({title,detail,status,pageIndex:output.getPageCount()});}
  async function copy(bytes,{untrusted=false,loaded=null}={}){
   guard();if((inputBytes+=bytes.length)>max)fail(413,'حجم المستندات المجمعة كبير؛ راجع الأصول الفردية.');
   let source;try{source=loaded||await PDFDocument.load(bytes,{updateMetadata:false});}catch{fail(409,'تعذر قراءة مستند أو مرفق؛ راجع أصله دون فقد البيانات.');}
@@ -157,9 +160,9 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  const title=kind==='accountability'?'مساءلات الغياب التراكمية — '+person.name:kind==='day'?'مساءلات المعلمين وحصص الانتظار — '+day:'سجل حصص الانتظار';
  async function waitingPages(defer=false){
   const finished=[];let waitingSize=0;
-  async function addWaiting(bytes,loaded=null){if(!defer){await copy(bytes,{loaded});return;}waitingSize+=bytes.length;if(waitingSize>max)fail(413,'حجم المستندات المجمعة كبير؛ راجع الأصول الفردية.');finished.push({bytes,loaded});}
+  async function addWaiting(bytes,loaded=null,sections=[]){if(!defer){const start=output.getPageCount();entries.push(...sections.map(e=>({...e,pageIndex:start+e.pageIndex})));await copy(bytes,{loaded});return;}waitingSize+=bytes.length;if(waitingSize>max)fail(413,'حجم المستندات المجمعة كبير؛ راجع الأصول الفردية.');finished.push({bytes,loaded,sections});}
   const dates=[...new Set(dutyRows.map(w=>w.date))].sort();
-  if(!dates.length)await addWaiting(await require('./staff-preview-templates.cjs').renderTemplate('waiting'));
+  if(!dates.length)await addWaiting(await require('./staff-preview-templates.cjs').renderTemplate('waiting'),null,[{title:'سجل الانتظار',status:'لا توجد إسنادات',pageIndex:0}]);
   // Display one actual day at a time. Signed individual PDFs remain immutable;
   // the summary includes their genuine signature vectors, not duplicate pages.
   const absenceProofs=new Map();
@@ -180,7 +183,7 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
   let dateBatch=[],batchBytes=0,bucket=null;
   async function renderIntact(batch){
    guard();const bytes=await waiting.renderCompactWaiting(batch,{...(preparation?{priority:'background',signal}:{}),cacheBatch:termWaiting&&!!fence,fresh:!!wantsProof&&!deliveryFence}),loaded=await PDFDocument.load(bytes,{updateMetadata:false}),actual=loaded.getPageCount(),expected=batch.reduce((n,x)=>n+waiting.compactSheetCount(x),0);
-   if(actual===expected){await addWaiting(bytes,loaded);return;}
+   if(actual===expected){let offset=0;const sections=batch.map(x=>{const pageIndex=offset;offset+=waiting.compactSheetCount(x);return {title:'حصص الانتظار — '+x.day,detail:'الإسنادات: '+x.rows.length,pageIndex};});await addWaiting(bytes,loaded,sections);return;}
    // A row with unusually long authentic text/ink may need full-width layout.
    // Isolate dates and switch to one whole teacher table per page; fail rather
    // than silently accept a split or truncated table.
@@ -222,21 +225,21 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  const waitingJob=concurrent?waitingPages(true).then(value=>({value}),error=>({error})):null;
  let absenceError=null;
  try{
- for(const e of selected){if(e.draft&&(kind==='day'||e.draft.approved))await record(e.draft,'absence');else await copy(await pdf.renderHtml(note('واقعة غياب — لم تصدر المساءلة',[esc(e.name),fmt(e.from)+' إلى '+fmt(e.to),'المساءلة لم تصدر بعد، ولا يوجد توقيع محفوظ لهذه الواقعة.']),preparation?{priority:'background',signal}:{}));}
- if(kind==='accountability'&&!selected.length)await copy(await pdf.renderHtml(note('مساءلات الغياب التراكمية',[esc(person.name),'لا توجد مساءلات غياب معتمدة لهذا المعلم؛ المساءلات قيد الإجراء تظهر في قائمتها المنفصلة.'])));
+ for(const e of selected){mark('مساءلة الغياب — '+e.from+(e.to!==e.from?' — '+e.to:''),e.name,e.draft?.approved?'معتمد':e.draft?'قيد الإجراء':'لم تصدر');if(e.draft&&(kind==='day'||e.draft.approved))await record(e.draft,'absence');else await copy(await pdf.renderHtml(note('واقعة غياب — لم تصدر المساءلة',[esc(e.name),fmt(e.from)+' إلى '+fmt(e.to),'المساءلة لم تصدر بعد، ولا يوجد توقيع محفوظ لهذه الواقعة.']),preparation?{priority:'background',signal}:{}));}
+ if(kind==='accountability'&&!selected.length){mark('مساءلات الغياب التراكمية',person.name,'لا توجد مساءلات معتمدة');await copy(await pdf.renderHtml(note('مساءلات الغياب التراكمية',[esc(person.name),'لا توجد مساءلات غياب معتمدة لهذا المعلم؛ المساءلات قيد الإجراء تظهر في قائمتها المنفصلة.'])));}
  }catch(e){absenceError=e;}
  if(waitingJob){
   const completed=await waitingJob;if(absenceError)throw absenceError;if(completed.error)throw completed.error;
-  for(const item of completed.value)await copy(item.bytes,{loaded:item.loaded});
+  for(const item of completed.value){const start=output.getPageCount();entries.push(...item.sections.map(e=>({...e,pageIndex:start+e.pageIndex})));await copy(item.bytes,{loaded:item.loaded});}
  }else{
   if(absenceError)throw absenceError;
   if(kind==='waiting'||kind==='day'&&dutyRows.length)await waitingPages(false);
  }
- if(kind==='day'&&!selected.length&&!dutyRows.length)await copy(await pdf.renderHtml(note('غياب المعلمين حسب اليوم',[fmt(day),'لا توجد وقائع غياب أو حصص انتظار مسجلة لهذا اليوم.'])));
+ if(kind==='day'&&!selected.length&&!dutyRows.length){mark('غياب المعلمين حسب اليوم',day,'لا توجد وقائع');await copy(await pdf.renderHtml(note('غياب المعلمين حسب اليوم',[fmt(day),'لا توجد وقائع غياب أو حصص انتظار مسجلة لهذا اليوم.'])));}
  if(!cacheInput)await verifyCurrent();
  output.setTitle(title);output.setCreator('منظومتي المدرسية');const bytes=Buffer.from(await output.save({useObjectStreams:false,updateFieldAppearances:false}));
  if(bytes.length>16*1024*1024)fail(413,'حجم السجل المجمعة كبير؛ راجع الأصول الفردية.');
- return bytes;
+ const combined=await decorate(bytes,entries,person?.name||day||undefined);if(!cacheInput)await verifyCurrent();return combined;
  }
  const bytes=cacheInput&&!fence&&(!wantsProof||deliveryFence)?await cache.render(cacheInput,build):await build();
  // Foreground and all non-exact/fallback reads retain the full second

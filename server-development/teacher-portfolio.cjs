@@ -42,6 +42,15 @@ function open(pool,{boundRoster=false}={}){
  async function renderCurrent(load,options){const renderer=require('./teacher-portfolio-pdf.cjs');if(options.signal?.aborted)fail(503,'توقف تجهيز ملف الإنجاز.');const input=await load(),key=options.verifyCurrent?renderer.portfolioInputDigest(input):null,bytes=await renderer.renderPortfolio(input,options);if(options.signal?.aborted)fail(503,'توقف تجهيز ملف الإنجاز.');if(key&&renderer.portfolioInputDigest(await load())!==key)fail(409,'تغير ملف الإنجاز؛ أعد فتح المعاينة.');return bytes;}
  return {
   list(session,teacher,schoolYear,scope=null){return tx(session,(c,a)=>select(c,a,teacher,schoolYear,scope));},
+  annualReview(session,academicYear){return tx(session,async(c,a)=>{
+   if(a.role!=='teacher'||(session.school!==undefined&&a.school!==session.school))fail(403,'ملف المعلم الشخصي فقط');
+   const annual=require('./annual-portfolio.cjs'),scope=await annual.reviewedTerms(c,a,academicYear),owner=(await directory(c,a)).find(x=>x.id===a.id);
+   if(!owner)fail(404,'Teacher unavailable');
+   const stage=boundRoster?(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1',[a.school])).rows[0]?.payload:null;
+   const rows=(await c.query('SELECT '+meta+' FROM hani_teacher_portfolio_evidence WHERE school=$1 AND teacher=$2 AND school_year=$3 ORDER BY category,subcategory,created_at,id',[a.school,a.id,scope.year])).rows;
+   const tags=rows.length?(await c.query("SELECT object_id::text AS id,academic_year AS \"academicYear\",semester FROM hani_academic_object_scope WHERE school=$1 AND object_kind='portfolio' AND object_id=ANY($2::uuid[])",[a.school,rows.map(r=>r.id)])).rows:[],byId=new Map(tags.map(({id,...tag})=>[id,tag]));
+   return annual.summarize({a,scope,catalog,ownerName:owner.name===a.id?'المعلم':owner.name,schoolName:stage?.school||stage?.schoolName||'المدرسة',rows:rows.map(r=>({...r,academicScope:byId.get(r.id)||null}))});
+  })},
   async pdf(session,teacher,schoolYear,scope=null,options={}){
    const load=()=>tx(session,async(c,a)=>{
     const data=await select(c,a,teacher,schoolYear,scope,true),owner=data.teachers.find(t=>t.id===data.teacher);if(!owner)fail(404,'Teacher unavailable');

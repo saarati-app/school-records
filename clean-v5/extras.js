@@ -1,3 +1,4 @@
+import {addAnnualPortfolioAction} from './portfolio-annual.js';
 import {positionPopup} from './popup.js';
 import {managerAssignmentOptions,managerAssignmentBadge} from './authority-ui.js';
 import {isolatedDate,todayISO,schoolDatePicker,schoolDateDefault,schoolDay} from './dates.js';
@@ -244,6 +245,7 @@ async function portfolio(root,ctx,route){
  const command=(icon,label,hint,action,fn)=>{const b=button('',fn,'card portfolio-command');b.dataset.portfolioAction=action;b.setAttribute('aria-label',label);const mark=el('span','portfolio-command-icon',icon);mark.setAttribute('aria-hidden','true');b.append(mark,el('strong','',label),el('small','',hint));return b;};
  if(!adding){preparePortfolioIdle(ctx,endpoint+'/pdf?'+pdfQuery);const actions=el('section','portfolio-actions');actions.setAttribute('aria-label','ملف الإنجاز');let view;view=command('PDF','عرض ملف الإنجاز الكامل','ملف واحد بجميع البنود والشواهد','pdf',async()=>{const label=view.querySelector('small');label.textContent='جارٍ تجهيز الملف الكامل…';try{await ctx.pdf(endpoint+'/pdf?'+pdfQuery,'ملف الإنجاز — '+ownerName)}finally{label.textContent='ملف واحد بجميع البنود والشواهد'}});actions.append(view);if(canAdd)actions.append(command('＋','إضافة شاهد','اختر البند ثم أرفق شاهدك','add',()=>ctx.navigate('portfolio',{...baseParams,mode:'add'})));root.append(actions);}
  else{root.append(button('الرجوع لملف الإنجاز',()=>ctx.navigate('portfolio',baseParams),'btn portfolio-back'),list);}
+ if(!adding&&canAdd)addAnnualPortfolioAction(root.querySelector('.portfolio-actions'),ctx);
  const getRows=(cat,sub)=>all.filter(r=>r.category===cat&&(sub===undefined||r.subcategory===sub));
  const entryTitle=r=>r.title?.trim()||'شاهد مرفق';
  const cards=[];

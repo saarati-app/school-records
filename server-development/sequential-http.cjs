@@ -88,6 +88,18 @@ if((p==='/api/signing/supervisor-portfolio'||p.startsWith('/api/signing/supervis
  const owner=q.get('owner'),kind=q.get('kind'),teacher=options.teacherPortfolio,bytes=await openPortfolio(supervisor,scope,{family:'portfolio',route:'supervisor-portfolio/pdf',owner,kind,year},principal=>director.supervisorAuthorize(principal,owner,kind,year,scope),(principal,o)=>kind==='teacher'?teacher.supervisorPdf(principal,owner,year,scope,o):director.supervisorPdf(principal,owner,year,scope,o),true);if(!bytes)return;
  res.setHeader('Content-Type','application/pdf');res.setHeader('Content-Disposition','inline; filename="school-portfolio.pdf"');return res.end(bytes);
 }
+// Year-end preview is metadata-only and self-scoped. No mutation, issuance,
+ // supervisor access, or background/cache alias to a semester PDF is added.
+if(p==='/api/signing/annual-portfolio'&&options.teacherPortfolio&&options.directorPortfolio){
+ if(req.method!=='GET')fail(405,'Method not allowed');
+ const profile=await auth.profile(a);if(!['manager','teacher'].includes(profile.role))fail(403,'الملف السنوي الشخصي فقط');
+ const q=parsedUrl.searchParams;if([...q.keys()].some(k=>!['academicYear','semester','sessionRole','expectedAccount'].includes(k)||q.getAll(k).length!==1))fail(400,'Invalid annual selection');
+ const term=await termScope(false);if(!term?.academicYear)fail(409,'اختر العام الدراسي المعتمد');
+ const svc=profile.role==='teacher'?options.teacherPortfolio:options.directorPortfolio;
+ const review=await svc.annualReview(profile,term.academicYear),live=await auth.profile(await auth.verify(token));
+ if(live.id!==profile.id||live.school!==profile.school||live.role!==profile.role)fail(403,'Account changed');
+ res.setHeader('Cache-Control','no-store');return res.end(JSON.stringify(review));
+}
 if(p==='/api/signing/teacher-portfolio/pdf'&&options.teacherPortfolio){
  if(req.method!=='GET')fail(405,'Method not allowed');
  const q=parsedUrl.searchParams;if(q.getAll('year').length!==1||q.getAll('teacher').length>1)fail(400,'حدد العام الدراسي والمعلم.');

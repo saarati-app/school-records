@@ -17,7 +17,8 @@ const moduleList=Object.freeze(Object.keys(MODULES));
 const allowed=(module,action)=>Object.hasOwn(MODULES,module)&&MODULES[module].includes(action);
 const day=term.day;
 const brandedProofs=new WeakMap();
-function string(v,max=150){if(typeof v!=='string'||!v.trim()||v.trim()!==v||v.length>max||/[\p{Cc}\p{Cf}]/u.test(v))fail(400,'بيانات الصلاحية غير صحيحة.');return v;}
+const validString=(v,max=150)=>typeof v==='string'&&!!v.trim()&&v.trim()===v&&v.length<=max&&!/[\p{Cc}\p{Cf}]/u.test(v);
+function string(v,max=150){if(!validString(v,max))fail(400,'بيانات الصلاحية غير صحيحة.');return v;}
 function exactKeys(o,keys){if(!o||typeof o!=='object'||Array.isArray(o)||Object.keys(o).some(k=>!keys.includes(k)))fail(400,'بيانات التكليف غير معروفة.');}
 function normalizeScopes(mode,input){
  if(!['acting','responsibility'].includes(mode)||!Array.isArray(input)||!input.length||input.length>20)fail(400,'حدّد نطاق التكليف.');
@@ -40,7 +41,7 @@ const cols='id,school,issuer,grantee,role_label,mode,academic_year,semester,term
 async function actor(c,session,role){const a=(await c.query('SELECT id,school,role FROM hani_sign_accounts WHERE id=$1 AND active FOR SHARE',[session?.id||''])).rows[0];if(!a||a.role!==role)fail(403,'غير مصرح.');return a;}
 async function schoolLock(c,school){await c.query("SELECT pg_advisory_xact_lock(hashtextextended('school-authority:'||$1,0))",[school]);}
 async function localDay(c){return (await c.query("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Riyadh')::date::text AS day")).rows[0].day;}
-async function verifiedTeacher(c,a,id){const t=(await c.query("SELECT a.id,a.school,a.role,b.source_staff_id FROM hani_sign_accounts a JOIN hani_staff_account_bindings b ON b.school=a.school AND b.account=a.id JOIN hani_sign_credentials k ON k.account=a.id WHERE a.school=$1 AND a.id=$2 AND a.active AND a.role='teacher' FOR SHARE OF a,k",[a.school,id])).rows[0];if(!t)fail(403,'المعلم غير مرتبط بهذه المدرسة أو غير نشط.');const stage=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1 FOR SHARE',[a.school])).rows[0]?.payload;const matches=(stage?.staff||[]).filter(p=>String(p.id??'')===t.source_staff_id);if(matches.length!==1)fail(409,'تعذر التحقق من هوية المعلم في سجل المدرسة.');return {...t,name:string(matches[0].name),principalName:string(stage?.director),schoolName:string(stage?.school),roles:['معلم',...(Array.isArray(matches[0].roles)?matches[0].roles.filter(x=>typeof x==='string'&&x.trim()&&x.length<=150):[])]};}
+async function verifiedTeacher(c,a,id){const t=(await c.query("SELECT a.id,a.school,a.role,b.source_staff_id FROM hani_sign_accounts a JOIN hani_staff_account_bindings b ON b.school=a.school AND b.account=a.id JOIN hani_sign_credentials k ON k.account=a.id WHERE a.school=$1 AND a.id=$2 AND a.active AND a.role='teacher' FOR SHARE OF a,k",[a.school,id])).rows[0];if(!t)fail(403,'المعلم غير مرتبط بهذه المدرسة أو غير نشط.');const stage=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1 FOR SHARE',[a.school])).rows[0]?.payload;const matches=(stage?.staff||[]).filter(p=>String(p.id??'')===t.source_staff_id);if(matches.length!==1)fail(409,'تعذر التحقق من هوية المعلم في سجل المدرسة.');return {...t,name:string(matches[0].name),principalName:string(stage?.director),schoolName:string(stage?.school),roles:[...new Set(['معلم',...(Array.isArray(matches[0].roles)?matches[0].roles.filter(x=>validString(x)):[])])]};}
 // Factual absence is the same central ledger used by timetable waiting. A rejected
 // excuse is still absence; cancellation which removes the factual event restores authority.
 async function absenceRanges(c,school,teacher,from,to){

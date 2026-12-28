@@ -107,6 +107,12 @@ if(p==='/api/signing/teacher-portfolio/pdf'&&options.teacherPortfolio){
  const bytes=await openPortfolio(profile,scope,{family:'portfolio',route:'teacher-portfolio/pdf',owner,kind:'teacher',year},principal=>svc.list(principal,owner,year,scope),(principal,o)=>svc.pdf(principal,owner,year,scope,o));if(!bytes)return;
  res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','application/pdf');res.setHeader('Content-Disposition','inline; filename="teacher-portfolio.pdf"');return res.end(bytes);
 }
+if(['/api/signing/clean-documents/meeting-collections','/api/signing/clean-documents/meeting-collections/pdf'].includes(p)){
+ if(req.method!=='GET')fail(405,'Method not allowed');const profile=await auth.profile(a);if(!['manager','supervisor'].includes(profile.role))fail(403,'ملفات الاجتماعات للمدير والمشرف فقط.');const scope=await termScope(),q=parsedUrl.searchParams,isPdf=p.endsWith('/pdf');
+ if([...q.keys()].some(k=>!isPdf||!['category','period'].includes(k)||q.getAll(k).length!==1))fail(400,'حدد فئة الاجتماعات والفترة فقط.');
+ if(!isPdf){const data=await store.meetingCollectionProjection(a,scope);return res.end(JSON.stringify(data));}
+ const bytes=await require('./meeting-collection-pdf.cjs').render(store,a,scope,q.get('category'),Number(q.get('period')));const current=await checkRole(await auth.verify(token)),live=await auth.profile(current);if(live.id!==profile.id||live.role!==profile.role||live.school!==profile.school)fail(403,'تغير الحساب؛ أعد فتح المعاينة.');res.setHeader('Content-Type','application/pdf');res.setHeader('Content-Disposition','inline; filename="meeting-collection.pdf"');return res.end(bytes);
+}
 if(p==='/api/signing/clean-documents/catalog'&&req.method==='GET'){const q=parsedUrl.searchParams;if(q.getAll('date').length>1)fail(400,'حدد تاريخ متابعة واحدًا.');return res.end(JSON.stringify(await store.cleanCatalog(a,await termScope(false),q.get('date'))));}
 if(p==='/api/signing/clean-documents'&&req.method==='GET')return res.end(JSON.stringify(await store.cleanList(a,await termScope(false))));
 if(p==='/api/signing/clean-documents'&&req.method==='POST'){if((await auth.profile(a)).role!=='manager')fail(403,'Manager only');const result=await store.cleanCreate(a,await body(req,150000),await termScope());res.statusCode=201;return res.end(JSON.stringify(result));}

@@ -301,3 +301,5 @@ canvas.clean-task-ink,.clean-task-sign-side canvas.clean-task-ink{height:clamp(2
  [data-view=task].clean-task-signature-only .clean-task-signature canvas.clean-task-ink{height:clamp(235px,33vh,292px)}
  [data-view=task].clean-task-signature-only .clean-task-footer{grid-template-columns:minmax(0,1fr)}
 }
+
+.parent-day-table-wrap{overflow-x:auto;max-width:100%;border:1px solid #d1e3d8;border-radius:12px}.parent-day-table{border-collapse:collapse;width:100%;min-width:470px;text-align:center;font-size:.88rem}.parent-day-table th,.parent-day-table td{padding:.55rem;border-block-end:1px solid #e0ece4}.parent-day-table thead th{background:#eaf5ed}.parent-day-table tbody th{text-align:start;font-weight:600}.parent-attendance-present{color:#176b43;font-weight:700}.parent-attendance-absent{color:#a12b2b;font-weight:700}

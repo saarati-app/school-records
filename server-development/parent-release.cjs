@@ -4,6 +4,8 @@
 // released lesson content retains its existing scoped visibility.
 const approvedDaily=(r,parent)=>r.dailyApprovalRequired===true&&typeof parent==='string'&&r.dailyParentRelease?.parent===parent&&Number.isInteger(r.dailyParentRelease.revision);
 const legacy=r=>r.dailyApprovalRequired!==true;
+// Publication flag reveals only whether an attendance value is authorized, never its unpublished value.
+const attendancePublished=(r,p,parent)=>p.parentReleased===true||approvedDaily(r,parent)||legacy(r)&&(!!r.dayDecision||!!r.leave&&['excused-leave','partial'].includes(p.status));
 const visibleStatus=(r,p,parent)=>(legacy(r)||approvedDaily(r,parent))?(r.dayDecision||((r.leave&&['excused-leave','partial'].includes(p.status))||p.parentReleased===true||approvedDaily(r,parent)?p.status:'unrecorded')):(p.parentReleased===true?p.status:'unrecorded');
 function visibleSlot(r,p,parent){
  const followup=p.parentReleased===true&&p.followup?Object.fromEntries(['participation','homework','recitation','behavior','skills','notes','work'].map(k=>[k,p.followup[k]])):null;
@@ -17,4 +19,4 @@ function parentEvents(r,events,parent){
  const released=approvedDaily(r,parent);
  return events.filter(e=>e.kind==='daily-absence'?released:e.kind==='day-inquiry'?legacy(r)&&r.dayDecision==='absent':e.kind==='leave'?legacy(r)&&!!r.leave:e.kind==='period-absence'&&r.dayDecision!=='absent'&&r.slots.some(p=>p.period===e.payload?.period&&p.status==='absent'&&p.parentReleased===true)&&!released);
 }
-module.exports={visibleSlot,parentState,parentEvents,approvedDaily};
+module.exports={visibleSlot,parentState,parentEvents,approvedDaily,attendancePublished};

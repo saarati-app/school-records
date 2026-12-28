@@ -19,7 +19,7 @@ async function forActor(pool,actor,now=new Date()){
  const absCount=absences?.rows[0]?.count??null,reviewed=checks.includes('daily:teacher-absence'),teacherState=absCount===null?'unavailable':absCount>0||reviewed?'completed':'pending';
  items.push({id:'daily:teacher-absence',name:'غياب المعلمين',route:{name:'absence-new',params:{from:day,to:day}},state:teacherState,manual:absCount===0,marked:reviewed,detail:absCount===null?'تعذر قراءة سجل الغياب':absCount>0?'تم تسجيل الغياب':reviewed?'تمت مراجعة الغياب':'راجع غياب المعلمين اليوم'});
  items.push({id:'daily:student-attendance',name:'حضور وغياب الطلاب',route:{name:'student-attendance',params:{date:day}},state:students===null?'unavailable':students.rowCount?'completed':'pending',manual:false,detail:students===null?'تعذر قراءة كشف اليوم':students.rowCount?'الكشف مغلق ومعتمد':'إغلاق كشف اليوم بعد المراجعة'});
- return {day,schoolDay,termReady:true,checks,items,publishedMeetings};
+ const summary=await require('./school-day-summary.cjs').counts(pool,actor.school,day).catch(()=>null);return {day,schoolDay,termReady:true,checks,items,publishedMeetings,summary};
 }
 module.exports={forActor,validDate};
 

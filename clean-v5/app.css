@@ -69,3 +69,5 @@ body:has(.school-hijri-calendar[open]){overflow:hidden}
 
 .clean-documents .doc-sign-box .signature-heading>h3{margin:0;font-size:1.08rem;line-height:1.25;text-align:start;flex:1 1 min-content}
 
+
+.day-snapshot{margin-block:.65rem;min-width:0}.day-snapshot h2{font-size:1.05rem;margin:0 0 .55rem}.day-snapshot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:.5rem}.day-snapshot-value{display:flex;flex-direction:column;align-items:center;text-align:center;border:1px solid #d5e5db;background:#f6faf7;border-radius:12px;padding:.45rem}.day-snapshot-value strong{font-size:1.25rem;color:#164f38}.day-snapshot p{margin:.4rem 0 0}

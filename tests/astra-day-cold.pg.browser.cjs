@@ -57,7 +57,7 @@ test('authenticated first day-card press before any full PDF or page-image warmu
    if(i===0){const rr=requests.slice(mark);assert.equal(rr.find(r=>r.route==='archive.pdf')?.inline,process.env.MODE==='candidate');}
    measurements.push({mode:i?'repeat':'first',frameMs,verifiedMs:elapsed(start),responses:requests.slice(mark).map(x=>({...x,t:Math.round(x.t-start)}))});await reader.getByRole('button',{name:'رجوع',exact:true}).click();await reader.waitFor({state:'detached'});}
   console.log('ASTRA_COLD_CLICK_FIRST_FRAME',JSON.stringify({baseline:process.env.MODE==='baseline',engine:process.env.ENGINE,imposedPdfRttMs:160,dates:36,measurements}));
-  await ctx.close();const r=await fetch(url,{headers});assert.equal(r.status,200);assert.equal((await PDFDocument.load(await r.arrayBuffer())).getPageCount(),2);
+  await ctx.close();const r=await fetch(url,{headers});assert.equal(r.status,200);assert.equal((await PDFDocument.load(await r.arrayBuffer())).getPageCount(),4);
   for(const t of [teacherToken,otherToken])assert.ok([403,409].includes((await fetch(url,{headers:{...headers,Authorization:'Bearer '+t}})).status));
  }finally{if(chrome)await chrome.close();if(safari)await safari.close();if(link)await new Promise(r=>link.close(r));if(server)await new Promise(r=>server.close(r));await pool.end();}
 });

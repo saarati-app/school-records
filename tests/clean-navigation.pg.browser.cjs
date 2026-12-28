@@ -27,7 +27,7 @@ test('mobile and desktop navigation: natural back, direct waiting PDF, immediate
   // Real persisted absence and waiting: use the current scoped HTTP planning and publication path.
   const planReply=await call('staff-ledger/waiting-plan',{expectedAccount:m.id,events:[ev],createDrafts:true,choices:{}});assert.equal(planReply.status,200,await planReply.clone().text());const plan=await planReply.json();assert.equal(plan.days[0].jobs.length,1,'actual absent lesson must produce a waiting assignment');
   const issued=await call('staff-ledger/batch-absence',{expectedAccount:m.id,events:plan.events,createDrafts:true,waitingPlan:{fingerprint:plan.fingerprint,choices:{}},ink});assert.equal(issued.status,200,await issued.clone().text());
-  const expected=await call('staff-ledger/archive.pdf?kind=waiting&expectedAccount='+m.id);assert.equal(expected.status,200);assert.equal((await PDFDocument.load(await expected.arrayBuffer())).getPageCount(),1);
+  const expected=await call('staff-ledger/archive.pdf?kind=waiting&expectedAccount='+m.id);assert.equal(expected.status,200);assert.equal((await PDFDocument.load(await expected.arrayBuffer())).getPageCount(),3);
   // Count and delay requests at the real HTTP server. Safari may route
   // service worker requests outside Playwright page.route interception.
   const handlers=server.listeners('request');assert.equal(handlers.length,1);

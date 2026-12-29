@@ -1,0 +1,30 @@
+{
+  "baseline": "ea749bd007acffa096dd53ceadd65cf71933b138",
+  "sql": {
+    "academic-terms.sql": "fb72f76d490dc37203ddae5a9483b5ed63c56d3e1e9efc1ed5e7c61568760c97",
+    "account-login-name.sql": "072f8b5025ded19322e9fe28a284825b1456f8533d63f8112d2894a541212fa9",
+    "account-recovery-rate.sql": "98c5f657ff32e4db37c4f5823f43c6a97d4364096d1a428a2a94d67b6c0489d2",
+    "account-recovery.sql": "f135010a43d5104e8c7b0d7eae668f684a3cbed9f31dbe536a1bd632de4083ca",
+    "authority-review.sql": "cedcb0e3f58c5d87879ebc9b4281eb38fd610111816da777aa3ad8e74209f672",
+    "daily-device.sql": "743900dd3a67e18a117a63da573665f8b0685fe234b14c2bcf314e0cb6d54d35",
+    "director-portfolio.sql": "eb48a3285cedbb5c5ab41aafb4f699869749939e1a3b901c3c50a50834fb55b8",
+    "legacy-stage.sql": "57b22d76318760a142331a2b8a79645b87ba4982dfc9f27c91a5b815ac6c21c3",
+    "manager-identity.sql": "f298182e0ca1847246831fa7d65234722bf8ab86dd574f8e9c4fd1460fd8ae5c",
+    "migrations/project-owner-grant.sql": "7a34cf2b235accc55855e2d6cb1dbcc4d2b393269d1db2eda9917d6aeef85a04",
+    "migrations/supervisor-review-title-v2.sql": "b813b1f8427ee0229cb7ac6748d8dbfa3a42863e2ed7329b22e7e45d7e9e75b0",
+    "notification-receipts.sql": "1b120367bf2a1198c75dec5f3c7d538a24382ea1c777ef4398efb89b74fe7367",
+    "schema.sql": "61f2f51fd30beb0b76b33d3a17be3900a1ab044883257c49e4a69d3a8c4b141c",
+    "school-authority-coverage.sql": "8846309becc8b17f6c7d90b3a243485aff0c2c7479cc3259101c48764f2f7941",
+    "school-authority.sql": "94c1c8e751da6996d0cce293a9534a617a68a13b703b86e0898e8da3c58bc9a5",
+    "school-notices.sql": "3dcabf03cd1f38a80d4eec10baef061fc7701d7d496d8f078e4791564a1f4804",
+    "sessions.sql": "ceba736fa525b137f95ba3a5db0a1e03d000e4b9d6e40f5483dd2701991a8465",
+    "staff-account-binding.sql": "da90eaca447dc6d76c434cfa0bd00db916f17214537285549cd4a3955158f1f0",
+    "student-day-closure.sql": "00c9b4b988eec101852b1fa9ae9a66d658b72b63b13330786aba3e75a9ce32e9",
+    "student-official-identity.sql": "bd4e8730ce91e6bf7c20d1273dbf476791b9f515ca448909cb13454edcd72810",
+    "student-period-replay.sql": "06d20541276766c7dcf0b99b6931e2feedc4ca92863abe537910edc92cd8d67f",
+    "student-period-workflow.sql": "c53e92c85c418c537cb3078a4cd7e958921a969920f43338ce49102115516bb1",
+    "student-schema.sql": "411788c097bb6ba2220dc0b3050f45167ac13849841586eb94cb94ba66c46e11",
+    "supervisor-reviews.sql": "80590e04051db6d319d1de4eed71072c269a8e137f1712b1e6a17bee46cb9a0f",
+    "teacher-portfolio.sql": "f768144828ad5b9a634eab949ee771927a1a39e8b941a4cf7d932534da21e50f"
+  }
+}

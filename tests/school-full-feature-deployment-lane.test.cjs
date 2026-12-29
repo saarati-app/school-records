@@ -7,7 +7,7 @@ test('offline deployment preflight allows only three exact SQL additions, exact 
   for(const f of Object.keys(base)){const dest=path.join(tmp,'server-development',f);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.copyFileSync(path.join(root,'server-development',f),dest);}
   assert.deepEqual(lane.checkSqlDelta(base,curr,base),curr);const proof=lane.plan(tmp,root);
   assert.equal(proof.mode,'OFFLINE_REHEARSAL_ONLY');assert.deepEqual(proof.tablePhases,[51,55,56,58]);assert.deepEqual(proof.initialFlags,[]);assert.equal(proof.reviewedEnableFlags.length,3);
-  assert.equal(proof.authorityMarker,'db1deaf5446254701e4e1ee07c54d0b3fe8efd12e060a75377b14643aab481ea');
+  assert.equal(proof.authorityMarker,'ef3630f8b42a8e58dbab730cd8f8bf54a39077e9b903bae865a8dac59db463e2');
   const cli=spawnSync(process.execPath,[path.join(root,'deploy/school-full-feature-lane.cjs'),'--dry-run',tmp],{encoding:'utf8'});assert.equal(cli.status,0);assert.deepEqual(JSON.parse(cli.stdout),proof);
   assert.throws(()=>lane.checkSqlDelta(base,{...curr,'unknown.sql':'f'.repeat(64)},base),/Candidate SQL digest set mismatch/);
   for(const migration of lane.MIGRATIONS){assert.throws(()=>lane.checkSqlDelta(base,{...curr,[migration.file]:'f'.repeat(64)},base),/Candidate SQL digest set mismatch/);const missing={...curr};delete missing[migration.file];assert.throws(()=>lane.checkSqlDelta(base,missing,base),/Candidate SQL digest set mismatch/);}

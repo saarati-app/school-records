@@ -58,6 +58,13 @@ clean_mode=false
 clean_reset_now=false
 clean_reset_prepared=false
 clean_env=()
+full_feature_lane=false
+full_feature_apply_attempted=false
+full_feature_env=()
+if [[ -e deploy/school-full-feature-hosted-release.txt || -L deploy/school-full-feature-hosted-release.txt ]]; then
+  source deploy/mrfqy-full-feature-lane-functions.sh
+  full_feature_lane=true
+fi
 if [[ -e deploy/clean-application-release.txt || -L deploy/clean-application-release.txt ]]; then
   [[ -f deploy/clean-application-release.txt && ! -L deploy/clean-application-release.txt && "$(cat deploy/clean-application-release.txt)" == CLEAN_APPLICATION_RESET_V1 ]] || exit 8
   source deploy/clean-reset-functions.sh
@@ -120,6 +127,9 @@ recover(){
   stop_maintenance || true
   if [[ "$verify_created" == true ]]; then podman exec "$db" dropdb -U postgres "$verify" >/dev/null 2>&1 || true; fi
   if [[ "$committed" != true && "$stopped" == true ]]; then
+    if [[ "$full_feature_lane" == true ]]; then
+      full_feature_rollback_safe || { if [[ "$new_attempted" == true ]]; then podman stop --time 20 "$app" >/dev/null 2>&1 || true; fi; echo 'Staging retained for private recovery; no automatic data rollback'; exit 7; }
+    fi
     if [[ "$new_attempted" == true ]]; then candidate_repair_failure_report; podman rm -f "$app" >/dev/null 2>&1 || true; fi
     if [[ "$clean_reset_prepared" == true ]]; then
       clean_reset_rollback "$db" "$state" "$release_sha" || { echo 'Clean database rollback requires review'; exit 7; }
@@ -140,6 +150,7 @@ recover(){
   exit "$rc"
 }
 trap recover EXIT
+if [[ "$full_feature_lane" == true ]]; then full_feature_gate || { echo "Reviewed full-feature preparation gate refused"; exit 8; }; fi
 if [[ "$clean_mode" == true ]]; then
   [[ -f Dockerfile.clean && ! -L Dockerfile.clean ]] || exit 8
   cat Dockerfile.clean > "$work/Containerfile"
@@ -156,6 +167,7 @@ schema_digest(){
 schema_digest "$oldimage" > "$work/old.schema"
 schema_digest "$newimage" > "$work/new.schema"
 test -s "$work/old.schema"
+if [[ "$full_feature_lane" == true ]]; then full_feature_filter_schema || exit 8; fi
 # Only the three exact account SQL additions may differ; require a reviewed manifest.
 account_env=()
 account_migrate=false
@@ -739,6 +751,17 @@ if [[ -f deploy/reconciliation-preview-release.txt ]]; then
   reconciliation_env=(-e HANI_STAFF_RECONCILIATION_SYNTHETIC=ENABLE_SYNTHETIC_RECONCILIATION_PREVIEW)
 fi
 # Freeze application writes before dumping and comparing the restored verification database.
+if [[ "$full_feature_lane" == true ]]; then
+  # The reviewed predecessor already has every stock migration. Never combine
+  # this additive lane with a clean reset or another migration.
+  [[ "$clean_mode" == true && "$clean_reset_now" == false && "$owner_prepared" == true && "$native_prepared" == true && -n "${authority_operational_env[*]}" ]] || exit 8
+  for previous in account binding device period replay school_features supervisor_review supervisor_title notification_receipts student_day_archive academic_terms manager_identity director_portfolio official_identity school_authority authority_review coverage; do
+    prepared="${previous}_prepared"; migrate="${previous}_migrate"
+    [[ "${!prepared}" == true && "${!migrate}" == false ]] || exit 8
+  done
+  [[ "$native_migrate" == false ]] || exit 8
+  full_feature_tables hani_acceptance 51 || exit 8
+fi
 podman stop --time 20 "$app" >/dev/null
 stopped=true
 # Serve a credential-free maintenance page while writes are frozen. DB never exposed to this container.
@@ -783,6 +806,7 @@ digest_tables "$verify" "$verify" "${tables[@]}"
 for table in "${tables[@]}"; do
   cmp "$work/hani_acceptance.$table" "$work/$verify.$table"
 done
+if [[ "$full_feature_lane" == true ]]; then full_feature_external_restore || exit 8; fi
 if [[ "$native_migrate" == true ]]; then
   test "${#tables[@]}" = 24
   # Rehearse the exact additive SQL against the independently restored backup before modifying staging.
@@ -1278,6 +1302,7 @@ if [[ "$supervisor_title_migrate" == true ]]; then
   supervisor_title_prepared=true
   echo HANI_SUPERVISOR_REVIEW_TITLE_MIGRATION_PRESERVED_EVIDENCE_AND_ARCHIVES
 fi
+if [[ "$full_feature_lane" == true ]]; then full_feature_migrate; fi
 podman exec "$db" dropdb -U postgres "$verify"
 verify_created=false
 echo HANI_STAGE_BACKUP_RESTORE_VERIFIED
@@ -1356,7 +1381,7 @@ stop_maintenance
 new_attempted=true
 published_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 podman run -d --init --name "$app" --restart=unless-stopped --pod "$pod" \
-  --env-file "$state/app.env" "${clean_env[@]}" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" "${device_env[@]}" "${period_env[@]}" "${replay_env[@]}" "${school_features_env[@]}" "${academic_terms_env[@]}" "${manager_identity_env[@]}" "${director_portfolio_env[@]}" "${official_identity_env[@]}" "${school_authority_env[@]}" "${authority_review_env[@]}" "${authority_operational_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" -e "HANI_PILOT_RELEASE_NUMBER=$release_number" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
+  --env-file "$state/app.env" "${clean_env[@]}" "${reconciliation_env[@]}" "${native_env[@]}" "${account_env[@]}" "${binding_env[@]}" "${device_env[@]}" "${period_env[@]}" "${replay_env[@]}" "${school_features_env[@]}" "${academic_terms_env[@]}" "${manager_identity_env[@]}" "${director_portfolio_env[@]}" "${official_identity_env[@]}" "${school_authority_env[@]}" "${authority_review_env[@]}" "${authority_operational_env[@]}" "${full_feature_env[@]}" -e "HANI_PILOT_RELEASE_SHA=$1" -e "HANI_PILOT_DEPLOYED_AT=$published_at" -e "HANI_PILOT_RELEASE_NUMBER=$release_number" --secret "$key,type=mount,target=/app/.hani-tls/key.pem,uid=1000,gid=1000,mode=0400" \
   -v "$state/tls.crt:/app/.hani-tls/cert.pem:ro" --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop=ALL --security-opt=no-new-privileges "$newimage" >/dev/null
 for i in $(seq 1 60); do
@@ -1510,6 +1535,15 @@ if (( ${#authority_operational_env[@]} )); then
     test "$(curl -sS --max-time 4 --cacert "$state/tls.crt" -o /dev/null -w '%{http_code}' "https://127.0.0.1:18443/api/signing/authority-workspace/$endpoint")" = 401
   done
   echo HANI_SCHOOL_AUTHORITY_SIX_MODULE_HOSTED_READY
+fi
+if [[ "$full_feature_lane" == true ]]; then
+  full_feature_tables hani_acceptance 58 || exit 8
+  full_feature_ready hani_acceptance || exit 8
+  full_feature_empty hani_acceptance || exit 8
+  for new_flag in HANI_SECOND_TERM_RECORDS HANI_SCHOOL_CALENDAR HANI_ADMINISTRATION_REQUESTS HANI_PORTFOLIO_EVIDENCE_SELECTION; do
+    [[ "$(podman inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$app" | sed -n "s/^${new_flag}=//p")" == "" ]] || exit 8
+  done
+  echo HANI_FULL_FEATURE_PREPARED_AUTHORING_DISABLED
 fi
 printf '%s\n' "$1" > "$state/release.sha.new"
 # Publish only once the exact new application has passed all hosted probes.

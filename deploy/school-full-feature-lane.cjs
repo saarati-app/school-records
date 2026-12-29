@@ -2,7 +2,7 @@
 // Offline-only additive lane. The stock host updater intentionally remains
 // unchanged; this verifier will not contact a host or deploy an application.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{createHash}=require('node:crypto'),{spawnSync}=require('node:child_process');
-const AUTHORITY_LIST_HASH='2a29c7a310dc839e4b2d624f6de1dfc1f74f1c7dfcff7b6990ab6849a61fafc3',AUTHORITY_EXPECTED_HASH='db1deaf5446254701e4e1ee07c54d0b3fe8efd12e060a75377b14643aab481ea';
+const AUTHORITY_LIST_HASH='2a29c7a310dc839e4b2d624f6de1dfc1f74f1c7dfcff7b6990ab6849a61fafc3',AUTHORITY_EXPECTED_HASH='ef3630f8b42a8e58dbab730cd8f8bf54a39077e9b903bae865a8dac59db463e2';
 const ROOT=path.resolve(__dirname,'..'),BASELINE_HASH='cd82101c8a2deb361a546a2981c2566a415aa96ba98dc3dc523b6533e4f2417b';
 const MIGRATIONS=Object.freeze([
  {file:'school-calendar.sql',hash:'02cb628011202410c816f90c4e08678f8cead4de22c58790c44dcfe596284376',flag:'HANI_SCHOOL_CALENDAR=ENABLE_REVIEWED_SCHOOL_CALENDAR_V1',
@@ -51,7 +51,7 @@ function authorityMarker(root=ROOT){
 }
 function plan(predecessorRoot,root=ROOT){const base=baseline(root);checkSqlDelta(sqlMap(predecessorRoot),sqlMap(root),base);if(BASE_TABLES.length!==51||new Set(BASE_TABLES).size!==51)fail('Reviewed table baseline mismatch');
  let n=BASE_TABLES.length;for(const m of MIGRATIONS){n+=m.tables.length;if(n!==m.expected)fail('Unexpected migration table count');}
- return {mode:'OFFLINE_REHEARSAL_ONLY',baseSqlCount:25,candidateSqlCount:28,authorityMarker:authorityMarker(root),tablePhases:[51,...MIGRATIONS.map(x=>x.expected)],migrations:MIGRATIONS.map(({file,hash,tables,expected})=>({file,sha256:hash,tables,expected})),initialFlags:[],reviewedEnableFlags:MIGRATIONS.map(x=>x.flag),stockUpdater:'unchanged; live integration and explicit approval not yet verified'};
+ return {mode:'OFFLINE_REHEARSAL_ONLY',baseSqlCount:25,candidateSqlCount:28,authorityMarker:authorityMarker(root),tablePhases:[51,...MIGRATIONS.map(x=>x.expected)],migrations:MIGRATIONS.map(({file,hash,tables,expected})=>({file,sha256:hash,tables,expected})),initialFlags:[],reviewedEnableFlags:MIGRATIONS.map(x=>x.flag),stockUpdater:'gated one-shot preparation integration; actual Podman execution not yet verified'};
 }
 function validateDsn(value,db,role){let u;try{u=new URL(value);}catch{fail('Invalid disposable DSN');}if(!['postgres:','postgresql:'].includes(u.protocol)||u.hostname!=='127.0.0.1'||u.pathname!='/'+db||u.username!==role||!/^\d+$/.test(u.port)||Number(u.port)<1024||u.search||u.hash)fail('Offline disposable loopback database only');return u;}
 async function names(pool){return (await pool.query("SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename")).rows.map(x=>x.tablename);}

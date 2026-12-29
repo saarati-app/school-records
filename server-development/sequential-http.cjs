@@ -71,12 +71,12 @@ if(cleanAcademic&&options.secondTermPortfolio&&selectedSecond){
 if(options.schoolCalendar&&p==='/api/signing/school-calendar/day-mode'&&req.method==='GET'){const date=parsedUrl.searchParams.get('date'),scope=await termScope();if(scope)academic.checkDates(scope,date,date);return res.end(JSON.stringify(await options.schoolCalendar.dayMode(a,date)));}
 if(options.schoolCalendar&&(/^\/api\/signing\/school-calendar(?:\/[0-9a-f-]{36}(?:\/files\/[0-9a-f-]{36})?)?$/.test(p))){
  const who=await auth.profile(a);if(who.role!=='manager'||req.headers['x-hani-authority-grant']!==undefined)fail(403,'تقويم المدرسة للمدير فقط.');
- const rest=p.slice('/api/signing/school-calendar'.length).split('/').filter(Boolean),svc=options.schoolCalendar;
- if(rest.length===0&&req.method==='GET')return res.end(JSON.stringify(await svc.list(who)));
- if(rest.length===0&&req.method==='POST')return res.end(JSON.stringify(await svc.create(who,await body(req,7500000))));
- if(rest.length===1&&req.method==='GET')return res.end(JSON.stringify(await svc.read(who,rest[0])));
- if(rest.length===1&&req.method==='POST')return res.end(JSON.stringify(await svc.change(who,rest[0],await body(req,8192))));
- if(rest.length===3&&req.method==='GET'&&rest[1]==='files'){const bytes=await svc.file(who,rest[0],rest[2]);res.setHeader('Content-Type','application/octet-stream');res.setHeader('Content-Disposition','attachment');return res.end(bytes);}
+ const rest=p.slice('/api/signing/school-calendar'.length).split('/').filter(Boolean),svc=options.schoolCalendar,cy=parsedUrl.searchParams.get('calendarYear'),cs=parsedUrl.searchParams.get('calendarSemester'),calendarScope=cy!==null||cs!==null?{academicYear:cy,semester:cs}:null;if(parsedUrl.searchParams.getAll('calendarYear').length>1||parsedUrl.searchParams.getAll('calendarSemester').length>1)fail(400,'نطاق التقويم مكرر.');
+ if(rest.length===0&&req.method==='GET')return res.end(JSON.stringify(await svc.list(who,calendarScope)));
+ if(rest.length===0&&req.method==='POST')return res.end(JSON.stringify(await svc.create(who,await body(req,7500000),calendarScope)));
+ if(rest.length===1&&req.method==='GET')return res.end(JSON.stringify(await svc.read(who,rest[0],calendarScope)));
+ if(rest.length===1&&req.method==='POST')return res.end(JSON.stringify(await svc.change(who,rest[0],await body(req,8192),calendarScope)));
+ if(rest.length===3&&req.method==='GET'&&rest[1]==='files'){const bytes=await svc.file(who,rest[0],rest[2],calendarScope);res.setHeader('Content-Type','application/octet-stream');res.setHeader('Content-Disposition','attachment');return res.end(bytes);}
  fail(405,'الإجراء غير متاح.');
 }
 if(cleanAcademic){

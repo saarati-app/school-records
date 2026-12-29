@@ -24,7 +24,7 @@ async function load(pool,session,scope){
  const names=await require('./notification-document-details.cjs').staffNames(c,a.school);
  const accounts=(await c.query("SELECT id,role FROM hani_sign_accounts WHERE school=$1 AND role IN ('teacher','manager')",[a.school])).rows,roles=new Map(accounts.map(x=>[x.id,x.role]));
  const teacherMap=new Map();function teacher(id){if(!roles.has(id))return null;if(!teacherMap.has(id))teacherMap.set(id,{key:'t-'+opaque(a.school,'teacher',id),name:roles.get(id)==='manager'?'مدير المدرسة':names.get(id)||'معلم غير مرتبط'});return teacherMap.get(id);}
- const calendarReady=(await c.query("SELECT to_regclass('public.hani_staff_evidence') IS NOT NULL AS ready")).rows[0]?.ready,closures=calendarReady?await calendar.closures(c,a.school,term.from,term.to):[];
+ const calendarReady=await calendar.ready(c),closures=calendarReady?await calendar.closures(c,a.school,term.from,term.to):[];
  const records=[],seen=new Set(),archive=(await c.query("SELECT record,version,approval_digest,byte_digest FROM hani_sign_pdf_archive WHERE record=ANY($1::text[])",[visible.map(r=>r.id)])).rows,archives=new Map(archive.map(x=>[x.record+'@'+x.version,x]));
  function pdfRef(r,safe){const p=archives.get(r.id+'@'+r.version);return safe&&p?.approval_digest===r.approval.digest&&/^[a-f0-9]{64}$/.test(p.byte_digest)?{id:r.id,version:r.version}:null;}
  for(const r of visible){

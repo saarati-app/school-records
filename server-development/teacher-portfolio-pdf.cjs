@@ -7,7 +7,7 @@ const {portfolioIllustrations,portfolioScene}=require('../clean-v5/portfolio-art
 const {renderHtml,logo}=require('./accountability-pdf.cjs');
 const LIMITS=Object.freeze({inputBytes:48*1024*1024,outputBytes:64*1024*1024,pages:250,imagePixels:20000000,rows:250});
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
-const tooLarge=()=>fail(413,'ملف الإنجاز أكبر من حد التصدير الآمن (٦٤ ميغابايت أو ٢٥٠ صفحة). لم يُقتطع أي شاهد؛ جميع الأصول محفوظة.');
+const tooLarge=()=>fail(413,'ملف الإنجاز أكبر من حد التصدير الآمن. لم يُقتطع أي شاهد؛ جميع الأصول محفوظة. استبعد ما لا تحتاج إليه من الشواهد وأعد التصدير.');
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const arab=x=>String(x).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const clean=(v,n=200)=>String(v??'').replace(/[\p{Cc}\p{Cf}]/gu,' ').trim().slice(0,n);
@@ -136,9 +136,9 @@ async function renderPortfolioFresh(args,{priority='normal',signal=null}={}){
  active++;
  try {
  const title=clean(args.title||'ملف الإنجاز',120),ownerName=profileText(args.ownerName,150),schoolName=profileText(args.schoolName||'المدرسة',150)||'المدرسة',year=clean(args.year,15),scope=args.scope||null;
- const catalog=args.catalog,rows=args.rows;
+ const catalog=args.catalog,rows=args.rows,selectionPolicy=args.selectionPolicy===true,maxPages=selectionPolicy?450:LIMITS.pages,maxRows=selectionPolicy?300:LIMITS.rows;
  if(!title||!ownerName||!year||!Array.isArray(catalog)||!catalog.length||catalog.length>30||catalog.some(g=>!Array.isArray(g)||g.length<2||g.some(x=>typeof x!=='string'||!x.trim()||x.length>500))||catalog.reduce((n,g)=>n+g.length-1,0)>200||!Array.isArray(rows))fail(422,'تعذر مطابقة بنود ملف الإنجاز.');
- if(rows.length>LIMITS.rows||rows.reduce((sum,r)=>sum+(Buffer.isBuffer(r.content)?r.content.length:0),0)>LIMITS.inputBytes)tooLarge();
+ if(rows.length>maxRows||rows.reduce((sum,r)=>sum+(Buffer.isBuffer(r.content)?r.content.length:0),0)>LIMITS.inputBytes)tooLarge();
  const validationDoc=await PDFDocument.create();
  const groups=Array.from(catalog.entries()).flatMap(([i,g])=>g.slice(1).map((label,j)=>({category:i+1,subcategory:j+1,label,sources:[]})));
  const byGroup=new Map(groups.map(g=>[g.category+':'+g.subcategory,g]));
@@ -151,20 +151,20 @@ async function renderPortfolioFresh(args,{priority='normal',signal=null}={}){
    if(row.mime==='application/pdf'){
     const doc=await PDFDocument.load(bytes,{updateMetadata:false,throwOnInvalidObject:true});
     const pages=doc.getPageCount();if(!pages)broken(row);
-    source={row,doc,pages};
+    const chosen=selectionPolicy?require('./portfolio-evidence-selection.cjs').validatePages(row.selectedPages,pages):null;if(selectionPolicy&&!chosen)broken(row);source={row,doc,pages:chosen?chosen.length:pages,indices:chosen?chosen.map(n=>n-1):doc.getPageIndices()};
    }else if(row.mime==='image/png'||row.mime==='image/jpeg'){
     if(row.mime==='image/png'){
      if(bytes.length<24||!bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||bytes.readUInt32BE(16)*bytes.readUInt32BE(20)>LIMITS.imagePixels)broken(row);
     }
     const image=await (row.mime==='image/png'?validationDoc.embedPng(bytes):validationDoc.embedJpg(Uint8Array.from(bytes)));
     if(!image.width||!image.height||image.width*image.height>LIMITS.imagePixels)broken(row);
-    source={row,pages:1,orientation:row.mime==='image/jpeg'?jpegOrientation(bytes):1};
+    if(selectionPolicy&&JSON.stringify(row.selectedPages)!=='[1]')broken(row);source={row,pages:1,orientation:row.mime==='image/jpeg'?jpegOrientation(bytes):1};
    }else broken(row);
   }catch(e){if(e?.status)throw e;broken(row)}
-  sourcePages+=source.pages;if(sourcePages>LIMITS.pages)tooLarge();group.sources.push(source);
+  sourcePages+=source.pages;if(sourcePages>maxPages)tooLarge();if(selectionPolicy&&(group.sources.length>=3||group.sources.reduce((n,s)=>n+s.pages,0)+source.pages>3))fail(409,'يتجاوز الشاهد الحد الأقصى ثلاث صفحات للبند الفرعي.');group.sources.push(source);
  }
  guard();const structure=makeStructure({title,ownerName,schoolName,year,scope,catalog},groups);
- if(structure.length+sourcePages>LIMITS.pages)tooLarge();
+ if(structure.length+sourcePages>maxPages)tooLarge();
  const html='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+css+structureCss+'</style></head><body>'+structure.map(s=>s.html).join('')+'</body></html>';
  // Every structural page is explicitly bounded to one A4 page. Fail closed
  // rather than misassociate a witness if text ever spills across a page.
@@ -177,7 +177,7 @@ async function renderPortfolioFresh(args,{priority='normal',signal=null}={}){
   for(const s of struct.sources){
    guard();try{
     if(s.doc){
-     const copies=await output.copyPages(s.doc,s.doc.getPageIndices());for(const p of copies){stripActions(p);output.insertPage(i+1+inserted,p);inserted++;}
+     const copies=await output.copyPages(s.doc,s.indices);for(const p of copies){stripActions(p);output.insertPage(i+1+inserted,p);inserted++;}
     }else{
      const image=await (s.row.mime==='image/png'?output.embedPng(s.row.content):output.embedJpg(Uint8Array.from(s.row.content)));
      const p=output.insertPage(i+1+inserted,[595.28,841.89]);inserted++;placeImage(p,image,s.orientation);
@@ -187,7 +187,7 @@ async function renderPortfolioFresh(args,{priority='normal',signal=null}={}){
  }
  if(output.getPageCount()!==structure.length+sourcePages)fail(422,'تعذر مطابقة صفحات الشواهد.');
  output.setTitle(title+' — '+ownerName);output.setSubject(year);output.setCreator('منظومتي المدرسية');
- guard();const bytes=Buffer.from(await output.save());guard();if(bytes.length>LIMITS.outputBytes)tooLarge();return bytes;
+ guard();const bytes=Buffer.from(await output.save({useObjectStreams:true}));guard();if(bytes.length>LIMITS.outputBytes)tooLarge();return bytes;
  }finally{active--;}
 }
 module.exports={renderPortfolio,portfolioInputDigest,LIMITS,makeStructure,PALETTE};

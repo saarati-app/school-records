@@ -23,11 +23,30 @@ function draftFor(event,school,role='letter',mode='standard'){
  const date=event.from===event.to?'يوم '+formalDay(event.from):'خلال الفترة من يوم '+formalDay(event.from)+' إلى يوم '+formalDay(event.to);
  const reason=event.reason.replace(/[.،]+$/u,''),ref=event.decisionReference?.replace(/[.،]+$/u,''),close='وتقبلوا خالص التحية والتقدير.';
  if(role==='minutes')return {recipient:'المعلمون المعنيون',topic:'محضر إثبات حالة وإقرار المعلمين — '+kinds[event.kind],content:'يوثّق هذا المحضر الحالة المدونة في تقويم '+school+' '+date+'.\nالتفاصيل: '+reason+'. '+(ref?'المرجع: '+ref+'. ':'')+'\n'+(event.dayMode==='remote'?'الدراسة عن بُعد عبر منصة مدرستي؛ تستمر المتابعة والحضور والمهام المعتادة.':event.nonworking?'إجازة معتمدة؛ لا يرصد الحضور.':'الحالة إدارية ولا تغيّر الدوام تلقائيًا.')+'\nيقر المعلمون المحددون بالاطلاع على الحالة والإجراءات المدونة، بعد المراجعة والتوقيع.'};
+ // Single suspension letter patterned after the school's supplied original. Only
+ // the factual reason, approved authority, period and recipient vary. Do not
+ // copy the historical decision number or claim any notifications were sent.
+ if(mode==='remote'){
+  const authority=ref||placeholder('التوجيه المعتمد أو رقم المرجع وتاريخه');
+  const format=d=>{const name=new Intl.DateTimeFormat('ar-SA',{weekday:'long',timeZone:'UTC'}).format(new Date(d+'T12:00:00Z'));return name+' الموافق '+require('./v5-meeting-date.cjs').dates(d).hijri+' هـ';};
+  const when=event.from===event.to?'لهذا اليوم '+format(event.from):'خلال الفترة من يوم '+format(event.from)+' إلى يوم '+format(event.to);
+  const cause={weather:'سوء الأحوال الجوية',water:'انقطاع المياه',electricity:'انقطاع الكهرباء',maintenance:'أعمال الصيانة'}[event.kind];
+  const why=event.kind==='weather'&&!reason.startsWith('سوء الأحوال الجوية')?'سوء الأحوال الجوية ('+reason+')':reason;
+  return {recipient:event.recipient||'مدير مكتب التعليم بالشمال',topic:'تعليق الدراسة الحضورية بسبب '+cause,content:'بناءً على ما تقتضيه المصلحة التعليمية، وحرصًا على سلامة الطلاب والمعلمين ومنسوبي المدرسة، فقد تم تعليق الدراسة الحضورية في '+school+' '+when+'، بسبب '+why+'، وتحويل الدراسة عن بُعد عبر منصة مدرستي، وفق '+authority+'.\nوالله الموفق،،'};
+ }
+ // Extended holidays are documented as non-working calendar days, never as
+ // absence or remote learning. The selected dates and authority are editable.
+ if(event.kind==='extended'){
+  const authority=ref||placeholder('العام الدراسي أو مرجع الإجازة المعتمد');
+  const format=d=>new Intl.DateTimeFormat('ar-SA',{weekday:'long',timeZone:'UTC'}).format(new Date(d+'T12:00:00Z'))+' الموافق '+require('./v5-meeting-date.cjs').dates(d).hijri+' هـ ('+d+' م)';
+  const period=event.from===event.to?'يوم '+format(event.from)+' يوافق':'الفترة من يوم '+format(event.from)+' إلى يوم '+format(event.to)+' توافق';
+  const details=/^إجازة (نهاية أسبوع )?مطولة$/u.test(reason)?'':' ('+reason+')';
+  return {recipient:event.recipient||'منسوبي المدرسة',topic:'إثبات إجازة نهاية أسبوع مطولة',content:'إشارةً إلى التقويم الدراسي المعتمد، وفق '+authority+'، نفيدكم بأن '+period+' إجازة نهاية أسبوع مطولة لطلاب ومنسوبي '+school+details+'. وعليه، لا يُعد هذا التاريخ ضمن أيام الدوام الدراسي، ولا يُرصد فيه غياب للطلاب أو المعلمين. ويُحفظ هذا الخطاب ضمن سجل التقويم المدرسي توثيقًا للإجازة والرجوع إليه عند الحاجة.\nوالله الموفق،،'};
+ }
  let topic=templateSubjects[event.kind],recipient=event.recipient||(['official','extended'].includes(event.kind)?'منسوبي المدرسة':event.kind==='weather'?'الرئيس المباشر':event.kind==='other'?'الجهة المختصة':'رئيس قسم الإدارة المدرسية'),content;
  switch(event.kind){
  case 'weather':
-  if(mode==='remote'){topic='تحويل الدراسة الحضورية إلى التعليم عن بُعد بسبب الأحوال الجوية';content='إشارة إلى '+(ref||placeholder('التوجيه المعتمد أو رقم المرجع وتاريخه'))+' بشأن '+reason+'، وحرصًا على سلامة الطلاب ومنسوبي المدرسة، نفيدكم بأنه تم تحويل الدراسة الحضورية إلى التعليم عن بُعد عبر منصة مدرستي '+date+'، وفق التوجيه المشار إليه.\nونأمل الإحاطة والتوجيه بما ترونه مناسبًا.';}
-  else content='نفيدكم بأنه '+date+' تعرض محيط المدرسة للحالة الجوية الآتية: '+reason+'. '+(ref?'وذلك وفق المرجع المدون: '+ref+'. ':'')+'وحرصًا على سلامة الطلاب ومنسوبي المدرسة، '+placeholder('الإجراء الفعلي المعتمد والجهة التي وجهت به؛ لا تفترض التحويل أو التعليق')+'.\nونأمل الإحاطة والتوجيه بما ترونه مناسبًا.';
+  content='نفيدكم بأنه '+date+' تعرض محيط المدرسة للحالة الجوية الآتية: '+reason+'. '+(ref?'وذلك وفق المرجع المدون: '+ref+'. ':'')+'وحرصًا على سلامة الطلاب ومنسوبي المدرسة، '+placeholder('الإجراء الفعلي المعتمد والجهة التي وجهت به؛ لا تفترض التحويل أو التعليق')+'.\nونأمل الإحاطة والتوجيه بما ترونه مناسبًا.';
   break;
  case 'water':
  case 'electricity':{
@@ -36,15 +55,10 @@ function draftFor(event,school,role='letter',mode='standard'){
  case 'maintenance':
   if(mode==='scheduled'){topic='إشعار بأعمال صيانة مبنى المدرسة';content='نفيدكم بأن أعمال الصيانة بمبنى المدرسة مقررة '+date+'، وفق '+(ref||placeholder('الموعد أو المرجع المؤكد من الجهة المختصة'))+'، وذلك لمعالجة '+reason+'.\nالموقع أو المرافق المتأثرة: '+placeholder('الموقع والمرافق')+'، والفترة الزمنية: '+placeholder('وقت التنفيذ المؤكد')+'.\nنأمل الإحاطة والتنسيق بما يضمن سلامة الطلاب ومنسوبي المدرسة واستمرار سير العمل.';break;}
   content='نفيدكم بالحاجة إلى متابعة أعمال الصيانة بمبنى المدرسة '+date+'، وذلك لما لوحظ من '+reason+'. '+(ref?'المرجع: '+ref+'. ':'')+'\nالموقع أو المرافق المتأثرة: '+placeholder('الموقع والمرافق')+'، ودرجة الحاجة: '+placeholder('الأولوية والأثر الفعلي')+'.\nنأمل التوجيه باستكمال المعالجة اللازمة وفق الاختصاص، وتحديد موعد تنفيذ الأعمال وإفادتنا بما يتم.';break;
- case 'extended':
  case 'official':
-  content='إشارة إلى التقويم الدراسي المعتمد'+(ref?'، وفق '+ref:' '+placeholder('العام الدراسي أو مرجع الإجازة المعتمد'))+'، نحيطكم بأن '+date+' '+(event.kind==='extended'?'إجازة نهاية أسبوع مطولة':'إجازة رسمية')+(reason.includes(event.kind==='extended'?'إجازة نهاية أسبوع مطولة':'إجازة رسمية')?'':'، وذلك بشأن '+reason)+'.\nعلى أن تستأنف الدراسة يوم '+placeholder('اليوم والتاريخ المعتمدان للعودة')+'.\nنأمل الاطلاع والتقيد بما ورد.';break;
+  content='إشارة إلى التقويم الدراسي المعتمد'+(ref?'، وفق '+ref:' '+placeholder('العام الدراسي أو مرجع الإجازة المعتمد'))+'، نحيطكم بأن '+date+' '+'إجازة رسمية'+(reason.includes('إجازة رسمية')?'':'، وذلك بشأن '+reason)+'.\nعلى أن تستأنف الدراسة يوم '+placeholder('اليوم والتاريخ المعتمدان للعودة')+'.\nنأمل الاطلاع والتقيد بما ورد.';break;
  default:
   content='نفيدكم بأنه '+date+' تم رصد الحالة التالية: '+reason+'. '+(ref?'المرجع: '+ref+'. ':'')+'\n'+placeholder('الأثر الفعلي والإجراء المتخذ')+'.\nنأمل الإحاطة والتوجيه بما ترونه مناسبًا.';
- }
- if(mode==='remote'&&event.kind!=='weather'){
-  const confirmed=ref||placeholder('التوجيه المعتمد أو رقم المرجع وتاريخه');
-  content=content.replace('\nنأمل التوجيه','\nوحرصًا على سلامة الطلاب ومنسوبي المدرسة، ووفق '+confirmed+'، تم تحويل الدراسة الحضورية إلى التعليم عن بُعد عبر منصة مدرستي '+date+'.\nنأمل التوجيه');
  }
  return {recipient,topic,content:content+'\n'+close};
 }

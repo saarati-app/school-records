@@ -48,7 +48,7 @@ function html(r,{preview=false,blank=false}={}){
  const d=r.cleanDocument,f=d.fields||{},kind=d.kind,weekly=kind==='weekly';
  if(!blank&&(!require('./clean-documents.cjs').isClean(r)||(!preview&&!require('./sequential-policy.cjs').verify(r))))throw Error('Clean official document required');
  if(kind==='assignment')return assignmentHTML(r,{preview,blank});
- if(kind==='letter'&&f.calendarDocumentRole==='letter'&&(f.calendarEventSnapshot?.dayMode==='remote'||f.calendarEventSnapshot?.kind==='extended'&&f.calendarEventSnapshot?.dayMode==='holiday'))return suspensionHTML(r,{preview,blank});
+ if(kind==='letter'&&f.calendarDocumentRole==='letter'&&(f.calendarEventSnapshot?.dayMode==='remote'||['extended','official'].includes(f.calendarEventSnapshot?.kind)&&f.calendarEventSnapshot?.dayMode==='holiday'))return suspensionHTML(r,{preview,blank});
  let content='';
  if(weekly){
   const headers=['اسم الطالب رباعياً','الصف','المادة','عدد الواجبات','مناسبة الواجبات','تتابع التصحيح','دقة التصحيح','معالجة الأخطاء','التعزيز','التوصيات والتوجيهات'];

@@ -9,6 +9,8 @@ const administration={
   id:col('uuid'),school:col('text'),academic_year:col('text'),semester:col('smallint'),original_name:col('text'),display_name:col('text'),mime:col('text'),sha256:col('text'),content:col('bytea'),uploaded_by:col('text'),created_at:col('timestamp with time zone'),revision:col('integer')
  },{update:['display_name','revision'],keys:[['p','id'],['u','school','academic_year','semester','sha256']]})
 };
+const examControl={hani_exam_control_schedules:table({school:col('text'),academic_year:col('text'),semester:col('smallint'),round:col('text'),source_name:col('text'),source_sha256:col('text'),source_pdf:col('bytea'),parsed_rows:col('jsonb'),parser_version:col('integer'),revision:col('integer'),approved_by:col('text'),approved_at:col('timestamp with time zone')},{update:['source_name','source_sha256','source_pdf','parsed_rows','parser_version','revision','approved_by','approved_at'],keys:[['p','school','academic_year','semester','round']]}),hani_exam_control_setup:table({school:col('text'),academic_year:col('text'),semester:col('smallint'),round:col('text'),schedule_revision:col('integer'),configuration:col('jsonb'),revision:col('integer'),approved_by:col('text'),approved_at:col('timestamp with time zone')},{update:['schedule_revision','configuration','revision','approved_by','approved_at'],keys:[['p','school','academic_year','semester','round']]})};
+examControl.hani_exam_question_files=table({school:col('text'),academic_year:col('text'),semester:col('smallint'),record:col('text'),task_code:col('text'),revision:col('integer'),original_name:col('text'),sha256:col('text'),content:col('bytea'),uploaded_by:col('text'),uploaded_at:col('timestamp with time zone'),decision:col('text'),reviewed_by:col('text',false),reviewed_at:col('timestamp with time zone',false),review_note:col('text',false)},{update:['decision','reviewed_by','reviewed_at','review_note'],keys:[['p','school','academic_year','semester','record','task_code','revision']]});
 const portfolio={
  hani_portfolio_evidence_choices:table({
   school:col('text'),owner:col('text'),academic_year:col('text'),semester:col('smallint'),source_key:col('text'),action:col('text'),pages:col('smallint[]',false),changed_at:col('timestamp with time zone')
@@ -49,4 +51,5 @@ const administrationRequestsReadiness=(pool,enabled,local=false)=>verify(pool,en
 const portfolioSelectionReadiness=(pool,enabled,local=false)=>verify(pool,enabled,local,'Portfolio evidence choices',portfolio,{sequence:true});
 // The startup grant check uses the same readonly owner boundary required by
 // the automatic attendance tick. The runtime may SELECT but not modify it.
-module.exports={administrationRequestsReadiness,portfolioSelectionReadiness};
+const examControlReadiness=(pool,enabled,local=false)=>verify(pool,enabled,local,'Exam control',examControl);
+module.exports={administrationRequestsReadiness,portfolioSelectionReadiness,examControlReadiness};

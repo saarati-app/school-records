@@ -47,6 +47,7 @@ function suspensionHTML(r,{preview=false,blank=false}={}){
 function html(r,{preview=false,blank=false}={}){
  const d=r.cleanDocument,f=d.fields||{},kind=d.kind,weekly=kind==='weekly';
  if(!blank&&(!require('./clean-documents.cjs').isClean(r)||(!preview&&!require('./sequential-policy.cjs').verify(r))))throw Error('Clean official document required');
+ if(kind==='exam')return require('./exam-control-pdf.cjs').recordHtml(r,{preview});
  if(kind==='assignment')return assignmentHTML(r,{preview,blank});
  if(kind==='letter'&&f.calendarDocumentRole==='letter'&&(f.calendarEventSnapshot?.dayMode==='remote'||['extended','official'].includes(f.calendarEventSnapshot?.kind)&&f.calendarEventSnapshot?.dayMode==='holiday'))return suspensionHTML(r,{preview,blank});
  let content='';

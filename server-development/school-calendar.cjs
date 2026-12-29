@@ -14,7 +14,7 @@ function normalize(b){
  const files=b.attachments??[];if(!Array.isArray(files)||files.length>3)fail(400,'يمكن إرفاق ثلاثة ملفات بحد أقصى.');
  return {...b,reason,decisionReference,recipient,attachments:files.map(f=>{if(!f||typeof f.name!=='string'||f.name.length>120||/[\p{Cc}\p{Cf}\\/]/u.test(f.name)||!['application/pdf','image/png','image/jpeg'].includes(f.type)||typeof f.data!=='string'||f.data.length>2800000||!/^[A-Za-z0-9+/]+={0,2}$/.test(f.data))fail(400,'مرفق غير صالح.');const bytes=Buffer.from(f.data,'base64');if(bytes.length<8||bytes.length>2097152||bytes.toString('base64')!==f.data)fail(400,'ملف غير صالح.');const valid=f.type==='application/pdf'?bytes.subarray(0,5).toString()==='%PDF-'&&bytes.subarray(-1024).includes(Buffer.from('%%EOF')):f.type==='image/png'?bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))&&bytes.length>=33:bytes[0]===255&&bytes[1]===216&&bytes[2]===255&&bytes.at(-2)===255&&bytes.at(-1)===217;if(!valid)fail(400,'صيغة المرفق لا تطابق نوعه.');return {name:f.name,type:f.type,bytes,digest:sha(bytes)};})};
 }
-const templateSubjects={official:'إشعار بإجازة رسمية',extended:'إشعار بإجازة نهاية أسبوع مطولة',weather:'بشأن الأحوال الجوية والإجراء المدرسي',water:'بلاغ انقطاع المياه بالمدرسة',electricity:'بلاغ انقطاع التيار الكهربائي بالمدرسة',maintenance:'طلب معالجة أعمال صيانة مبنى المدرسة',other:'بلاغ عن حالة طارئة بالمدرسة'};
+const templateSubjects={official:'إشعار بإجازة رسمية',extended:'إثبات إجازة مطولة',weather:'بشأن الأحوال الجوية والإجراء المدرسي',water:'بلاغ انقطاع المياه بالمدرسة',electricity:'بلاغ انقطاع التيار الكهربائي بالمدرسة',maintenance:'طلب معالجة أعمال صيانة مبنى المدرسة',other:'بلاغ عن حالة طارئة بالمدرسة'};
 const placeholder=x=>'«يستكمل: '+x+'»';
 function formalDay(d){const name=new Intl.DateTimeFormat('ar-SA',{weekday:'long',timeZone:'UTC'}).format(new Date(d+'T12:00:00Z'));return name+' الموافق '+d+' م';}
 function requiredLetterFields(fields){return [...new Set(String(fields?.content||'').match(/«يستكمل:\s*[^»]+»/gu)?.map(x=>x.slice('«يستكمل:'.length,-1).trim())||[])];}
@@ -37,11 +37,10 @@ function draftFor(event,school,role='letter',mode='standard'){
  // Extended holidays are documented as non-working calendar days, never as
  // absence or remote learning. The selected dates and authority are editable.
  if(event.kind==='extended'){
-  const authority=ref||placeholder('العام الدراسي أو مرجع الإجازة المعتمد');
+  const authority=ref?'، وفق '+ref:'';
   const format=d=>new Intl.DateTimeFormat('ar-SA',{weekday:'long',timeZone:'UTC'}).format(new Date(d+'T12:00:00Z'))+' الموافق '+require('./v5-meeting-date.cjs').dates(d).hijri+' هـ ('+d+' م)';
   const period=event.from===event.to?'يوم '+format(event.from)+' يوافق':'الفترة من يوم '+format(event.from)+' إلى يوم '+format(event.to)+' توافق';
-  const details=/^إجازة (نهاية أسبوع )?مطولة$/u.test(reason)?'':' ('+reason+')';
-  return {recipient:event.recipient||'منسوبي المدرسة',topic:'إثبات إجازة نهاية أسبوع مطولة',content:'إشارةً إلى التقويم الدراسي المعتمد، وفق '+authority+'، نفيدكم بأن '+period+' إجازة نهاية أسبوع مطولة لطلاب ومنسوبي '+school+details+'. وعليه، لا يُعد هذا التاريخ ضمن أيام الدوام الدراسي، ولا يُرصد فيه غياب للطلاب أو المعلمين. ويُحفظ هذا الخطاب ضمن سجل التقويم المدرسي توثيقًا للإجازة والرجوع إليه عند الحاجة.\nوالله الموفق،،'};
+  return {recipient:event.recipient||'منسوبي المدرسة',topic:'إثبات إجازة مطولة',content:'بناءً على التقويم الدراسي المعتمد'+authority+'، نفيدكم بأن '+period+' إجازة مطولة للطلاب ومنسوبي '+school+'.\nوالله الموفق،،'};
  }
  let topic=templateSubjects[event.kind],recipient=event.recipient||(['official','extended'].includes(event.kind)?'منسوبي المدرسة':event.kind==='weather'?'الرئيس المباشر':event.kind==='other'?'الجهة المختصة':'رئيس قسم الإدارة المدرسية'),content;
  switch(event.kind){

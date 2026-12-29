@@ -37,12 +37,13 @@ async function selectEvidence({context,candidates,choices=new Map(),load,include
    if(c?.action==='exclude'){available.push({...result,status:'excluded'});continue}
    if(usedFiles>=MAX_FILES||usedPages>=MAX_PAGES){available.push({...result,status:'available'});continue}
    const content=await load(r);const actualHash=sha(content);if(r.sha256&&actualHash!==r.sha256)fail(409,'تغير الشاهد الأصلي؛ راجع الملف قبل الإكمال.');
-   if(digests.has(actualHash)){available.push({...result,status:'duplicate'});continue}
+   const logicalHash=r.automatic&&r.sourceIdentity?r.sourceIdentity:actualHash;if(!/^[a-f0-9]{64}$/.test(logicalHash))fail(409,'تعذر مطابقة أصل الشاهد المعتمد.');
+   if(digests.has(logicalHash)){available.push({...result,status:'duplicate'});continue}
    const n=await pageCount({mime:r.mime,content});let chosen;try{chosen=validatePages(c?.pages,n)}catch{available.push({...result,status:'needs-page-review',pageCount:n});continue}
    if(!chosen&&n>MAX_PAGES-usedPages){available.push({...result,status:'needs-page-review',pageCount:n});continue}
    chosen=chosen||Array.from({length:n},(_,i)=>i+1);
    if(chosen.length>MAX_PAGES-usedPages){available.push({...result,status:'available',pageCount:n});continue}
-   usedFiles++;usedPages+=chosen.length;digests.add(actualHash);
+   usedFiles++;usedPages+=chosen.length;digests.add(logicalHash);
    selected.push({...result,status:'selected',pageCount:n,selectedPages:chosen,sha256:actualHash,size:content.length,...(includeContent?{content,mime:r.mime}:{})});
   }
   summaries.push({group,files:usedFiles,pages:usedPages,maxFiles:MAX_FILES,maxPages:MAX_PAGES});

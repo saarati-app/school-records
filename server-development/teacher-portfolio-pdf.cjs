@@ -117,7 +117,17 @@ function placeImage(page,image,orientation){
 }
 let active=0;
 function portfolioCacheInput(args){const {rows,...meta}=args;const descriptors=rows.map(({content,...row})=>({...row,contentDigest:Buffer.isBuffer(content)?createHash('sha256').update(content).digest('hex'):null}));return ['complete-portfolio-v3-illustrated',meta,descriptors];}
-function portfolioInputDigest(args){return createHash('sha256').update(JSON.stringify(portfolioCacheInput(args))).digest('hex');}
+function portfolioInputDigest(args){
+ // Authorization recheck follows the same verified canonical source/page
+ // selection, not metadata in a transient redacted PDF. Keep the render
+ // cache strictly keyed by exact transport bytes via portfolioCacheInput.
+ if(args.selectionPolicy!==true)return createHash('sha256').update(JSON.stringify(portfolioCacheInput(args))).digest('hex');
+ const {rows,...meta}=args;const descriptors=rows.map(({content,...row})=>{
+  if(!row.automatic)return {...row,contentDigest:Buffer.isBuffer(content)?createHash('sha256').update(content).digest('hex'):null};
+  if(!/^[a-f0-9]{64}$/.test(row.sourceIdentity||'')||!Buffer.isBuffer(content)||createHash('sha256').update(content).digest('hex')!==row.sha256)fail(409,'تعذر مطابقة أصل أو نقل الشاهد المعتمد.');
+  const {sha256:transport,size:transportSize,...logical}=row;return logical;
+ });return createHash('sha256').update(JSON.stringify(['complete-portfolio-selection-source-v1',meta,descriptors])).digest('hex');
+}
 const backgroundKeys=new Set();
 async function renderPortfolio(args,{priority='normal',signal=null,actorKey=''}={}){
  const cache=require('./private-pdf-cache.cjs'),background=priority==='background';if(signal?.aborted)fail(503,'توقف تجهيز ملف الإنجاز.');

@@ -1,8 +1,13 @@
 'use strict';
-const policy=require('./portfolio-evidence-selection.cjs'),{readChoices}=require('./portfolio-evidence-choices.cjs');
+const policy=require('./portfolio-evidence-selection.cjs'),{readChoices}=require('./portfolio-evidence-choices.cjs'),{createHash}=require('node:crypto');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status});};
 function contextFor(a,owner,scope){if(!scope?.academicYear||![1,2].includes(Number(scope.semester)))fail(409,'اختر الفصل الدراسي المعتمد.');return {school:a.school,owner,academicYear:String(scope.academicYear),semester:Number(scope.semester)};}
-function candidate(context,r){return {...r,...context,source:r.record?'record:'+r.record:'manual:'+r.id,eligible:true,sensitive:false,archiveSha256:r.automatic?r.sha256:undefined,sha256:r.automatic?undefined:r.sha256};}
+// A private summary is re-rendered on demand. Its exact transport bytes may
+// differ between renderers or requests. The logical proof is the immutable
+// approved source/version/archive digest, not the derivative PDF's metadata.
+// contentFor still verifies the original archive bytes before selection.
+function sourceIdentity(context,r){if(!r.automatic)return null;if(typeof r.record!=='string'||!r.record||!Number.isSafeInteger(r.version)||r.version<1||!/^[a-f0-9]{64}$/.test(r.sha256||''))fail(409,'تعذر مطابقة أصل الشاهد المعتمد.');return createHash('sha256').update(JSON.stringify(['portfolio-private-summary-proof-v1',context.school,context.owner,r.record,r.version,r.sha256,r.category,r.subcategory,r.title])).digest('hex');}
+function candidate(context,r){const identity=sourceIdentity(context,r);return {...r,...context,source:r.record?'record:'+r.record:'manual:'+r.id,eligible:true,sensitive:false,archiveSha256:r.automatic?r.sha256:undefined,sha256:r.automatic?undefined:r.sha256,...(identity?{sourceIdentity:identity}:{})};}
 function publicRow(r){const {record,version,sourceKey,archiveSha256,content,selectedPages:_old,school,owner,academicYear,semester,eligible,sensitive,...rest}=r;return rest;}
 async function select(c,context,rows,load,{withBytes=false,ownerView=false}={}){
  const candidates=rows.map(x=>candidate(context,x)),byKey=new Map(candidates.map(r=>[policy.scopeKey({...context,category:r.category,subcategory:r.subcategory,source:r.source}),r])),choices=await readChoices(c,context);

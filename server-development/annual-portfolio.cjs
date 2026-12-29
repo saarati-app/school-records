@@ -25,7 +25,12 @@ function summarize({a,scope,catalog,ownerName,schoolName,rows}){
   if(!Number.isInteger(r.category)||!Number.isInteger(r.subcategory)||!catalog[r.category-1]?.[r.subcategory]||!/^[a-f0-9]{64}$/.test(r.sha256))fail(409,'تعذر مطابقة أحد الشواهد المحفوظة؛ لم تُنشأ مراجعة ناقصة.');
   const tag=r.academicScope;let semester='unknown';
   if(tag){if(tag.academicYear!==scope.academicYear){excluded++;continue;}if(!terms.has(Number(tag.semester))){excluded++;continue;}semester=Number(tag.semester);}
-  const pages=Array.isArray(r.selectedPages)?r.selectedPages:null;if(pages&&(!pages.length||pages.length>3||pages.some((v,i)=>!Number.isInteger(v)||v<1||pages.indexOf(v)!==i)))fail(409,'تعذر مطابقة صفحات الشاهد.');const group=JSON.stringify([r.category,r.subcategory,r.sha256,...(pages?[pages]:[])]);let entry=groups.get(group);
+  const pages=Array.isArray(r.selectedPages)?r.selectedPages:null;if(pages&&(!pages.length||pages.length>3||pages.some((v,i)=>!Number.isInteger(v)||v<1||pages.indexOf(v)!==i)))fail(409,'تعذر مطابقة صفحات الشاهد.');// Selected automatic rows are safe transient summaries; exact derivative
+  // bytes are independently validated by the selector, but mutable PDF
+  // metadata must not invalidate a read-only annual review. Legacy/manual
+  // evidence still uses its immutable original byte SHA.
+  const identity=r.automatic&&pages?r.sourceIdentity:r.sha256;if(!/^[a-f0-9]{64}$/.test(identity||''))fail(409,'تعذر مطابقة أصل الشاهد المعتمد.');
+  const group=JSON.stringify([r.category,r.subcategory,identity,...(pages?[pages]:[])]);let entry=groups.get(group);
   if(!entry){entry={key:sha([a.school,a.id,scope.academicYear,scope.year,group]),category:r.category,subcategory:r.subcategory,title:safeText(r.title,'شاهد محفوظ'),provenance:[],copies:0,automatic:false,...(pages?{selectedPages:pages,pageCount:pages.length}:{})};groups.set(group,entry);}
   if(!entry.provenance.includes(semester))entry.provenance.push(semester);
   entry.copies++;entry.automatic||=!!r.automatic;

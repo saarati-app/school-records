@@ -307,7 +307,7 @@ async function repairLegacyCurrent(c,a,scope,item){
 // no other school is scanned, and no unreviewed academic scope is touched.
 // Existing confirmed cancellation is the authority; no new cancellation is
 // inferred from missing data. The caller logs only these aggregate counts.
-async function repairOwnerBeforeServe(pool,env){
+async function repairOwnerBeforeServe(pool,env,{verifyOnly=false}={}){
  const account=env.HANI_PROJECT_OWNER_ACCOUNT,school=env.HANI_PROJECT_OWNER_SCHOOL;
  if(typeof account!=='string'||!account||account==='acceptance-manager'||typeof school!=='string'||!school)return {authorized:false,scopes:0,reconciled:0,waitingRemoved:0,remaining:0};
  const c=await pool.connect();let phase='begin';try{
@@ -319,11 +319,15 @@ async function repairOwnerBeforeServe(pool,env){
    const coverage=async()=>ownerCurrentCancellationPlan(c,a,scope),pending=async()=>new Set([...(await simpleCandidates(c,a,scope)),...(await orphanCandidates(c,a,scope))].map(x=>x.id)).size;
    phase='coverage-before';const start=await coverage();for(const [k,v] of Object.entries(start.counts))summary.coverageBefore[k]=(summary.coverageBefore[k]||0)+v;
    summary.before+=await pending()+start.plan.filter(x=>x.confirmed!=='simple').length;const before=await automaticOrphanCounts(c,a,scope);for(const k of Object.keys(before))summary.automaticBefore[k]+=before[k];
+   // Additive staging preparation may inspect existing cancellations but must
+   // never modify their linked records. Fail closed if any repair is pending.
+   if(verifyOnly){summary.remaining+=await pending()+start.plan.filter(x=>x.confirmed!=='simple').length;for(const [k,v] of Object.entries(start.counts))summary.coverageAfter[k]=(summary.coverageAfter[k]||0)+v;for(const k of Object.keys(before))summary.automaticAfter[k]+=before[k];continue;}
    phase='simple-repair';for(let i=0;i<25;i++){if(!await pending())break;const result=await reconcileSimple(c,a,scope);summary.reconciled+=result.reconciled;summary.waitingRemoved+=result.waitingRemoved||0;if(!result.reconciled)break;}
    phase='legacy-repair';for(const item of (await coverage()).plan.filter(x=>x.confirmed!=='simple').slice(0,500)){await c.query('SAVEPOINT hani_reconcile_confirmed_legacy');try{const result=await repairLegacyCurrent(c,a,scope,item);summary.reconciled++;summary.waitingRemoved+=result.waiting?.length||0;summary[item.confirmed==='legacyFormal'?'legacyFormalReconciled':'legacyDocumentReconciled']++;await c.query('RELEASE SAVEPOINT hani_reconcile_confirmed_legacy');}catch(e){await c.query('ROLLBACK TO SAVEPOINT hani_reconcile_confirmed_legacy');await c.query('RELEASE SAVEPOINT hani_reconcile_confirmed_legacy');if(e.status!==409&&e.status!==404)throw e;summary[e.status===409?'legacyBlocked409':'legacyBlocked404']++;}}
    phase='coverage-after';const finish=await coverage();for(const [k,v] of Object.entries(finish.counts))summary.coverageAfter[k]=(summary.coverageAfter[k]||0)+v;summary.remaining+=await pending()+finish.plan.filter(x=>x.confirmed!=='simple').length;const after=await automaticOrphanCounts(c,a,scope);for(const k of Object.keys(after))summary.automaticAfter[k]+=after[k];
   }
   phase='final-owner-authorization';if(!(await c.query("SELECT 1 FROM hani_project_owner_grant WHERE account=$1 AND school=$2 AND enabled=true AND singleton=true",[account,school])).rowCount)fail(403,'Owner authorization changed');
+  if(verifyOnly){await c.query('ROLLBACK');summary.verifiedOnly=true;return summary;}
   // Startup must not partially commit a batch that prevents this release from
   // serving. The prior live app can safely restart against its intact state.
   if(summary.remaining){phase='unresolved';await c.query('ROLLBACK');return summary;}

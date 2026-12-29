@@ -11,7 +11,9 @@ async function provision(pool,{account,mode,password,confirm}){
   await c.query('BEGIN');
   const q=await c.query("SELECT current_database() AS db,count(*)::int AS n,bool_and(school=$1) AS synthetic FROM hani_sign_accounts",[SCHOOL]);
   if(q.rows[0].db!=='hani_acceptance'||!q.rows[0].n||q.rows[0].synthetic!==true)throw Error('Not synthetic staging');
-  // Grant is a singleton. Never silently transfer ownership.
+  // Serialize singleton grant changes with the readonly application tick
+  // before taking the owner-only table lock. Never silently transfer ownership.
+  await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",['hani-project-owner-grant-v1']);
   await c.query('LOCK TABLE hani_project_owner_grant IN EXCLUSIVE MODE');
   const grant=await c.query('SELECT account,school FROM hani_project_owner_grant WHERE singleton=true');
   if(grant.rowCount&&(grant.rows[0].account!==account||grant.rows[0].school!==SCHOOL))throw Error('Owner transfer requires separate approval');

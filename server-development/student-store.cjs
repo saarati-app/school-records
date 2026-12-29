@@ -89,7 +89,11 @@ function open(pool,{reviewedCalendar=false,boundRoster=false,requireApprovalStam
   if(reviewedCalendar&&new Date(date+'T12:00:00Z').getUTCDay()<=4)await tx(async c=>{
    const tables=await c.query("SELECT to_regclass('public.hani_project_owner_grant') IS NOT NULL AS owner_ready");
    if(!tables.rows[0].owner_ready)return;
-   const q=await c.query("SELECT a.id,a.school,a.role FROM hani_project_owner_grant g JOIN hani_sign_accounts a ON a.id=g.account AND a.school=g.school WHERE g.singleton AND g.enabled AND a.active AND a.role='manager' FOR SHARE OF g,a");
+   // The canonical owner grant is intentionally read-only for the app. PostgreSQL
+   // row locks require UPDATE privilege: serialize with the reviewed owner
+   // provisioner using the singleton advisory lock, then lock the active account.
+   await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",['hani-project-owner-grant-v1']);
+   const q=await c.query("SELECT a.id,a.school,a.role FROM hani_project_owner_grant g JOIN hani_sign_accounts a ON a.id=g.account AND a.school=g.school WHERE g.singleton AND g.enabled AND a.active AND a.role='manager' FOR SHARE OF a");
    if(q.rowCount!==1)return;const a=q.rows[0];
    // Canonical order: reviewed term advisory/row before calendar advisory.
    if(reviewedTerms){await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['academic-terms:'+a.school]);const q=await c.query('SELECT 1 FROM hani_academic_terms WHERE school=$1 AND $2::date BETWEEN from_day AND to_day FOR SHARE',[a.school,date]);if(q.rowCount!==1)return;}

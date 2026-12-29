@@ -1,0 +1,29 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{Pool}=require('pg'),{administrationRequestsReadiness:admin,portfolioSelectionReadiness:portfolio}=require('../server-development/feature-readiness.cjs');
+test('private administration and portfolio migrations reject partial columns, keys, missing or excessive grants even with flags off',{timeout:30000},async()=>{
+ const dsn=new URL(process.env.HANI_FEATURE_ACL_DB);assert.equal(dsn.hostname,'127.0.0.1');assert.equal(dsn.username,'hani_test');assert.equal(dsn.pathname,'/hani_feature_acl_test');const owner=new Pool({connectionString:dsn.href});let app;
+ try{
+  assert.equal(await admin(owner,false),false);assert.equal(await portfolio(owner,false),false);await assert.rejects(admin(owner,true),/schema not ready/);await assert.rejects(portfolio(owner,true),/schema not ready/);
+  await owner.query('CREATE TABLE hani_administration_request_files(id uuid)');await assert.rejects(admin(owner,false,true),/schema columns not ready/);await owner.query('DROP TABLE hani_administration_request_files');
+  await owner.query('CREATE TABLE hani_portfolio_evidence_choices(id uuid)');await assert.rejects(portfolio(owner,false,true),/schema not ready/);await owner.query('DROP TABLE hani_portfolio_evidence_choices');
+  for(const n of ['schema','administration-requests','portfolio-evidence-choices'])await owner.query(fs.readFileSync(path.join(__dirname,'../server-development',n+'.sql'),'utf8'));
+  assert.equal(await admin(owner,true,true),true);assert.equal(await portfolio(owner,true,true),true);await assert.rejects(admin(owner,true),/privileges not ready/);await assert.rejects(portfolio(owner,true),/privileges not ready/);
+  await owner.query('CREATE ROLE hani_feature_app_fixture LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE; GRANT USAGE ON SCHEMA public TO hani_feature_app_fixture; GRANT SELECT,INSERT ON hani_administration_request_files,hani_portfolio_evidence_choices TO hani_feature_app_fixture; GRANT UPDATE(display_name,revision) ON hani_administration_request_files TO hani_feature_app_fixture; GRANT UPDATE(action,pages,changed_at) ON hani_portfolio_evidence_choices TO hani_feature_app_fixture; GRANT INSERT ON hani_portfolio_evidence_choice_audit TO hani_feature_app_fixture; GRANT USAGE ON SEQUENCE hani_portfolio_evidence_choice_audit_id_seq TO hani_feature_app_fixture');
+  dsn.username='hani_feature_app_fixture';app=new Pool({connectionString:dsn.href});
+  for(const flag of [false,true]){assert.equal(await admin(app,flag),true);assert.equal(await portfolio(app,flag),true);}
+  async function invalid(which,breakSql,repairSql,pattern){await owner.query(breakSql);try{for(const f of [false,true])await assert.rejects(which(app,f),pattern);}finally{await owner.query(repairSql)}for(const f of [false,true])assert.equal(await which(app,f),true);}
+  await invalid(admin,'ALTER TABLE hani_administration_request_files ALTER COLUMN content DROP NOT NULL','ALTER TABLE hani_administration_request_files ALTER COLUMN content SET NOT NULL',/schema columns not ready/);
+  await invalid(portfolio,'ALTER TABLE hani_portfolio_evidence_choices RENAME COLUMN pages TO broken_pages','ALTER TABLE hani_portfolio_evidence_choices RENAME COLUMN broken_pages TO pages',/schema columns not ready/);
+  await invalid(admin,'ALTER TABLE hani_administration_request_files ADD UNIQUE(display_name)','ALTER TABLE hani_administration_request_files DROP CONSTRAINT hani_administration_request_files_display_name_key',/schema keys not ready/);
+  await invalid(admin,'REVOKE SELECT ON hani_administration_request_files FROM hani_feature_app_fixture','GRANT SELECT ON hani_administration_request_files TO hani_feature_app_fixture',/privileges not ready/);
+  await invalid(admin,'GRANT UPDATE(content) ON hani_administration_request_files TO hani_feature_app_fixture','REVOKE UPDATE(content) ON hani_administration_request_files FROM hani_feature_app_fixture',/privileges not ready/);
+  await invalid(admin,'GRANT DELETE ON hani_administration_request_files TO hani_feature_app_fixture','REVOKE DELETE ON hani_administration_request_files FROM hani_feature_app_fixture',/privileges not ready/);
+  await invalid(portfolio,'REVOKE UPDATE(pages) ON hani_portfolio_evidence_choices FROM hani_feature_app_fixture','GRANT UPDATE(pages) ON hani_portfolio_evidence_choices TO hani_feature_app_fixture',/privileges not ready/);
+  await invalid(portfolio,'GRANT SELECT(action) ON hani_portfolio_evidence_choice_audit TO hani_feature_app_fixture','REVOKE SELECT(action) ON hani_portfolio_evidence_choice_audit FROM hani_feature_app_fixture',/privileges not ready/);
+  await invalid(portfolio,'GRANT DELETE ON hani_portfolio_evidence_choices TO hani_feature_app_fixture','REVOKE DELETE ON hani_portfolio_evidence_choices FROM hani_feature_app_fixture',/privileges not ready/);
+  await invalid(portfolio,'REVOKE USAGE ON SEQUENCE hani_portfolio_evidence_choice_audit_id_seq FROM hani_feature_app_fixture','GRANT USAGE ON SEQUENCE hani_portfolio_evidence_choice_audit_id_seq TO hani_feature_app_fixture',/audit sequence privileges not ready/);
+  await invalid(portfolio,'GRANT SELECT ON SEQUENCE hani_portfolio_evidence_choice_audit_id_seq TO hani_feature_app_fixture','REVOKE SELECT ON SEQUENCE hani_portfolio_evidence_choice_audit_id_seq FROM hani_feature_app_fixture',/audit sequence privileges not ready/);
+  await invalid(portfolio,'GRANT INSERT ON hani_portfolio_evidence_choice_audit TO hani_feature_app_fixture WITH GRANT OPTION','REVOKE GRANT OPTION FOR INSERT ON hani_portfolio_evidence_choice_audit FROM hani_feature_app_fixture',/privileges not ready/);
+  console.log('ADMIN_PORTFOLIO_STRICT_READINESS_SCHEMA_KEYS_GRANTS_SEQUENCE_FLAG_OFF_PASS');
+ }finally{if(app)await app.end();await owner.end();}
+});

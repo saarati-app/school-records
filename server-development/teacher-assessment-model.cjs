@@ -32,6 +32,8 @@ function visualSpec(raw){
  requirePlain(raw,'الرسم');
  const fields=Object.keys(raw).sort().join(',');
  if(raw.kind==='count'&&fields==='groups,kind'&&Array.isArray(raw.groups)&&raw.groups.length>=1&&raw.groups.length<=2&&raw.groups.every(n=>Number.isInteger(n)&&n>=1&&n<=20))return {kind:'count',groups:[...raw.groups]};
+ if(raw.kind==='subtract'&&fields==='kind,removed,total'&&Number.isInteger(raw.total)&&Number.isInteger(raw.removed)&&raw.total>=2&&raw.total<=20&&raw.removed>=1&&raw.removed<raw.total)return {kind:'subtract',total:raw.total,removed:raw.removed};
+ if(raw.kind==='weather'&&fields==='kind,target'&&['sun','rain','snow','wind','cloud'].includes(raw.target))return {kind:'weather',target:raw.target};
  if(raw.kind==='plant'&&fields==='kind,target'&&['root','stem','leaf'].includes(raw.target))return {kind:'plant',target:raw.target};
  if(raw.kind==='face'&&fields==='kind,target'&&['eyes','nose','mouth'].includes(raw.target))return {kind:'face',target:raw.target};
  if(raw.kind==='object'&&fields==='kind,target'&&['book','pencil','door'].includes(raw.target))return {kind:'object',target:raw.target};

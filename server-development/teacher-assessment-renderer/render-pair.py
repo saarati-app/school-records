@@ -39,7 +39,7 @@ MODES={
 'remedial-post':'القياس البعدي للخطة العلاجية',
 'nafis':'تدريب مدرسي مستقل وفق نواتج نافس',
 'worksheet':'ورقة تدريب للخطة العلاجية',
-'skill':'تهيئة ومتابعة المهارات – تقويم تكويني'}
+'skill':'ورقة نشاط مهاري – تقويم تكويني دون درجات'}
 TYPES={'true-false','multiple-choice','fill-blank','matching','short-answer','performance'}
 def need(ok,why):
  if not ok: raise ValueError(why)
@@ -100,7 +100,9 @@ def parse_model(m):
  need(mode!='final-second' or term=='الثاني','Second round not permitted for first term')
  minutes=m.get('minutes')
  need(isinstance(minutes,int) and not isinstance(minutes,bool) and 1<=minutes<=360,'Invalid duration')
- total=dec(m.get('total'));seen=set();groups=m.get('groups')
+ qualitative=mode=='skill'
+ if qualitative:need(m.get('total') is None,'Qualitative worksheet must not have points')
+ total=Decimal(0) if qualitative else dec(m.get('total'));seen=set();groups=m.get('groups')
  need(isinstance(groups,list) and 1<=len(groups)<=30,'Invalid question groups')
  sums=[]; count=0
  for g in groups:
@@ -116,8 +118,9 @@ def parse_model(m):
    i['answer']=clean(i.get('answer'),900,'item answer')
    if i.get('rubric') is not None and i['rubric']!='':
     i['rubric']=clean(i['rubric'],500,'rubric')
-   i['markValue']=dec(i.get('mark'));points+=i['markValue']
-   i['partPositions']=part_positions(i['prompt'],i.get('partMarks'),i['markValue'])
+   if qualitative:need(i['type']=='performance' and i.get('mark') is None and i.get('partMarks') is None,'Qualitative worksheet cannot contain grades')
+   i['markValue']=Decimal(0) if qualitative else dec(i.get('mark'));points+=i['markValue']
+   i['partPositions']=[] if qualitative else part_positions(i['prompt'],i.get('partMarks'),i['markValue'])
    options=i.get('options') or []
    need(isinstance(options,list) and len(options)<=10,'Invalid options')
    opts=[]
@@ -270,7 +273,7 @@ def cell_para(cell,initial=False,center=False,keep=False,line=15):
  rtl_para(p,center,keep,line=line)
  return p
 def narrow_limit(cm):return int((cm*72/2.54-8)*4*.93)
-def group_header(d,g,idx,points,key):
+def group_header(d,g,idx,points,key,qualitative=False):
  # Same frame / left two-cell score box as reference. Heading remains at
  # approved 12pt for strict PDF position verification.
  widths=[WIDTH-1.30,1.30]
@@ -278,7 +281,7 @@ def group_header(d,g,idx,points,key):
  title=t.cell(0,0).merge(t.cell(1,0));title.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.CENTER
  shade(title,HEADER);p=title.paragraphs[0];rtl_para(p,keep=True,line=18);add_run(p,'السؤال '+ar(idx)+': '+g['title'],BLACK,True,12)
  for row in t.rows:row_keep(row)
- for r,value in [(0,ar(points) if key else ' '),(1,ar(points))]:
+ for r,value in ([(0,' '),(1,'وصف')] if qualitative else [(0,ar(points) if key else ' '),(1,ar(points))]):
   c=t.cell(r,1);shade(c,HEADER if r==1 else 'FFFFFF');c.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.CENTER
   newpara(c,value,RED if key else BLACK,True,initial=True,keep=True,center=True,line=15)
  keep_table(t)
@@ -323,12 +326,12 @@ def answer_area(cell,item,key,width,initial=False,compact=False):
    p=newpara(cell,text if key else ' ',BLUE if key and k<len(ans) else BLACK,False,initial=initial and k==0,line=19)
    response_rule(p)
  return slots
-def add_rubric(cell,item,key,width):
+def add_rubric(cell,item,key,width,qualitative=False):
  rub=item_rubric(item)
  if not rub:return 0
  lines=wrap_text(rub,narrow_limit(width))
  need(len(lines)<=14,'Rubric too tall for one page')
- newpara(cell,'سلم التصحيح:' if key else ' ',RED if key else BLACK,True,line=15)
+ newpara(cell,('مستويات الأداء:' if qualitative else 'سلم التصحيح:') if key else ' ',RED if key else BLACK,True,line=15)
  for text in lines:newpara(cell,text if key else ' ',BLACK,False,line=15)
  return len(lines)+1
 def visual_image(spec):
@@ -349,6 +352,38 @@ def visual_image(spec):
    for j in range(n):
     cx=x0+50+(j%5)*78;cy=64+(j//5)*82
     d.ellipse((cx-22,cy-22,cx+22,cy+22),outline=ink,width=5,fill='#E9E9E9')
+ elif kind=='subtract':
+  total,removed=spec.get('total'),spec.get('removed')
+  need(set(spec)=={'kind','total','removed'} and type(total)==int and type(removed)==int and 2<=total<=20 and 1<=removed<total,'Invalid subtraction visual')
+  d.rounded_rectangle((72,16,828,370),radius=25,outline=ink,width=5)
+  for j in range(total):
+   cx=145+(j%10)*68;cy=112+(j//10)*142
+   d.ellipse((cx-24,cy-24,cx+24,cy+24),outline=ink,width=5,fill='#E9E9E9')
+   if j<removed:
+    d.line([(cx-28,cy-28),(cx+28,cy+28)],fill=ink,width=7)
+    d.line([(cx+28,cy-28),(cx-28,cy+28)],fill=ink,width=7)
+ elif kind=='weather':
+  need(set(spec)=={'kind','target'} and spec.get('target') in ('sun','rain','snow','wind','cloud'),'Invalid weather visual')
+  t=spec['target']
+  if t=='sun':
+   d.ellipse((340,88,560,308),fill='#F6D26A',outline=ink,width=7)
+   for a,b in [((450,22),(450,70)),((450,326),(450,370)),((275,198),(323,198)),((577,198),(625,198)),((320,70),(350,101)),((550,295),(580,326)),((320,326),(350,295)),((550,101),(580,70))]:d.line([a,b],fill=ink,width=9)
+  elif t=='wind':
+   for y in (95,190,285):
+    d.line([(230,y),(650,y)],fill=ink,width=13)
+    d.arc((600,y-72,700,y+28),180,350,fill=ink,width=13)
+  else:
+   d.rounded_rectangle((260,114,652,236),radius=58,fill='#DCE0E3',outline=ink,width=6)
+   for box in [(321,58,450,192),(412,28,554,193),(495,74,605,190)]:d.ellipse(box,fill='#DCE0E3',outline=ink,width=6)
+   d.rounded_rectangle((276,134,633,219),radius=42,fill='#DCE0E3')
+   if t=='rain':
+    for x in (320,410,500,590):d.line([(x,259),(x-30,332)],fill='#245988',width=12)
+   elif t=='snow':
+    for x in (336,450,564):
+     y=294
+     d.line([(x,y-32),(x,y+32)],fill=ink,width=5)
+     d.line([(x-28,y-16),(x+28,y+16)],fill=ink,width=5)
+     d.line([(x+28,y-16),(x-28,y+28)],fill=ink,width=5)
  elif kind=='object':
   need(set(spec)=={'kind','target'} and spec.get('target') in ('book','pencil','door'),'Invalid object visual')
   t=spec['target']
@@ -397,7 +432,7 @@ def add_visual(cell,item,width):
  p.paragraph_format.line_spacing=1
  p.add_run().add_picture(visual_image(item['visual']),width=Cm(min(width-.35,5.6)))
  return 74
-def add_group_items(d,g,key):
+def add_group_items(d,g,key,qualitative=False):
  # Native table, exactly one indivisible rectangular row per approved item.
  # A dedicated answer column for true/false resembles the reference and
  # keeps student/key geometry; arbitrary matching content stays verbatim
@@ -423,7 +458,7 @@ def add_group_items(d,g,key):
   newpara(number,ar(idx+1),BLACK,True,initial=True,center=True,line=15)
   # The full item mark is its own cell, not a fragment floating beside the
   # title. Every explicit subpart mark remains next to its approved label.
-  newpara(marks,ar(item['markValue'])+' درجة',RED if key else BLACK,True,initial=True,center=True,line=15)
+  newpara(marks,'مهارة' if qualitative else ar(item['markValue'])+' درجة',BLACK if qualitative else RED if key else BLACK,True,initial=True,center=True,line=15)
   p=cell_para(content,initial=True,line=16);item_prompt(p,item,key)
   visual_height=add_visual(content,item,widths[1])
   options=item['displayOptions']
@@ -440,7 +475,7 @@ def add_group_items(d,g,key):
    # For writing and matching questions, keep the student's response lines
    # and the teacher answer inside the same bounded item row.
    answer_lines=answer_area(content,item,key,widths[1])
-  rubric_lines=add_rubric(content,item,key,widths[1])
+  rubric_lines=add_rubric(content,item,key,widths[1],qualitative)
   prompt_for_measure=item['prompt']+' '+(' '.join('('+ar(v)+' درجة)' for _,_,v in item['partPositions']))
   prompt_lines=len(wrap_text(prompt_for_measure,narrow_limit(widths[1])))
   option_lines=sum(len(wrap_text('('+label(j)+') '+op,narrow_limit(widths[1]))) for j,op in enumerate(options))
@@ -475,19 +510,25 @@ def write_doc(m,term,total,sums,template,pages,key,dest,breaks=()):
   for section in d.sections:
    if section.footer.paragraphs:
     add_run(section.footer.paragraphs[0],'  |  عرض تجريبي فقط – غير معتمد',RED,True,9)
- mark_para(ps[3],'الدرجة الكلية للاختبار: ',ar(total)+' درجة',key)
- mark_para(ps[4],'الدرجة النهائية بعد التصحيح: ............... من ',ar(total),key)
- # Dynamic score rows from template — preserve all column/merge/border formats.
- score=ts[2]
- exemplar=deepcopy(score.rows[2]._tr)
- totalrow=score.rows[6]._tr
- for r in list(score.rows)[2:6]:r._tr.getparent().remove(r._tr)
- for idx,points in enumerate(sums,1):
-  row=deepcopy(exemplar);totalrow.addprevious(row)
-  rr=score.rows[idx+1]
-  setcell(rr.cells[0],'س '+ar(idx));mark_cell(rr.cells[1],ar(points),key)
- mark_cell(score.rows[len(score.rows)-1].cells[1],ar(total),key)
- score_table_format(score)
+ qualitative=m['mode']=='skill'
+ if qualitative:
+  setp(ps[3],'ورقة نشاط مهاري دون درجات')
+  setp(ps[4],'يُوثّق الأداء الوصفي في سجل المهارات')
+  ts[2]._tbl.getparent().remove(ts[2]._tbl)
+ else:
+  mark_para(ps[3],'الدرجة الكلية للاختبار: ',ar(total)+' درجة',key)
+  mark_para(ps[4],'الدرجة النهائية بعد التصحيح: ............... من ',ar(total),key)
+  # Dynamic score rows from template — preserve all column/merge/border formats.
+  score=ts[2]
+  exemplar=deepcopy(score.rows[2]._tr)
+  totalrow=score.rows[6]._tr
+  for r in list(score.rows)[2:6]:r._tr.getparent().remove(r._tr)
+  for idx,points in enumerate(sums,1):
+   row=deepcopy(exemplar);totalrow.addprevious(row)
+   rr=score.rows[idx+1]
+   setcell(rr.cells[0],'س '+ar(idx));mark_cell(rr.cells[1],ar(points),key)
+  mark_cell(score.rows[len(score.rows)-1].cells[1],ar(total),key)
+  score_table_format(score)
  # Duplicate original main-question mark box/template once per real group.
  conclusion=deepcopy(ps[-1]._p)
  body=d.element.body
@@ -498,8 +539,8 @@ def write_doc(m,term,total,sums,template,pages,key,dest,breaks=()):
   if seen and el.tag!=qn('w:sectPr'):body.remove(el)
  for idx,g in enumerate(m['groups'],1):
   if idx in breaks:d.add_page_break()
-  group_header(d,g,idx,sums[idx-1],key)
-  add_group_items(d,g,key)
+  group_header(d,g,idx,sums[idx-1],key,qualitative)
+  add_group_items(d,g,key,qualitative)
   # Small inter-group separation, never between individual rows.
   p=d.add_paragraph();rtl_para(p,line=5);p.paragraph_format.space_after=Pt(2);add_run(p,' ',BLACK,False,2)
  body.insert_element_before(conclusion,'w:sectPr')
@@ -540,12 +581,12 @@ def anchor_words(line, word, size, bold=True, color=None):
   for c in chars[k+1:k+n]:r.include_rect(c[2])
   boxes.append(tuple(float(v) for v in r))
  return boxes
-def anchors(d,item_color=None):
+def anchors(d,item_color=None,qualitative=False):
  out=[]
  for i,p in enumerate(d):
   for block in p.get_text('rawdict')['blocks']:
    for line in block.get('lines',[]):
-    for word,size,kind in [('السؤال',12,'group'),('درجة',11,'item')]:
+    for word,size,kind in [('السؤال',12,'group'),('مهارة' if qualitative else 'درجة',11,'item')]:
      for bbox in anchor_words(line,word,size,color=item_color if kind=='item' else None):
       out.append((i,kind,bbox))
  return sorted(out,key=lambda x:(x[0],round(x[2][1],1),-x[2][0]))
@@ -577,13 +618,14 @@ def validate_pdfs(work,expected,model,pages=None):
     for line in block['lines']:
      for s in line['spans']:
       z=fitz.Rect(s['bbox']);need(z.x0>=0 and z.y0>=0 and z.x1<=p.rect.width+.1 and z.y1<=p.rect.height+.1,'Text outside page')
- xa=anchors(a);ya=anchors(b)
+ qualitative=model['mode']=='skill'
+ xa=anchors(a,qualitative=qualitative);ya=anchors(b,qualitative=qualitative)
  marked_count=expected+sum(len(i['partPositions']) for g in model['groups'] for i in g['items'])
  need(len(xa)==len(ya) and len(xa)==len(model['groups'])+marked_count,'Rendered question or part point label missing')
  need(sum(q[1]=='item' for q in xa)==marked_count,'Rendered point label missing')
  need(sum(q[1]=='group' for q in xa)==len(model['groups']),'Rendered question heading missing')
- need(sum(q[1]=='item' for q in anchors(a,int(BLACK,16)))==marked_count,'Student point label color incorrect')
- need(sum(q[1]=='item' for q in anchors(b,int(RED,16)))==marked_count,'Key point label color incorrect')
+ need(sum(q[1]=='item' for q in anchors(a,int(BLACK,16),qualitative))==marked_count,'Student point label color incorrect')
+ need(sum(q[1]=='item' for q in anchors(b,int(BLACK if qualitative else RED,16),qualitative))==marked_count,'Key point label color incorrect')
  for u,v in zip(xa,ya):
   need(u[:2]==v[:2] and max(abs(i-j) for i,j in zip(u[2],v[2]))<.15,'Student/key question positions differ')
  # Check all answer characters were rendered in blue and no answer-colored
@@ -640,7 +682,7 @@ def main():
  apply_watermark(w)
  n,orphans=validate_pdfs(w,count,m,pages)
  need(not orphans,'Orphan question heading')
- print(json.dumps({'pages':n,'items':count,'total':str(total)}))
+ print(json.dumps({'pages':n,'items':count,'total':None if m['mode']=='skill' else str(total)}))
 if __name__=='__main__':
  try:main()
  except Exception as e:

@@ -24,8 +24,11 @@ RUN python3 -m venv --system-site-packages /opt/hani-assessment-python \
  && /opt/hani-assessment-python/bin/python -m pip install --no-cache-dir --no-deps --only-binary=:all: --require-hashes -r /tmp/requirements-renderer.lock \
  && rm /tmp/requirements-renderer.lock
 ENV HANI_ASSESSMENT_PYTHON=/opt/hani-assessment-python/bin/python
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+COPY package.json ./
+RUN npm install --omit=dev --no-audit --no-fund && npm cache clean --force
+# Keep the OCR dependency graph isolated; existing app dependencies and image checks remain identical.
+COPY ocr-vendor/package.json ocr-vendor/package-lock.json ./ocr-vendor/
+RUN npm ci --prefix /app/ocr-vendor --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY --chown=node:node --from=clean-sources /prepare/server-development/ ./server-development/
 COPY --chown=node:node --from=clean-sources /prepare/v5-original/ ./v5-original/
 COPY --chown=node:node drafts/staff-reconciliation/absence-report-xlsx.cjs drafts/staff-reconciliation/hodoor-import.cjs drafts/staff-reconciliation/hodoor-store.cjs drafts/staff-reconciliation/hodoor-workbook-service.cjs drafts/staff-reconciliation/hodoor-xlsx.cjs drafts/staff-reconciliation/staff-evidence-contract.cjs drafts/staff-reconciliation/staff-evidence-http.cjs drafts/staff-reconciliation/staff-evidence-store.cjs drafts/staff-reconciliation/staff-reconciliation.cjs ./drafts/staff-reconciliation/

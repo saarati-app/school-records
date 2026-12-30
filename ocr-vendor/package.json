@@ -1,0 +1,11 @@
+{
+  "name": "hani-local-arabic-ocr-vendor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pinned local browser Arabic OCR assets; no remote services",
+  "dependencies": {
+    "@tesseract.js-data/ara": "1.0.0",
+    "tesseract.js": "6.0.1",
+    "tesseract.js-core": "6.1.2"
+  }
+}

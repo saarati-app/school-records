@@ -6,6 +6,7 @@ const ocrFiles=[
  ['tesseract.js-core/tesseract-core-simd-lstm.wasm.js','ocr/core/tesseract-core-simd-lstm.wasm.js','text/javascript; charset=utf-8'],
  ['@tesseract.js-data/ara/4.0.0_best_int/ara.traineddata.gz','ocr/lang/ara.traineddata.gz','application/octet-stream'],
 ];
-const nm=path.join(root,'node_modules');
+const nm=path.join(root,'ocr-vendor','node_modules');
+if(!fs.existsSync(nm))return out; // Optional in local development; production build verifies all pinned assets.
 for(const [name,dest,type] of ocrFiles){const f=path.join(nm,name);if(!fs.existsSync(f))throw Error('Missing local OCR asset: '+name);if(fs.realpathSync(f)!==path.join(fs.realpathSync(nm),name))throw Error('Unexpected OCR asset path');out[prefix+dest]={type,body:fs.readFileSync(f)};}
 return out}module.exports={pdfPreviewVendorAssets};

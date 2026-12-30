@@ -1,6 +1,6 @@
 {
-  "status": "catalogued-not-ingested",
-  "termMappingRequiresReview": true,
+  "status": "part-label-mapped-six-byte-reviews",
+  "termMappingRequiresReview": false,
   "reference": "https://www.moe.gov.sa/ar/services/unified-services-guide/courses",
   "records": [
     {
@@ -12,9 +12,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/6",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K01-SM1-lang-part1-v2.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 1,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/6"
     },
     {
       "academicEdition": "1448",
@@ -25,9 +26,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/6",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K01-SM1-lang.part.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 2,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/6"
     },
     {
       "academicEdition": "1448",
@@ -38,9 +40,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/6",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K01-SM1-math-part1-v2.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 1,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/6"
     },
     {
       "academicEdition": "1448",
@@ -51,9 +54,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/6",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K01-SM1-math-v2.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 2,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/6"
     },
     {
       "academicEdition": "1448",
@@ -77,9 +81,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/6",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K01-SM1-scin-part1-v2.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 1,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/6"
     },
     {
       "academicEdition": "1448",
@@ -90,9 +95,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/6",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K01-SM1-scin.part.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 2,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/6"
     },
     {
       "academicEdition": "1448",
@@ -116,9 +122,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/7",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K02-SM1-lang.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 1,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/7"
     },
     {
       "academicEdition": "1448",
@@ -129,9 +136,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/7",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K02-SM1-lang-part2-v2.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 2,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/7"
     },
     {
       "academicEdition": "1448",
@@ -142,9 +150,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/7",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K02-SM1-math.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 1,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/7"
     },
     {
       "academicEdition": "1448",
@@ -155,9 +164,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/7",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K02-SM1-math-part2-v2.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 2,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/7"
     },
     {
       "academicEdition": "1448",
@@ -181,9 +191,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/7",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K02-SM1-SCIN.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 1,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/7"
     },
     {
       "academicEdition": "1448",
@@ -194,9 +205,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/7",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K02-SM1-scin-part2-v2.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 2,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/7"
     },
     {
       "academicEdition": "1448",
@@ -220,9 +232,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/8",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K03-SM1-lang-part1-v2.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 1,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/8"
     },
     {
       "academicEdition": "1448",
@@ -233,9 +246,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/8",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K03-SM1-lang-part2-v2.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 2,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/8"
     },
     {
       "academicEdition": "1448",
@@ -246,9 +260,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/8",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K03-SM1-math-part1.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 1,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/8"
     },
     {
       "academicEdition": "1448",
@@ -259,9 +274,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/8",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K03-SM1-math-PART2-v2.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 2,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/8"
     },
     {
       "academicEdition": "1448",
@@ -285,9 +301,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/8",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K03-SM1-scin.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 1,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/8"
     },
     {
       "academicEdition": "1448",
@@ -298,9 +315,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/8",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K03-SM1-scin-PART2-v2.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 2,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/8"
     },
     {
       "academicEdition": "1448",
@@ -324,9 +342,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/9",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K04-SM1-BLNG.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 1,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/9"
     },
     {
       "academicEdition": "1448",
@@ -337,9 +356,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/9",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K04-SM1-BLNG.part.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 2,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/9"
     },
     {
       "academicEdition": "1448",
@@ -350,9 +370,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/9",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K04-SM1-math.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 1,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/9"
     },
     {
       "academicEdition": "1448",
@@ -363,9 +384,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/9",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K04-SM1-math.part.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 2,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/9"
     },
     {
       "academicEdition": "1448",
@@ -389,9 +411,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/9",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K04-SM1-scin-part1-v2.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 1,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/9"
     },
     {
       "academicEdition": "1448",
@@ -402,9 +425,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/9",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K04-SM1-scin.part.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 2,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/9"
     },
     {
       "academicEdition": "1448",
@@ -428,9 +452,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/10",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K05-SM1-BLNG.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 1,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/10"
     },
     {
       "academicEdition": "1448",
@@ -441,9 +466,15 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/10",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K05-SM1-blng.part.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
-      "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "semester": 2,
+      "bytesVerified": true,
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/10",
+      "bytes": 40255875,
+      "pages": 150,
+      "sha256": "6b3b43fc24a1b425ce0f92410b72939970c68da5fdf7853a07adf094c3457038",
+      "reviewedAt": "2026-12-30T11:42:00Z",
+      "byteProvenance": "official-ien-browser-download-and-cover-reviewed"
     },
     {
       "academicEdition": "1448",
@@ -454,9 +485,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/10",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K05-SM1-math.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 1,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/10"
     },
     {
       "academicEdition": "1448",
@@ -467,9 +499,15 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/10",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K05-SM1-math.part.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
-      "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "semester": 2,
+      "bytesVerified": true,
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/10",
+      "bytes": 111356338,
+      "pages": 213,
+      "sha256": "2a54bf29a623eeafb29be10df63761e3b3235e66e5e43bf8a2416adbe026ba92",
+      "reviewedAt": "2026-12-30T11:42:00Z",
+      "byteProvenance": "official-ien-browser-download-and-cover-reviewed"
     },
     {
       "academicEdition": "1448",
@@ -493,9 +531,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/10",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K05-SM1-SCIN.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 1,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/10"
     },
     {
       "academicEdition": "1448",
@@ -506,9 +545,15 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/10",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K05-SM1-scin.part.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
-      "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "semester": 2,
+      "bytesVerified": true,
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/10",
+      "bytes": 272635768,
+      "pages": 196,
+      "sha256": "39d3f23352011be0c503662a4e6ddcb6da3d029f98540ecf20343706cf6acde9",
+      "reviewedAt": "2026-12-30T11:42:00Z",
+      "byteProvenance": "official-ien-browser-download-and-cover-reviewed"
     },
     {
       "academicEdition": "1448",
@@ -532,9 +577,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/11",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K06-SM1-BLNG.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 1,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/11"
     },
     {
       "academicEdition": "1448",
@@ -545,9 +591,15 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/11",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K06-SM1-blng.part.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
-      "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "semester": 2,
+      "bytesVerified": true,
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/11",
+      "bytes": 28788038,
+      "pages": 167,
+      "sha256": "25a02bff6bd99fc8d656107292da4a344599773b419b4989a667ee8f0cbd1ff8",
+      "reviewedAt": "2026-12-30T11:42:00Z",
+      "byteProvenance": "official-ien-browser-download-and-cover-reviewed"
     },
     {
       "academicEdition": "1448",
@@ -558,9 +610,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/11",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K06-SM1-math.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 1,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/11"
     },
     {
       "academicEdition": "1448",
@@ -571,9 +624,15 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/11",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K06-SM1-math.part.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
-      "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "semester": 2,
+      "bytesVerified": true,
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/11",
+      "bytes": 74245660,
+      "pages": 202,
+      "sha256": "d0e3171d015f32a452887ad3d07b54d75b45c13e0dda6734dd15d470a14d8bd9",
+      "reviewedAt": "2026-12-30T11:42:00Z",
+      "byteProvenance": "official-ien-browser-download-and-cover-reviewed"
     },
     {
       "academicEdition": "1448",
@@ -597,9 +656,10 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/11",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K06-SM1-SCIN.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
+      "semester": 1,
       "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/11"
     },
     {
       "academicEdition": "1448",
@@ -610,9 +670,15 @@
       "detailUrl": "https://www.ien.edu.sa/?choice=2#/home/11",
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K06-SM1-scin.part.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
-      "semester": null,
-      "bytesVerified": false,
-      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية"
+      "semester": 2,
+      "bytesVerified": true,
+      "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/11",
+      "bytes": 267276069,
+      "pages": 203,
+      "sha256": "8f47c5dd5c24d8873a339ededa3ed283d4d3e54d9c89be8153914d817a4b9250",
+      "reviewedAt": "2026-12-30T11:42:00Z",
+      "byteProvenance": "official-ien-browser-download-and-cover-reviewed"
     },
     {
       "academicEdition": "1448",

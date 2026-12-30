@@ -331,6 +331,72 @@ def add_rubric(cell,item,key,width):
  newpara(cell,'سلم التصحيح:' if key else ' ',RED if key else BLACK,True,line=15)
  for text in lines:newpara(cell,text if key else ' ',BLACK,False,line=15)
  return len(lines)+1
+def visual_image(spec):
+ # Draw from an allowlisted data grammar, never input SVG, external files or URLs.
+ need(isinstance(spec,dict),'Invalid visual spec')
+ kind=spec.get('kind')
+ w,h=900,390
+ if kind=='count' and isinstance(spec.get('groups'),list) and spec['groups'] and all(type(n)==int for n in spec['groups']) and max(spec['groups'])<=10:h=200
+ im=Image.new('RGB',(w,h),'white')
+ d=ImageDraw.Draw(im)
+ ink='#171717'
+ if kind=='count':
+  groups=spec.get('groups')
+  need(set(spec)=={'kind','groups'} and isinstance(groups,list) and 1<=len(groups)<=2 and all(type(n)==int and 1<=n<=20 for n in groups),'Invalid count visual')
+  for i,n in enumerate(groups):
+   x0=22+i*460 if len(groups)==2 else 240
+   d.rounded_rectangle((x0,16,x0+418,h-18),radius=25,outline=ink,width=5)
+   for j in range(n):
+    cx=x0+50+(j%5)*78;cy=64+(j//5)*82
+    d.ellipse((cx-22,cy-22,cx+22,cy+22),outline=ink,width=5,fill='#E9E9E9')
+ elif kind=='object':
+  need(set(spec)=={'kind','target'} and spec.get('target') in ('book','pencil','door'),'Invalid object visual')
+  t=spec['target']
+  if t=='pencil':
+   d.polygon([(205,153),(625,153),(704,195),(625,237),(205,237)],fill='#F0F0F0',outline=ink,width=6)
+   d.line([(625,153),(625,237)],fill=ink,width=5);d.line([(235,153),(235,237)],fill=ink,width=5)
+   d.line([(250,181),(625,181)],fill=ink,width=4);d.line([(250,209),(625,209)],fill=ink,width=4)
+   d.polygon([(680,182),(704,195),(680,208)],fill=ink)
+  elif t=='book':
+   d.polygon([(208,64),(450,103),(694,64),(694,288),(450,327),(208,288)],fill='#F0F0F0',outline=ink,width=6)
+   d.line([(450,103),(450,327)],fill=ink,width=6)
+   for y in (139,177,215,253):
+    d.line([(240,y),(415,y+25)],fill=ink,width=4);d.line([(480,y+25),(662,y)],fill=ink,width=4)
+  else:
+   d.rectangle((305,23,600,355),outline=ink,width=8)
+   d.rectangle((335,46,570,355),outline=ink,width=6)
+   d.ellipse((529,197,551,219),fill=ink)
+ elif kind in ('plant','face'):
+  targets={'plant':{'root':(455,318),'stem':(450,246),'leaf':(355,125)},'face':{'eyes':(400,135),'nose':(452,213),'mouth':(447,266)}}[kind]
+  need(set(spec)=={'kind','target'} and spec.get('target') in targets,'Invalid diagram visual')
+  if kind=='plant':
+   d.line([(250,278),(650,278)],fill=ink,width=5)
+   d.line([(450,279),(450,63)],fill=ink,width=12)
+   d.ellipse((420,26,480,84),outline=ink,width=6)
+   d.ellipse((285,72,440,162),outline=ink,fill='#F0F0F0',width=6)
+   d.line([(316,112),(450,142)],fill=ink,width=4)
+   d.ellipse((455,135,595,219),outline=ink,fill='#F0F0F0',width=6)
+   d.line([(566,171),(450,192)],fill=ink,width=4)
+   for path in [[(450,278),(405,307),(380,350)],[(450,278),(455,318),(442,364)],[(450,278),(482,314),(525,348)],[(405,307),(363,313)],[(482,314),(490,349)]]:d.line(path,fill=ink,width=7)
+  else:
+   d.ellipse((292,24,607,366),outline=ink,width=7)
+   for cx in (390,510):
+    d.ellipse((cx-37,108,cx+37,164),outline=ink,width=5);d.ellipse((cx-9,126,cx+9,144),fill=ink)
+   d.line([(450,165),(423,213),(465,220)],fill=ink,width=6)
+   d.arc((398,234,505,291),10,170,fill=ink,width=7)
+  tx,ty=targets[spec['target']];sx,sy=(735,ty)
+  d.line([(sx,sy),(tx+18,ty)],fill=ink,width=7)
+  d.polygon([(tx,ty),(tx+27,ty-15),(tx+27,ty+15)],fill=ink)
+  d.ellipse((sx-18,sy-18,sx+18,sy+18),outline=ink,width=5,fill='white')
+ else:raise ValueError('Invalid visual kind')
+ stream=BytesIO();im.save(stream,format='PNG');stream.seek(0);return stream
+def add_visual(cell,item,width):
+ if item.get('visual') is None:return 0
+ p=cell_para(cell,center=True,line=15)
+ # Explicit physical image size holds identical question/key geometry.
+ p.paragraph_format.line_spacing=1
+ p.add_run().add_picture(visual_image(item['visual']),width=Cm(min(width-.35,5.6)))
+ return 74
 def add_group_items(d,g,key):
  # Native table, exactly one indivisible rectangular row per approved item.
  # A dedicated answer column for true/false resembles the reference and
@@ -359,6 +425,7 @@ def add_group_items(d,g,key):
   # title. Every explicit subpart mark remains next to its approved label.
   newpara(marks,ar(item['markValue'])+' درجة',RED if key else BLACK,True,initial=True,center=True,line=15)
   p=cell_para(content,initial=True,line=16);item_prompt(p,item,key)
+  visual_height=add_visual(content,item,widths[1])
   options=item['displayOptions']
   matched=[j for j,o in enumerate(options) if same_text(o,item['answer'])]
   if item['type']=='multiple-choice':
@@ -377,7 +444,7 @@ def add_group_items(d,g,key):
   prompt_for_measure=item['prompt']+' '+(' '.join('('+ar(v)+' درجة)' for _,_,v in item['partPositions']))
   prompt_lines=len(wrap_text(prompt_for_measure,narrow_limit(widths[1])))
   option_lines=sum(len(wrap_text('('+label(j)+') '+op,narrow_limit(widths[1]))) for j,op in enumerate(options))
-  height=16*prompt_lines+15*(option_lines+rubric_lines)+(0 if separate else 19*answer_lines)
+  height=visual_height+16*prompt_lines+15*(option_lines+rubric_lines)+(0 if separate else 19*answer_lines)
   if separate:height=max(height,(15 if compact else 19)*answer_lines)
   need(height<=560,'Item too tall for one A4 page without splitting')
   # No keep-next beyond an item row; Word/Writer may break between rows only.

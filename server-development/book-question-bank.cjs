@@ -9,8 +9,8 @@ const sha=x=>crypto.createHash('sha256').update(typeof x==='string'?x:JSON.strin
 const text=(x,n)=>typeof x==='string'&&x.trim()&&x.length<=n&&!/[\p{Cc}\p{Cf}]/u.test(x)?x.trim():null;
 const key=x=>String(x||'').normalize('NFKC').replace(/[\p{M}\p{Cf}\u0640]/gu,'').trim().replace(/^ال/,'');
 const only=(x,fields)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).every(k=>fields.includes(k));
-const types={mathAdd:'الجمع',mathSub:'الطرح',mathMul:'الضرب',mathDiv:'القسمة',mathCompare:'مقارنة الأعداد',scienceMatter:'حالات المادة',sciencePlant:'أجزاء النبات ووظائفها',scienceHabit:'حاجات الكائنات الحية',arabicLetter:'تمييز الحرف',arabicRead:'فهم جملة قصيرة'};
-const subjects={mathAdd:'رياضيات',mathSub:'رياضيات',mathMul:'رياضيات',mathDiv:'رياضيات',mathCompare:'رياضيات',scienceMatter:'علوم',sciencePlant:'علوم',scienceHabit:'علوم',arabicLetter:'لغتي',arabicRead:'لغتي'};
+const types={mathAdd:'الجمع',mathSub:'الطرح',mathMul:'الضرب',mathDiv:'القسمة',mathCompare:'مقارنة الأعداد',scienceMatter:'حالات المادة',sciencePlant:'أجزاء النبات ووظائفها',scienceHabit:'حاجات الكائنات الحية',arabicLetter:'تمييز الحرف',arabicPicture:'مطابقة الصورة بالكلمة والحرف الأول',arabicRead:'فهم جملة قصيرة'};
+const subjects={mathAdd:'رياضيات',mathSub:'رياضيات',mathMul:'رياضيات',mathDiv:'رياضيات',mathCompare:'رياضيات',scienceMatter:'علوم',sciencePlant:'علوم',scienceHabit:'علوم',arabicLetter:'لغتي',arabicPicture:'لغتي',arabicRead:'لغتي'};
 const vocab=['باب','بيت','بطة','قلم','كتاب','كرسي','شمس','قمر','نجم','حصان','قطار','مدرسة','ولد','وردة','نخلة','نهر','بحر','جبل','توت','تفاح','تمر','لبن','أسد','سفينة','سمك','جمل','مطر','ثلج','رمان','صقر','طير','دجاج','خروف','زهر','عيد','غيم','فيل','يد','يوم','لسان','لعب','سلة','دلو','دفتر','سحاب','ذرة','جرس','حوت','بستان','صندوق','مفتاح','طاولة','نافذة','مركب','خيمة'];
 const ar=n=>String(n).replace(/\d/g,i=>'٠١٢٣٤٥٦٧٨٩'[Number(i)]);
 const objective=(row,n,kind,prompt,answer,options)=>({id:row.id+'I'+(n+1),type:kind,prompt,answer,rubric:'الإجابة المعيارية: '+(typeof answer==='boolean'?(answer?'صح':'خطأ'):answer),difficulty:'medium',estimatedMinutes:1,reference:row.reference,...(options?{options}: {})});
@@ -26,11 +26,19 @@ function original(row,grade,continuous){
    if(row.kind==='mathMul'){result=a*b;q='لدى صف '+ar(a)+' مجموعات، في كل مجموعة '+ar(b)+' أقلام. كم قلمًا؟';}
    if(row.kind==='mathDiv'){result=a;q='وزعت '+ar(a*b)+' بطاقات بالتساوي على '+ar(b)+' طلاب. كم بطاقة لكل طالب؟';}
    if(row.kind==='mathCompare'){const c=a+b;result=c;q='أي العددين أكبر: '+ar(a)+' أم '+ar(c)+'؟';}
-   const answer=ar(result),opts=[answer,ar(result===0?1:result-1),ar(result+2)];if(i%2===0)items.push(build(i,context[i%4]+' '+q,answer,i%3===0?[opts[1],answer,opts[2]]:[answer,opts[2],opts[1]]));else {const correct=i%4===1,shown=correct?result:result+1;items.push(objective(row,i,'true-false',context[i%4]+' '+q+' الإجابة المقترحة: '+ar(shown)+'.',correct));}
+   const answer=ar(result),opts=[answer,ar(result===0?1:result-1),ar(result+2)];if(grade<=2&&row.kind==='mathAdd'){const visual={kind:'count',groups:[a,b]};if(i%2===0)items.push({...build(i,'عدّ الدوائر في المجموعتين. كم عددها معًا؟',answer,i%3===0?[opts[1],answer,opts[2]]:[answer,opts[2],opts[1]]),visual});else {const correct=i%4===1,shown=correct?result:result+1;items.push({...objective(row,i,'true-false','عدد الدوائر في المجموعتين معًا '+ar(shown)+'.',correct),visual});}}else if(i%2===0)items.push(build(i,context[i%4]+' '+q,answer,i%3===0?[opts[1],answer,opts[2]]:[answer,opts[2],opts[1]]));else {const correct=i%4===1,shown=correct?result:result+1;items.push(objective(row,i,'true-false',context[i%4]+' '+q+' الإجابة المقترحة: '+ar(shown)+'.',correct));}
   }
  }else if(row.kind==='scienceMatter'||row.kind==='sciencePlant'||row.kind==='scienceHabit'){
   const facts={scienceMatter:[['ثلج','صلبة'],['قطرة ماء','سائلة'],['بخار الماء','غازية'],['حجر','صلبة'],['عصير','سائلة'],['الهواء','غازية'],['قطعة خشب','صلبة'],['زيت','سائلة']],sciencePlant:[['امتصاص الماء من التربة','الجذر'],['نقل الماء إلى الأوراق','الساق'],['صنع الغذاء باستخدام الضوء','الورقة'],['تثبيت النبات في التربة','الجذر'],['دعم الأوراق','الساق'],['القيام بالبناء الضوئي','الورقة']],scienceHabit:[['ترطيب الجسم','الماء'],['التنفس','الهواء'],['الحصول على الطاقة للنمو','الغذاء'],['الحماية في مكان مناسب','المأوى']]}[row.kind];const options=[...new Set(facts.map(x=>x[1]))];
   for(let i=0;i<facts.length*2;i++){const f=facts[(Math.floor(i/2)+base)%facts.length],answer=f[1],choices=[answer,...options.filter(x=>x!==answer)].slice(0,3),q=row.kind==='scienceMatter'?'ما حالة '+f[0]+'؟':row.kind==='sciencePlant'?'أي جزء من النبات يقوم بوظيفة '+f[0]+'؟':'ما الحاجة الأساسية التي يناسبها '+f[0]+'؟';if(i%2===0)items.push(build(i,context[i%4]+' '+q,answer,i%3===0?[choices[1],answer,choices[2]]:choices));else {const correct=i%4===1,shown=correct?answer:choices[1];items.push(objective(row,i,'true-false',context[i%4]+' '+q+' الإجابة المقترحة: '+shown+'.',correct));}}
+ }else if(row.kind==='arabicPicture'){
+  const names=[['قلم','pencil','ق'],['كتاب','book','ك'],['باب','door','ب']];
+  for(let i=0;i<names.length;i++){const [word,target,letter]=names[(i+base)%names.length],words=names.map(x=>x[0]),letters=names.map(x=>x[2]),visual={kind:'object',target};
+   items.push({...build(i*4,'اختر الكلمة المناسبة للرسم.',word,words),visual});
+   items.push({...build(i*4+1,'اختر الحرف الأول من اسم الشيء في الرسم.',letter,letters),visual});
+   items.push({...objective(row,i*4+2,'true-false','يبدأ اسم الشيء في الرسم بحرف ('+letter+').',true),visual});
+   items.push({...objective(row,i*4+3,'true-false','هذا رسم '+names[(i+base+1)%names.length][0]+'.',false),visual});
+  }
  }else if(row.kind==='arabicLetter'){
   const letter=text(row.param,2),withLetter=vocab.filter(w=>w.includes(letter)),without=vocab.filter(w=>!w.includes(letter));
   if(!letter||!/^\p{Script=Arabic}$/u.test(letter)||withLetter.length<2||without.length<2)fail(409,'اختر حرفًا له أمثلة مفيدة من القوالب المتاحة.');
@@ -39,6 +47,7 @@ function original(row,grade,continuous){
   const stories=[['ذهب سامي إلى المكتبة صباحًا.','أين ذهب سامي؟','المكتبة',['الحديقة','المدرسة']],['زرعت هدى وردة في فناء البيت.','ماذا زرعت هدى؟','وردة',['نخلة','شجرة']],['حمل عمر مظلة عندما هطل المطر.','ماذا حمل عمر؟','مظلة',['حقيبة','كتاب']],['أعاد ناصر القلم إلى زميله.','ماذا أعاد ناصر؟','القلم',['الدفتر','الكتاب']],['جلس الطفل قرب النافذة يقرأ قصة.','ماذا يقرأ الطفل؟','قصة',['رسالة','جدول']],['غسلت ريم التفاحة قبل أكلها.','ماذا غسلت ريم؟','التفاحة',['البرتقالة','الكمثرى']]];
   for(let i=0;i<stories.length*2;i++){const [story,q,a,others]=stories[(Math.floor(i/2)+base)%stories.length];if(i%2===0)items.push(build(i,'اقرأ: '+story+' '+q,a,[a,...others]));else {const yes=i%4===1;items.push(objective(row,i,'true-false','اقرأ: '+story+' الإجابة عن «'+q+'»: '+(yes?a:others[0])+'.',yes));}}
  }else fail(400,'هذا الناتج غير مدعوم بتوليد آمن؛ أدخله يدويًا بعد المراجعة.');
+ if(row.kind==='sciencePlant')for(const item of items){const part=item.type==='multiple-choice'?item.answer:item.prompt.includes('امتصاص الماء')||item.prompt.includes('تثبيت النبات')?'الجذر':item.prompt.includes('نقل الماء')||item.prompt.includes('دعم الأوراق')?'الساق':'الورقة';item.visual={kind:'plant',target:{الجذر:'root',الساق:'stem',الورقة:'leaf'}[part]};}
  if(continuous){const levels=row.levels;if(!Array.isArray(levels)||levels.length<2||levels.length>6||levels.some(x=>!text(x,120)))fail(400,'أدخل مستويات الأداء الفعلية المراجعة لهذا الناتج.');return items.slice(0,6).map((x,i)=>({...x,id:row.id+'P'+(i+1),type:'performance',prompt:'مهمة أداء: '+x.prompt,answer:typeof x.answer==='boolean'?(x.answer?'صح':'خطأ'):x.answer,rubric:{levels},options:undefined}));}
  return items;
 }

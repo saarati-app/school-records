@@ -7,7 +7,7 @@ from argparse import ArgumentParser
 from decimal import Decimal,InvalidOperation
 from collections import Counter
 from copy import deepcopy
-import json,re,sys,subprocess,os,unicodedata
+import json,re,sys,subprocess,os,unicodedata,hashlib,itertools
 import fitz
 from PIL import Image, ImageFont,ImageDraw
 from io import BytesIO
@@ -87,6 +87,30 @@ def part_positions(prompt,raw,overall):
  need(sum_points==overall,'Subpart marks do not add up to item mark')
  return parts
 
+def matching_pairs(raw):
+ # Legacy text is accepted only when every pair is explicit. No inference
+ # from question wording, no guessed distractors or Internet content.
+ if isinstance(raw,dict):pairs=list(raw.items())
+ elif isinstance(raw,list):
+  pairs=[]
+  for row in raw:
+   if isinstance(row,(tuple,list)) and len(row)==2:pairs.append(row)
+   elif isinstance(row,dict) and set(row)=={'term','definition'}:pairs.append((row['term'],row['definition']))
+   elif isinstance(row,str) and ('|' in row or ':' in row):
+    pairs.append(row.split('|' if '|' in row else ':',1))
+   else:raise ValueError('Matching requires explicit term | definition pairs')
+ elif isinstance(raw,str):return matching_pairs([p.strip() for p in raw.split('؛') if p.strip()])
+ else:raise ValueError('Invalid matching pairs')
+ need(2<=len(pairs)<=6,'Matching requires 2–6 explicit pairs')
+ pairs=[(clean(a,120,'matching term'),clean(b,120,'matching definition')) for a,b in pairs]
+ def norm(x):return re.sub(r'\s+',' ',unicodedata.normalize('NFKC',x)).strip()
+ need(len({norm(a) for a,b in pairs})==len(pairs) and len({norm(b) for a,b in pairs})==len(pairs),'Ambiguous matching pairs')
+ return pairs
+def matching_order(pairs):
+ # One deterministic non-identity rotation. No answer is aligned with its term.
+ perms=[ix for ix in itertools.permutations(range(len(pairs))) if all(j!=v for j,v in enumerate(ix))]
+ index=int(hashlib.sha256(json.dumps(pairs,ensure_ascii=False).encode()).hexdigest()[:8],16)%len(perms)
+ return [pairs[j] for j in perms[index]]
 def parse_model(m):
  need(isinstance(m,dict),'Invalid model')
  for k,n in [('schoolName',100),('academicYear',30),('grade',40),('subject',50),('variantCode',12)]:
@@ -118,11 +142,18 @@ def parse_model(m):
    need(iid not in seen,'Duplicate item id');seen.add(iid)
    i['prompt']=clean(i.get('prompt'),900,'item prompt')
    i['answer']=clean(i.get('answer'),900,'item answer')
+   if i['type']=='matching':
+    need(not i.get('visual'),'Matching visuals require reviewed pair-specific images')
+    i['matchPairs']=matching_pairs(i.get('matchingPairs',i['answer']))
+    i['matchKeyText']=''.join(b for a,b in matching_order(i['matchPairs']))
    if i.get('rubric') is not None and i['rubric']!='':
     i['rubric']=clean(i['rubric'],500,'rubric')
    if qualitative:need(i['type']=='performance' and i.get('mark') is None and i.get('partMarks') is None,'Qualitative worksheet cannot contain grades')
    i['markValue']=Decimal(0) if qualitative else dec(i.get('mark'));points+=i['markValue']
    i['partPositions']=[] if qualitative else part_positions(i['prompt'],i.get('partMarks'),i['markValue'])
+   if i['type']=='matching' and not i['partPositions']:
+    quant=i['markValue']*1000
+    if quant%len(i['matchPairs'])==0 and quant>=len(i['matchPairs']):i['matchingPerPair']=i['markValue']/len(i['matchPairs'])
    options=i.get('options') or []
    need(isinstance(options,list) and len(options)<=10,'Invalid options')
    opts=[]
@@ -521,6 +552,58 @@ def compact_mode(m):
  return m['mode']!='skill'
 def final_mode(m):
  return m['mode'].startswith('final-')
+def matching_content(content,item,key,width,early=False,tight=False):
+ # Native editable text for both columns; only the connecting dots/lines are
+ # an inline image (no externally sourced graphics). Same cells and dimensions
+ # on the student and teacher copy. The right column is never aligned by answer.
+ pairs=item['matchPairs'];order=matching_order(pairs);n=len(pairs)
+ reading=12 if early else 11
+ gap=2.65;right=(width-gap)*.48;left=width-gap-right
+ size=reading
+ linesA=[wrap_text(ar(j+1)+'. '+a,narrow_limit(right)) for j,(a,b) in enumerate(pairs)]
+ linesB=[wrap_text(label(j)+'. '+b,narrow_limit(left)) for j,(a,b) in enumerate(order)]
+ need(all(len(x)<=3 for x in linesA+linesB),'Matching phrase too long; shorten phrase')
+ heights=[max(14,14*max(len(a),len(b))) for a,b in zip(linesA,linesB)]
+ # A concise item instruction replaces the redundant legacy prompt when the
+ # source already contains explicit pairs. The terms and definitions are not
+ # changed; keep context if the teacher provided an additional distinct stem.
+ lead=cell_para(content,initial=True,line=1);add_run(lead,' ',size=2)
+ stem=item['prompt']
+ if not re.search(r'ص[ِّ]?ل كل عنصر|صل كل عنصر',stem) and not all(a in stem and b in stem for a,b in pairs):
+  lead=cell_para(content,line=14);add_run(lead,stem,size=reading)
+ table=set_table(content.add_table(rows=n+1,cols=3),[right,gap,left],frame=False)
+ set_cell_margin(table,top=0,bottom=0,start=0,end=0)
+ for j,word in [(0,'العمود (أ)'),(2,'العمود (ب)')]:
+  p=cell_para(table.cell(0,j),initial=True,center=True,line=13);add_run(p,word,BLACK,True,10)
+ row_keep(table.rows[0]);table.rows[0].height=Pt(13);table.rows[0].height_rule=WD_ROW_HEIGHT_RULE.EXACTLY
+ for j in range(n):
+  row=table.rows[j+1];row_keep(row);row.height=Pt(heights[j]);row.height_rule=WD_ROW_HEIGHT_RULE.EXACTLY
+  a,_,b=row.cells
+  for cell,value,align,color in [(a,linesA[j],WD_ALIGN_PARAGRAPH.RIGHT,BLACK),(b,linesB[j],WD_ALIGN_PARAGRAPH.LEFT,BLUE if key else BLACK)]:
+   cell.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.CENTER
+   p=cell_para(cell,initial=True,line=14);p.alignment=align
+   if cell is a:p.paragraph_format.left_indent=Pt(-4)
+   # Labels stay black, only reviewed answer definitions turn blue.
+   labeltext=(ar(j+1)+'. ') if cell is a else (label(j)+'. ')
+   raw=(pairs[j][0] if cell is a else order[j][1])
+   add_run(p,labeltext,BLACK,False,size);add_run(p,raw,color,False,size)
+  for p in a.paragraphs+b.paragraphs:p.paragraph_format.keep_with_next=j<n-1
+ center=table.cell(1,1).merge(table.cell(n,1));center.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.CENTER
+ for p in list(center.paragraphs)[1:]:p._p.getparent().remove(p._p)
+ # Image only contains the terminals and line paths. Text is native and editable.
+ # Line endpoints span the central gap; the text is aligned toward each dot.
+ scale=6;w=round((gap*72/2.54-2)*scale);h=round(sum(heights)*scale)
+ im=Image.new('RGBA',(w,h),(255,255,255,0));dr=ImageDraw.Draw(im)
+ ys=[round((sum(heights[:j])+heights[j]/2)*scale) for j in range(n)]
+ color='#'+(BLUE if key else BLACK);radius=round(2.0*scale);x1=w-radius-1;x2=radius+round(9*scale)
+ if key:
+  for j,pair in enumerate(pairs):dr.line([(x1,ys[j]),(x2,ys[order.index(pair)])],fill=color,width=round(.9*scale))
+ for y in ys:
+  for x in (x1,x2):dr.ellipse((x-radius,y-radius,x+radius,y+radius),fill=color)
+ buf=BytesIO();im.save(buf,format='PNG');buf.seek(0)
+ q=cell_para(center,initial=True,center=True,line=1);q.paragraph_format.line_spacing=1;q.add_run().add_picture(buf,width=Pt(w/scale),height=Pt(h/scale-1))
+ tail=content.paragraphs[-1];rtl_para(tail,line=1);add_run(tail,' ',BLACK,False,2)
+ return heights
 def compact_group(d,g,idx,points,key,choice_layout,formal=False,early=False,tight=False):
  separate=all(i['type'] in ('true-false','fill-blank') and len(i['answer'])<=60 for i in g['items'])
  widths=[.65,WIDTH-.65-1.85-(2.35 if separate else 0)]
@@ -546,6 +629,27 @@ def compact_group(d,g,idx,points,key,choice_layout,formal=False,early=False,tigh
   if formal:shade(number,'F8FAFB')
   newpara(number,ar(idx+1),BLACK,True,initial=True,center=True,line=14)
   content_width=widths[1]
+  if item['type']=='matching':
+   heights=matching_content(content,item,key,content_width,early,tight);height=17+sum(heights)
+   if len(g['items'])==1:number.paragraphs[0].clear()
+   if 'matchingPerPair' in item:
+    pm=cell_para(mark,initial=True,center=True,line=15);add_run(pm,' ',size=2)
+    for h in heights:
+     pm=cell_para(mark,center=True,line=h)
+     if key or formal:add_run(pm,ar(item['matchingPerPair'])+' درجة',RED if key else BLACK,True,9)
+     else:add_run(pm,' ',BLACK,False,9)
+   else:
+    pm=cell_para(mark,initial=True,center=True,line=14)
+    if key or formal:add_run(pm,ar(item['markValue'])+' درجة',RED if key else BLACK,True,9)
+    else:add_run(pm,' ',BLACK,False,9)
+   # Explicit marked subparts are never silently dropped.
+   if item['partPositions'] and (key or formal):
+    for start,end,v in item['partPositions']:
+     pp=cell_para(mark,center=True,line=12);add_run(pp,item['prompt'][start:end]+' '+ar(v)+' درجة',RED if key else BLACK,True,9)
+   need(height<=540,'Matching block too tall')
+   for c in row.cells:
+    for pp in c.paragraphs:pp.paragraph_format.keep_with_next=False
+   continue
   spec=item.get('visual');side=bool(spec and spec.get('kind') in ('object','count','subtract','plant','weather','face','clock') and (spec.get('kind')!='count' or sum(spec.get('groups',[]))<=7) and (spec.get('kind')!='subtract' or spec.get('total',0)<=8))
   textcell=content;imagecell=content
   if side:
@@ -882,7 +986,7 @@ def validate_pdfs(work,expected,model,pages=None):
  qualitative=model['mode']=='skill'
  compact=compact_mode(model)
  xa=anchors(a,qualitative=qualitative,item_size=9 if compact else 11);ya=anchors(b,qualitative=qualitative,item_size=9 if compact else 11)
- marked_count=expected+sum(len(i['partPositions']) for g in model['groups'] for i in g['items'])
+ marked_count=expected+sum(len(i['partPositions'])+(len(i['matchPairs'])-1 if 'matchingPerPair' in i else 0) for g in model['groups'] for i in g['items'])
  if compact:
   sg=[q for q in xa if q[1]=='group'];kg=[q for q in ya if q[1]=='group']
   need(len(sg)==len(kg)==len(model['groups']),'Rendered question heading missing')
@@ -903,7 +1007,7 @@ def validate_pdfs(work,expected,model,pages=None):
  def colored(d,col):
   return ''.join(s['text'] for p in d for block in p.get_text('dict')['blocks'] if 'lines' in block
    for line in block['lines'] for s in line['spans'] if s['color']==col)
- expected_chars=norm_chars(''.join(i['answer'] for g in model['groups'] for i in g['items']))
+ expected_chars=norm_chars(''.join(i.get('matchKeyText',i['answer']) for g in model['groups'] for i in g['items']))
  need(not colored(a,int(BLUE,16)),'Unexpected answer ink on student paper')
  visible_blue=colored(b,int(BLUE,16))
  need(bool(visible_blue),'Answer ink missing')
@@ -953,7 +1057,7 @@ def main():
   # If a short monthly exam spills just a few items, try one modestly more
   # compact setting before adding a continuation; never reduce A4 dimensions
   # or early-grade question lettering below 12 pt.
-  if m['mode'].startswith('monthly') and 1<n<=2 and count>=8 and last_count<=max(2,count//5) and not tight:
+  if m['mode'].startswith('monthly') and 1<n<=2 and count>=8 and (last_count<=max(2,count//5) or any(i['type']=='matching' for g in m['groups'] for i in g['items']) and last_count<=max(5,count//3)) and not tight:
    tight=True;pages=n;continue
   if n==pages and not orphans and tail_ok:break
   if not tail_ok:

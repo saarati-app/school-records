@@ -14,6 +14,43 @@ const subjects={mathMoney:'رياضيات',mathClock:'رياضيات',arabicInit
 const vocab=['باب','بيت','بطة','قلم','كتاب','كرسي','شمس','قمر','نجم','حصان','قطار','مدرسة','ولد','وردة','نخلة','نهر','بحر','جبل','توت','تفاح','تمر','لبن','أسد','سفينة','سمك','جمل','مطر','ثلج','رمان','صقر','طير','دجاج','خروف','زهر','عيد','غيم','فيل','يد','يوم','لسان','لعب','سلة','دلو','دفتر','سحاب','ذرة','جرس','حوت','بستان','صندوق','مفتاح','طاولة','نافذة','مركب','خيمة'];
 const ar=n=>String(n).replace(/\d/g,i=>'٠١٢٣٤٥٦٧٨٩'[Number(i)]);
 const objective=(row,n,kind,prompt,answer,options)=>({id:row.id+'I'+(n+1),type:kind,prompt,answer,rubric:'الإجابة المعيارية: '+(typeof answer==='boolean'?(answer?'صح':'خطأ'):answer),difficulty:'medium',estimatedMinutes:1,reference:row.reference,...(options?{options}: {})});
+// Matching is optional and separate from the existing automatic blueprint.
+// Generate only on reviewed outcomes for which reliable one-to-one examples
+// can be constructed without guessing a missing lesson or copying exercises.
+function matchingOriginal(row,grade){
+ const blocks=[];
+ for(const difficulty of ['easy','medium'])for(let variant=0;variant<3;variant++){
+  let pairs=[];
+  if(['mathMoney','mathClock','mathAdd','mathSub','mathMul','mathDiv','mathCompare'].includes(row.kind)){
+   for(let j=0;j<4;j++){
+    const k=variant*4+j+1,step=difficulty==='easy'?1:2;
+    if(row.kind==='mathMoney'){const a=[1,2,5,10][j],b=[1,2,5,10,50][variant+(difficulty==='medium'?1:0)];pairs.push([ar(a)+' + '+ar(b)+(difficulty==='medium'?' + ١':'')+' ريالًا',ar(a+b+(difficulty==='medium'?1:0))+' ريالًا']);}
+    else if(row.kind==='mathClock'){const hour=(k-1)%12+1,h=difficulty==='easy'?hour:(hour%12)+1;pairs.push([difficulty==='easy'?'الساعة '+ar(hour)+' تمامًا':'بعد ساعة من '+ar(hour)+':٠٠',ar(h)+':٠٠']);}
+    else if(row.kind==='mathAdd'){const sum=grade===1?3+j+(difficulty==='medium'?3:0):k+step+step+j;const a=grade===1?1+variant%Math.min(3,sum-1):k+step,b=sum-a;pairs.push([ar(a)+' + '+ar(b),ar(sum)]);}
+    else if(row.kind==='mathSub'){const result=grade===1?1+j+(difficulty==='medium'?2:0):k+step;const b=grade===1?1+variant:step+j,a=result+b;pairs.push([ar(a)+' − '+ar(b),ar(result)]);}
+    else if(row.kind==='mathMul'){const a=k+step,b=step+1;pairs.push([ar(a)+' × '+ar(b),ar(a*b)]);}
+    else if(row.kind==='mathDiv'){const a=k+step,b=step+1;pairs.push([ar(a*b)+' ÷ '+ar(b),ar(a)]);}
+    else if(row.kind==='mathCompare'){const a=k+step,b=a+step;pairs.push(['الأكبر بين '+ar(a)+' و'+ar(b),ar(b)]);}
+   }
+  }else{
+   const options={
+    sciencePlant:[['الجذر','يثبت النبات في التربة'],['الساق','ينقل الماء داخل النبات'],['الورقة','تصنع الغذاء'],['البذرة','ينمو منها نبات جديد']],
+    sciencePlantParts:[['الجذر','يثبت النبات في التربة'],['الساق','يسند الأوراق'],['الورقة','تصنع الغذاء'],['البذرة','تنمو لتكوّن نباتًا جديدًا']],
+    scienceMatter:[['الصلبة','لها شكل ثابت'],['السائلة','تأخذ شكل الوعاء'],['الغازية','تنتشر في الحيز المتاح']],
+    scienceHabitat:[['الجمل','بيئة صحراوية'],['السمكة','بيئة مائية'],['الدب القطبي','بيئة قطبية باردة']],
+    scienceWeather:[['الرياح','هواء يتحرك'],['المطر','قطرات ماء تهطل'],['الثلج','بلورات جليد تهطل'],['الغيم','قطرات ماء في الجو']],
+    scienceWeatherReview:[['الرياح','هواء يتحرك'],['المطر','قطرات ماء تهطل'],['الثلج','بلورات جليد تهطل'],['الغيم','قطرات ماء في الجو']],
+    scienceDayNight:[['النهار','وقت ظهور الشمس في منطقتنا'],['الليل','وقت غياب الشمس عن منطقتنا'],['دوران الأرض حول نفسها','سبب تعاقب الليل والنهار']]
+   }[row.kind];
+   // A genuine concept set must not masquerade as six distinct banks.
+   // One reviewed concept set is offered; additional forms need more reviewed items.
+   if(options&&variant===0&&difficulty==='easy')pairs=options;
+  }
+  if(pairs.length<2||new Set(pairs.map(x=>x[0])).size!==pairs.length||new Set(pairs.map(x=>x[1])).size!==pairs.length)continue;
+  blocks.push({id:row.id+'M'+difficulty+variant,type:'matching',prompt:'صِل كل عنصر بما يناسبه.',answer:Object.fromEntries(pairs),rubric:'درجة متساوية لكل زوج مطابق',difficulty,estimatedMinutes:3,reference:row.reference});
+ }
+ return blocks;
+}
 function original(row,grade,continuous){
  const n=24,items=[],base=Number.parseInt(sha(grade+'|'+row.id+'|'+row.reference).slice(0,6),16)%13;
  const build=(i,q,a,opts)=>objective(row,i,'multiple-choice',q,a,opts);
@@ -103,7 +140,7 @@ function original(row,grade,continuous){
  }
  if(row.kind==='sciencePlant')for(const item of items.filter((_,i)=>i%2===0)){const part=item.type==='multiple-choice'?item.answer:item.prompt.includes('امتصاص الماء')||item.prompt.includes('تثبيت النبات')?'الجذر':item.prompt.includes('نقل الماء')||item.prompt.includes('دعم الأوراق')?'الساق':'الورقة';item.visual={kind:'plant',target:{الجذر:'root',الساق:'stem',الورقة:'leaf'}[part]};}
  if(continuous){const levels=row.levels;if(!Array.isArray(levels)||levels.length<2||levels.length>6||levels.some(x=>!text(x,120)))fail(400,'أدخل مستويات الأداء الفعلية المراجعة لهذا الناتج.');return (['sciencePlantParts','scienceHabitat'].includes(row.kind)?items:items.slice(0,6)).map((x,i)=>({...x,id:row.id+'P'+(i+1),type:'performance',prompt:'مهمة أداء: '+x.prompt+(x.type==='multiple-choice'&&x.options?' ('+x.options.join(' / ')+')':''),answer:typeof x.answer==='boolean'?(x.answer?'صح':'خطأ'):x.answer,rubric:{levels},options:undefined}));}
- return items;
+ return items.concat(matchingOriginal(row,grade));
 }
 function build({book,meta,scope,draft}){
  if(!book||book.status!=='verified'||book.sha256!==draft?.fileSha256||!Array.isArray(draft?.pages)||book.pages!==draft.pages.length||book.bytes!==draft?.bytes||book.grade!==meta.grade||key(book.subject)!==key(meta.subject)||book.academicEdition!==String(scope.academicYear)||book.semester!==Number(scope.semester)||draft.reviewed!==true)fail(409,'راجع مطابقة الكتاب الرسمي والفصل والتكليف وجميع الصفحات أولًا.');
@@ -132,9 +169,13 @@ function build({book,meta,scope,draft}){
  const index={version:1,bookId:book.id,bookSha256:book.sha256,academicEdition:book.academicEdition,semester:book.semester,grade:book.grade,subject:book.subject,pages,scannedPages:pages.filter(p=>p.scanned!==false).length,coverage,visualReviewedPages:[...visuallyReviewed].map(([number,imageSha256])=>({number,imageSha256})),excludedPages:excluded,outcomes,lessonRanges:lessons.map(l=>({id:l.id,title:l.title,page:l.page})),attestation:'مراجعة المعلم لاستخراج محلي؛ ليس تصنيفًا وزاريًا آليًا'};
  if(!only(draft.policy,['reference','edition','modes'])||!text(draft.policy.reference,350)||!text(draft.policy.edition,100)||!draft.policy.modes||typeof draft.policy.modes!=='object')fail(400,'حدد مرجع سياسة التقويم الفعلي.');
  const allowed=continuous?['skill']:coverage==='selected-practice'?['diagnostic','remedial-pre','remedial-post']:['diagnostic','remedial-pre','remedial-post','monthly1','monthly2','final-first','final-alternate','final-second'];
- const modeTypes=continuous?['performance']:['multiple-choice','true-false'],modes={};
+ // Optional matching blocks must never make an existing source invalid because
+ // a concept set was repeated across reviewed lessons. Keep the first exact set;
+ // distinct reviewed source items and all prior nonmatching items remain intact.
+ const seenMatching=new Set();for(const lesson of lessons)for(const skill of lesson.skills)skill.items=skill.items.filter(i=>{if(i.type!=='matching')return true;const identity=JSON.stringify(Object.entries(i.answer).sort(([a],[b])=>a.localeCompare(b)));if(seenMatching.has(identity))return false;seenMatching.add(identity);return true;});
+ const availableMatching=!continuous&&lessons.some(l=>l.skills.some(s=>s.items.some(i=>i.type==='matching'))),modeTypes=continuous?['performance']:['multiple-choice','true-false',...(availableMatching?['matching']:[])],modes={};
  for(const [name,v] of Object.entries(draft.policy.modes)){if(!allowed.includes(name)||!only(v,['total','minutes','minItemsPerSkill'])||name==='final-second'&&scope.semester!==2)fail(400,'راجع نمط التقويم المعتمد.');modes[name]={...v,types:modeTypes,allowedSemesters:[book.semester]};}
- const source=M.validateSource({title:book.label+(coverage==='selected-practice'?' — نطاق تدريبي جزئي مراجع':' — بنك بنود أصلي مقترح'),edition:book.academicEdition+' / فصل '+book.semester,grade:meta.grade,subject:meta.subject,reference:book.fileUrl+' | SHA256 '+book.sha256+' | فهرس '+sha(index),policy:{reference:draft.policy.reference,edition:draft.policy.edition,approved:true,assessment:continuous?'continuous':'written',weightMethod:'outcomes',modes},lessons},meta.grade,meta.subject);
+ const source=M.validateSource({title:book.label+(coverage==='selected-practice'?' — نطاق تدريبي جزئي مراجع':' — بنك بنود أصلي مقترح'),edition:book.academicEdition+' / فصل '+book.semester,grade:meta.grade,subject:meta.subject,reference:book.fileUrl+' | SHA256 '+book.sha256+' | فهرس '+sha(index),policy:{reference:draft.policy.reference,edition:draft.policy.edition,approved:true,assessment:continuous?'continuous':'written',weightMethod:'outcomes',...(availableMatching?{manualOnlyMatching:true}:{}),modes},lessons},meta.grade,meta.subject);
  return {source,index};
 }
 module.exports={types,subjects,build};

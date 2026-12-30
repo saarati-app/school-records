@@ -57,11 +57,25 @@ class NativeFramedLayout(unittest.TestCase):
      self.assertIsNotNone(rs._tr.get_or_add_trPr().find(qn('w:cantSplit')))
      self.assertEqual(rs.cells[0].text,rp.ar(n+1))
      self.assertEqual(rs.cells[-1].text,rk.cells[-1].text)
-     self.assertEqual(str(rk.cells[-1].paragraphs[0].runs[0].font.color.rgb),rp.RED)
-     self.assertEqual(str(rs.cells[-1].paragraphs[0].runs[0].font.color.rgb),rp.BLACK)
-     self.assertFalse(any(str(r.font.color.rgb)==rp.BLUE for c in rs.cells for p in c.paragraphs for r in p.runs))
-     blue=''.join(r.text for c in rk.cells for p in c.paragraphs for r in p.runs if str(r.font.color.rgb)==rp.BLUE)
-     self.assertEqual(rp.norm_chars(blue),rp.norm_chars(it['answer']))
+     if it['type']=='matching':
+      self.assertTrue(any(str(r.font.color.rgb)==rp.RED for r in rk.cells[-1].paragraphs[-1].runs))
+      self.assertTrue(all(str(r.font.color.rgb)!=rp.RED for pp in rs.cells[-1].paragraphs for r in pp.runs))
+      ps=rp.matching_pairs(it['answer']);order=rp.matching_order(ps);self.assertTrue(all(a!=b for a,b in zip(ps,order)))
+      self.assertEqual(len(rs.cells[1].tables),1);self.assertEqual(len(rk.cells[1].tables),1)
+      ts2,tk2=rs.cells[1].tables[0],rk.cells[1].tables[0]
+      self.assertEqual(len(ts2.rows),len(ps)+1)
+      for j,(term,_) in enumerate(ps):
+       self.assertIn(term,ts2.cell(j+1,0).text)
+       self.assertIn(order[j][1],ts2.cell(j+1,2).text)
+       self.assertIn(order[j][1],tk2.cell(j+1,2).text)
+       self.assertFalse(any(str(r.font.color.rgb)==rp.BLUE for pp in ts2.cell(j+1,2).paragraphs for r in pp.runs))
+       self.assertEqual(''.join(r.text for pp in tk2.cell(j+1,2).paragraphs for r in pp.runs if str(r.font.color.rgb)==rp.BLUE),order[j][1])
+     else:
+      self.assertEqual(str(rk.cells[-1].paragraphs[0].runs[0].font.color.rgb),rp.RED)
+      self.assertEqual(str(rs.cells[-1].paragraphs[0].runs[0].font.color.rgb),rp.BLACK)
+      self.assertFalse(any(str(r.font.color.rgb)==rp.BLUE for c in rs.cells for p in c.paragraphs for r in p.runs))
+      blue=''.join(r.text for c in rk.cells for p in c.paragraphs for r in p.runs if str(r.font.color.rgb)==rp.BLUE)
+      self.assertEqual(rp.norm_chars(blue),rp.norm_chars(it['answer']))
      if it['type']=='multiple-choice':
       self.assertTrue(all(op in rs.cells[1].text for op in it['options']))
    print(f'FRAMED_NATIVE_ROWS_AND_A4_MATCHED_{count}_ITEMS_{pages}_PAGES')

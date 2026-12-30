@@ -13,7 +13,7 @@ const only=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).e
 const finalModes={'final-first':'first','final-alternate':'alternate','final-second':'second'};
 const formalModes=new Set(['monthly1','monthly2',...Object.keys(finalModes)]);const requiresControl=mode=>Object.hasOwn(finalModes,mode);const modes=new Set([...formalModes,'diagnostic','remedial-pre','remedial-post','nafis','skill']);
 const renderText=x=>typeof x==='boolean'?(x?'صح':'خطأ'):typeof x==='string'?x:typeof x==='number'?String(x):Array.isArray(x)?x.map(renderText).join('؛ '):x&&typeof x==='object'?Object.entries(x).map(([k,v])=>k+': '+renderText(v)).join('؛ '):'';
-const renderedGroups=groups=>groups.map(g=>({...g,items:g.items.map(i=>({...i,answer:renderText(i.answer),rubric:i.type==='performance'&&Array.isArray(i.rubric?.levels)?i.rubric.levels.join('؛ '):renderText(i.rubric)}))}));
+const renderedGroups=groups=>groups.map(g=>({...g,items:g.items.map(i=>({...i,answer:renderText(i.answer),...(i.type==='matching'?{matchingPairs:i.answer}:{}),rubric:i.type==='performance'&&Array.isArray(i.rubric?.levels)?i.rubric.levels.join('؛ '):renderText(i.rubric)}))}));
 // Demo marking follows the approved source metadata, not a generation request.
 const trialSource=x=>[x?.title,x?.edition].some(v=>typeof v==='string'&&['تجربة فقط','تجربة تصدير فقط','عرض فني تجريبي'].some(prefix=>norm(v).startsWith(prefix)));
 const etecReference=x=>{if(typeof x!=='string')return false;try{const u=new URL(x.trim());return u.protocol==='https:'&&!u.username&&!u.password&&(!u.port||u.port==='443')&&(u.hostname==='etec.gov.sa'||u.hostname.endsWith('.etec.gov.sa'))&&u.pathname!=='/';}catch{return false;}};

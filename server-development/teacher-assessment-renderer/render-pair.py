@@ -14,7 +14,7 @@ from io import BytesIO
 from docx import Document
 from docx.shared import Pt,Cm,RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.enum.table import WD_TABLE_ALIGNMENT,WD_CELL_VERTICAL_ALIGNMENT,WD_TABLE_DIRECTION
+from docx.enum.table import WD_TABLE_ALIGNMENT,WD_CELL_VERTICAL_ALIGNMENT,WD_TABLE_DIRECTION,WD_ROW_HEIGHT_RULE
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.table import Table
@@ -22,9 +22,12 @@ from docx.text.paragraph import Paragraph
 from docx.text.run import Run
 
 BLACK='000000';RED='B91C1C';BLUE='174EA6'
-FONT='Noto Sans Arabic';WIDTH=18.6
+FONT='Noto Sans Arabic';WIDTH=16.5
+GRID='718096';LIGHT='F4F7F8';HEADER='EAF0F3'
+NUMBER_WIDTH=.85;MARK_WIDTH=2.05;ANSWER_WIDTH=2.85
 NUMS=str.maketrans('0123456789.','٠١٢٣٤٥٦٧٨٩٫')
 LETTERS='أبجدهوزحطيكلمنسعفصقرشتثخذضظغ'
+GRADE_NAMES={'1':'الأول الابتدائي','2':'الثاني الابتدائي','3':'الثالث الابتدائي','4':'الرابع الابتدائي','5':'الخامس الابتدائي','6':'السادس الابتدائي'}
 MODES={
 'monthly1':'الاختبار الشهري التحريري – الفترة الأولى',
 'monthly2':'الاختبار الشهري التحريري – الفترة الثانية',
@@ -88,6 +91,8 @@ def parse_model(m):
  need(isinstance(m,dict),'Invalid model')
  for k,n in [('schoolName',100),('academicYear',30),('grade',40),('subject',50),('variantCode',12)]:
   m[k]=clean(str(m.get(k,'')),n,k)
+ if m.get('section') is not None:m['section']=clean(str(m['section']),40,'section')
+ need(isinstance(m.get('trialOnly',False),bool),'Invalid trial marker')
  sem=str(m.get('semester',''))
  term={'1':'الأول','2':'الثاني','الأول':'الأول','الثاني':'الثاني','first':'الأول','second':'الثاني','١':'الأول','٢':'الثاني'}.get(sem)
  need(term,'Invalid semester')
@@ -161,15 +166,86 @@ def keep_table(t):
   trPr=row._tr.get_or_add_trPr();cs=OxmlElement('w:cantSplit');trPr.append(cs)
   for c in row.cells:
    for p in c.paragraphs:p.paragraph_format.keep_with_next=True
-def no_borders(t):
- borders=OxmlElement('w:tblBorders')
- for side in ['top','left','bottom','right','insideH','insideV']:
-  e=OxmlElement('w:'+side);e.set(qn('w:val'),'nil');borders.append(e)
- t._tbl.tblPr.append(borders)
+def xml_attr(el,tag,value):el.set(qn('w:'+tag),str(value))
+def set_borders(parent,tag,rows,color=GRID,size=5):
+ old=parent.find(qn('w:'+tag))
+ if old is not None:parent.remove(old)
+ b=OxmlElement('w:'+tag)
+ for side in rows:
+  e=OxmlElement('w:'+side);xml_attr(e,'val','single');xml_attr(e,'sz',size);xml_attr(e,'color',color);b.append(e)
+ parent.append(b)
+def shade(cell,color=LIGHT):
+ pr=cell._tc.get_or_add_tcPr();old=pr.find(qn('w:shd'))
+ if old is not None:pr.remove(old)
+ e=OxmlElement('w:shd');xml_attr(e,'val','clear');xml_attr(e,'fill',color);pr.append(e)
+def set_cell_margin(t,top=35,bottom=35,start=65,end=65):
+ pr=t._tbl.tblPr;old=pr.find(qn('w:tblCellMar'))
+ if old is not None:pr.remove(old)
+ e=OxmlElement('w:tblCellMar')
+ # left/right supported consistently by older Word & Writer.
+ for k,v in [('top',top),('bottom',bottom),('left',start),('right',end)]:
+  x=OxmlElement('w:'+k);xml_attr(x,'w',v);xml_attr(x,'type','dxa');e.append(x)
+ pr.append(e)
+def set_table(t,widths,frame=True):
+ t.autofit=False;t.alignment=WD_TABLE_ALIGNMENT.CENTER;t.table_direction=WD_TABLE_DIRECTION.RTL
+ for j,width in enumerate(widths):t.columns[j].width=Cm(width)
+ for row in t.rows:
+  for j,c in enumerate(row.cells):c.width=Cm(widths[j]);c.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.TOP
+ set_cell_margin(t)
+ if frame:set_borders(t._tbl.tblPr,'tblBorders',['top','bottom','left','right','insideH','insideV'])
+ return t
+def row_keep(row):
+ tr=row._tr.get_or_add_trPr()
+ if tr.find(qn('w:cantSplit')) is None:tr.append(OxmlElement('w:cantSplit'))
+def scale_template_table(t):
+ # Keep template cell merges and identity layout; scale native grid and every
+ # unique cell width to the same reference content width.
+ previous=sum(c.width.cm for c in t.columns);ratio=WIDTH/previous
+ for c in t.columns:c.width=Cm(c.width.cm*ratio)
+ for row in t.rows:
+  for tc in row._tr.tc_lst:
+   pr=tc.get_or_add_tcPr();w=pr.find(qn('w:tcW'))
+   if w is not None and w.get(qn('w:type'))=='dxa':xml_attr(w,'w',round(int(w.get(qn('w:w')))*ratio))
+ row_keep(t.rows[0])
+def score_table_format(t):
+ widths=[1.6,1.9,1.4,2.2,1.6,1.4,1.6,1.4,1.7,1.7]
+ need(abs(sum(widths)-WIDTH)<.01,'Invalid score ledger width')
+ for j,width in enumerate(widths):t.columns[j].width=Cm(width)
+ for row in t.rows:
+  row.height=Pt(13);row.height_rule=WD_ROW_HEIGHT_RULE.AT_LEAST
+  pos=0
+  for tc in row._tr.tc_lst:
+   pr=tc.get_or_add_tcPr();sp=pr.find(qn('w:gridSpan'));n=int(sp.get(qn('w:val'))) if sp is not None else 1
+   w=pr.find(qn('w:tcW'))
+   if w is not None:xml_attr(w,'w',round(sum(widths[pos:pos+n])*567));xml_attr(w,'type','dxa')
+   pos+=n
+  row_keep(row)
+  for c in row.cells:
+   for para in c.paragraphs:
+    para.paragraph_format.line_spacing=Pt(13)
+    para.paragraph_format.space_before=Pt(0);para.paragraph_format.space_after=Pt(0)
+    for run in para.runs:
+     run.font.size=Pt(9)
+     pr=run._r.get_or_add_rPr();sz=pr.find(qn('w:szCs'))
+     if sz is not None:xml_attr(sz,'val',18)
+ set_cell_margin(t,top=14,bottom=14,start=40,end=40)
+def page_frame(d):
+ # Reference has a clean fine black page frame, content inset inside it.
+ # This is a Word section property, not an overlay on the resulting PDF.
+ for section in d.sections:
+  section.left_margin=Cm(2.25);section.right_margin=Cm(2.25)
+  section.top_margin=Cm(1.80);section.bottom_margin=Cm(1.80)
+  sect=section._sectPr;old=sect.find(qn('w:pgBorders'))
+  if old is not None:sect.remove(old)
+  b=OxmlElement('w:pgBorders');xml_attr(b,'offsetFrom','page');xml_attr(b,'display','allPages')
+  for side in ('top','left','bottom','right'):
+   e=OxmlElement('w:'+side);xml_attr(e,'val','single');xml_attr(e,'sz',8);xml_attr(e,'space',31);xml_attr(e,'color',BLACK);b.append(e)
+  # Preserve schema ordering relative to later section properties.
+  margin=sect.find(qn('w:pgMar'));margin.addnext(b)
+ for shape in d.inline_shapes:
+  if shape.width.cm>3.4:
+   ratio=3.4/shape.width.cm;shape.width=Cm(3.4);shape.height=round(shape.height*ratio)
 def label(n): return LETTERS[n] if n<len(LETTERS) else ar(n+1)
-# Compute explicit answer line count using font width including Arabic shaping.
-# Layout reserves same number of 17-point lines in both documents. Long answers
-# are split by words and rejected if impossible to accommodate; no tiny fonts.
 FONT_PATH=os.environ.get('HANI_ASSESSMENT_FONT','/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf')
 F=ImageFont.truetype(FONT_PATH,44)
 def wrap_text(x,limit=1400):
@@ -186,55 +262,152 @@ def wrap_text(x,limit=1400):
    else:row=candidate
   out.append(row)
  return out or ['']
-def newpara(cell,text,color=BLACK,bold=False,initial=False,keep=True,center=False):
+def newpara(cell,text,color=BLACK,bold=False,initial=False,keep=False,center=False,line=15):
  p=cell.paragraphs[0] if initial else cell.add_paragraph()
- rtl_para(p,center,keep);add_run(p,text,color,bold);return p
-def add_item(d,item,index,key):
- # Prompt and point labels are in the SAME paragraph. Answer area uses fixed
- # prewrapped line slots shared by student and key; rubric has reserved lines.
- t=d.add_table(rows=1,cols=1)
- t.autofit=False;t.alignment=WD_TABLE_ALIGNMENT.CENTER;t.table_direction=WD_TABLE_DIRECTION.RTL
- t.columns[0].width=Cm(WIDTH);c=t.cell(0,0);c.width=Cm(WIDTH);c.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.TOP
- no_borders(t);row=t.rows[0];tr=row._tr.get_or_add_trPr();tr.append(OxmlElement('w:cantSplit'))
- p=c.paragraphs[0];rtl_para(p,keep=True)
- add_run(p,label(index)+') ',BLACK,True)
- add_run(p,'('+ar(item['markValue'])+' درجة)\u00a0',RED if key else BLACK,True)
+ rtl_para(p,center,keep,line=line);add_run(p,text,color,bold);return p
+def cell_para(cell,initial=False,center=False,keep=False,line=15):
+ p=cell.paragraphs[0] if initial else cell.add_paragraph()
+ rtl_para(p,center,keep,line=line)
+ return p
+def narrow_limit(cm):return int((cm*72/2.54-8)*4*.93)
+def group_header(d,g,idx,points,key):
+ # Same frame / left two-cell score box as reference. Heading remains at
+ # approved 12pt for strict PDF position verification.
+ widths=[WIDTH-1.30,1.30]
+ t=set_table(d.add_table(rows=2,cols=2),widths)
+ title=t.cell(0,0).merge(t.cell(1,0));title.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.CENTER
+ shade(title,HEADER);p=title.paragraphs[0];rtl_para(p,keep=True,line=18);add_run(p,'السؤال '+ar(idx)+': '+g['title'],BLACK,True,12)
+ for row in t.rows:row_keep(row)
+ for r,value in [(0,ar(points) if key else ' '),(1,ar(points))]:
+  c=t.cell(r,1);shade(c,HEADER if r==1 else 'FFFFFF');c.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.CENTER
+  newpara(c,value,RED if key else BLACK,True,initial=True,keep=True,center=True,line=15)
+ keep_table(t)
+ return t
+def same_text(a,b):return ' '.join(a.split())==' '.join(b.split())
+def item_rubric(item):
+ rub=item.get('rubric') or ''
+ # Objective rubrics that just repeat the answer need not be printed twice;
+ # all distinctive guidance remains private and has paired reserved space.
+ if same_text(rub,item['answer']):return ''
+ # These fixed categorical phrases repeat exactly the asserted truth value,
+ # so they are not a separate explanatory rubric. Never remove other prose.
+ if item['type']=='true-false':
+  truth={'صح','صحيح','true'};falsehood={'خطأ','خاطئ','false'}
+  if item['answer'] in truth and rub.strip() in ('العبارة صحيحة','عبارة صحيحة'):return ''
+  if item['answer'] in falsehood and rub.strip() in ('العبارة خاطئة','عبارة خاطئة','العبارة غير صحيحة','عبارة غير صحيحة','العبارة خطأ','عبارة خطأ'):return ''
+ return rub
+def item_prompt(p,item,key):
  cursor=0
  for _,end,value in item['partPositions']:
   add_run(p,item['prompt'][cursor:end],BLACK)
   add_run(p,' ('+ar(value)+' درجة)\u00a0',RED if key else BLACK,True)
   cursor=end
  add_run(p,item['prompt'][cursor:],BLACK)
- for j,op in enumerate(item['displayOptions']):
-  newpara(c,'('+label(j)+') '+op)
- # Keep prompt, choices, answers in one item row. Limit high enough for
- # intended normal content while a too-long item fails rather than clipping.
- ans=wrap_text(item['answer'])
- rub=wrap_text(item['rubric']) if item.get('rubric') else []
- need(len(ans)+len(rub)+len(item['displayOptions'])<=18,'Item too tall for one page')
- newpara(c,'الإجابة:',BLACK,True)
- for text in ans:
-  newpara(c,text if key else '................................................................................',BLUE if key else BLACK,False)
- if rub:
-  rp=newpara(c,'سلم التصحيح:' if key else ' ',RED if key else BLACK,True);rp.alignment=WD_ALIGN_PARAGRAPH.RIGHT
-  for text in rub:
-   rp=newpara(c,text if key else ' ',RED if key else BLACK);rp.alignment=WD_ALIGN_PARAGRAPH.RIGHT
- # Last line ends the item. Avoid forcing next item onto same page.
- c.paragraphs[-1].paragraph_format.keep_with_next=False
- # Final tiny spacer independent of text content.
- p=d.add_paragraph();rtl_para(p,line=5);p.paragraph_format.space_after=Pt(2);add_run(p,' ',BLACK,False,2)
+def response_rule(p):
+ pr=p._p.get_or_add_pPr();b=OxmlElement('w:pBdr')
+ for side in ('bottom','between'):
+  e=OxmlElement('w:'+side);xml_attr(e,'val','dotted');xml_attr(e,'sz',5);xml_attr(e,'space',1);xml_attr(e,'color','A0A8B3');b.append(e)
+ pr.append(b)
+def answer_area(cell,item,key,width,initial=False,compact=False):
+ ans=wrap_text(item['answer'],narrow_limit(width))
+ slots=max(len(ans),len(item['partPositions']),2 if item['type'] in ('short-answer','performance') else 1)
+ need(slots<=18,'Item answer too tall for one page')
+ # Both variants have the same number of writing lines; on the answer key
+ # the reviewed answer occupies those corresponding lines in blue.
+ for k in range(slots):
+  text=ans[k] if k<len(ans) else ' '
+  if compact:
+   blank='(       )' if item['type']=='true-false' else '................'
+   p=newpara(cell,text if key else blank,BLUE if key and k<len(ans) else BLACK,False,initial=initial and k==0,center=True,line=15)
+  else:
+   p=newpara(cell,text if key else ' ',BLUE if key and k<len(ans) else BLACK,False,initial=initial and k==0,line=19)
+   response_rule(p)
+ return slots
+def add_rubric(cell,item,key,width):
+ rub=item_rubric(item)
+ if not rub:return 0
+ lines=wrap_text(rub,narrow_limit(width))
+ need(len(lines)<=14,'Rubric too tall for one page')
+ newpara(cell,'سلم التصحيح:' if key else ' ',RED if key else BLACK,True,line=15)
+ for text in lines:newpara(cell,text if key else ' ',BLACK,False,line=15)
+ return len(lines)+1
+def add_group_items(d,g,key):
+ # Native table, exactly one indivisible rectangular row per approved item.
+ # A dedicated answer column for true/false resembles the reference and
+ # keeps student/key geometry; arbitrary matching content stays verbatim
+ # because the model carries plain prompts, not invented matching columns.
+ compact=all(i['type'] in ('true-false','fill-blank') and not i.get('displayOptions') and len(i['answer'])<=60 for i in g['items'])
+ matching=all(i['type']=='matching' for i in g['items'])
+ separate=compact or matching
+ answer_width=4.3 if matching else ANSWER_WIDTH
+ widths=[NUMBER_WIDTH,WIDTH-NUMBER_WIDTH-MARK_WIDTH-(answer_width if separate else 0)]
+ if separate:widths.append(answer_width)
+ widths.append(MARK_WIDTH)
+ t=set_table(d.add_table(rows=len(g['items'])+int(separate),cols=len(widths)),widths)
+ if separate:
+  header=t.rows[0];row_keep(header)
+  # Repeat table's own column header when a long objective group continues.
+  header._tr.get_or_add_trPr().append(OxmlElement('w:tblHeader'))
+  for c,title in zip(header.cells,('م','المطلوب' if matching else 'العبارة','الإجابة','الدرجة')):
+   shade(c,HEADER);newpara(c,title,BLACK,True,initial=True,center=True,keep=True,line=15)
+ for idx,item in enumerate(g['items']):
+  row=t.rows[idx+int(separate)];row_keep(row)
+  cells=row.cells;number,content,marks=cells[0],cells[1],cells[-1]
+  shade(number);shade(marks);number.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.TOP;marks.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.TOP
+  newpara(number,ar(idx+1),BLACK,True,initial=True,center=True,line=15)
+  # The full item mark is its own cell, not a fragment floating beside the
+  # title. Every explicit subpart mark remains next to its approved label.
+  newpara(marks,ar(item['markValue'])+' درجة',RED if key else BLACK,True,initial=True,center=True,line=15)
+  p=cell_para(content,initial=True,line=16);item_prompt(p,item,key)
+  options=item['displayOptions']
+  matched=[j for j,o in enumerate(options) if same_text(o,item['answer'])]
+  if item['type']=='multiple-choice':
+   need(len(matched)==1,'Choice answer must match exactly one approved option')
+   for j,op in enumerate(options):
+    q=cell_para(content,line=15);add_run(q,'('+label(j)+') ',BLACK)
+    add_run(q,op,BLUE if key and j==matched[0] else BLACK)
+   answer_lines=0
+  elif separate:
+   answer_lines=answer_area(cells[2],item,key,widths[2],initial=True,compact=compact)
+  else:
+   # For writing and matching questions, keep the student's response lines
+   # and the teacher answer inside the same bounded item row.
+   answer_lines=answer_area(content,item,key,widths[1])
+  rubric_lines=add_rubric(content,item,key,widths[1])
+  prompt_for_measure=item['prompt']+' '+(' '.join('('+ar(v)+' درجة)' for _,_,v in item['partPositions']))
+  prompt_lines=len(wrap_text(prompt_for_measure,narrow_limit(widths[1])))
+  option_lines=sum(len(wrap_text('('+label(j)+') '+op,narrow_limit(widths[1]))) for j,op in enumerate(options))
+  height=16*prompt_lines+15*(option_lines+rubric_lines)+(0 if separate else 19*answer_lines)
+  if separate:height=max(height,(15 if compact else 19)*answer_lines)
+  need(height<=560,'Item too tall for one A4 page without splitting')
+  # No keep-next beyond an item row; Word/Writer may break between rows only.
+  for cell in cells:
+   for para in cell.paragraphs:para.paragraph_format.keep_with_next=False
+ return t
 def write_doc(m,term,total,sums,template,pages,key,dest,breaks=()):
  d=Document(template);ps=list(d.paragraphs);ts=list(d.tables)
+ page_frame(d)
+ for t in ts[:3]:scale_template_table(t)
  hdr=ts[0].cell(0,2).paragraphs
  # Canonical logo and government/department identity untouched.
  setp(ts[0].cell(0,0).paragraphs[3],m['schoolName'])
- for idx,val in [(2,'المادة: '+m['subject']),(3,'الصف: '+ar(m['grade'])),
+ grade=GRADE_NAMES.get(str(m['grade']),ar(m['grade']))
+ if m.get('section'):grade+=' / الشعبة: '+m['section']
+ for idx,val in [(2,'المادة: '+m['subject']),(3,'الصف: '+grade),
                  (4,'الزمن: '+ar(m['minutes'])+' دقيقة'),(5,'عدد الصفحات: '+ar(pages))]:setp(hdr[idx],val)
  title=MODES[m['mode']].format(term=term)
  if m['mode'].startswith('monthly'):title+=' – الفصل الدراسي ('+term+')'
  setp(ps[1],title)
  setp(ps[2],'العام الدراسي: '+ar(m['academicYear'])+' هـ – النموذج ('+m['variantCode']+')'+(' – نموذج الإجابة: خاص بالمعلم' if key else ' – ورقة الطالب'))
  if key:color_run(ps[2].runs[0],'A22C35')
+ if m.get('trialOnly'):
+  # The marker is a real native Word paragraph and repeated footer, not an
+  # image overlay; it is visible in both editable Word and PDF on all pages.
+  p=d.add_paragraph();rtl_para(p,center=True,line=17);add_run(p,'عرض فني تجريبي فقط – غير معتمد للاستخدام الرسمي',RED,True,12)
+  ps[2]._p.addnext(p._p)
+  for section in d.sections:
+   if section.footer.paragraphs:
+    add_run(section.footer.paragraphs[0],'  |  عرض تجريبي فقط – غير معتمد',RED,True,9)
  mark_para(ps[3],'الدرجة الكلية للاختبار: ',ar(total)+' درجة',key)
  mark_para(ps[4],'الدرجة النهائية بعد التصحيح: ............... من ',ar(total),key)
  # Dynamic score rows from template — preserve all column/merge/border formats.
@@ -247,8 +420,8 @@ def write_doc(m,term,total,sums,template,pages,key,dest,breaks=()):
   rr=score.rows[idx+1]
   setcell(rr.cells[0],'س '+ar(idx));mark_cell(rr.cells[1],ar(points),key)
  mark_cell(score.rows[len(score.rows)-1].cells[1],ar(total),key)
+ score_table_format(score)
  # Duplicate original main-question mark box/template once per real group.
- markbox=deepcopy(ts[3]._tbl)
  conclusion=deepcopy(ps[-1]._p)
  body=d.element.body
  start=ts[3]._tbl
@@ -258,12 +431,10 @@ def write_doc(m,term,total,sums,template,pages,key,dest,breaks=()):
   if seen and el.tag!=qn('w:sectPr'):body.remove(el)
  for idx,g in enumerate(m['groups'],1):
   if idx in breaks:d.add_page_break()
-  tbl=deepcopy(markbox);body.insert_element_before(tbl,'w:sectPr')
-  t=Table(tbl,d)
-  setp(t.cell(0,0).paragraphs[0],'السؤال '+ar(idx)+': '+g['title'])
-  mark_cell(t.cell(1,1),ar(sums[idx-1]),key)
-  keep_table(t)
-  for k,item in enumerate(g['items']):add_item(d,item,k,key)
+  group_header(d,g,idx,sums[idx-1],key)
+  add_group_items(d,g,key)
+  # Small inter-group separation, never between individual rows.
+  p=d.add_paragraph();rtl_para(p,line=5);p.paragraph_format.space_after=Pt(2);add_run(p,' ',BLACK,False,2)
  body.insert_element_before(conclusion,'w:sectPr')
  # Do not put model, answer key, or teacher identity in document metadata.
  core=d.core_properties
@@ -316,11 +487,22 @@ def norm_chars(x):
  # check intentionally disregards direction and whitespace. Page geometry and
  # visible output QA are checked separately.
  return Counter(c for c in unicodedata.normalize('NFKC',x) if not c.isspace() and unicodedata.category(c)!='Cf')
+def drawing_geometry(page):
+ # Native table and section borders/fills must stay in precisely the same
+ # positions. Exclude no foreground path; watermark is a private raster.
+ out=[]
+ for drawing in page.get_drawings():
+  rect=tuple(float(x) for x in drawing['rect'])
+  need(rect[0]>=-.1 and rect[1]>=-.1 and rect[2]<=page.rect.width+.1 and rect[3]<=page.rect.height+.1,'Border outside A4 page')
+  out.append((drawing['type'],rect))
+ return sorted(out,key=lambda x:(x[0],*(round(v,1) for v in x[1])))
 def validate_pdfs(work,expected,model,pages=None):
  a=fitz.open(work/'student.pdf');b=fitz.open(work/'key.pdf')
  need(len(a)==len(b)>0 and len(a)<=80,'Student/key page counts differ')
  for x,y in zip(a,b):
   need(abs(x.rect.width-y.rect.width)<.01 and abs(x.rect.height-y.rect.height)<.01,'Page dimensions differ')
+  gx,gy=drawing_geometry(x),drawing_geometry(y)
+  need(len(gx)==len(gy) and all(u[0]==v[0] and max(abs(i-j) for i,j in zip(u[1],v[1]))<.15 for u,v in zip(gx,gy)),'Student/key table geometry differs')
   for p in [x,y]:
    need(abs(p.rect.width-595)<2 and abs(p.rect.height-842)<2,'Unexpected paper size')
    for block in p.get_text('dict')['blocks']:

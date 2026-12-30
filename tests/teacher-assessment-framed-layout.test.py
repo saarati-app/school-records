@@ -1,0 +1,79 @@
+"""Real DOCX/PDF acceptance for reference-style native table layout.
+All examples are original synthetic exercises, not copied exam questions.
+"""
+import copy,importlib.util,json,sys,tempfile,subprocess,unittest
+from pathlib import Path
+from decimal import Decimal
+from docx import Document
+from docx.oxml.ns import qn
+
+ROOT=Path(__file__).resolve().parents[1]
+RENDERER=ROOT/'server-development/teacher-assessment-renderer'
+sys.path.insert(0,str(RENDERER))
+spec=importlib.util.spec_from_file_location('render_pair',RENDERER/'render-pair.py')
+rp=importlib.util.module_from_spec(spec);spec.loader.exec_module(rp)
+W='http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+
+def item(i,t,p,a,mark='1',**extra):
+ return {'id':i,'type':t,'prompt':p,'answer':a,'mark':mark,**extra}
+def model():
+ groups=[
+ {'title':'اختر الإجابة الصحيحة لكل فقرة','items':[item(f'mc{i}','multiple-choice',f'ما ناتج جمع {i} و٣؟',str(i+3),options=[str(i+1),str(i+3),str(i+5),str(i+7)],rubric=str(i+3)) for i in range(1,9)]},
+ {'title':'ضع صح أو خطأ أمام العبارات الآتية','items':[item(f'tf{i}','true-false',f'العدد {i*2} يقبل القسمة على ٢ دون باقٍ.','صح',rubric='العبارة صحيحة') for i in range(1,7)]},
+ {'title':'أكمل الفراغ','items':[item('fill1','fill-blank','في المستطيل أربع زوايا ........ .','قائمة'),item('fill2','fill-blank','عدد أضلاع المثلث ........ .','٣'),item('fill3','fill-blank','الساعة الواحدة تساوي ........ دقيقة.','٦٠')]},
+ {'title':'التوصيل والمطابقة','items':[item('match1','matching','اربط الشكل بالصفة المناسبة: مربع، مثلث. الصفات: ثلاثة أضلاع، أربعة أضلاع متساوية.','مربع: أربعة أضلاع متساوية؛ مثلث: ثلاثة أضلاع'),item('match2','matching','صنّف كائنات المجموعة إلى حيوان ونبات: أرنب، نخلة.','أرنب: حيوان؛ نخلة: نبات'),item('match3','matching','طابق العدد مع الوصف: ٢، ٣. زوجي، فردي.','٢: زوجي؛ ٣: فردي')]},
+ {'title':'أجب عن الأسئلة الآتية','items':[item('short1','short-answer','أ) احسب ٧+٥. ب) احسب ١١−٤.','أ) ١٢؛ ب) ٧','3',partMarks=[{'label':'أ','mark':'1.25'},{'label':'ب','mark':'1.75'}],rubric='درجة لكل طريقة سليمة وفق توزيع الدرجات.'),item('short2','short-answer','اشرح كيف تتحقق من إجابة مسألة جمع.','أستخدم الطرح للتحقق من الناتج؛ فإذا عاد بي إلى العدد الثاني تكون الإجابة صحيحة.','3',rubric='تذكر العملية وتوضح طريقة التحقق.')]}
+ ]
+ return {'schoolName':'مدرسة تجريبية','academicYear':'1448','semester':2,'grade':5,'section':'أ','trialOnly':True,'subject':'الرياضيات','mode':'monthly1','minutes':35,'variantCode':'أ','total':str(sum(Decimal(i['mark']) for g in groups for i in g['items'])),'groups':groups}
+
+class NativeFramedLayout(unittest.TestCase):
+ def test_mixed_types_and_paired_frames(self):
+  with tempfile.TemporaryDirectory() as path:
+   w=Path(path);source=model();(w/'model.json').write_text(json.dumps(source,ensure_ascii=False))
+   subprocess.run([sys.executable,str(RENDERER/'render-pair.py'),'--template',str(RENDERER/'school-exam-template.docx'),'--work',str(w),'--soffice','soffice'],check=True,timeout=45)
+   m,term,total,sums,count=rp.parse_model(copy.deepcopy(source));pages,orphan=rp.validate_pdfs(w,count,m)
+   self.assertGreaterEqual(pages,2);self.assertFalse(orphan)
+   student=Document(w/'student.docx');key=Document(w/'key.docx')
+   for d in (student,key):
+    section=d.sections[0]
+    self.assertAlmostEqual(section.page_width.cm,21,places=2)
+    self.assertAlmostEqual(section.page_height.cm,29.7,places=2)
+    self.assertIsNotNone(section._sectPr.find(qn('w:pgBorders')))
+    self.assertEqual(len(d.tables),3+2*len(source['groups']))
+    self.assertIn('الصف: الخامس الابتدائي / الشعبة: أ',d.tables[0].cell(0,2).text)
+    self.assertIn('التاريخ:',d.tables[0].cell(0,2).text)
+    self.assertTrue(any('عرض فني تجريبي فقط' in p.text for p in d.paragraphs))
+    self.assertTrue(any('عرض تجريبي فقط' in p.text for p in d.sections[0].footer.paragraphs))
+   for idx,g in enumerate(source['groups']):
+    hs,hk=student.tables[3+idx*2],key.tables[3+idx*2]
+    self.assertTrue(hs.cell(0,0).text.startswith('السؤال '))
+    self.assertEqual(hs.cell(0,1).text.strip(),'')
+    self.assertEqual(hk.cell(0,1).text.strip(),rp.ar(sums[idx]))
+    self.assertEqual(hk.cell(1,1).paragraphs[0].runs[0].font.color.rgb.__str__(),rp.RED)
+    ts,tk=student.tables[4+idx*2],key.tables[4+idx*2]
+    separate=g['items'][0]['type'] in ('true-false','fill-blank','matching')
+    offset=int(separate)
+    self.assertEqual(len(ts.rows),len(g['items'])+offset)
+    self.assertEqual(len(tk.rows),len(ts.rows))
+    for n,it in enumerate(g['items']):
+     rs,rk=ts.rows[n+offset],tk.rows[n+offset]
+     self.assertIsNotNone(rs._tr.get_or_add_trPr().find(qn('w:cantSplit')))
+     self.assertEqual(rs.cells[0].text,rp.ar(n+1))
+     self.assertEqual(rs.cells[-1].text,rk.cells[-1].text)
+     self.assertEqual(str(rk.cells[-1].paragraphs[0].runs[0].font.color.rgb),rp.RED)
+     self.assertEqual(str(rs.cells[-1].paragraphs[0].runs[0].font.color.rgb),rp.BLACK)
+     self.assertFalse(any(str(r.font.color.rgb)==rp.BLUE for c in rs.cells for p in c.paragraphs for r in p.runs))
+     blue=''.join(r.text for c in rk.cells for p in c.paragraphs for r in p.runs if str(r.font.color.rgb)==rp.BLUE)
+     self.assertEqual(rp.norm_chars(blue),rp.norm_chars(it['answer']))
+     if it['type']=='multiple-choice':
+      self.assertTrue(all(op in rs.cells[1].text for op in it['options']))
+      self.assertEqual(len(rs.cells[1].paragraphs),1+len(it['options']))
+   print(f'FRAMED_NATIVE_ROWS_AND_A4_MATCHED_{count}_ITEMS_{pages}_PAGES')
+ def test_unbreakable_item_refused(self):
+  with tempfile.TemporaryDirectory() as path:
+   w=Path(path);m=model();m['groups']=[{'title':'أجب','items':[item('long','short-answer','ا'*850,'قصير')]}];m['total']='1'
+   (w/'model.json').write_text(json.dumps(m,ensure_ascii=False))
+   result=subprocess.run([sys.executable,str(RENDERER/'render-pair.py'),'--template',str(RENDERER/'school-exam-template.docx'),'--work',str(w),'--soffice','soffice'],capture_output=True,text=True,timeout=45)
+   self.assertNotEqual(result.returncode,0);self.assertIn('Unbreakable text too wide',result.stderr)
+   self.assertFalse((w/'student.pdf').exists())
+if __name__=='__main__':unittest.main()

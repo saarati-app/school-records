@@ -315,7 +315,7 @@ def response_rule(p):
  pr.append(b)
 def answer_area(cell,item,key,width,initial=False,compact=False):
  ans=wrap_text(item['answer'],narrow_limit(width))
- slots=max(len(ans),len(item['partPositions']),2 if item['type'] in ('short-answer','performance') else 1)
+ slots=max(len(ans),len(item['partPositions']),2 if item['type'] in ('short-answer','performance') and not compact else 1)
  need(slots<=18,'Item answer too tall for one page')
  # Both variants have the same number of writing lines; on the answer key
  # the reviewed answer occupies those corresponding lines in blue.
@@ -498,17 +498,22 @@ def choice_options(cell,options,answer,key,width,layout,line=14,size=11):
    q=cell_para(cell,line=line);add_run(q,'('+label(j)+') ',BLACK,size=size)
    add_run(q,op,BLUE if key and j==answer else BLACK,size=size)
   return sum(len(wrap_text('('+label(j)+') '+op,narrow_limit(width))) for j,op in enumerate(options))
- wid=max(1,(width-.20)/2)
- t=set_table(cell.add_table(rows=(len(options)+1)//2,cols=2),[wid,wid],frame=False)
+ cols=2
+ # Short/numeric options can all share a line; long options retain two columns.
+ if 3<=len(options)<=4 and width>=7.5:
+  target=(width-.20)/len(options)
+  if all(len(wrap_text('('+label(j)+') '+op,max(8,int(narrow_limit(target)*.85))))==1 for j,op in enumerate(options)):cols=len(options)
+ wid=max(1,(width-.20)/cols)
+ t=set_table(cell.add_table(rows=(len(options)+cols-1)//cols,cols=cols),[wid]*cols,frame=False)
  set_cell_margin(t,top=0,bottom=0,start=45,end=45)
  count=0
  for row in t.rows:
   row_keep(row)
  for j,op in enumerate(options):
-  c=t.cell(j//2,j%2);q=cell_para(c,initial=True,line=line)
+  c=t.cell(j//cols,j%cols);q=cell_para(c,initial=True,line=line)
   add_run(q,'('+label(j)+') ',BLACK,size=size);add_run(q,op,BLUE if key and j==answer else BLACK,size=size)
- for j in range(0,len(options),2):
-  count+=max(len(wrap_text('('+label(k)+') '+options[k],narrow_limit(wid))) for k in range(j,min(j+2,len(options))))
+ for j in range(0,len(options),cols):
+  count+=max(len(wrap_text('('+label(k)+') '+options[k],narrow_limit(wid))) for k in range(j,min(j+cols,len(options))))
  # The mandatory Word paragraph after a nested table is not a writing line.
  tail=cell.paragraphs[-1];rtl_para(tail,line=1);add_run(tail,' ',BLACK,False,2)
  return count
@@ -522,7 +527,7 @@ def compact_group(d,g,idx,points,key,choice_layout,formal=False,early=False):
  if separate:widths.append(2.35)
  widths.append(1.85)
  t=set_table(d.add_table(rows=len(g['items'])+1,cols=len(widths)),widths,frame=False)
- set_borders(t._tbl.tblPr,'tblBorders',['top','bottom','left','right','insideH'],color='8493A3',size=3)
+ set_borders(t._tbl.tblPr,'tblBorders',['top','bottom','left','right']+(['insideH'] if formal else []),color='A2B0A8',size=3)
  set_cell_margin(t,top=12,bottom=12,start=50,end=50)
  title=t.cell(0,0).merge(t.cell(0,len(widths)-2));shade(title,HEADER)
  p=title.paragraphs[0];rtl_para(p,keep=True,line=16);add_run(p,'السؤال '+ar(idx)+': '+g['title'],BLACK,True,12)
@@ -538,7 +543,8 @@ def compact_group(d,g,idx,points,key,choice_layout,formal=False,early=False):
   for p in c.paragraphs:p.paragraph_format.keep_with_next=True
  for idx,item in enumerate(g['items']):
   row=t.rows[idx+1];row_keep(row);number,content,*tail=row.cells;mark=tail[-1]
-  shade(number,'F8FAFB');newpara(number,ar(idx+1),BLACK,True,initial=True,center=True,line=14)
+  if formal:shade(number,'F8FAFB')
+  newpara(number,ar(idx+1),BLACK,True,initial=True,center=True,line=14)
   content_width=widths[1]
   spec=item.get('visual');side=bool(spec and spec.get('kind') in ('object','count','subtract','plant','weather','face','clock') and (spec.get('kind')!='count' or sum(spec.get('groups',[]))<=7) and (spec.get('kind')!='subtract' or spec.get('total',0)<=8))
   textcell=content;imagecell=content
@@ -552,7 +558,7 @@ def compact_group(d,g,idx,points,key,choice_layout,formal=False,early=False):
    textcell,imagecell=sub.rows[0].cells
    tailp=content.paragraphs[-1];rtl_para(tailp,line=1);add_run(tailp,' ',BLACK,False,2)
   prompt_lines=len(wrap_text(item['prompt'],narrow_limit(content_width)))
-  text_line=16 if early else 14;read_size=13 if early else 11
+  text_line=(15 if not formal else 16) if early else 14;read_size=13 if early else 11
   height=text_line*prompt_lines
   p=cell_para(textcell,initial=True,line=text_line);add_run(p,item['prompt'],size=read_size)
   pm=cell_para(mark,initial=True,center=True,line=14)
@@ -572,7 +578,7 @@ def compact_group(d,g,idx,points,key,choice_layout,formal=False,early=False):
    height+=text_line*choice_options(textcell,options,matched[0],key,content_width,choice_layout,line=text_line,size=12 if early else 11)+2
   elif separate:
    height=max(height,15*answer_area(tail[0],item,key,widths[2],initial=True,compact=True))
-  else:height+=19*answer_area(textcell,item,key,content_width,compact=item['type'] in ('true-false','fill-blank'))
+  else:height+=19*answer_area(textcell,item,key,content_width,compact=item['type'] in ('true-false','fill-blank') or (not formal and item['type']=='short-answer' and len(item['answer'])<=40 and not item['partPositions']))
   if side:height=max(height,pic_height)
   # A short objective key does not need a second copy of the same answer.
   rub=item_rubric(item)
@@ -659,19 +665,39 @@ def add_group_items(d,g,key,qualitative=False,choice_layout="stacked",period_pre
 def write_doc(m,term,total,sums,template,pages,key,dest,breaks=()):
  d=Document(template);ps=list(d.paragraphs);ts=list(d.tables)
  page_frame(d)
+ if m['mode'].startswith('monthly'):
+  for section in d.sections:section.top_margin=Cm(1.35);section.bottom_margin=Cm(1.35)
  for t in ts[:3]:scale_template_table(t)
  if compact_mode(m):
   # Keep the original ministry identity but tighten only paragraph spacing.
   # A smaller front block preserves reading size for the actual questions.
   for x in ps[:5]:
    x.paragraph_format.space_before=Pt(1);x.paragraph_format.space_after=Pt(2)
-  ps[0].paragraph_format.line_spacing=Pt(17)
-  ps[1].paragraph_format.line_spacing=Pt(18)
+  ps[0].paragraph_format.line_spacing=Pt(15 if m['mode'].startswith('monthly') else 17)
+  ps[1].paragraph_format.line_spacing=Pt(16 if m['mode'].startswith('monthly') else 18)
   for c in ts[0].rows[0].cells:
    for x in c.paragraphs:
     if x.text:x.paragraph_format.line_spacing=Pt(13);x.paragraph_format.space_after=Pt(0)
- hdr=ts[0].cell(0,2).paragraphs
- # Canonical logo and government/department identity untouched.
+ # Three equal, lightly framed cells: ministry identity, canonical ministry-only
+ # logo, exam metadata. Keep both editable Word and PDF on the same template.
+ head=ts[0]
+ set_table(head,[6.1,4.3,6.1],frame=True)
+ set_borders(head._tbl.tblPr,'tblBorders',('top','left','bottom','right','insideV'),'A9B9B1',4)
+ set_cell_margin(head,top=45,bottom=45,start=90,end=90)
+ for ix in (0,2):
+  c=head.cell(0,ix)
+  c.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.CENTER
+  for x in c.paragraphs:
+   x.alignment=WD_ALIGN_PARAGRAPH.LEFT
+   x.paragraph_format.space_before=Pt(0);x.paragraph_format.space_after=Pt(0);x.paragraph_format.line_spacing=Pt(12.5 if m['mode'].startswith('monthly') else 14)
+   for r in x.runs:
+    r.font.name='Arial';r._r.get_or_add_rPr().rFonts.set(qn('w:cs'),'Arial')
+ logo=head.cell(0,1)
+ logo.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.CENTER
+ for x in list(logo.paragraphs)[1:]:x._p.getparent().remove(x._p)
+ pp=logo.paragraphs[0];pp.clear();pp.alignment=WD_ALIGN_PARAGRAPH.CENTER
+ pp.add_run().add_picture(str(Path(__file__).resolve().parents[2]/'moe-logo4955.png'),width=Cm(3.8))
+ hdr=head.cell(0,2).paragraphs
  setp(ts[0].cell(0,0).paragraphs[3],m['schoolName'])
  grade=GRADE_NAMES.get(str(m['grade']),ar(m['grade']))
  if m.get('section'):grade+=' / الشعبة: '+m['section']

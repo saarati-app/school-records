@@ -19,3 +19,21 @@ test('normalized duplicate content across IDs and reordered choices is rejected'
 test('ETEC references allow only parsed exact HTTPS authority and real path',()=>{const {etecReference}=require('../server-development/teacher-assessment.cjs');for(const x of ['https://etec.gov.sa/ar/docs','https://www.etec.gov.sa/ar/national','https://exam.test.etec.gov.sa/resource'])assert.equal(etecReference(x),true);for(const x of ['https://evil.example/?u=https://etec.gov.sa/ar/docs','https://etec.gov.sa.evil.example/ar','https://etec.gov.sa@evil.example/ar','http://etec.gov.sa/ar','https://u@etec.gov.sa/ar','https://etec.gov.sa:8443/ar','https://etec.gov.sa/','not a URL'])assert.equal(etecReference(x),false);});
 
 test('same student-visible prompt and reordered choices with a contradictory hidden answer is duplicate',()=>{const source=make();const item=source.lessons[0].skills[0].items[0];source.lessons[1].skills[0].items.push({...item,id:'contradictory-key',answer:item.options[0],options:[...item.options].reverse()});assert.throws(()=>m.validateSource(source),/مكرر بالمحتوى/);});
+
+test('teacher draft edit preserves source and coverage, exact marks, other variants and reviewer attestation',()=>{
+ const source=make(),request=req('monthly1',{difficulty:'medium'}),original=m.generate(source,request),item=flat(original.variants[0]).find(i=>i.type==='multiple-choice');
+ const e={id:item.id,prompt:'سؤال جديد أصلي ضمن الناتج المحدد',answer:'جواب جديد',options:['جواب جديد','مشتت أول','مشتت ثان'],rubric:'درجة عند اختيار الجواب الصحيح',reviewed:true};
+ const edited=m.generate(source,{...request,itemEdits:[e]});
+ const changed=flat(edited.variants[0]).find(i=>i.id===item.id);
+ assert.equal(changed.prompt,e.prompt);assert.equal(changed.answer,e.answer);assert.equal(changed.mark,item.mark);assert.equal(changed.skillId,item.skillId);assert.equal(changed.teacherEdited,true);assert.equal(edited.blueprint.source.sha256,original.blueprint.source.sha256);assert.deepEqual(edited.blueprint.distribution,original.blueprint.distribution);assert.equal(marks(edited.variants[0]),10500);assert.ok(flat(edited.variants[1]).every(i=>!i.teacherEdited));assert.deepEqual(m.generate(source,request),original);
+ assert.throws(()=>m.generate(source,{...request,itemEdits:[{...e,reviewed:false}]}),/راجع/);
+ assert.throws(()=>m.generate(source,{...request,itemEdits:[{...e,answer:'ليس خيارًا'}]}),/الإجابة/);
+ assert.throws(()=>m.generate(source,{...request,itemEdits:[{...e,id:'unknown'}]}),/ليست/);
+ assert.throws(()=>m.generate(source,{...request,mode:'remedial-pre',itemEdits:[e]}),/العلاجي/);
+ assert.throws(()=>m.generate(source,{...request,itemEdits:[{...e,mark:'99'}]}),/راجع/);
+ const chosen=m.generate(source,{...request,itemEdits:[e],chosenVariant:'أ'});assert.equal(chosen.variants.length,1);assert.equal(flat(chosen.variants[0]).find(i=>i.id===item.id).answer,e.answer);
+});
+test('automatic official assessment does not select beyond medium difficulty',()=>{
+ const source=make();source.lessons.forEach(l=>l.skills.forEach(s=>s.items.forEach(i=>i.difficulty='advanced')));
+ assert.throws(()=>m.generate(source,req('monthly1')),/يكفي|تعذر/);
+});

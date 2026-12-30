@@ -1,0 +1,70 @@
+'use strict';
+// Local, deterministic original exercises. Verified PDF metadata is the provenance
+// boundary; the authenticated teacher reviews page map/outcomes. Never stores page text
+// or copies textbook exercise wording. No network or model API, no official assertions.
+const crypto=require('node:crypto');
+const M=require('./teacher-assessment-model.cjs');
+const fail=(status,message)=>{throw Object.assign(Error(message),{status});};
+const sha=x=>crypto.createHash('sha256').update(typeof x==='string'?x:JSON.stringify(x)).digest('hex');
+const text=(x,n)=>typeof x==='string'&&x.trim()&&x.length<=n&&!/[\p{Cc}\p{Cf}]/u.test(x)?x.trim():null;
+const key=x=>String(x||'').normalize('NFKC').replace(/[\p{M}\p{Cf}\u0640]/gu,'').trim().replace(/^ال/,'');
+const only=(x,fields)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).every(k=>fields.includes(k));
+const types={mathAdd:'الجمع',mathSub:'الطرح',mathMul:'الضرب',mathDiv:'القسمة',mathCompare:'مقارنة الأعداد',scienceMatter:'حالات المادة',sciencePlant:'أجزاء النبات ووظائفها',scienceHabit:'حاجات الكائنات الحية',arabicLetter:'تمييز الحرف',arabicRead:'فهم جملة قصيرة'};
+const subjects={mathAdd:'رياضيات',mathSub:'رياضيات',mathMul:'رياضيات',mathDiv:'رياضيات',mathCompare:'رياضيات',scienceMatter:'علوم',sciencePlant:'علوم',scienceHabit:'علوم',arabicLetter:'لغتي',arabicRead:'لغتي'};
+const vocab=['باب','بيت','بطة','قلم','كتاب','كرسي','شمس','قمر','نجم','حصان','قطار','مدرسة','ولد','وردة','نخلة','نهر','بحر','جبل','توت','تفاح','تمر','لبن','أسد','سفينة','سمك','جمل','مطر','ثلج','رمان','صقر','طير','دجاج','خروف','زهر','عيد','غيم','فيل','يد','يوم','لسان','لعب','سلة','دلو','دفتر','سحاب','ذرة','جرس','حوت','بستان','صندوق','مفتاح','طاولة','نافذة','مركب','خيمة'];
+const ar=n=>String(n).replace(/\d/g,i=>'٠١٢٣٤٥٦٧٨٩'[Number(i)]);
+const objective=(row,n,kind,prompt,answer,options)=>({id:row.id+'I'+(n+1),type:kind,prompt,answer,rubric:'الإجابة المعيارية: '+(typeof answer==='boolean'?(answer?'صح':'خطأ'):answer),difficulty:'medium',estimatedMinutes:1,reference:row.reference,...(options?{options}: {})});
+function original(row,grade,continuous){
+ const n=24,items=[],base=Number.parseInt(sha(row.id+'|'+row.reference).slice(0,6),16)%13;
+ const build=(i,q,a,opts)=>objective(row,i,'multiple-choice',q,a,opts);
+ const context=['في نشاط جديد','في تدريب مستقل','في مسألة تطبيقية','في موقف يومي جديد'];
+ const math=row.kind.startsWith('math');
+ if(math){
+  for(let i=0;i<n;i++){const k=(i+base)%24;let a=2+Math.floor(k/6),b=1+k%6;if(grade<=2){a=1+Math.floor(k/6);b=1+k%6;}let result,q;
+   if(row.kind==='mathAdd'){result=a+b;q='في صندوق '+ar(a)+' كرات، وأضيفت '+ar(b)+' كرات. كم كرة الآن؟';}
+   if(row.kind==='mathSub'){a+=b;result=a-b;q='مع سارة '+ar(a)+' بطاقات، أعطت منها '+ar(b)+'. كم بطاقة بقيت؟';}
+   if(row.kind==='mathMul'){result=a*b;q='لدى صف '+ar(a)+' مجموعات، في كل مجموعة '+ar(b)+' أقلام. كم قلمًا؟';}
+   if(row.kind==='mathDiv'){result=a;q='وزعت '+ar(a*b)+' بطاقات بالتساوي على '+ar(b)+' طلاب. كم بطاقة لكل طالب؟';}
+   if(row.kind==='mathCompare'){const c=a+b;result=c;q='أي العددين أكبر: '+ar(a)+' أم '+ar(c)+'؟';}
+   const answer=ar(result),opts=[answer,ar(result===0?1:result-1),ar(result+2)];if(i%2===0)items.push(build(i,context[i%4]+' '+q,answer,i%3===0?[opts[1],answer,opts[2]]:[answer,opts[2],opts[1]]));else {const correct=i%4===1,shown=correct?result:result+1;items.push(objective(row,i,'true-false',context[i%4]+' '+q+' الإجابة المقترحة: '+ar(shown)+'.',correct));}
+  }
+ }else if(row.kind==='scienceMatter'||row.kind==='sciencePlant'||row.kind==='scienceHabit'){
+  const facts={scienceMatter:[['ثلج','صلبة'],['قطرة ماء','سائلة'],['بخار الماء','غازية'],['حجر','صلبة'],['عصير','سائلة'],['الهواء','غازية'],['قطعة خشب','صلبة'],['زيت','سائلة']],sciencePlant:[['امتصاص الماء من التربة','الجذر'],['نقل الماء إلى الأوراق','الساق'],['صنع الغذاء باستخدام الضوء','الورقة'],['تثبيت النبات في التربة','الجذر'],['دعم الأوراق','الساق'],['القيام بالبناء الضوئي','الورقة']],scienceHabit:[['ترطيب الجسم','الماء'],['التنفس','الهواء'],['الحصول على الطاقة للنمو','الغذاء'],['الحماية في مكان مناسب','المأوى']]}[row.kind];const options=[...new Set(facts.map(x=>x[1]))];
+  for(let i=0;i<facts.length*2;i++){const f=facts[(Math.floor(i/2)+base)%facts.length],answer=f[1],choices=[answer,...options.filter(x=>x!==answer)].slice(0,3),q=row.kind==='scienceMatter'?'ما حالة '+f[0]+'؟':row.kind==='sciencePlant'?'أي جزء من النبات يقوم بوظيفة '+f[0]+'؟':'ما الحاجة الأساسية التي يناسبها '+f[0]+'؟';if(i%2===0)items.push(build(i,context[i%4]+' '+q,answer,i%3===0?[choices[1],answer,choices[2]]:choices));else {const correct=i%4===1,shown=correct?answer:choices[1];items.push(objective(row,i,'true-false',context[i%4]+' '+q+' الإجابة المقترحة: '+shown+'.',correct));}}
+ }else if(row.kind==='arabicLetter'){
+  const letter=text(row.param,2),withLetter=vocab.filter(w=>w.includes(letter)),without=vocab.filter(w=>!w.includes(letter));
+  if(!letter||!/^\p{Script=Arabic}$/u.test(letter)||withLetter.length<2||without.length<2)fail(409,'اختر حرفًا له أمثلة مفيدة من القوالب المتاحة.');
+  for(let i=0;i<Math.min(12,withLetter.length*2);i++){const a=withLetter[(Math.floor(i/2)+base)%withLetter.length],b=without[i%without.length],c=without[(i+1)%without.length];if(i%2===0)items.push(build(i,'أي كلمة تحتوي على حرف ('+letter+')؟',a,i%3===0?[b,a,c]:[a,b,c]));else {const yes=i%4===1;items.push(objective(row,i,'true-false','كلمة «'+(yes?a:b)+'» تحتوي على حرف ('+letter+').',yes));}}
+ }else if(row.kind==='arabicRead'){
+  const stories=[['ذهب سامي إلى المكتبة صباحًا.','أين ذهب سامي؟','المكتبة',['الحديقة','المدرسة']],['زرعت هدى وردة في فناء البيت.','ماذا زرعت هدى؟','وردة',['نخلة','شجرة']],['حمل عمر مظلة عندما هطل المطر.','ماذا حمل عمر؟','مظلة',['حقيبة','كتاب']],['أعاد ناصر القلم إلى زميله.','ماذا أعاد ناصر؟','القلم',['الدفتر','الكتاب']],['جلس الطفل قرب النافذة يقرأ قصة.','ماذا يقرأ الطفل؟','قصة',['رسالة','جدول']],['غسلت ريم التفاحة قبل أكلها.','ماذا غسلت ريم؟','التفاحة',['البرتقالة','الكمثرى']]];
+  for(let i=0;i<stories.length*2;i++){const [story,q,a,others]=stories[(Math.floor(i/2)+base)%stories.length];if(i%2===0)items.push(build(i,'اقرأ: '+story+' '+q,a,[a,...others]));else {const yes=i%4===1;items.push(objective(row,i,'true-false','اقرأ: '+story+' الإجابة عن «'+q+'»: '+(yes?a:others[0])+'.',yes));}}
+ }else fail(400,'هذا الناتج غير مدعوم بتوليد آمن؛ أدخله يدويًا بعد المراجعة.');
+ if(continuous){const levels=row.levels;if(!Array.isArray(levels)||levels.length<2||levels.length>6||levels.some(x=>!text(x,120)))fail(400,'أدخل مستويات الأداء الفعلية المراجعة لهذا الناتج.');return items.slice(0,6).map((x,i)=>({...x,id:row.id+'P'+(i+1),type:'performance',prompt:'مهمة أداء: '+x.prompt,answer:typeof x.answer==='boolean'?(x.answer?'صح':'خطأ'):x.answer,rubric:{levels},options:undefined}));}
+ return items;
+}
+function build({book,meta,scope,draft}){
+ if(!book||book.status!=='verified'||book.sha256!==draft?.fileSha256||!Array.isArray(draft?.pages)||book.pages!==draft.pages.length||book.bytes!==draft?.bytes||book.grade!==meta.grade||key(book.subject)!==key(meta.subject)||book.academicEdition!==String(scope.academicYear)||book.semester!==Number(scope.semester)||draft.reviewed!==true)fail(409,'راجع مطابقة الكتاب الرسمي والفصل والتكليف وجميع الصفحات أولًا.');
+ if(!only(draft,['bookId','fileSha256','bytes','pages','lessons','excludedPages','reviewed','policy'])||draft.bookId!==book.id)fail(400,'مخطط الكتاب غير صالح.');
+ const pages=draft.pages.map((p,i)=>{if(!only(p,['number','characters','textSha256','readable'])||p.number!==i+1||!Number.isInteger(p.characters)||p.characters<0||p.characters>200000||!/^([a-f0-9]{64})$/.test(p.textSha256)||typeof p.readable!=='boolean'||p.readable!==(p.characters>=12))fail(400,'يجب تقديم سجل لكل صفحة مرتبة دون إسقاط.');return p;});
+ const used=new Set(),excluded=draft.excludedPages||[];if(!Array.isArray(excluded)||excluded.length>pages.length)fail(400,'راجع الصفحات المستبعدة.');
+ for(const x of excluded){if(!only(x,['number','reason'])||!Number.isInteger(x.number)||!pages[x.number-1]||used.has(x.number)||!text(x.reason,160)||!['غلاف','صفحة بيضاء','فهرس غير تعليمي','حقوق النشر'].includes(x.reason))fail(400,'لا تستبعد صفحة تعليمية أو غير مقروءة دون تصنيف واضح.');used.add(x.number);}
+ if(!Array.isArray(draft.lessons)||!draft.lessons.length||draft.lessons.length>80)fail(400,'حدد الدروس والنواتج من المراجعة.');
+ const continuous=meta.grade<=2&&key(meta.subject)==='علوم';const outcomes=[];
+ const lessons=draft.lessons.map((l,i)=>{if(!only(l,['title','from','to','outcomes'])||!text(l.title,160)||!Number.isInteger(l.from)||!Number.isInteger(l.to)||l.to<l.from||l.from<1||l.to>pages.length||!Array.isArray(l.outcomes)||!l.outcomes.length||l.outcomes.length>8)fail(400,'حدد نطاق كل درس ونتائجه بعد المراجعة.');
+  for(let p=l.from;p<=l.to;p++){if(used.has(p)||!pages[p-1].readable)fail(409,'لا يجوز ترك صفحة تعليمية غير مقروءة أو تكرار نطاقها؛ يلزم نسخة نصية أو مراجعة OCR معتمدة أولًا.');used.add(p);}
+  return {id:'L'+(i+1),title:text(l.title,160),page:l.from+'–'+l.to,skills:l.outcomes.map((o,j)=>{if(!only(o,['text','kind','page','criterion','param','levels'])||!text(o.text,240)||!text(o.criterion,240)||!Number.isInteger(o.page)||o.page<l.from||o.page>l.to||subjects[o.kind]!==key(meta.subject))fail(400,'راجع ناتج التعلم ونوعه ومرجعه؛ لا توليد خارج المادة أو النطاق.');
+   if(meta.grade<=2&&['mathMul','mathDiv'].includes(o.kind))fail(409,'لا يعتمد قالب ضرب أو قسمة للصف الأول أو الثاني دون مصدر مراجَع خاص.');
+   const id='L'+(i+1)+'S'+(j+1),reference='طبعة '+book.academicEdition+'، فصل '+book.semester+'، ص '+o.page,entry={...o,id,reference};outcomes.push({lessonId:'L'+(i+1),skillId:id,page:o.page,kind:o.kind,text:o.text});return {id,text:o.text,criterion:o.criterion,reference,items:original(entry,meta.grade,continuous)};})};
+ });
+ if(used.size!==pages.length)fail(409,'لا بد من تصنيف جميع صفحات الكتاب ضمن درس أو صفحات غير تعليمية مراجعة.');
+ // Prevent treating an entirely scanned or blank book as a reviewed text source.
+ if(!pages.some(p=>p.readable)||!outcomes.length)fail(409,'لا يوجد نص تعليمي مقروء؛ يلزم نسخة نصية معتمدة.');
+ const index={version:1,bookId:book.id,bookSha256:book.sha256,academicEdition:book.academicEdition,semester:book.semester,grade:book.grade,subject:book.subject,pages,excludedPages:excluded,outcomes,lessonRanges:lessons.map(l=>({id:l.id,title:l.title,page:l.page})),attestation:'مراجعة المعلم لاستخراج محلي؛ ليس تصنيفًا وزاريًا آليًا'};
+ if(!only(draft.policy,['reference','edition','modes'])||!text(draft.policy.reference,350)||!text(draft.policy.edition,100)||!draft.policy.modes||typeof draft.policy.modes!=='object')fail(400,'حدد مرجع سياسة التقويم الفعلي.');
+ const allowed=continuous?['skill']:['diagnostic','remedial-pre','remedial-post','monthly1','monthly2','final-first','final-alternate','final-second'];
+ const modeTypes=continuous?['performance']:['multiple-choice','true-false'],modes={};
+ for(const [name,v] of Object.entries(draft.policy.modes)){if(!allowed.includes(name)||!only(v,['total','minutes','minItemsPerSkill'])||name==='final-second'&&scope.semester!==2)fail(400,'راجع نمط التقويم المعتمد.');modes[name]={...v,types:modeTypes,allowedSemesters:[book.semester]};}
+ const source=M.validateSource({title:book.label+' — بنك بنود أصلي مقترح',edition:book.academicEdition+' / فصل '+book.semester,grade:meta.grade,subject:meta.subject,reference:book.fileUrl+' | SHA256 '+book.sha256+' | فهرس '+sha(index),policy:{reference:draft.policy.reference,edition:draft.policy.edition,approved:true,assessment:continuous?'continuous':'written',weightMethod:'outcomes',modes},lessons},meta.grade,meta.subject);
+ return {source,index};
+}
+module.exports={types,subjects,build};

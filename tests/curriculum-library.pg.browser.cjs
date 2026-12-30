@@ -2,7 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{Pool}=require('pg'),{chromium}=require('playwright'),{PDFDocument}=require('pdf-lib'),{serve,sessions}=require('../server-development/sequential-http.cjs'),lib=require('../server-development/curriculum-library.cjs');
 const root=path.join(__dirname,'..');
 test('official metadata, six grades, strict term and version gates',()=>{
- assert.equal(lib.defaultCatalogue.length,48);assert.equal(new Set(lib.defaultCatalogue.map(r=>r.grade)).size,6);assert.equal(lib.defaultCatalogue.filter(r=>r.status==='verified').length,6);assert.equal(lib.defaultCatalogue.filter(r=>r.grade===1&&r.semester===2&&r.status==='pending').length,3);
+ assert.equal(lib.defaultCatalogue.length,48);assert.equal(new Set(lib.defaultCatalogue.map(r=>r.grade)).size,6);assert.equal(lib.defaultCatalogue.filter(r=>r.status==='verified').length,9);assert.equal(lib.defaultCatalogue.filter(r=>r.grade===1&&r.semester===2&&r.status==='verified').length,3);assert.equal(lib.defaultCatalogue.filter(r=>r.grade===2&&r.semester===2&&r.status==='pending').length,3);
  assert.equal(lib.urlOk('https://iencontent.ien.edu.sa.evil.com/books/a.pdf'),false);assert.equal(lib.urlOk('https://iencontent.ien.edu.sa/books/a.pdf?x=1'),false);
  assert.throws(()=>lib.validateInk([{color:'#000',width:.01,points:[[0,0]]}]));
  assert.throws(()=>lib.validateInk([{color:'#174eb0',width:.01,points:[[0,1.1]]}]));

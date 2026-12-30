@@ -1,5 +1,5 @@
 {
-  "status": "part-label-mapped-six-byte-reviews",
+  "status": "part-label-mapped-nine-byte-reviews",
   "termMappingRequiresReview": false,
   "reference": "https://www.moe.gov.sa/ar/services/unified-services-guide/courses",
   "records": [
@@ -27,9 +27,14 @@
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K01-SM1-lang.part.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
       "semester": 2,
-      "bytesVerified": false,
+      "bytesVerified": true,
       "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
-      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/6"
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/6",
+      "bytes": 75848337,
+      "pages": 236,
+      "sha256": "240e7fab60cf676d9274db629042d0e847839da6461bb254ac26a8cde1346c0e",
+      "reviewedAt": "2026-12-30T13:35:00Z",
+      "byteProvenance": "official-ien-browser-download-and-cover-reviewed"
     },
     {
       "academicEdition": "1448",
@@ -55,9 +60,14 @@
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K01-SM1-math-v2.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
       "semester": 2,
-      "bytesVerified": false,
+      "bytesVerified": true,
       "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
-      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/6"
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/6",
+      "bytes": 81850835,
+      "pages": 155,
+      "sha256": "788b079a2f4e2ffda9e610943ec6f1717447b97d1c4592a19e4a06c7270a1bd3",
+      "reviewedAt": "2026-12-30T13:35:00Z",
+      "byteProvenance": "official-ien-browser-download-and-cover-reviewed"
     },
     {
       "academicEdition": "1448",
@@ -96,9 +106,14 @@
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K01-SM1-scin.part.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
       "semester": 2,
-      "bytesVerified": false,
+      "bytesVerified": true,
       "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
-      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/6"
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/6",
+      "bytes": 207389957,
+      "pages": 119,
+      "sha256": "71dbcb8a90249b3ec3fdf595b0a58d6ae2be588db5cad5b1281a2e2b53cc3a70",
+      "reviewedAt": "2026-12-30T13:35:00Z",
+      "byteProvenance": "official-ien-browser-download-and-cover-reviewed"
     },
     {
       "academicEdition": "1448",

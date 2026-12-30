@@ -84,6 +84,34 @@ function meetingSignaturePlan(r,me){
 const same=(a,b)=>a?.id===b?.id&&a?.school===b?.school&&a?.role===b?.role;
 async function verify(ctx){if(!same(await ctx.api('me'),ctx.me))throw Object.assign(Error('تغير الحساب؛ أعد فتح المعاملة.'),{status:401})}
 async function write(ctx,path,body){await verify(ctx);const out=await ctx.api(path,{method:'POST',body});await verify(ctx);return out}
+// Only teacher-personal, manager-published parallel signing can safely advance.
+// Compare the complete material/history, and every signed slot, not title or
+// version alone. The server still locks and checks the exact submitted revision.
+const progressCanonical=x=>Array.isArray(x)?x.map(progressCanonical):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,progressCanonical(x[k])])):x;
+const progressSame=(a,b)=>JSON.stringify(progressCanonical(a))===JSON.stringify(progressCanonical(b));
+const projectionFields=new Set(['version','slots','approval','approved','state','personalCompleted','globallyApproved','teacherTaskStage']);
+const progressFields=new Set(['ink','signedBy','method','size','signedAt','witness']);
+const stripFields=(o,fields)=>Object.fromEntries(Object.entries(o||{}).filter(([k])=>!fields.has(k)));
+function parallelTeacher(r,me,slot){return me?.role==='teacher'&&r?.school===me.school&&r.cleanDocument?.schema===1&&r.cleanDocument.completion==='all-signatures'&&!r.cleanDocument.authority&&!r.accountability&&!r.paperAttendance&&!r.cancelled&&!r.approval&&r.slots?.[0]?.role==='manager'&&!!r.slots[0].ink&&r.slots.some(s=>s.id===slot&&s.account===me.id&&s.role==='teacher'&&!s.ink&&!s.delegation);}
+function genuineProgress(s,school){return s?.role==='teacher'&&s.signedBy===s.account&&!s.delegation&&s.ink?.version===1&&Array.isArray(s.ink.strokes)&&s.ink.strokes.length>0&&Number.isFinite(Date.parse(s.signedAt))&&Number.isFinite(s.size)&&(['remote','in-person'].includes(s.method)&&!s.witness||s.method==='witnessed-in-person'&&s.witness?.schema===1&&s.witness.school===school&&s.witness.manager!==s.account&&s.witness.teacherPresent===true&&s.witness.personallyDrew===true&&s.witness.attestedAt===s.signedAt);}
+export function parallelSignatureAdvance(old,fresh,me,slot){
+ if(!parallelTeacher(old,me,slot)||!fresh||fresh.id!==old.id||fresh.school!==old.school||fresh.cancelled||!Number.isSafeInteger(fresh.version)||fresh.version<old.version||fresh.slots?.length!==old.slots.length||!progressSame(stripFields(old,projectionFields),stripFields(fresh,projectionFields)))return null;
+ let added=0,already=false;
+ for(let i=0;i<old.slots.length;i++){const a=old.slots[i],b=fresh.slots[i];if(!progressSame(stripFields(a,progressFields),stripFields(b,progressFields)))return null;if(a.ink){if(!progressSame(a,b))return null;continue;}if(!b.ink){if(!progressSame(a,b))return null;continue;}if(!genuineProgress(b,old.school))return null;added++;if(a.id===slot)already=true;}
+ if(fresh.version-old.version!==added||fresh.approval&&!already||fresh.approval&&fresh.slots.some(s=>!s.ink))return null;
+ return {record:fresh,already,advanced:added>0};
+}
+const materialChanged=()=>Object.assign(Error('تغير محتوى المعاملة أو تكليف التوقيع. لم يُرسل توقيعك؛ راجع النسخة الحالية قبل توقيعها.'),{status:409});
+async function currentParallelSignature(ctx,old,slot){await verify(ctx);const fresh=await ctx.api(base(old));await verify(ctx);const checked=parallelSignatureAdvance(old,fresh,ctx.me,slot);if(!checked)throw materialChanged();return checked;}
+async function writeParallelSignature(ctx,old,slot,body){
+ if(!parallelTeacher(old,ctx.me,slot))return {result:await write(ctx,base(old)+'/sign',body),already:false};
+ // Keep the exact ink object from this explicit button press. Never redraw,
+ // resubmit another person's ink, or retry across a non-signature revision.
+ let previous=old;
+ for(let attempt=0;attempt<5;attempt++){const checked=await currentParallelSignature(ctx,old,slot);if(checked.already)return {result:checked.record,already:true};if(attempt>0&&checked.record.version<=previous.version)throw Object.assign(Error('تعذر حفظ التوقيع؛ بقي الرسم محفوظًا. حاول مجددًا.'),{status:409});previous=checked.record;try{return {result:await write(ctx,base(old)+'/sign',{...body,version:previous.version}),already:false};}catch(e){if(e.status!==409)throw e;}}
+ throw Object.assign(Error('استمرت تحديثات التواقيع؛ بقي الرسم محفوظًا. حاول مجددًا.'),{status:409});
+}
+
 function lock(btn,fn,ctx,err){return async()=>{if(btn.disabled)return;btn.disabled=true;try{await fn()}catch(e){if(e.name!=='AbortError')err?err(e.message):ctx.notice(e.message||'تعذر إتمام الإجراء','error')}finally{if(btn.isConnected)btn.disabled=false}}}
 function action(txt,fn,ctx,primary=false,err){const b=button(txt,null,primary);b.onclick=lock(b,fn,ctx,err);return b}
 function dirty(ctx,n){n.addEventListener('input',()=>ctx.setDirty?.(true));n.addEventListener('change',()=>ctx.setDirty?.(true));return n}
@@ -120,7 +148,7 @@ function taskFooter(root,...regions){
 }
 function splitTask(root,right,left){const grid=elem('section',null,'clean-task-split');right.classList.add('clean-task-material','panel');left.classList.add('clean-task-sign-side','panel');grid.append(right,left);root.append(grid);taskFooter(root,right,left);return grid}
 function previewCard(title,subtitle,fn){const tile=button('',fn);tile.classList.add('clean-task-evidence');const icon=elem('span','ملف','clean-task-thumb'),info=elem('span',null,'clean-task-preview-label');info.append(elem('strong',title),elem('small',subtitle||'اضغط لفتح الملف كاملًا'));tile.append(icon,info);return tile}
-function preview(ctx,r,path=pdfPath(r),title=taskTitle(r)){const tile=button('',()=>ctx.pdf(path,title));tile.classList.add('clean-task-pdf');const thumb=elem('span','PDF','clean-task-thumb');const info=elem('span',null,'clean-task-preview-label');info.append(elem('strong',r.cleanDocument?.kind==='weekly'?'معاينة السجل التراكمي':r.accountability?'معاينة المساءلة':'معاينة المستند'),elem('small','اضغط لفتح المستند كاملًا'));tile.append(thumb,info);tile.verified=new Promise(resolve=>{tile.onclick=async()=>{try{if(await ctx.pdf(path,title)===true){tile.dataset.actualPdf='true';resolve(true)}}catch(e){ctx.notice(e.message,'error')}};if(!r.cancelled&&ctx.thumbnail)void ctx.thumbnail(path,{record:r.id,version:r.version}).then(canvas=>{if(tile.isConnected&&canvas instanceof HTMLCanvasElement){thumb.replaceChildren(canvas);tile.dataset.actualPdf='true';resolve(true)}}).catch(()=>{})});return tile}
+function preview(ctx,r,path=pdfPath(r),title=taskTitle(r)){const tile=button('',()=>ctx.pdf(path,title));tile.classList.add('clean-task-pdf');const thumb=elem('span','PDF','clean-task-thumb');const info=elem('span',null,'clean-task-preview-label');info.append(elem('strong',r.cleanDocument?.kind==='weekly'?'معاينة السجل التراكمي':r.accountability?'معاينة المساءلة':'معاينة المستند'),elem('small','اضغط لفتح المستند كاملًا'));tile.append(thumb,info);tile.verified=new Promise(resolve=>{tile.onclick=async()=>{try{let target=path;const slot=ownSlot(r,ctx.me);if(path===pdfPath(r)&&slot&&parallelTeacher(r,ctx.me,slot.id)){const checked=await currentParallelSignature(ctx,r,slot.id);target=pdfPath(checked.record);}if(await ctx.pdf(target,title)===true){tile.dataset.actualPdf='true';resolve(true)}}catch(e){ctx.notice(e.message,'error')}};if(!r.cancelled&&ctx.thumbnail)void ctx.thumbnail(path,{record:r.id,version:r.version}).then(canvas=>{if(tile.isConnected&&canvas instanceof HTMLCanvasElement){thumb.replaceChildren(canvas);tile.dataset.actualPdf='true';resolve(true)}}).catch(()=>{})});return tile}
 function modal(root,title){const d=elem('dialog',null,'clean-task-dialog');const close=button('رجوع',()=>d.close());d.append(heading(title),close);root.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();return d}
 async function formalCancel(root,ctx,r,onDone){
  if(ctx.me.role!=='manager')return;if(formalAbsence(r))return cancellation(root,ctx,r,onDone);if(!formalWaiting(r))return;
@@ -282,7 +310,7 @@ async function recordView(root,ctx,route){
  let requestedSlot=route.params?.slot,active=true,dirtyForm=false,witness=null,assignmentKey='',autoWitness=[true,'true','1'].includes(route.params?.inPerson),polling=false,autoFormal=[true,'true','1'].includes(route.params?.formalCancel),autoWaitingReissue=[true,'true','1'].includes(route.params?.waitingReissue),paperPresent=[true,'true','1'].includes(route.params?.paperInPerson);
  const markDraft=e=>{if(e.type!=='pointerdown'||e.target.tagName==='CANVAS')dirtyForm=true};root.addEventListener('input',markDraft);root.addEventListener('change',markDraft);root.addEventListener('pointerdown',markDraft);
  const errors=elem('p',null,'clean-task-error');errors.setAttribute('role','alert');
- const err=m=>{errors.textContent=m;ctx.notice(m,'error')};
+ const err=m=>{errors.textContent=m;ctx.notice(m,'error');if(m?.startsWith('تغير محتوى المعاملة أو تكليف التوقيع'))errors.append(button('مراجعة النسخة الحالية',async()=>{try{await verify(ctx);const fresh=await ctx.api(base(current));await verify(ctx);if(!active||fresh.id!==id)return;if(!window.confirm('تغير محتوى المعاملة. سيُمسح الرسم غير المرسل لتراجع النسخة الجديدة وتوقعها بنفسك. هل تتابع؟'))return;ctx.setDirty?.(false);dirtyForm=false;render(fresh);}catch(e){errors.textContent=e.message;ctx.notice(e.message,'error')}}));};
  const refresh=()=>{ctx.setDirty?.(false);dirtyForm=false;if(typeof ctx.finishTask==='function')ctx.finishTask();else ctx.back?.();};
  async function completed(result,remoteSlot=null){
   if(!result||result.id!==id)throw Error('تعذر تأكيد الحفظ');
@@ -303,7 +331,7 @@ async function recordView(root,ctx,route){
   const pad=signature(ctx,form,r.accountability&&s.role==='teacher'?'توقيع المعلم':slotPurpose(r,s),s.role==='manager'&&s.account===ctx.me.id),stamp=r.approvalStampRequired&&s.role==='manager'&&(pa||r.cleanDocument?.kind==='weekly-footer'||r.cleanDocument?.completion==='manager-approval')?approvalStampPicker(ctx,form):null;
   form.append(action(needsTime?(s.id==='arrival'?'حفظ توقيع الحضور':'حفظ توقيع الانصراف وإرسال للمدير'):(pa&&s.role==='manager'?'توقيع واعتماد سجل الحضور':special(r)&&r.cleanDocument.kind==='weekly'&&s.role==='manager'?'توقيع واعتماد المتابعة':'حفظ التوقيع وإرسال'),async()=>{
     if(pv.dataset.actualPdf!=='true')throw Error('افتح معاينة المستند الفعلي أولًا.');const b={version:r.version,slot:s.id,ink:pad.ink(),method:'remote',size:1};if(needsReply){b.reply=reply.value.trim();b.replyAttachments=await files.data()}if(needsTime){if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time.value))throw Error('حدد الوقت الفعلي أولًا.');b.attendanceTime=time.value}
-    const stampRevision=stamp?stamp.revision():null;if(stamp&&(r.cleanDocument||r.accountability))b.stampRevision=stampRevision;let res=await write(ctx,base(r)+'/sign',b);if(pa&&s.role==='manager'&&!approved(res)&&!missing(res).length){try{res=await write(ctx,base(r)+'/approve',{version:res.version,...(stamp?{stampRevision}:{})})}catch(e){ctx.setDirty?.(false);render(res);err('تم حفظ التوقيع؛ تعذر اعتماد السجل، يمكنك إعادة محاولة الاعتماد.');return}}
+    const stampRevision=stamp?stamp.revision():null;if(stamp&&(r.cleanDocument||r.accountability))b.stampRevision=stampRevision;const submitted=await writeParallelSignature(ctx,r,s.id,b);let res=submitted.result;if(submitted.already){ctx.setDirty?.(false);dirtyForm=false;render(res);ctx.notice('سبق حفظ توقيعك في المعاملة الحالية؛ لم يُرسل توقيع آخر.','success');return}if(pa&&s.role==='manager'&&!approved(res)&&!missing(res).length){try{res=await write(ctx,base(r)+'/approve',{version:res.version,...(stamp?{stampRevision}:{})})}catch(e){ctx.setDirty?.(false);render(res);err('تم حفظ التوقيع؛ تعذر اعتماد السجل، يمكنك إعادة محاولة الاعتماد.');return}}
     await completed(res,s)
   },ctx,true,err));return form
  };

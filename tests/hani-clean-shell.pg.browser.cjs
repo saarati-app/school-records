@@ -5,7 +5,7 @@ test('clean shell uses real role credentials and scoped sessions, one-document n
  const db=new URL(process.env.HANI_CLEAN_SHELL_TEST_DB);assert.equal(db.pathname,'/hani_clean_shell');assert.equal(db.username,'hani_test');assert.ok(db.hostname==='127.0.0.1'||process.env.GITHUB_ACTIONS==='true'&&db.hostname==='postgres');
  const pool=new Pool({connectionString:db.href}),auth=sessions(pool),terms=termOpen(pool),accounts=require('../server-development/account-admin.cjs').open(pool);let server,browsers=[];
  try{
- for(const f of ['schema.sql','sessions.sql','legacy-stage.sql','student-schema.sql','student-period-workflow.sql','daily-device.sql','school-notices.sql','teacher-portfolio.sql','academic-terms.sql'])await pool.query(fs.readFileSync(path.join(root,'server-development',f),'utf8'));
+ for(const f of ['schema.sql','sessions.sql','supervisor-share-duration.sql','legacy-stage.sql','student-schema.sql','student-period-workflow.sql','daily-device.sql','school-notices.sql','teacher-portfolio.sql','academic-terms.sql'])await pool.query(fs.readFileSync(path.join(root,'server-development',f),'utf8'));
  const password='Synthetic-Login-218!',roles=['manager','teacher','parent','supervisor'];for(const role of roles){await pool.query('INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,$3)',['clean-'+role,'clean-fixture',role]);await auth.provision('clean-'+role,password);}
  await terms.save({id:'clean-manager'},{expectedAccount:'clean-manager',academicYear:'1450',semester:1,from:'2028-08-14',to:'2029-01-01',expectedRevision:0,reviewed:true});
  const assets=require('../server-development/start.cjs').cleanPublicAssets(root,{HANI_PILOT_RELEASE_SHA:'1'.repeat(40),HANI_PILOT_RELEASE_NUMBER:'910',HANI_PILOT_DEPLOYED_AT:'2028-01-01T00:00:00Z'});

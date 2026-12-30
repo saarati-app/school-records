@@ -5,7 +5,7 @@ const MAX=10*1024*1024;
 async function fileData(file){if(!file||file.size>MAX||!/\.pdf$/i.test(file.name))throw Error('اختر PDF حتى عشرة ميغابايت.');return new Promise((resolve,reject)=>{const r=new FileReader();r.onerror=()=>reject(Error('تعذر قراءة الملف.'));r.onload=()=>resolve({name:file.name,type:'application/pdf',data:String(r.result).split(',')[1]});r.readAsDataURL(file);});}
 export async function mountQuestionFiles(root,ctx,record){
  if(ctx.authority||!['manager','teacher'].includes(ctx.me.role)||record.cleanDocument?.fields?.examKind!=='assignment'||!record.approval||!record.cleanDocument.fields.tasks?.some(t=>t.code.startsWith('question:')))return;
- const box=el('section',undefined,'panel exam-question-files'),status=el('p','','muted');status.setAttribute('role','status');root.append(box);
+ const box=el('section',undefined,'panel exam-question-files'),status=el('p','','muted');status.setAttribute('role','status');root.append(box);if(ctx.me.role==='teacher'&&ctx.teacherAssessmentEnabled)box.append(btn('إعداد النماذج من التكليف',()=>ctx.navigate('teacher-assessment',{assignmentId:record.id}),'btn primary'));
  const base='exam-question-files/'+encodeURIComponent(record.id),alive=()=>box.isConnected&&!ctx.signal?.aborted;
  let busy=false;
  const change=async(fn)=>{if(busy||!alive())return;busy=true;ctx.setBusy?.(true);try{await fn();if(alive())await paint();}catch(e){if(alive())status.textContent=e.message||'تعذر حفظ التسليم.';}finally{busy=false;ctx.setBusy?.(false);}};
@@ -14,7 +14,7 @@ export async function mountQuestionFiles(root,ctx,record){
   const m=await ctx.api(base);if(!alive())return;
   if(m.record!==record.id||m.recordVersion!==record.version||!Array.isArray(m.tasks))throw Error('تغير التكليف؛ أعد فتحه.');
   box.replaceChildren(el('h3','تسليم ملفات الأسئلة ونماذج الإجابة (سري)'),el('p','يتاح الملف فقط لمعلم إعداد الأسئلة المكلف ومدير المدرسة. لا يُعرض في السجل العام أو بوابات الآخرين.','muted'),status);
-  for(const task of m.tasks){
+  if(ctx.me.role==='teacher'&&ctx.teacherAssessmentEnabled)box.append(btn('إعداد النماذج من التكليف',()=>ctx.navigate('teacher-assessment',{assignmentId:record.id}),'btn primary'));for(const task of m.tasks){
    const row=el('article',undefined,'card');row.append(el('strong',task.text));
    row.append(btn('تنزيل قالب الأسئلة ونموذج الإجابة الفارغ',()=>change(()=>download(base+'/template?code='+encodeURIComponent(task.code),'قالب-الأسئلة-ونموذج-الإجابة.pdf','تم تجهيز القالب الفارغ.'))));
    const f=task.file,state=f?{pending:'بانتظار مراجعة المدير',accepted:'اعتمد المدير الاستلام',rejected:'أعيد للتعديل'}[f.decision]:'لم يسلم بعد';row.append(el('p',state,'muted'));

@@ -8,18 +8,9 @@ function open(pool){
  async function tx(session,fn){const c=await pool.connect();try{await c.query('BEGIN');const q=await c.query("SELECT id,school FROM hani_sign_accounts WHERE id=$1 AND active=true AND role='manager' FOR SHARE",[session.id]);if(!q.rowCount)fail(403,'Manager only');const r=await fn(c,q.rows[0]);await c.query('COMMIT');return r}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}}
  return {
  list(session){return tx(session,async(c,a)=>({manager:a.id,...(require('./school-grade-authority.cjs').enabled(a.school)?{gradeOnly:true}:{}),accounts:(await c.query("SELECT a.id,a.role,a.active,EXISTS(SELECT 1 FROM hani_sign_credentials k WHERE k.account=a.id) AS has_password FROM hani_sign_accounts a WHERE a.school=$1 ORDER BY a.role,a.id",[a.school])).rows,students:(await c.query("SELECT p.student AS id,p.name,p.grade,p.section,EXISTS(SELECT 1 FROM hani_sign_parent_links l WHERE l.school=p.school AND l.student=p.student) AS linked FROM hani_student_profiles p JOIN hani_sign_accounts s ON s.id=p.student AND s.school=p.school AND s.role='student' AND s.active=true WHERE p.school=$1 ORDER BY p.grade,p.section,p.name",[a.school])).rows,parents:(await c.query("SELECT l.student,a.id,a.active,COALESCE(to_jsonb(a)->>'login_name',a.id) AS login FROM hani_sign_parent_links l JOIN hani_sign_accounts a ON a.school=l.school AND a.id=l.parent AND a.role='parent' WHERE l.school=$1 ORDER BY l.student,a.id",[a.school])).rows.map(x=>({...x,login:displayLoginName(x.login)}))}))},
- change(session,b){return tx(session,async(c,a)=>{if(b?.action==='shared-supervisor'){
+ change(session,b){return tx(session,async(c,a)=>{if(['shared-supervisor','shared-supervisor-duration'].includes(b?.action)){
  if(b.expectedManager!==a.id||typeof b.enabled!=='boolean')fail(400,'Invalid request');
- const id='supervisor-shared-'+createHash('sha256').update(a.school).digest('hex').slice(0,24);
- await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['shared-supervisor:'+a.school]);
- // Invalidate all previously issued supervisor entrance codes and sessions for this school.
- await c.query("DELETE FROM hani_sign_credentials WHERE account IN (SELECT id FROM hani_sign_accounts WHERE school=$1 AND role='supervisor')",[a.school]);
- await c.query("DELETE FROM hani_sign_sessions WHERE account IN (SELECT id FROM hani_sign_accounts WHERE school=$1 AND role='supervisor')",[a.school]);
- if(!b.enabled)return {enabled:false};
- await c.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,'supervisor') ON CONFLICT DO NOTHING",[id,a.school]);
- const q=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role='supervisor' AND active=true FOR UPDATE",[id,a.school]);if(!q.rowCount)fail(409,'Shared supervisor account unavailable');
- const code=randomBytes(32).toString('hex'),salt=randomBytes(24).toString('hex'),hash=(await derive(code,salt,64)).toString('hex');
- await c.query('INSERT INTO hani_sign_credentials(account,salt,secret_hash) VALUES($1,$2,$3)',[id,salt,hash]);return {enabled:true,account:id,code};
+ return require('./shared-supervisor.cjs').change(c,a,b,{legacyGate:b.action==='shared-supervisor'});
  }if(b?.action==='register-student'){
  if(b.expectedManager!==a.id||typeof b.name!=='string'||!b.name.trim()||b.name.length>200||!Number.isInteger(b.grade)||b.grade<1||b.grade>6||!require('./school-grade-authority.cjs').enabled(a.school)&&(typeof b.section!=='string'||!b.section.trim()||b.section.length>20))fail(400,'Invalid student profile');
  const name=b.name.trim();await c.query('SELECT pg_advisory_xact_lock(hashtext($1),74019)',[a.school]);const gradeAuthority=require('./school-grade-authority.cjs'),section=gradeAuthority.enabled(a.school)?await gradeAuthority.sectionFor(c,a.school,b.grade):b.section.trim();

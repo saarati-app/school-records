@@ -1,1 +1,16 @@
 .teacher-assessment{max-width:1050px;margin:auto;color:#244a43}.teacher-assessment h1{color:#17695c}.ta-card{border:1px solid #c7ded3;border-radius:16px;background:#f8fcfa;padding:1rem;margin:1rem 0}.ta-card h2{color:#1b685a}.ta-card label{display:flex;flex-direction:column;gap:.3rem;margin:.55rem 0;font-weight:600}.ta-card input,.ta-card select,.ta-card textarea{padding:.65rem;background:white;border:1px solid #c1d7ce;border-radius:8px;width:100%;box-sizing:border-box}.ta-card input[type=checkbox]{width:22px;height:22px}.ta-grid,.ta-lesson-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.5rem}.ta-card details{border:1px solid #d5e5dd;padding:.7rem;border-radius:10px;margin:.65rem 0}.ta-card pre{white-space:pre-wrap;max-height:320px;overflow:auto}.ta-record{display:flex;align-items:center;flex-wrap:wrap;gap:.7rem;border-bottom:1px solid #d4e5dc;padding:.55rem 0}.ta-record strong{flex:1}.ta-record small{color:#607d73}.ta-status{color:#215f4f;min-height:1.5em}.ta-status.error{background:#fff5e2;color:#97622b;padding:.65rem;border-radius:8px}.ta-blueprint{background:#e6f2eb;border-radius:12px;padding:.4rem 1rem;margin:.7rem 0}.ta-row{padding:.6rem;background:#fff;border:1px solid #cadfd6;border-radius:9px;margin:.6rem 0}.ta-card button{margin:.2rem}
+/* Compact question proof; keeps the very same approved items shown in the PDF. */
+.ta-preview-variant{margin:.45rem 0;padding:.35rem;border:1px solid #acbac2;border-radius:8px}
+.ta-preview-group{border:1px solid #879aa4;border-radius:5px;margin:.55rem 0;overflow:hidden}
+.ta-preview-group h4{background:#eaf0f3;margin:0;padding:.45rem .65rem;color:#123b37}
+.ta-preview-item{padding:.45rem .65rem;border-top:1px solid #dbe3e7}
+.ta-preview-item p{margin:.18rem 0}
+.ta-preview-item button{font-size:.82rem;margin:.35rem 0}
+.ta-choice-inline{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.15rem .8rem}
+.ta-choice-stacked{display:grid;gap:.12rem}
+.ta-choice-inline span,.ta-choice-stacked span{overflow-wrap:anywhere}
+.ta-preview-key{color:#31517d;font-size:.85rem;margin:.25rem 0}
+
+.ta-visual-preview{display:flex;direction:ltr;gap:.45rem;align-items:center;justify-content:center;flex-wrap:wrap;background:#fff;padding:.25rem}.ta-visual-preview>img{max-width:180px;max-height:135px;object-fit:contain}.ta-visual-option{display:grid;justify-items:center;gap:.25rem;min-width:72px}.ta-visual-option img{width:86px;height:86px;object-fit:contain}.ta-visual-count{display:grid;grid-template-columns:repeat(5,32px);gap:4px;padding:4px}.ta-count-item{position:relative;display:grid;place-items:center;width:32px;height:32px;color:#737373}.ta-count-item img{width:30px;height:30px;object-fit:contain}.ta-count-item.crossed::after{content:"×";position:absolute;inset:0;font-size:36px;line-height:30px;color:#111;text-align:center}
+
+.ta-money-token{background:#e8f3f7;color:#183e51;border:1px solid #7394a5;border-radius:6px;padding:.35rem;text-align:center;font-weight:bold}

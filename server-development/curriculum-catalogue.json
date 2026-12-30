@@ -152,9 +152,14 @@
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K02-SM1-lang-part2-v2.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
       "semester": 2,
-      "bytesVerified": false,
+      "bytesVerified": true,
       "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
-      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/7"
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/7",
+      "bytes": 59598650,
+      "pages": 167,
+      "sha256": "d5f704309a82ec13190e2748f8f3c5b42f219d0330bfae9339542aab402c8615",
+      "reviewedAt": "2026-12-30T17:04:00Z",
+      "byteProvenance": "official-ien-browser-download-and-cover-reviewed"
     },
     {
       "academicEdition": "1448",
@@ -180,9 +185,14 @@
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K02-SM1-math-part2-v2.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
       "semester": 2,
-      "bytesVerified": false,
+      "bytesVerified": true,
       "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
-      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/7"
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/7",
+      "bytes": 109890098,
+      "pages": 176,
+      "sha256": "b42d5ee727b374a8c82c1ed104dc554d3bc0dd5230f5cd8d48f09b81ab923ecd",
+      "reviewedAt": "2026-12-30T17:04:00Z",
+      "byteProvenance": "official-ien-browser-download-and-cover-reviewed"
     },
     {
       "academicEdition": "1448",
@@ -221,9 +231,14 @@
       "fileUrl": "https://iencontent.ien.edu.sa/books/1448-GE-PE-K02-SM1-scin-part2-v2.pdf",
       "catalogVerifiedAt": "2026-12-30T09:28:00+03:00",
       "semester": 2,
-      "bytesVerified": false,
+      "bytesVerified": true,
       "source": "عين – فهرس التعليم العام، المرحلة الابتدائية",
-      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/7"
+      "termEvidence": "https://www.ien.edu.sa/?choice=2#/home/7",
+      "bytes": 241731243,
+      "pages": 163,
+      "sha256": "9d2435ff2d5e91117f3b5b509493aa8c42cfe71466fcb3359f23d4f0fa1290fb",
+      "reviewedAt": "2026-12-30T17:04:00Z",
+      "byteProvenance": "official-ien-browser-download-and-cover-reviewed"
     },
     {
       "academicEdition": "1448",

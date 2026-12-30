@@ -14,7 +14,7 @@ function catalog(input){
   const valid=r.bytesVerified===true&&[1,2].includes(r.semester)&&/^[a-f0-9]{64}$/.test(r.sha256)&&Number.isInteger(r.pages)&&r.pages>0&&r.pages<=2000&&Number.isInteger(r.bytes)&&r.bytes>0&&r.bytes<=350000000&&officialEvidence(r.termEvidence)&&typeof r.reviewedAt==='string'&&Number.isFinite(Date.parse(r.reviewedAt));
   const id=sha(JSON.stringify([r.academicEdition,r.grade,subject(r.subject),r.bookRole,r.fileUrl,r.semester,valid?r.sha256:null]));
   if(seen.has(id))throw Error('Duplicate catalogue record');seen.add(id);
-  return Object.freeze({...r,id,status:valid?'verified':'pending'});
+  const hints=valid?require('./reviewed-lesson-hints.json')[r.sha256]||[]:[];return Object.freeze({...r,id,status:valid?'verified':'pending',reviewedHints:hints.map(x=>({...x,allowedKinds:[...x.allowedKinds]}))});
  });
 }
 const defaultCatalogue=catalog(require('./curriculum-catalogue.json'));

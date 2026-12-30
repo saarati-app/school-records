@@ -97,10 +97,12 @@ def parse_model(m):
  term={'1':'الأول','2':'الثاني','الأول':'الأول','الثاني':'الثاني','first':'الأول','second':'الثاني','١':'الأول','٢':'الثاني'}.get(sem)
  need(term,'Invalid semester')
  mode=m.get('mode');need(mode in MODES,'Unsupported mode')
+ need(m.get('choiceLayout','stacked') in ('stacked','inline'),'Invalid multiple-choice layout')
  need(mode!='final-second' or term=='الثاني','Second round not permitted for first term')
  minutes=m.get('minutes')
  need(isinstance(minutes,int) and not isinstance(minutes,bool) and 1<=minutes<=360,'Invalid duration')
  qualitative=mode=='skill'
+ if m.get('trialPeriod') is not None:need(m.get('trialOnly') is True and mode=='skill' and m.get('trialPeriod')=='monthly1' and str(m['grade']) in ('1','2') and m['subject'].replace('ال','',1)=='علوم','Trial period label is only for early-grade science without numerical scores')
  if qualitative:need(m.get('total') is None,'Qualitative worksheet must not have points')
  total=Decimal(0) if qualitative else dec(m.get('total'));seen=set();groups=m.get('groups')
  need(isinstance(groups,list) and 1<=len(groups)<=30,'Invalid question groups')
@@ -334,7 +336,7 @@ def add_rubric(cell,item,key,width,qualitative=False):
  newpara(cell,('مستويات الأداء:' if qualitative else 'سلم التصحيح:') if key else ' ',RED if key else BLACK,True,line=15)
  for text in lines:newpara(cell,text if key else ' ',BLACK,False,line=15)
  return len(lines)+1
-def visual_image(spec):
+def visual_image(spec,compact=False):
  # Draw from an allowlisted data grammar, never input SVG, external files or URLs.
  need(isinstance(spec,dict),'Invalid visual spec')
  kind=spec.get('kind')
@@ -343,22 +345,33 @@ def visual_image(spec):
  im=Image.new('RGB',(w,h),'white')
  d=ImageDraw.Draw(im)
  ink='#171717'
+ def picture(name):
+  need(name in ('orange','apple','book','pencil','door','eye','camel','fish','duck'),'Unknown original picture')
+  path=Path(__file__).resolve().parents[2]/'clean-v5'/('assessment-picture-'+name+'.jpg')
+  need(path.is_file(),'Original educational picture missing')
+  return Image.open(path).convert('RGB')
+ def paste_picture(name,cx,cy,maxwidth,maxheight):
+  photo=picture(name);photo.thumbnail((int(maxwidth),int(maxheight)));im.paste(photo,(round(cx-photo.width/2),round(cy-photo.height/2)))
+ def fruit(cx,cy,r,name):
+  if not name:
+   d.ellipse((cx-r,cy-r,cx+r,cy+r),outline=ink,width=4,fill='#E9E9E9');return
+  paste_picture(name,cx,cy,r*2+12,r*2+12)
  if kind=='count':
   groups=spec.get('groups')
-  need(set(spec)=={'kind','groups'} and isinstance(groups,list) and 1<=len(groups)<=2 and all(type(n)==int and 1<=n<=20 for n in groups),'Invalid count visual')
+  need(set(spec) in ({'kind','groups'},{'kind','groups','fruit'}) and spec.get('fruit') in (None,'orange','apple') and isinstance(groups,list) and 1<=len(groups)<=2 and all(type(n)==int and 1<=n<=20 for n in groups),'Invalid count visual')
   for i,n in enumerate(groups):
    x0=22+i*460 if len(groups)==2 else 240
-   d.rounded_rectangle((x0,16,x0+418,h-18),radius=25,outline=ink,width=5)
+   if not compact or len(groups)>1:d.rounded_rectangle((x0,16,x0+418,h-18),radius=12,outline='#A3AEB7' if compact else ink,width=3 if compact else 5)
    for j in range(n):
     cx=x0+50+(j%5)*78;cy=64+(j//5)*82
-    d.ellipse((cx-22,cy-22,cx+22,cy+22),outline=ink,width=5,fill='#E9E9E9')
+    fruit(cx,cy,27,spec.get('fruit'))
  elif kind=='subtract':
   total,removed=spec.get('total'),spec.get('removed')
-  need(set(spec)=={'kind','total','removed'} and type(total)==int and type(removed)==int and 2<=total<=20 and 1<=removed<total,'Invalid subtraction visual')
-  d.rounded_rectangle((72,16,828,370),radius=25,outline=ink,width=5)
+  need(set(spec) in ({'kind','total','removed'},{'kind','total','removed','fruit'}) and spec.get('fruit') in (None,'orange','apple') and type(total)==int and type(removed)==int and 2<=total<=20 and 1<=removed<total,'Invalid subtraction visual')
+  if not compact:d.rounded_rectangle((72,16,828,370),radius=25,outline=ink,width=5)
   for j in range(total):
    cx=145+(j%10)*68;cy=112+(j//10)*142
-   d.ellipse((cx-24,cy-24,cx+24,cy+24),outline=ink,width=5,fill='#E9E9E9')
+   fruit(cx,cy,26,spec.get('fruit'))
    if j<removed:
     d.line([(cx-28,cy-28),(cx+28,cy+28)],fill=ink,width=7)
     d.line([(cx+28,cy-28),(cx-28,cy+28)],fill=ink,width=7)
@@ -384,35 +397,75 @@ def visual_image(spec):
      d.line([(x,y-32),(x,y+32)],fill=ink,width=5)
      d.line([(x-28,y-16),(x+28,y+16)],fill=ink,width=5)
      d.line([(x+28,y-16),(x-28,y+28)],fill=ink,width=5)
+ elif kind=='clock':
+  import math
+  hour=spec.get('hour');need(set(spec)=={'kind','hour'} and type(hour)==int and 1<=hour<=12,'Invalid clock visual')
+  cx,cy,r=450,195,167
+  d.ellipse((cx-r,cy-r,cx+r,cy+r),fill='white',outline='#2A6A91',width=12)
+  font=ImageFont.truetype('/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf',33)
+  for n in range(1,13):
+   a=math.pi*n/6-math.pi/2;x=cx+133*math.cos(a);y=cy+133*math.sin(a)
+   d.text((x,y),ar(n),font=font,fill=ink,anchor='mm')
+  d.line([(cx,cy),(cx,cy-115)],fill='#266699',width=10)
+  a=math.pi*hour/6-math.pi/2;d.line([(cx,cy),(cx+82*math.cos(a),cy+82*math.sin(a))],fill='#B82932',width=13)
+  d.ellipse((cx-10,cy-10,cx+10,cy+10),fill=ink)
+ elif kind=='money':
+  values=spec.get('values');need(set(spec)=={'kind','values'} and isinstance(values,list) and 2<=len(values)<=6 and all(type(v)==int and v in (1,2,5,10,50) for v in values),'Invalid educational money values')
+  font=ImageFont.truetype('/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf',40)
+  small=ImageFont.truetype('/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf',24)
+  colors={1:'#F9E7AA',2:'#E4E6E7',5:'#CDE7F2',10:'#E5D9F5',50:'#F9D9B8'}
+  for j,n in enumerate(values):
+   cx=450+(j-(len(values)-1)/2)*139;cy=195
+   d.rounded_rectangle((cx-62,cy-57,cx+62,cy+57),radius=15,fill=colors[n],outline='#456073',width=4)
+   d.text((cx,cy-10),ar(n),font=font,fill=ink,anchor='mm')
+   d.text((cx,cy+31),'ريال',font=small,fill=ink,anchor='mm',direction='rtl')
+ elif kind=='dayNight':
+  target=spec.get('target');need(set(spec)=={'kind','target'} and target in ('lit','dark'),'Invalid day/night visual')
+  d.ellipse((40,95,240,295),fill='#F9BE45',outline='#9A6922',width=7)
+  for y in (125,195,265):
+   d.line([(255,y),(477,y)],fill='#EBA52E',width=8);d.polygon([(477,y),(453,y-13),(453,y+13)],fill='#EBA52E')
+  # The left hemisphere faces the sun, the right hemisphere is in shadow.
+  d.ellipse((490,40,800,350),fill='#25475E',outline='#183449',width=5)
+  d.pieslice((490,40,800,350),90,270,fill='#77B9D9',outline='#183449',width=4)
+  d.polygon([(545,100),(589,82),(622,135),(592,173),(562,155),(537,190),(509,170)],fill='#77A75E')
+  d.polygon([(585,204),(635,222),(609,303),(583,320),(570,272)],fill='#79A963')
+  if target=='lit':tx,ty,sx,sy=566,195,555,365
+  else:tx,ty,sx,sy=734,195,755,365
+  d.line([(sx,sy),(tx,ty+14)],fill='#CB302D',width=7);d.polygon([(tx,ty),(tx-12,ty+28),(tx+12,ty+28)],fill='#CB302D')
+ elif kind=='objectChoices':
+  targets=spec.get('targets')
+  need(set(spec)=={'kind','targets'} and isinstance(targets,list) and len(targets)==3 and len(set(targets))==3,'Invalid picture choices')
+  font=ImageFont.truetype('/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf',42)
+  for i,t in enumerate(targets):
+   pic=Image.open(visual_image({'kind':'object','target':t},compact=True));pic.thumbnail((220,235))
+   cx=150+i*300;im.paste(pic,(cx-pic.width//2,20+(235-pic.height)//2))
+   d.text((cx,295),'١٢٣'[i],font=font,fill=ink,anchor='mm')
  elif kind=='object':
-  need(set(spec)=={'kind','target'} and spec.get('target') in ('book','pencil','door'),'Invalid object visual')
+  need(set(spec)=={'kind','target'} and spec.get('target') in ('book','pencil','door','eye','apple','orange','sun','camel','fish','duck'),'Invalid object visual')
   t=spec['target']
-  if t=='pencil':
-   d.polygon([(205,153),(625,153),(704,195),(625,237),(205,237)],fill='#F0F0F0',outline=ink,width=6)
-   d.line([(625,153),(625,237)],fill=ink,width=5);d.line([(235,153),(235,237)],fill=ink,width=5)
-   d.line([(250,181),(625,181)],fill=ink,width=4);d.line([(250,209),(625,209)],fill=ink,width=4)
-   d.polygon([(680,182),(704,195),(680,208)],fill=ink)
-  elif t=='book':
-   d.polygon([(208,64),(450,103),(694,64),(694,288),(450,327),(208,288)],fill='#F0F0F0',outline=ink,width=6)
-   d.line([(450,103),(450,327)],fill=ink,width=6)
-   for y in (139,177,215,253):
-    d.line([(240,y),(415,y+25)],fill=ink,width=4);d.line([(480,y+25),(662,y)],fill=ink,width=4)
-  else:
-   d.rectangle((305,23,600,355),outline=ink,width=8)
-   d.rectangle((335,46,570,355),outline=ink,width=6)
-   d.ellipse((529,197,551,219),fill=ink)
+  if t=='sun':
+   d.ellipse((350,95,550,295),fill='#F8CF62',outline='#A46924',width=6)
+   for x,y,xx,yy in [(450,20,450,75),(450,315,450,370),(275,195,330,195),(570,195,625,195),(310,55,348,93),(552,297,590,335),(310,335,348,297),(552,93,590,55)]:d.line([(x,y),(xx,yy)],fill='#A46924',width=10)
+  else:paste_picture(t,450,195,700,355)
  elif kind in ('plant','face'):
-  targets={'plant':{'root':(455,318),'stem':(450,246),'leaf':(355,125)},'face':{'eyes':(400,135),'nose':(452,213),'mouth':(447,266)}}[kind]
+  targets={'plant':{'root':(455,318),'stem':(450,246),'leaf':(355,125),'seed':(445,322)},'face':{'eyes':(400,135),'nose':(452,213),'mouth':(447,266)}}[kind]
   need(set(spec)=={'kind','target'} and spec.get('target') in targets,'Invalid diagram visual')
   if kind=='plant':
-   d.line([(250,278),(650,278)],fill=ink,width=5)
-   d.line([(450,279),(450,63)],fill=ink,width=12)
-   d.ellipse((420,26,480,84),outline=ink,width=6)
-   d.ellipse((285,72,440,162),outline=ink,fill='#F0F0F0',width=6)
-   d.line([(316,112),(450,142)],fill=ink,width=4)
-   d.ellipse((455,135,595,219),outline=ink,fill='#F0F0F0',width=6)
-   d.line([(566,171),(450,192)],fill=ink,width=4)
-   for path in [[(450,278),(405,307),(380,350)],[(450,278),(455,318),(442,364)],[(450,278),(482,314),(525,348)],[(405,307),(363,313)],[(482,314),(490,349)]]:d.line(path,fill=ink,width=7)
+   d.rectangle((250,279,650,374),fill='#E8D6B7')
+   d.line([(250,278),(650,278)],fill='#856749',width=5)
+   if spec['target']=='seed':
+    d.ellipse((401,300,475,345),fill='#C49B60',outline='#725231',width=5)
+    d.line([(445,306),(462,273),(460,208)],fill='#478445',width=11)
+    d.ellipse((382,193,454,242),fill='#7BAC60',outline='#477642',width=4)
+    d.ellipse((465,179,541,227),fill='#84B366',outline='#477642',width=4)
+   else:
+    d.line([(450,279),(450,63)],fill=ink,width=12)
+    d.ellipse((420,26,480,84),outline=ink,width=6)
+    d.ellipse((285,72,440,162),outline=ink,fill='#83B965',width=6)
+    d.line([(316,112),(450,142)],fill=ink,width=4)
+    d.ellipse((455,135,595,219),outline=ink,fill='#72AA56',width=6)
+    d.line([(566,171),(450,192)],fill=ink,width=4)
+    for path in [[(450,278),(405,307),(380,350)],[(450,278),(455,318),(442,364)],[(450,278),(482,314),(525,348)],[(405,307),(363,313)],[(482,314),(490,349)]]:d.line(path,fill=ink,width=7)
   else:
    d.ellipse((292,24,607,366),outline=ink,width=7)
    for cx in (390,510):
@@ -424,15 +477,128 @@ def visual_image(spec):
   d.polygon([(tx,ty),(tx+27,ty-15),(tx+27,ty+15)],fill=ink)
   d.ellipse((sx-18,sy-18,sx+18,sy+18),outline=ink,width=5,fill='white')
  else:raise ValueError('Invalid visual kind')
+ if compact:
+  from PIL import ImageChops
+  box=ImageChops.difference(im,Image.new('RGB',im.size,'white')).getbbox()
+  if box:
+   x0,y0,x1,y1=box;im=im.crop((max(0,x0-18),max(0,y0-18),min(w,x1+18),min(h,y1+18)))
  stream=BytesIO();im.save(stream,format='PNG');stream.seek(0);return stream
 def add_visual(cell,item,width):
  if item.get('visual') is None:return 0
  p=cell_para(cell,center=True,line=15)
  # Explicit physical image size holds identical question/key geometry.
  p.paragraph_format.line_spacing=1
- p.add_run().add_picture(visual_image(item['visual']),width=Cm(min(width-.35,5.6)))
+ p.add_run().add_picture(visual_image(item['visual']),width=Cm(min(width-.35,7.5)))
  return 74
-def add_group_items(d,g,key,qualitative=False):
+def choice_options(cell,options,answer,key,width,layout,line=14,size=11):
+ # Two actual columns, not whitespace positioning. Long options wrap in their
+ # respective cells; color is the only difference between student and key.
+ if layout=='stacked':
+  for j,op in enumerate(options):
+   q=cell_para(cell,line=line);add_run(q,'('+label(j)+') ',BLACK,size=size)
+   add_run(q,op,BLUE if key and j==answer else BLACK,size=size)
+  return sum(len(wrap_text('('+label(j)+') '+op,narrow_limit(width))) for j,op in enumerate(options))
+ wid=max(1,(width-.20)/2)
+ t=set_table(cell.add_table(rows=(len(options)+1)//2,cols=2),[wid,wid],frame=False)
+ set_cell_margin(t,top=0,bottom=0,start=45,end=45)
+ count=0
+ for row in t.rows:
+  row_keep(row)
+ for j,op in enumerate(options):
+  c=t.cell(j//2,j%2);q=cell_para(c,initial=True,line=line)
+  add_run(q,'('+label(j)+') ',BLACK,size=size);add_run(q,op,BLUE if key and j==answer else BLACK,size=size)
+ for j in range(0,len(options),2):
+  count+=max(len(wrap_text('('+label(k)+') '+options[k],narrow_limit(wid))) for k in range(j,min(j+2,len(options))))
+ # The mandatory Word paragraph after a nested table is not a writing line.
+ tail=cell.paragraphs[-1];rtl_para(tail,line=1);add_run(tail,' ',BLACK,False,2)
+ return count
+def compact_mode(m):
+ return m['mode']!='skill'
+def final_mode(m):
+ return m['mode'].startswith('final-')
+def compact_group(d,g,idx,points,key,choice_layout,formal=False,early=False):
+ separate=all(i['type'] in ('true-false','fill-blank') and len(i['answer'])<=60 for i in g['items'])
+ widths=[.65,WIDTH-.65-1.85-(2.35 if separate else 0)]
+ if separate:widths.append(2.35)
+ widths.append(1.85)
+ t=set_table(d.add_table(rows=len(g['items'])+1,cols=len(widths)),widths,frame=False)
+ set_borders(t._tbl.tblPr,'tblBorders',['top','bottom','left','right','insideH'],color='8493A3',size=3)
+ set_cell_margin(t,top=12,bottom=12,start=50,end=50)
+ title=t.cell(0,0).merge(t.cell(0,len(widths)-2));shade(title,HEADER)
+ p=title.paragraphs[0];rtl_para(p,keep=True,line=16);add_run(p,'السؤال '+ar(idx)+': '+g['title'],BLACK,True,12)
+ score=t.cell(0,len(widths)-1);shade(score,HEADER);pr=score._tc.get_or_add_tcPr()
+ set_borders(pr,'tcBorders',['left','right','bottom','top'],color=GRID,size=4)
+ if formal:
+  newpara(score,ar(points) if key else ' ',RED if key else BLACK,True,initial=True,keep=True,center=True,line=13)
+  newpara(score,ar(points),RED if key else BLACK,True,keep=True,center=True,line=13)
+ else:newpara(score,ar(points),RED if key else BLACK,True,initial=True,keep=True,center=True,line=15)
+ row_keep(t.rows[0])
+ # Keep the header with its first item; do not keep the entire group together.
+ for c in t.rows[0].cells:
+  for p in c.paragraphs:p.paragraph_format.keep_with_next=True
+ for idx,item in enumerate(g['items']):
+  row=t.rows[idx+1];row_keep(row);number,content,*tail=row.cells;mark=tail[-1]
+  shade(number,'F8FAFB');newpara(number,ar(idx+1),BLACK,True,initial=True,center=True,line=14)
+  content_width=widths[1]
+  spec=item.get('visual');side=bool(spec and spec.get('kind') in ('object','count','subtract','plant','weather','face','clock') and (spec.get('kind')!='count' or sum(spec.get('groups',[]))<=7) and (spec.get('kind')!='subtract' or spec.get('total',0)<=8))
+  textcell=content;imagecell=content
+  if side:
+   # An original color picture beside the text, rather than a broad empty
+   # line beneath it. Use one undivided outer question frame.
+   lead=content.paragraphs[0];rtl_para(lead,line=1);add_run(lead,' ',BLACK,False,2)
+   image_width=3.6;content_width=widths[1]-image_width-.15
+   sub=set_table(content.add_table(rows=1,cols=2),[content_width,image_width],frame=False)
+   set_cell_margin(sub,top=10,bottom=10,start=45,end=45);row_keep(sub.rows[0])
+   textcell,imagecell=sub.rows[0].cells
+   tailp=content.paragraphs[-1];rtl_para(tailp,line=1);add_run(tailp,' ',BLACK,False,2)
+  prompt_lines=len(wrap_text(item['prompt'],narrow_limit(content_width)))
+  text_line=16 if early else 14;read_size=13 if early else 11
+  height=text_line*prompt_lines
+  p=cell_para(textcell,initial=True,line=text_line);add_run(p,item['prompt'],size=read_size)
+  pm=cell_para(mark,initial=True,center=True,line=14)
+  if key or formal:add_run(pm,ar(item['markValue'])+' درجة',RED if key else BLACK,True,9)
+  else:add_run(pm,' ',BLACK,False,9)
+  pic_height=0
+  if spec:
+   pic=visual_image(spec,compact=True);img=Image.open(pic);ratio=img.height/img.width;pic.seek(0)
+   v=cell_para(imagecell,initial=side,center=True,line=12);v.paragraph_format.line_spacing=1
+   width_cm=min((image_width if side else widths[1])-.35,8.3,2.25/max(.01,ratio));v.add_run().add_picture(pic,width=Cm(width_cm));pic_height=width_cm*ratio*72/2.54+5
+   if not side:height+=pic_height
+  options=item['displayOptions']
+  if item['type']=='multiple-choice':
+   matched=[j for j,o in enumerate(options) if same_text(o,item['answer'])]
+   need(len(matched)==1,'Choice answer must match exactly one approved option')
+   # Narrow picture/text rows still respect the teacher's preferred layout.
+   height+=text_line*choice_options(textcell,options,matched[0],key,content_width,choice_layout,line=text_line,size=12 if early else 11)+2
+  elif separate:
+   height=max(height,15*answer_area(tail[0],item,key,widths[2],initial=True,compact=True))
+  else:height+=19*answer_area(textcell,item,key,content_width,compact=item['type'] in ('true-false','fill-blank'))
+  if side:height=max(height,pic_height)
+  # A short objective key does not need a second copy of the same answer.
+  rub=item_rubric(item)
+  if re.sub(r'^الإجابة المعيارية:\s*','',rub).strip()==item['answer'].strip():rub=''
+  if rub:
+   lines=wrap_text(rub,narrow_limit(widths[1]));need(len(lines)<=14,'Rubric too tall');height+=12*len(lines)
+   for j,x in enumerate(lines):
+    q=cell_para(content,line=12)
+    if key:
+     if j==0:add_run(q,'معيار التصحيح: ',RED,True,9)
+     add_run(q,x,BLACK,False,9)
+    else:add_run(q,' ',BLACK,False,9)
+  if item['partPositions']:
+   height+=12
+   q=cell_para(content,line=12)
+   if key or formal:
+    for start,end,v in item['partPositions']:add_run(q,item['prompt'][start:end]+' '+ar(v)+' درجة  ',RED if key else BLACK,True,9)
+   else:add_run(q,' ',BLACK,False,9)
+  if idx==0:
+   for c in row.cells:c.paragraphs[0].paragraph_format.space_before=Pt(4)
+   height+=4
+  need(height<=540,'Item too tall for one compact A4 page without splitting')
+  for c in row.cells:
+   for p in c.paragraphs:p.paragraph_format.keep_with_next=False
+ return t
+def add_group_items(d,g,key,qualitative=False,choice_layout="stacked",period_preview=False):
  # Native table, exactly one indivisible rectangular row per approved item.
  # A dedicated answer column for true/false resembles the reference and
  # keeps student/key geometry; arbitrary matching content stays verbatim
@@ -460,25 +626,29 @@ def add_group_items(d,g,key,qualitative=False):
   # title. Every explicit subpart mark remains next to its approved label.
   newpara(marks,'مهارة' if qualitative else ar(item['markValue'])+' درجة',BLACK if qualitative else RED if key else BLACK,True,initial=True,center=True,line=15)
   p=cell_para(content,initial=True,line=16);item_prompt(p,item,key)
-  visual_height=add_visual(content,item,widths[1])
+  if period_preview and item.get('visual'):
+   pic=visual_image(item['visual'],compact=True);im=Image.open(pic);ratio=im.height/im.width;pic.seek(0);w=min(6.2,2.0/max(.01,ratio));v=cell_para(content,center=True,line=12);v.paragraph_format.line_spacing=1;v.add_run().add_picture(pic,width=Cm(w));visual_height=w*ratio*72/2.54+3
+  else:visual_height=add_visual(content,item,widths[1])
   options=item['displayOptions']
   matched=[j for j,o in enumerate(options) if same_text(o,item['answer'])]
   if item['type']=='multiple-choice':
    need(len(matched)==1,'Choice answer must match exactly one approved option')
-   for j,op in enumerate(options):
-    q=cell_para(content,line=15);add_run(q,'('+label(j)+') ',BLACK)
-    add_run(q,op,BLUE if key and j==matched[0] else BLACK)
+   option_count=choice_options(content,options,matched[0],key,widths[1],choice_layout,line=15)
    answer_lines=0
   elif separate:
    answer_lines=answer_area(cells[2],item,key,widths[2],initial=True,compact=compact)
   else:
    # For writing and matching questions, keep the student's response lines
    # and the teacher answer inside the same bounded item row.
-   answer_lines=answer_area(content,item,key,widths[1])
-  rubric_lines=add_rubric(content,item,key,widths[1],qualitative)
+   if period_preview and len(item['answer'])<=100:
+    p=newpara(content,item['answer'] if key else ' ',BLUE if key else BLACK,False,line=16);response_rule(p);answer_lines=1
+   else:answer_lines=answer_area(content,item,key,widths[1])
+  if period_preview and item_rubric(item):
+   q=cell_para(content,line=14);add_run(q,'مستويات الأداء: ' if key else ' ',RED if key else BLACK,True,9);add_run(q,item_rubric(item) if key else ' ',BLACK,False,9);rubric_lines=1
+  else:rubric_lines=add_rubric(content,item,key,widths[1],qualitative)
   prompt_for_measure=item['prompt']+' '+(' '.join('('+ar(v)+' درجة)' for _,_,v in item['partPositions']))
   prompt_lines=len(wrap_text(prompt_for_measure,narrow_limit(widths[1])))
-  option_lines=sum(len(wrap_text('('+label(j)+') '+op,narrow_limit(widths[1]))) for j,op in enumerate(options))
+  option_lines=option_count if item['type']=='multiple-choice' else 0
   height=visual_height+16*prompt_lines+15*(option_lines+rubric_lines)+(0 if separate else 19*answer_lines)
   if separate:height=max(height,(15 if compact else 19)*answer_lines)
   need(height<=560,'Item too tall for one A4 page without splitting')
@@ -490,6 +660,16 @@ def write_doc(m,term,total,sums,template,pages,key,dest,breaks=()):
  d=Document(template);ps=list(d.paragraphs);ts=list(d.tables)
  page_frame(d)
  for t in ts[:3]:scale_template_table(t)
+ if compact_mode(m):
+  # Keep the original ministry identity but tighten only paragraph spacing.
+  # A smaller front block preserves reading size for the actual questions.
+  for x in ps[:5]:
+   x.paragraph_format.space_before=Pt(1);x.paragraph_format.space_after=Pt(2)
+  ps[0].paragraph_format.line_spacing=Pt(17)
+  ps[1].paragraph_format.line_spacing=Pt(18)
+  for c in ts[0].rows[0].cells:
+   for x in c.paragraphs:
+    if x.text:x.paragraph_format.line_spacing=Pt(13);x.paragraph_format.space_after=Pt(0)
  hdr=ts[0].cell(0,2).paragraphs
  # Canonical logo and government/department identity untouched.
  setp(ts[0].cell(0,0).paragraphs[3],m['schoolName'])
@@ -498,6 +678,7 @@ def write_doc(m,term,total,sums,template,pages,key,dest,breaks=()):
  for idx,val in [(2,'المادة: '+m['subject']),(3,'الصف: '+grade),
                  (4,'الزمن: '+ar(m['minutes'])+' دقيقة'),(5,'عدد الصفحات: '+ar(pages))]:setp(hdr[idx],val)
  title=MODES[m['mode']].format(term=term)
+ if m.get('trialPeriod')=='monthly1':title='اختبار الفترة الأولى – العلوم (تقويم تكويني) – الفصل الدراسي ('+term+')'
  if m['mode'].startswith('monthly'):title+=' – الفصل الدراسي ('+term+')'
  setp(ps[1],title)
  setp(ps[2],'العام الدراسي: '+ar(m['academicYear'])+' هـ – النموذج ('+m['variantCode']+')'+(' – نموذج الإجابة: خاص بالمعلم' if key else ' – ورقة الطالب'))
@@ -512,23 +693,26 @@ def write_doc(m,term,total,sums,template,pages,key,dest,breaks=()):
     add_run(section.footer.paragraphs[0],'  |  عرض تجريبي فقط – غير معتمد',RED,True,9)
  qualitative=m['mode']=='skill'
  if qualitative:
-  setp(ps[3],'ورقة نشاط مهاري دون درجات')
+  setp(ps[3],'تقويم الفترة الأولى دون درجات رقمية' if m.get('trialPeriod') else 'ورقة نشاط مهاري دون درجات')
   setp(ps[4],'يُوثّق الأداء الوصفي في سجل المهارات')
   ts[2]._tbl.getparent().remove(ts[2]._tbl)
  else:
   mark_para(ps[3],'الدرجة الكلية للاختبار: ',ar(total)+' درجة',key)
   mark_para(ps[4],'الدرجة النهائية بعد التصحيح: ............... من ',ar(total),key)
-  # Dynamic score rows from template — preserve all column/merge/border formats.
+  if not final_mode(m):
+   ts[2]._tbl.getparent().remove(ts[2]._tbl)
+  # Dynamic score rows from template — preserve final-examination controls.
   score=ts[2]
-  exemplar=deepcopy(score.rows[2]._tr)
-  totalrow=score.rows[6]._tr
-  for r in list(score.rows)[2:6]:r._tr.getparent().remove(r._tr)
-  for idx,points in enumerate(sums,1):
-   row=deepcopy(exemplar);totalrow.addprevious(row)
-   rr=score.rows[idx+1]
-   setcell(rr.cells[0],'س '+ar(idx));mark_cell(rr.cells[1],ar(points),key)
-  mark_cell(score.rows[len(score.rows)-1].cells[1],ar(total),key)
-  score_table_format(score)
+  if final_mode(m):
+   exemplar=deepcopy(score.rows[2]._tr)
+   totalrow=score.rows[6]._tr
+   for r in list(score.rows)[2:6]:r._tr.getparent().remove(r._tr)
+   for idx,points in enumerate(sums,1):
+    row=deepcopy(exemplar);totalrow.addprevious(row)
+    rr=score.rows[idx+1]
+    setcell(rr.cells[0],'س '+ar(idx));mark_cell(rr.cells[1],ar(points),key)
+   mark_cell(score.rows[len(score.rows)-1].cells[1],ar(total),key)
+   score_table_format(score)
  # Duplicate original main-question mark box/template once per real group.
  conclusion=deepcopy(ps[-1]._p)
  body=d.element.body
@@ -539,8 +723,10 @@ def write_doc(m,term,total,sums,template,pages,key,dest,breaks=()):
   if seen and el.tag!=qn('w:sectPr'):body.remove(el)
  for idx,g in enumerate(m['groups'],1):
   if idx in breaks:d.add_page_break()
-  group_header(d,g,idx,sums[idx-1],key,qualitative)
-  add_group_items(d,g,key,qualitative)
+  if compact_mode(m):compact_group(d,g,idx,sums[idx-1],key,m.get('choiceLayout','stacked'),formal=final_mode(m),early=str(m['grade']) in ('1','2'))
+  else:
+   group_header(d,g,idx,sums[idx-1],key,qualitative)
+   add_group_items(d,g,key,qualitative,m.get('choiceLayout','stacked'),period_preview=bool(m.get('trialPeriod')))
   # Small inter-group separation, never between individual rows.
   p=d.add_paragraph();rtl_para(p,line=5);p.paragraph_format.space_after=Pt(2);add_run(p,' ',BLACK,False,2)
  body.insert_element_before(conclusion,'w:sectPr')
@@ -581,12 +767,12 @@ def anchor_words(line, word, size, bold=True, color=None):
   for c in chars[k+1:k+n]:r.include_rect(c[2])
   boxes.append(tuple(float(v) for v in r))
  return boxes
-def anchors(d,item_color=None,qualitative=False):
+def anchors(d,item_color=None,qualitative=False,item_size=11):
  out=[]
  for i,p in enumerate(d):
   for block in p.get_text('rawdict')['blocks']:
    for line in block.get('lines',[]):
-    for word,size,kind in [('السؤال',12,'group'),('مهارة' if qualitative else 'درجة',11,'item')]:
+    for word,size,kind in [('السؤال',12,'group'),('مهارة' if qualitative else 'درجة',item_size,'item')]:
      for bbox in anchor_words(line,word,size,color=item_color if kind=='item' else None):
       out.append((i,kind,bbox))
  return sorted(out,key=lambda x:(x[0],round(x[2][1],1),-x[2][0]))
@@ -619,15 +805,23 @@ def validate_pdfs(work,expected,model,pages=None):
      for s in line['spans']:
       z=fitz.Rect(s['bbox']);need(z.x0>=0 and z.y0>=0 and z.x1<=p.rect.width+.1 and z.y1<=p.rect.height+.1,'Text outside page')
  qualitative=model['mode']=='skill'
- xa=anchors(a,qualitative=qualitative);ya=anchors(b,qualitative=qualitative)
+ compact=compact_mode(model)
+ xa=anchors(a,qualitative=qualitative,item_size=9 if compact else 11);ya=anchors(b,qualitative=qualitative,item_size=9 if compact else 11)
  marked_count=expected+sum(len(i['partPositions']) for g in model['groups'] for i in g['items'])
- need(len(xa)==len(ya) and len(xa)==len(model['groups'])+marked_count,'Rendered question or part point label missing')
- need(sum(q[1]=='item' for q in xa)==marked_count,'Rendered point label missing')
- need(sum(q[1]=='group' for q in xa)==len(model['groups']),'Rendered question heading missing')
- need(sum(q[1]=='item' for q in anchors(a,int(BLACK,16),qualitative))==marked_count,'Student point label color incorrect')
- need(sum(q[1]=='item' for q in anchors(b,int(BLACK if qualitative else RED,16),qualitative))==marked_count,'Key point label color incorrect')
- for u,v in zip(xa,ya):
-  need(u[:2]==v[:2] and max(abs(i-j) for i,j in zip(u[2],v[2]))<.15,'Student/key question positions differ')
+ if compact:
+  sg=[q for q in xa if q[1]=='group'];kg=[q for q in ya if q[1]=='group']
+  need(len(sg)==len(kg)==len(model['groups']),'Rendered question heading missing')
+  after_heading=xa[next(i for i,q in enumerate(xa) if q[1]=='group'):]
+  need(sum(q[1]=='item' for q in after_heading)==(marked_count if final_mode(model) else 0),'Student per-item marks unexpectedly visible or missing')
+  need(sum(q[1]=='item' for q in anchors(b,int(RED,16),item_size=9))==marked_count,'Key point labels missing')
+  for u,v in zip(sg,kg):need(u[:2]==v[:2] and max(abs(i-j) for i,j in zip(u[2],v[2]))<.15,'Student/key question positions differ')
+ else:
+  need(len(xa)==len(ya) and len(xa)==len(model['groups'])+marked_count,'Rendered question or part point label missing')
+  need(sum(q[1]=='item' for q in xa)==marked_count,'Rendered point label missing')
+  need(sum(q[1]=='group' for q in xa)==len(model['groups']),'Rendered question heading missing')
+  need(sum(q[1]=='item' for q in anchors(a,int(BLACK,16),qualitative))==marked_count,'Student point label color incorrect')
+  need(sum(q[1]=='item' for q in anchors(b,int(BLACK if qualitative else RED,16),qualitative))==marked_count,'Key point label color incorrect')
+  for u,v in zip(xa,ya):need(u[:2]==v[:2] and max(abs(i-j) for i,j in zip(u[2],v[2]))<.15,'Student/key question positions differ')
  # Check all answer characters were rendered in blue and no answer-colored
  # text exists in student PDF. This fails closed on truncation or unsupported
  # missing glyphs rather than accepting an apparently complete key.
@@ -647,11 +841,12 @@ def validate_pdfs(work,expected,model,pages=None):
   need(not semantic_blue_text(work/'student.pdf'),'Unexpected semantic answer ink on student paper')
   need(norm_chars(semantic_blue_text(work/'key.pdf'))==expected_chars,'Answer text truncated or unsupported')
  # Detect any group heading orphan and return group numbers to break before.
- heading_indexes=[i for i,q in enumerate(xa) if q[1]=='group']
+ anchor_rows=ya if compact else xa
+ heading_indexes=[i for i,q in enumerate(anchor_rows) if q[1]=='group']
  orphans=[]
  for g,idx in enumerate(heading_indexes,1):
-  need(idx+1<len(xa) and xa[idx+1][1]=='item','Question group has no rendered first item')
-  if xa[idx][0]!=xa[idx+1][0]:orphans.append(g)
+  need(idx+1<len(anchor_rows) and anchor_rows[idx+1][1]=='item','Question group has no rendered first item')
+  if anchor_rows[idx][0]!=anchor_rows[idx+1][0]:orphans.append(g)
  if pages is not None:need(len(a)==pages,'Printed page count changed')
  return len(a),orphans
 def apply_watermark(work):

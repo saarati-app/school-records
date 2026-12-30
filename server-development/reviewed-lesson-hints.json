@@ -1,0 +1,22 @@
+{
+  "240e7fab60cf676d9274db629042d0e847839da6461bb254ac26a8cde1346c0e": [
+    {"page":34,"title":"حرف ك – صورة وحرف","kind":"arabicInitialPicture","allowedKinds":["arabicInitialPicture","arabicLetter"],"param":"ك","outcome":"يميّز صورة يبدأ اسمها بحرف ك"},
+    {"page":39,"title":"حرف ك – كلمات","kind":"arabicLetter","allowedKinds":["arabicLetter"],"param":"ك","outcome":"يميّز حرف ك داخل الكلمات"}
+  ],
+  "788b079a2f4e2ffda9e610943ec6f1717447b97d1c4592a19e4a06c7270a1bd3": [
+    {"page":15,"title":"جمل الطرح","kind":"mathSub","allowedKinds":["mathSub"],"outcome":"يجد الفرق باستخدام الشطب أو الطرح العددي"}
+  ],
+  "71dbcb8a90249b3ec3fdf595b0a58d6ae2be588db5cad5b1281a2e2b53cc3a70": [
+    {"page":15,"title":"الطقس من حولنا","kind":"scienceWeatherReview","allowedKinds":["scienceWeatherReview","scienceWeather"],"outcome":"يصف الطقس ويميز مفهوم الرياح ودرجة الحرارة"}
+  ],
+  "d5f704309a82ec13190e2748f8f3c5b42f219d0330bfae9339542aab402c8615": [
+    {"page":28,"title":"آداب الزيارة","kind":"arabicVisit","allowedKinds":["arabicVisit"],"outcome":"يقرأ جملًا ويفهم سلوك الزيارة الملائم"}
+  ],
+  "b42d5ee727b374a8c82c1ed104dc554d3bc0dd5230f5cd8d48f09b81ab923ecd": [
+    {"page":13,"title":"عدّ النقود","kind":"mathMoney","allowedKinds":["mathMoney"],"outcome":"يجد مجموع فئات النقود بالريال"},
+    {"page":19,"title":"الوقت بالساعات الكاملة","kind":"mathClock","allowedKinds":["mathClock"],"outcome":"يقرأ الساعة الكاملة ويحسب الزمن البسيط"}
+  ],
+  "9d2435ff2d5e91117f3b5b509493aa8c42cfe71466fcb3359f23d4f0fa1290fb": [
+    {"page":14,"title":"الليل والنهار","kind":"scienceDayNight","allowedKinds":["scienceDayNight"],"outcome":"يفسر تعاقب الليل والنهار بدوران الأرض حول نفسها"}
+  ]
+}

@@ -24,7 +24,7 @@ def model():
  {'title':'التوصيل والمطابقة','items':[item('match1','matching','اربط الشكل بالصفة المناسبة: مربع، مثلث. الصفات: ثلاثة أضلاع، أربعة أضلاع متساوية.','مربع: أربعة أضلاع متساوية؛ مثلث: ثلاثة أضلاع'),item('match2','matching','صنّف كائنات المجموعة إلى حيوان ونبات: أرنب، نخلة.','أرنب: حيوان؛ نخلة: نبات'),item('match3','matching','طابق العدد مع الوصف: ٢، ٣. زوجي، فردي.','٢: زوجي؛ ٣: فردي')]},
  {'title':'أجب عن الأسئلة الآتية','items':[item('short1','short-answer','أ) احسب ٧+٥. ب) احسب ١١−٤.','أ) ١٢؛ ب) ٧','3',partMarks=[{'label':'أ','mark':'1.25'},{'label':'ب','mark':'1.75'}],rubric='درجة لكل طريقة سليمة وفق توزيع الدرجات.'),item('short2','short-answer','اشرح كيف تتحقق من إجابة مسألة جمع.','أستخدم الطرح للتحقق من الناتج؛ فإذا عاد بي إلى العدد الثاني تكون الإجابة صحيحة.','3',rubric='تذكر العملية وتوضح طريقة التحقق.')]}
  ]
- return {'schoolName':'مدرسة تجريبية','academicYear':'1448','semester':2,'grade':5,'section':'أ','trialOnly':True,'subject':'الرياضيات','mode':'monthly1','minutes':35,'variantCode':'أ','total':str(sum(Decimal(i['mark']) for g in groups for i in g['items'])),'groups':groups}
+ return {'schoolName':'مدرسة تجريبية','academicYear':'1448','semester':2,'grade':5,'section':'أ','trialOnly':True,'subject':'الرياضيات','mode':'final-first','minutes':35,'variantCode':'أ','total':str(sum(Decimal(i['mark']) for g in groups for i in g['items'])),'groups':groups}
 
 class NativeFramedLayout(unittest.TestCase):
  def test_mixed_types_and_paired_frames(self):
@@ -39,24 +39,21 @@ class NativeFramedLayout(unittest.TestCase):
     self.assertAlmostEqual(section.page_width.cm,21,places=2)
     self.assertAlmostEqual(section.page_height.cm,29.7,places=2)
     self.assertIsNotNone(section._sectPr.find(qn('w:pgBorders')))
-    self.assertEqual(len(d.tables),3+2*len(source['groups']))
+    self.assertEqual(len(d.tables),3+len(source['groups']))
+    self.assertTrue(all(x in ' '.join(c.text for row in d.tables[2].rows for c in row.cells) for x in ('المصحح','المراجع','المدقق')))
     self.assertIn('الصف: الخامس الابتدائي / الشعبة: أ',d.tables[0].cell(0,2).text)
     self.assertIn('التاريخ:',d.tables[0].cell(0,2).text)
     self.assertTrue(any('عرض فني تجريبي فقط' in p.text for p in d.paragraphs))
     self.assertTrue(any('عرض تجريبي فقط' in p.text for p in d.sections[0].footer.paragraphs))
    for idx,g in enumerate(source['groups']):
-    hs,hk=student.tables[3+idx*2],key.tables[3+idx*2]
-    self.assertTrue(hs.cell(0,0).text.startswith('السؤال '))
-    self.assertEqual(hs.cell(0,1).text.strip(),'')
-    self.assertEqual(hk.cell(0,1).text.strip(),rp.ar(sums[idx]))
-    self.assertEqual(hk.cell(1,1).paragraphs[0].runs[0].font.color.rgb.__str__(),rp.RED)
-    ts,tk=student.tables[4+idx*2],key.tables[4+idx*2]
-    separate=g['items'][0]['type'] in ('true-false','fill-blank','matching')
-    offset=int(separate)
-    self.assertEqual(len(ts.rows),len(g['items'])+offset)
+    ts,tk=student.tables[3+idx],key.tables[3+idx]
+    self.assertTrue(ts.cell(0,0).text.startswith('السؤال '))
+    self.assertIn(rp.ar(sums[idx]),ts.rows[0].cells[-1].text)
+    self.assertIn(rp.ar(sums[idx]),tk.rows[0].cells[-1].text)
+    self.assertEqual(len(ts.rows),1+len(g['items']))
     self.assertEqual(len(tk.rows),len(ts.rows))
     for n,it in enumerate(g['items']):
-     rs,rk=ts.rows[n+offset],tk.rows[n+offset]
+     rs,rk=ts.rows[n+1],tk.rows[n+1]
      self.assertIsNotNone(rs._tr.get_or_add_trPr().find(qn('w:cantSplit')))
      self.assertEqual(rs.cells[0].text,rp.ar(n+1))
      self.assertEqual(rs.cells[-1].text,rk.cells[-1].text)
@@ -67,8 +64,31 @@ class NativeFramedLayout(unittest.TestCase):
      self.assertEqual(rp.norm_chars(blue),rp.norm_chars(it['answer']))
      if it['type']=='multiple-choice':
       self.assertTrue(all(op in rs.cells[1].text for op in it['options']))
-      self.assertEqual(len(rs.cells[1].paragraphs),1+len(it['options']))
    print(f'FRAMED_NATIVE_ROWS_AND_A4_MATCHED_{count}_ITEMS_{pages}_PAGES')
+ def test_compact_monthly_student_key_and_layout(self):
+  for mode,layout in [('monthly1','inline'),('monthly2','stacked')]:
+   with self.subTest(mode=mode,layout=layout),tempfile.TemporaryDirectory() as path:
+    w=Path(path);source=model();source['mode']=mode;source['choiceLayout']=layout
+    source['groups']=[dict(g,items=g['items'][:n]) for g,n in zip(source['groups'],[4,3,2,0,1]) if n]
+    for g in source['groups']:
+     for i in g['items']:
+      i['mark']='2';i.pop('partMarks',None)
+    source['total']='20';(w/'model.json').write_text(json.dumps(source,ensure_ascii=False))
+    subprocess.run([sys.executable,str(RENDERER/'render-pair.py'),'--template',str(RENDERER/'school-exam-template.docx'),'--work',str(w),'--soffice','soffice'],check=True,timeout=45)
+    m,_,_,_,count=rp.parse_model(copy.deepcopy(source));pages,orphan=rp.validate_pdfs(w,count,m)
+    self.assertFalse(orphan)
+    if layout=='inline':self.assertEqual(pages,1)
+    ds,dk=Document(w/'student.docx'),Document(w/'key.docx')
+    self.assertEqual(len(ds.tables),2+len(source['groups']))
+    self.assertEqual(len(dk.tables),len(ds.tables))
+    self.assertFalse(any('المصحح' in c.text or 'المراجع' in c.text or 'المدقق' in c.text for t in ds.tables for row in t.rows for c in row.cells))
+    for t,k,g in zip(ds.tables[2:],dk.tables[2:],source['groups']):
+     self.assertEqual(len(t.rows),1+len(g['items']))
+     for row,kr in zip(t.rows[1:],k.rows[1:]):
+      self.assertEqual(row.cells[-1].text.strip(),'')
+      self.assertIn('درجة',kr.cells[-1].text)
+    if layout=='inline':self.assertEqual(len(ds.tables[2].rows[1].cells[1].tables),1)
+    else:self.assertEqual(len(ds.tables[2].rows[1].cells[1].tables),0)
  def test_unbreakable_item_refused(self):
   with tempfile.TemporaryDirectory() as path:
    w=Path(path);m=model();m['groups']=[{'title':'أجب','items':[item('long','short-answer','ا'*850,'قصير')]}];m['total']='1'

@@ -35,6 +35,7 @@ MODES={
 'remedial-pre':'القياس القبلي للخطة العلاجية',
 'remedial-post':'القياس البعدي للخطة العلاجية',
 'nafis':'تدريب مدرسي مستقل وفق نواتج نافس',
+'worksheet':'ورقة تدريب للخطة العلاجية',
 'skill':'تهيئة ومتابعة المهارات – تقويم تكويني'}
 TYPES={'true-false','multiple-choice','fill-blank','matching','short-answer','performance'}
 def need(ok,why):
@@ -276,7 +277,7 @@ def convert(office,work):
  need(r.returncode==0 and all((work/f).is_file() for f in ['student.pdf','key.pdf']),'Office conversion failed')
 def words(p,cut=0):
  return [w for w in p.get_text('words') if w[1]>=cut]
-def anchor_words(line, word, size, bold=True):
+def anchor_words(line, word, size, bold=True, color=None):
  # MuPDF releases differ: older Debian builds concatenate several styled
  # runs into one line and may return Arabic glyphs in visual (reversed)
  # order. Locate complete label words by raw character geometry instead of
@@ -284,7 +285,7 @@ def anchor_words(line, word, size, bold=True):
  # preserve its exact bounding box for student/key position verification.
  chars=[]
  for span in line.get('spans',[]):
-  eligible=abs(span['size']-size)<.05 and (not bold or span['flags']&16)
+  eligible=abs(span['size']-size)<.05 and (not bold or span['flags']&16) and (color is None or span.get('color')==color)
   for char in span.get('chars',[]):
    for c in unicodedata.normalize('NFKC',char['c']):
     if unicodedata.category(c)=='Cf':continue
@@ -301,13 +302,13 @@ def anchor_words(line, word, size, bold=True):
   for c in chars[k+1:k+n]:r.include_rect(c[2])
   boxes.append(tuple(float(v) for v in r))
  return boxes
-def anchors(d):
+def anchors(d,item_color=None):
  out=[]
  for i,p in enumerate(d):
   for block in p.get_text('rawdict')['blocks']:
    for line in block.get('lines',[]):
     for word,size,kind in [('السؤال',12,'group'),('درجة',11,'item')]:
-     for bbox in anchor_words(line,word,size):
+     for bbox in anchor_words(line,word,size,color=item_color if kind=='item' else None):
       out.append((i,kind,bbox))
  return sorted(out,key=lambda x:(x[0],round(x[2][1],1),-x[2][0]))
 def norm_chars(x):
@@ -332,6 +333,8 @@ def validate_pdfs(work,expected,model,pages=None):
  need(len(xa)==len(ya) and len(xa)==len(model['groups'])+marked_count,'Rendered question or part point label missing')
  need(sum(q[1]=='item' for q in xa)==marked_count,'Rendered point label missing')
  need(sum(q[1]=='group' for q in xa)==len(model['groups']),'Rendered question heading missing')
+ need(sum(q[1]=='item' for q in anchors(a,int(BLACK,16)))==marked_count,'Student point label color incorrect')
+ need(sum(q[1]=='item' for q in anchors(b,int(RED,16)))==marked_count,'Key point label color incorrect')
  for u,v in zip(xa,ya):
   need(u[:2]==v[:2] and max(abs(i-j) for i,j in zip(u[2],v[2]))<.15,'Student/key question positions differ')
  # Check all answer characters were rendered in blue and no answer-colored
@@ -342,7 +345,16 @@ def validate_pdfs(work,expected,model,pages=None):
    for line in block['lines'] for s in line['spans'] if s['color']==col)
  expected_chars=norm_chars(''.join(i['answer'] for g in model['groups'] for i in g['items']))
  need(not colored(a,int(BLUE,16)),'Unexpected answer ink on student paper')
- need(norm_chars(colored(b,int(BLUE,16)))==expected_chars,'Answer text truncated or unsupported')
+ visible_blue=colored(b,int(BLUE,16))
+ need(bool(visible_blue),'Answer ink missing')
+ if norm_chars(visible_blue)!=expected_chars:
+  # Some PDF extractors misread Arabic glyph clusters even though the PDF
+  # carries exact /ActualText. Verify the original stream semantically with
+  # pypdf (including color and painted glyph operators), never drop marks,
+  # normalize away diacritics, or waive an actual content mismatch.
+  from pdf_semantic import semantic_blue_text
+  need(not semantic_blue_text(work/'student.pdf'),'Unexpected semantic answer ink on student paper')
+  need(norm_chars(semantic_blue_text(work/'key.pdf'))==expected_chars,'Answer text truncated or unsupported')
  # Detect any group heading orphan and return group numbers to break before.
  heading_indexes=[i for i,q in enumerate(xa) if q[1]=='group']
  orphans=[]

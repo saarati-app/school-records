@@ -1,0 +1,7 @@
+# Modern MuPDF understands PDF /ActualText from Arabic glyph clusters.
+# Official PyPI Linux glibc >= 2.28 CPython 3.10+ wheels (x86_64 / aarch64).
+PyMuPDF==1.26.6 \
+    --hash=sha256:7777d0b7124c2ebc94849536b6a1fb85d158df3b9d873935e63036559391534c \
+    --hash=sha256:617ba69e02c44f0da1c0e039ea4a26cf630849fd570e169c71daeb8ac52a81d6
+# Exact PDF content-stream / ToUnicode / ActualText verification.
+pypdf==6.21.4 --hash=sha256:33e4fb41ca352810eb4e9838aa0d82d6888a5f8bf682f43e99cce5faa666255c

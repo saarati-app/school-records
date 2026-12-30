@@ -6,8 +6,16 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const ROOT='/clean-v5/portal-lab/',roles={t1:'teacher',t2:'teacher',t3:'teacher',t4:'teacher',parent:'parent',supervisor:'supervisor'};
 const mockName=v=>typeof v==='string'&&/(?:وهم[يية]|تجريب[يية]|اختبار|(?:^|[\s_-])(?:demo|test|synthetic)(?:[\s_-]|$))/iu.test(v.trim());
 function attach(server,{auth,pool,assets,env=process.env,loginNames=true,allowInsecure=false,ownerDashboard}){
- const originals=server.listeners('request');if(originals.length!==1)throw Error('Unexpected server request configuration');const base=originals[0],secret=crypto.randomBytes(32),paneSessions=new Map(),sessionTTL=24*60*60*1000;
- const paneKey=(managerToken,slot)=>crypto.createHmac('sha256',secret).update(managerToken+'\0'+slot).digest('hex');
+ const originals=server.listeners('request');if(originals.length!==1)throw Error('Unexpected server request configuration');const base=originals[0],sessionSeconds=24*60*60;
+ // The nonce is a path-scoped HttpOnly cookie, not an actor credential.
+ // The actual actor session is registered only by successful auth.login and
+ // checked in the normal DB session store, bound cryptographically to this
+ // manager's current session and this specific pane. Neither restarting a
+ // process nor reloading an iframe changes it. No password or raw actor token
+ // is stored on the client. Manager expiry/revocation invalidates the pane.
+ const cookieName=slot=>'hani_lab_nonce_'+slot;
+ const paneToken=(managerToken,slot,nonce)=>crypto.createHmac('sha256',Buffer.from(managerToken,'hex')).update('hani-portal-lab-v1\0'+slot+'\0'+nonce).digest('hex');
+ const cookie=(slot,nonce,clear=false)=>cookieName(slot)+'='+(clear?'':nonce)+'; Path='+ROOT+'pane/'+slot+'/; HttpOnly; SameSite=Strict; Max-Age='+(clear?0:sessionSeconds)+(allowInsecure?'':'; Secure');
  const value=(req,name)=>String(req.headers.cookie||'').match(new RegExp('(?:^|;\\s*)'+name+'=([^;]+)(?:;|$)'))?.[1];
  const send=(res,status,body,type='application/json; charset=utf-8')=>{res.statusCode=status;res.setHeader('Content-Type',type);res.setHeader('Cache-Control','no-store');res.setHeader('X-Robots-Tag','noindex,nofollow,noarchive');res.setHeader('X-Content-Type-Options','nosniff');res.end(type.startsWith('application/json')?JSON.stringify(body):body)};
  const fail=(res,status,message)=>send(res,status,{error:message});
@@ -33,13 +41,18 @@ function attach(server,{auth,pool,assets,env=process.env,loginNames=true,allowIn
    if(inner==='/clean-v5/worker.js'||/^\/api\/signing\/(?:push\/|multi-login|login$|account-recovery|owner-project|project-owner|change-password|password)/.test(inner))return fail(res,403,'هذا الإجراء غير متاح في المحاكي.');
    const roleHeader=req.headers['x-hani-role'];if(roleHeader&&roleHeader!==role)return fail(res,403,'الحساب لا يطابق المحاكي.');
    if(!['GET','HEAD'].includes(req.method)&&(req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin'))return fail(res,403,'طلب من خارج المختبر');
-   const sessionKey=paneKey(managerToken,slot),old=paneSessions.get(sessionKey);let token=null;let a=null;if(old&&inner.startsWith('/api/signing/')){try{if(old.until>Date.now()){const actor=await auth.profile(await auth.verify(old.token));if(actor.role===role&&await checkName(manager,actor)){a=actor;token=old.token;}}}catch{}if(!token)paneSessions.delete(sessionKey);}
+   const nonce=value(req,cookieName(slot));let token=null;let a=null;
+   if(/^[0-9a-f]{64}$/.test(nonce||'')&&inner.startsWith('/api/signing/')){
+    const candidate=paneToken(managerToken,slot,nonce);
+    try{const actor=await auth.profile(await auth.verify(candidate));if(actor.role===role&&await checkName(manager,actor)){a=actor;token=candidate;}}
+    catch(e){if(e.status!==401&&e.status!==403)throw e;}
+   }
    if(inner==='/api/signing/role-login'&&req.method==='POST'){
     if(req.headers['x-hani-clean-client']!=='1'||!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))return fail(res,403,'استخدم شاشة الدخول الحالية.');
     const b=await body(req);if(b.expectedRole!==role||(role==='supervisor'&&(!/^supervisor-shared-[a-f0-9]{24}$/.test(b.account||'')||!(/^[a-f0-9]{64}$/).test(b.password||''))))return fail(res,403,'هذه البوابة تستخدم باركود المشرف فقط.');
-    let issued;try{issued=await auth.login(b.account,b.password,loginNames);const actor=await auth.profile(await auth.verify(issued));if(actor.role!==role||!await checkName(manager,actor)){await auth.revoke(issued);return fail(res,403,'المختبر للحسابات الوهمية أو التجريبية التابعة لمدرستك فقط.');}if(token&&token!==issued)await auth.revoke(token);const now=Date.now();for(const [k,v] of paneSessions)if(v.until<=now)paneSessions.delete(k);if(paneSessions.size>=5000&&!paneSessions.has(sessionKey)){await auth.revoke(issued);return fail(res,503,'المختبر مشغول مؤقتًا.');}paneSessions.set(sessionKey,{token:issued,until:now+sessionTTL});return send(res,200,{ok:true,role});}catch(e){if(issued)await auth.revoke(issued).catch(()=>{});return fail(res,e.status===429?429:401,'تحقق من اسم المستخدم وكلمة المرور أو باركود المشرف.');}
+    const nextNonce=crypto.randomBytes(32).toString('hex');let issued;try{issued=await auth.login(b.account,b.password,loginNames,paneToken(managerToken,slot,nextNonce));const actor=await auth.profile(await auth.verify(issued));if(actor.role!==role||!await checkName(manager,actor)){await auth.revoke(issued);return fail(res,403,'المختبر للحسابات الوهمية أو التجريبية التابعة لمدرستك فقط.');}if(token&&token!==issued)await auth.revoke(token);res.setHeader('Set-Cookie',cookie(slot,nextNonce));return send(res,200,{ok:true,role});}catch(e){if(issued)await auth.revoke(issued).catch(()=>{});return fail(res,e.status===429?429:401,'تحقق من اسم المستخدم وكلمة المرور أو باركود المشرف.');}
    }
-   if(inner==='/api/signing/role-logout'&&req.method==='POST'){if(token)await auth.revoke(token);paneSessions.delete(sessionKey);return send(res,200,{ok:true});}
+   if(inner==='/api/signing/role-logout'&&req.method==='POST'){if(token)await auth.revoke(token);res.setHeader('Set-Cookie',cookie(slot,'',true));return send(res,200,{ok:true});}
    if(inner.startsWith('/api/signing/')&&!a)return fail(res,401,'سجل دخول الحساب التجريبي في هذه الشاشة.');
    if(a&&req.headers['x-hani-expected-account']&&req.headers['x-hani-expected-account']!==a.id)return fail(res,409,'تغير حساب المحاكي.');
    // Assets are derived from the same released V5 files; only the prefix and frame policy differ.

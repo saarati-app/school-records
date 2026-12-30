@@ -89,6 +89,25 @@ class NativeFramedLayout(unittest.TestCase):
       self.assertIn('درجة',kr.cells[-1].text)
     if layout=='inline':self.assertEqual(len(ds.tables[2].rows[1].cells[1].tables),1)
     else:self.assertEqual(len(ds.tables[2].rows[1].cells[1].tables),0)
+ def test_long_monthly_never_leaves_last_item_or_conclusion_alone(self):
+  with tempfile.TemporaryDirectory() as path:
+   w=Path(path);source=model();source['mode']='monthly1';source['choiceLayout']='inline';source['grade']=2
+   source['groups']=[
+    {'title':'صح أو خطأ','items':[item('tf'+str(i),'true-false','العدد '+str(i)+' أكبر من ٢.','صح' if i>2 else 'خطأ') for i in range(1,9)]},
+    {'title':'اختر الإجابة الصحيحة','items':[item('mc'+str(i),'multiple-choice','ما ناتج جمع '+str(i)+' و٣؟',str(i+3),options=[str(i+1),str(i+3),str(i+5)],**({'visual':{'kind':'clock','hour':3}} if i==1 else {})) for i in range(1,12)]},
+    {'title':'أكمل الفراغ','items':[item('last','fill-blank','الساعة الواحدة تساوي ........ دقيقة.','٦٠')]}
+   ]
+   source['total']='20';(w/'model.json').write_text(json.dumps(source,ensure_ascii=False))
+   subprocess.run([sys.executable,str(RENDERER/'render-pair.py'),'--template',str(RENDERER/'school-exam-template.docx'),'--work',str(w),'--soffice','soffice'],check=True,timeout=45)
+   m,_,_,_,n=rp.parse_model(copy.deepcopy(source))
+   with rp.fitz.open(w/'key.pdf') as d:
+    counts=rp.page_tail_counts(d,m)
+    self.assertEqual(sum(counts.values()),20);self.assertTrue(rp.page_tail_ok(d,m,n))
+    self.assertTrue(all(counts.get(i,0)>0 for i in range(len(d))))
+    if len(d)>1:self.assertGreaterEqual(counts[len(d)-1],2)
+    self.assertIn('تمنياتنا',d[-1].get_text())
+   with rp.fitz.open(w/'student.pdf') as d:self.assertIn('تمنياتنا',d[-1].get_text())
+   print('LONG_MONTHLY_FULL_ROWS_AND_CONCLUSION_PASS')
  def test_unbreakable_item_refused(self):
   with tempfile.TemporaryDirectory() as path:
    w=Path(path);m=model();m['groups']=[{'title':'أجب','items':[item('long','short-answer','ا'*850,'قصير')]}];m['total']='1'

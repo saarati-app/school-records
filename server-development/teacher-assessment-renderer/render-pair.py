@@ -521,7 +521,7 @@ def compact_mode(m):
  return m['mode']!='skill'
 def final_mode(m):
  return m['mode'].startswith('final-')
-def compact_group(d,g,idx,points,key,choice_layout,formal=False,early=False):
+def compact_group(d,g,idx,points,key,choice_layout,formal=False,early=False,tight=False):
  separate=all(i['type'] in ('true-false','fill-blank') and len(i['answer'])<=60 for i in g['items'])
  widths=[.65,WIDTH-.65-1.85-(2.35 if separate else 0)]
  if separate:widths.append(2.35)
@@ -558,7 +558,7 @@ def compact_group(d,g,idx,points,key,choice_layout,formal=False,early=False):
    textcell,imagecell=sub.rows[0].cells
    tailp=content.paragraphs[-1];rtl_para(tailp,line=1);add_run(tailp,' ',BLACK,False,2)
   prompt_lines=len(wrap_text(item['prompt'],narrow_limit(content_width)))
-  text_line=(15 if not formal else 16) if early else 14;read_size=13 if early else 11
+  text_line=(14 if tight else 15 if not formal else 16) if early else (13 if tight else 14);read_size=(12 if tight else 13) if early else 11
   height=text_line*prompt_lines
   p=cell_para(textcell,initial=True,line=text_line);add_run(p,item['prompt'],size=read_size)
   pm=cell_para(mark,initial=True,center=True,line=14)
@@ -568,14 +568,14 @@ def compact_group(d,g,idx,points,key,choice_layout,formal=False,early=False):
   if spec:
    pic=visual_image(spec,compact=True);img=Image.open(pic);ratio=img.height/img.width;pic.seek(0)
    v=cell_para(imagecell,initial=side,center=True,line=12);v.paragraph_format.line_spacing=1
-   width_cm=min((image_width if side else widths[1])-.35,8.3,2.25/max(.01,ratio));v.add_run().add_picture(pic,width=Cm(width_cm));pic_height=width_cm*ratio*72/2.54+5
+   max_pic=((1.7 if tight else 1.9) if not formal and spec.get('kind')=='clock' else 2.25);width_cm=min((image_width if side else widths[1])-.35,8.3,max_pic/max(.01,ratio));v.add_run().add_picture(pic,width=Cm(width_cm));pic_height=width_cm*ratio*72/2.54+5
    if not side:height+=pic_height
   options=item['displayOptions']
   if item['type']=='multiple-choice':
    matched=[j for j,o in enumerate(options) if same_text(o,item['answer'])]
    need(len(matched)==1,'Choice answer must match exactly one approved option')
    # Narrow picture/text rows still respect the teacher's preferred layout.
-   height+=text_line*choice_options(textcell,options,matched[0],key,content_width,choice_layout,line=text_line,size=12 if early else 11)+2
+   height+=text_line*choice_options(textcell,options,matched[0],key,content_width,choice_layout,line=text_line,size=(11 if tight else 12) if early else 11)+2
   elif separate:
    height=max(height,15*answer_area(tail[0],item,key,widths[2],initial=True,compact=True))
   else:height+=19*answer_area(textcell,item,key,content_width,compact=item['type'] in ('true-false','fill-blank') or (not formal and item['type']=='short-answer' and len(item['answer'])<=40 and not item['partPositions']))
@@ -632,7 +632,7 @@ def add_group_items(d,g,key,qualitative=False,choice_layout="stacked",period_pre
   # title. Every explicit subpart mark remains next to its approved label.
   newpara(marks,'مهارة' if qualitative else ar(item['markValue'])+' درجة',BLACK if qualitative else RED if key else BLACK,True,initial=True,center=True,line=15)
   p=cell_para(content,initial=True,line=16);item_prompt(p,item,key)
-  if period_preview and item.get('visual'):
+  if (period_preview or qualitative) and item.get('visual'):
    pic=visual_image(item['visual'],compact=True);im=Image.open(pic);ratio=im.height/im.width;pic.seek(0);w=min(6.2,2.0/max(.01,ratio));v=cell_para(content,center=True,line=12);v.paragraph_format.line_spacing=1;v.add_run().add_picture(pic,width=Cm(w));visual_height=w*ratio*72/2.54+3
   else:visual_height=add_visual(content,item,widths[1])
   options=item['displayOptions']
@@ -646,11 +646,16 @@ def add_group_items(d,g,key,qualitative=False,choice_layout="stacked",period_pre
   else:
    # For writing and matching questions, keep the student's response lines
    # and the teacher answer inside the same bounded item row.
-   if period_preview and len(item['answer'])<=100:
+   if (period_preview or qualitative) and len(item['answer'])<=100:
     p=newpara(content,item['answer'] if key else ' ',BLUE if key else BLACK,False,line=16);response_rule(p);answer_lines=1
    else:answer_lines=answer_area(content,item,key,widths[1])
-  if period_preview and item_rubric(item):
-   q=cell_para(content,line=14);add_run(q,'مستويات الأداء: ' if key else ' ',RED if key else BLACK,True,9);add_run(q,item_rubric(item) if key else ' ',BLACK,False,9);rubric_lines=1
+  if (period_preview or qualitative) and item_rubric(item):
+   rub=item_rubric(item);lines=wrap_text(rub,narrow_limit(widths[1]));need(len(lines)<=14,'Skill criteria too tall')
+   rubric_lines=len(lines)
+   for j,line in enumerate(lines):
+    q=cell_para(content,line=14)
+    if j==0:add_run(q,'مستويات الأداء: ' if key else ' ',RED if key else BLACK,True,9)
+    add_run(q,line if key else ' ',BLACK,False,9)
   else:rubric_lines=add_rubric(content,item,key,widths[1],qualitative)
   prompt_for_measure=item['prompt']+' '+(' '.join('('+ar(v)+' درجة)' for _,_,v in item['partPositions']))
   prompt_lines=len(wrap_text(prompt_for_measure,narrow_limit(widths[1])))
@@ -662,11 +667,11 @@ def add_group_items(d,g,key,qualitative=False,choice_layout="stacked",period_pre
   for cell in cells:
    for para in cell.paragraphs:para.paragraph_format.keep_with_next=False
  return t
-def write_doc(m,term,total,sums,template,pages,key,dest,breaks=()):
+def write_doc(m,term,total,sums,template,pages,key,dest,breaks=(),split_tail=False,tight=False):
  d=Document(template);ps=list(d.paragraphs);ts=list(d.tables)
  page_frame(d)
  if m['mode'].startswith('monthly'):
-  for section in d.sections:section.top_margin=Cm(1.35);section.bottom_margin=Cm(1.35)
+  for section in d.sections:section.top_margin=Cm(1.25 if tight else 1.35);section.bottom_margin=Cm(1.25 if tight else 1.35)
  for t in ts[:3]:scale_template_table(t)
  if compact_mode(m):
   # Keep the original ministry identity but tighten only paragraph spacing.
@@ -724,7 +729,11 @@ def write_doc(m,term,total,sums,template,pages,key,dest,breaks=()):
   ts[2]._tbl.getparent().remove(ts[2]._tbl)
  else:
   mark_para(ps[3],'الدرجة الكلية للاختبار: ',ar(total)+' درجة',key)
-  mark_para(ps[4],'الدرجة النهائية بعد التصحيح: ............... من ',ar(total),key)
+  if m['mode'].startswith('monthly'):
+   # Keep total and student's score on one line, not a second header row.
+   append_like(ps[3],ps[3].runs[0],'     درجة الطالب: ...............',BLACK)
+   ps[4]._p.getparent().remove(ps[4]._p)
+  else:mark_para(ps[4],'الدرجة النهائية بعد التصحيح: ............... من ',ar(total),key)
   if not final_mode(m):
    ts[2]._tbl.getparent().remove(ts[2]._tbl)
   # Dynamic score rows from template — preserve final-examination controls.
@@ -747,15 +756,46 @@ def write_doc(m,term,total,sums,template,pages,key,dest,breaks=()):
  for el in list(body):
   if el is start:seen=True
   if seen and el.tag!=qn('w:sectPr'):body.remove(el)
+ tail_rows=[];tail_spacers=[]
+ # A continuation must contain at least two actual items. If the final
+ # group itself has only one, move one intact item from the previous group.
+ tail_group=len(m['groups']);tail_take=2
+ if len(m['groups'][-1]['items'])==1 and tail_group>1:tail_group-=1;tail_take=1
  for idx,g in enumerate(m['groups'],1):
-  if idx in breaks:d.add_page_break()
-  if compact_mode(m):compact_group(d,g,idx,sums[idx-1],key,m.get('choiceLayout','stacked'),formal=final_mode(m),early=str(m['grade']) in ('1','2'))
+  if idx in breaks or (split_tail and idx==tail_group and idx>1 and len(g['items'])==tail_take):d.add_page_break()
+  if compact_mode(m):compact_group(d,g,idx,sums[idx-1],key,m.get('choiceLayout','stacked'),formal=final_mode(m),early=str(m['grade']) in ('1','2'),tight=tight)
   else:
    group_header(d,g,idx,sums[idx-1],key,qualitative)
    add_group_items(d,g,key,qualitative,m.get('choiceLayout','stacked'),period_preview=bool(m.get('trialPeriod')))
+  # Capture actual item rows. Each item is indivisible and the final two
+  # items must stay with the conclusion, including across a group boundary.
+  group_table=d.tables[-1]
+  # Fallback for Writer versions that ignore keepNext at the boundary
+  # between a multi-page table and a normal paragraph. Move a real tail
+  # block (two intact rows, never only the greeting) into a new table.
+  if split_tail and idx==tail_group and len(g['items'])>tail_take:
+   copied=deepcopy(group_table._tbl)
+   for rr in list(copied.tr_lst)[:-tail_take]:copied.remove(rr)
+   for rr in list(group_table._tbl.tr_lst)[-tail_take:]:group_table._tbl.remove(rr)
+   d.add_page_break()
+   body.insert_element_before(copied,'w:sectPr')
+   group_table=Table(copied,d._body)
+   tail_rows.extend((idx,r) for r in group_table.rows)
+  else:tail_rows.extend((idx,r) for r in group_table.rows[-len(g['items']):])
   # Small inter-group separation, never between individual rows.
-  p=d.add_paragraph();rtl_para(p,line=5);p.paragraph_format.space_after=Pt(2);add_run(p,' ',BLACK,False,2)
+  p=d.add_paragraph();rtl_para(p,line=3 if tight else 5);p.paragraph_format.space_after=Pt(1 if tight else 2);add_run(p,' ',BLACK,False,2)
+  tail_spacers.append((idx,p))
+ if tail_rows:
+  # Word/Writer honor keepNext across native table rows; keep last group
+  # header and two final rows with the greeting, never leave it alone.
+  first_tail_group=tail_rows[-min(2,len(tail_rows))][0]
+  for _,row in tail_rows[-min(2,len(tail_rows)):]:
+   for cell in row.cells:
+    for pp in cell.paragraphs:pp.paragraph_format.keep_with_next=True
+  for idx,p in tail_spacers:
+   if idx>=first_tail_group:p.paragraph_format.keep_with_next=True
  body.insert_element_before(conclusion,'w:sectPr')
+ Paragraph(conclusion,d._body).paragraph_format.keep_together=True
  # Do not put model, answer key, or teacher identity in document metadata.
  core=d.core_properties
  core.title=title;core.subject='نموذج الإجابة — خاص بالمعلم' if key else 'ورقة الطالب'
@@ -816,6 +856,15 @@ def drawing_geometry(page):
   need(rect[0]>=-.1 and rect[1]>=-.1 and rect[2]<=page.rect.width+.1 and rect[3]<=page.rect.height+.1,'Border outside A4 page')
   out.append((drawing['type'],rect))
  return sorted(out,key=lambda x:(x[0],*(round(v,1) for v in x[1])))
+def page_tail_counts(doc,model):
+ compact=compact_mode(model);qualitative=model['mode']=='skill'
+ rows=anchors(doc,int(RED,16),item_size=9) if compact else anchors(doc,qualitative=qualitative,item_size=11)
+ return Counter(q[0] for q in rows if q[1]=='item' and (not compact or q[2][0]<120))
+def page_tail_ok(doc,model,expected):
+ counts=page_tail_counts(doc,model)
+ return (sum(counts.values())>=expected and all(counts.get(i,0)>0 for i in range(len(doc)))
+  and (len(doc)==1 or counts.get(len(doc)-1,0)>=2)
+  and 'تمنياتنا' in unicodedata.normalize('NFKC',doc[-1].get_text()))
 def validate_pdfs(work,expected,model,pages=None):
  a=fitz.open(work/'student.pdf');b=fitz.open(work/'key.pdf')
  need(len(a)==len(b)>0 and len(a)<=80,'Student/key page counts differ')
@@ -873,6 +922,11 @@ def validate_pdfs(work,expected,model,pages=None):
  for g,idx in enumerate(heading_indexes,1):
   need(idx+1<len(anchor_rows) and anchor_rows[idx+1][1]=='item','Question group has no rendered first item')
   if anchor_rows[idx][0]!=anchor_rows[idx+1][0]:orphans.append(g)
+ if pages is not None:
+  need(page_tail_ok(b,model,expected),'Empty or isolated item continuation, or conclusion displaced')
+  for doc in (a,b):
+   need(all('تمنياتنا' not in unicodedata.normalize('NFKC',p.get_text()) for p in list(doc)[:-1]),'Conclusion appears before the final item page')
+   need('تمنياتنا' in unicodedata.normalize('NFKC',doc[-1].get_text()),'Conclusion missing on final page')
  if pages is not None:need(len(a)==pages,'Printed page count changed')
  return len(a),orphans
 def apply_watermark(work):
@@ -887,14 +941,24 @@ def main():
  ap=ArgumentParser();ap.add_argument('--template',required=True);ap.add_argument('--work',required=True);ap.add_argument('--soffice',required=True);a=ap.parse_args()
  w=Path(a.work).resolve();template=Path(a.template)
  m,term,total,sums,count=parse_model(json.loads((w/'model.json').read_text()))
- pages=1;breaks=set()
- for attempt in range(3):
+ pages=1;breaks=set();split_tail=False;tight=False
+ for attempt in range(6):
   for f in ['student.pdf','key.pdf']:
    (w/f).unlink(missing_ok=True)
   for key,name in [(False,'student'),(True,'key')]:
-   write_doc(m,term,total,sums,template,pages,key,w/(name+'.docx'),breaks)
+   write_doc(m,term,total,sums,template,pages,key,w/(name+'.docx'),breaks,split_tail,tight)
   convert(a.soffice,w);n,orphans=validate_pdfs(w,count,m)
-  if n==pages and not orphans:break
+  with fitz.open(w/'key.pdf') as doc:
+   tail_ok=page_tail_ok(doc,m,count);last_count=page_tail_counts(doc,m).get(n-1,0)
+  # If a short monthly exam spills just a few items, try one modestly more
+  # compact setting before adding a continuation; never reduce A4 dimensions
+  # or early-grade question lettering below 12 pt.
+  if m['mode'].startswith('monthly') and 1<n<=2 and count>=8 and last_count<=max(2,count//5) and not tight:
+   tight=True;pages=n;continue
+  if n==pages and not orphans and tail_ok:break
+  if not tail_ok:
+   need(not split_tail,'Continuation page cannot contain a full tail block without clipping; reduce the number or length of items')
+   split_tail=True
   need(not any(g in breaks for g in orphans),'Question group too large to fit its opening item')
   # Only force page break where actual renderer orphaned a heading. Avoid
   # one-page-per-question default for otherwise compact tests.

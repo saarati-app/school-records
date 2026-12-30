@@ -41,6 +41,9 @@ test('actual V5 teacher and manager source approval, generated template, evidenc
  await tb.getByRole('button',{name:'حذف الفقرة وتقليل العدد'}).first().click();
  assert.ok(await tb.getByRole('button',{name:'تراجع عن حذف الفقرة'}).isVisible());
  assert.equal(await tb.getByRole('button',{name:'إنشاء النماذج'}).isDisabled(),true);
+ const reduced=await doPost(tp,'blueprint',()=>tb.getByRole('button',{name:'توزيع تلقائي / مراجعة التوزيع'}).click());
+ assert.equal(reduced.total,previewAfter.total);
+ assert.equal(reduced.variants[0].groups.flatMap(g=>g.items).length,previewAfter.variants[0].groups.flatMap(g=>g.items).length-1);
  const restored=await doPost(tp,'blueprint',()=>tb.getByRole('button',{name:'تراجع عن حذف الفقرة'}).click());
  assert.deepEqual(restored.blueprint.distribution,previewAfter.blueprint.distribution);
  console.log('TEACHER_DELETE_DRAFT_REDUCES_COUNT_AND_UNDO_RESTORES_PASS');

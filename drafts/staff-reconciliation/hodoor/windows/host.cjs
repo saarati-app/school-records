@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const {execFileSync}=require('node:child_process');
+const {issue}=require('../server/drop.cjs');
 const {day}=require('../server/reconcile.cjs');
 function checkedFile(name,folder,now){
  if(typeof name!=='string'||!path.isAbsolute(name)||path.dirname(name)!==folder||
@@ -17,9 +17,8 @@ function handle(req){
  const cfg=JSON.parse(fs.readFileSync(path.join(__dirname,'native-settings.json'),'utf8'));
  if(process.platform!=='win32'||process.argv[2]!=='chrome-extension://'+cfg.id+'/')throw Error('Unexpected sender');
  if(req.action==='ready')return {ready:true};
- const [a,p]=validate(req,path.join(os.homedir(),'Downloads'));
- const result=execFileSync(cfg.pwsh,['-NonInteractive','-NoLogo','-NoProfile','-File',path.join(__dirname,'HodoorLocal.ps1'),'-NativeImport','-Attendance',a,'-Permissions',p,'-FromDay',req.from,'-ToDay',req.to],{timeout:60000,windowsHide:true,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
- return {ok:['saved','duplicate'].includes(result),duplicate:result==='duplicate'};
+ validate(req,path.join(os.homedir(),'Downloads'));
+ return issue(req);
 }
 function reply(value){
  const body=Buffer.from(JSON.stringify(value)),header=Buffer.alloc(4);

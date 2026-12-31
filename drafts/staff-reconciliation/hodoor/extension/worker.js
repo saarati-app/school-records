@@ -73,6 +73,40 @@ async function download(path,from,to){
   });
  }finally{chrome.downloads.onCreated.removeListener(added)}
 }
+const inbox='http://127.0.0.1:8443/staff-reconciliation.html';
+async function receiveTicket(ticket){
+ if(location.href!=='http://127.0.0.1:8443/staff-reconciliation.html'||window!==top)return null;
+ const slot=document.querySelector('#hodoorReceipt[data-ready="yes"]');
+ if(!slot)return null;
+ slot.dataset.ticket=ticket;
+ slot.dispatchEvent(new Event('hodoor-pair'));
+ for(let i=0;i<300;i++){
+  if(slot.dataset.done===ticket)return {id:slot.dataset.receipt,duplicate:slot.dataset.duplicate==='true'};
+  if(slot.dataset.failed===ticket)break;
+  await new Promise(r=>setTimeout(r,100));
+ }
+ return null;
+}
+async function deliver(ticket){
+ if(!/^[a-f0-9]{64}$/.test(ticket))throw Error('ticket');
+ const tabs=(await chrome.tabs.query({url:'http://127.0.0.1/*'})).filter(t=>t.url===inbox);
+ if(tabs.length>1)throw Error('multiple windows');
+ const target=tabs[0]||await chrome.tabs.create({url:inbox,active:true});
+ if(tabs.length)await chrome.tabs.update(target.id,{active:true});
+ for(let i=0;i<50;i++){
+  await pause(200);
+  const current=await chrome.tabs.get(target.id);
+  if(current.status!=='complete')continue;
+  if(current.url!==inbox)throw Error('session');
+  const opts={target:{tabId:target.id}};
+  const [ready]=await chrome.scripting.executeScript({...opts,func:()=>!!document.querySelector('#hodoorReceipt[data-ready="yes"]')});
+  if(!ready?.result)continue;
+  const [ack]=await chrome.scripting.executeScript({...opts,func:receiveTicket,args:[ticket]});
+  if(!/^[a-f0-9]{64}$/.test(ack?.result?.id))throw Error('receipt');
+  return ack.result;
+ }
+ throw Error('No manager session');
+}
 let busy=false;
 async function update(tab){
  if(busy)return;
@@ -90,12 +124,13 @@ async function update(tab){
   if(attendance===permissions)throw Error('ambiguous');
   const result=await chrome.runtime.sendNativeMessage(host,{action:'import',from,to,attendance,permissions});
   if(!result?.ok)throw Error('review');
+  const receipt=await deliver(result.ticket);
   await chrome.action.setBadgeText({text:'✓'});
-  await chrome.action.setTitle({title:'تحديث حضوري · '+(result.duplicate?'الدفعة محفوظة مسبقًا':'تم الحفظ محليًا فقط')});
+  await chrome.action.setTitle({title:'تحديث حضوري · '+(receipt.duplicate?'سبق الاستلام':'استلمت المنظومة الملفين')+' · '+receipt.id.slice(0,12)});
  }catch{
   await chrome.action.setBadgeText({text:'!'});
   await chrome.action.setTitle({title:'تحقق من الدخول والتقريرين والمضيف المحلي أو استخدم الاستيراد اليدوي'});
  }finally{busy=false}
 }
 if(typeof chrome!=='undefined')chrome.action.onClicked.addListener(update);
-if(typeof module!=='undefined')module.exports={allowed,pair,reportAction,update};
+if(typeof module!=='undefined')module.exports={allowed,pair,reportAction,update,deliver,receiveTicket};

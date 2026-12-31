@@ -1,7 +1,6 @@
 'use strict';
 // Opt-in synthetic acceptance HTTP boundary. No automatic start/deploy wiring.
-const {openEvidence}=require('./staff-evidence-store.cjs'),{openWorkbookService}=require('./hodoor-workbook-service.cjs'),{fail}=require('./staff-evidence-contract.cjs');
-const {absenceReport}=require('./absence-report-xlsx.cjs');
+const {fail}=require('./staff-evidence-contract.cjs');
 const MAX_BYTES=5*1024*1024,MAX_REQUEST=7200000;
 async function json(req){
  if(!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||''))fail(415,'JSON required');
@@ -15,8 +14,12 @@ function bytes(value){
  const b=Buffer.from(value,'base64');if(b.length>MAX_BYTES||b.toString('base64')!==value)fail(400,'Invalid file encoding');return b;
 }
 function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly}={}){
- const evidence=openEvidence(pool,{enableTransfer}),workbook=openWorkbookService(pool);
+ let evidence,workbook;
  return async function handle(req,res,a,auth){
+  if(req.url==='/api/signing/staff-reconciliation/hodoor/pair'){
+   if(syntheticOnly||process.env.HANI_LOCAL_ACCEPTANCE!=='1'||process.env.HANI_STAFF_RECONCILIATION_PREVIEW!=='1')fail(404,'Not found');
+   return require('./hodoor/server/pair.cjs').receive(req,res,a,auth);
+  }
   const endpoint=new URL(req.url,'http://localhost').pathname.match(/^\/api\/signing\/staff-reconciliation\/hodoor\/(report|roster)$/);
   if(endpoint){
    if(!syntheticOnly)fail(404,'Not found');
@@ -28,6 +31,7 @@ function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly}={}){
    res.setHeader('Cache-Control','private, no-store');res.setHeader('Content-Type','application/json; charset=utf-8');
    return res.end(JSON.stringify(body));
   }
+  evidence??=require('./staff-evidence-store.cjs').openEvidence(pool,{enableTransfer});
   const profile=await auth.profile(a);if(profile.role!=='manager')fail(403,'Manager only');if(syntheticOnly){const q=await pool.query("SELECT 1 FROM hani_sign_accounts WHERE id=$1 AND id='acceptance-manager' AND school='hani-acceptance-synthetic' AND active=true AND role='manager'",[a.id]);if(!q.rowCount)fail(403,'Synthetic acceptance manager only')}
   const u=new URL(req.url,'http://localhost'),p=u.pathname.slice('/api/signing/staff-reconciliation'.length),q=u.searchParams,method=req.method;
   if(method!=='GET'&&method!=='POST')fail(405,'Method not allowed');
@@ -41,7 +45,7 @@ function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly}={}){
   else if(method==='GET'&&(p==='/absence-report.xlsx'||p==='/attendance-actions.xlsx')){
    const combined=p==='/attendance-actions.xlsx',from=q.get('from'),to=q.get('to');
    const report=combined?await evidence.activityWorkbook(a,from,to):await evidence.transferPreview(a,from,to);
-   const f=await absenceReport(report,combined);
+   const f=await require('./absence-report-xlsx.cjs').absenceReport(report,combined);
    const current=await auth.profile(a);if(current.role!=='manager'||current.id!==a.id)fail(403,'Manager only');
    res.setHeader('Content-Type',f.mime);
    res.setHeader('Content-Disposition','attachment; filename="'+f.name+'"');
@@ -57,6 +61,7 @@ function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly}={}){
    res.setHeader('Content-Type',f.mediaType);res.setHeader('Content-Disposition','attachment; filename="'+item[1]+'.'+ext+'"');res.setHeader('Content-Security-Policy',"default-src 'none'; sandbox");res.setHeader('Content-Length',f.bytes.length);return res.end(f.bytes);
   }else if(method==='POST'&&item&&item[2]==='decision')out=await evidence.decide(a,item[1],await json(req));
   else if(method==='POST'&&['/hodoor/sheets','/hodoor/columns','/hodoor/values','/hodoor/preview','/hodoor/commit'].includes(p)){
+   workbook??=require('./hodoor-workbook-service.cjs').openWorkbookService(pool);
    const b=await json(req),file=bytes(b.file);
    if(p==='/hodoor/sheets')out=await workbook.sheets(a,file);
    else if(p==='/hodoor/columns')out=await workbook.columns(a,file,b.options);

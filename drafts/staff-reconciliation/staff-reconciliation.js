@@ -9,7 +9,7 @@ const today=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{tim
 for(const [id,cal] of pairs){$(id).value=hijri(today());$(id).addEventListener('input',()=>updateDate(id,cal));updateDate(id,cal)}
 for(const cal of ['calendar','reportCalendar']){$(cal).dataset.previous='hijri';$(cal).addEventListener('change',()=>{for(const [id,c] of pairs.filter(x=>x[1]===cal)){try{const d=gdate($(id).value,$(cal).dataset.previous);$(id).value=$(cal).value==='hijri'?hijri(d):d}catch{}updateDate(id,cal)}$(cal).dataset.previous=$(cal).value})}
 async function req(path,data){const r=await fetch(prefix+path,{method:data===undefined?'GET':'POST',headers:data===undefined?{}:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',credentials:'same-origin'});const v=await r.json();if(!r.ok)throw Object.assign(Error(v.error||'تعذر الإجراء'),{status:r.status});return v}
-function clear(){epoch++;owner=null;$('panel').hidden=true;clearTransfer();clearTransferResult();$('rows').replaceChildren();$('evidence').replaceChildren();$('metrics').replaceChildren();$('teacher').replaceChildren();$('file').value='';resetHodoor(true)}
+function clear(){epoch++;owner=null;$('panel').hidden=true;clearTransfer();clearTransferResult();$('rows').replaceChildren();$('evidence').replaceChildren();$('metrics').replaceChildren();$('teacher').replaceChildren();$('file').value='';resetHodoor()}
 async function check(){const me=await req('me');if(!owner||me.id!==owner||me.role!=='manager'){clear();throw Error('تغيرت الجلسة أو انتهت')}return me}
 async function act(fn){if(busy)return;busy=true;const e=epoch;try{say('جارٍ تنفيذ الإجراء…');await fn(e)}catch(err){if(err.status===401||err.status===403)clear();say(err.message,true)}finally{busy=false}}
 function type(){const t=$('type').value,p=t==='paper',c=t==='calendar',f=t==='fares';for(const [id,visible] of [['teacherBox',!c],['kindBox',!p],['externalBox',f],['scopeBox',c],['arrivalBox',p],['departureBox',p],['toBox',!p]])$(id).hidden=!visible;$('teacher').required=!c;$('to').required=!p;$('arrival').required=$('departure').required=p;const kinds=c?['official','extended','suspension']:['emergency','sick','sports','annual','work-assignment','companion','training-permission',...(t==='manual'?['absence']:[])];$('kind').replaceChildren(...kinds.map(k=>new Option(labels[k],k)))}
@@ -17,26 +17,58 @@ $('type').onchange=type;type();
 function dateRange(a,b,cal){const from=gdate($(a).value,$(cal).value),to=gdate($(b).value,$(cal).value);if(from>to)throw Error('تاريخ النهاية قبل البداية');return {from,to}}
 async function encode(file){if(!file||file.size>5*1024*1024)throw Error('اختر ملفًا لا يتجاوز 5 MB');const a=new Uint8Array(await file.arrayBuffer());let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)}
 const el=(tag,t)=>{const e=document.createElement(tag);if(t!==undefined)e.textContent=t;return e};
-let hFile=null,hRev=0,hPreview=null,hOptions=null,hTeachers=[],hStates=[],hList=[],hPage=0,roster=[];
-const hBoxes=['hodoorSheetBox','hodoorColumnBox','hodoorMapBox','hodoorPreviewBox'];
-function invalidatePreview(){hPreview=null;hOptions=null;hList=[];$('hodoorPreviewBox').hidden=true;$('hodoorRows').replaceChildren();$('hodoorConfirm').checked=false;$('hodoorConflict').checked=false;$('hodoorCommit').disabled=true}
-function resetHodoor(full=false,stage=0){hRev++;invalidatePreview();for(let i=stage;i<hBoxes.length;i++)$(hBoxes[i]).hidden=true;if(stage<=2){hTeachers=[];hStates=[];$('hodoorTeachers').replaceChildren();$('hodoorStates').replaceChildren()}if(full){hFile=null;$('hodoorFile').value='';$('hodoorSheet').replaceChildren();for(const id of ['hodoorTeacherCol','hodoorDayCol','hodoorStateCol'])$(id).replaceChildren();roster=[]}}
-function hAlive(rev){if(rev!==hRev)throw Error('تغير الملف أو الإعدادات؛ أعد الخطوة')}
-async function hRequest(path,options,rev){await check();hAlive(rev);const r=await req(base+'hodoor/'+path,{file:hFile,options});await check();hAlive(rev);return r}
-const hChoice=(id,items)=>$(id).replaceChildren(new Option('اختر…',''),...items.map(([v,label])=>new Option(label,v)));
-function hMapping(){const vals=['hodoorTeacherCol','hodoorDayCol','hodoorStateCol'].map(id=>$(id).value);if(vals.includes('')||new Set(vals).size!==3)throw Error('اختر ثلاثة أعمدة مختلفة');return {worksheet:$('hodoorSheet').value,mapping:{teacher:Number(vals[0]),day:Number(vals[1]),state:Number(vals[2])},dateFormat:$('hodoorDate').value}}
-function hRenderMaps(target,values,choices){$(target).replaceChildren();return values.map(raw=>{const l=el('label',raw),s=el('select');s.setAttribute('aria-label',raw);s.append(new Option('حدد المطابقة…',''),...choices.map(([v,t])=>new Option(t,v)));s.onchange=()=>{hRev++;invalidatePreview()};l.append(s);$(target).append(l);return [raw,s]})}
-function hDraw(){const pages=Math.max(1,Math.ceil(hList.length/50));hPage=Math.max(0,Math.min(hPage,pages-1));$('hodoorRows').replaceChildren();for(const row of hList.slice(hPage*50,(hPage+1)*50)){const tr=el('tr');if(row[3])tr.className='review';for(const value of row.slice(0,3))tr.append(el('td',value));$('hodoorRows').append(tr)}$('hodoorPage').textContent=(hPage+1)+' / '+pages;$('hodoorPrev').disabled=hPage===0;$('hodoorNext').disabled=hPage+1>=pages}
-function hCheck(){const blocked=hPreview?.issues.some(x=>!['duplicate-row','conflicting-attendance-day'].includes(x.reason));$('hodoorCommit').disabled=!hPreview||blocked||!hPreview.events.length||!$('hodoorConfirm').checked||(hPreview.requiresReview&&!$('hodoorConflict').checked)}
-$('hodoorFile').onchange=()=>{resetHodoor(false);hFile=null};
-$('hodoorSheets').onclick=()=>act(async()=>{resetHodoor(false);const rev=hRev;await check();hFile=await encode($('hodoorFile').files[0]);hAlive(rev);const r=await hRequest('sheets',undefined,rev);hChoice('hodoorSheet',r.sheets.map(x=>[x.name,x.name+' — '+x.rows+' صف']));$('hodoorSheetBox').hidden=false;say('اختر ورقة العمل')});
-$('hodoorSheet').onchange=()=>resetHodoor(false,1);
-$('hodoorColumns').onclick=()=>act(async()=>{resetHodoor(false,1);const rev=hRev;if(!$('hodoorSheet').value)throw Error('اختر الورقة');const r=await hRequest('columns',{worksheet:$('hodoorSheet').value},rev);for(const id of ['hodoorTeacherCol','hodoorDayCol','hodoorStateCol'])hChoice(id,r.header.map((x,i)=>[String(i),(i+1)+' — '+String(x||'بدون عنوان')]));$('hodoorColumnBox').hidden=false;say('حدد الأعمدة')});
-for(const id of ['hodoorTeacherCol','hodoorDayCol','hodoorStateCol','hodoorDate'])$(id).onchange=()=>resetHodoor(false,2);
-$('hodoorValues').onclick=()=>act(async()=>{resetHodoor(false,2);const rev=hRev,r=await hRequest('values',hMapping(),rev);hTeachers=hRenderMaps('hodoorTeachers',r.teachers,roster.map(x=>[x.id,x.id]));hStates=hRenderMaps('hodoorStates',r.states,[['absent','غياب'],['present','حضور'],['unrecorded','غير مرصود']]);$('hodoorMapBox').hidden=false;say('طابق القيم صراحة')});
-$('hodoorPreview').onclick=()=>act(async()=>{invalidatePreview();const rev=++hRev;const map=list=>{if(list.some(([,s])=>!s.value))throw Error('أكمل جميع المطابقات');return Object.fromEntries(list.map(([k,s])=>[k,s.value]))};const options={...hMapping(),teacherMap:map(hTeachers),statusMap:map(hStates)};const r=await hRequest('preview',options,rev);hPreview=r;hOptions=options;const issues={'duplicate-row':'صف مكرر','conflicting-attendance-day':'تعارض داخل الملف','teacher-needs-confirmation':'اسم دون مطابقة','unknown-attendance-status':'حالة غير معروفة','invalid-date':'تاريخ غير صحيح','invalid-row':'صف غير صالح'};hList=[...r.issues.map(x=>['صف '+x.row,issues[x.reason]||x.reason,'',true]),...r.crossFileIssues.map(x=>[x.teacher,x.day,'تعارض مع ملف سابق',true]),...r.events.map(x=>[x.teacher,hijri(x.day)+' هـ / '+x.day+' م',labels[x.state==='absent'?'unresolved-absence':x.state]||x.state,false])];hPage=0;hDraw();$('hodoorCounts').textContent='مشاهدات: '+r.events.length+' | غياب مرصود: '+r.absent+' | ملاحظات: '+(r.issues.length+r.crossFileIssues.length);$('hodoorConflictBox').hidden=!r.requiresReview;$('hodoorPreviewBox').hidden=false;hCheck();say('تمت المعاينة دون حفظ')});
-$('hodoorPrev').onclick=()=>{hPage--;hDraw()};$('hodoorNext').onclick=()=>{hPage++;hDraw()};$('hodoorConfirm').onchange=$('hodoorConflict').onchange=hCheck;
-$('hodoorCommit').onclick=()=>act(async()=>{hCheck();if($('hodoorCommit').disabled)throw Error('راجع المعاينة أولاً');const rev=hRev,events=hPreview.events,options={...hOptions,reviewToken:hPreview.reviewToken,acknowledgeConflicts:$('hodoorConflict').checked};let r;try{r=await hRequest('commit',options,rev)}finally{invalidatePreview()}const dates=events.map(x=>x.day).sort();if(dates.length&&Date.parse(dates.at(-1))-Date.parse(dates[0])<=366*86400000){for(const [id,v] of [['reportFrom',dates[0]],['reportTo',dates.at(-1)]]){$(id).value=$('reportCalendar').value==='hijri'?hijri(v):v;updateDate(id,'reportCalendar')}await load()}say('تم حفظ '+r.newObservations+' مشاهدة جديدة دون اعتماد غياب')});
+const receipt=$('hodoorReceipt'),pairInputs=[$('hodoorFile'),$('hodoorPermissions')];
+const localPair=location.origin==='http://127.0.0.1:8443';
+function resetHodoor(){
+ $('hodoorImport').hidden=true;
+ for(const input of pairInputs)input.value='';
+ for(const k of Object.keys(receipt.dataset))delete receipt.dataset[k];
+ receipt.textContent='بانتظار التقريرين';
+}
+async function receivePair(ticket){
+ if(busy||!localPair||receipt.dataset.ready!=='yes'){
+  if(ticket)receipt.dataset.failed=ticket;
+  return;
+ }
+ const revision=epoch;
+ busy=true;
+ const controls=[...pairInputs,$('hodoorReceive')];
+ controls.forEach(x=>x.disabled=true);
+ for(const k of ['failed','done','receipt','duplicate'])delete receipt.dataset[k];
+ receipt.dataset.error='false';
+ receipt.textContent='جارٍ التحقق من التقريرين…';
+ try{
+  await check();
+  let payload;
+  if(ticket)payload={ticket};
+  else{
+   const files=pairInputs.map(x=>x.files[0]);
+   if(files.some(f=>!f||!f.size||!/[.]xlsx$/i.test(f.name)))throw Error('اختر ملفي Excel معًا');
+   payload={attendance:await encode(files[0]),permissions:await encode(files[1])};
+  }
+  if(epoch!==revision)throw Error('تغيرت الجلسة');
+  const result=await req(base+'hodoor/pair',payload);
+  await check();
+  if(epoch!==revision||result.files!==2||!/^[a-f0-9]{64}$/.test(result.id))throw Error('تعذر تأكيد الاستلام');
+  receipt.dataset.receipt=result.id;
+  receipt.dataset.duplicate=String(result.duplicate);
+  receipt.textContent=(result.duplicate?'سبق استلام التقريرين دون تكرار':'تم استلام تقريرَي الحضور والانصراف والاستئذانات')+' · إيصال '+result.id.slice(0,16);
+  if(ticket)receipt.dataset.done=ticket;
+  pairInputs.forEach(input=>input.value='');
+ }catch(err){
+  if(err.status===401||err.status===403)clear();
+  if(epoch===revision){
+   receipt.dataset.error='true';receipt.textContent=err.message;
+   if(ticket)receipt.dataset.failed=ticket;
+  }
+ }finally{controls.forEach(x=>x.disabled=false);busy=false}
+}
+$('hodoorReceive').onclick=()=>receivePair(null);
+receipt.addEventListener('hodoor-pair',()=>{
+ const ticket=receipt.dataset.ticket;
+ delete receipt.dataset.ticket;
+ if(/^[a-f0-9]{64}$/.test(ticket))receivePair(ticket);
+});
 function renderEvidence(items){$('evidence').replaceChildren();if(!items.length)$('evidence').textContent='لا توجد أدلة في هذه الفترة';for(const e of items){const card=el('article');card.dataset.state=e.state;card.append(el('h3',labels[e.type]+' — '+labels[e.state]),el('p',(e.teacher||'المدرسة')+' — '+hijri(e.from)+' هـ / '+e.from+' م'+(e.to!==e.from?' إلى '+hijri(e.to)+' هـ / '+e.to+' م':'')),el('p',[e.details.kind,e.details.externalState,e.details.scope,e.details.arrival,e.details.departure].filter(Boolean).map(x=>labels[x]||x).join(' / ')));const a=el('a','فتح المستند الأصلي (تنزيل)');a.href=prefix+base+'evidence/'+e.id+'/source';a.download='';card.append(a);
  if(['draft','reviewed'].includes(e.state)){const reason=el('textarea');reason.placeholder='سبب القرار أو نتيجة المراجعة';reason.maxLength=500;reason.setAttribute('aria-label','سبب القرار');const confirmed=el('input');confirmed.type='checkbox';const checkLabel=el('label');checkLabel.append(confirmed,document.createTextNode('راجعت المستند الأصلي وأؤكد القرار'));card.append(reason,checkLabel);let paper;if(e.type==='paper'&&e.state==='draft'){paper=el('input');paper.type='checkbox';const label=el('label');label.append(paper,document.createTextNode('تحققت من توقيعي الدخول والخروج وتوقيع المدير'));card.append(label)}const actions=el('div');actions.className='actions';for(const [action,title] of e.state==='draft'?[['review','اعتماد المراجعة'],['reject','رفض الدليل']]:[['revoke','إلغاء المراجعة']]){const b=el('button',title);if(action!=='review')b.className='danger';b.onclick=()=>act(async()=>{await check();if(!reason.value.trim()||!confirmed.checked||action==='review'&&paper&&!paper.checked)throw Error('أكمل تأكيد المراجعة والسبب والتوقيعات المطلوبة');await req(base+'evidence/'+e.id+'/decision',{action,revision:e.revision,confirmed:confirmed.checked,reason:reason.value,reviewedDigest:e.fileDigest,checkedPaperSignatures:!!paper?.checked});await load();say('تم تسجيل القرار')});actions.append(b)}card.append(actions)}$('evidence').append(card)}}
 let transferRange=null,transferChoices=new Map();
@@ -61,6 +93,7 @@ const downloadXlsx=combined=>act(async g=>{
 });
 $('absenceXlsx').onclick=()=>downloadXlsx(false);$('actionsXlsx').onclick=()=>downloadXlsx(true);
 $('load').onclick=()=>act(load);$('print').onclick=()=>window.print();
-async function enter(){clear();const me=await req('me');if(me.role!=='manager')throw Error('هذه الصفحة للمدير فقط');owner=me.id;const teachers=await req('staff-directory');await check();roster=teachers.filter(x=>x.role==='teacher');$('teacher').replaceChildren(...teachers.filter(x=>x.role==='teacher').map(x=>new Option(x.id,x.id)));$('panel').hidden=false;await load()}
+async function enter(){clear();const me=await req('me');if(me.role!=='manager')throw Error('هذه الصفحة للمدير فقط');owner=me.id;const teachers=await req('staff-directory');await check();$('teacher').replaceChildren(...teachers.filter(x=>x.role==='teacher').map(x=>new Option(x.id,x.id)));$('panel').hidden=false;await load();
+ if(localPair&&owner==='acceptance-manager'){$('hodoorImport').hidden=false;receipt.dataset.ready='yes'}}
 window.addEventListener('pagehide',clear);window.addEventListener('pageshow',e=>{if(e.persisted)act(enter)});window.addEventListener('focus',()=>{if(owner&&!busy)act(async()=>{await check();say('الجلسة نشطة')})});act(enter);
 })();

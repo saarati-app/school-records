@@ -33,12 +33,13 @@ test('single synthetic click pairs two unique reports and calls local host once'
  const tabs=new Map(),files=[],sent=[],badges=[];
  let listener;
  global.chrome={
-  tabs:{create:async({url})=>{const id=files.length+1;tabs.set(id,{id,url,status:'complete'});return tabs.get(id)},get:async id=>tabs.get(id),remove:async id=>tabs.delete(id)},
+  tabs:{query:async()=>[{id:10,url:'http://127.0.0.1:8443/staff-reconciliation.html'}],update:async()=>{},create:async({url})=>{const id=files.length+1;tabs.set(id,{id,url,status:'complete'});return tabs.get(id)},get:async id=>id===10?{url:'http://127.0.0.1:8443/staff-reconciliation.html',status:'complete'}:tabs.get(id),remove:async id=>tabs.delete(id)},
   scripting:{executeScript:async({args,target})=>{
+   if(target.tabId===10)return [{result:args?{id:'a'.repeat(64),duplicate:false}:true}];
    if(args[3]==='export'){const f=file(tabs.get(target.tabId).url,target.tabId);files.push(f);listener(f)}return [{result:true}]}},
   action:{setBadgeText:async({text})=>badges.push(text),setTitle:async()=>{}},
   downloads:{onCreated:{addListener:f=>listener=f,removeListener:()=>listener=null},search:async({id})=>[files.find(f=>f.id===id)]},
-  runtime:{sendNativeMessage:async(_,msg)=>{sent.push(msg);return {ready:true,ok:true}}}
+  runtime:{sendNativeMessage:async(_,msg)=>{sent.push(msg);return {ready:true,ok:true,ticket:'f'.repeat(64)}}}
  };
  try{
  const tab={url:base+'/dashboard'};

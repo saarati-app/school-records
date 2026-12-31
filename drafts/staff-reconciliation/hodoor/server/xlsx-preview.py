@@ -6,8 +6,9 @@ import datetime as dt, re, json, zipfile, hashlib, sys
 from openpyxl import load_workbook
 MAX=8*1024*1024
 def safe_workbook(path):
-    path=Path(path)
-    if path.stat().st_size>MAX: raise ValueError("file too large")
+    in_memory=hasattr(path,'getbuffer')
+    if not in_memory:path=Path(path)
+    if (path.getbuffer().nbytes if in_memory else path.stat().st_size)>MAX: raise ValueError("file too large")
     with zipfile.ZipFile(path) as z:
         infos=z.infolist()
         if len(infos)>128 or sum(x.file_size for x in infos)>48*1024*1024:raise ValueError("archive too large")
@@ -61,7 +62,9 @@ def decode(path,kind,mapping):
     for i,row in enumerate(rows[first+1:],first+2):
         def g(k):return row[cols[k]] if cols[k]<len(row) else None
         id_=norm(g('identity'))
-        if not id_:continue
+        if not id_:
+            if any(norm(v) for v in row):issue(i,'missing-identity')
+            continue
         if id_ not in mapping:
             issue(i,'identity-not-mapped');continue
         teacher=mapping[id_]
@@ -82,6 +85,6 @@ def decode(path,kind,mapping):
                 if not re.fullmatch(r'[A-Za-z0-9_-]{1,100}',req):issue(i,'invalid-request-number');continue
                 result.append({'teacher':teacher,'day':a.isoformat(),'requestId':req,'status':st,'from':f,'to':t,'type':norm(g('type'))[:100]})
         except (ValueError,TypeError):issue(i,'invalid-date-time-or-formula')
-    return {'fileDigest':hashlib.sha256(Path(path).read_bytes()).hexdigest(),'kind':kind,'headerRow':first+1,'records':result,'issues':issues,'requiresReview':bool(issues)}
+    return {'fileDigest':hashlib.sha256(path.getbuffer() if hasattr(path,'getbuffer') else Path(path).read_bytes()).hexdigest(),'kind':kind,'headerRow':first+1,'records':result,'issues':issues,'requiresReview':bool(issues)}
 if __name__=='__main__':
     raise SystemExit("Use the isolated test harness; no live upload route.")

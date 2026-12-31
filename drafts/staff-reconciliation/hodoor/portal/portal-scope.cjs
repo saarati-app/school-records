@@ -1,0 +1,45 @@
+'use strict';
+// Candidate integration into the existing school account/session model.
+// This build deliberately accepts ONLY synthetic school accounts; production
+// integration requires the approved Saudi data location and separate review.
+const crypto=require('node:crypto'),core=require('../server/reconcile.cjs'),reports=require('../server/reports.cjs');
+const key=(...p)=>crypto.createHash('sha256').update(JSON.stringify(p)).digest('hex');
+const deny=(status,msg)=>{throw Object.assign(Error(msg),{status})};
+function openSynthetic(pool,{contextFor}){
+ if(typeof contextFor!=='function')throw Error('Trusted schedule/calendar provider required');
+ async function personal(session,{teacher,scope,transaction}={}){
+  if(!session||typeof session.id!=='string')deny(401,'Unauthorized');
+  const c=transaction||await pool.connect();try{
+   if(!transaction)await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+   const res=await c.query('SELECT id,school,role FROM hani_sign_accounts WHERE id=$1 AND active = true',[session.id]);if(res.rowCount!==1)deny(401,'Unauthorized');
+   const actor=res.rows[0];if(actor.school!=='hani-acceptance-synthetic'&&!/^synthetic-[a-z0-9-]+$/.test(actor.school))deny(503,'Synthetic preview only');
+   if(!['manager','teacher'].includes(actor.role))deny(403,'Forbidden');
+   if(actor.role==='teacher'){if(teacher!==undefined&&teacher!==actor.id)deny(403,'Forbidden');teacher=actor.id}
+   if(typeof teacher!=='string')deny(400,'Select a teacher');
+   const mapped=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role='teacher' AND active=true",[teacher,actor.school]);if(mapped.rowCount!==1)deny(403,'Teacher unavailable');
+   // Scope provided by verified server session, never supplied by request body.
+   if(!scope||!scope.termFrom||!scope.termTo||!scope.financialYear)deny(409,'Approved term required');
+   const from=core.day(scope.termFrom),to=core.day(scope.termTo),year=String(scope.financialYear);if(from>to||!/^20\d{2}$/.test(year))deny(400,'Invalid academic scope');
+   const min=from<year+'-01-01'?from:year+'-01-01',max=to>year+'-12-31'?to:year+'-12-31';
+   const q=await c.query('SELECT r.record_key,r.source_type,r.payload FROM hani_hodoor_v2_current x JOIN hani_hodoor_v2_revision r ON r.school=x.school AND r.record_key=x.record_key AND r.source_version=x.source_version WHERE x.school=$1 AND r.teacher=$2 AND r.day BETWEEN $3 AND $4 ORDER BY r.day,r.source_type',[actor.school,teacher,min,max]);
+   const st=core.newStore();
+   for(const row of q.rows){
+    const p=row.payload;if(p.teacher!==teacher)deny(409,'Source scope mismatch');
+    const expected=row.source_type==='attendance'?key('attendance',teacher,p.day):row.source_type==='permission'?key('permission',teacher,p.requestId,p.day):null;
+    if(expected!==row.record_key)deny(409,'Source reference mismatch');
+    (row.source_type==='attendance'?st.observations:st.permissions).set(row.record_key,p)
+   }
+   const review=await c.query('SELECT event_key,source_version,decision,evidence_ref FROM hani_hodoor_v2_review WHERE school=$1 AND teacher=$2 AND day BETWEEN $3 AND $4 ORDER BY reviewed_at',[actor.school,teacher,min,max]);
+   for(const x of review.rows)st.review.set(x.event_key,{sourceVersion:x.source_version,decision:x.decision,evidence:x.evidence_ref});
+   const context=await contextFor(c,{school:actor.school,teacher,from:min,to:max});if(!context?.schedule||!context?.calendar)deny(409,'Approved school context unavailable');
+   const result=reports.view(st,context,{actor,teacher,termFrom:from,termTo:to,financialYear:year});
+   // No roster, government identifier, internal request keys or raw payload to teachers.
+   const redact=({id,...x})=>({...x,مرجع:x.مرجع?.length?['مرجع موجود']:[]});
+   const data={...result,absenceReport:result.absenceReport.map(redact),timeReport:result.timeReport.map(d=>({...d,incidents:d.incidents.map(redact)}))};
+   delete data.teacher;delete data.financial.informationalDraftStages;
+   if(!transaction)await c.query('COMMIT');return data
+  }catch(e){if(!transaction)await c.query('ROLLBACK');throw e}finally{if(!transaction)c.release()}
+ }
+ return {personal}
+}
+module.exports={openSynthetic};

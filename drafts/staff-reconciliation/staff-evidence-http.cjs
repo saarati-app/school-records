@@ -17,6 +17,17 @@ function bytes(value){
 function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly}={}){
  const evidence=openEvidence(pool,{enableTransfer}),workbook=openWorkbookService(pool);
  return async function handle(req,res,a,auth){
+  const endpoint=new URL(req.url,'http://localhost').pathname.match(/^\/api\/signing\/staff-reconciliation\/hodoor\/(report|roster)$/);
+  if(endpoint){
+   if(!syntheticOnly)fail(404,'Not found');
+   const before=await auth.profile(a);
+   if(before.id!==a.id||!['teacher','manager'].includes(before.role))fail(403,'Forbidden');
+   const body=await require('./hodoor/server/v590.cjs').read(pool,req,a,endpoint[1]);
+   const after=await auth.profile(a);
+   if(after.id!==before.id||after.role!==before.role)fail(403,'Account changed');
+   res.setHeader('Cache-Control','private, no-store');res.setHeader('Content-Type','application/json; charset=utf-8');
+   return res.end(JSON.stringify(body));
+  }
   const profile=await auth.profile(a);if(profile.role!=='manager')fail(403,'Manager only');if(syntheticOnly){const q=await pool.query("SELECT 1 FROM hani_sign_accounts WHERE id=$1 AND id='acceptance-manager' AND school='hani-acceptance-synthetic' AND active=true AND role='manager'",[a.id]);if(!q.rowCount)fail(403,'Synthetic acceptance manager only')}
   const u=new URL(req.url,'http://localhost'),p=u.pathname.slice('/api/signing/staff-reconciliation'.length),q=u.searchParams,method=req.method;
   if(method!=='GET'&&method!=='POST')fail(405,'Method not allowed');

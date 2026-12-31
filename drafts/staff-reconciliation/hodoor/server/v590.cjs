@@ -1,0 +1,68 @@
+'use strict';
+const {project}=require('./school-projection.cjs');
+const {openSynthetic}=require('../portal/portal-scope.cjs');
+const academic=require('../../../../server-development/academic-terms.cjs');
+const school='hani-acceptance-synthetic';
+const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
+
+// Read only approved V5 revisions, never the editable preparation draft.
+async function contextFor(c,{school,from,to}) {
+ const versions=await c.query(`SELECT DISTINCT payload->'v5ApprovedTimetableReference' AS approval
+ FROM (SELECT payload FROM hani_legacy_stage WHERE school=$1
+ UNION ALL SELECT payload FROM hani_legacy_stage_history WHERE school=$1) v
+ WHERE payload->'v5ApprovedTimetableReference'->>'effective'<=$2`,[school,to]);
+ const calendar=await c.query(`SELECT from_day::text,to_day::text,state,day_mode,kind,nonworking
+ FROM hani_school_calendar_events WHERE school=$1 AND state='active'
+ AND from_day<=$3::date AND to_day>=$2::date`,[school,from,to]);
+ const result={schedule:{},calendar:{},issues:[]};
+ for(let y=Number(from.slice(0,4));y<=Number(to.slice(0,4));y++){
+  const part=project({from:from>y+'-01-01'?from:y+'-01-01',to:to<y+'-12-31'?to:y+'-12-31',
+   approvals:versions.rows.map(x=>x.approval),calendarRows:calendar.rows});
+  Object.assign(result.schedule,part.schedule);
+  Object.assign(result.calendar,part.calendar);
+  result.issues.push(...part.issues);
+ }
+ return result;
+}
+async function roster(c,actor){
+ const q=await c.query(`SELECT a.id, p->>'name' AS label
+ FROM hani_sign_accounts a JOIN hani_staff_account_bindings b ON b.school=a.school AND b.account=a.id
+ JOIN hani_legacy_stage s ON s.school=a.school
+ CROSS JOIN LATERAL jsonb_array_elements(s.payload->'staff') p
+ WHERE a.school=$1 AND a.active=true AND a.role='teacher' AND b.source_staff_id=p->>'id'
+ AND ($2::text IS NULL OR a.id=$2) ORDER BY label,a.id`,[actor.school,actor.role==='teacher'?actor.id:null]);
+ if(q.rows.some(x=>!x.label?.trim())||new Set(q.rows.map(x=>x.id)).size!==q.rows.length)fail(409,'Ambiguous staff binding');
+ return q.rows;
+}
+async function read(pool,req,session,kind){
+ if(req.method!=='GET')fail(405,'Read only');
+ const url=new URL(req.url,'http://localhost'),q=url.searchParams;
+ if(q.getAll('teacher').length>1||q.getAll('financialYear').length>1)fail(400,'Duplicate selector');
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+  const actor=(await c.query("SELECT id,school,role FROM hani_sign_accounts WHERE id=$1 AND active AND school=$2 AND current_database()='hani_acceptance'",[session.id,school])).rows[0];
+  if(!actor||!['manager','teacher'].includes(actor.role))fail(403,'Forbidden');
+  if(actor.role==='teacher'&&(kind!=='report'||q.has('teacher')))fail(403,'Personal scope only');
+  const teachers=await roster(c,actor);
+  let out;
+  if(kind==='roster')out={teachers};
+  else if(kind==='report'){
+   const teacher=actor.role==='teacher'?actor.id:q.get('teacher');
+   const selected=teachers.find(x=>x.id===teacher);
+   if(!selected)fail(403,'Teacher unavailable');
+   const term=academic.requestScope(req,url);
+   if(!term)fail(409,'Choose an approved term');
+   const row=(await c.query(`SELECT from_day::text AS "termFrom",to_day::text AS "termTo"
+   FROM hani_academic_terms WHERE school=$1 AND academic_year=$2 AND semester=$3
+   AND reviewed_at IS NOT NULL AND reviewed_by IS NOT NULL`,[school,term.academicYear,term.semester])).rows[0];
+   if(!row)fail(409,'Term unavailable');
+   const financialYear=q.get('financialYear')||new Intl.DateTimeFormat('en',{timeZone:'Asia/Riyadh',year:'numeric'}).format(new Date());
+   if(!/^20\d\d$/.test(financialYear)||Math.abs(Number(financialYear)-Number(row.termFrom.slice(0,4)))>1)fail(400,'Invalid financial year');
+   out=await openSynthetic(pool,{contextFor}).personal(session,{teacher,scope:{...row,financialYear},transaction:c});
+   out.label=selected.label;
+  }else fail(404,'Unknown view');
+  await c.query('COMMIT');return out;
+ }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
+}
+module.exports={read,contextFor};

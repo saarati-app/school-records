@@ -1,0 +1,30 @@
+// Candidate Clean V5 module. Only supplied to an isolated synthetic build.
+// No data submission, download or external network by this view itself.
+const e=(tag,t,c)=>{const x=document.createElement(tag);if(t!==undefined)x.textContent=t;if(c)x.className=c;return x};
+const ar=n=>new Intl.NumberFormat('ar-SA-u-nu-arab').format(n);
+const fmt=n=>n===null||n===undefined?'—':ar(Math.floor(n/60))+' س '+ar(n%60)+' د';
+const clock=n=>n===null||n===undefined?'—':ar(Math.floor(n/60)).padStart(2,'٠')+':'+ar(n%60).padStart(2,'٠');
+function table(title,cols){const section=e('section',undefined,'hodoor-section'),h=e('h2',title),wrap=e('div',undefined,'hodoor-scroll'),t=e('table'),thead=e('thead'),tr=e('tr');for(const v of cols)tr.append(e('th',v));thead.append(tr);const body=e('tbody');t.append(thead,body);wrap.append(t);section.append(h,wrap);return{section,body}}
+function row(body,values,red=false,linked=false){const r=e('tr',undefined,red?'hodoor-missing':linked?'hodoor-linked':undefined);for(const v of values)r.append(e('td',v??'—'));body.append(r)}
+export function renderSummary(root,data){
+ root.replaceChildren();const cards=e('div',undefined,'hodoor-cards');for(const [label,value] of [['أيام الغياب',ar(data.counts.absenceDays)],['غياب بلا مرجع',ar(data.counts.unreferencedAbsenceDays)],['ساعات مقبولة',fmt(data.counts.acceptedMinutes)],['ساعات غير مقبولة',fmt(data.counts.rejectedMinutes)]]){const card=e('div',undefined,'hodoor-card');card.append(e('b',value),e('span',label));cards.append(card)}root.append(cards);
+ const a=table('تقرير الغياب وبوابة التعلم',['التاريخ','حالة حضوري','المرجع','بوابة التعلم','القرار']);for(const x of data.absenceReport)row(a.body,[x.day.replace(/[0-9]/g,n=>ar(+n)),x.rawStatus,x.مرجع.length?'يوجد مرجع':'بلا مرجع',x.learningPortal,x.نتيجة],x.red,x.مرجع.length>0);if(!data.absenceReport.length)row(a.body,['لا توجد وقائع','','','','']);root.append(a.section);
+ const t=table('التأخر والخروج والاستئذانات',['التاريخ','الواقعة','الوقت','المدة','حالة المصدر والمراجعة']);for(const d of data.timeReport)for(const x of d.incidents)row(t.body,[d.day.replace(/[0-9]/g,n=>ar(+n)),x.نوع,clock(x.من)+' – '+clock(x.إلى),x.مدة_الطلب!==undefined?'طلب '+fmt(x.مدة_الطلب):fmt(x.مدة),[...x.حالة_حضوري,x.نتيجة].join(' · ')],x.red,Boolean(x.مرجع?.length));if(!data.timeReport.length)row(t.body,['لا توجد وقائع','','','','']);root.append(t.section);
+ const annual=e('p','رصيد الهدر غير المقبول في السنة المالية '+ar(data.financial.year)+': '+fmt(data.financial.reviewedUnacceptedMinutes),'hodoor-note');root.append(annual);
+}
+export async function mount(root,ctx){
+ if(!['manager','teacher'].includes(ctx.me?.role))throw Error('غير مصرح');
+ // Synthetic flag must come from server-owned boot config. Do not allow
+ // query parameters to enable this view or accept a real file.
+ if(ctx.hodoorSynthetic!==true){root.replaceChildren(e('p','الربط غير مفعّل.'));return}
+ const annual=e('select');
+ annual.setAttribute('aria-label','السنة المالية');
+ const year=Number(new Intl.DateTimeFormat('en',{timeZone:'Asia/Riyadh',year:'numeric'}).format(new Date()));
+ for(const y of [year,year-1,year+1]){const option=e('option','السنة المالية '+ar(y));option.value=String(y);annual.append(option)}
+ let selected;
+ const title=e('h1','حضوري · التقرير التراكمي'),notice=e('p','معاينة معزولة ببيانات وهمية؛ لا رفع أو حفظ فعلي.','hodoor-note'),controls=e('div',undefined,'hodoor-controls'),box=e('div'),msg=e('p','جاري التحميل…');root.replaceChildren(title,notice,controls,msg,box);
+ controls.append(annual);annual.onchange=()=>void load(selected);let epoch=0;const load=async teacher=>{selected=teacher;const stamp=++epoch;msg.textContent='جاري التحميل…';box.replaceChildren();try{const data=await ctx.api('report?financialYear='+annual.value+(teacher?'&teacher='+encodeURIComponent(teacher):''));if(ctx.signal?.aborted||stamp!==epoch)return;title.textContent='حضوري · '+data.label;renderSummary(box,data);msg.textContent=''}catch{if(!ctx.signal?.aborted&&stamp===epoch)msg.textContent='تعذر عرض التقرير.'}};
+ if(ctx.me.role==='manager'){const select=e('select');select.setAttribute('aria-label','اختر المعلم');const list=await ctx.api('roster');if(ctx.signal?.aborted)return;for(const item of list.teachers){const op=e('option',item.label);op.value=item.id;select.append(op)}controls.append(select);select.onchange=()=>void load(select.value);if(select.value)await load(select.value);else msg.textContent='لا يوجد معلم تجريبي.'}
+ else await load();
+ return ()=>{epoch++};
+}

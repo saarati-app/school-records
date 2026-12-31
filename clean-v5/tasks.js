@@ -462,6 +462,17 @@ async function authorityPaperView(root,ctx,route){
 }
 
 async function hodoorView(root,ctx,route){
+ if(document.documentElement.dataset.hodoorPreview==='1'&&!ctx.authority&&['teacher','manager'].includes(ctx.me.role)){
+  if(route.params?.mode==='cumulative'){
+   const url=new URL('./hodoor-report.js',import.meta.url);
+   url.search=new URL(import.meta.url).search;
+   const {mount}=await import(url.href);
+   await verify(ctx);
+   if(ctx.signal?.aborted)return;
+   return mount(root,{me:ctx.me,signal:ctx.signal,hodoorSynthetic:true,api:path=>ctx.api('staff-reconciliation/hodoor/'+path)});
+  }
+  if(!route.params?.mode&&!route.params?.id)root.append(button('تقرير حضوري التراكمي',()=>ctx.navigate('hodoor',{mode:'cumulative'})));
+ }
  root.append(heading('تعطل حضوري للمعلم'));
  const paperAssignment=paperManagerAssignment(ctx,route.params?.id||null);if(paperAssignment&&ctx.me.role==='manager')root.append(paperManagerBadge(ctx,paperAssignment));if(paperAssignment?.fill&&ctx.me.role==='manager'&&(route.params?.edit||route.params?.mode==='new')){root.append(elem('p','التعبئة والتعديل لدى المكلّف.','muted'),button('رجوع',()=>ctx.navigate('hodoor')));return;}
  if(ctx.me.role==='manager'&&[true,'true','1'].includes(route.params?.edit)&&validId(route.params.id)){const r=await ctx.api('records/'+enc(route.params.id));if(!r.paperAttendance||r.cancelled)throw Error('السجل غير قابل للتعديل.');const p=r.paperAttendance,form=elem('section',null,'panel clean-task-form'),recipient=dirty(ctx,input('text',p.recipient||'')),notes=dirty(ctx,area(400,'ملاحظات')),reason=dirty(ctx,area(500,'سبب التعديل')),status=elem('p',null,'clean-task-error');recipient.maxLength=160;notes.value=p.notes||'';form.append(elem('strong',p.displayName+' · '+dateLabel(p.date)),label('الجهة المستلمة',recipient),label('الملاحظات',notes),label('سبب التعديل وإعادة التوقيعات',reason),status,action('إصدار النسخة المصححة',async()=>{if(!reason.value.trim())throw Error('حدد سبب التعديل.');const result=await write(ctx,'clean-hodoor/'+enc(r.id)+'/modify',{expectedAccount:ctx.me.id,version:r.version,reason:reason.value,action:'edit',recipient:recipient.value,notes:notes.value});if(result.id!==r.id)throw Error('تعذر تأكيد التصحيح.');ctx.setDirty?.(false);ctx.notice('تم حفظ نسخة جديدة، والتوقيعات السابقة محفوظة','success');ctx.task(r.id)},ctx,true,e=>status.textContent=e));root.append(preview(ctx,r),form);return}

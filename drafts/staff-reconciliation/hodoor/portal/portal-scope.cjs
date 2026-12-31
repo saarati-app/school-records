@@ -51,7 +51,17 @@ function openSynthetic(pool,{contextFor}){
     const current=require('../server/thresholds.cjs').plan(core.events(st,context),teacher,year);
     const saved=(await c.query('SELECT threshold_hours,state,source_digest,crossed_day::text,crossed_minutes FROM hani_hodoor_v2_draft_stage WHERE school=$1 AND teacher=$2 AND financial_year=$3 ORDER BY threshold_hours',[actor.school,teacher,Number(year)])).rows;
     const now=new Map(current.stages.map(x=>[x.hours,x]));
-    data.stageDrafts=saved.map(x=>({hours:x.threshold_hours,state:now.get(x.threshold_hours)?.digest!==x.source_digest?'needs-review':x.state,day:x.crossed_day,minutes:x.crossed_minutes,label:require('../server/thresholds.cjs').label(x.threshold_hours)}));
+    const notice=require('../server/notice-contract.cjs');
+    const ids=saved.filter(x=>x.threshold_hours<7).map(x=>notice.idFor(teacher,year,x.threshold_hours));
+    const documents=ids.length?(await c.query('SELECT id,state FROM hani_sign_records WHERE school=$1 AND id=ANY($2::text[])',[actor.school,ids])).rows:[];
+    const records=new Map(documents.map(x=>[x.id,x.state]));
+    data.stageDrafts=saved.map(x=>{
+     const state=now.get(x.threshold_hours)?.digest!==x.source_digest?'needs-review':x.state;
+     const r=records.get(notice.idFor(teacher,year,x.threshold_hours));
+     const n=r?.hodoorNotice;
+     const action=r&&n?.manager===actor.id&&n.digest===x.source_digest&&state!=='needs-review'?{recordId:r.id,progress:r.approval?'مكتمل':r.slots[0]?.ink?'بانتظار اطلاع المعلم':'ينتظر توقيع المدير'}:{};
+     return {hours:x.threshold_hours,state,day:x.crossed_day,minutes:x.crossed_minutes,label:require('../server/thresholds.cjs').label(x.threshold_hours),...action};
+    });
     if(stageSink){if(!transaction)deny(400,'Stage PDF requires existing read transaction');return stageSink({current,saved,teacherLabel:scope.teacherLabel,year})}
    }
    delete data.financial.informationalDraftStages;

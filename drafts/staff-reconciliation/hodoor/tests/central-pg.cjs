@@ -113,13 +113,35 @@ const personal={method:'GET',url:'/api/signing/staff-reconciliation/hodoor/repor
   const c=await pool.connect();try{await c.query('BEGIN');await require('../server/thresholds.cjs').refresh(c,school,teacher.id,'2026');await c.query('COMMIT')}finally{c.release()}
   assert.equal((await pool.query('SELECT count(*) FROM hani_hodoor_v2_draft_stage')).rows[0].count,'6');
   console.log('Actual PostgreSQL crossed 2–7 hours once; 45 accepted minutes excluded; six drafts only; no absence/payroll action.');
+  const notices=require('../server/notice-contract.cjs'),ids=[2,3,4,5,6].map(hours=>notices.idFor(teacher.id,'2026',hours));
+  const docs=(await pool.query("SELECT state FROM hani_sign_records WHERE state?'hodoorNotice' ORDER BY id")).rows;
+  assert.equal(docs.length,5);assert(docs.every(x=>x.state.version===1&&x.state.slots.every(s=>s.ink===null)&&!x.state.approval));
+  assert.deepEqual(fin.stageDrafts.filter(x=>x.recordId).map(x=>x.hours),[2,3,4,5,6]);assert(!fin.stageDrafts.at(-1).recordId);
+  for(const id of ids){assert((await store.managerTasks(manager)).some(x=>x.id===id&&x.group==='mine'));await assert.rejects(store.read(teacher,id),/Not found/)}
+  const oral=await store.change(manager,ids[0],1,'sign',{slot:'manager',ink,method:'remote',size:1});
+  assert(policy.verify(oral));assert.equal((await store.pdf(manager,ids[0],oral.version)).subarray(0,4).toString(),'%PDF');
+  await assert.rejects(store.read(teacher,ids[0]),/Not found/);
+  let issued;
+  if(browser){const {m,inReport,signed}=browser;await inReport(m,'manager');const row=m.locator('tr').filter({hasText:'٣ ساعات'}).filter({has:m.getByRole('button',{name:'فتح التنبيه',exact:true})});assert.equal(await row.count(),1);await row.getByRole('button',{name:'فتح التنبيه',exact:true}).click();await m.locator('canvas.clean-task-ink').waitFor();issued=await signed(m,'حفظ التوقيع وإرسال','/sign')}
+  else issued=await store.change(manager,ids[1],1,'sign',{slot:'manager',ink,method:'remote',size:1});
+  assert(!issued.approval);assert((await store.teacherTasks(teacher)).some(x=>x.record===ids[1]&&x.state==='pending'));
+  await assert.rejects(store.read(other,ids[1]),/Not found/);
+  if(browser){const inbox=require('../../../../server-development/notification-inbox.cjs').open(pool);const seen=await inbox.timeline(teacher);assert(seen.items.some(x=>x.id===ids[1]&&x.documentType==='تنبيه حضوري'))}
+  let noticeDone;
+  if(browser){const {t,route,signed}=browser;await t.goto(route('teacher','task','&id='+ids[1]));await t.locator('canvas.clean-task-ink').waitFor();assert.equal(await t.getByPlaceholder('اكتب إفادتك هنا').count(),0);noticeDone=await signed(t,'حفظ التوقيع وإرسال','/sign');console.log('ACTUAL V5 notice opens once from the cumulative report; teacher signs acknowledgment without an extra inquiry.')}
+  else noticeDone=await store.change(teacher,ids[1],issued.version,'sign',{slot:'teacher',ink,method:'remote',size:1});
+  assert(policy.verify(noticeDone));assert.equal((await store.pdf(teacher,ids[1],noticeDone.version)).subarray(0,4).toString(),'%PDF');
+  assert((await read(pool,req('GET'),manager,'report')).stageDrafts.filter(x=>x.state==='closed').length===2);
+  assert.equal((await pool.query("SELECT count(*) FROM hani_sign_records WHERE state?'hodoorNotice'")).rows[0].count,'5');
+  console.log('Actual PostgreSQL: five unsigned tasks for 2–6, personal oral record and written acknowledgment archived; no record issues a deduction at 7.');
+
   const stageReq={method:'GET',url:'/api/signing/staff-reconciliation/hodoor/stage.pdf?financialYear=2026&teacher='+teacher.id+'&hours=7',headers:req('GET').headers};
   const draftPDF=await stagePdf(pool,stageReq,manager);assert.equal(draftPDF.subarray(0,4).toString(),'%PDF');
   await assert.rejects(stagePdf(pool,stageReq,teacher),/Personal scope/);
   const correction={...raw,attendanceDigest:'e'.repeat(64),attendance:raw.attendance.map(x=>x.day==='2026-12-28'?{...x,arrival:'08:30'}:x)};
   const pc=await storage.preview(manager,correction);await storage.commit(manager,correction,pc.reviewToken,{acknowledgeChanges:true});
   const corrected=await read(pool,req('GET'),manager,'report');assert(corrected.stageDrafts.some(x=>x.hours===7&&x.state==='needs-review'));
-  await assert.rejects(stagePdf(pool,stageReq,manager),/Current draft requires review/);
+  await assert.rejects(stagePdf(pool,stageReq,manager),/Current draft requires review/);await assert.rejects(store.change(manager,ids[2],1,'sign',{slot:'manager',ink,method:'remote',size:1}),/Notice source changed|Notice draft requires review/);
   console.log('Actual threshold PDF only for the manager; altered source blocks stale referral preview.');
   // Store a date-range reference without manufacturing a daily permission duration.
   const range={from:'2027-01-03',to:'2027-01-04',attendanceDigest:'a'.repeat(64),permissionDigest:'f'.repeat(64),attendance:[{teacher:other.id,day:'2027-01-03',state:'absent',arrival:'-',departure:'-'}],permissions:['2027-01-03','2027-01-04'].map(day=>({teacher:other.id,day,requestId:'SYNTHETIC-RANGE',status:'approved',type:'مهمة عمل',from:'-',to:'-',scope:'range-review',originFromDay:'2027-01-03',originToDay:'2027-01-04',originFromClock:'08:00',originToClock:'09:00'}))};

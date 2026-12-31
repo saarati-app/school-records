@@ -1,0 +1,20 @@
+'use strict';const test=require('node:test'),assert=require('node:assert/strict'),c=require('../server/notice-contract.cjs'),policy=require('../../../../server-development/sequential-policy.cjs');
+const school='hani-acceptance-synthetic',m={id:'m',school,role:'manager'},t={id:'t',school,role:'teacher'},other={id:'other',school,role:'teacher'};
+const stage=h=>({hours:h,day:'2027-01-03',minutes:h*60,digest:'a'.repeat(64),details:[{day:'2027-01-03',type:'late',from:405,to:405+h*60,minutes:h*60}]});
+const ink={version:1,strokes:[{width:.02,points:[[0,0],[.5,.6],[1,.3]]}]};
+test('notice 2 is documented by manager only; 3–6 require personal teacher acknowledgment, 7 never becomes notice',()=>{
+ const oral=c.build(m,t.id,'معلم وهمي','2027',stage(2));assert.equal(oral.slots.length,1);
+ assert.throws(()=>policy.sign(t,oral,1,'manager',ink),/signature/);const two=policy.sign(m,oral,1,'manager',ink);assert(policy.verify(two));
+ const written=c.build(m,t.id,'معلم وهمي','2027',stage(3));
+ assert.throws(()=>policy.delegate(m,written,1,'manager','other','غير مطلوب'),/شخصي/);
+ assert.throws(()=>policy.cancel(m,written,1,'اختبار'),/cannot/);
+ assert.throws(()=>policy.edit(m,written,1,'تعديل'),/source/);
+ assert.throws(()=>policy.sign(t,written,1,'teacher',ink),/Wrong signing stage/);
+ const issued=policy.sign(m,written,1,'manager',ink);assert.equal(issued.approval,null);
+ assert.throws(()=>policy.sign(other,issued,2,'teacher',ink),/signature/);
+ assert.throws(()=>policy.sign(t,issued,2,'teacher',ink,'remote',1,'سبب'),/only personal/);
+ const ack=policy.sign(t,issued,2,'teacher',ink);assert(policy.verify(ack));assert.equal(ack.approval.method,'hodoor-notice-ack-v1');
+ const tampered=structuredClone(ack);tampered.hodoorNotice.minutes++;assert(!policy.verify(tampered));
+ assert.throws(()=>c.build(m,t.id,'معلم وهمي','2027',stage(7)),/Invalid cumulative notice/);
+ assert.throws(()=>policy.reopen(m,ack,3,'مراجعة'),/حضوري/);
+});

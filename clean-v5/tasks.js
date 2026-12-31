@@ -27,7 +27,7 @@ const formalWaiting=r=>/^waiting-[a-f0-9]{64}$/.test(r.id)&&approved(r)&&!cancel
 const formalAbsence=r=>/^absence-[a-f0-9]{64}$/.test(r.id)&&approved(r)&&!cancelledOfficial(r)&&(r.canFormalCancelAbsence===true||r.canFormalCancelAbsence===undefined&&!!r.accountability);
 const pdfPath=r=>r.cleanDocument?.kind==='weekly'&&r.cleanDocument?.completion==='weekly-row-signature'?'clean-documents/weekly/'+enc(r.id)+'/cumulative.pdf?version='+enc(r.version):base(r)+'/'+(approved(r)?'pdf':'preview-pdf')+'?version='+enc(r.version);
 const taskTitle=r=>r.cleanDocument?.title||r.documentTitle||r.title||(r.accountability?'مساءلة غياب المعلم':(r.waitingDuty||r.waitingReissue)?'حصة انتظار':r.paperAttendance?'تعطل حضوري للمعلم':String(r.body||'مستند مدرسي').split('\n')[0].slice(0,120));
-const taskDate=r=>r.cleanDocument?.date||r.documentDate||r.date||r.accountability?.from||r.hodoorIncident?.day||r.waitingDuty?.date||r.waitingReissue?.waiting?.date||r.paperAttendance?.date||String(r.body||'').match(/\b\d{4}-\d\d-\d\d\b/)?.[0];
+const taskDate=r=>r.cleanDocument?.date||r.documentDate||r.date||r.accountability?.from||r.hodoorIncident?.day||r.hodoorNotice?.day||r.waitingDuty?.date||r.waitingReissue?.waiting?.date||r.paperAttendance?.date||String(r.body||'').match(/\b\d{4}-\d\d-\d\d\b/)?.[0];
 const weekdays=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],periodNames=['','الأولى','الثانية','الثالثة','الرابعة','الخامسة','السادسة','السابعة'],gradeNames=['','الأول','الثاني','الثالث','الرابع','الخامس','السادس'];
 const weekday=v=>validDate(v)?weekdays[new Date(v+'T12:00:00Z').getUTCDay()]:'';
 let gradeOnlyView=false;
@@ -40,19 +40,19 @@ function lessonAlertTitle(r){
  return [lead+' '+period,'الصف '+gradeLabel+sectionLabel,typeof r.documentSubject==='string'?r.documentSubject:''].filter(Boolean).join(' · ');
 }
 const taskWhen=r=>{const d=taskDate(r);return [dutyText(r)?'':weekday(d),dateLabel(d)].filter(Boolean).join(' • ')};
-function personText(r,manager){if(!manager)return '';const name=r.documentPersonName||r.accountability?.teacherName||r.hodoorIncident?.teacherLabel||r.paperAttendance?.displayName||((r.participants?.length===1)?r.participants[0].name:'')||r.nextLabel||'';if(!name||name==='مدير المدرسة'||name==='المعلم')return '';return (dutyText(r)?'المعلم المنتظر: ':r.documentPersonName||r.accountability||r.paperAttendance||r.nextRole==='teacher'?'المعلم: ':'المعني: ')+name}
+function personText(r,manager){if(!manager)return '';const name=r.documentPersonName||r.accountability?.teacherName||r.hodoorIncident?.teacherLabel||r.hodoorNotice?.teacherLabel||r.paperAttendance?.displayName||((r.participants?.length===1)?r.participants[0].name:'')||r.nextLabel||'';if(!name||name==='مدير المدرسة'||name==='المعلم')return '';return (dutyText(r)?'المعلم المنتظر: ':r.documentPersonName||r.accountability||r.paperAttendance||r.nextRole==='teacher'?'المعلم: ':'المعني: ')+name}
 function taskMetadata(card,r,ctx,{actionText='',pendingText=''}={}){const duty=dutyText(r),date=taskWhen(r),person=personText(r,ctx.me.role==='manager'),meta=elem('div',null,'clean-task-meta');if(duty)meta.append(elem('strong',duty,'clean-task-duty'));if(person)meta.append(elem('strong',person,'clean-task-person-name'));if(actionText)meta.append(elem('strong',actionText,'clean-task-row-action'));if(date)meta.append(elem('span',date,'clean-task-date'));if(pendingText)meta.append(elem('span',pendingText,'clean-task-pending-counts'));if(r.recordNumber)meta.append(elem('span','المعاملة '+r.recordNumber,'clean-task-number'));if(meta.childElementCount)card.append(meta);return meta;}
 const special=r=>r.cleanDocument?.schema===1;
 const missing=r=>(r.slots||[]).filter(s=>!s.ink);
 function eligible(r){const slots=missing(r);if(!special(r))return slots.slice(0,1);const manager=r.slots.find(s=>s.role==='manager');if(r.cleanDocument.kind!=='weekly'){if(manager&&!manager.ink)return [manager];return slots.filter(s=>r.cleanDocument.kind==='meeting'?s.id!=='manager':s.role!=='manager')}return slots.slice(0,1)}
 function ownSlot(r,me,wanted){return eligible(r).find(s=>s.account===me.id&&s.role===me.role&&(!wanted||wanted===s.id))||null}
 function displaySlot(r,s,roster){return r.cleanDocument?.participants?.find(p=>p.slot===s.id)?.name||((s.role==='teacher'&&r.accountability?.teacher===s.account)?r.accountability.teacherName:null)||((s.role==='teacher'&&r.paperAttendance?.teacher===s.account)?r.paperAttendance.displayName:null)||roster?.find(x=>x.id===s.account||x.account===s.account)?.name||roles[s.role]||'الموقّع'}
-const slotPurpose=(r,s)=>{const purpose=r.cleanDocument?.participants?.find(p=>p.slot===s.id)?.purpose;if(purpose)return purpose.startsWith('توقيع')?purpose:'توقيع '+purpose;return (r.accountability&&s.role==='teacher'?'إفادة الغياب وتوقيع المعلم':(r.waitingDuty||r.waitingReissue)&&s.role==='teacher'?'توقيع حصة الانتظار':s.id==='arrival'?'توقيع الحضور':s.id==='departure'?'توقيع الانصراف':s.id.startsWith('attendance-')?'توقيع الحضور':s.id.startsWith('duty-')?'إقرار المهام':'توقيع المستند')};
+const slotPurpose=(r,s)=>{if(r.hodoorNotice)return s.role==='teacher'?'توقيع المعلم بالاطلاع':'توقيع المدير على التنبيه';const purpose=r.cleanDocument?.participants?.find(p=>p.slot===s.id)?.purpose;if(purpose)return purpose.startsWith('توقيع')?purpose:'توقيع '+purpose;return (r.accountability&&s.role==='teacher'?'إفادة الغياب وتوقيع المعلم':(r.waitingDuty||r.waitingReissue)&&s.role==='teacher'?'توقيع حصة الانتظار':s.id==='arrival'?'توقيع الحضور':s.id==='departure'?'توقيع الانصراف':s.id.startsWith('attendance-')?'توقيع الحضور':s.id.startsWith('duty-')?'إقرار المهام':'توقيع المستند')};
 
 // A compact, typed action row uses authorized record metadata, not guesses from arbitrary visible titles.
 function taskType(r){
  if(r.documentType)return r.documentType;
- if(r.hodoorIncident)return 'مساءلة تأخر أو خروج';if(r.accountability||/^absence-/.test(r.id||''))return 'مساءلة غياب';
+ if(r.hodoorNotice)return 'تنبيه حضوري';if(r.hodoorIncident)return 'مساءلة تأخر أو خروج';if(r.accountability||/^absence-/.test(r.id||''))return 'مساءلة غياب';
  if(r.waitingDuty||r.waitingReissue||/^waiting-/.test(r.id||''))return 'حصة انتظار';
  if(r.paperAttendance||/^paper-attendance-/.test(r.id||''))return 'تعطل حضوري';
  const d=r.cleanDocument,f=d?.fields||{};

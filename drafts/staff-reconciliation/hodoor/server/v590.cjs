@@ -127,4 +127,4 @@ async function stagePdf(pool,req,session){
  const data=await read(pool,req,session,'report',null,Number(q.get('hours')));
  return require('./threshold-pdf.cjs').render(data);
 }
-module.exports={read,contextFor,createDraft,stagePdf};
+module.exports={read,contextFor,roster,createDraft,stagePdf};

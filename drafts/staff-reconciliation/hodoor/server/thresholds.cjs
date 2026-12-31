@@ -18,7 +18,7 @@ function plan(events,teacher,year){
  }
  return {minutes,stages:out};
 }
-async function refresh(c,school,teacher,year){
+async function refresh(c,school,teacher,year,actor=null){
  if(school!=='hani-acceptance-synthetic')throw Error('Synthetic only');
  const from=year+'-01-01',to=year+'-12-31';
  const st=await storeFor(c,{school,teacher,from,to});
@@ -26,12 +26,14 @@ async function refresh(c,school,teacher,year){
  const current=plan(core.events(st,context),teacher,year);
  const existing=(await c.query('SELECT threshold_hours,state,source_digest FROM hani_hodoor_v2_draft_stage WHERE school=$1 AND teacher=$2 AND financial_year=$3 FOR UPDATE',[school,teacher,Number(year)])).rows;
  const by=new Map(current.stages.map(x=>[x.hours,x]));
- const known=new Set(existing.map(x=>x.threshold_hours));
+ const known=new Map(existing.map(x=>[x.threshold_hours,x]));
  for(const row of existing){
   const now=by.get(row.threshold_hours);
   if(!now||now.digest!==row.source_digest)await c.query("UPDATE hani_hodoor_v2_draft_stage SET state='needs-review' WHERE school=$1 AND teacher=$2 AND financial_year=$3 AND threshold_hours=$4",[school,teacher,Number(year),row.threshold_hours]);
  }
- for(const stage of current.stages)if(!known.has(stage.hours))await c.query("INSERT INTO hani_hodoor_v2_draft_stage(school,teacher,financial_year,threshold_hours,state,source_digest,crossed_day,crossed_minutes) VALUES($1,$2,$3,$4,'draft',$5,$6,$7) ON CONFLICT DO NOTHING",[school,teacher,Number(year),stage.hours,stage.digest,stage.day,stage.minutes]);
+ for(const stage of current.stages){if(!known.has(stage.hours)){await c.query("INSERT INTO hani_hodoor_v2_draft_stage(school,teacher,financial_year,threshold_hours,state,source_digest,crossed_day,crossed_minutes) VALUES($1,$2,$3,$4,'draft',$5,$6,$7) ON CONFLICT DO NOTHING",[school,teacher,Number(year),stage.hours,stage.digest,stage.day,stage.minutes]);}
+  const before=known.get(stage.hours);if(!before||before.state==='draft'&&before.source_digest===stage.digest)await require('./notice-contract.cjs').materialize(c,school,teacher,year,stage,actor);
+ }
  return current;
 }
 module.exports={plan,refresh,label};

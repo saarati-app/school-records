@@ -43,7 +43,7 @@ async function acceptDocumented(c,{actor,candidate,events,id,version}){
  // Source version fingerprints the exact approved intervals and references;
  // retain a reproducible evidence pointer, with no untrusted text or identity.
  await c.query("INSERT INTO hani_hodoor_v2_review(school,teacher,day,event_key,source_version,decision,evidence_ref,reviewed_by) VALUES($1,$2,$3,$4,$5,'accepted',$6,$7)",[actor.school,x.teacher,x.day,x.eventKey,version,'documented-'+version,actor.id]);
- await require('./thresholds.cjs').refresh(c,actor.school,x.teacher,x.day.slice(0,4));
+ await require('./thresholds.cjs').refresh(c,actor.school,x.teacher,x.day.slice(0,4),actor);
  return {accepted:true};
 }
 async function assertCurrent(c,a,r){
@@ -60,6 +60,6 @@ async function recordDecision(c,a,r){
  const x=contract.shape(r);if(!policy.verify(r)||a.role!=='manager'||a.id!==x.manager)fail(403,'Verified director decision required');
  // Source was checked before signing/approving under the same transaction lock.
  await c.query('INSERT INTO hani_hodoor_v2_review(school,teacher,day,event_key,source_version,decision,evidence_ref,reviewed_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[a.school,x.teacher,x.day,x.eventKey,x.sourceVersion,x.excuseAccepted?'accepted':'rejected',r.id,a.id]);
- await require('./thresholds.cjs').refresh(c,a.school,x.teacher,x.day.slice(0,4));
+ await require('./thresholds.cjs').refresh(c,a.school,x.teacher,x.day.slice(0,4),a);
 }
 module.exports={lock,materialize,acceptDocumented,assertCurrent,recordDecision};

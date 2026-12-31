@@ -1,7 +1,7 @@
 """Real DOCX/PDF acceptance for reference-style native table layout.
 All examples are original synthetic exercises, not copied exam questions.
 """
-import copy,importlib.util,json,sys,tempfile,subprocess,unittest
+import copy,importlib.util,json,re,sys,tempfile,subprocess,unittest
 from pathlib import Path
 from decimal import Decimal
 from docx import Document
@@ -20,13 +20,18 @@ def model():
  groups=[
  {'title':'اختر الإجابة الصحيحة لكل فقرة','items':[item(f'mc{i}','multiple-choice',f'ما ناتج جمع {i} و٣؟',str(i+3),options=[str(i+1),str(i+3),str(i+5),str(i+7)],rubric=str(i+3)) for i in range(1,9)]},
  {'title':'ضع صح أو خطأ أمام العبارات الآتية','items':[item(f'tf{i}','true-false',f'العدد {i*2} يقبل القسمة على ٢ دون باقٍ.','صح',rubric='العبارة صحيحة') for i in range(1,7)]},
- {'title':'أكمل الفراغ','items':[item('fill1','fill-blank','في المستطيل أربع زوايا ........ .','قائمة'),item('fill2','fill-blank','عدد أضلاع المثلث ........ .','٣'),item('fill3','fill-blank','الساعة الواحدة تساوي ........ دقيقة.','٦٠')]},
- {'title':'التوصيل والمطابقة','items':[item('match1','matching','اربط الشكل بالصفة المناسبة: مربع، مثلث. الصفات: ثلاثة أضلاع، أربعة أضلاع متساوية.','مربع: أربعة أضلاع متساوية؛ مثلث: ثلاثة أضلاع'),item('match2','matching','صنّف كائنات المجموعة إلى حيوان ونبات: أرنب، نخلة.','أرنب: حيوان؛ نخلة: نبات'),item('match3','matching','طابق العدد مع الوصف: ٢، ٣. زوجي، فردي.','٢: زوجي؛ ٣: فردي')]},
- {'title':'أجب عن الأسئلة الآتية','items':[item('short1','short-answer','أ) احسب ٧+٥. ب) احسب ١١−٤.','أ) ١٢؛ ب) ٧','3',partMarks=[{'label':'أ','mark':'1.25'},{'label':'ب','mark':'1.75'}],rubric='درجة لكل طريقة سليمة وفق توزيع الدرجات.'),item('short2','short-answer','اشرح كيف تتحقق من إجابة مسألة جمع.','أستخدم الطرح للتحقق من الناتج؛ فإذا عاد بي إلى العدد الثاني تكون الإجابة صحيحة.','3',rubric='تذكر العملية وتوضح طريقة التحقق.')]}
+ {'title':'أكمل الفراغ','items':[item('fill1','fill-blank','في المستطيل أربع زوايا ........ .','قائمة'),item('fill2','fill-blank','عدد أضلاع المثلث ........ .','٣'),item('fill3','fill-blank','الساعة الواحدة تساوي ........ دقيقة.','60')]},
+ {'title':'التوصيل والمطابقة','items':[item('match1','matching','اربط الشكل بالصفة المناسبة: مربع، مثلث. الصفات: ثلاثة أضلاع، أربعة أضلاع متساوية.','مربع: أربعة أضلاع متساوية؛ مثلث: ثلاثة أضلاع'),item('match2','matching','صنّف كائنات المجموعة إلى حيوان ونبات: أرنب، نخلة.','أرنب: حيوان؛ نخلة: نبات'),item('match3','matching','طابق العدد مع الوصف: 20، ۳۱. زوجي، فردي.','20: زوجي؛ ۳۱: فردي')]},
+ {'title':'أجب عن الأسئلة الآتية','items':[item('short1','short-answer','أ) احسب 7+٥. ب) احسب 11−٤.','أ) 12؛ ب) ۷','3',partMarks=[{'label':'أ','mark':'1.25'},{'label':'ب','mark':'1.75'}],rubric='درجة لكل طريقة سليمة وفق توزيع الدرجات.'),item('short2','short-answer','اشرح كيف تتحقق من إجابة مسألة جمع.','أستخدم الطرح للتحقق من الناتج؛ فإذا عاد بي إلى العدد الثاني تكون الإجابة صحيحة.','3',rubric='تذكر العملية وتوضح طريقة التحقق.')]}
  ]
  return {'schoolName':'مدرسة تجريبية','academicYear':'1448','semester':2,'grade':5,'section':'أ','trialOnly':True,'subject':'الرياضيات','mode':'final-first','minutes':35,'variantCode':'أ','total':str(sum(Decimal(i['mark']) for g in groups for i in g['items'])),'groups':groups}
 
 class NativeFramedLayout(unittest.TestCase):
+ def test_ambiguous_localized_numerals_rejected(self):
+  source=model();source['groups'][0]['items'][0]['options']=['1','١','4','6']
+  with self.assertRaisesRegex(ValueError,'ambiguous'):rp.parse_model(source)
+  with self.assertRaisesRegex(ValueError,'Ambiguous'):rp.matching_pairs('20: زوجي؛ ٢٠: فردي')
+  self.assertEqual(rp.display_digits('50 + ۲ = 52.'),'٥٠ + ٢ = ٥٢.')
  def test_mixed_types_and_paired_frames(self):
   with tempfile.TemporaryDirectory() as path:
    w=Path(path);source=model();(w/'model.json').write_text(json.dumps(source,ensure_ascii=False))
@@ -36,6 +41,9 @@ class NativeFramedLayout(unittest.TestCase):
    student=Document(w/'student.docx');key=Document(w/'key.docx')
    for d in (student,key):
     section=d.sections[0]
+    for element in (d.element,section.footer._element,section.header._element):
+     self.assertTrue(all(not re.search('[0-9۰-۹]',node.text or '') for node in element.iter(qn('w:t'))))
+    self.assertEqual([x.get(qn('w:instr')) for x in section.footer._element.iter(qn('w:fldSimple'))],['PAGE','NUMPAGES'])
     self.assertAlmostEqual(section.page_width.cm,21,places=2)
     self.assertAlmostEqual(section.page_height.cm,29.7,places=2)
     self.assertIsNotNone(section._sectPr.find(qn('w:pgBorders')))
@@ -56,7 +64,8 @@ class NativeFramedLayout(unittest.TestCase):
      rs,rk=ts.rows[n+1],tk.rows[n+1]
      self.assertIsNotNone(rs._tr.get_or_add_trPr().find(qn('w:cantSplit')))
      self.assertEqual(rs.cells[0].text,rp.ar(n+1))
-     self.assertEqual(rs.cells[-1].text,rk.cells[-1].text)
+     self.assertEqual(rs.cells[-1].text.strip(),'')
+     self.assertIn('درجة',rk.cells[-1].text)
      if it['type']=='matching':
       self.assertTrue(any(str(r.font.color.rgb)==rp.RED for r in rk.cells[-1].paragraphs[-1].runs))
       self.assertTrue(all(str(r.font.color.rgb)!=rp.RED for pp in rs.cells[-1].paragraphs for r in pp.runs))
@@ -65,20 +74,48 @@ class NativeFramedLayout(unittest.TestCase):
       ts2,tk2=rs.cells[1].tables[0],rk.cells[1].tables[0]
       self.assertEqual(len(ts2.rows),len(ps)+1)
       for j,(term,_) in enumerate(ps):
-       self.assertIn(term,ts2.cell(j+1,0).text)
-       self.assertIn(order[j][1],ts2.cell(j+1,2).text)
-       self.assertIn(order[j][1],tk2.cell(j+1,2).text)
+       self.assertIn(rp.display_digits(term),ts2.cell(j+1,0).text)
+       self.assertIn(rp.display_digits(order[j][1]),ts2.cell(j+1,2).text)
+       self.assertIn(rp.display_digits(order[j][1]),tk2.cell(j+1,2).text)
        self.assertFalse(any(str(r.font.color.rgb)==rp.BLUE for pp in ts2.cell(j+1,2).paragraphs for r in pp.runs))
-       self.assertEqual(''.join(r.text for pp in tk2.cell(j+1,2).paragraphs for r in pp.runs if str(r.font.color.rgb)==rp.BLUE),order[j][1])
+       self.assertEqual(''.join(r.text for pp in tk2.cell(j+1,2).paragraphs for r in pp.runs if str(r.font.color.rgb)==rp.BLUE),rp.display_digits(order[j][1]))
      else:
       self.assertEqual(str(rk.cells[-1].paragraphs[0].runs[0].font.color.rgb),rp.RED)
       self.assertEqual(str(rs.cells[-1].paragraphs[0].runs[0].font.color.rgb),rp.BLACK)
       self.assertFalse(any(str(r.font.color.rgb)==rp.BLUE for c in rs.cells for p in c.paragraphs for r in p.runs))
       blue=''.join(r.text for c in rk.cells for p in c.paragraphs for r in p.runs if str(r.font.color.rgb)==rp.BLUE)
-      self.assertEqual(rp.norm_chars(blue),rp.norm_chars(it['answer']))
+      self.assertEqual(rp.norm_chars(blue),rp.norm_chars(rp.display_digits(it['answer'])))
      if it['type']=='multiple-choice':
-      self.assertTrue(all(op in rs.cells[1].text for op in it['options']))
+      self.assertTrue(all(rp.display_digits(op) in rs.cells[1].text for op in it['options']))
    print(f'FRAMED_NATIVE_ROWS_AND_A4_MATCHED_{count}_ITEMS_{pages}_PAGES')
+ def test_final_only_header_diff_and_same_native_question_body(self):
+  source=model();source['choiceLayout']='inline';source['grade']=5
+  source['groups']=[dict(g,items=g['items'][:n]) for g,n in zip(source['groups'],[2,2,2,1,2])]
+  for g in source['groups']:
+   for i in g['items']: i['mark']='2';i.pop('partMarks',None)
+  source['total']='18'
+  # Render each actual mode. For the same source, student and key body table
+  # text, rows, columns, borders and item marks must be equivalent; final
+  # variants alone retain the correction/review header. Page breaks may differ.
+  with tempfile.TemporaryDirectory() as path:
+   base=Path(path);reference=None
+   for mode in ['monthly1','monthly2','final-first','final-alternate','final-second']:
+    w=base/mode;w.mkdir();sample=copy.deepcopy(source);sample['mode']=mode
+    (w/'model.json').write_text(json.dumps(sample,ensure_ascii=False))
+    subprocess.run([sys.executable,str(RENDERER/'render-pair.py'),'--template',str(RENDERER/'school-exam-template.docx'),'--work',str(w),'--soffice','soffice'],check=True,timeout=45)
+    student,key=Document(w/'student.docx'),Document(w/'key.docx');final=mode.startswith('final-');offset=3 if final else 2
+    headers=' '.join(c.text for t in student.tables[:offset] for r in t.rows for c in r.cells)
+    for word in ('المصحح','المراجع','المدقق'): self.assertEqual(word in headers,final)
+    def geometry(d):
+     return [(t._tbl.tblPr.xml,[[c.text for c in r.cells] for r in t.rows]) for t in d.tables[offset:]]
+    # Page continuation can split native tables; direct per-mode compact_group
+    # uses one implementation. Check no student item marks regardless of pages.
+    m,_,_,_,count=rp.parse_model(copy.deepcopy(sample));rp.validate_pdfs(w,count,m)
+    self.assertTrue(all('درجة' not in row.cells[-1].text for t in student.tables[offset:] for row in t.rows[1:]))
+    self.assertEqual([g['title'] for g in sample['groups']],[g['title'] for g in source['groups']])
+    if reference is None:reference=(geometry(student),geometry(key))
+    elif len(student.tables[offset:])==len(reference[0][0:]):
+     self.assertEqual((geometry(student),geometry(key)),reference)
  def test_compact_monthly_student_key_and_layout(self):
   for mode,layout in [('monthly1','inline'),('monthly2','stacked')]:
    with self.subTest(mode=mode,layout=layout),tempfile.TemporaryDirectory() as path:
@@ -109,7 +146,7 @@ class NativeFramedLayout(unittest.TestCase):
    source['groups']=[
     {'title':'صح أو خطأ','items':[item('tf'+str(i),'true-false','العدد '+str(i)+' أكبر من ٢.','صح' if i>2 else 'خطأ') for i in range(1,9)]},
     {'title':'اختر الإجابة الصحيحة','items':[item('mc'+str(i),'multiple-choice','ما ناتج جمع '+str(i)+' و٣؟',str(i+3),options=[str(i+1),str(i+3),str(i+5)],**({'visual':{'kind':'clock','hour':3}} if i==1 else {})) for i in range(1,12)]},
-    {'title':'أكمل الفراغ','items':[item('last','fill-blank','الساعة الواحدة تساوي ........ دقيقة.','٦٠')]}
+    {'title':'أكمل الفراغ','items':[item('last','fill-blank','الساعة الواحدة تساوي ........ دقيقة.','60')]}
    ]
    source['total']='20';(w/'model.json').write_text(json.dumps(source,ensure_ascii=False))
    subprocess.run([sys.executable,str(RENDERER/'render-pair.py'),'--template',str(RENDERER/'school-exam-template.docx'),'--work',str(w),'--soffice','soffice'],check=True,timeout=45)

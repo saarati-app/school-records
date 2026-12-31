@@ -642,11 +642,15 @@ def compact_group(d,g,idx,points,key,choice_layout,early=False,tight=False):
  t=set_table(d.add_table(rows=len(g['items'])+1,cols=len(widths)),widths,frame=False)
  set_borders(t._tbl.tblPr,'tblBorders',['top','bottom','left','right'],color='A2B0A8',size=3)
  set_cell_margin(t,top=12,bottom=12,start=50,end=50)
- title=t.cell(0,0).merge(t.cell(0,len(widths)-2));shade(title,HEADER)
+ title=t.cell(0,0).merge(t.cell(0,len(widths)-2));shade(title,HEADER);title.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.CENTER
  p=title.paragraphs[0];rtl_para(p,keep=True,line=16);add_run(p,'السؤال '+ar(idx)+': '+g['title'],BLACK,True,12)
- score=t.cell(0,len(widths)-1);shade(score,HEADER);pr=score._tc.get_or_add_tcPr()
+ # One native question score box: the writable upper half is separate from
+ # the printed maximum below. No per-item scoring boxes on the student copy.
+ score=t.cell(0,len(widths)-1);shade(score,'FFFFFF');pr=score._tc.get_or_add_tcPr()
  set_borders(pr,'tcBorders',['left','right','bottom','top'],color=GRID,size=4)
- newpara(score,ar(points),RED if key else BLACK,True,initial=True,keep=True,center=True,line=15)
+ earned=newpara(score,' ',BLACK,initial=True,keep=True,center=True,line=15)
+ set_borders(earned._p.get_or_add_pPr(),'pBdr',['bottom'],color=GRID,size=4)
+ newpara(score,ar(points),RED if key else BLACK,True,keep=True,center=True,line=13)
  row_keep(t.rows[0])
  # Keep the header with its first item; do not keep the entire group together.
  for c in t.rows[0].cells:

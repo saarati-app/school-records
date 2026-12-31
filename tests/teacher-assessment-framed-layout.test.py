@@ -76,8 +76,14 @@ class NativeFramedLayout(unittest.TestCase):
    for idx,g in enumerate(source['groups']):
     ts,tk=student.tables[3+idx],key.tables[3+idx]
     self.assertTrue(ts.cell(0,0).text.startswith('السؤال '))
-    self.assertIn(rp.ar(sums[idx]),ts.rows[0].cells[-1].text)
-    self.assertIn(rp.ar(sums[idx]),tk.rows[0].cells[-1].text)
+    for doc_score in (ts.rows[0].cells[-1],tk.rows[0].cells[-1]):
+     self.assertEqual(len(doc_score.paragraphs),2)
+     self.assertEqual(doc_score.paragraphs[0].text.strip(),'')
+     self.assertGreaterEqual(doc_score.paragraphs[0].paragraph_format.line_spacing.pt,15)
+     self.assertTrue(doc_score.paragraphs[0]._p.xpath('.//w:pBdr/w:bottom'))
+     self.assertEqual(doc_score.paragraphs[1].text.strip(),rp.ar(sums[idx]))
+    self.assertEqual(str(ts.rows[0].cells[-1].paragraphs[1].runs[0].font.color.rgb),rp.BLACK)
+    self.assertEqual(str(tk.rows[0].cells[-1].paragraphs[1].runs[0].font.color.rgb),rp.RED)
     self.assertEqual(len(ts.rows),1+len(g['items']))
     self.assertEqual(len(tk.rows),len(ts.rows))
     for n,it in enumerate(g['items']):

@@ -14,6 +14,11 @@ CREATE TABLE hani_hodoor_v2_binding (
  PRIMARY KEY(school,code),
  UNIQUE(school,teacher)
 );
+-- Local allocator fingerprint prevents reassignment after restoring/replacing the local registry.
+CREATE TABLE hani_hodoor_v2_binding_registry (
+ school text PRIMARY KEY,
+ fingerprint text NOT NULL CHECK(fingerprint ~ '^[a-f0-9]{64}$')
+);
 CREATE TABLE hani_hodoor_v2_batch (
  school text NOT NULL,
  batch_key text NOT NULL CHECK(batch_key ~ '^[a-f0-9]{64}$'),
@@ -76,6 +81,6 @@ CREATE TABLE hani_hodoor_v2_draft_stage (
  PRIMARY KEY(school,teacher,financial_year,threshold_hours)
 );
 CREATE INDEX hani_hodoor_v2_revision_school_day ON hani_hodoor_v2_revision(school,day,teacher);
-REVOKE ALL ON hani_hodoor_v2_binding,hani_hodoor_v2_batch,hani_hodoor_v2_revision,hani_hodoor_v2_current,hani_hodoor_v2_review,hani_hodoor_v2_portal,hani_hodoor_v2_draft_stage FROM PUBLIC;
+REVOKE ALL ON hani_hodoor_v2_binding_registry,hani_hodoor_v2_binding,hani_hodoor_v2_batch,hani_hodoor_v2_revision,hani_hodoor_v2_current,hani_hodoor_v2_review,hani_hodoor_v2_portal,hani_hodoor_v2_draft_stage FROM PUBLIC;
 
 COMMIT;

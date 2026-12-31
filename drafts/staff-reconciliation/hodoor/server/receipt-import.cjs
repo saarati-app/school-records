@@ -44,10 +44,11 @@ function resolvePair(pair,bindings){
  if(core.ingest(core.newStore(),{attendance,permissions}).requiresReview)fail(409,'Conflicting observations');
  return {from,to,attendanceDigest:pair.attendanceDigest,permissionDigest:pair.permissionDigest,attendance,permissions};
 }
-function openReceiptImport(pool,{read=readReceipt}={}){
+function openReceiptImport(pool,{read=readReceipt,reserve}={}){
  const storage=open(pool);
  async function batch(session,receipt){
   if(!session||session.id!=='acceptance-manager'||!hex(receipt))fail(403,'Synthetic manager only');
+  await require('./binding.cjs').sync(pool,session,{reserve});
   const c=await pool.connect();
   let bindings;
   try{

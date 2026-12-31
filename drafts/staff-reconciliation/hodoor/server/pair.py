@@ -23,27 +23,47 @@ def workbook(kind, rows, header=None):
     book.save(out)
     return out.getvalue()
 
+def local_token_store(database):
+    database.execute("CREATE TABLE IF NOT EXISTS local_key(id INTEGER PRIMARY KEY CHECK(id=1), secret BLOB NOT NULL)")
+    database.execute("CREATE TABLE IF NOT EXISTS codes(code INTEGER PRIMARY KEY AUTOINCREMENT, tag TEXT UNIQUE NOT NULL)")
+    database.execute("CREATE TABLE IF NOT EXISTS pairs(receipt TEXT PRIMARY KEY, attendance BLOB NOT NULL, permissions BLOB NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP)")
+    database.execute("INSERT OR IGNORE INTO local_key VALUES(1,?)",(os.urandom(32),))
+    secret=database.execute("SELECT secret FROM local_key WHERE id=1").fetchone()[0]
+    def token(kind,value):
+        return hmac.new(secret,(kind+":"+value).encode(),hashlib.sha256).hexdigest()
+    def code_for(identity):
+        if not isinstance(identity,str) or not re.fullmatch(r"TEST[-_A-Za-z0-9]{1,60}", identity):
+            raise ValueError("Synthetic identity required")
+        tag=token("teacher",identity)
+        found=database.execute("SELECT code FROM codes WHERE tag=?",(tag,)).fetchone()
+        return found[0] if found else database.execute("INSERT INTO codes(tag) VALUES(?)",(tag,)).lastrowid
+    return token,code_for
+
+def reserve(payload,directory):
+    # This is a local-only, verified roster provisioning command. It does not
+    # accept names or real staff identifiers, create an attendance record or send data.
+    identities=payload.get("identities")
+    if not isinstance(identities,list) or not identities or len(identities)>1000 or len(set(identities))!=len(identities):
+        raise ValueError("Unique synthetic identities required")
+    os.umask(0o077)
+    with sqlite3.connect(directory/"pairs.sqlite3",timeout=8) as database:
+        database.execute("BEGIN IMMEDIATE")
+        token,code_for=local_token_store(database)
+        return {"codes":[code_for(identity) for identity in identities],"registry":token("registry","v1")}
+
 def receive(payload, directory):
     os.umask(0o077)
     database = sqlite3.connect(directory / "pairs.sqlite3", timeout=8)
     try:
         database.execute("BEGIN IMMEDIATE")
-        database.execute("CREATE TABLE IF NOT EXISTS local_key(id INTEGER PRIMARY KEY CHECK(id=1), secret BLOB NOT NULL)")
-        database.execute("CREATE TABLE IF NOT EXISTS codes(code INTEGER PRIMARY KEY AUTOINCREMENT, tag TEXT UNIQUE NOT NULL)")
-        database.execute("CREATE TABLE IF NOT EXISTS pairs(receipt TEXT PRIMARY KEY, attendance BLOB NOT NULL, permissions BLOB NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP)")
-        database.execute("INSERT OR IGNORE INTO local_key VALUES(1,?)",(os.urandom(32),))
-        secret = database.execute("SELECT secret FROM local_key WHERE id=1").fetchone()[0]
-        def token(kind, value):
-            return hmac.new(secret, (kind+":"+value).encode(), hashlib.sha256).hexdigest()
+        token,code_for=local_token_store(database)
         class Codes(dict):
             def __contains__(self, identity):
                 # Never process real staff records in this acceptance environment.
                 if not re.fullmatch(r"TEST[-_A-Za-z0-9]{1,60}", identity):
                     return False
                 if not dict.__contains__(self, identity):
-                    tag = token("teacher",identity)
-                    found = database.execute("SELECT code FROM codes WHERE tag=?",(tag,)).fetchone()
-                    self[identity] = found[0] if found else database.execute("INSERT INTO codes(tag) VALUES(?)",(tag,)).lastrowid
+                    self[identity] = code_for(identity)
                 return True
         mapping = Codes()
         files = {}
@@ -144,4 +164,4 @@ def read_pair(receipt, directory):
 if __name__=="__main__":
     payload=json.load(sys.stdin)
     directory=Path(sys.argv[1])
-    print(json.dumps(read_pair(payload["receipt"],directory) if sys.argv[2:]==["read"] else receive(payload,directory)))
+    print(json.dumps(read_pair(payload["receipt"],directory) if sys.argv[2:]==["read"] else reserve(payload,directory) if sys.argv[2:]==["reserve"] else receive(payload,directory)))

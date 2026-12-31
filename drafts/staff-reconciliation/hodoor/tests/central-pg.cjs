@@ -14,10 +14,10 @@ const personal={method:'GET',url:'/api/signing/staff-reconciliation/hodoor/repor
  try{
   const db=await pool.query("SELECT current_database() AS name,(SELECT count(*) FROM hani_sign_accounts WHERE school<>$1) AS foreign,(SELECT count(*) FROM hani_sign_records) AS docs",( [school]));
   assert.equal(db.rows[0].name,'hani_acceptance');assert.equal(Number(db.rows[0].foreign),0);assert.equal(Number(db.rows[0].docs),0);
-  const staff=[{id:'synthetic-1',name:'معلم تجريبي أول'},{id:'synthetic-2',name:'معلم تجريبي ثان'}];
+  const staff=[{id:'synthetic-1',name:'معلم تجريبي أول',hodoorSyntheticIdentity:'TEST-A'},{id:'synthetic-2',name:'معلم تجريبي ثان',hodoorSyntheticIdentity:'TEST-B'}];
   const approval={effective:'2026-12-01',reference:{schema:'hani-timetable-preparation-v2',periods:[{kind:'assembly',start:'06:45',end:'07:00'},{kind:'lesson',start:'07:00',end:'11:33'}],grades:[{lessons:Array.from({length:5},()=>[null,'S'])}]}};
   await pool.query('INSERT INTO hani_legacy_stage(school,revision,payload,updated_by) VALUES($1,1,$2,$3)',[school,{staff,v5ApprovedTimetableReference:approval},manager.id]);
-  for(const [i,a] of [teacher,other].entries()){await pool.query('INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,$2,$3,$4)',[school,staff[i].id,a.id,manager.id]);await pool.query('INSERT INTO hani_hodoor_v2_binding(school,code,teacher) VALUES($1,$2,$3)',[school,i+1,a.id])}
+  for(const [i,a] of [teacher,other].entries()){await pool.query('INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,$2,$3,$4)',[school,staff[i].id,a.id,manager.id])}
   await pool.query('INSERT INTO hani_academic_terms(school,academic_year,semester,from_day,to_day,revision,reviewed_by) VALUES($1,$2,1,$3,$4,1,$5)',[school,'1448','2026-12-01','2027-02-01',manager.id]);
   const dir=path.join(tmp,'.hani-hodoor-acceptance');fs.mkdirSync(dir);execFileSync('python3',[path.join(__dirname,'pair-fixture.py'),tmp,'make']);
   const a=fs.readFileSync(path.join(tmp,'Downloads','attendance.xlsx')).toString('base64'),p=fs.readFileSync(path.join(tmp,'Downloads','permissions.xlsx')).toString('base64');
@@ -45,7 +45,7 @@ const personal={method:'GET',url:'/api/signing/staff-reconciliation/hodoor/repor
    assert.equal((await pool.query('SELECT count(*) FROM hani_hodoor_v2_current')).rows[0].count,'3');
    console.log('ACTUAL HTTP + browser + SQLite receipt + PostgreSQL: simulated native ticket and manual retry, one real committed batch');
   }else receipt=JSON.parse(execFileSync('python3',['-I','-B',path.join(__dirname,'../server/pair.py'),dir],{input:JSON.stringify({attendance:a,permissions:p}),encoding:'utf8'}));
-  const importer=openReceiptImport(pool,{read:id=>readReceipt(id,dir)}),preview=await importer.preview(manager,receipt.id);
+  const importer=openReceiptImport(pool,{read:id=>readReceipt(id,dir),reserve:ids=>require('../server/binding.cjs').reserveCodes(ids,dir)}),preview=await importer.preview(manager,receipt.id);
   assert.equal(preview.count,3);assert.equal((await importer.commit(manager,receipt.id,preview.reviewToken)).changes,browser?0:3);
   assert.equal((await importer.commit(manager,receipt.id,preview.reviewToken)).duplicate,true);
   if(browser){
@@ -152,6 +152,34 @@ const personal={method:'GET',url:'/api/signing/staff-reconciliation/hodoor/repor
   assert.equal(rr.timeReport.flatMap(x=>x.incidents).filter(x=>x.مدة_الطلب===null).length,2);
   assert.equal(rr.financial.reviewedUnacceptedMinutes,0);
   console.log('Actual PostgreSQL: untimed multi-day source remains visible without invented daily minutes or duplicate absence inquiry.');
+  const binding=require('../server/binding.cjs'),opts={reserve:ids=>binding.reserveCodes(ids,dir)};
+  const existing=await pool.query('SELECT code,teacher FROM hani_hodoor_v2_binding ORDER BY code');
+  assert.deepEqual(existing.rows,[{code:1,teacher:teacher.id},{code:2,teacher:other.id}]);
+  const third='acceptance-teacher-3',fourth='acceptance-teacher-4';
+  for(const id of [third,fourth])await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,'teacher')",[id,school]);
+  await pool.query('INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,$2,$3,$4)',[school,'synthetic-3',third,manager.id]);
+  const roster3=[{id:'synthetic-3',name:'معلم جديد',hodoorSyntheticIdentity:'TEST-C'},{...staff[1]},{...staff[0],name:'اسم معدل'}];
+  await pool.query("UPDATE hani_legacy_stage SET payload=jsonb_set(payload,'{staff}',$2::jsonb) WHERE school=$1",[school,JSON.stringify(roster3)]);
+  const next=JSON.parse(execFileSync('python3',['-I','-B',path.join(__dirname,'../server/pair.py'),dir],{input:JSON.stringify({attendance:fs.readFileSync(path.join(tmp,'Downloads','next.xlsx')).toString('base64'),permissions:p}),encoding:'utf8'}));
+  const np=await importer.preview(manager,next.id);assert.equal(np.teachers,2);
+  assert.equal((await pool.query('SELECT code FROM hani_hodoor_v2_binding WHERE teacher=$1',[third])).rows[0].code,3);
+  await pool.query('UPDATE hani_sign_accounts SET active=false WHERE id=$1',[teacher.id]);
+  await pool.query('INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,$2,$3,$4)',[school,'synthetic-4',fourth,manager.id]);
+  const roster4=[{id:'synthetic-4',name:'معلم جديد رابع',hodoorSyntheticIdentity:'TEST-D'},...roster3];
+  await pool.query("UPDATE hani_legacy_stage SET payload=jsonb_set(payload,'{staff}',$2::jsonb) WHERE school=$1",[school,JSON.stringify(roster4)]);
+  assert.equal((await binding.sync(pool,manager,opts)).added,1);
+  assert.deepEqual((await pool.query('SELECT code,teacher FROM hani_hodoor_v2_binding ORDER BY code')).rows,[{code:1,teacher:teacher.id},{code:2,teacher:other.id},{code:3,teacher:third},{code:4,teacher:fourth}]);
+  assert.equal((await binding.sync(pool,manager,opts)).added,0);
+  const replacementDir=path.join(tmp,'replacement-registry');fs.mkdirSync(replacementDir);
+  await assert.rejects(binding.sync(pool,manager,{reserve:ids=>binding.reserveCodes(ids,replacementDir)}),/Local registry changed/);
+  assert.equal((await pool.query('SELECT count(*) FROM hani_hodoor_v2_binding')).rows[0].count,'4');
+  await pool.query("UPDATE hani_legacy_stage SET payload=jsonb_set(payload,'{staff}',$2::jsonb) WHERE school=$1",[school,JSON.stringify(roster4.map(x=>x.id==='synthetic-4'?{...x,hodoorSyntheticIdentity:'TEST-B'}:x))]);
+  await assert.rejects(binding.sync(pool,manager,opts),/Verified unique/);
+  assert.equal((await pool.query('SELECT count(*) FROM hani_hodoor_v2_binding')).rows[0].count,'4');
+  const rollbackClient=await pool.connect();try{await assert.rejects(rollbackClient.query(fs.readFileSync(path.join(__dirname,'../server/rollback-empty.sql'),'utf8')),/Refusing to discard records/);await rollbackClient.query('ROLLBACK')}finally{rollbackClient.release()}
+  assert.equal((await pool.query('SELECT count(*) FROM hani_hodoor_v2_binding')).rows[0].count,'4');
+  console.log('Actual PostgreSQL + SQLite: new verified synthetic teacher auto-bound on import, renamed/reordered roster unchanged, inactive code not reused, duplicate identity and changed registry rejected; rollback protects populated records.');
+
 
  }finally{await browser?.close();await pool.end();fs.rmSync(tmp,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});

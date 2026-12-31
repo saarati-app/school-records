@@ -152,6 +152,16 @@ const personal={method:'GET',url:'/api/signing/staff-reconciliation/hodoor/repor
   assert.equal(rr.timeReport.flatMap(x=>x.incidents).filter(x=>x.مدة_الطلب===null).length,2);
   assert.equal(rr.financial.reviewedUnacceptedMinutes,0);
   console.log('Actual PostgreSQL: untimed multi-day source remains visible without invented daily minutes or duplicate absence inquiry.');
+  const absenceBatch={from:'2027-01-04',to:'2027-01-04',attendanceDigest:'b'.repeat(64),permissionDigest:'9'.repeat(64),attendance:[{teacher:teacher.id,day:'2027-01-04',state:'absent',arrival:'-',departure:'-'}],permissions:[]};
+  const ap=await storage.preview(manager,absenceBatch);await storage.commit(manager,absenceBatch,ap.reviewToken);
+  const absenceReport=await read(pool,req('GET'),manager,'report');
+  assert(absenceReport.proposals.some(x=>!x.partial&&x.day==='2027-01-04'));
+  if(browser){const {m,inReport}=browser;await inReport(m,'manager');const button=m.getByRole('button',{name:'فتح تسجيل الغياب',exact:true});assert.equal(await button.count(),1);await button.click();
+   await m.waitForURL(u=>u.searchParams.get('view')==='absence-new'&&u.searchParams.get('teacher')===teacher.id&&u.searchParams.get('from')==='2027-01-04'&&u.searchParams.get('to')==='2027-01-04');
+   const selection=m.locator('input[type=checkbox][value="'+teacher.id+'"]');await selection.waitFor();assert(await selection.isChecked());
+   assert.equal((await pool.query('SELECT count(*) FROM hani_staff_ledger')).rows[0].count,'0');
+   console.log('ACTUAL V5 missing absence opens existing single reviewed workflow, preselects teacher and exact day, no automatic absence or waiting.');
+  }
   const binding=require('../server/binding.cjs'),opts={reserve:ids=>binding.reserveCodes(ids,dir)};
   const existing=await pool.query('SELECT code,teacher FROM hani_hodoor_v2_binding ORDER BY code');
   assert.deepEqual(existing.rows,[{code:1,teacher:teacher.id},{code:2,teacher:other.id}]);

@@ -26,7 +26,7 @@ function propose(actor,teacher,events,term){
   const policy=require('../../../../server-development/sequential-policy.cjs');
   const record=e.type==='absence'?policy.create(actor,id,body,slots,null,null,
     {schema:1,teacher:teacher.id,teacherName:teacher.label,from:e.day,to:e.day}):require('./incident-contract.cjs').attach(policy.create(actor,id,body,slots),e,teacher.label);
-  drafts.set(id,{id,version:e.sourceVersion,body,record,needsTimeContract:false,partial:e.type!=='absence',canAcceptDocumented:canAcceptDocumented(e)});
+  drafts.set(id,{id,version:e.sourceVersion,body,record,day:e.day,needsTimeContract:false,partial:e.type!=='absence',canAcceptDocumented:canAcceptDocumented(e)});
  }
  return [...drafts.values()];
 }

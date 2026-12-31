@@ -128,7 +128,7 @@ def parse_model(m):
  term={'1':'الأول','2':'الثاني','الأول':'الأول','الثاني':'الثاني','first':'الأول','second':'الثاني','١':'الأول','٢':'الثاني'}.get(sem)
  need(term,'Invalid semester')
  mode=m.get('mode');need(mode in MODES,'Unsupported mode')
- need(m.get('choiceLayout','stacked') in ('stacked','inline'),'Invalid multiple-choice layout')
+ need(m.get('choiceLayout','stacked') in (('stacked','inline','single-row') if mode.startswith('monthly') else ('stacked','inline')),'Invalid multiple-choice layout')
  need(mode!='final-second' or term=='الثاني','Second round not permitted for first term')
  minutes=m.get('minutes')
  need(isinstance(minutes,int) and not isinstance(minutes,bool) and 1<=minutes<=360,'Invalid duration')
@@ -152,7 +152,7 @@ def parse_model(m):
    if i['type']=='matching':
     need(not i.get('visual'),'Matching visuals require reviewed pair-specific images')
     i['matchPairs']=matching_pairs(i.get('matchingPairs',i['answer']))
-    i['matchKeyText']=''.join(b for a,b in matching_order(i['matchPairs']))
+    i['matchKeyText']=''.join(str(i['matchPairs'].index(pair)+1) for pair in matching_order(i['matchPairs'])) if mode.startswith('monthly') else ''.join(b for a,b in matching_order(i['matchPairs']))
    if i.get('rubric') is not None and i['rubric']!='':
     i['rubric']=clean(i['rubric'],500,'rubric')
    if qualitative:need(i['type']=='performance' and i.get('mark') is None and i.get('partMarks') is None,'Qualitative worksheet cannot contain grades')
@@ -558,20 +558,22 @@ def choice_options(cell,options,answer,key,width,layout,line=14,size=11):
    q=cell_para(cell,line=line);q.paragraph_format.space_before=Pt(CHOICE_ROW_GAP);add_run(q,'('+label(j)+') ',BLACK,size=size)
    add_run(q,op,BLUE if key and j==answer else BLACK,size=size)
   return line*sum(len(wrap_text('('+label(j)+') '+op,narrow_limit(width))) for j,op in enumerate(options))+CHOICE_ROW_GAP*len(options)
- cols=2
+ cols=len(options) if layout=='single-row' else 2
  # Short/numeric options can all share a line; long options retain two columns.
- if 3<=len(options)<=4 and width>=7.5:
+ if layout!='single-row' and 3<=len(options)<=4 and width>=7.5:
   target=(width-.20)/len(options)
   if all(len(wrap_text('('+label(j)+') '+op,max(8,int(narrow_limit(target)*.85))))==1 for j,op in enumerate(options)):cols=len(options)
  wid=max(1,(width-.20)/cols)
  t=set_table(cell.add_table(rows=(len(options)+cols-1)//cols,cols=cols),[wid]*cols,frame=False)
- set_cell_margin(t,top=int(CHOICE_ROW_GAP*20),bottom=0,start=45,end=45)
+ set_cell_margin(t,top=int(CHOICE_ROW_GAP*20),bottom=0,start=90 if layout=="single-row" else 45,end=90 if layout=="single-row" else 45)
  count=0
  for row in t.rows:
   row_keep(row)
  for j,op in enumerate(options):
   c=t.cell(j//cols,j%cols);q=cell_para(c,initial=True,line=line)
-  add_run(q,'('+label(j)+') ',BLACK,size=size);add_run(q,op,BLUE if key and j==answer else BLACK,size=size)
+  if layout=='single-row':q.alignment=WD_ALIGN_PARAGRAPH.CENTER
+  option_size=max(10,size-.5) if layout=='single-row' else size
+  add_run(q,'('+label(j)+') ',BLACK,size=option_size);add_run(q,op,BLUE if key and j==answer else BLACK,size=option_size)
  for j in range(0,len(options),cols):
   count+=max(len(wrap_text('('+label(k)+') '+options[k],narrow_limit(wid))) for k in range(j,min(j+cols,len(options))))
  # The mandatory Word paragraph after a nested table is not a writing line.
@@ -633,7 +635,31 @@ def matching_content(content,item,key,width,early=False,tight=False):
  q=cell_para(center,initial=True,center=True,line=1);q.paragraph_format.line_spacing=1;q.add_run().add_picture(buf,width=Pt(w/scale),height=Pt(h/scale-1))
  tail=content.paragraphs[-1];rtl_para(tail,line=1);add_run(tail,' ',BLACK,False,2)
  return heights
-def compact_group(d,g,idx,points,key,choice_layout,early=False,tight=False):
+def numbered_matching(content,item,key,width,early=False,tight=False):
+ pairs=item['matchPairs'];order=matching_order(pairs);n=len(pairs)
+ reading=12 if early else 11
+ lead=cell_para(content,initial=True,line=14)
+ add_run(lead,'اكتب رقم المصطلح المناسب من العمود (أ) في القوس أمام تعريفه في العمود (ب).',size=reading)
+ right=width*.46;left=width-right-.18
+ t=set_table(content.add_table(rows=n+1,cols=2),[right,left],frame=False)
+ set_cell_margin(t,top=0,bottom=0,start=45,end=45)
+ for j,word in enumerate(('العمود (أ)','العمود (ب)')):
+  q=cell_para(t.cell(0,j),initial=True,center=True,line=14);add_run(q,word,BLACK,True,10)
+ heights=[]
+ for j,(a,b) in enumerate(zip(pairs,order)):
+  row=t.rows[j+1];row_keep(row)
+  a_cell,b_cell=row.cells
+  q=cell_para(a_cell,initial=True,line=15);q.alignment=WD_ALIGN_PARAGRAPH.LEFT
+  add_run(q,ar(j+1)+'. '+a[0],size=reading)
+  q=cell_para(b_cell,initial=True,line=15);q.alignment=WD_ALIGN_PARAGRAPH.LEFT
+  add_run(q,'( ',size=reading)
+  add_run(q,ar(pairs.index(b)+1) if key else '   ',BLUE if key else BLACK,size=reading)
+  add_run(q,' )  '+b[1],size=reading)
+  h=max(19,15*max(len(wrap_text(ar(j+1)+'. '+a[0],narrow_limit(right)*.85)),len(wrap_text('(   ) '+b[1],narrow_limit(left)*.85))))
+  heights.append(h);row.height=Pt(h);row.height_rule=WD_ROW_HEIGHT_RULE.EXACTLY
+ tail=content.paragraphs[-1];rtl_para(tail,line=1);add_run(tail,' ',BLACK,False,2)
+ return heights
+def compact_group(d,g,idx,points,key,choice_layout,early=False,tight=False,monthly=False):
  # One written-exam question body for monthly, final, alternative, and second-round.
  # Final-only review/score entry belongs to the header; item scores remain in the key.
  separate=all(i['type']=='true-false' and len(i['answer'])<=60 for i in g['items'])
@@ -644,7 +670,29 @@ def compact_group(d,g,idx,points,key,choice_layout,early=False,tight=False):
  set_borders(t._tbl.tblPr,'tblBorders',['top','bottom','left','right'],color='A2B0A8',size=3)
  set_cell_margin(t,top=12,bottom=12,start=50,end=50)
  title=t.cell(0,0).merge(t.cell(0,len(widths)-2));shade(title,HEADER);title.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.CENTER
- p=title.paragraphs[0];rtl_para(p,keep=True,line=16);add_run(p,'السؤال '+ar(idx)+': '+g['title'],BLACK,True,12)
+ p=title.paragraphs[0];rtl_para(p,keep=True,line=16)
+ if monthly and g.get('wordBank'):
+  # A word bank occupies the same heading row, not a separate question.
+  rtl_para(p,line=1);add_run(p,' ',size=2)
+  bank=g['wordBank'];need(Counter(bank)==Counter(i['answer'] for i in g['items']),'Invalid word bank')
+  need(all(i['type']=='fill-blank' and i['answer'] in bank for i in g['items']),'Missing word-bank answer')
+  title_width=sum(widths[:-1])-.24
+  heading_width=5.0
+  inline=len(bank)<=3 and all(len(w)<=24 for w in bank)
+  cols=(1+len(bank)) if inline else min(4,len(bank))
+  if inline:
+   bank_table=set_table(title.add_table(rows=1,cols=cols),[heading_width]+[(title_width-heading_width)/len(bank)]*len(bank),frame=False)
+   q=cell_para(bank_table.cell(0,0),initial=True,keep=True,line=16);add_run(q,'السؤال '+ar(idx)+': '+g['title'],BLACK,True,12)
+  else:
+   p.clear();rtl_para(p,keep=True,line=16);add_run(p,'السؤال '+ar(idx)+': '+g['title'],BLACK,True,12)
+   bank_table=set_table(title.add_table(rows=(len(bank)+cols-1)//cols,cols=cols),[title_width/cols]*cols,frame=False)
+  set_cell_margin(bank_table,top=10,bottom=10,start=45,end=45)
+  for j,word in enumerate(bank,1 if inline else 0):
+   c=bank_table.cell(j//cols,j%cols);shade(c,'FFFFFF')
+   set_borders(c._tc.get_or_add_tcPr(),'tcBorders',['top','bottom','left','right'],color='A2B0A8',size=4)
+   q=cell_para(c,initial=True,center=True,keep=True,line=16);add_run(q,word,BLACK,False,10)
+  tail=title.paragraphs[-1];rtl_para(tail,line=1);add_run(tail,' ',size=2)
+ else:add_run(p,'السؤال '+ar(idx)+': '+g['title'],BLACK,True,12)
  # One native question score box: the writable upper half is separate from
  # the printed maximum below. No per-item scoring boxes on the student copy.
  score=t.cell(0,len(widths)-1);shade(score,'FFFFFF');pr=score._tc.get_or_add_tcPr()
@@ -661,7 +709,7 @@ def compact_group(d,g,idx,points,key,choice_layout,early=False,tight=False):
   newpara(number,ar(idx+1),BLACK,True,initial=True,center=True,line=14)
   content_width=widths[1]
   if item['type']=='matching':
-   heights=matching_content(content,item,key,content_width,early,tight);height=17+sum(heights)
+   heights=(numbered_matching if monthly else matching_content)(content,item,key,content_width,early,tight);height=31+sum(heights) if monthly else 17+sum(heights)
    if len(g['items'])==1:number.paragraphs[0].clear()
    if 'matchingPerPair' in item:
     pm=cell_para(mark,initial=True,center=True,line=15);add_run(pm,' ',size=2)
@@ -727,12 +775,21 @@ def compact_group(d,g,idx,points,key,choice_layout,early=False,tight=False):
   elif separate:
    height=max(height,15*answer_area(tail[0],item,key,widths[2],initial=True,compact=True))
   elif item['type']=='short-answer':
-   height+=26*answer_area(textcell,item,key,content_width,comfortable=True)
+   if monthly and item.get('enumeratedAnswers'):
+    ans=item['enumeratedAnswers'];need(len(ans)==2 and '\n'.join(ans)==item['answer'],'Invalid enumerated answers')
+    for j,value in enumerate(ans,1):
+     q=cell_para(textcell,line=18);q.paragraph_format.space_before=Pt(2);q.paragraph_format.space_after=Pt(2)
+     add_run(q,ar(j)+'- ',BLACK,size=read_size)
+     add_run(q,value if key else ' ',BLUE if key else BLACK,size=read_size)
+     if key:add_run(q,'  ('+ar(item['markValue']/len(ans))+')',RED,True,9)
+     response_rule(q,True)
+    height+=44
+   else:height+=26*answer_area(textcell,item,key,content_width,comfortable=True)
   else:height+=19*answer_area(textcell,item,key,content_width,compact=item['type']=='true-false')
   if side:height=max(height,pic_height)
   # A short objective key does not need a second copy of the same answer.
   rub=item_rubric(item)
-  if re.sub(r'^الإجابة المعيارية:\s*','',rub).strip()==item['answer'].strip():rub=''
+  if re.sub(r'^الإجابة المعيارية:\s*','',rub).strip()==item['answer'].strip() or monthly and item.get('enumeratedAnswers') and rub.strip()=='؛ '.join(item['enumeratedAnswers']):rub=''
   if rub:
    lines=wrap_text(rub,narrow_limit(widths[1]));need(len(lines)<=14,'Rubric too tall');height+=12*len(lines)
    for j,x in enumerate(lines):
@@ -878,6 +935,33 @@ def write_doc(m,term,total,sums,template,pages,key,dest,breaks=(),split_tail=Fal
   for section in d.sections:
    if section.footer.paragraphs:
     add_run(section.footer.paragraphs[0],'  |  عرض تجريبي فقط – غير معتمد',RED,True,9)
+ if m['mode'].startswith('monthly'):
+  for para in ps[:3]:
+   para._p.getparent().remove(para._p)
+  right_cell=head.cell(0,0);left_cell=head.cell(0,2)
+  for c,lines in [(right_cell,['المملكة العربية السعودية','وزارة التعليم','إدارة تعليم محافظة الأحساء',m['schoolName']]),(left_cell,['المادة: '+m['subject'],'الصف: '+grade,'الفصل الدراسي '+term+' – الفترة '+('الأولى' if m['mode']=='monthly1' else 'الثانية')])]:
+   paras=list(c.paragraphs)
+   for j,line in enumerate(lines):
+    q=paras[j];q.clear();rtl_para(q,line=12);q.alignment=WD_ALIGN_PARAGRAPH.RIGHT
+    rr=add_run(q,line,BLACK,False,10);rr.font.name='Arial';rr._r.get_or_add_rPr().rFonts.set(qn('w:cs'),'Arial')
+   for q in paras[len(lines):]:q._p.getparent().remove(q._p)
+  set_cell_margin(head,top=25,bottom=25,start=90,end=90)
+  # Compact monthly-only name row with writable total score box at the far left.
+  name_table=set_table(ts[1],[14.65,1.85],frame=True)
+  set_borders(name_table._tbl.tblPr,'tblBorders',['top','bottom','left','right'],color='A9B9B1',size=4)
+  set_cell_margin(name_table,top=20,bottom=20,start=85,end=85)
+  namecell,scorecell=name_table.rows[0].cells
+  for c in (namecell,scorecell):
+   for q in list(c.paragraphs)[1:]:q._p.getparent().remove(q._p)
+   c.paragraphs[0].clear()
+  namecell.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.CENTER
+  q=namecell.paragraphs[0];rtl_para(q,line=19);add_run(q,'اسم الطالب: ................................................................................................',size=11)
+  set_borders(scorecell._tc.get_or_add_tcPr(),'tcBorders',['top','bottom','left','right'],color=RED,size=8)
+  q=scorecell.paragraphs[0];rtl_para(q,center=True,line=13);add_run(q,' ',RED,size=10)
+  set_borders(q._p.get_or_add_pPr(),'pBdr',['bottom'],color=RED,size=5)
+  q=cell_para(scorecell,center=True,line=13);add_run(q,ar(total),RED,True,11)
+  # Trial disclosure remains visible in repeated footer; no extra front block.
+  if m.get('trialOnly'):p._p.getparent().remove(p._p)
  qualitative=m['mode']=='skill'
  if qualitative:
   setp(ps[3],'تقويم الفترة الأولى دون درجات رقمية' if m.get('trialPeriod') else 'ورقة نشاط مهاري دون درجات')
@@ -886,8 +970,8 @@ def write_doc(m,term,total,sums,template,pages,key,dest,breaks=(),split_tail=Fal
  else:
   mark_para(ps[3],'الدرجة الكلية للاختبار: ',ar(total)+' درجة',key)
   if m['mode'].startswith('monthly'):
-   # Keep total and student's score on one line, not a second header row.
-   append_like(ps[3],ps[3].runs[0],'     درجة الطالب: ...............',BLACK)
+   # Total is displayed only in the red fraction-style box beside the name.
+   ps[3]._p.getparent().remove(ps[3]._p)
    ps[4]._p.getparent().remove(ps[4]._p)
   else:mark_para(ps[4],'الدرجة النهائية بعد التصحيح: ............... من ',ar(total),key)
   if not final_mode(m):
@@ -919,7 +1003,7 @@ def write_doc(m,term,total,sums,template,pages,key,dest,breaks=(),split_tail=Fal
  if len(m['groups'][-1]['items'])==1 and tail_group>1:tail_group-=1;tail_take=1
  for idx,g in enumerate(m['groups'],1):
   if idx in breaks or (split_tail and idx==tail_group and idx>1 and len(g['items'])==tail_take):d.add_page_break()
-  if compact_mode(m):compact_group(d,g,idx,sums[idx-1],key,m.get('choiceLayout','stacked'),early=str(m['grade']) in ('1','2'),tight=tight)
+  if compact_mode(m):compact_group(d,g,idx,sums[idx-1],key,('single-row' if m['mode'].startswith('monthly') and m.get('choiceLayout')=='inline' else m.get('choiceLayout','stacked')),early=str(m['grade']) in ('1','2'),tight=tight,monthly=m['mode'].startswith('monthly'))
   else:
    group_header(d,g,idx,sums[idx-1],key,qualitative)
    add_group_items(d,g,key,qualitative,m.get('choiceLayout','stacked'),period_preview=bool(m.get('trialPeriod')))

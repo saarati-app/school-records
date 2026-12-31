@@ -37,3 +37,18 @@ test('automatic official assessment does not select beyond medium difficulty',()
  const source=make();source.lessons.forEach(l=>l.skills.forEach(s=>s.items.forEach(i=>i.difficulty='advanced')));
  assert.throws(()=>m.generate(source,req('monthly1')),/يكفي|تعذر/);
 });
+test('monthly 3/4 reviewed choices, exact word bank and movable sections persist without changing final',()=>{
+ const src=make(),types=['true-false','multiple-choice','fill-blank','short-answer'];
+ src.policy.modes.monthly1.types=types;src.policy.modes.monthly2={...src.policy.modes.monthly1};
+ for(const l of src.lessons)for(const sk of l.skills){
+  for(const i of sk.items.filter(i=>i.type==='multiple-choice'))i.options.push('خيار د');
+  for(let j=0;j<3;j++){sk.items.push({id:sk.id+'F'+j,type:'fill-blank',prompt:'أكمل ........ '+sk.id+j,answer:'كلمة '+sk.id+j,rubric:'الكلمة الصحيحة',difficulty:'medium',estimatedMinutes:1},{id:sk.id+'R'+j,type:'short-answer',prompt:'اذكر عاملين من أمثلة '+sk.id+j,answer:['الأول '+j,'الثاني '+j],rubric:'درجة لكل عامل صحيح',difficulty:'medium',estimatedMinutes:1});}
+ }
+ const dist=[{type:'true-false',count:1,mark:'2.5'},{type:'multiple-choice',count:1,mark:'2'},{type:'fill-blank',count:2,mark:'2'},{type:'short-answer',count:1,mark:'2'}],q={distribution:dist,variants:1,questionOrder:['fill-blank','true-false','short-answer','multiple-choice'],choiceLayout:'inline'};
+ for(const mode of ['monthly1','monthly2'])for(const choiceCount of [3,4]){
+  const a=m.generate(src,req(mode,{...q,choiceCount}));const g=a.variants[0].groups;assert.deepEqual(g.map(x=>x.type),q.questionOrder);assert.deepEqual(a.blueprint.distribution.map(x=>x.type),q.questionOrder);assert.deepEqual([...g[0].wordBank].sort(),g[0].items.map(i=>i.answer).sort());assert.equal(g[0].wordBank.length,2);assert.equal(g[3].items[0].options.length,choiceCount);assert.ok(g[3].items[0].options.includes(g[3].items[0].answer));assert.equal(g[2].items[0].enumeratedAnswers.length,2);assert.equal(marks(a.variants[0]),10500);assert.equal(m.scoreReview(a.variants[0],{items:[{id:g[2].items[0].id,earned:'1'}]}).items.find(i=>i.id===g[2].items[0].id).earned,'1');
+ }
+ assert.throws(()=>m.generate(src,req('final-first',{choiceCount:3})),/فترتين/);
+ assert.throws(()=>m.generate(src,req('final-first',{questionOrder:['true-false']})),/فترتين/);
+ assert.throws(()=>m.generate(src,req('monthly1',{questionOrder:['true-false','true-false']})),/تكرار/);
+});

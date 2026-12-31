@@ -124,7 +124,7 @@ class NativeFramedLayout(unittest.TestCase):
   # text, rows, columns, borders and item marks must be equivalent; final
   # variants alone retain the correction/review header. Page breaks may differ.
   with tempfile.TemporaryDirectory() as path:
-   base=Path(path);reference=None
+   base=Path(path);references={}
    for mode in ['monthly1','monthly2','final-first','final-alternate','final-second']:
     w=base/mode;w.mkdir();sample=copy.deepcopy(source);sample['mode']=mode
     (w/'model.json').write_text(json.dumps(sample,ensure_ascii=False))
@@ -139,9 +139,9 @@ class NativeFramedLayout(unittest.TestCase):
     m,_,_,_,count=rp.parse_model(copy.deepcopy(sample));rp.validate_pdfs(w,count,m)
     self.assertTrue(all('درجة' not in row.cells[-1].text for t in student.tables[offset:] for row in t.rows[1:]))
     self.assertEqual([g['title'] for g in sample['groups']],[g['title'] for g in source['groups']])
-    if reference is None:reference=(geometry(student),geometry(key))
-    elif len(student.tables[offset:])==len(reference[0][0:]):
-     self.assertEqual((geometry(student),geometry(key)),reference)
+    if final not in references:references[final]=(geometry(student),geometry(key))
+    elif len(student.tables[offset:])==len(references[final][0]):
+     self.assertEqual((geometry(student),geometry(key)),references[final])
  def test_compact_monthly_student_key_and_layout(self):
   for mode,layout in [('monthly1','inline'),('monthly2','stacked')]:
    with self.subTest(mode=mode,layout=layout),tempfile.TemporaryDirectory() as path:
@@ -187,7 +187,7 @@ class NativeFramedLayout(unittest.TestCase):
       self.assertEqual(row.cells[1].paragraphs[0].paragraph_format.space_before.pt,expected)
       self.assertEqual(row.cells[0].paragraphs[0].paragraph_format.space_before.pt,expected)
       if layout=='inline':
-       t=row.cells[1].tables[0];self.assertEqual(len(t.rows),2)
+       t=row.cells[1].tables[0];self.assertEqual(len(t.rows),1);self.assertEqual(len(t.columns),4)
        gap=t._tbl.tblPr.find(qn('w:tblCellMar')).find(qn('w:top'))
        self.assertEqual(int(gap.get(qn('w:w'))),int(rp.CHOICE_ROW_GAP*20))
       else:

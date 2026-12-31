@@ -52,3 +52,19 @@ test('monthly 3/4 reviewed choices, exact word bank and movable sections persist
  assert.throws(()=>m.generate(src,req('final-first',{questionOrder:['true-false']})),/فترتين/);
  assert.throws(()=>m.generate(src,req('monthly1',{questionOrder:['true-false','true-false']})),/تكرار/);
 });
+test('monthly matching count is pairs within one question from reviewed source, not multiple groups',()=>{
+ const src=make();for(const k of ['monthly1'])src.policy.modes[k].types.push('matching');
+ src.policy.modes.monthly2={...src.policy.modes.monthly1};
+ src.lessons.forEach(l=>l.skills.forEach(sk=>{
+  for(let j=0;j<4;j++){const pairs=Object.fromEntries(Array.from({length:4},(_,k)=>{const n=j*2+k;return ['مصطلح '+sk.id+n,'تعريف '+sk.id+n]}));sk.items.push({id:sk.id+'M'+j,type:'matching',prompt:'صل '+sk.id+j,answer:pairs,rubric:'درجة لكل زوج',difficulty:'medium',estimatedMinutes:3});}
+ }));
+ const distribution=[{type:'matching',count:1,mark:'2.5'},{type:'true-false',count:4,mark:'2'}];
+ for(const mode of ['monthly1','monthly2'])for(const count of [2,4,5,6]){
+  const res=m.generate(src,req(mode,{variants:1,matchingPairCount:count,distribution}));
+  const group=res.variants[0].groups.find(g=>g.type==='matching');assert.equal(group.items.length,1);
+  const i=group.items[0];assert.equal(Object.keys(i.answer).length,count);assert.equal(i.mark,'2.5');assert.equal(i.matchingPairMarks.length,count);assert.equal(i.matchingPairMarks.reduce((n,x)=>n+m.decimal(x),0),2500);assert.ok(i.matchingSourceItemIds.length>=1);
+  assert.equal(m.scoreReview(res.variants[0],{items:[{id:i.id,earned:i.matchingPairMarks[0]}]}).items.find(x=>x.id===i.id).earned,i.matchingPairMarks[0]);
+ }
+ assert.throws(()=>m.generate(src,req('monthly1',{matchingPairCount:5,distribution:[{type:'matching',count:5,mark:'1.5'}, {type:'true-false',count:1,mark:'3'}]})),/سؤال واحد/);
+ src.policy.modes['final-first'].types.push('matching');const final=m.generate(src,req('final-first',{matchingPairCount:5,distribution:[{type:'matching',count:1,mark:'2.5'},{type:'true-false',count:8,mark:'1'}],variants:1}));assert.equal(Object.keys(final.variants[0].groups.find(g=>g.type==='matching').items[0].answer).length,5);
+});

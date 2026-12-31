@@ -1,7 +1,9 @@
 """Real DOCX/PDF acceptance for reference-style native table layout.
 All examples are original synthetic exercises, not copied exam questions.
 """
-import copy,importlib.util,json,re,sys,tempfile,subprocess,unittest
+import copy,importlib.util,json,re,sys,tempfile,subprocess,unittest,uuid,hashlib
+from zipfile import ZipFile
+from lxml import etree
 from pathlib import Path
 from decimal import Decimal
 from docx import Document
@@ -166,6 +168,26 @@ class NativeFramedLayout(unittest.TestCase):
       self.assertIn('درجة',kr.cells[-1].text)
     if layout=='inline':self.assertEqual(len(ds.tables[2].rows[1].cells[1].tables),1)
     else:self.assertEqual(len(ds.tables[2].rows[1].cells[1].tables),0)
+ def test_monthly_five_pairs_exact_wordbank_embedded_fonts(self):
+  with tempfile.TemporaryDirectory() as path:
+   w=Path(path);source=model();source['mode']='monthly1';source['choiceLayout']='inline'
+   source['groups']=[
+    {'title':'أكمل الفراغ','items':[item('a','fill-blank','........ هو الماء المتجمد.','الثلج','2'),item('b','fill-blank','تهطل ........ من السحب.','الأمطار','2')],'wordBank':['الأمطار','الثلج']},
+    {'title':'التوصيل والمطابقة','items':[item('c','matching','طابق العناصر','الرياح: حركة الهواء؛ المطر: قطرات الماء؛ الثلج: بلورات الجليد؛ الغيم: قطرات في الجو؛ النهار: وقت ظهور الشمس','5',matchingPairMarks=['1']*5)]}
+   ];source['total']='9';(w/'model.json').write_text(json.dumps(source,ensure_ascii=False))
+   subprocess.run([sys.executable,str(RENDERER/'render-pair.py'),'--template',str(RENDERER/'school-exam-template.docx'),'--work',str(w),'--soffice','soffice'],check=True,timeout=45)
+   self.assertEqual(rp.validate_pdfs(w,3,rp.parse_model(copy.deepcopy(source))[0])[0],1)
+   ns={'w':W};ns['r']='http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+   for kind in ['student','key']:
+    with ZipFile(w/(kind+'.docx')) as z:
+     font=etree.fromstring(z.read('word/fontTable.xml'))
+     for style,digest in rp.FONT_DIGESTS.items():
+      field=font.find('w:font[@w:name="'+rp.FONT+'"]/w:embed'+style,ns);self.assertIsNotNone(field)
+      key=uuid.UUID(field.attrib[qn('w:fontKey')]).bytes[::-1];self.assertEqual(field.attrib[qn('w:subsetted')],'0')
+      raw=z.read('word/fonts/HaniNaskh'+style+'.odttf');plain=bytes(v^key[j%16] for j,v in enumerate(raw[:32]))+raw[32:]
+      self.assertEqual(hashlib.sha256(plain).hexdigest(),digest)
+   st=Document(w/'student.docx');self.assertEqual(len(st.tables[-1].rows),2)
+   self.assertEqual(len(st.tables[-1].rows[1].cells[1].tables[0].rows),6)
  def test_choice_spacing_is_small_and_local_to_multiple_choice(self):
   for mode,layout in [('monthly1','inline'),('final-first','stacked')]:
    with self.subTest(mode=mode,layout=layout),tempfile.TemporaryDirectory() as path:
@@ -213,8 +235,8 @@ class NativeFramedLayout(unittest.TestCase):
     self.assertEqual(sum(counts.values()),20);self.assertTrue(rp.page_tail_ok(d,m,n))
     self.assertTrue(all(counts.get(i,0)>0 for i in range(len(d))))
     if len(d)>1:self.assertGreaterEqual(counts[len(d)-1],2)
-    self.assertIn('تمنياتنا',d[-1].get_text())
-   with rp.fitz.open(w/'student.pdf') as d:self.assertIn('تمنياتنا',d[-1].get_text())
+    self.assertTrue(rp.conclusion_on_page(d,len(d)-1))
+   with rp.fitz.open(w/'student.pdf') as d:self.assertTrue(rp.conclusion_on_page(d,len(d)-1))
    print('LONG_MONTHLY_FULL_ROWS_AND_CONCLUSION_PASS')
  def test_unbreakable_item_refused(self):
   with tempfile.TemporaryDirectory() as path:

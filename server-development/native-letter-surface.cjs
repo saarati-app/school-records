@@ -2,6 +2,9 @@
 // Transform only the authenticated hosted V5 copy; preserve checked-in historical HTML byte-for-byte.
 function identityLetterPages(d,p,logo){
  return (async()=>{
+  // Use the same bundled font in the hosted native letter canvas; load both faces before wrapping.
+  if(!window.HaniNativeLetterFontReady)window.HaniNativeLetterFontReady=Promise.all([['Regular','400'],['Bold','700']].map(async([style,weight])=>{const face=new FontFace('Noto Naskh Arabic','url(/clean-v5/fonts/NotoNaskhArabic-'+style+'.ttf)',{weight,style:'normal'});await face.load();document.fonts.add(face);})).catch(e=>{delete window.HaniNativeLetterFontReady;throw Error('تعذر تحميل خط المنظومة؛ أعد المحاولة.');});
+  await window.HaniNativeLetterFontReady;await document.fonts.ready;
   const m=p.letterIdentity,images=[],width=595,height=842,table=!m.assignment&&m.tableV1?.version===1?m.tableV1:null;let c,x,y;
   const tableSignatures=!!table?.rows.some(row=>row.some(cell=>cell.signer));
   if(m.assignment||table)d.letterSigningPositions=[];
@@ -9,13 +12,13 @@ function identityLetterPages(d,p,logo){
   const ink='#173e39',green='#168574',light='#e4f0ec',border='#a8c8bf',isDraft=!!m.draft||((m.assignment||tableSignatures)&&!(m.centralSource&&d.letterUnsignedSource));
   const numeric=v=>String(v??'').replace(/([٠-٩]{2})-([٠-٩]{2})-([٠-٩]{4})/g,'\u2066$3/$2/$1\u2069');
   function t(value,right,top,size=12,bold=false,align='right'){
-   x.direction='rtl';x.textAlign=align;x.font=(bold?'bold ':'')+size+'px Arial';x.fillStyle=ink;
+   x.direction='rtl';x.textAlign=align;x.font=(bold?'bold ':'')+size+'px "Noto Naskh Arabic"';x.fillStyle=ink;
    x.fillText(numeric(value),right,top);
   }
   function line(a,b,c1,d1,dotted=false){x.strokeStyle=border;x.lineWidth=.65;x.setLineDash(dotted?[1,2]:[]);x.beginPath();x.moveTo(a,b);x.lineTo(c1,d1);x.stroke();x.setLineDash([]);}
   function box(a,b,w,h,fill=false){if(fill){x.fillStyle=light;x.fillRect(a,b,w,h)}x.strokeStyle=border;x.lineWidth=.7;x.strokeRect(a,b,w,h);}
   function wrap(value,max,width=12){
-   x.font=width+'px Arial';const ret=[];
+   x.font=width+'px "Noto Naskh Arabic"';const ret=[];
    for(const para of String(value??'').split(/\r?\n/)){let cur='';for(const word of para.split(/\s+/)){if(x.measureText(cur+(cur?' ':'')+word).width<=max){cur+=(cur?' ':'')+word;continue}if(cur){ret.push(cur);cur='';}if(x.measureText(word).width<=max){cur=word;continue}for(const char of [...word]){if(cur&&x.measureText(cur+char).width>max){ret.push(cur);cur=''}cur+=char;}}ret.push(cur)}
    return ret;
   }

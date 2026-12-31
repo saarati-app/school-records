@@ -165,6 +165,32 @@ function original(row,grade,continuous){
   const stories=[['ذهب سامي إلى المكتبة صباحًا.','أين ذهب سامي؟','المكتبة',['الحديقة','المدرسة']],['زرعت هدى وردة في فناء البيت.','ماذا زرعت هدى؟','وردة',['نخلة','شجرة']],['حمل عمر مظلة عندما هطل المطر.','ماذا حمل عمر؟','مظلة',['حقيبة','كتاب']],['أعاد ناصر القلم إلى زميله.','ماذا أعاد ناصر؟','القلم',['الدفتر','الكتاب']],['جلس الطفل قرب النافذة يقرأ قصة.','ماذا يقرأ الطفل؟','قصة',['رسالة','جدول']],['غسلت ريم التفاحة قبل أكلها.','ماذا غسلت ريم؟','التفاحة',['البرتقالة','الكمثرى']]];
   for(let i=0;i<stories.length*2;i++){const [story,q,a,others]=stories[(Math.floor(i/2)+base)%stories.length];if(i%2===0)items.push(build(i,'اقرأ: '+story+' '+q,a,[a,...others]));else {const yes=i%4===1;items.push(objective(row,i,'true-false','اقرأ: '+story+' الإجابة عن «'+q+'»: '+(yes?a:others[0])+'.',yes));}}
  }else fail(400,'هذا الناتج غير مدعوم بتوليد آمن؛ أدخله يدويًا بعد المراجعة.');
+ // A fourth monthly option is derived only from a known, unambiguous
+ // distractor domain. The original option set is retained for final modes.
+ if(!continuous)for(const item of items){
+  if(item.type!=='multiple-choice'||item.options.length!==3||item.visual?.kind==='objectChoices')continue;
+  let extra;
+  if(row.kind.startsWith('math')&&item.options.every(o=>/^[٠-٩]+$/.test(o))){
+   const numeric=Number(item.answer.replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)));
+   const candidates=row.kind==='mathClock'?Array.from({length:12},(_,i)=>i+1):[numeric+3,numeric+4,Math.max(0,numeric-2)];
+   extra=candidates.map(ar).find(x=>!item.options.includes(x));
+  }else{
+   const known={
+    scienceWeather:['مشمس','ممطر','مثلج','عاصف','غائم'],
+    sciencePlant:['الجذر','الساق','الورقة','البذرة'],
+    sciencePlantParts:['الجذر','الساق','الورقة','البذرة'],
+    scienceHabit:['الماء','الهواء','الغذاء','المأوى']
+   }[row.kind];
+   if(known&&item.options.every(o=>known.includes(o)))extra=known.find(x=>!item.options.includes(x));
+   if(row.kind==='scienceWeatherReview'&&item.visual?.kind==='weather')extra=['مشمس','ممطر','مثلج','عاصف','غائم'].find(x=>!item.options.includes(x));
+   if(row.kind==='arabicLetter'&&item.options.every(o=>typeof o==='string'))extra=vocab.find(x=>!x.includes(row.param)&&!item.options.includes(x));
+   if(['arabicInitialPicture','arabicPicture'].includes(row.kind)&&item.visual?.kind==='object'){
+    if(item.options.every(o=>o.length===1))extra=['ك','ق','ب','ع','ت','ش','م','ن'].find(x=>!item.options.includes(x));
+    else extra=['كتاب','قلم','باب','عين','تفاحة','برتقالة','شمس'].find(x=>!item.options.includes(x));
+   }
+  }
+  if(extra)item.monthlyOptions=[...item.options,extra];
+ }
  // Difficulty tags are deliberately conservative, based on observable task complexity,
  // not a random label. Older reviewed sources retain their original difficulty.
  for(const item of items){

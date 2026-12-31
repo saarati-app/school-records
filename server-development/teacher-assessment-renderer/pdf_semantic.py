@@ -13,14 +13,15 @@ def require(ok):
     if not ok:
         raise ValueError('Unsupported semantic PDF text structure')
 
-def semantic_blue_text(path):
+def semantic_blue_text(path, target=(23,78,166), page_index=None, font_size=None):
     doc = PdfReader(path,strict=True)
     result = []
-    for page in doc.pages:
+    for i,page in enumerate(doc.pages):
+        if page_index is not None and i!=page_index:continue
         resources = page['/Resources']
         fonts = resources['/Font']
         xobjects = resources.get('/XObject',{})
-        color, font, render_mode = (0,0,0), None, 0
+        color, font, render_mode, size = (0,0,0), None, 0, None
         saved, marked, mappings = [], [], {}
         def actual_block():
             return next((m for m in reversed(marked) if m is not None),None)
@@ -54,24 +55,27 @@ def semantic_blue_text(path):
                 return
             require(color is not None)
             a=actual_block()
+            selected=color==target and (font_size is None or size is not None and abs(size-font_size)<.05)
             if a is not None:
                 # A single ActualText run must be genuinely painted in the
                 # same text color, never inserted as invisible metadata.
                 require(a['color'] is None or a['color']==color)
                 a['color']=color
                 a['painted']+=len(raw)
-                if color==(23,78,166):
+                require(a['selected'] is None or a['selected']==selected)
+                a['selected']=selected
+                if selected:
                     require(render_mode==0)
                     require(font is not None and font in fonts)
-            elif color==(23,78,166):
+            elif selected:
                 require(render_mode==0)
                 result.append(decode(raw))
         for operands,op in ContentStream(page.get_contents(),doc).operations:
             if op==b'q':
-                saved.append((color,font,render_mode))
+                saved.append((color,font,render_mode,size))
             elif op==b'Q':
                 require(bool(saved))
-                color,font,render_mode=saved.pop()
+                color,font,render_mode,size=saved.pop()
             elif op==b'rg':
                 require(len(operands)==3 and all(0<=float(i)<=1 for i in operands))
                 color=tuple(round(float(i)*255) for i in operands)
@@ -81,7 +85,7 @@ def semantic_blue_text(path):
             elif op in (b'k',b'cs',b'sc',b'scn'):
                 color=None  # nonstandard fill color must not bypass the check
             elif op==b'Tf':
-                font=str(operands[0])
+                font=str(operands[0]);size=float(operands[1])
             elif op==b'Tr':
                 render_mode=int(operands[0])
             elif op in (b'BMC',b'BDC'):
@@ -93,12 +97,12 @@ def semantic_blue_text(path):
                         require(actual_block() is None)
                         actual=props['/ActualText']
                         require(isinstance(actual,TextStringObject))
-                        block={'text':str(actual),'painted':0,'color':None}
+                        block={'text':str(actual),'painted':0,'color':None,'selected':None}
                 marked.append(block)
             elif op==b'EMC':
                 require(bool(marked))
                 block=marked.pop()
-                if block is not None and block['color']==(23,78,166):
+                if block is not None and block['selected'] is True:
                     require(block['painted']>0)
                     result.append(block['text'])
             elif op==b'Tj' or op==b"'" or op==b'"':

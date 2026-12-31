@@ -46,3 +46,13 @@ test('reviewed exact book page locks real grade-specific template; no swapped pr
 });
 
 test('optional one-to-one matching does not change auto distribution and supports three variants',()=>{const {source}=B.build({book:rec,meta,scope,draft:valid()});const matches=source.lessons.flatMap(l=>l.skills[0].items).filter(i=>i.type==='matching');assert.equal(matches.length,12);assert.ok(matches.every(i=>Object.keys(i.answer).length===4&&new Set(Object.values(i.answer)).size===4));const req={mode:'monthly1',semester:2,lessonIds:['L1','L2'],total:'20',minutes:30,variants:1};const old=structuredClone(source);delete old.policy.manualOnlyMatching;for(const p of Object.values(old.policy.modes))p.types=p.types.filter(t=>t!=='matching');for(const l of old.lessons)for(const sk of l.skills)sk.items=sk.items.filter(i=>i.type!=='matching');const a=M.generate(old,req),b=M.generate(source,req);assert.deepEqual(a.variants.map(v=>v.groups),b.variants.map(v=>v.groups));const manual=M.generate(source,{...req,variants:3,distribution:[{type:'true-false',count:2,mark:'2'},{type:'multiple-choice',count:4,mark:'2'},{type:'matching',count:2,mark:'4'}]});assert.ok(manual.variants.every(v=>v.groups.find(g=>g.type==='matching').items.length===2));const bad=structuredClone(source);bad.lessons[0].skills[0].items.find(i=>i.type==='matching').answer=['A|X','A|Y'];assert.throws(()=>M.validateSource(bad));});
+test('reviewed arithmetic monthly bank offers four choices without modifying original final options',()=>{
+ const {source}=B.build({book:rec,meta,scope,draft:valid()});
+ const req={semester:2,lessonIds:['L1','L2'],variants:1,distribution:[{type:'multiple-choice',count:4,mark:'5'}]};
+ for(const choiceCount of [3,4]){
+  const out=M.generate(source,{...req,mode:'monthly1',total:'20',minutes:30,choiceCount});
+  for(const i of out.variants[0].groups.flatMap(g=>g.items)){assert.equal(i.options.length,choiceCount);assert.equal(new Set(i.options).size,choiceCount);assert.ok(i.options.includes(i.answer));}
+ }
+ const final=M.generate(source,{semester:2,lessonIds:['L1','L2'],variants:1,mode:'final-first',total:'40',minutes:50,distribution:[{type:'multiple-choice',count:6,marks:['7','7','7','7','6','6']}]});
+ assert.ok(final.variants[0].groups.flatMap(g=>g.items).every(i=>i.options.length===3));
+});

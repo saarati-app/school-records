@@ -12,11 +12,20 @@ import sys
 from io import BytesIO
 from pathlib import Path
 from PIL import Image
-from weasyprint import HTML
+from weasyprint import HTML, CSS
+from weasyprint.text.fonts import FontConfiguration
 
 logo_bytes = (Path(__file__).resolve().parent.parent / "moe-logo4955.png").read_bytes()
 logo_url = "data:image/png;base64," + base64.b64encode(logo_bytes).decode("ascii")
 stamp_url = "hani-pdf-stamp:school"
+font_dir = Path(__file__).resolve().parent.parent / "clean-v5" / "fonts"
+school_fonts = {f"hani-pdf-font:{weight}": (font_dir / f"NotoNaskhArabic-{style}.ttf").read_bytes()
+                for weight, style in ((400, "Regular"), (700, "Bold"))}
+school_font_css = "".join(
+    '@font-face {font-family: "Noto Naskh Arabic"; font-style: normal; '
+    f'font-weight: {weight}; src: url("hani-pdf-font:{weight}") format("truetype");}}'
+    for weight in (400, 700)
+)
 MAX_INPUT = 1_500_000
 MAX_OUTPUT = 5 * 1024 * 1024
 
@@ -57,6 +66,8 @@ def render(data, mode):
         raise ValueError("Invalid renderer mode")
 
     def no_external_resources(url, *args, **kwargs):
+        if url in school_fonts:
+            return {"string": school_fonts[url], "mime_type": "font/ttf"}
         if url == logo_url:
             return {"string": logo_bytes, "mime_type": "image/png"}
         if stamp_bytes is not None and url == stamp_url:
@@ -65,7 +76,12 @@ def render(data, mode):
             return {"string": issuer_bytes, "mime_type": issuer_type}
         raise ValueError("External PDF resources are disabled")
 
-    pdf = HTML(string=html, url_fetcher=no_external_resources).write_pdf()
+    # Each document has its own font config; the only new resources are the
+    # immutable bundled public font faces. No untrusted URL can be fetched.
+    font_config = FontConfiguration()
+    typography = CSS(string=school_font_css, url_fetcher=no_external_resources, font_config=font_config)
+    pdf = HTML(string=html, url_fetcher=no_external_resources).write_pdf(
+        stylesheets=[typography], font_config=font_config)
     if not pdf.startswith(b"%PDF-") or len(pdf) > MAX_OUTPUT:
         raise ValueError("Invalid or oversized PDF")
     return pdf

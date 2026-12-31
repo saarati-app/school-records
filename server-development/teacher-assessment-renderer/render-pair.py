@@ -7,7 +7,7 @@ from argparse import ArgumentParser
 from decimal import Decimal,InvalidOperation
 from collections import Counter
 from copy import deepcopy
-import json,re,sys,subprocess,os,unicodedata,hashlib,itertools
+import json,re,sys,subprocess,os,unicodedata,hashlib,itertools,uuid
 import fitz
 from PIL import Image, ImageFont,ImageDraw
 from io import BytesIO
@@ -20,9 +20,13 @@ from docx.oxml.ns import qn
 from docx.table import Table
 from docx.text.paragraph import Paragraph
 from docx.text.run import Run
+from docx.opc.part import Part
+from docx.opc.packuri import PackURI
+from docx.opc.constants import RELATIONSHIP_TYPE as RT
+from lxml import etree
 
 BLACK='000000';RED='B91C1C';BLUE='174EA6'
-FONT='Noto Sans Arabic';WIDTH=16.5
+FONT='Noto Naskh Arabic';WIDTH=16.5
 GRID='718096';LIGHT='F4F7F8';HEADER='EAF0F3'
 NUMBER_WIDTH=.85;MARK_WIDTH=2.05;ANSWER_WIDTH=2.85
 CHOICE_ROW_GAP=2.5;CHOICE_ITEM_GAP=3
@@ -158,6 +162,8 @@ def parse_model(m):
    if qualitative:need(i['type']=='performance' and i.get('mark') is None and i.get('partMarks') is None,'Qualitative worksheet cannot contain grades')
    i['markValue']=Decimal(0) if qualitative else dec(i.get('mark'));points+=i['markValue']
    i['partPositions']=[] if qualitative else part_positions(i['prompt'],i.get('partMarks'),i['markValue'])
+   if i['type']=='matching' and (mode.startswith('monthly') or mode.startswith('final-')) and i.get('matchingPairMarks') is not None:
+    vals=i['matchingPairMarks'];need(isinstance(vals,list) and len(vals)==len(i['matchPairs']),'Invalid matching pair marks');i['pairMarks']=[dec(v) for v in vals];need(sum(i['pairMarks'])==i['markValue'],'Matching pair marks do not sum to group mark')
    if i['type']=='matching' and not i['partPositions']:
     quant=i['markValue']*1000
     if quant%len(i['matchPairs'])==0 and quant>=len(i['matchPairs']):i['matchingPerPair']=i['markValue']/len(i['matchPairs'])
@@ -291,7 +297,9 @@ def page_frame(d):
   if shape.width.cm>3.4:
    ratio=3.4/shape.width.cm;shape.width=Cm(3.4);shape.height=round(shape.height*ratio)
 def label(n): return LETTERS[n] if n<len(LETTERS) else ar(n+1)
-FONT_PATH=os.environ.get('HANI_ASSESSMENT_FONT','/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf')
+FONT_DIR=Path(__file__).resolve().parents[2]/'clean-v5/fonts'
+FONT_PATH=str(FONT_DIR/'NotoNaskhArabic-Regular.ttf')
+FONT_DIGESTS={'Regular':'8c67eaa2f0086872628fc3f7f760386f83c8be5c5e9a1ba3a38891237b2ac7cb','Bold':'b5cbcb561b4b540ff11d7b6934577dbbbbb9e1d152d47f6f31f19176d58ff39c'}
 F=ImageFont.truetype(FONT_PATH,44)
 def wrap_text(x,limit=1400):
  out=[]
@@ -462,7 +470,7 @@ def visual_image(spec,compact=False):
   hour=spec.get('hour');need(set(spec)=={'kind','hour'} and type(hour)==int and 1<=hour<=12,'Invalid clock visual')
   cx,cy,r=450,195,167
   d.ellipse((cx-r,cy-r,cx+r,cy+r),fill='white',outline='#2A6A91',width=12)
-  font=ImageFont.truetype('/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf',33)
+  font=ImageFont.truetype(FONT_PATH,33)
   for n in range(1,13):
    a=math.pi*n/6-math.pi/2;x=cx+133*math.cos(a);y=cy+133*math.sin(a)
    d.text((x,y),ar(n),font=font,fill=ink,anchor='mm')
@@ -471,8 +479,8 @@ def visual_image(spec,compact=False):
   d.ellipse((cx-10,cy-10,cx+10,cy+10),fill=ink)
  elif kind=='money':
   values=spec.get('values');need(set(spec)=={'kind','values'} and isinstance(values,list) and 2<=len(values)<=6 and all(type(v)==int and v in (1,2,5,10,50) for v in values),'Invalid educational money values')
-  font=ImageFont.truetype('/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf',40)
-  small=ImageFont.truetype('/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf',24)
+  font=ImageFont.truetype(FONT_PATH,40)
+  small=ImageFont.truetype(FONT_PATH,24)
   colors={1:'#F9E7AA',2:'#E4E6E7',5:'#CDE7F2',10:'#E5D9F5',50:'#F9D9B8'}
   for j,n in enumerate(values):
    cx=450+(j-(len(values)-1)/2)*139;cy=195
@@ -495,7 +503,7 @@ def visual_image(spec,compact=False):
  elif kind=='objectChoices':
   targets=spec.get('targets')
   need(set(spec)=={'kind','targets'} and isinstance(targets,list) and len(targets)==3 and len(set(targets))==3,'Invalid picture choices')
-  font=ImageFont.truetype('/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf',42)
+  font=ImageFont.truetype(FONT_PATH,42)
   for i,t in enumerate(targets):
    pic=Image.open(visual_image({'kind':'object','target':t},compact=True));pic.thumbnail((220,235))
    cx=150+i*300;im.paste(pic,(cx-pic.width//2,20+(235-pic.height)//2))
@@ -637,7 +645,7 @@ def matching_content(content,item,key,width,early=False,tight=False):
  return heights
 def numbered_matching(content,item,key,width,early=False,tight=False):
  pairs=item['matchPairs'];order=matching_order(pairs);n=len(pairs)
- reading=12 if early else 11
+ reading=12
  lead=cell_para(content,initial=True,line=14)
  add_run(lead,'اكتب رقم المصطلح المناسب من العمود (أ) في القوس أمام تعريفه في العمود (ب).',size=reading)
  right=width*.46;left=width-right-.18
@@ -711,11 +719,12 @@ def compact_group(d,g,idx,points,key,choice_layout,early=False,tight=False,month
   if item['type']=='matching':
    heights=(numbered_matching if monthly else matching_content)(content,item,key,content_width,early,tight);height=31+sum(heights) if monthly else 17+sum(heights)
    if len(g['items'])==1:number.paragraphs[0].clear()
-   if 'matchingPerPair' in item:
+   if 'matchingPerPair' in item or 'pairMarks' in item:
     pm=cell_para(mark,initial=True,center=True,line=15);add_run(pm,' ',size=2)
-    for h in heights:
+    order=matching_order(item['matchPairs'])
+    for j,h in enumerate(heights):
      pm=cell_para(mark,center=True,line=h)
-     if key:add_run(pm,ar(item['matchingPerPair'])+' درجة',RED if key else BLACK,True,9)
+     if key:add_run(pm,ar(item['pairMarks'][item['matchPairs'].index(order[j])] if 'pairMarks' in item else item['matchingPerPair'])+' درجة',RED if key else BLACK,True,9)
      else:add_run(pm,' ',BLACK,False,9)
    else:
     pm=cell_para(mark,initial=True,center=True,line=14)
@@ -741,7 +750,7 @@ def compact_group(d,g,idx,points,key,choice_layout,early=False,tight=False,month
    textcell,imagecell=sub.rows[0].cells
    tailp=content.paragraphs[-1];rtl_para(tailp,line=1);add_run(tailp,' ',BLACK,False,2)
   prompt_lines=len(wrap_text(item['prompt'],narrow_limit(content_width)))
-  text_line=(14 if tight else 15) if early else (13 if tight else 14);read_size=(12 if tight else 13) if early else 11
+  text_line=(14 if tight else 15) if early else (13 if tight else 14);read_size=(12 if tight else 13) if early else (12 if monthly else 11)
   height=text_line*prompt_lines
   p=cell_para(textcell,initial=True,line=text_line)
   if item['type']=='fill-blank':
@@ -769,7 +778,7 @@ def compact_group(d,g,idx,points,key,choice_layout,early=False,tight=False,month
    matched=[j for j,o in enumerate(options) if same_text(o,item['answer'])]
    need(len(matched)==1,'Choice answer must match exactly one approved option')
    # Narrow picture/text rows still respect the teacher's preferred layout.
-   height+=choice_options(textcell,options,matched[0],key,content_width,choice_layout,line=text_line,size=(11 if tight else 12) if early else 11)+2
+   height+=choice_options(textcell,options,matched[0],key,content_width,choice_layout,line=text_line,size=(11 if tight else 12) if early else (12 if monthly else 11))+2
   elif item['type']=='fill-blank':
    pass # one inline blank and matching answer; no separate far-left line
   elif separate:
@@ -880,8 +889,58 @@ def add_group_items(d,g,key,qualitative=False,choice_layout="stacked",period_pre
   for cell in cells:
    for para in cell.paragraphs:para.paragraph_format.keep_with_next=False
  return t
+def embed_school_font(d):
+ # Full OFL-licensed regular and bold faces: Word can edit text without relying
+ # on the teacher's locally installed fonts. The font parts are ECMA-376
+ # obfuscated, not secret; reverse the UUID bytes and XOR the first 32 bytes.
+ font_table=d.part.part_related_by(RT.FONT_TABLE)
+ root=etree.fromstring(font_table.blob)
+ font=root.find(qn('w:font')+"[@"+qn('w:name')+"='"+FONT+"']")
+ if font is None:
+  font=OxmlElement('w:font');font.set(qn('w:name'),FONT);root.append(font)
+ for style,tag in [('Regular','embedRegular'),('Bold','embedBold')]:
+  f=FONT_DIR/f'NotoNaskhArabic-{style}.ttf';data=f.read_bytes()
+  need(hashlib.sha256(data).hexdigest()==FONT_DIGESTS[style],'School font digest changed')
+  need(font.find(qn('w:'+tag)) is None,'Unexpected pre-existing embedded font')
+  key=uuid.uuid5(uuid.NAMESPACE_URL,'hani-school-naskh:'+FONT_DIGESTS[style])
+  xor=key.bytes[::-1]
+  obscured=bytes(b^xor[j%16] for j,b in enumerate(data[:32]))+data[32:]
+  part=Part(PackURI('/word/fonts/HaniNaskh'+style+'.odttf'),'application/vnd.openxmlformats-officedocument.obfuscatedFont',obscured,d.part.package)
+  eid=font_table.relate_to(part,RT.FONT)
+  el=OxmlElement('w:'+tag);el.set(qn('r:id'),eid);el.set(qn('w:fontKey'),'{'+str(key).upper()+'}');el.set(qn('w:subsetted'),'0');font.append(el)
+ font_table._blob=etree.tostring(root,encoding='UTF-8',xml_declaration=True,standalone=True)
+ settings=d.settings.element
+ before=settings.find(qn('w:proofState'))
+ for name,value in [('embedTrueTypeFonts','1'),('saveSubsetFonts','0')]:
+  element=settings.find(qn('w:'+name))
+  if element is None:
+   element=OxmlElement('w:'+name)
+   if before is None:settings.append(element)
+   else:before.addprevious(element)
+  element.set(qn('w:val'),value)
+def unify_template_face(d):
+ # Change typography, not the existing page geometry and drawing objects.
+ def face(run):
+  run.font.name=FONT
+  fonts=run._r.get_or_add_rPr().rFonts
+  for tag in ('ascii','hAnsi','cs','eastAsia'):
+   fonts.set(qn('w:'+tag),FONT)
+  for tag in ('asciiTheme','hAnsiTheme','cstheme','eastAsiaTheme'):
+   fonts.attrib.pop(qn('w:'+tag),None)
+ def walk(container):
+  for p in container.paragraphs:
+   for el in p._p.xpath('.//w:r'):
+    face(Run(el,p))
+  for t in container.tables:
+   for row in t.rows:
+    for cell in row.cells:walk(cell)
+ for fonts in d.styles.element.xpath('.//w:rFonts'):
+  for tag in ('ascii','hAnsi','cs','eastAsia'):fonts.set(qn('w:'+tag),FONT)
+  for tag in ('asciiTheme','hAnsiTheme','cstheme','eastAsiaTheme'):fonts.attrib.pop(qn('w:'+tag),None)
+ walk(d)
+ for section in d.sections:walk(section.header);walk(section.footer)
 def write_doc(m,term,total,sums,template,pages,key,dest,breaks=(),split_tail=False,tight=False):
- d=Document(template);ps=list(d.paragraphs);ts=list(d.tables)
+ d=Document(template);unify_template_face(d);embed_school_font(d);ps=list(d.paragraphs);ts=list(d.tables)
  page_frame(d)
  if m['mode'].startswith('monthly'):
   for section in d.sections:section.top_margin=Cm(1.25 if tight else 1.35);section.bottom_margin=Cm(1.25 if tight else 1.35)
@@ -909,7 +968,7 @@ def write_doc(m,term,total,sums,template,pages,key,dest,breaks=(),split_tail=Fal
    x.alignment=WD_ALIGN_PARAGRAPH.LEFT
    x.paragraph_format.space_before=Pt(0);x.paragraph_format.space_after=Pt(0);x.paragraph_format.line_spacing=Pt(12.5 if m['mode'].startswith('monthly') or final_mode(m) else 14)
    for r in x.runs:
-    r.font.name='Arial';r._r.get_or_add_rPr().rFonts.set(qn('w:cs'),'Arial')
+    r.font.name=FONT;r._r.get_or_add_rPr().rFonts.set(qn('w:cs'),FONT)
  logo=head.cell(0,1)
  logo.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.CENTER
  for x in list(logo.paragraphs)[1:]:x._p.getparent().remove(x._p)
@@ -943,7 +1002,7 @@ def write_doc(m,term,total,sums,template,pages,key,dest,breaks=(),split_tail=Fal
    paras=list(c.paragraphs)
    for j,line in enumerate(lines):
     q=paras[j];q.clear();rtl_para(q,line=12);q.alignment=WD_ALIGN_PARAGRAPH.RIGHT
-    rr=add_run(q,line,BLACK,False,10);rr.font.name='Arial';rr._r.get_or_add_rPr().rFonts.set(qn('w:cs'),'Arial')
+    rr=add_run(q,line,BLACK,False,10);rr.font.name=FONT;rr._r.get_or_add_rPr().rFonts.set(qn('w:cs'),FONT)
    for q in paras[len(lines):]:q._p.getparent().remove(q._p)
   set_cell_margin(head,top=25,bottom=25,start=90,end=90)
   # Compact monthly-only name row with writable total score box at the far left.
@@ -1067,15 +1126,28 @@ def anchor_words(line, word, size, bold=True, color=None):
  # order. Locate complete label words by raw character geometry instead of
  # requiring a line to contain only the label. Count every occurrence and
  # preserve its exact bounding box for student/key position verification.
- chars=[]
+ chars=[];special=[]
  for span in line.get('spans',[]):
   eligible=abs(span['size']-size)<.05 and (not bold or span['flags']&16) and (color is None or span.get('color')==color)
+  if word=='درجة' and eligible and 'NotoNaskhArabic' in span.get('font',''):
+   # Some Writer builds place Arabic ligature letters in extraction order
+   # rather than logical order. Identify the painted span by its geometry and
+   # exact glyph membership; PDF semantic red text is separately verified.
+   letters=Counter();rect=None
+   for c in span.get('chars',[]):
+    ch=c['c']
+    if ch in word:
+     if c['bbox'][2]-c['bbox'][0]<.01 and letters[ch]:continue
+     letters[ch]+=1;r=fitz.Rect(c['bbox']);rect=r if rect is None else rect.include_rect(r)
+   if letters==Counter(word) and rect is not None:
+    special.append(tuple(rect));continue
   for char in span.get('chars',[]):
+   if 'NotoNaskhArabic' in span.get('font','') and char['bbox'][2]-char['bbox'][0]<.01 and chars and chars[-1][0]==char['c']:continue
    for c in unicodedata.normalize('NFKC',char['c']):
     if unicodedata.category(c)=='Cf':continue
     chars.append((c,eligible,char['bbox']))
  text=''.join(x[0] for x in chars)
- boxes=[]
+ boxes=list(special)
  def letter(c):return unicodedata.category(c).startswith('L')
  for k in range(len(chars)):
   n=len(word)
@@ -1113,11 +1185,16 @@ def page_tail_counts(doc,model):
  compact=compact_mode(model);qualitative=model['mode']=='skill'
  rows=anchors(doc,int(RED,16),item_size=9) if compact else anchors(doc,qualitative=qualitative,item_size=11)
  return Counter(q[0] for q in rows if q[1]=='item' and (not compact or q[2][0]<120))
+def conclusion_on_page(doc,page_index):
+ if 'تمنياتنا' in unicodedata.normalize('NFKC',doc[page_index].get_text()):return True
+ from pdf_semantic import semantic_blue_text
+ actual=semantic_blue_text(doc.name,(0,0,0),page_index)
+ return 'تمنياتنا' in actual or 'تمنياتنا'[::-1] in actual
 def page_tail_ok(doc,model,expected):
  counts=page_tail_counts(doc,model)
  return (sum(counts.values())>=expected and all(counts.get(i,0)>0 for i in range(len(doc)))
   and (len(doc)==1 or counts.get(len(doc)-1,0)>=2)
-  and 'تمنياتنا' in unicodedata.normalize('NFKC',doc[-1].get_text()))
+  and conclusion_on_page(doc,len(doc)-1))
 def validate_pdfs(work,expected,model,pages=None):
  a=fitz.open(work/'student.pdf');b=fitz.open(work/'key.pdf')
  need(len(a)==len(b)>0 and len(a)<=80,'Student/key page counts differ')
@@ -1136,13 +1213,17 @@ def validate_pdfs(work,expected,model,pages=None):
  qualitative=model['mode']=='skill'
  compact=compact_mode(model)
  xa=anchors(a,qualitative=qualitative,item_size=9 if compact else 11);ya=anchors(b,qualitative=qualitative,item_size=9 if compact else 11)
- marked_count=expected+sum(len(i['partPositions'])+(len(i['matchPairs'])-1 if 'matchingPerPair' in i else 0) for g in model['groups'] for i in g['items'])
+ marked_count=expected+sum(len(i['partPositions'])+(len(i['matchPairs'])-1 if 'matchingPerPair' in i or 'pairMarks' in i else 0) for g in model['groups'] for i in g['items'])
  if compact:
   sg=[q for q in xa if q[1]=='group'];kg=[q for q in ya if q[1]=='group']
   need(len(sg)==len(kg)==len(model['groups']),'Rendered question heading missing')
   after_heading=xa[next(i for i,q in enumerate(xa) if q[1]=='group'):]
   need(sum(q[1]=='item' for q in after_heading)==0,'Student per-item marks unexpectedly visible or missing')
   need(sum(q[1]=='item' for q in anchors(b,int(RED,16),item_size=9))==marked_count,'Key point labels missing')
+  if FONT=='Noto Naskh Arabic':
+   from pdf_semantic import semantic_blue_text
+   semantic_marks=semantic_blue_text(work/'key.pdf',(185,28,28),font_size=9)
+   need(semantic_marks.count('درجة')+semantic_marks.count('ةجرد')==marked_count,'Semantic point label count differs')
   for u,v in zip(sg,kg):need(u[:2]==v[:2] and max(abs(i-j) for i,j in zip(u[2],v[2]))<.15,'Student/key question positions differ')
  else:
   need(len(xa)==len(ya) and len(xa)==len(model['groups'])+marked_count,'Rendered question or part point label missing')
@@ -1179,8 +1260,8 @@ def validate_pdfs(work,expected,model,pages=None):
  if pages is not None:
   need(page_tail_ok(b,model,expected),'Empty or isolated item continuation, or conclusion displaced')
   for doc in (a,b):
-   need(all('تمنياتنا' not in unicodedata.normalize('NFKC',p.get_text()) for p in list(doc)[:-1]),'Conclusion appears before the final item page')
-   need('تمنياتنا' in unicodedata.normalize('NFKC',doc[-1].get_text()),'Conclusion missing on final page')
+   need(all(not conclusion_on_page(doc,i) for i in range(len(doc)-1)),'Conclusion appears before the final item page')
+   need(conclusion_on_page(doc,len(doc)-1),'Conclusion missing on final page')
  if pages is not None:need(len(a)==pages,'Printed page count changed')
  return len(a),orphans
 def apply_watermark(work):

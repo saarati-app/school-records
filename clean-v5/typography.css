@@ -1,0 +1,4 @@
+/* Unmodified Google Noto Naskh Arabic; SIL OFL 1.1, see fonts/OFL.txt. */
+@font-face{font-family:"Noto Naskh Arabic";src:url("./fonts/NotoNaskhArabic-Regular.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"Noto Naskh Arabic";src:url("./fonts/NotoNaskhArabic-Bold.ttf") format("truetype");font-style:normal;font-weight:700;font-display:swap}
+:root{--hani-school-font:"Noto Naskh Arabic",Tahoma,Arial,sans-serif}

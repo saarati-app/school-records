@@ -55,6 +55,13 @@ function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly}={}){
    res.setHeader('Cache-Control','private, no-store');res.setHeader('Content-Type','application/json; charset=utf-8');
    return res.end(JSON.stringify(body));
   }
+  if(new URL(req.url,'http://localhost').pathname==='/api/signing/staff-reconciliation/hodoor/report.pdf'){
+   if(!pool||!(syntheticOnly||process.env.HANI_LOCAL_ACCEPTANCE==='1'&&process.env.HANI_STAFF_RECONCILIATION_PREVIEW==='1'))fail(404,'Not found');
+   const before=await auth.profile(a);if(before.id!==a.id||!['manager','teacher'].includes(before.role)||req.method!=='GET')fail(403,'Forbidden');
+   const bytes=await require('./hodoor/server/v590.cjs').reportPdf(pool,req,a),after=await auth.profile(a);
+   if(after.id!==before.id||after.role!==before.role)fail(403,'Account changed');
+   res.setHeader('Cache-Control','private, no-store');res.setHeader('Content-Type','application/pdf');res.setHeader('Content-Disposition','inline');return res.end(bytes);
+  }
   if(new URL(req.url,'http://localhost').pathname==='/api/signing/staff-reconciliation/hodoor/stage.pdf'){
    if(!pool||!(syntheticOnly||process.env.HANI_LOCAL_ACCEPTANCE==='1'&&process.env.HANI_STAFF_RECONCILIATION_PREVIEW==='1'))fail(404,'Not found');
    const before=await auth.profile(a);if(before.id!==a.id||before.role!=='manager'||req.method!=='GET')fail(403,'Manager only');

@@ -479,7 +479,7 @@ async function hodoorView(root,ctx,route){
    const {mount}=await import(url.href);
    await verify(ctx);
    if(ctx.signal?.aborted)return;
-   return mount(root,{me:ctx.me,signal:ctx.signal,hodoorSynthetic:true,initialTeacher:route.params?.teacher,openRecord:id=>ctx.task(id),openAbsence:(teacher,day)=>ctx.navigate('absence-new',{teacher,from:day,to:day}),previewPDF:path=>ctx.pdf('staff-reconciliation/hodoor/'+path,'مسودة تنبيه حضوري'),api:(path,body)=>body===undefined?ctx.api('staff-reconciliation/hodoor/'+path):write(ctx,'staff-reconciliation/hodoor/'+path,body)});
+   return mount(root,{me:ctx.me,signal:ctx.signal,hodoorSynthetic:true,initialTeacher:route.params?.teacher,openRecord:id=>ctx.task(id),openAbsence:(teacher,day)=>ctx.navigate('absence-new',{teacher,from:day,to:day}),previewPDF:(path,title)=>ctx.pdf('staff-reconciliation/hodoor/'+path,title||'مسودة تنبيه حضوري'),api:(path,body)=>body===undefined?ctx.api('staff-reconciliation/hodoor/'+path):write(ctx,'staff-reconciliation/hodoor/'+path,body)});
   }
   if(!route.params?.mode&&!route.params?.id)root.append(button('تقرير حضوري التراكمي',()=>ctx.navigate('hodoor',{mode:'cumulative'})));
  }

@@ -33,7 +33,7 @@ function view(store,context,{actor,teacher,termFrom,termTo,financialYear,portalE
  const hours=day=>({scheduled:context.schedule?.[day]||null,arrival:raw.get(day)?.arrival??null,departure:raw.get(day)?.departure??null});
  const project=e=>({id:e.key,...hours(e.day),نوع:typeLabel[e.type]||'حالة للمراجعة',من:e.from??null,إلى:e.to??null,مدة:e.type==='absence'?null:e.minutes??null,مرجع:[...(e.schoolReferences||[]),...(e.sourceStatus||[]).map(x=>x.requestId)],نوع_الاستئذان:(e.sourceStatus||[]).map(x=>x.type),حالة_حضوري:(e.sourceStatus||[]).map(x=>sourceLabel[x.status]),تغطية_الاستئذان:e.permissionCoverage||null,قرار_المدير:decisionLabel[e.managerDecision]||'لم يعتمد',نتيجة:reviewText(e),red:e.red===true});
  for(const e of term){if(['absence','leave'].includes(e.type)||e.state?.startsWith('remote-')||e.state==='calendar-conflict-or-legacy'){
-   rows.push({day:e.day,rawStatus:raw.get(e.day)?.sourceLabel||typeLabel[raw.get(e.day)?.state]||'حسب حضوري',learningPortal:portalLabel[declarations.get(e.day)||'not-reported'],learningPortalState:declarations.get(e.day)||'not-reported',learningPortalRevision:revisions.get(e.day)||0,...project(e)});
+   rows.push({day:e.day,rawStatus:raw.get(e.day)?.sourceLabel||({absent:'غياب',present:'تحضير مكتمل',leave:'إجازة',unrecorded:'تحضير غير مكتمل'}[raw.get(e.day)?.state])||'حسب حضوري',learningPortal:portalLabel[declarations.get(e.day)||'not-reported'],learningPortalState:declarations.get(e.day)||'not-reported',learningPortalRevision:revisions.get(e.day)||0,...project(e)});
   }else{if(!group.has(e.day))group.set(e.day,[]);group.get(e.day).push(project(e));}}
  // A request is a source entry, not evidence of a completed exit. Display all
  // in-range requests in the same daily report without manufacturing a timed

@@ -156,6 +156,20 @@ const personal={method:'GET',url:'/api/signing/staff-reconciliation/hodoor/repor
   const ap=await storage.preview(manager,absenceBatch);await storage.commit(manager,absenceBatch,ap.reviewToken);
   const absenceReport=await read(pool,req('GET'),manager,'report');
   assert(absenceReport.proposals.some(x=>!x.partial&&x.day==='2027-01-04'));
+  const reportPdf=require('../server/v590.cjs').reportPdf;
+  const pdfM={...req('GET'),url:req('GET').url.replace('/report?','/report.pdf?kind=absence&')};
+  const pdfT={...personal,url:personal.url.replace('/report?','/report.pdf?kind=time&')};
+  const absPDF=await reportPdf(pool,pdfM,manager),timePDF=await reportPdf(pool,pdfT,teacher);
+  assert.equal(absPDF.subarray(0,4).toString(),'%PDF');assert.equal(timePDF.subarray(0,4).toString(),'%PDF');
+  if(process.env.HODOOR_REPORT_PROOF_DIR){const proof=process.env.HODOOR_REPORT_PROOF_DIR;if(!/^\/tmp\/hodoor-report-proof-[A-Za-z0-9]+$/.test(proof))throw Error('Test output directory only');fs.writeFileSync(path.join(proof,'absence.pdf'),absPDF);fs.writeFileSync(path.join(proof,'time.pdf'),timePDF);}
+  for(const bytes of [absPDF,timePDF]){const info=execFileSync('pdfinfo',['-'],{input:bytes,encoding:'utf8'});assert.match(info,/A4/);assert.match(info,/Pages:\s+1/)}
+  await assert.rejects(reportPdf(pool,pdfM,other),/Personal scope/);
+  if(browser){
+   const {t,inReport}=browser;await inReport(t,'teacher');const response=t.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/hodoor/report.pdf'));await t.getByRole('button',{name:'معاينة تقرير التأخر PDF',exact:true}).click();const pdfRes=await response;assert.equal(pdfRes.status(),200);
+   assert.equal((await pdfRes.body()).subarray(0,4).toString(),'%PDF');const dialog=t.locator('dialog.pdf-reader[open]');await dialog.waitFor();await dialog.getByRole('button',{name:'رجوع',exact:true}).click();await dialog.waitFor({state:'detached'});
+   console.log('ACTUAL V5 teacher PDF preview for own cumulative report; manager absence report and teacher time report A4, cross-account PDF denied.')
+  }
+
   if(browser){const {m,inReport}=browser;await inReport(m,'manager');const button=m.getByRole('button',{name:'فتح تسجيل الغياب',exact:true});assert.equal(await button.count(),1);await button.click();
    await m.waitForURL(u=>u.searchParams.get('view')==='absence-new'&&u.searchParams.get('teacher')===teacher.id&&u.searchParams.get('from')==='2027-01-04'&&u.searchParams.get('to')==='2027-01-04');
    const selection=m.locator('input[type=checkbox][value="'+teacher.id+'"]');await selection.waitFor();assert(await selection.isChecked());

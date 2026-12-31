@@ -127,4 +127,9 @@ async function stagePdf(pool,req,session){
  const data=await read(pool,req,session,'report',null,Number(q.get('hours')));
  return require('./threshold-pdf.cjs').render(data);
 }
-module.exports={read,contextFor,roster,createDraft,stagePdf};
+async function reportPdf(pool,req,session){
+ const q=new URL(req.url,'http://localhost').searchParams;
+ if(q.getAll('kind').length!==1||!['absence','time'].includes(q.get('kind')))fail(400,'Invalid report type');
+ return require('./report-pdf.cjs').render(await read(pool,req,session,'report'),q.get('kind'));
+}
+module.exports={read,contextFor,roster,createDraft,stagePdf,reportPdf};

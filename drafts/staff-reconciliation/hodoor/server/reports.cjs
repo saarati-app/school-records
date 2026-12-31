@@ -48,4 +48,10 @@ function view(store,context,{actor,teacher,termFrom,termTo,financialYear,portalE
  const finance=core.summarize(current,teacher,year);
  return {teacher,term:{from:start,to:end},counts,absenceReport:rows.sort((a,b)=>a.day.localeCompare(b.day)),timeReport:timeRows.sort((a,b)=>a.day.localeCompare(b.day)),financial:{year,reviewedUnacceptedMinutes:finance.rejectedMinutes,informationalDraftStages:finance.informationalDraftStages},note:'القرار النهائي والاعتماد للجهة المختصة؛ هذه مسودات مراجعة فقط ولا تنفذ حسمًا أو إرسالًا آليًا.'}
 }
-module.exports={view};
+// Both task lists consume the same evidence projection as the visible report.
+function pendingIncidents(events,report){
+ const missing=new Set([...report.absenceReport,...report.timeReport.flatMap(row=>row.incidents)]
+  .filter(row=>row.red).map(row=>row.id));
+ return events.filter(e=>e.needsReview&&missing.has(e.key)&&e.teacher===report.teacher);
+}
+module.exports={view,pendingIncidents};

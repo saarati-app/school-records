@@ -32,14 +32,14 @@ function openSynthetic(pool,{contextFor}){
    const review=await c.query('SELECT event_key,source_version,decision,evidence_ref FROM hani_hodoor_v2_review WHERE school=$1 AND teacher=$2 AND day BETWEEN $3 AND $4 ORDER BY reviewed_at',[actor.school,teacher,min,max]);
    for(const x of review.rows)st.review.set(x.event_key,{sourceVersion:x.source_version,decision:x.decision,evidence:x.evidence_ref,evidenceRef:x.evidence_ref});
    const context=await contextFor(c,{school:actor.school,teacher,from:min,to:max});if(!context?.schedule||!context?.calendar)deny(409,'Approved school context unavailable');
-   const result=reports.view(st,context,{actor,teacher,termFrom:from,termTo:to,financialYear:year});
+   const result=reports.view(st,context,{actor,teacher,termFrom:from,termTo:to,financialYear:year,portalEvidence:context.portalEvidence||[]});
    // No roster, government identifier, internal request keys or raw payload to teachers.
    const redact=({id,...x})=>({...x,مرجع:x.مرجع?.length?['مرجع موجود']:[]});
    const data={...result,absenceReport:result.absenceReport.map(redact),timeReport:result.timeReport.map(d=>({...d,incidents:d.incidents.map(redact)}))};
    delete data.teacher;
    if(actor.role==='manager'&&actor.school==='hani-acceptance-synthetic'){
     const candidates=require('../server/proposals.cjs').propose(actor,{id:teacher,school:actor.school,role:'teacher',label:scope.teacherLabel},
-      core.events(st,context),result.term);
+      reports.pendingIncidents(core.events(st,context),result),result.term);
     data.proposals=candidates.map(x=>({body:x.body,partial:x.needsTimeContract}));
     data.stages=result.financial.informationalDraftStages.map(x=>x.hours);
    }

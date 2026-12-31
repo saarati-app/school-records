@@ -1,4 +1,6 @@
 'use strict';
+if(typeof importScripts==='function')importScripts('period.js');
+const choosePeriod=typeof module==='undefined'?reportPeriod:require('./period.js');
 const originURL='https://hather-ui.moe.gov.sa';
 const paths=['/app-users-work-report','/Leaves-report'];
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -78,8 +80,8 @@ async function update(tab){
  try{
   if(!allowed(tab.url))throw Error('login');
   await chrome.action.setBadgeText({text:'…'});
-  const to=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date());
-  const from=to.slice(0,8)+'01';
+  const {period}=chrome.storage?await chrome.storage.local.get('period'):{};
+  const {from,to}=choosePeriod(period);
   const host='sa.hani.hodoor';
   const ready=await chrome.runtime.sendNativeMessage(host,{action:'ready'});
   if(!ready?.ready)throw Error('host');

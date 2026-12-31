@@ -26,13 +26,15 @@ function configure(s,{from,to,weekdayStart,weekdayEnd}){from=core.day(from);to=c
  return {...s,schedule}
 }
 function addAudit(s,entry){return {...s,localAudit:[...(s.localAudit||[]),{...entry,at:new Date().toISOString()}]}}
-function review(s,{teacher,id,decision,evidence,currentVersion}){
+function review(s,{teacher,id,decision,evidence,currentVersion,hasReference=false}){
  if(typeof evidence!=='string'||evidence.trim().length<3||evidence.length>1000||!['accepted','rejected','documented'].includes(decision))throw Error('Explicit decision and evidence required');
  const st=restore(s);
  const ev=core.events(st,{schedule:s.schedule,calendar:s.calendar,schoolReferences:s.schoolReferences||[]}).find(e=>e.key===id&&e.teacher===teacher);
  if(!ev||!['absence','late','early','midday'].includes(ev.type)||!ev.sourceVersion||currentVersion!==ev.sourceVersion)throw Error('Review current incident, not a request or stale item');
+ if(typeof hasReference!=='boolean')throw Error('Invalid reference flag');
  const prior=st.review.get(id)||null;core.reviewed(st,ev,decision,evidence.trim());
- return addAudit(serialize(s,st),{kind:'manager-review',event:id,prior,decision,evidence:evidence.trim(),sourceVersion:ev.sourceVersion});
+ if(hasReference||decision==='documented')st.review.get(id).evidenceRef=evidence.trim();
+ return addAudit(serialize(s,st),{kind:'manager-review',event:id,prior,decision,hasReference:!!st.review.get(id).evidenceRef,evidence:evidence.trim(),sourceVersion:ev.sourceVersion});
 }
 function portal(s,{teacher,day,status,evidence}){
  day=core.day(day);if(!s.roster.some(r=>r.id===teacher)||!['reported','not-raised','verified','not-verified','not-reported'].includes(status))throw Error('Invalid learning portal state');
@@ -56,7 +58,7 @@ function proposedTasks(s,args){
  const r=report(s,args);
  const ev=core.events(restore(s),{schedule:s.schedule,calendar:s.calendar,schoolReferences:s.schoolReferences||[]}).filter(x=>x.teacher===teacher&&x.day>=r.term.from&&x.day<=r.term.to);
  const kinds={absence:'غياب',late:'تأخر صباحي',early:'انصراف مبكر',midday:'خروج أثناء الدوام'};
- const individual=ev.filter(e=>kinds[e.type]&&e.needsReview&&e.red).map(e=>({id:e.key,day:e.day,kind:kinds[e.type],from:e.from,to:e.to,minutes:e.type==='absence'?null:e.minutes,text:'واقعة مستقلة تحتاج إفادة ومراجعة المدير، ولا تعد مساءلة صادرة.'}));
+ const individual=reports.pendingIncidents(ev,r).filter(e=>kinds[e.type]).map(e=>({id:e.key,day:e.day,kind:kinds[e.type],from:e.from,to:e.to,minutes:e.type==='absence'?null:e.minutes,text:'واقعة مستقلة تحتاج إفادة ومراجعة المدير، ولا تعد مساءلة صادرة.'}));
  const thresholds=r.financial.informationalDraftStages.map(x=>({...x,text:x.hours===2?'تنبيه شفهي مقترح للمراجعة':x.hours===7?'مسودة إحالة حسم يوم للمراجعة النظامية والاعتمادات المختصة؛ لا حسم تلقائي':'نفيد المعلم بأنه بلغ رصيد ساعات الهدر غير المقبولة '+x.hours+' ساعات، للعلم والإحاطة.'}));
  return {individual,thresholds,year:r.financial.year,reviewedUnacceptedMinutes:r.financial.reviewedUnacceptedMinutes};
 }

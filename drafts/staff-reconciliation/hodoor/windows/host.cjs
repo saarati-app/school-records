@@ -10,7 +10,7 @@ function checkedFile(name,folder,now){
  return name;
 }
 function validate(req,folder,now=Date.now()){
- if(req.action!=='import'||req.attendance===req.permissions||day(req.from)!==req.from||day(req.to)!==req.to||req.from>req.to||req.from.slice(0,7)!==req.to.slice(0,7))throw Error('Invalid batch');
+ if(req.action!=='import'||req.attendance===req.permissions||day(req.from)!==req.from||day(req.to)!==req.to||req.from>req.to||Date.parse(req.to)-Date.parse(req.from)>366*86400000)throw Error('Invalid batch');
  return [checkedFile(req.attendance,folder,now),checkedFile(req.permissions,folder,now)];
 }
 function handle(req){

@@ -604,29 +604,27 @@ def matching_content(content,item,key,width,early=False,tight=False):
  q=cell_para(center,initial=True,center=True,line=1);q.paragraph_format.line_spacing=1;q.add_run().add_picture(buf,width=Pt(w/scale),height=Pt(h/scale-1))
  tail=content.paragraphs[-1];rtl_para(tail,line=1);add_run(tail,' ',BLACK,False,2)
  return heights
-def compact_group(d,g,idx,points,key,choice_layout,formal=False,early=False,tight=False):
+def compact_group(d,g,idx,points,key,choice_layout,early=False,tight=False):
+ # One written-exam question body for monthly, final, alternative, and second-round.
+ # Final-only review/score entry belongs to the header; item scores remain in the key.
  separate=all(i['type'] in ('true-false','fill-blank') and len(i['answer'])<=60 for i in g['items'])
  widths=[.65,WIDTH-.65-1.85-(2.35 if separate else 0)]
  if separate:widths.append(2.35)
  widths.append(1.85)
  t=set_table(d.add_table(rows=len(g['items'])+1,cols=len(widths)),widths,frame=False)
- set_borders(t._tbl.tblPr,'tblBorders',['top','bottom','left','right']+(['insideH'] if formal else []),color='A2B0A8',size=3)
+ set_borders(t._tbl.tblPr,'tblBorders',['top','bottom','left','right'],color='A2B0A8',size=3)
  set_cell_margin(t,top=12,bottom=12,start=50,end=50)
  title=t.cell(0,0).merge(t.cell(0,len(widths)-2));shade(title,HEADER)
  p=title.paragraphs[0];rtl_para(p,keep=True,line=16);add_run(p,'السؤال '+ar(idx)+': '+g['title'],BLACK,True,12)
  score=t.cell(0,len(widths)-1);shade(score,HEADER);pr=score._tc.get_or_add_tcPr()
  set_borders(pr,'tcBorders',['left','right','bottom','top'],color=GRID,size=4)
- if formal:
-  newpara(score,ar(points) if key else ' ',RED if key else BLACK,True,initial=True,keep=True,center=True,line=13)
-  newpara(score,ar(points),RED if key else BLACK,True,keep=True,center=True,line=13)
- else:newpara(score,ar(points),RED if key else BLACK,True,initial=True,keep=True,center=True,line=15)
+ newpara(score,ar(points),RED if key else BLACK,True,initial=True,keep=True,center=True,line=15)
  row_keep(t.rows[0])
  # Keep the header with its first item; do not keep the entire group together.
  for c in t.rows[0].cells:
   for p in c.paragraphs:p.paragraph_format.keep_with_next=True
  for idx,item in enumerate(g['items']):
   row=t.rows[idx+1];row_keep(row);number,content,*tail=row.cells;mark=tail[-1]
-  if formal:shade(number,'F8FAFB')
   newpara(number,ar(idx+1),BLACK,True,initial=True,center=True,line=14)
   content_width=widths[1]
   if item['type']=='matching':
@@ -636,14 +634,14 @@ def compact_group(d,g,idx,points,key,choice_layout,formal=False,early=False,tigh
     pm=cell_para(mark,initial=True,center=True,line=15);add_run(pm,' ',size=2)
     for h in heights:
      pm=cell_para(mark,center=True,line=h)
-     if key or formal:add_run(pm,ar(item['matchingPerPair'])+' درجة',RED if key else BLACK,True,9)
+     if key:add_run(pm,ar(item['matchingPerPair'])+' درجة',RED if key else BLACK,True,9)
      else:add_run(pm,' ',BLACK,False,9)
    else:
     pm=cell_para(mark,initial=True,center=True,line=14)
-    if key or formal:add_run(pm,ar(item['markValue'])+' درجة',RED if key else BLACK,True,9)
+    if key:add_run(pm,ar(item['markValue'])+' درجة',RED if key else BLACK,True,9)
     else:add_run(pm,' ',BLACK,False,9)
    # Explicit marked subparts are never silently dropped.
-   if item['partPositions'] and (key or formal):
+   if item['partPositions'] and key:
     for start,end,v in item['partPositions']:
      pp=cell_para(mark,center=True,line=12);add_run(pp,item['prompt'][start:end]+' '+ar(v)+' درجة',RED if key else BLACK,True,9)
    need(height<=540,'Matching block too tall')
@@ -662,17 +660,17 @@ def compact_group(d,g,idx,points,key,choice_layout,formal=False,early=False,tigh
    textcell,imagecell=sub.rows[0].cells
    tailp=content.paragraphs[-1];rtl_para(tailp,line=1);add_run(tailp,' ',BLACK,False,2)
   prompt_lines=len(wrap_text(item['prompt'],narrow_limit(content_width)))
-  text_line=(14 if tight else 15 if not formal else 16) if early else (13 if tight else 14);read_size=(12 if tight else 13) if early else 11
+  text_line=(14 if tight else 15) if early else (13 if tight else 14);read_size=(12 if tight else 13) if early else 11
   height=text_line*prompt_lines
   p=cell_para(textcell,initial=True,line=text_line);add_run(p,item['prompt'],size=read_size)
   pm=cell_para(mark,initial=True,center=True,line=14)
-  if key or formal:add_run(pm,ar(item['markValue'])+' درجة',RED if key else BLACK,True,9)
+  if key:add_run(pm,ar(item['markValue'])+' درجة',RED if key else BLACK,True,9)
   else:add_run(pm,' ',BLACK,False,9)
   pic_height=0
   if spec:
    pic=visual_image(spec,compact=True);img=Image.open(pic);ratio=img.height/img.width;pic.seek(0)
    v=cell_para(imagecell,initial=side,center=True,line=12);v.paragraph_format.line_spacing=1
-   max_pic=((1.7 if tight else 1.9) if not formal and spec.get('kind')=='clock' else 2.25);width_cm=min((image_width if side else widths[1])-.35,8.3,max_pic/max(.01,ratio));v.add_run().add_picture(pic,width=Cm(width_cm));pic_height=width_cm*ratio*72/2.54+5
+   max_pic=((1.7 if tight else 1.9) if spec.get('kind')=='clock' else 2.25);width_cm=min((image_width if side else widths[1])-.35,8.3,max_pic/max(.01,ratio));v.add_run().add_picture(pic,width=Cm(width_cm));pic_height=width_cm*ratio*72/2.54+5
    if not side:height+=pic_height
   options=item['displayOptions']
   if item['type']=='multiple-choice':
@@ -682,7 +680,7 @@ def compact_group(d,g,idx,points,key,choice_layout,formal=False,early=False,tigh
    height+=text_line*choice_options(textcell,options,matched[0],key,content_width,choice_layout,line=text_line,size=(11 if tight else 12) if early else 11)+2
   elif separate:
    height=max(height,15*answer_area(tail[0],item,key,widths[2],initial=True,compact=True))
-  else:height+=19*answer_area(textcell,item,key,content_width,compact=item['type'] in ('true-false','fill-blank') or (not formal and item['type']=='short-answer' and len(item['answer'])<=40 and not item['partPositions']))
+  else:height+=19*answer_area(textcell,item,key,content_width,compact=item['type'] in ('true-false','fill-blank') or (item['type']=='short-answer' and len(item['answer'])<=40 and not item['partPositions']))
   if side:height=max(height,pic_height)
   # A short objective key does not need a second copy of the same answer.
   rub=item_rubric(item)
@@ -698,7 +696,7 @@ def compact_group(d,g,idx,points,key,choice_layout,formal=False,early=False,tigh
   if item['partPositions']:
    height+=12
    q=cell_para(content,line=12)
-   if key or formal:
+   if key:
     for start,end,v in item['partPositions']:add_run(q,item['prompt'][start:end]+' '+ar(v)+' درجة  ',RED if key else BLACK,True,9)
    else:add_run(q,' ',BLACK,False,9)
   if idx==0:
@@ -798,7 +796,7 @@ def write_doc(m,term,total,sums,template,pages,key,dest,breaks=(),split_tail=Fal
   c.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.CENTER
   for x in c.paragraphs:
    x.alignment=WD_ALIGN_PARAGRAPH.LEFT
-   x.paragraph_format.space_before=Pt(0);x.paragraph_format.space_after=Pt(0);x.paragraph_format.line_spacing=Pt(12.5 if m['mode'].startswith('monthly') else 14)
+   x.paragraph_format.space_before=Pt(0);x.paragraph_format.space_after=Pt(0);x.paragraph_format.line_spacing=Pt(12.5 if m['mode'].startswith('monthly') or final_mode(m) else 14)
    for r in x.runs:
     r.font.name='Arial';r._r.get_or_add_rPr().rFonts.set(qn('w:cs'),'Arial')
  logo=head.cell(0,1)
@@ -867,7 +865,7 @@ def write_doc(m,term,total,sums,template,pages,key,dest,breaks=(),split_tail=Fal
  if len(m['groups'][-1]['items'])==1 and tail_group>1:tail_group-=1;tail_take=1
  for idx,g in enumerate(m['groups'],1):
   if idx in breaks or (split_tail and idx==tail_group and idx>1 and len(g['items'])==tail_take):d.add_page_break()
-  if compact_mode(m):compact_group(d,g,idx,sums[idx-1],key,m.get('choiceLayout','stacked'),formal=final_mode(m),early=str(m['grade']) in ('1','2'),tight=tight)
+  if compact_mode(m):compact_group(d,g,idx,sums[idx-1],key,m.get('choiceLayout','stacked'),early=str(m['grade']) in ('1','2'),tight=tight)
   else:
    group_header(d,g,idx,sums[idx-1],key,qualitative)
    add_group_items(d,g,key,qualitative,m.get('choiceLayout','stacked'),period_preview=bool(m.get('trialPeriod')))
@@ -991,7 +989,7 @@ def validate_pdfs(work,expected,model,pages=None):
   sg=[q for q in xa if q[1]=='group'];kg=[q for q in ya if q[1]=='group']
   need(len(sg)==len(kg)==len(model['groups']),'Rendered question heading missing')
   after_heading=xa[next(i for i,q in enumerate(xa) if q[1]=='group'):]
-  need(sum(q[1]=='item' for q in after_heading)==(marked_count if final_mode(model) else 0),'Student per-item marks unexpectedly visible or missing')
+  need(sum(q[1]=='item' for q in after_heading)==0,'Student per-item marks unexpectedly visible or missing')
   need(sum(q[1]=='item' for q in anchors(b,int(RED,16),item_size=9))==marked_count,'Key point labels missing')
   for u,v in zip(sg,kg):need(u[:2]==v[:2] and max(abs(i-j) for i,j in zip(u[2],v[2]))<.15,'Student/key question positions differ')
  else:

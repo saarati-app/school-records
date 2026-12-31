@@ -56,7 +56,8 @@ class NativeFramedLayout(unittest.TestCase):
      rs,rk=ts.rows[n+1],tk.rows[n+1]
      self.assertIsNotNone(rs._tr.get_or_add_trPr().find(qn('w:cantSplit')))
      self.assertEqual(rs.cells[0].text,rp.ar(n+1))
-     self.assertEqual(rs.cells[-1].text,rk.cells[-1].text)
+     self.assertEqual(rs.cells[-1].text.strip(),'')
+     self.assertIn('درجة',rk.cells[-1].text)
      if it['type']=='matching':
       self.assertTrue(any(str(r.font.color.rgb)==rp.RED for r in rk.cells[-1].paragraphs[-1].runs))
       self.assertTrue(all(str(r.font.color.rgb)!=rp.RED for pp in rs.cells[-1].paragraphs for r in pp.runs))
@@ -79,6 +80,34 @@ class NativeFramedLayout(unittest.TestCase):
      if it['type']=='multiple-choice':
       self.assertTrue(all(op in rs.cells[1].text for op in it['options']))
    print(f'FRAMED_NATIVE_ROWS_AND_A4_MATCHED_{count}_ITEMS_{pages}_PAGES')
+ def test_final_only_header_diff_and_same_native_question_body(self):
+  source=model();source['choiceLayout']='inline';source['grade']=5
+  source['groups']=[dict(g,items=g['items'][:n]) for g,n in zip(source['groups'],[2,2,2,1,2])]
+  for g in source['groups']:
+   for i in g['items']: i['mark']='2';i.pop('partMarks',None)
+  source['total']='18'
+  # Render each actual mode. For the same source, student and key body table
+  # text, rows, columns, borders and item marks must be equivalent; final
+  # variants alone retain the correction/review header. Page breaks may differ.
+  with tempfile.TemporaryDirectory() as path:
+   base=Path(path);reference=None
+   for mode in ['monthly1','monthly2','final-first','final-alternate','final-second']:
+    w=base/mode;w.mkdir();sample=copy.deepcopy(source);sample['mode']=mode
+    (w/'model.json').write_text(json.dumps(sample,ensure_ascii=False))
+    subprocess.run([sys.executable,str(RENDERER/'render-pair.py'),'--template',str(RENDERER/'school-exam-template.docx'),'--work',str(w),'--soffice','soffice'],check=True,timeout=45)
+    student,key=Document(w/'student.docx'),Document(w/'key.docx');final=mode.startswith('final-');offset=3 if final else 2
+    headers=' '.join(c.text for t in student.tables[:offset] for r in t.rows for c in r.cells)
+    for word in ('المصحح','المراجع','المدقق'): self.assertEqual(word in headers,final)
+    def geometry(d):
+     return [(t._tbl.tblPr.xml,[[c.text for c in r.cells] for r in t.rows]) for t in d.tables[offset:]]
+    # Page continuation can split native tables; direct per-mode compact_group
+    # uses one implementation. Check no student item marks regardless of pages.
+    m,_,_,_,count=rp.parse_model(copy.deepcopy(sample));rp.validate_pdfs(w,count,m)
+    self.assertTrue(all('درجة' not in row.cells[-1].text for t in student.tables[offset:] for row in t.rows[1:]))
+    self.assertEqual([g['title'] for g in sample['groups']],[g['title'] for g in source['groups']])
+    if reference is None:reference=(geometry(student),geometry(key))
+    elif len(student.tables[offset:])==len(reference[0][0:]):
+     self.assertEqual((geometry(student),geometry(key)),reference)
  def test_compact_monthly_student_key_and_layout(self):
   for mode,layout in [('monthly1','inline'),('monthly2','stacked')]:
    with self.subTest(mode=mode,layout=layout),tempfile.TemporaryDirectory() as path:

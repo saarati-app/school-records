@@ -6,7 +6,21 @@ const {execFileSync}=require('node:child_process'),assert=require('node:assert/s
 const chromium=process.env.HODOOR_DOM_TEST==='1'?require('./pair-dom.cjs'):require('playwright').chromium;
 const {endpoint}=require('../server/pair.cjs');
 process.env.HANI_LOCAL_ACCEPTANCE=process.env.HANI_STAFF_RECONCILIATION_PREVIEW='1';
-const receive=require('../../staff-evidence-http.cjs').openHttp(null);
+// PostgreSQL adapter contract double; the actual receipt and SQLite store remain genuine.
+const batches=new Set(), current=new Map();
+const pool={connect:async()=>({release(){},async query(sql,args=[]){
+ const one=rows=>({rows,rowCount:rows.length});
+ if(sql.startsWith("SELECT id FROM hani_sign_accounts WHERE id="))return one([{id:'acceptance-manager'}]);
+ if(sql.startsWith('SELECT b.code,b.teacher'))return one([1,2,3].map(code=>({code,teacher:'acceptance-teacher-'+code})));
+ if(sql.startsWith('SELECT id,school,role'))return one([{id:'acceptance-manager',school:'hani-acceptance-synthetic',role:'manager'}]);
+ if(sql.startsWith('SELECT id FROM hani_sign_accounts WHERE school='))return one(args[1].map(id=>({id})));
+ if(sql.startsWith('SELECT batch_key FROM'))return one(batches.has(args[1])?[{batch_key:args[1]}]:[]);
+ if(sql.startsWith('SELECT record_key,source_version FROM'))return one(args[1].filter(k=>current.has(k)).sort().map(k=>({record_key:k,source_version:current.get(k)})));
+ if(sql.startsWith('INSERT INTO hani_hodoor_v2_batch')){if(batches.has(args[1]))return one([]);batches.add(args[1]);return one([{batch_key:args[1]}])}
+ if(sql.startsWith('INSERT INTO hani_hodoor_v2_current')){if(current.get(args[1])===args[2])return one([]);current.set(args[1],args[2]);return one([{record_key:args[1]}])}
+ return one([]);
+}})};
+const receive=require('../../staff-evidence-http.cjs').openHttp(pool);
 const {issue}=require('../server/drop.cjs'),{validate}=require('../windows/host.cjs');
 const {update}=require('../extension/worker.js');
 const home=fs.mkdtempSync(path.join(os.tmpdir(),'pair-'));
@@ -23,7 +37,7 @@ const server=http.createServer(async(req,res)=>{
    return res.end(fs.readFileSync(path.join(__dirname,'../..',req.url)));
   }
   res.setHeader('Content-Type','application/json');
-  if(req.url===endpoint){requests++;return await receive(req,res,manager,{profile:async()=>({...manager,role})})}
+  if(req.url===endpoint||req.url.startsWith(endpoint+'/')){requests++;return await receive(req,res,manager,{profile:async()=>({...manager,role})})}
   res.end(JSON.stringify(req.url.endsWith('/me')?manager:req.url.includes('/summary?')?{totals:{},rows:[]}:[]));
  }catch(e){res.statusCode=e.status||500;res.end(JSON.stringify({error:e.message}))}
 });
@@ -79,6 +93,23 @@ const server=http.createServer(async(req,res)=>{
   assert.equal(await slot.getAttribute('data-receipt'),receipt);
   assert.equal(await slot.getAttribute('data-duplicate'),'true');
   console.log(await slot.textContent());
+  // A pair receipt by itself does not change cumulative observations.
+  assert.equal(current.size,0);
+  if(process.env.HODOOR_DOM_TEST!=='1'){
+   await page.locator('#hodoorPreview').click();
+   await page.locator('#hodoorCommitBox').waitFor();
+   assert.match(await page.locator('#hodoorPreviewResult').textContent(),/السجلات: 3/);
+   assert.equal(current.size,0);
+   await page.locator('#hodoorConfirm').check();
+   await page.locator('#hodoorCommit').click();
+   await page.waitForFunction(()=>document.querySelector('#hodoorPreviewResult').textContent.includes('تم تحديث'));
+   assert.equal(current.size,3);assert.equal(batches.size,1);
+   await page.locator('#hodoorPreview').click();await page.locator('#hodoorCommitBox').waitFor();
+   await page.locator('#hodoorConfirm').check();await page.locator('#hodoorCommit').click();
+   await page.waitForFunction(()=>document.querySelector('#hodoorPreviewResult').textContent.includes('سبق إدخال'));
+   assert.equal(current.size,3);assert.equal(batches.size,1);
+   console.log('Browser internal receipt preview + explicit import + replay passed (synthetic PostgreSQL contract).');
+  }
   for(const [f1,f2] of [[a,[]],[p,a],[path.join(downloads,'invalid.xlsx'),p]]){
    await manual(f1,f2);assert.equal(await slot.getAttribute('data-error'),'true');assert.equal(await slot.getAttribute('data-receipt'),null);
   }

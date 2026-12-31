@@ -14,11 +14,27 @@ function bytes(value){
  const b=Buffer.from(value,'base64');if(b.length>MAX_BYTES||b.toString('base64')!==value)fail(400,'Invalid file encoding');return b;
 }
 function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly}={}){
- let evidence,workbook;
+ let evidence,workbook,receiptImport;
  return async function handle(req,res,a,auth){
   if(req.url==='/api/signing/staff-reconciliation/hodoor/pair'){
    if(syntheticOnly||process.env.HANI_LOCAL_ACCEPTANCE!=='1'||process.env.HANI_STAFF_RECONCILIATION_PREVIEW!=='1')fail(404,'Not found');
    return require('./hodoor/server/pair.cjs').receive(req,res,a,auth);
+  }
+  const receiptAction=/^\/api\/signing\/staff-reconciliation\/hodoor\/pair\/(preview|commit)$/.exec(req.url);
+  if(receiptAction){
+   if(!pool||process.env.HANI_LOCAL_ACCEPTANCE!=='1'||process.env.HANI_STAFF_RECONCILIATION_PREVIEW!=='1')fail(404,'Not found');
+   if(req.method!=='POST'||req.socket.remoteAddress!=='127.0.0.1'||req.headers.host!=='127.0.0.1:8443'||req.headers.origin!=='http://127.0.0.1:8443')fail(403,'Local origin required');
+   const profile=await auth.profile(a);
+   if(profile.id!==a.id||profile.role!=='manager'||a.id!=='acceptance-manager')fail(403,'Synthetic manager only');
+   const b=await json(req);
+   const allowed=receiptAction[1]==='preview'?['receipt']:['receipt','reviewToken','acknowledgeChanges'];
+   if(Object.keys(b).some(k=>!allowed.includes(k))||!/^[a-f0-9]{64}$/.test(b.receipt||''))fail(400,'Invalid receipt request');
+   receiptImport??=require('./hodoor/server/receipt-import.cjs').openReceiptImport(pool);
+   const result=receiptAction[1]==='preview'?await receiptImport.preview(a,b.receipt):await receiptImport.commit(a,b.receipt,b.reviewToken,{acknowledgeChanges:b.acknowledgeChanges===true});
+   const after=await auth.profile(a);if(after.id!==a.id||after.role!=='manager')fail(403,'Account changed');
+   res.setHeader('Cache-Control','private, no-store');
+   res.setHeader('Content-Type','application/json; charset=utf-8');
+   return res.end(JSON.stringify(result));
   }
   const endpoint=new URL(req.url,'http://localhost').pathname.match(/^\/api\/signing\/staff-reconciliation\/hodoor\/(report|roster)$/);
   if(endpoint){

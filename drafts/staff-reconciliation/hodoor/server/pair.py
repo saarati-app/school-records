@@ -1,7 +1,7 @@
 """Local V5 acceptance only. No network, no production accounts."""
 import base64, hashlib, hmac, importlib.util, io, json, os, re, sqlite3, sys
 from pathlib import Path
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 
 spec = importlib.util.spec_from_file_location("decoder", Path(__file__).with_name("xlsx-preview.py"))
 decoder = importlib.util.module_from_spec(spec)
@@ -46,6 +46,13 @@ def receive(payload, directory):
         mapping = Codes()
         files = {}
         staff = set()
+        attendance_days = set()
+        if ("from" in payload) != ("to" in payload):
+            raise ValueError("Incomplete period")
+        if "from" in payload:
+            start,end = decoder.date(payload["from"]),decoder.date(payload["to"])
+            if start>end or (end-start).days>366:
+                raise ValueError("Invalid period")
         for kind in columns:
             content = base64.b64decode(payload[kind],validate=True)
             decoded = decoder.decode(io.BytesIO(content),kind,mapping)
@@ -58,8 +65,9 @@ def receive(payload, directory):
                 key = (r["teacher"],r["day"])
                 if kind=="attendance":
                     staff.add(r["teacher"])
+                    attendance_days.add((r["teacher"],r["day"]))
                 else:
-                    if r["teacher"] not in staff:
+                    if (r["teacher"],r["day"]) not in attendance_days:
                         raise ValueError("Unknown staff")
                     r["requestId"] = token("request",r["requestId"])
                     key += (r["requestId"],)
@@ -78,9 +86,42 @@ def receive(payload, directory):
             database.execute("INSERT INTO pairs(receipt,attendance,permissions) VALUES(?,?,?)",
                 (digest,workbook("attendance",files["attendance"]),workbook("permissions",files["permissions"])))
         database.commit()
-        return {"id":digest,"duplicate":duplicate,"files":2}
+        days = [r[1] for r in files["attendance"]]
+        return {"id":digest,"duplicate":duplicate,"files":2,"from":min(days),"to":max(days),"state":"pending-review"}
     finally:
         database.close()
 
+def read_pair(receipt, directory):
+    """Read only the sanitized workbooks; no identities, key or original file access."""
+    if not re.fullmatch(r"[a-f0-9]{64}",receipt):
+        raise ValueError("Invalid receipt")
+    dbpath = directory / "pairs.sqlite3"
+    if not dbpath.is_file() or dbpath.is_symlink():
+        raise ValueError("Receipt unavailable")
+    with sqlite3.connect(dbpath.as_uri()+"?mode=ro", uri=True) as db:
+        pair = db.execute("SELECT attendance,permissions FROM pairs WHERE receipt=?",(receipt,)).fetchone()
+    if not pair:
+        raise ValueError("Unknown receipt")
+    out, canonical = {}, {}
+    for kind, content in zip(columns,pair):
+        book = load_workbook(io.BytesIO(content),read_only=True,data_only=False,keep_links=False)
+        if book.sheetnames != [kind]:
+            raise ValueError("Stored workbook type mismatch")
+        rows = list(book.active.values)
+        book.close()
+        if list(rows[0]) != columns[kind] or len(rows)>20001:
+            raise ValueError("Stored workbook schema mismatch")
+        canonical[kind] = rows[1:]
+        out[kind] = [dict(zip(columns[kind],row)) for row in rows[1:]]
+    digest = hashlib.sha256(json.dumps(canonical,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+    if not hmac.compare_digest(digest,receipt):
+        raise ValueError("Stored receipt mismatch")
+    days = [r["day"] for r in out["attendance"]]
+    return {**out,"id":receipt,"from":min(days),"to":max(days),
+        "attendanceDigest":hashlib.sha256(pair[0]).hexdigest(),
+        "permissionDigest":hashlib.sha256(pair[1]).hexdigest()}
+
 if __name__=="__main__":
-    print(json.dumps(receive(json.load(sys.stdin),Path(sys.argv[1]))))
+    payload=json.load(sys.stdin)
+    directory=Path(sys.argv[1])
+    print(json.dumps(read_pair(payload["receipt"],directory) if sys.argv[2:]==["read"] else receive(payload,directory)))

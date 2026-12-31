@@ -6,6 +6,14 @@ DO $$ BEGIN
 END $$;
 -- Candidate only. Do not apply to live without reviewed migration and independent rollback.
 -- Single set of canonical raw-source tables; no duplication of official staff ledger.
+-- Immutable number-to-account bindings. Codes are never recycled when an account is inactive.
+CREATE TABLE hani_hodoor_v2_binding (
+ school text NOT NULL,
+ code integer NOT NULL CHECK(code>0),
+ teacher text NOT NULL REFERENCES hani_sign_accounts(id),
+ PRIMARY KEY(school,code),
+ UNIQUE(school,teacher)
+);
 CREATE TABLE hani_hodoor_v2_batch (
  school text NOT NULL,
  batch_key text NOT NULL CHECK(batch_key ~ '^[a-f0-9]{64}$'),
@@ -54,6 +62,6 @@ CREATE TABLE hani_hodoor_v2_draft_stage (
  PRIMARY KEY(school,teacher,financial_year,threshold_hours)
 );
 CREATE INDEX hani_hodoor_v2_revision_school_day ON hani_hodoor_v2_revision(school,day,teacher);
-REVOKE ALL ON hani_hodoor_v2_batch,hani_hodoor_v2_revision,hani_hodoor_v2_current,hani_hodoor_v2_review,hani_hodoor_v2_draft_stage FROM PUBLIC;
+REVOKE ALL ON hani_hodoor_v2_binding,hani_hodoor_v2_batch,hani_hodoor_v2_revision,hani_hodoor_v2_current,hani_hodoor_v2_review,hani_hodoor_v2_draft_stage FROM PUBLIC;
 
 COMMIT;

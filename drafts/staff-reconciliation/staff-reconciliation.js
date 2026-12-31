@@ -19,8 +19,14 @@ async function encode(file){if(!file||file.size>5*1024*1024)throw Error('اخت�
 const el=(tag,t)=>{const e=document.createElement(tag);if(t!==undefined)e.textContent=t;return e};
 const receipt=$('hodoorReceipt'),pairInputs=[$('hodoorFile'),$('hodoorPermissions')];
 const localPair=location.origin==='http://127.0.0.1:8443';
+let pairPreview=null;
+function clearPairPreview(){
+ pairPreview=null;$('hodoorReview').hidden=true;$('hodoorCommitBox').hidden=true;
+ $('hodoorConfirm').checked=false;$('hodoorCommit').disabled=true;
+ $('hodoorPreviewResult').replaceChildren();
+}
 function resetHodoor(){
- $('hodoorImport').hidden=true;
+ $('hodoorImport').hidden=true;clearPairPreview();
  for(const input of pairInputs)input.value='';
  for(const k of Object.keys(receipt.dataset))delete receipt.dataset[k];
  receipt.textContent='بانتظار التقريرين';
@@ -31,7 +37,7 @@ async function receivePair(ticket){
   return;
  }
  const revision=epoch;
- busy=true;
+ busy=true;clearPairPreview();
  const controls=[...pairInputs,$('hodoorReceive')];
  controls.forEach(x=>x.disabled=true);
  for(const k of ['failed','done','receipt','duplicate'])delete receipt.dataset[k];
@@ -52,7 +58,8 @@ async function receivePair(ticket){
   if(epoch!==revision||result.files!==2||!/^[a-f0-9]{64}$/.test(result.id))throw Error('تعذر تأكيد الاستلام');
   receipt.dataset.receipt=result.id;
   receipt.dataset.duplicate=String(result.duplicate);
-  receipt.textContent=(result.duplicate?'سبق استلام التقريرين دون تكرار':'تم استلام تقريرَي الحضور والانصراف والاستئذانات')+' · إيصال '+result.id.slice(0,16);
+  $('hodoorReview').hidden=false;
+  receipt.textContent=(result.duplicate?'سبق استلام التقريرين دون تكرار':'وصل تقرير الحضور وتقرير الاستئذان')+' · بانتظار المراجعة · الفترة '+result.from+' إلى '+result.to+' · إيصال '+result.id.slice(0,16);
   if(ticket)receipt.dataset.done=ticket;
   pairInputs.forEach(input=>input.value='');
  }catch(err){
@@ -64,6 +71,24 @@ async function receivePair(ticket){
  }finally{controls.forEach(x=>x.disabled=false);busy=false}
 }
 $('hodoorReceive').onclick=()=>receivePair(null);
+$('hodoorPreview').onclick=()=>act(async()=>{
+ const id=receipt.dataset.receipt;if(!localPair||!id)throw Error('استلم التقريرين أولًا');
+ await check();pairPreview=null;$('hodoorCommitBox').hidden=true;$('hodoorConfirm').checked=false;$('hodoorCommit').disabled=true;
+ const v=await req(base+'hodoor/pair/preview',{receipt:id});await check();
+ if(receipt.dataset.receipt!==id)throw Error('تغير الإيصال');
+ const box=$('hodoorPreviewResult');box.replaceChildren(el('p','السجلات: '+v.count+' | المعلمون: '+v.teachers+' | الفترة: '+v.from+' إلى '+v.to));
+ for(const row of v.changedSources||[])box.append(el('p','تاريخ مصدر متغير يحتاج مراجعة: '+row.day+' · '+row.sourceType));
+ pairPreview={id,token:v.reviewToken};$('hodoorCommitBox').hidden=false;
+ say('تمت معاينة المصدر دون إنشاء مساءلات');
+});
+$('hodoorConfirm').onchange=()=>{$('hodoorCommit').disabled=!pairPreview||!$('hodoorConfirm').checked};
+$('hodoorCommit').onclick=()=>act(async()=>{
+ if(!pairPreview||!$('hodoorConfirm').checked||pairPreview.id!==receipt.dataset.receipt)throw Error('راجع الإيصال الحالي أولًا');
+ await check();const v=await req(base+'hodoor/pair/commit',{receipt:pairPreview.id,reviewToken:pairPreview.token,acknowledgeChanges:true});await check();
+ clearPairPreview();$('hodoorReview').hidden=false;
+ $('hodoorPreviewResult').textContent=v.duplicate?'سبق إدخال المصدر دون تكرار':'تم تحديث '+v.changes+' سجل مصدر تجريبي؛ لم تُصدر مساءلات أو قرارات.';
+ say('تمت معالجة الاستيراد التجريبي');
+});
 receipt.addEventListener('hodoor-pair',()=>{
  const ticket=receipt.dataset.ticket;
  delete receipt.dataset.ticket;

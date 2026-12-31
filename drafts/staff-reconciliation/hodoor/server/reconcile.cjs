@@ -44,7 +44,7 @@ function events(store,{schedule,calendar={},schoolReferences=[]}){
  const matchedMinutes=covered.reduce((n,[lo,hi])=>n+hi-lo,0);
  // Rejected source is never itself a final HR decision. Manager review explicitly provided.
  const state=review?.decision||(!refs.length&&!linked.length?'missing':coverage.includes('pending')?'pending':'source-reference');
- output.push({key,teacher:a.teacher,day:d,type,from:f,to:t,minutes:f===null?0:t-f,sourceStatus:refs.map(p=>({requestId:p.requestId,status:p.status,type:p.type,from:p.from,to:p.to})),permissionCoverage:f===null?null:{matchedMinutes,uncoveredMinutes:t-f-matchedMinutes},schoolReferences:linked.map(r=>r.referenceId),managerDecision:review?.decision||null,state,red:!refs.length&&!linked.length,needsReview:!review,sourceVersion:version})
+ output.push({key,teacher:a.teacher,day:d,type,from:f,to:t,minutes:f===null?0:t-f,sourceStatus:refs.map(p=>({requestId:p.requestId,status:p.status,type:p.type,from:p.from,to:p.to})),permissionCoverage:f===null?null:{matchedMinutes,uncoveredMinutes:t-f-matchedMinutes},schoolReferences:linked.map(r=>r.referenceId),managerDecision:review?.decision||null,decisionDocumented:!!review?.evidenceRef,state,red:!refs.length&&!linked.length,needsReview:!review,sourceVersion:version})
  };
  if(cal==='calendar-review'){output.push({key:uid('calendar-review',a.teacher,d),teacher:a.teacher,day:d,state:'calendar-conflict-or-legacy',red:false,needsReview:true});continue}
  if(cal==='remote'){const linked=verified.filter(r=>r.teacher===a.teacher&&r.day===d&&r.type==='remote');output.push({key:uid('remote',a.teacher,d),teacher:a.teacher,day:d,state:linked.length?'remote-reference':'remote-evidence-needed',schoolReferences:linked.map(r=>r.referenceId),red:false,needsReview:!linked.length});continue}
@@ -56,7 +56,7 @@ function events(store,{schedule,calendar={},schoolReferences=[]}){
  if(a.state!=='present')continue;
  if(!s){output.push({key:uid('schedule',a.teacher,d),teacher:a.teacher,day:d,state:'missing-schedule',red:false,needsReview:true});continue}
  const begin=time(s.from),end=time(s.to);if(begin==null||end==null||begin>=end)throw Error('invalid schedule');
- if(a.arrival===null||a.departure===null||a.arrival>a.departure||a.arrival>end||a.departure<begin){
+ if(a.arrival===null||a.departure===null||a.arrival>=a.departure||a.arrival>=end||a.departure<=begin){
  output.push({key:uid('punch-review',a.teacher,d),teacher:a.teacher,day:d,state:'incomplete-or-inconsistent-punches',red:false,needsReview:true});continue
  }
  if(a.arrival!==null&&a.arrival>begin&&a.arrival<=end)emit('late',begin,a.arrival);

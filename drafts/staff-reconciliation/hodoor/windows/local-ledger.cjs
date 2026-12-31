@@ -8,7 +8,13 @@ function preview(s,b){const st=restore(s);if(!b||!Array.isArray(b.attendance)||!
  if(b.issues?.length)throw Error('Unresolved records; import not applied');
  const batch=hash([b.attendanceDigest,b.permissionDigest]);if(s.batches.includes(batch))return {batch,duplicate:true,added:0,changed:0,same:0,token:null};
  const r=core.ingest(st,b);if(r.requiresReview)throw Error('Conflicting source rows; import not applied');
- return {batch,duplicate:false,added:r.adds,changed:r.changes,same:r.same,token:hash([s.observations,s.permissions,s.batches,b])};
+ const differences=[];
+ const describe=row=>JSON.stringify(Object.fromEntries(Object.entries(row).filter(([key])=>!['teacher','requestId'].includes(key))));
+ for(const name of ['observations','permissions'])for(const [key,row] of r.store[name]){
+  const old=st[name].get(key);
+  if(old&&JSON.stringify(old)!==JSON.stringify(row))differences.push({teacher:row.teacher,day:row.day,before:describe(old),after:describe(row)});
+ }
+ return {batch,differences,duplicate:false,added:r.adds,changed:r.changes,same:r.same,token:hash([s.observations,s.permissions,s.batches,b])};
 }
 function commit(s,b,{token,acknowledgeChanges=false}={}){const p=preview(s,b);if(p.duplicate)return {state:s,summary:p};if(token!==p.token||p.changed>0&&!acknowledgeChanges)throw Error('Current preview or changed-source review required');
  const r=core.ingest(restore(s),b);const roster=new Map(s.roster.map(v=>[v.id,v]));for(const v of b.roster||[]){if(typeof v.id!=='string'||typeof v.name!=='string'||v.name.length>200)throw Error('Invalid roster');roster.set(v.id,v)}

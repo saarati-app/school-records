@@ -80,7 +80,7 @@ if($SelfTest){
 if($PreviewOnly){return}
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
-$storeDir=if($NativeImport){Join-Path $env:LOCALAPPDATA 'Hani-Hodoor-Review\Data'}elseif($GuiTest -or $GuiSelfTest){Join-Path (Split-Path -Parent $PSScriptRoot) 'Synthetic-GUI-Data-R4'}else{Join-Path $env:USERPROFILE 'Hani-Hodoor-Local\Data'}
+$storeDir=if($GuiTest -or $GuiSelfTest){Join-Path (Split-Path -Parent $PSScriptRoot) 'Synthetic-GUI-Data-R4'}else{Join-Path $env:LOCALAPPDATA 'Hani-Hodoor-Review\Data'}
 $statePath=Join-Path $storeDir 'ledger.dpapi'
 function Read-Ledger {
  if(Test-Path -LiteralPath $statePath){return ([Text.Encoding]::UTF8.GetString((Unprotect-Bytes ([IO.File]::ReadAllBytes($statePath))))|ConvertFrom-Json -AsHashtable)}
@@ -108,7 +108,10 @@ try{
   $coded=Invoke-Engine @{action='coded';batch=$batch;from=$FromDay;to=$ToDay}
   $pre=Invoke-Engine @{action='preview';state=$script:ledger.state;batch=$batch}
   if($pre.duplicate){'duplicate';return}
-  if($pre.changed){throw 'Review changed source'}
+  if($pre.changed){
+   $choice=[Windows.Forms.MessageBox]::Show(("تغيّر مصدر "+$pre.changed+" سجلًا. افتح الاستيراد اليدوي بنفس الملفين لمراجعة الفروق. لن تُحفظ التغييرات الآن."),'مراجعة حضوري','OK','Warning')
+   throw 'Review changed source'
+  }
   $result=Invoke-Engine @{action='commit';state=$script:ledger.state;batch=$batch;options=@{token=$pre.token}}
   Save-Ledger @{key=$script:ledger.key;state=$result.state;reviewBatch=$coded}
   'saved'
@@ -147,6 +150,15 @@ $calendarButton.Add_Click({try{if($mode.SelectedIndex -lt 0){throw 'حدد نو�
  function Error-Box($msg){if($GuiSelfTest){$script:lastTestMessage=[string]$msg;return};[Windows.Forms.MessageBox]::Show([string]$msg,'حضوري المحلي','OK','Warning')|Out-Null}
  $import.Add_Click({try{if(-not $script:ad -or -not $script:pd){throw 'اختر ملفي Excel أولًا.'};$batch=Decode-Batch $script:ad $script:pd ([Convert]::FromBase64String($script:ledger.key));if($batch.issues.Count){throw ('صفوف تحتاج مراجعة: '+$batch.issues.Count+'. لم يتم الحفظ.')}
   $pre=Invoke-Engine @{action='preview';state=$script:ledger.state;batch=$batch};if($pre.duplicate){Error-Box 'هذه الدفعة محفوظة مسبقًا. لا تكرار.';return}
+  if($pre.changed -and !$GuiSelfTest){
+   foreach($diff in $pre.differences){
+    $person=@($batch.roster|Where-Object {$_.id -eq $diff.teacher})
+    $label=if($person.Count){$person[0].name}else{'معلم غير مطابق'}
+    if(!$person.Count){throw 'تعذرت مطابقة صاحب التغيير'}
+    $answer=[Windows.Forms.MessageBox]::Show(($label+' · '+$diff.day+[Environment]::NewLine+'السابق: '+$diff.before+[Environment]::NewLine+'الوارد: '+$diff.after+[Environment]::NewLine+'هل توافق على هذا التغيير ضمن الدفعة؟'),'مراجعة تغيير المصدر','YesNo','Question')
+    if($answer -ne 'Yes'){return}
+   }
+  }
   $reply=if($GuiSelfTest){'Yes'}else{[Windows.Forms.MessageBox]::Show(("جديد: "+$pre.added+" — تغييرات مصادر: "+$pre.changed+". راجع أي تغييرات قبل الحفظ. هل تعتمد الاستيراد المحلي؟"),'معاينة الاستيراد','YesNo','Question')};if($reply -ne 'Yes'){return}
   $result=Invoke-Engine @{action='commit';state=$script:ledger.state;batch=$batch;options=@{token=$pre.token;acknowledgeChanges=$true}}
   $candidate=@{key=$script:ledger.key;state=$result.state};Save-Ledger $candidate;$script:ledger=$candidate;Fill-Roster;$abs.Rows.Clear();$tim.Rows.Clear();$tasks.Rows.Clear();$counts.Text='تم الحفظ مشفرًا على هذا الكمبيوتر فقط.'
@@ -154,8 +166,8 @@ $calendarButton.Add_Click({try{if($mode.SelectedIndex -lt 0){throw 'حدد نو�
  $configure.Add_Click({try{$candidateState=Invoke-Engine @{action='configure';state=$script:ledger.state;config=@{from=$from.Text;to=$to.Text;weekdayStart=$start.Text;weekdayEnd=@($ends|ForEach-Object Text)}};$candidate=@{key=$script:ledger.key;state=$candidateState};Save-Ledger $candidate;$script:ledger=$candidate;$abs.Rows.Clear();$tim.Rows.Clear();$tasks.Rows.Clear();$counts.Text='حُفظ توقيت الفترة محليًا؛ تحقق من مطابقته للجدول المعتمد.'}catch{Error-Box $_.Exception.Message}})
  function Time-Label($n){if($null -eq $n){return '—'};return ('{0:00}:{1:00}' -f [math]::Floor($n/60),($n%60))}
  $refresh.Add_Click({try{if(-not $teachers.SelectedItem){throw 'اختر معلماً.'};$r=Invoke-Engine @{action='report';state=$script:ledger.state;args=@{teacher=$teachers.SelectedItem.Id;termFrom=$from.Text;termTo=$to.Text;financialYear=$year.Text}};$counts.Text=('أيام الغياب: {0} | بلا مرجع: {1} | المقبول: {2} د | غير المقبول: {3} د' -f $r.counts.absenceDays,$r.counts.unreferencedAbsenceDays,$r.counts.acceptedMinutes,$r.counts.rejectedMinutes);$abs.Rows.Clear();$tim.Rows.Clear();$tasks.Rows.Clear()
-  foreach($x in $r.absenceReport){$i=$abs.Rows.Add($x.day,$x.rawStatus,($(if($x.'مرجع'.Count){'مرجع موجود'}else{'بلا مرجع'})),$x.learningPortal,$x.'نتيجة');$abs.Rows[$i].Tag=$x;if($x.red){$abs.Rows[$i].DefaultCellStyle.BackColor=[Drawing.Color]::MistyRose}}
-  foreach($row in $r.timeReport){foreach($x in $row.incidents){$duration=if($x.Contains('مدة_الطلب')){'طلب '+$x.'مدة_الطلب'}else{$x.'مدة'};$i=$tim.Rows.Add($row.day,$x.'نوع',(Time-Label $x.'من'),(Time-Label $x.'إلى'),$duration,((@($x.'نوع_الاستئذان')+@($x.'حالة_حضوري')+@($x.'نتيجة'))-join ' · '));$tim.Rows[$i].Tag=$x;if($row.red){$tim.Rows[$i].DefaultCellStyle.BackColor=[Drawing.Color]::MistyRose}}}
+  foreach($x in $r.absenceReport){$i=$abs.Rows.Add($x.day,$x.rawStatus,($(if($x.'مرجع'.Count){'مرجع موجود'}else{'بلا مرجع'})),$x.learningPortal,$x.'نتيجة');$abs.Rows[$i].Tag=$x;if($x.red){$abs.Rows[$i].DefaultCellStyle.BackColor=[Drawing.Color]::MistyRose}elseif($x.'مرجع'.Count){$abs.Rows[$i].DefaultCellStyle.BackColor=[Drawing.Color]::AliceBlue}}
+  foreach($row in $r.timeReport){foreach($x in $row.incidents){$duration=if($x.Contains('مدة_الطلب')){'طلب '+$x.'مدة_الطلب'}else{$x.'مدة'};$i=$tim.Rows.Add($row.day,$x.'نوع',(Time-Label $x.'من'),(Time-Label $x.'إلى'),$duration,((@($x.'نوع_الاستئذان')+@($x.'حالة_حضوري')+@($x.'نتيجة'))-join ' · '));$tim.Rows[$i].Tag=$x;if($x.red){$tim.Rows[$i].DefaultCellStyle.BackColor=[Drawing.Color]::MistyRose}elseif($x.'مرجع'.Count){$tim.Rows[$i].DefaultCellStyle.BackColor=[Drawing.Color]::AliceBlue}}}
   $drafts=Invoke-Engine @{action='proposed-tasks';state=$script:ledger.state;args=@{teacher=$teachers.SelectedItem.Id;termFrom=$from.Text;termTo=$to.Text;financialYear=$year.Text}}
   foreach($x in $drafts.individual){$null=$tasks.Rows.Add($x.day,$x.kind,$x.minutes,$x.text)}
   foreach($x in $drafts.thresholds){$null=$tasks.Rows.Add(('حد '+$x.hours+' ساعات'),$(if($x.hours -eq 2){'تنبيه شفهي'}elseif($x.hours -eq 7){'مسودة إحالة حسم'}else{'تنبيه تراكمي'}),$drafts.reviewedUnacceptedMinutes,$x.text)}

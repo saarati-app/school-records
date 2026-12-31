@@ -72,7 +72,7 @@ jobs:
           node-version: '22'
       - run: npm install --ignore-scripts --no-audit --no-fund
       - run: |
-          for schema in schema sessions student-schema legacy-stage staff-account-binding; do
+          for schema in schema sessions supervisor-share-duration student-schema legacy-stage staff-account-binding; do
             psql "$HANI_TEST_DB" -v ON_ERROR_STOP=1 -f "server-development/$schema.sql"
           done
           node --test tests/hani-generated-portal-accounts.pg.test.cjs tests/hani-staff-account-binding.pg.test.cjs tests/hani-account-panel-session.test.cjs tests/hani-account-notification.test.cjs

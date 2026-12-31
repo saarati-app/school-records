@@ -48,3 +48,13 @@ test('single synthetic click pairs two unique reports and calls local host once'
  assert.equal(tabs.size,0);assert.equal(listener,null);assert.equal(badges.at(-1),'✓');
  }finally{delete global.chrome}
 });
+
+test('unavailable intake fails before any download or native import',async()=>{
+ let reportTabs=0,nativeImports=0,status;
+ global.chrome={
+  tabs:{query:async()=>[{id:10,url:'http://127.0.0.1:8443/staff-reconciliation.html'}],get:async()=>({url:'http://127.0.0.1:8443/unavailable',status:'complete'}),create:async()=>{reportTabs++;throw Error('unexpected report')}},
+  action:{setBadgeText:async({text})=>status=text,setTitle:async()=>{}},
+  runtime:{sendNativeMessage:async(_,r)=>{if(r.action==='import')nativeImports++;return {ready:true}}}
+ };
+ try{await update({url:base+'/dashboard'});assert.equal(reportTabs,0);assert.equal(nativeImports,0);assert.equal(status,'!')}finally{delete global.chrome}
+});

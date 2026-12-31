@@ -6,7 +6,7 @@ const {folder}=require('./drop.cjs');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 function reserveCodes(identities,directory=folder()){
  return new Promise((resolve,reject)=>{
-  const child=execFile(process.platform==='win32'?'python.exe':'python3',['-I','-B',path.join(__dirname,'pair.py'),directory,'reserve'],{timeout:24000,windowsHide:true,maxBuffer:65536},(error,stdout)=>{
+  const child=execFile(require('./python-runtime.cjs').interpreter(),['-I','-B',path.join(__dirname,'pair.py'),directory,'reserve'],{timeout:24000,windowsHide:true,maxBuffer:65536},(error,stdout)=>{
    if(error)return reject(Object.assign(Error('Local synthetic code reservation unavailable'),{status:422}));
    try{const {codes,registry}=JSON.parse(stdout);if(!/^[a-f0-9]{64}$/.test(registry||'')||!Array.isArray(codes)||codes.length!==identities.length||codes.some(n=>!Number.isSafeInteger(n)||n<=0)||new Set(codes).size!==codes.length)throw Error();resolve({codes,registry})}catch{reject(Error('Invalid local code allocation'))}
   });

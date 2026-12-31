@@ -87,25 +87,29 @@ async function receiveTicket(ticket){
  }
  return null;
 }
-async function deliver(ticket){
- if(!/^[a-f0-9]{64}$/.test(ticket))throw Error('ticket');
+// Establish the authorized local receipt lane before collecting any reports.
+// When the importer is not running, no source downloads may be initiated.
+async function readyInbox(activate=false){
  const tabs=(await chrome.tabs.query({url:'http://127.0.0.1/*'})).filter(t=>t.url===inbox);
  if(tabs.length>1)throw Error('multiple windows');
- const target=tabs[0]||await chrome.tabs.create({url:inbox,active:true});
- if(tabs.length)await chrome.tabs.update(target.id,{active:true});
+ const target=tabs[0]||await chrome.tabs.create({url:inbox,active:activate});
+ if(tabs.length&&activate)await chrome.tabs.update(target.id,{active:true});
  for(let i=0;i<50;i++){
   await pause(200);
   const current=await chrome.tabs.get(target.id);
   if(current.status!=='complete')continue;
   if(current.url!==inbox)throw Error('session');
-  const opts={target:{tabId:target.id}};
-  const [ready]=await chrome.scripting.executeScript({...opts,func:()=>!!document.querySelector('#hodoorReceipt[data-ready="yes"]')});
-  if(!ready?.result)continue;
-  const [ack]=await chrome.scripting.executeScript({...opts,func:receiveTicket,args:[ticket]});
-  if(!/^[a-f0-9]{64}$/.test(ack?.result?.id))throw Error('receipt');
-  return ack.result;
+  const [ready]=await chrome.scripting.executeScript({target:{tabId:target.id},func:()=>!!document.querySelector('#hodoorReceipt[data-ready="yes"]')});
+  if(ready?.result===true)return target;
  }
  throw Error('No manager session');
+}
+async function deliver(ticket){
+ if(!/^[a-f0-9]{64}$/.test(ticket))throw Error('ticket');
+ const target=await readyInbox(true);
+ const [ack]=await chrome.scripting.executeScript({target:{tabId:target.id},func:receiveTicket,args:[ticket]});
+ if(!/^[a-f0-9]{64}$/.test(ack?.result?.id))throw Error('receipt');
+ return ack.result;
 }
 let busy=false;
 async function update(tab){
@@ -119,6 +123,7 @@ async function update(tab){
   const host='sa.hani.hodoor';
   const ready=await chrome.runtime.sendNativeMessage(host,{action:'ready'});
   if(!ready?.ready)throw Error('host');
+  await readyInbox(false);
   const attendance=await download(paths[0],from,to);
   const permissions=await download(paths[1],from,to);
   if(attendance===permissions)throw Error('ambiguous');

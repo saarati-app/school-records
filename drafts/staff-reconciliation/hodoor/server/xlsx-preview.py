@@ -3,7 +3,8 @@ No network, no storage, no payroll actions. Mapping must supply verified interna
 """
 from pathlib import Path
 import datetime as dt, re, json, zipfile, hashlib, sys
-from openpyxl import load_workbook
+from openpyxl import load_workbook, DEFUSEDXML
+if not DEFUSEDXML: raise RuntimeError('Hardened XML parser required')
 MAX=8*1024*1024
 def safe_workbook(path):
     in_memory=hasattr(path,'getbuffer')

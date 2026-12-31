@@ -8,7 +8,7 @@ const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 const local='127.0.0.1:8443';
 function processPair(payload){
  return new Promise((resolve,reject)=>{
-  const child=execFile(process.platform==='win32'?'python.exe':'python3',
+  const child=execFile(require('./python-runtime.cjs').interpreter(),
     ['-I','-B',path.join(__dirname,'pair.py'),folder()],{timeout:24000,windowsHide:true,maxBuffer:4096},(error,stdout)=>{
      if(error)return reject(Error('Pair rejected'));
      try{resolve(JSON.parse(stdout))}catch{reject(Error('Receipt unavailable'))}

@@ -11,7 +11,7 @@ const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 function readReceipt(receipt,directory=folder()){
  if(!hex(receipt))fail(400,'Invalid receipt');
  return new Promise((resolve,reject)=>{
-  const child=execFile(process.platform==='win32'?'python.exe':'python3',['-I','-B',path.join(__dirname,'pair.py'),directory,'read'],
+  const child=execFile(require('./python-runtime.cjs').interpreter(),['-I','-B',path.join(__dirname,'pair.py'),directory,'read'],
    {timeout:24000,windowsHide:true,maxBuffer:24*1024*1024},(error,stdout)=>{
     if(error)return reject(Object.assign(Error('Receipt unavailable'),{status:422}));
     try{resolve(JSON.parse(stdout))}catch{reject(Error('Invalid receipt content'))}

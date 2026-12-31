@@ -469,7 +469,7 @@ async function hodoorView(root,ctx,route){
    const {mount}=await import(url.href);
    await verify(ctx);
    if(ctx.signal?.aborted)return;
-   return mount(root,{me:ctx.me,signal:ctx.signal,hodoorSynthetic:true,api:path=>ctx.api('staff-reconciliation/hodoor/'+path)});
+   return mount(root,{me:ctx.me,signal:ctx.signal,hodoorSynthetic:true,api:(path,body)=>body===undefined?ctx.api('staff-reconciliation/hodoor/'+path):write(ctx,'staff-reconciliation/hodoor/'+path,body)});
   }
   if(!route.params?.mode&&!route.params?.id)root.append(button('تقرير حضوري التراكمي',()=>ctx.navigate('hodoor',{mode:'cumulative'})));
  }

@@ -54,6 +54,18 @@ CREATE TABLE hani_hodoor_v2_review (
  reviewed_at timestamptz NOT NULL DEFAULT now(),
  PRIMARY KEY(school,event_key,source_version)
 );
+-- Teacher declaration and manager verification are distinct revisions.
+CREATE TABLE hani_hodoor_v2_portal (
+ school text NOT NULL,
+ teacher text NOT NULL REFERENCES hani_sign_accounts(id),
+ day date NOT NULL,
+ revision integer NOT NULL CHECK(revision>0),
+ status text NOT NULL CHECK(status IN ('reported','not-raised','verified','not-verified')),
+ evidence_ref text NOT NULL CHECK(length(evidence_ref) BETWEEN 1 AND 128),
+ actor text NOT NULL REFERENCES hani_sign_accounts(id),
+ created_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(school,teacher,day,revision)
+);
 CREATE TABLE hani_hodoor_v2_draft_stage (
  school text NOT NULL,teacher text NOT NULL REFERENCES hani_sign_accounts(id),
  financial_year integer NOT NULL CHECK(financial_year BETWEEN 2020 AND 2200),
@@ -62,6 +74,6 @@ CREATE TABLE hani_hodoor_v2_draft_stage (
  PRIMARY KEY(school,teacher,financial_year,threshold_hours)
 );
 CREATE INDEX hani_hodoor_v2_revision_school_day ON hani_hodoor_v2_revision(school,day,teacher);
-REVOKE ALL ON hani_hodoor_v2_binding,hani_hodoor_v2_batch,hani_hodoor_v2_revision,hani_hodoor_v2_current,hani_hodoor_v2_review,hani_hodoor_v2_draft_stage FROM PUBLIC;
+REVOKE ALL ON hani_hodoor_v2_binding,hani_hodoor_v2_batch,hani_hodoor_v2_revision,hani_hodoor_v2_current,hani_hodoor_v2_review,hani_hodoor_v2_portal,hani_hodoor_v2_draft_stage FROM PUBLIC;
 
 COMMIT;

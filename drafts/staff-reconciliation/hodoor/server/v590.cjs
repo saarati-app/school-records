@@ -22,6 +22,17 @@ async function contextFor(c,{school,teacher,from,to}) {
   Object.assign(result.calendar,part.calendar);
   result.issues.push(...part.issues);
  }
+ // Existing official absence ledger and approved substitute attendance are read-only.
+ // Referencing a recorded absence prevents duplicate inquiries; it does not decide excuse status.
+ const ledger=await c.query(`SELECT event_key,from_day::text,to_day::text
+ FROM hani_staff_ledger WHERE school=$1 AND teacher=$2 AND kind='absence'
+ AND from_day<=$4::date AND to_day>=$3::date ORDER BY event_key LIMIT 5001`,[school,teacher,from,to]);
+ if(ledger.rows.length>5000)fail(409,'Narrow ledger period');
+ const papers=await c.query(`SELECT state FROM hani_sign_records WHERE school=$1
+ AND id LIKE 'paper-attendance-%' AND state->'paperAttendance'->>'teacher'=$2
+ AND state->'paperAttendance'->>'date' BETWEEN $3 AND $4 AND NOT(state?'cancelled')
+ ORDER BY id LIMIT 5001`,[school,teacher,from,to]);
+ if(papers.rows.length>5000)fail(409,'Narrow substitute attendance period');
  const evidence=await c.query(`SELECT id,source_type,from_day::text,to_day::text
  FROM hani_staff_evidence WHERE school=$1 AND teacher=$2 AND state='reviewed'
  AND from_day<=$4::date AND to_day>=$3::date
@@ -29,6 +40,17 @@ async function contextFor(c,{school,teacher,from,to}) {
  ORDER BY id LIMIT 5001`,[school,teacher,from,to]);
  if(evidence.rows.length>5000)fail(409,'Narrow evidence period');
  result.schoolReferences=[];
+ for(const row of ledger.rows){
+  const start=row.from_day>from?row.from_day:from,end=row.to_day<to?row.to_day:to;
+  for(let d=Date.parse(start);d<=Date.parse(end);d+=86400000)
+   result.schoolReferences.push({referenceId:row.event_key,teacher,day:new Date(d).toISOString().slice(0,10),type:'absence'});
+ }
+ const policy=require('../../../../server-development/sequential-policy.cjs');
+ for(const {state:r} of papers.rows){
+  const p=r?.paperAttendance;
+  if(!r||r.school!==school||r.cancelled||p?.teacher!==teacher||p.schema!==1||!p.arrival||!p.departure||!r.approval||!policy.verify(r))continue;
+  for(const type of ['absence','unrecorded'])result.schoolReferences.push({referenceId:r.id,teacher,day:p.date,type});
+ }
  for(const e of evidence.rows){
   const start=e.from_day>from?e.from_day:from,end=e.to_day<to?e.to_day:to;
   for(let d=Date.parse(start);d<=Date.parse(end);d+=86400000){
@@ -38,6 +60,12 @@ async function contextFor(c,{school,teacher,from,to}) {
    }
   }
  }
+ // Latest declaration is separate from the final excuse decision. Only the
+ // manager's verified statement changes red to documented.
+ const portal=await c.query(`SELECT DISTINCT ON (day) day::text,status,evidence_ref,revision
+ FROM hani_hodoor_v2_portal WHERE school=$1 AND teacher=$2
+ AND day BETWEEN $3::date AND $4::date ORDER BY day,revision DESC`,[school,teacher,from,to]);
+ result.portalEvidence=portal.rows.map(x=>({teacher,day:x.day,status:x.status,reviewedReference:x.evidence_ref,revision:x.revision}));
  return result;
 }
 async function roster(c,actor){

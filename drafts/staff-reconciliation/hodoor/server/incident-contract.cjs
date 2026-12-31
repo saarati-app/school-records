@@ -11,17 +11,17 @@ function shape(r){
  if(r?.school!==school||!/^hodoor-[a-f0-9]{64}$/.test(r.id)||r.accountability||r.student||r.cleanDocument||
  !x||x.schema!==1||!hex(x.eventKey)||!hex(x.sourceVersion)||!Object.hasOwn(types,x.type)||
  require('./reconcile.cjs').day(x.day)!==x.day||!Number.isInteger(x.from)||!Number.isInteger(x.to)||x.from<0||x.to>1440||x.to<=x.from||
- x.minutes!==x.to-x.from||typeof x.teacher!=='string'||typeof x.manager!=='string'||x.teacher===x.manager||
+ x.minutes!==x.to-x.from||typeof x.teacherLabel!=='string'||!x.teacherLabel.trim()||x.teacherLabel.length>150||typeof x.teacher!=='string'||typeof x.manager!=='string'||x.teacher===x.manager||
  s?.length!==2||s[0].id!=='manager'||s[0].role!=='manager'||s[0].account!==x.manager||
  s[1].id!=='teacher'||s[1].role!=='teacher'||s[1].account!==x.teacher)fail(409,'Invalid partial incident');
  return x;
 }
-function attach(r,event){
- const n={...r,hodoorIncident:{schema:1,eventKey:event.key,sourceVersion:event.sourceVersion,type:event.type,day:event.day,from:event.from,to:event.to,minutes:event.minutes,teacher:r.slots[1].account,manager:r.slots[0].account}};
+function attach(r,event,teacherLabel){
+ const n={...r,hodoorIncident:{schema:1,eventKey:event.key,sourceVersion:event.sourceVersion,type:event.type,day:event.day,from:event.from,to:event.to,minutes:event.minutes,teacher:r.slots[1].account,manager:r.slots[0].account,teacherLabel:String(teacherLabel||'معلم تجريبي').trim().slice(0,150)}};
  shape(n);return n;
 }
 function guardSignature(a,r,slot,method){
- const x=shape(r);if(a.school!==school||method==='proxy'||slot.account!==a.id||slot.delegation||a.id!==(slot.role==='teacher'?x.teacher:x.manager))fail(403,'Personal signature required');
+ const x=shape(r);if(a.school!==school||!['remote','in-person'].includes(method)||slot.account!==a.id||slot.delegation||a.id!==(slot.role==='teacher'?x.teacher:x.manager))fail(403,'Personal signature required');
  return x;
 }
 function response(n,reply,attachments,validateText){

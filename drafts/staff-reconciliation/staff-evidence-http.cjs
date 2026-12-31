@@ -46,6 +46,15 @@ function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly}={}){
    res.setHeader('Content-Type','application/json; charset=utf-8');
    return res.end(JSON.stringify(result));
   }
+  if(new URL(req.url,'http://localhost').pathname==='/api/signing/staff-reconciliation/hodoor/draft'){
+   if(!pool||!(syntheticOnly||process.env.HANI_LOCAL_ACCEPTANCE==='1'&&process.env.HANI_STAFF_RECONCILIATION_PREVIEW==='1'))fail(404,'Not found');
+   if(req.method!=='POST'||req.headers.origin!==(req.socket.encrypted?'https':'http')+'://'+req.headers.host)fail(403,'Origin required');
+   const before=await auth.profile(a);if(before.id!==a.id||before.role!=='manager')fail(403,'Manager only');
+   const body=await require('./hodoor/server/v590.cjs').createDraft(pool,req,a,await json(req));
+   const after=await auth.profile(a);if(after.id!==before.id||after.role!==before.role)fail(403,'Account changed');
+   res.setHeader('Cache-Control','private, no-store');res.setHeader('Content-Type','application/json; charset=utf-8');
+   return res.end(JSON.stringify(body));
+  }
   const endpoint=new URL(req.url,'http://localhost').pathname.match(/^\/api\/signing\/staff-reconciliation\/hodoor\/(report|roster)$/);
   if(endpoint){
    if(!syntheticOnly&&!(process.env.HANI_LOCAL_ACCEPTANCE==='1'&&process.env.HANI_STAFF_RECONCILIATION_PREVIEW==='1'))fail(404,'Not found');

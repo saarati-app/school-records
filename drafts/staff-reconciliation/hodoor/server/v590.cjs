@@ -78,16 +78,17 @@ async function roster(c,actor){
  if(q.rows.some(x=>!x.label?.trim())||new Set(q.rows.map(x=>x.id)).size!==q.rows.length)fail(409,'Ambiguous staff binding');
  return q.rows;
 }
-async function read(pool,req,session,kind){
- if(req.method!=='GET')fail(405,'Read only');
+async function read(pool,req,session,kind,command=null){
+ if(command?req.method!=='POST'||kind!=='report':req.method!=='GET')fail(405,'Invalid method');
  const url=new URL(req.url,'http://localhost'),q=url.searchParams;
  if(q.getAll('teacher').length>1||q.getAll('financialYear').length>1)fail(400,'Duplicate selector');
  const c=await pool.connect();
  try{
-  await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+  await c.query(command?'BEGIN':'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   const actor=(await c.query("SELECT id,school,role FROM hani_sign_accounts WHERE id=$1 AND active AND school=$2 AND current_database()='hani_acceptance'",[session.id,school])).rows[0];
   if(!actor||!['manager','teacher'].includes(actor.role))fail(403,'Forbidden');
-  if(actor.role==='teacher'&&(kind!=='report'||q.has('teacher')))fail(403,'Personal scope only');
+  if(actor.role==='teacher'&&(kind!=='report'||q.has('teacher')||command))fail(403,'Personal scope only');
+  if(command)await require('./draft-service.cjs').lock(c,actor.school);
   const teachers=await roster(c,actor);
   let out;
   if(kind==='roster')out={teachers};
@@ -97,16 +98,22 @@ async function read(pool,req,session,kind){
    if(!selected)fail(403,'Teacher unavailable');
    const term=academic.requestScope(req,url);
    if(!term)fail(409,'Choose an approved term');
-   const row=(await c.query(`SELECT from_day::text AS "termFrom",to_day::text AS "termTo"
+   const row=(await c.query(`SELECT from_day::text AS "termFrom",to_day::text AS "termTo",revision
    FROM hani_academic_terms WHERE school=$1 AND academic_year=$2 AND semester=$3
    AND reviewed_at IS NOT NULL AND reviewed_by IS NOT NULL`,[school,term.academicYear,term.semester])).rows[0];
    if(!row)fail(409,'Term unavailable');
    const financialYear=q.get('financialYear')||new Intl.DateTimeFormat('en',{timeZone:'Asia/Riyadh',year:'numeric'}).format(new Date());
    if(!/^20\d\d$/.test(financialYear)||Math.abs(Number(financialYear)-Number(row.termFrom.slice(0,4)))>1)fail(400,'Invalid financial year');
-   out=await openSynthetic(pool,{contextFor}).personal(session,{teacher,scope:{...row,financialYear,teacherLabel:selected.label},transaction:c});
-   out.label=selected.label;
+   const scope={...row,financialYear,teacherLabel:selected.label};
+   const candidateSink=command?({actor,candidates,events})=>require('./draft-service.cjs').materialize(c,{actor,candidate:candidates.find(x=>x.id===command.id),events,scope:{...term,from:row.termFrom,to:row.termTo,revision:row.revision},...command}):undefined;
+   out=await openSynthetic(pool,{contextFor}).personal(session,{teacher,scope,transaction:c,candidateSink});
+   if(!command)out.label=selected.label;
   }else fail(404,'Unknown view');
   await c.query('COMMIT');return out;
  }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
 }
-module.exports={read,contextFor};
+async function createDraft(pool,req,session,command){
+ if(!command||Object.keys(command).sort().join()!=='id,version'||!/^hodoor-[a-f0-9]{64}$/.test(command.id)||!/^[a-f0-9]{64}$/.test(command.version))fail(400,'Invalid draft selection');
+ return read(pool,req,session,'report',command);
+}
+module.exports={read,contextFor,createDraft};

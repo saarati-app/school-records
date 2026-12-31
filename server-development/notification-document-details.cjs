@@ -6,6 +6,7 @@ const iso=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite
 const signature=x=>['signature-request','signature-approval'].includes(x.kind);
 const clean=v=>typeof v==='string'?v.replace(/[\p{Cc}\p{Cf}]/gu,' ').replace(/(?:[0-9٠-٩۰-۹][\s-]*){10,}/gu,'').trim().slice(0,160):'';
 function documentType(r){
+ if(r.id.startsWith('hodoor-'))return 'مساءلة تأخر أو خروج';
  if(r.accountabilitySchema==='1'||r.id.startsWith('absence-'))return 'مساءلة غياب';
  if(r.waitingSchema==='1'||r.id.startsWith('waiting-'))return 'حصة انتظار';
  if(r.paperSchema==='1')return 'تعطل حضوري';
@@ -15,6 +16,7 @@ function documentType(r){
 function purposeForType(type,slot,exact){
  if(exact)return exact;
  if(type==='مساءلة غياب')return 'إفادة الغياب وتوقيع المعلم';
+ if(type==='مساءلة تأخر أو خروج')return 'إفادة الواقعة وتوقيع المعلم';
  if(type==='حصة انتظار')return 'توقيع حصة الانتظار';
  if(type==='تعطل حضوري')return slot==='arrival'?'تسجيل وقت الحضور وتوقيعه':slot==='departure'?'تسجيل وقت الانصراف وتوقيعه':'توقيع سجل الحضور';
  if(type==='متابعة الأعمال التحريرية')return 'الاطلاع على سجل المتابعة وتوقيعه';
@@ -76,6 +78,7 @@ async function hydrate(c,a,items){
  return items.map(x=>{if(!signature(x)||!byId.has(x.id))return x;const details=byId.get(x.id);const p=rows.find(r=>r.id===x.id)?.cleanParticipants?.find(p=>p.slot===x.slot&&(a.role==='manager'||p.account===a.id&&p.role===a.role));const documentPurpose=x.kind==='signature-request'?purposeForType(details.documentType,x.slot,clean(p?.purpose)):clean(p?.purpose);return {...x,...details,...(documentPurpose?{documentPurpose}:{}),...(x.remindedAt&&x.kind==='signature-request'&&details.documentTitle?{documentTitle:'تذكير: '+details.documentTitle}:{})};});
 }
 function describeRecord(r,names){
+ if(r.hodoorIncident?.schema===1){const contract=require('../drafts/staff-reconciliation/hodoor/server/incident-contract.cjs'),x=contract.shape(r);return {documentType:'مساءلة تأخر أو خروج',documentTitle:'مساءلة '+contract.label(x.type),documentDate:x.day,documentPersonName:clean(x.teacherLabel)};}
  if(r.cleanDocument?.schema===1)return {documentType:documentType({id:r.id,cleanKind:r.cleanDocument.kind,cleanCommittee:r.cleanDocument.fields?.committee,cleanRoleName:r.cleanDocument.fields?.roleName,cleanTemplateId:r.cleanDocument.fields?.templateId}),documentTitle:clean(r.cleanDocument.title),documentDate:r.cleanDocument.date};
  if(r.formalCancellation?.schema===1)return {documentType:'قرار إلغاء رسمي',documentTitle:r.formalCancellation.kind==='waiting'?'قرار إلغاء رسمي لمستند انتظار':'قرار إلغاء رسمي للمساءلة',documentDate:r.formalCancellation.from,documentEndDate:r.formalCancellation.to};
  if(r.waitingReissue?.schema===1){const w=r.waitingReissue.waiting;return {documentType:'حصة انتظار',documentTitle:'إعادة إصدار إقرار حصة انتظار',documentDate:w.date,documentPeriod:w.period,documentGrade:w.grade,documentSection:clean(w.section),documentSubject:clean(w.subject),...staffDisplay(w.original,w.cover,names)};}

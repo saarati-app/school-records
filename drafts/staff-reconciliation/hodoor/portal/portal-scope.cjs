@@ -5,10 +5,24 @@
 const crypto=require('node:crypto'),core=require('../server/reconcile.cjs'),reports=require('../server/reports.cjs');
 const key=(...p)=>crypto.createHash('sha256').update(JSON.stringify(p)).digest('hex');
 const deny=(status,msg)=>{throw Object.assign(Error(msg),{status})};
+async function storeFor(c,{school,teacher,from,to}){
+   const q=await c.query('SELECT r.record_key,r.source_type,r.payload FROM hani_hodoor_v2_current x JOIN hani_hodoor_v2_revision r ON r.school=x.school AND r.record_key=x.record_key AND r.source_version=x.source_version WHERE x.school=$1 AND r.teacher=$2 AND r.day BETWEEN $3 AND $4 ORDER BY r.day,r.source_type',[school,teacher,from,to]);
+   const st=core.newStore();
+   for(const row of q.rows){
+    const p=row.payload;if(p.teacher!==teacher)deny(409,'Source scope mismatch');
+    const expected=row.source_type==='attendance'?key('attendance',teacher,p.day):row.source_type==='permission'?key('permission',teacher,p.requestId,p.day):null;
+    if(expected!==row.record_key)deny(409,'Source reference mismatch');
+    (row.source_type==='attendance'?st.observations:st.permissions).set(row.record_key,p)
+   }
+   const review=await c.query('SELECT event_key,source_version,decision,evidence_ref FROM hani_hodoor_v2_review WHERE school=$1 AND teacher=$2 AND day BETWEEN $3 AND $4 ORDER BY reviewed_at',[school,teacher,from,to]);
+   for(const x of review.rows)st.review.set(x.event_key,{sourceVersion:x.source_version,decision:x.decision,evidence:x.evidence_ref,evidenceRef:x.evidence_ref});
+ return st;
+}
 function openSynthetic(pool,{contextFor}){
  if(typeof contextFor!=='function')throw Error('Trusted schedule/calendar provider required');
- async function personal(session,{teacher,scope,transaction}={}){
+ async function personal(session,{teacher,scope,transaction,candidateSink}={}){
   if(!session||typeof session.id!=='string')deny(401,'Unauthorized');
+  if(candidateSink&&!transaction)deny(400,'Draft creation requires existing write transaction');
   const c=transaction||await pool.connect();try{
    if(!transaction)await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
    const res=await c.query('SELECT id,school,role FROM hani_sign_accounts WHERE id=$1 AND active = true',[session.id]);if(res.rowCount!==1)deny(401,'Unauthorized');
@@ -21,16 +35,7 @@ function openSynthetic(pool,{contextFor}){
    if(!scope||!scope.termFrom||!scope.termTo||!scope.financialYear)deny(409,'Approved term required');
    const from=core.day(scope.termFrom),to=core.day(scope.termTo),year=String(scope.financialYear);if(from>to||!/^20\d{2}$/.test(year))deny(400,'Invalid academic scope');
    const min=from<year+'-01-01'?from:year+'-01-01',max=to>year+'-12-31'?to:year+'-12-31';
-   const q=await c.query('SELECT r.record_key,r.source_type,r.payload FROM hani_hodoor_v2_current x JOIN hani_hodoor_v2_revision r ON r.school=x.school AND r.record_key=x.record_key AND r.source_version=x.source_version WHERE x.school=$1 AND r.teacher=$2 AND r.day BETWEEN $3 AND $4 ORDER BY r.day,r.source_type',[actor.school,teacher,min,max]);
-   const st=core.newStore();
-   for(const row of q.rows){
-    const p=row.payload;if(p.teacher!==teacher)deny(409,'Source scope mismatch');
-    const expected=row.source_type==='attendance'?key('attendance',teacher,p.day):row.source_type==='permission'?key('permission',teacher,p.requestId,p.day):null;
-    if(expected!==row.record_key)deny(409,'Source reference mismatch');
-    (row.source_type==='attendance'?st.observations:st.permissions).set(row.record_key,p)
-   }
-   const review=await c.query('SELECT event_key,source_version,decision,evidence_ref FROM hani_hodoor_v2_review WHERE school=$1 AND teacher=$2 AND day BETWEEN $3 AND $4 ORDER BY reviewed_at',[actor.school,teacher,min,max]);
-   for(const x of review.rows)st.review.set(x.event_key,{sourceVersion:x.source_version,decision:x.decision,evidence:x.evidence_ref,evidenceRef:x.evidence_ref});
+   const st=await storeFor(c,{school:actor.school,teacher,from:min,to:max});
    const context=await contextFor(c,{school:actor.school,teacher,from:min,to:max});if(!context?.schedule||!context?.calendar)deny(409,'Approved school context unavailable');
    const result=reports.view(st,context,{actor,teacher,termFrom:from,termTo:to,financialYear:year,portalEvidence:context.portalEvidence||[]});
    // No roster, government identifier, internal request keys or raw payload to teachers.
@@ -40,7 +45,8 @@ function openSynthetic(pool,{contextFor}){
    if(actor.role==='manager'&&actor.school==='hani-acceptance-synthetic'){
     const candidates=require('../server/proposals.cjs').propose(actor,{id:teacher,school:actor.school,role:'teacher',label:scope.teacherLabel},
       reports.pendingIncidents(core.events(st,context),result),result.term);
-    data.proposals=candidates.map(x=>({body:x.body,partial:x.partial}));
+    if(candidateSink)return candidateSink({actor,teacher,candidates,events:core.events(st,context),scope});
+    data.proposals=candidates.map(x=>({body:x.body,partial:x.partial,...(x.partial?{id:x.id,version:x.version}:{})}));
     data.stages=result.financial.informationalDraftStages.map(x=>x.hours);
    }
    delete data.financial.informationalDraftStages;
@@ -49,4 +55,4 @@ function openSynthetic(pool,{contextFor}){
  }
  return {personal}
 }
-module.exports={openSynthetic};
+module.exports={openSynthetic,storeFor};

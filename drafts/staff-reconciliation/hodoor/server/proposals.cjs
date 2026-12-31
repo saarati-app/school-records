@@ -17,7 +17,7 @@ function propose(actor,teacher,events,term){
   // V5's final classification is absence-specific. Never turn a partial incident into a full-day absence.
   const policy=require('../../../../server-development/sequential-policy.cjs');
   const record=e.type==='absence'?policy.create(actor,id,body,slots,null,null,
-    {schema:1,teacher:teacher.id,teacherName:teacher.label,from:e.day,to:e.day}):require('./incident-contract.cjs').attach(policy.create(actor,id,body,slots),e);
+    {schema:1,teacher:teacher.id,teacherName:teacher.label,from:e.day,to:e.day}):require('./incident-contract.cjs').attach(policy.create(actor,id,body,slots),e,teacher.label);
   drafts.set(id,{id,version:e.sourceVersion,body,record,needsTimeContract:false,partial:e.type!=='absence'});
  }
  return [...drafts.values()];

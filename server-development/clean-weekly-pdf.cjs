@@ -1,4 +1,5 @@
 'use strict';
+const {headerText}=require('./school-header-layout.cjs');
 // Single new ministerial identity for blank, live cumulative and signed
 // immutable footer exports. Every signature is drawn from exact row evidence.
 const {renderHtml,vectors,logo}=require('./accountability-pdf.cjs'),dates=require('./v5-meeting-date.cjs');
@@ -27,7 +28,7 @@ function html({school='',teacher='',rows=[],footer=null,blank=false,preview=true
  const weight=x=>Math.max(1,Math.ceil((String(x.notes||'').split('\n').reduce((sum,line)=>sum+Math.max(1,Math.ceil(line.length/18)),0)+1)/4),Math.ceil(String(x.student||'').length/55));
  for(const x of rows){const w=Math.min(budget,weight(x));if(current.length&&used+w>budget){groups.push({rows:current,used});current=[];used=0;}current.push(x);used+=w;}
  if(current.length||!groups.length)groups.push({rows:current,used});
- const header='<header class="ministry"><div>المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء<br>'+esc(school||'........................')+'</div><div class="logo"><img alt="شعار وزارة التعليم" src="'+logo+'"></div><div class="meta">الرقم: <bdi>'+esc(number||'—')+'</bdi><br>'+date(dateValue)+'</div></header><h1>'+title+'</h1>'+(blank||preview?'<p class="state">'+(blank?'نموذج فارغ — الهوية الوزارية الجديدة':'السجل التراكمي — حسب التوقيعات المثبتة حاليًا')+'</p>':'')+'<p class="teacher">المعلم: '+esc(teacher||'........................')+'</p>';
+ const header='<header class="ministry">'+headerText('المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء<br>'+esc(school||'........................')+'')+'<div class="logo"><img alt="شعار وزارة التعليم" src="'+logo+'"></div>'+headerText('الرقم: <bdi>'+esc(number||'—')+'</bdi><br>'+date(dateValue)+'','meta')+'</header><h1>'+title+'</h1>'+(blank||preview?'<p class="state">'+(blank?'نموذج فارغ — الهوية الوزارية الجديدة':'السجل التراكمي — حسب التوقيعات المثبتة حاليًا')+'</p>':'')+'<p class="teacher">المعلم: '+esc(teacher||'........................')+'</p>';
  const colsHtml='<colgroup>'+cols.map(w=>'<col style="width:'+w+'%">').join('')+'</colgroup><thead><tr>'+headings.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead>';
  const empty='<tr class="blank-row">'+headings.map((_,i)=>i>=5&&i<=9?'<td><span class="check"></span></td>':'<td>　</td>').join('')+'</tr>';
  const footerHtml='<div class="footer-signs"><div><b>'+(r?.cleanDocument?.authority?.mode==='responsibility'?'المسؤول المكلف':'مدير المدرسة')+'</b><br>'+(r?.cleanDocument?.authority?require('./clean-document-authority.cjs').signatureLabel(r.cleanDocument.authority,esc):esc(r?.cleanDocument?.director||''))+sign(manager)+'</div><div><b>ختم المدرسة</b>'+stamp(r?.cleanDocument?.fields?.stamp)+'</div><div><b>المشرف التربوي (اختياري)</b>'+sign(supervisor)+'</div></div>'+(blank||preview?'<footer>'+(blank?'النموذج الفارغ غير معتمد للإصدار.':'المعاينة تعرض حالة التوقيعات الحالية.')+'</footer>':'');

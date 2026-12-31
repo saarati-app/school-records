@@ -1,4 +1,5 @@
 'use strict';
+const {headerText}=require('./school-header-layout.cjs');
 // Unified official meeting: immutable content and exact signer slots are rendered
 // once. Witness receipts/digests stay inside the server's authenticated record.
 const {vectors,logo}=require('./accountability-pdf.cjs'),policy=require('./sequential-policy.cjs'),{htmlDate,htmlTimestamp}=require('./v5-meeting-date.cjs');
@@ -14,7 +15,7 @@ function meetingHtml(r,{preview=false}={}){
  const list=separate?.attendanceSlots||r.slots.filter(s=>s.role==='teacher'),assigned=separate?.dutySlots||[];
  if(list.length!==(separate?.attendance||d.people).length||assigned.length!==(separate?.duties||[]).length)throw Error('Meeting signers mismatch');
  const date=htmlDate(d.date)||'—',number=String(r.transactionNumber||d.number||'—'),school=clean?.school||d.school,director=clean?.director||d.director;
- const heading=()=>'<header><div>المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء<br>'+esc(school)+'</div><div class="logo"><img alt="شعار وزارة التعليم" src="'+logo+'"></div><div class="meta">رقم المحضر: <bdi>'+esc(number)+'</bdi><br>'+date+'</div></header>';
+ const heading=()=>'<header>'+headerText('المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء<br>'+esc(school)+'')+'<div class="logo"><img alt="شعار وزارة التعليم" src="'+logo+'"></div>'+headerText('رقم المحضر: <bdi>'+esc(number)+'</bdi><br>'+date+'','meta')+'</header>';
  const realTitle=clean?.title||d.title,title=esc(/^(?:محضر|اجتماع)/.test(realTitle)?realTitle:'محضر اجتماع — '+realTitle),agenda=f.agenda!==undefined?f.agenda:String(d.agenda||'').split('\n').filter(x=>!/^ملف متكامل: /.test(x)&&!/^بداية الاختبارات(?: الشهرية)?: \d{4}-\d{2}-\d{2}$/.test(x)).join('\n'),exam=f.examStart||String(d.agenda).match(/^بداية الاختبارات(?: الشهرية)?: (\d{4}-\d{2}-\d{2})$/m)?.[1];
  const block=(name,value)=>'<h2>'+esc(name)+'</h2><div class="body-text">'+esc(value||'—')+'</div>';
  const details='<table class="details"><colgroup><col style="width:16%"><col style="width:34%"><col style="width:16%"><col style="width:34%"></colgroup><tr><th>رئيس الاجتماع</th><td>'+esc(clean?.authority?.actorName||director)+'</td><th>الفصل والفترة</th><td>'+esc(d.period)+'</td></tr><tr><th>المكان</th><td>'+esc(d.place)+'</td><th>الوقت</th><td>'+esc(d.time)+'</td></tr></table>';

@@ -1,4 +1,5 @@
 'use strict';
+const {headerText}=require('./school-header-layout.cjs');
 // Manager-only grouped working copies. Individually approved PDFs remain the
 // authoritative immutable originals; the combined files never overwrite them.
 const {PDFDocument,PDFName}=require('pdf-lib'),{createHash}=require('node:crypto');
@@ -11,7 +12,7 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const dayFormat=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-arab',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'});
 const fmt=d=>esc(dayFormat.format(new Date(d+'T12:00:00Z')))+' هـ / <bdi dir="ltr">'+esc(d)+'</bdi> م';
 function noteHtml(title,rows,schoolName=''){
- return '<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><style>@page{size:A4;margin:20mm}body{font:15pt/1.7 "Noto Naskh Arabic";color:#173d34}header{border-bottom:2px solid #478b7d;display:flex;align-items:center;gap:20px}img{width:40mm}h1{font-size:24pt;color:#185c4d}section{border:1px solid #9dbeb3;padding:3mm;margin:3mm 0;break-inside:avoid}p{margin:2mm 0}</style><header><img src="'+pdf.logo+'"><div>المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء<br>'+esc(schoolName||'المدرسة')+'</div></header><h1>'+esc(title)+'</h1>'+rows.map(r=>'<section>'+r+'</section>').join('')+'</html>';
+ return '<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><style>@page{size:A4;margin:20mm}body{font:15pt/1.7 "Noto Naskh Arabic";color:#173d34}header{border-bottom:2px solid #478b7d;display:table;table-layout:fixed;width:100%}header>div{display:table-cell;width:33.333%;vertical-align:middle}img{width:40mm}h1{font-size:24pt;color:#185c4d}section{border:1px solid #9dbeb3;padding:3mm;margin:3mm 0;break-inside:avoid}p{margin:2mm 0}</style><header>'+headerText('المملكة العربية السعودية<br>وزارة التعليم<br>الإدارة العامة للتعليم بالأحساء<br>'+esc(schoolName||'المدرسة'))+'<div style="text-align:center"><img src="'+pdf.logo+'"></div><div></div></header><h1>'+esc(title)+'</h1>'+rows.map(r=>'<section>'+r+'</section>').join('')+'</html>';
 }
 async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,delegatedModule=false,preparation=false,expectedFence=null,signal=null,preparationStillAllowed=null,onCurrentProof=null}={}){
  let releaseForeground=null;const guard=()=>{if(preparation&&signal?.aborted)fail(503,'Preparation preempted');};try{

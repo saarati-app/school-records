@@ -693,19 +693,25 @@ def compact_group(d,g,idx,points,key,choice_layout,early=False,tight=False,month
  title=t.cell(0,0).merge(t.cell(0,len(widths)-2));shade(title,HEADER);title.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.CENTER
  p=title.paragraphs[0];rtl_para(p,keep=True,line=16)
  if monthly and g.get('wordBank'):
-  # A word bank occupies the same heading row, not a separate question.
-  rtl_para(p,line=1);add_run(p,' ',size=2)
+  # Fit the entire bank as one inline or below-heading block. Never put
+  # some choices beside the heading and the remainder on a separate row.
   bank=g['wordBank'];need(Counter(bank)==Counter(i['answer'] for i in g['items']),'Invalid word bank')
   need(all(i['type']=='fill-blank' and i['answer'] in bank for i in g['items']),'Missing word-bank answer')
   title_width=sum(widths[:-1])-.24
   heading_width=5.0
-  inline=len(bank)<=3 and all(len(w)<=24 for w in bank)
-  cols=(1+len(bank)) if inline else min(4,len(bank))
+  word_widths=[text_length(display_digits(w))*10/44+9 for w in bank]
+  inline=len(bank)<=3 and max(word_widths)<(title_width-heading_width)/len(bank)*72/2.54
   if inline:
+   rtl_para(p,line=1);add_run(p,' ',size=2)
+   cols=len(bank)+1
    bank_table=set_table(title.add_table(rows=1,cols=cols),[heading_width]+[(title_width-heading_width)/len(bank)]*len(bank),frame=False)
    q=cell_para(bank_table.cell(0,0),initial=True,keep=True,line=16);add_run(q,'السؤال '+ar(idx)+': '+g['title'],BLACK,True,12)
   else:
-   p.clear();rtl_para(p,keep=True,line=16);add_run(p,'السؤال '+ar(idx)+': '+g['title'],BLACK,True,12)
+   add_run(p,'السؤال '+ar(idx)+': '+g['title'],BLACK,True,12)
+   # Four or five short choices can occupy the full width beneath the heading.
+   # Use fewer balanced columns only if the measured text cannot fit legibly.
+   cols=min(len(bank),5)
+   while cols>1 and max(word_widths)>title_width/cols*72/2.54:cols-=1
    bank_table=set_table(title.add_table(rows=(len(bank)+cols-1)//cols,cols=cols),[title_width/cols]*cols,frame=False)
   set_cell_margin(bank_table,top=10,bottom=10,start=45,end=45)
   for j,word in enumerate(bank,1 if inline else 0):
@@ -977,6 +983,23 @@ def apply_symbol_fallback(d):
     for tag in ('ascii','hAnsi','cs','eastAsia'):fonts.set(qn('w:'+tag),family)
     for tag in ('asciiTheme','hAnsiTheme','cstheme','eastAsiaTheme'):fonts.attrib.pop(qn('w:'+tag),None)
     previous=target
+def center_rtl_header_block(cell,size=10,line=12):
+ paras=[p for p in cell.paragraphs if p.text.strip()]
+ if not paras:return
+ available=cell.width.pt-10
+ longest=max(text_length(display_digits(p.text))*size/44 for p in paras)
+ inset=max(0,(available-longest)/2-2)
+ cell.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.CENTER
+ for p in paras:
+  rtl_para(p,line=line)
+  p.paragraph_format.left_indent=Pt(inset)
+  p.paragraph_format.right_indent=Pt(inset)
+  for r in p.runs:
+   r.font.size=Pt(size)
+   rr=r._r.get_or_add_rPr();cs=rr.find(qn('w:szCs'))
+   if cs is None:cs=OxmlElement('w:szCs');rr.append(cs)
+   cs.set(qn('w:val'),str(int(size*2)))
+
 def write_doc(m,term,total,sums,template,pages,key,dest,breaks=(),split_tail=False,tight=False):
  d=Document(template);unify_template_face(d);embed_school_font(d);ps=list(d.paragraphs);ts=list(d.tables)
  page_frame(d)
@@ -1032,6 +1055,8 @@ def write_doc(m,term,total,sums,template,pages,key,dest,breaks=(),split_tail=Fal
   for section in d.sections:
    if section.footer.paragraphs:
     add_run(section.footer.paragraphs[0],'  |  عرض تجريبي فقط – غير معتمد',RED,True,9)
+ if not m['mode'].startswith('monthly'):
+  for c in (head.cell(0,0),head.cell(0,2)):center_rtl_header_block(c,size=10,line=13)
  if m['mode'].startswith('monthly'):
   for para in ps[:3]:
    para._p.getparent().remove(para._p)
@@ -1039,9 +1064,10 @@ def write_doc(m,term,total,sums,template,pages,key,dest,breaks=(),split_tail=Fal
   for c,lines in [(right_cell,['المملكة العربية السعودية','وزارة التعليم','إدارة تعليم محافظة الأحساء',m['schoolName']]),(left_cell,['المادة: '+m['subject'],'الصف: '+grade,'الفصل الدراسي '+term+' – الفترة '+('الأولى' if m['mode']=='monthly1' else 'الثانية')])]:
    paras=list(c.paragraphs)
    for j,line in enumerate(lines):
-    q=paras[j];q.clear();rtl_para(q,line=12);q.alignment=WD_ALIGN_PARAGRAPH.RIGHT
+    q=paras[j];q.clear();rtl_para(q,line=12)
     rr=add_run(q,line,BLACK,False,10);rr.font.name=FONT;rr._r.get_or_add_rPr().rFonts.set(qn('w:cs'),FONT)
    for q in paras[len(lines):]:q._p.getparent().remove(q._p)
+   center_rtl_header_block(c)
   set_cell_margin(head,top=25,bottom=25,start=90,end=90)
   # Compact monthly-only name row with writable total score box at the far left.
   name_table=set_table(ts[1],[14.65,1.85],frame=True)

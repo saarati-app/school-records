@@ -195,6 +195,36 @@ class NativeFramedLayout(unittest.TestCase):
 
    st=Document(w/'student.docx');self.assertEqual(len(st.tables[-1].rows),2)
    self.assertEqual(len(st.tables[-1].rows[1].cells[1].tables[0].rows),6)
+ def test_header_blocks_and_wordbank_optional_responsive(self):
+  import fitz
+  for n,bank_on in [(2,True),(4,True),(5,True),(5,False)]:
+   with self.subTest(words=n,show=bank_on),tempfile.TemporaryDirectory() as path:
+    w=Path(path);source=model();source['mode']='monthly1';source['schoolName']='مدرسة المثال الابتدائية'
+    words=['الثلج','المطر','الرياح','الغيوم','الطقس'][:n]
+    group={'title':'أكمل الفراغ','items':[item(str(j),'fill-blank','جملة '+str(j+1)+' تحتاج إلى ........ .',word) for j,word in enumerate(words)]}
+    if bank_on:group['wordBank']=words[::-1]
+    source['groups']=[group];source['total']=str(n)
+    (w/'model.json').write_text(json.dumps(source,ensure_ascii=False))
+    subprocess.run([sys.executable,str(RENDERER/'render-pair.py'),'--template',str(RENDERER/'school-exam-template.docx'),'--work',str(w),'--soffice','soffice'],check=True,timeout=45)
+    for kind in ['student','key']:
+     doc=Document(w/(kind+'.docx'));head=doc.tables[0]
+     for ix in (0,2):
+      ps=[p for p in head.cell(0,ix).paragraphs if p.text.strip()]
+      self.assertTrue(all(p.paragraph_format.left_indent==p.paragraph_format.right_indent for p in ps))
+     nested=doc.tables[2].cell(0,0).tables
+     self.assertEqual(len(nested),int(bank_on))
+     if bank_on:self.assertEqual(len(nested[0].rows),1);self.assertEqual(len(nested[0].columns),n+(1 if n<=3 else 0))
+     with fitz.open(w/(kind+'.pdf')) as pdf:
+      self.assertEqual(len(pdf),1);lines=[l for b in pdf[0].get_text('dict')['blocks'] for l in b.get('lines',[]) if 55<l['bbox'][1]<110]
+      for side,expected in ((lambda l:l['bbox'][0]>350,4),(lambda l:l['bbox'][2]<240,3)):
+       # LibreOffice may split a single RTL line into several glyph spans.
+       ends_by_y={}
+       for l in sorted((l for l in lines if side(l)),key=lambda l:l['bbox'][1]):
+        y=l['bbox'][1];baseline=next((b for b in ends_by_y if abs(b-y)<1.2),y)
+        ends_by_y[baseline]=max(ends_by_y.get(baseline,0),l['bbox'][2])
+       ends=list(ends_by_y.values())[:expected];self.assertEqual(len(ends),expected)
+       self.assertLess(max(ends)-min(ends),2.5)
+
  def test_choice_spacing_is_small_and_local_to_multiple_choice(self):
   for mode,layout in [('monthly1','inline'),('final-first','stacked')]:
    with self.subTest(mode=mode,layout=layout),tempfile.TemporaryDirectory() as path:

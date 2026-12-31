@@ -15,6 +15,7 @@ function prepare(role='teacher',options={}){
   else if(sql.includes('FROM hani_academic_terms')){assert.deepEqual(args,[school,'1448',1]);rows=[{termFrom:'2026-12-01',termTo:'2027-02-01'}]}
   else if(sql.startsWith('SELECT r.record_key'))rows=[...store.observations].map(([record_key,payload])=>({record_key,payload,source_type:'attendance'}));
   else if(sql.includes('v5ApprovedTimetableReference'))rows=[{approval}];
+  else if(sql.includes('hani_staff_evidence'))rows=[];
   else if(sql.includes('hani_school_calendar_events'))rows=options.closed?[{state:'active',from_day:day,to_day:day,day_mode:'holiday',kind:'official',nonworking:true}]:[];
   else if(!/^(BEGIN|COMMIT|ROLLBACK|SELECT event_key)/.test(sql))throw Error('Unexpected SQL');
   return {rows,rowCount:rows.length}

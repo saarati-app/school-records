@@ -33,4 +33,16 @@ function open(pool){
   async ownCurrent(session,teacher,from,to){return tx(session,async(c,a)=>{from=core.day(from);to=core.day(to);if(from>to||Date.parse(to)-Date.parse(from)>366*86400000)fail(400,'Invalid range');if(a.role==='teacher'&&teacher!==a.id)fail(403,'Forbidden');if(!['manager','teacher'].includes(a.role))fail(403,'Forbidden');const rows=await c.query('SELECT r.teacher,r.day::text,r.source_type,r.payload FROM hani_hodoor_v2_current x JOIN hani_hodoor_v2_revision r ON r.school=x.school AND r.record_key=x.record_key AND r.source_version=x.source_version WHERE x.school=$1 AND r.teacher=$2 AND r.day BETWEEN $3 AND $4 ORDER BY r.day,r.source_type',[a.school,teacher,from,to]);return rows.rows})}
  }
 }
-module.exports={open};
+// Server-side only. Bindings must be read from the same institution's verified directory.
+function openCoded(pool,bindingsForSession){
+ const storage=open(pool);
+ async function decode(session,batch){
+  const bindings=await bindingsForSession(session);
+  return require('./coded-batch.cjs').resolve(batch,bindings);
+ }
+ return {
+  async preview(session,batch){return storage.preview(session,await decode(session,batch))},
+  async commit(session,batch,token,opts){return storage.commit(session,await decode(session,batch),token,opts)}
+ };
+}
+module.exports={open,openCoded};

@@ -36,7 +36,14 @@ function openSynthetic(pool,{contextFor}){
    // No roster, government identifier, internal request keys or raw payload to teachers.
    const redact=({id,...x})=>({...x,مرجع:x.مرجع?.length?['مرجع موجود']:[]});
    const data={...result,absenceReport:result.absenceReport.map(redact),timeReport:result.timeReport.map(d=>({...d,incidents:d.incidents.map(redact)}))};
-   delete data.teacher;delete data.financial.informationalDraftStages;
+   delete data.teacher;
+   if(actor.role==='manager'&&actor.school==='hani-acceptance-synthetic'){
+    const candidates=require('../server/proposals.cjs').propose(actor,{id:teacher,school:actor.school,role:'teacher',label:scope.teacherLabel},
+      core.events(st,context),result.term);
+    data.proposals=candidates.map(x=>({body:x.body,partial:x.needsTimeContract}));
+    data.stages=result.financial.informationalDraftStages.map(x=>x.hours);
+   }
+   delete data.financial.informationalDraftStages;
    if(!transaction)await c.query('COMMIT');return data
   }catch(e){if(!transaction)await c.query('ROLLBACK');throw e}finally{if(!transaction)c.release()}
  }

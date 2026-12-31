@@ -1,4 +1,4 @@
-param([switch]$SelfTest,[switch]$GuiTest,[switch]$GuiSelfTest,[string]$Attendance,[string]$Permissions,[switch]$PreviewOnly)
+param([switch]$NativeImport,[string]$FromDay,[string]$ToDay,[switch]$SelfTest,[switch]$GuiTest,[switch]$GuiSelfTest,[string]$Attendance,[string]$Permissions,[switch]$PreviewOnly)
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
@@ -80,7 +80,7 @@ if($SelfTest){
 if($PreviewOnly){return}
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
-$storeDir=if($GuiTest -or $GuiSelfTest){Join-Path (Split-Path -Parent $PSScriptRoot) 'Synthetic-GUI-Data-R4'}else{Join-Path $env:USERPROFILE 'Hani-Hodoor-Local\Data'}
+$storeDir=if($NativeImport){Join-Path $env:LOCALAPPDATA 'Hani-Hodoor-Review\Data'}elseif($GuiTest -or $GuiSelfTest){Join-Path (Split-Path -Parent $PSScriptRoot) 'Synthetic-GUI-Data-R4'}else{Join-Path $env:USERPROFILE 'Hani-Hodoor-Local\Data'}
 $statePath=Join-Path $storeDir 'ledger.dpapi'
 function Read-Ledger {
  if(Test-Path -LiteralPath $statePath){return ([Text.Encoding]::UTF8.GetString((Unprotect-Bytes ([IO.File]::ReadAllBytes($statePath))))|ConvertFrom-Json -AsHashtable)}
@@ -93,9 +93,27 @@ function Save-Ledger($record){
  if(Test-Path -LiteralPath $statePath){[IO.File]::Replace($tmp,$statePath,($statePath+'.previous'))}else{[IO.File]::Move($tmp,$statePath)}
 }
 # Named mutex prevents racing imports across two local windows.
-$mutex=[Threading.Mutex]::new($false,'Local\HaniHodoorLedgerCurrentUser');if(-not $mutex.WaitOne(0)){[Windows.Forms.MessageBox]::Show('نافذة حضوري المحلية مفتوحة بالفعل.');return}
+$mutex=[Threading.Mutex]::new($false,'Local\HaniHodoorLedgerCurrentUser');if(-not $mutex.WaitOne(0)){if($NativeImport){throw 'Busy'};[Windows.Forms.MessageBox]::Show('نافذة حضوري المحلية مفتوحة بالفعل.');return}
 try{
  $script:ledger=Read-Ledger
+ if($NativeImport){
+  $key=[Convert]::FromBase64String($script:ledger.key)
+  $batch=Decode-Batch $Attendance $Permissions $key
+  if(!$batch.attendance.Count -or $batch.issues.Count){throw 'Needs review'}
+  $known=@{}
+  foreach($row in $batch.attendance){$known[$row.teacher]=$true}
+  foreach($row in @($batch.attendance)+@($batch.permissions)){
+   if(!$known.ContainsKey($row.teacher) -or $row.day -lt $FromDay -or $row.day -gt $ToDay){throw 'Unexpected period or employee'}
+  }
+  $coded=Invoke-Engine @{action='coded';batch=$batch;from=$FromDay;to=$ToDay}
+  $pre=Invoke-Engine @{action='preview';state=$script:ledger.state;batch=$batch}
+  if($pre.duplicate){'duplicate';return}
+  if($pre.changed){throw 'Review changed source'}
+  $result=Invoke-Engine @{action='commit';state=$script:ledger.state;batch=$batch;options=@{token=$pre.token}}
+  Save-Ledger @{key=$script:ledger.key;state=$result.state;reviewBatch=$coded}
+  'saved'
+  return
+ }
  $f=[Windows.Forms.Form]::new();$f.Text='حضوري المحلي — سجلاتي المدرسية';$f.Width=1050;$f.Height=800;$f.MinimumSize=[Drawing.Size]::new(850,650);$f.RightToLeft='Yes';$f.RightToLeftLayout=$true;$f.StartPosition='CenterScreen';$f.Font=[Drawing.Font]::new('Arial',12);$f.BackColor=[Drawing.Color]::FromArgb(239,246,242)
  $panel=[Windows.Forms.FlowLayoutPanel]::new();$panel.Dock='Top';$panel.Height=325;$panel.AutoScroll=$true;$panel.RightToLeft='Yes';$panel.WrapContents=$true;$f.Controls.Add($panel)
  function Label($txt,$width=260){$l=[Windows.Forms.Label]::new();$l.Text=$txt;$l.Width=$width;$l.Height=29;$l.TextAlign='MiddleRight';$panel.Controls.Add($l);return $l}

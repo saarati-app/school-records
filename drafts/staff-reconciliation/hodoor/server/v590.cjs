@@ -6,7 +6,7 @@ const school='hani-acceptance-synthetic';
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 
 // Read only approved V5 revisions, never the editable preparation draft.
-async function contextFor(c,{school,from,to}) {
+async function contextFor(c,{school,teacher,from,to}) {
  const versions=await c.query(`SELECT DISTINCT payload->'v5ApprovedTimetableReference' AS approval
  FROM (SELECT payload FROM hani_legacy_stage WHERE school=$1
  UNION ALL SELECT payload FROM hani_legacy_stage_history WHERE school=$1) v
@@ -21,6 +21,22 @@ async function contextFor(c,{school,from,to}) {
   Object.assign(result.schedule,part.schedule);
   Object.assign(result.calendar,part.calendar);
   result.issues.push(...part.issues);
+ }
+ const evidence=await c.query(`SELECT id,source_type,from_day::text,to_day::text
+ FROM hani_staff_evidence WHERE school=$1 AND teacher=$2 AND state='reviewed'
+ AND from_day<=$4::date AND to_day>=$3::date
+ AND ((source_type='fares' AND details->>'externalState'='approved') OR source_type IN ('manual','paper'))
+ ORDER BY id LIMIT 5001`,[school,teacher,from,to]);
+ if(evidence.rows.length>5000)fail(409,'Narrow evidence period');
+ result.schoolReferences=[];
+ for(const e of evidence.rows){
+  const start=e.from_day>from?e.from_day:from,end=e.to_day<to?e.to_day:to;
+  for(let d=Date.parse(start);d<=Date.parse(end);d+=86400000){
+   const day=new Date(d).toISOString().slice(0,10);
+   for(const type of (e.source_type==='paper'?['unrecorded','absence']:['absence','leave'])){
+    result.schoolReferences.push({referenceId:e.id,teacher,day,type});
+   }
+  }
  }
  return result;
 }
@@ -59,7 +75,7 @@ async function read(pool,req,session,kind){
    if(!row)fail(409,'Term unavailable');
    const financialYear=q.get('financialYear')||new Intl.DateTimeFormat('en',{timeZone:'Asia/Riyadh',year:'numeric'}).format(new Date());
    if(!/^20\d\d$/.test(financialYear)||Math.abs(Number(financialYear)-Number(row.termFrom.slice(0,4)))>1)fail(400,'Invalid financial year');
-   out=await openSynthetic(pool,{contextFor}).personal(session,{teacher,scope:{...row,financialYear},transaction:c});
+   out=await openSynthetic(pool,{contextFor}).personal(session,{teacher,scope:{...row,financialYear,teacherLabel:selected.label},transaction:c});
    out.label=selected.label;
   }else fail(404,'Unknown view');
   await c.query('COMMIT');return out;

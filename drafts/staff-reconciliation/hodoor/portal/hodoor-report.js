@@ -11,6 +11,13 @@ export function renderSummary(root,data){
  const a=table('تقرير الغياب وبوابة التعلم',['التاريخ','حالة حضوري','المرجع','بوابة التعلم','القرار']);for(const x of data.absenceReport)row(a.body,[x.day.replace(/[0-9]/g,n=>ar(+n)),x.rawStatus,x.مرجع.length?'يوجد مرجع':'بلا مرجع',x.learningPortal,x.نتيجة],x.red,x.مرجع.length>0);if(!data.absenceReport.length)row(a.body,['لا توجد وقائع','','','','']);root.append(a.section);
  const t=table('التأخر والخروج والاستئذانات',['التاريخ','الواقعة','الوقت','المدة','حالة المصدر والمراجعة']);for(const d of data.timeReport)for(const x of d.incidents)row(t.body,[d.day.replace(/[0-9]/g,n=>ar(+n)),x.نوع,clock(x.من)+' – '+clock(x.إلى),x.مدة_الطلب!==undefined?'طلب '+fmt(x.مدة_الطلب):fmt(x.مدة),[...x.حالة_حضوري,x.نتيجة].join(' · ')],x.red,Boolean(x.مرجع?.length));if(!data.timeReport.length)row(t.body,['لا توجد وقائع','','','','']);root.append(t.section);
  const annual=e('p','رصيد الهدر غير المقبول في السنة المالية '+ar(data.financial.year)+': '+fmt(data.financial.reviewedUnacceptedMinutes),'hodoor-note');root.append(annual);
+ if(data.proposals?.length){
+  const section=e('section',undefined,'hodoor-section');
+  section.append(e('h2','وقائع للمراجعة · لم تُرسل'));
+  for(const item of data.proposals)section.append(e('p',item.body));
+  root.append(section);
+ }
+ if(data.stages?.length)root.append(e('p','حدود تجريبية للمراجعة بالساعات · '+data.stages.map(ar).join('، ')+' · لم يصدر تنبيه أو حسم','hodoor-note'));
 }
 export async function mount(root,ctx){
  if(!['manager','teacher'].includes(ctx.me?.role))throw Error('غير مصرح');

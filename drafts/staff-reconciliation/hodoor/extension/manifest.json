@@ -1,0 +1,10 @@
+{
+ "manifest_version":3,
+ "name":"تحديث حضوري",
+ "version":"0.2.0",
+ "description":"نسخة اختبار محلية. لا ترسل سجلات إلى خادم المدرسة.",
+ "permissions":["activeTab","scripting","downloads","nativeMessaging"],
+ "host_permissions":["https://hather-ui.moe.gov.sa/*"],
+ "action":{"default_title":"تحديث حضوري"},
+ "background":{"service_worker":"worker.js"}
+}

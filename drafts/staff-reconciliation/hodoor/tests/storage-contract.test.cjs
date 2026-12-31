@@ -23,3 +23,14 @@ test('changed source requires current preview and explicit review; replay stale 
  await assert.rejects(s.commit(session,correction,review.reviewToken,{acknowledgeChanges:true}),e=>e.status===409);
  const stale=await s.commit(session,b,v.reviewToken);assert.equal(stale.duplicate,true);assert.equal(p.current.size,1);
 });
+test('pseudonymous import into a bound synthetic school, optimistic review and replay',async()=>{
+ const p=makePool(),session={id:'mgr1'},teacher='staff-'+'1'.repeat(64);
+ const service=require('../server/storage.cjs').openCoded(p,async s=>{
+  assert.equal(s.id,'mgr1');return new Map([[teacher,'t1']])
+ });
+ const batch={...b,attendance:b.attendance.map(r=>({...r,teacher}))};
+ const preview=await service.preview(session,batch);
+ assert.equal(preview.requiresReview,false);
+ assert.equal((await service.commit(session,batch,preview.reviewToken)).changes,1);
+ assert.equal((await service.commit(session,batch,preview.reviewToken)).duplicate,true);
+});

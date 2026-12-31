@@ -166,6 +166,37 @@ class NativeFramedLayout(unittest.TestCase):
       self.assertIn('درجة',kr.cells[-1].text)
     if layout=='inline':self.assertEqual(len(ds.tables[2].rows[1].cells[1].tables),1)
     else:self.assertEqual(len(ds.tables[2].rows[1].cells[1].tables),0)
+ def test_choice_spacing_is_small_and_local_to_multiple_choice(self):
+  for mode,layout in [('monthly1','inline'),('final-first','stacked')]:
+   with self.subTest(mode=mode,layout=layout),tempfile.TemporaryDirectory() as path:
+    w=Path(path);source=model();source['mode']=mode;source['choiceLayout']=layout
+    source['groups']=[dict(g,items=g['items'][:n]) for g,n in zip(source['groups'],[3,3,2,1,1])]
+    for g in source['groups']:
+     for i in g['items']:i['mark']='2' if mode=='monthly1' else '4';i.pop('partMarks',None)
+    # Force long options onto two real rows when the teacher chooses inline.
+    options=['الاختيار الأول يشمل وصفاً مطولاً للمفهوم','الاختيار الثاني يتضمن شرحاً مختلفاً للمفهوم','الاختيار الثالث يحمل وصفاً مطولاً آخر','الاختيار الرابع يشمل توضيحاً مفصلاً للمفهوم']
+    for i in source['groups'][0]['items']:i['options']=options;i['answer']=options[1];i.pop('rubric',None)
+    source['total']='20' if mode=='monthly1' else '40';(w/'model.json').write_text(json.dumps(source,ensure_ascii=False))
+    subprocess.run([sys.executable,str(RENDERER/'render-pair.py'),'--template',str(RENDERER/'school-exam-template.docx'),'--work',str(w),'--soffice','soffice'],check=True,timeout=45)
+    parsed,_,_,_,count=rp.parse_model(copy.deepcopy(source));_,orphan=rp.validate_pdfs(w,count,parsed);self.assertFalse(orphan);self.assertEqual(count,10)
+    offset=2 if mode=='monthly1' else 3
+    for d in (Document(w/'student.docx'),Document(w/'key.docx')):
+     mc=d.tables[offset]
+     for idx,row in enumerate(mc.rows[1:]):
+      expected=4 if idx==0 else rp.CHOICE_ITEM_GAP
+      self.assertEqual(row.cells[1].paragraphs[0].paragraph_format.space_before.pt,expected)
+      self.assertEqual(row.cells[0].paragraphs[0].paragraph_format.space_before.pt,expected)
+      if layout=='inline':
+       t=row.cells[1].tables[0];self.assertEqual(len(t.rows),2)
+       gap=t._tbl.tblPr.find(qn('w:tblCellMar')).find(qn('w:top'))
+       self.assertEqual(int(gap.get(qn('w:w'))),int(rp.CHOICE_ROW_GAP*20))
+      else:
+       self.assertTrue(all(p.paragraph_format.space_before.pt==rp.CHOICE_ROW_GAP for p in row.cells[1].paragraphs[1:5]))
+     # True/false row spacing is untouched (including the original 4pt lead).
+     tf=d.tables[offset+1]
+     self.assertEqual(tf.rows[1].cells[1].paragraphs[0].paragraph_format.space_before.pt,4)
+     self.assertEqual(tf.rows[2].cells[1].paragraphs[0].paragraph_format.space_before.pt,0)
+    print('MULTIPLE_CHOICE_LOCAL_SPACING_AND_ALL_FIVE_TYPES_A4_PASS',mode,layout)
  def test_long_monthly_never_leaves_last_item_or_conclusion_alone(self):
   with tempfile.TemporaryDirectory() as path:
    w=Path(path);source=model();source['mode']='monthly1';source['choiceLayout']='inline';source['grade']=2

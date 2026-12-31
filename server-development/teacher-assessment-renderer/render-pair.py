@@ -25,6 +25,7 @@ BLACK='000000';RED='B91C1C';BLUE='174EA6'
 FONT='Noto Sans Arabic';WIDTH=16.5
 GRID='718096';LIGHT='F4F7F8';HEADER='EAF0F3'
 NUMBER_WIDTH=.85;MARK_WIDTH=2.05;ANSWER_WIDTH=2.85
+CHOICE_ROW_GAP=2.5;CHOICE_ITEM_GAP=3
 NUMS=str.maketrans('0123456789.','٠١٢٣٤٥٦٧٨٩٫')
 DISPLAY_NUMS=str.maketrans('0123456789۰۱۲۳۴۵۶۷۸۹','٠١٢٣٤٥٦٧٨٩٠١٢٣٤٥٦٧٨٩')
 LETTERS='أبجدهوزحطيكلمنسعفصقرشتثخذضظغ'
@@ -554,9 +555,9 @@ def choice_options(cell,options,answer,key,width,layout,line=14,size=11):
  # respective cells; color is the only difference between student and key.
  if layout=='stacked':
   for j,op in enumerate(options):
-   q=cell_para(cell,line=line);add_run(q,'('+label(j)+') ',BLACK,size=size)
+   q=cell_para(cell,line=line);q.paragraph_format.space_before=Pt(CHOICE_ROW_GAP);add_run(q,'('+label(j)+') ',BLACK,size=size)
    add_run(q,op,BLUE if key and j==answer else BLACK,size=size)
-  return sum(len(wrap_text('('+label(j)+') '+op,narrow_limit(width))) for j,op in enumerate(options))
+  return line*sum(len(wrap_text('('+label(j)+') '+op,narrow_limit(width))) for j,op in enumerate(options))+CHOICE_ROW_GAP*len(options)
  cols=2
  # Short/numeric options can all share a line; long options retain two columns.
  if 3<=len(options)<=4 and width>=7.5:
@@ -564,7 +565,7 @@ def choice_options(cell,options,answer,key,width,layout,line=14,size=11):
   if all(len(wrap_text('('+label(j)+') '+op,max(8,int(narrow_limit(target)*.85))))==1 for j,op in enumerate(options)):cols=len(options)
  wid=max(1,(width-.20)/cols)
  t=set_table(cell.add_table(rows=(len(options)+cols-1)//cols,cols=cols),[wid]*cols,frame=False)
- set_cell_margin(t,top=0,bottom=0,start=45,end=45)
+ set_cell_margin(t,top=int(CHOICE_ROW_GAP*20),bottom=0,start=45,end=45)
  count=0
  for row in t.rows:
   row_keep(row)
@@ -575,7 +576,7 @@ def choice_options(cell,options,answer,key,width,layout,line=14,size=11):
   count+=max(len(wrap_text('('+label(k)+') '+options[k],narrow_limit(wid))) for k in range(j,min(j+cols,len(options))))
  # The mandatory Word paragraph after a nested table is not a writing line.
  tail=cell.paragraphs[-1];rtl_para(tail,line=1);add_run(tail,' ',BLACK,False,2)
- return count
+ return line*count+CHOICE_ROW_GAP*len(t.rows)
 def compact_mode(m):
  return m['mode']!='skill'
 def final_mode(m):
@@ -720,7 +721,7 @@ def compact_group(d,g,idx,points,key,choice_layout,early=False,tight=False):
    matched=[j for j,o in enumerate(options) if same_text(o,item['answer'])]
    need(len(matched)==1,'Choice answer must match exactly one approved option')
    # Narrow picture/text rows still respect the teacher's preferred layout.
-   height+=text_line*choice_options(textcell,options,matched[0],key,content_width,choice_layout,line=text_line,size=(11 if tight else 12) if early else 11)+2
+   height+=choice_options(textcell,options,matched[0],key,content_width,choice_layout,line=text_line,size=(11 if tight else 12) if early else 11)+2
   elif item['type']=='fill-blank':
    pass # one inline blank and matching answer; no separate far-left line
   elif separate:
@@ -746,6 +747,9 @@ def compact_group(d,g,idx,points,key,choice_layout,early=False,tight=False):
    if key:
     for start,end,v in item['partPositions']:add_run(q,item['prompt'][start:end]+' '+ar(v)+' درجة  ',RED if key else BLACK,True,9)
    else:add_run(q,' ',BLACK,False,9)
+  if idx>0 and item['type']=='multiple-choice' and g['items'][idx-1]['type']=='multiple-choice':
+   for c in row.cells:c.paragraphs[0].paragraph_format.space_before=Pt(CHOICE_ITEM_GAP)
+   height+=CHOICE_ITEM_GAP
   if idx==0:
    for c in row.cells:c.paragraphs[0].paragraph_format.space_before=Pt(4)
    height+=4
@@ -786,9 +790,10 @@ def add_group_items(d,g,key,qualitative=False,choice_layout="stacked",period_pre
   else:visual_height=add_visual(content,item,widths[1])
   options=item['displayOptions']
   matched=[j for j,o in enumerate(options) if same_text(o,item['answer'])]
+  option_height=0
   if item['type']=='multiple-choice':
    need(len(matched)==1,'Choice answer must match exactly one approved option')
-   option_count=choice_options(content,options,matched[0],key,widths[1],choice_layout,line=15)
+   option_height=choice_options(content,options,matched[0],key,widths[1],choice_layout,line=15)
    answer_lines=0
   elif separate:
    answer_lines=answer_area(cells[2],item,key,widths[2],initial=True,compact=compact)
@@ -808,8 +813,10 @@ def add_group_items(d,g,key,qualitative=False,choice_layout="stacked",period_pre
   else:rubric_lines=add_rubric(content,item,key,widths[1],qualitative)
   prompt_for_measure=item['prompt']+' '+(' '.join('('+ar(v)+' درجة)' for _,_,v in item['partPositions']))
   prompt_lines=len(wrap_text(prompt_for_measure,narrow_limit(widths[1])))
-  option_lines=option_count if item['type']=='multiple-choice' else 0
-  height=visual_height+16*prompt_lines+15*(option_lines+rubric_lines)+(0 if separate else 19*answer_lines)
+  height=visual_height+16*prompt_lines+option_height+15*rubric_lines+(0 if separate else 19*answer_lines)
+  if idx>0 and item['type']=='multiple-choice' and g['items'][idx-1]['type']=='multiple-choice':
+   for c in row.cells:c.paragraphs[0].paragraph_format.space_before=Pt(CHOICE_ITEM_GAP)
+   height+=CHOICE_ITEM_GAP
   if separate:height=max(height,(15 if compact else 19)*answer_lines)
   need(height<=560,'Item too tall for one A4 page without splitting')
   # No keep-next beyond an item row; Word/Writer may break between rows only.

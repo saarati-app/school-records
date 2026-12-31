@@ -1,0 +1,71 @@
+'use strict';
+// Hosted synthetic intake rehearsal. Accept only a coded projection from the
+// local registry, never uploaded source workbooks, names or government IDs.
+// This shares the existing cumulative storage adapter and verified bindings.
+const {createHash,timingSafeEqual}=require('node:crypto'),core=require('./reconcile.cjs'),{resolvePair}=require('./receipt-import.cjs'),{open}=require('./storage.cjs');
+const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
+const plain=o=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.getPrototypeOf(o)===Object.prototype;
+const exact=(o,keys)=>plain(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
+const clock=x=>typeof x==='string'&&/^(-|(?:[01]\d|2[0-3]):[0-5]\d)$/.test(x);
+const code=x=>Number.isSafeInteger(x)&&x>0&&x<=2147483647;
+const iso=x=>{try{return typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&core.day(x)===x}catch{return false}};
+const canon=x=>Array.isArray(x)?x.map(canon):plain(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;
+const digest=x=>createHash('sha256').update(JSON.stringify(canon(x))).digest('hex');
+const equal=(a,b)=>hex(a)&&hex(b)&&timingSafeEqual(Buffer.from(a,'hex'),Buffer.from(b,'hex'));
+const rowKeys=['teacher','day','state','arrival','departure'],permKeys=['teacher','day','requestId','status','type','from','to'];
+const extendedKeys=['scope','originFromDay','originToDay','originFromClock','originToClock'];
+function sanitize(pair,registry){
+ if(!plain(pair)||!hex(pair.id)||!hex(registry)||!hex(pair.attendanceDigest)||!hex(pair.permissionDigest)||!iso(pair.from)||!iso(pair.to)||pair.from>pair.to||Date.parse(pair.to)-Date.parse(pair.from)>366*864e5||!Array.isArray(pair.attendance)||!pair.attendance.length||!Array.isArray(pair.permissions)||pair.attendance.length+pair.permissions.length>20000)fail(400,'Invalid coded batch');
+ const attendance=pair.attendance.map(r=>{
+  if(!exact(r,rowKeys)||!code(r.teacher)||!iso(r.day)||!['present','absent','unrecorded','leave'].includes(r.state)||!clock(r.arrival)||!clock(r.departure))fail(400,'Invalid coded attendance row');
+  return Object.fromEntries(rowKeys.map(k=>[k,r[k]]));
+ });
+ const permissions=pair.permissions.map(r=>{
+  const scope=r?.scope;
+  // SQLite's extended workbook represents empty optional cells as null;
+  // normalize only this exact schema and omit those unused cells.
+  const extended=exact(r,[...permKeys,...extendedKeys]);
+  if(!exact(r,permKeys)&&!extended||!code(r.teacher)||!iso(r.day)||!hex(r.requestId)||!['approved','pending','rejected'].includes(r.status)||!['شخصي','مهمة عمل','طبي','أخرى'].includes(r.type)||!clock(r.from)||!clock(r.to))fail(400,'Invalid coded permission row');
+  const out=Object.fromEntries(permKeys.map(k=>[k,r[k]]));
+  if(scope){
+   if(!extended||!['range-review','untimed-review'].includes(scope)||!iso(r.originFromDay)||!iso(r.originToDay)||!clock(r.originFromClock)||!clock(r.originToClock)||r.from!=='-'||r.to!=='-')fail(400,'Invalid coded permission scope');
+   for(const k of extendedKeys)out[k]=r[k];
+  }else if(extended&&extendedKeys.some(k=>r[k]!==null))fail(400,'Unexpected permission metadata');
+  return out;
+ });
+ for(const r of [...attendance,...permissions])if(r.day<pair.from||r.day>pair.to)fail(400,'Row out of period');
+ // Enforce no duplicate rows at the transport boundary; local pair.py has
+ // already deduplicated. A new envelope cannot smuggle two accounts per code.
+ const check=(rows,keys)=>{const seen=new Set();for(const r of rows){const k=JSON.stringify(keys.map(f=>r[f]));if(seen.has(k))fail(409,'Duplicated coded source');seen.add(k)}};
+ check(attendance,['teacher','day']);check(permissions,['teacher','day','requestId']);
+ return {schema:1,registry,receipt:pair.id,from:pair.from,to:pair.to,attendanceDigest:pair.attendanceDigest,permissionDigest:pair.permissionDigest,attendance,permissions};
+}
+function envelope(pair,registry){
+ if(!exact(pair,['id','from','to','attendanceDigest','permissionDigest','attendance','permissions']))fail(400,'Unexpected local pair properties');
+ const payload=sanitize(pair,registry);
+ return {...payload,digest:digest(payload)};
+}
+function validate(en){
+ if(!exact(en,['schema','registry','receipt','from','to','attendanceDigest','permissionDigest','attendance','permissions','digest'])||en.schema!==1||!hex(en.digest))fail(400,'Coded envelope only');
+ const clean=envelope({id:en.receipt,from:en.from,to:en.to,attendanceDigest:en.attendanceDigest,permissionDigest:en.permissionDigest,attendance:en.attendance,permissions:en.permissions},en.registry);
+ if(!equal(clean.digest,en.digest))fail(409,'Coded envelope changed');
+ return clean;
+}
+function openSyntheticTransport(pool){
+ const storage=open(pool);
+ async function decode(session,en){
+  if(session?.id!=='acceptance-manager')fail(403,'Synthetic manager only');
+  const data=validate(en),c=await pool.connect();
+  try{
+   const actor=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school='hani-acceptance-synthetic' AND role='manager' AND active AND current_database()='hani_acceptance'",[session.id]);if(actor.rowCount!==1)fail(403,'Synthetic database only');
+   const q=await c.query("SELECT fingerprint FROM hani_hodoor_v2_binding_registry WHERE school='hani-acceptance-synthetic'");
+   if(q.rowCount!==1||!equal(data.registry,q.rows[0].fingerprint))fail(409,'Verified local registry required');
+   const rows=(await c.query("SELECT b.code,b.teacher FROM hani_hodoor_v2_binding b JOIN hani_sign_accounts a ON a.id=b.teacher AND a.school=b.school AND a.active AND a.role='teacher' WHERE b.school='hani-acceptance-synthetic'")).rows;
+   return resolvePair({id:data.receipt,...data},new Map(rows.map(x=>[Number(x.code),x.teacher])));
+  }finally{c.release()}
+ }
+ return {async preview(session,en){return storage.preview(session,await decode(session,en))},
+ async commit(session,en,token,opts){return storage.commit(session,await decode(session,en),token,opts)}};
+}
+module.exports={envelope,validate,openSyntheticTransport};

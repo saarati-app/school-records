@@ -186,6 +186,23 @@ const personal={method:'GET',url:'/api/signing/staff-reconciliation/hodoor/repor
   await pool.query("UPDATE hani_legacy_stage SET payload=jsonb_set(payload,'{staff}',$2::jsonb) WHERE school=$1",[school,JSON.stringify(roster3)]);
   const next=JSON.parse(execFileSync('python3',['-I','-B',path.join(__dirname,'../server/pair.py'),dir],{input:JSON.stringify({attendance:fs.readFileSync(path.join(tmp,'Downloads','next.xlsx')).toString('base64'),permissions:p}),encoding:'utf8'}));
   const np=await importer.preview(manager,next.id);assert.equal(np.teachers,2);
+  // Prepare a strictly coded envelope from genuine local sanitized workbooks.
+  const transport=require('../server/coded-pair-transport.cjs'),{registry}=await binding.reserveCodes(['TEST-A','TEST-B','TEST-C'],dir),envelope=transport.envelope(await readReceipt(next.id,dir),registry),receiver=transport.openSyntheticTransport(pool);
+  assert.doesNotMatch(JSON.stringify(envelope),/TEST-A|TEST-B|TEST-C|اسم وهمي|UEsDB/);
+  await assert.rejects(receiver.preview(teacher,envelope),/Synthetic manager/);
+  await assert.rejects(receiver.preview(manager,{...envelope,rawWorkbook:'UEsDB'}),/envelope/);
+  const wrong=transport.envelope(await readReceipt(next.id,dir),'d'.repeat(64));
+  await assert.rejects(receiver.preview(manager,wrong),/Verified local registry/);
+  if(browser){
+   const post=(page,role,action,body)=>page.evaluate(async ({role,action,body})=>{const r=await fetch('/api/signing/staff-reconciliation/hodoor/coded-pair/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Hani-Role':role},body:JSON.stringify(body)});return {status:r.status,body:await r.json()}},{role,action,body});
+   assert.equal((await post(browser.t,'teacher','preview',{envelope})).status,403);
+   assert.equal((await post(browser.m,'manager','preview',{envelope,rawWorkbook:'UEsDB'})).status,400);
+   const received=await post(browser.m,'manager','preview',{envelope});assert.equal(received.status,200);assert.equal(received.body.teachers,2);
+   const accepted=await post(browser.m,'manager','commit',{envelope,reviewToken:received.body.reviewToken,acknowledgeChanges:false});assert.equal(accepted.status,200);assert.equal(accepted.body.changes,1);
+   const replay=await post(browser.m,'manager','commit',{envelope,reviewToken:received.body.reviewToken,acknowledgeChanges:false});assert.equal(replay.status,200);assert.equal(replay.body.duplicate,true);
+   console.log('Actual V5 HTTP coded transport: verified synthetic account/registry, names and workbook bytes absent, rejected teacher/raw input, one new source, replay safe.');
+  }else{const received=await receiver.preview(manager,envelope);assert.equal((await receiver.commit(manager,envelope,received.reviewToken)).changes,1);assert.equal((await receiver.commit(manager,envelope,received.reviewToken)).duplicate,true)}
+
   assert.equal((await pool.query('SELECT code FROM hani_hodoor_v2_binding WHERE teacher=$1',[third])).rows[0].code,3);
   await pool.query('UPDATE hani_sign_accounts SET active=false WHERE id=$1',[teacher.id]);
   await pool.query('INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,$2,$3,$4)',[school,'synthetic-4',fourth,manager.id]);

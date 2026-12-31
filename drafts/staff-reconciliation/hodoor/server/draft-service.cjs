@@ -32,6 +32,20 @@ async function materialize(c,{actor,candidate,events,scope,id,version}){
  await c.query('INSERT INTO hani_sign_audit(record,school,actor,action,version) VALUES($1,$2,$3,$4,$5)',[record.id,actor.school,actor.id,'create',record.version]);
  return {id:record.id,created:true};
 }
+// Explicit director acceptance of a verified reference; existing inquiries
+// must use the original signing workflow, not this shortcut.
+async function acceptDocumented(c,{actor,candidate,events,id,version}){
+ if(actor.role!=='manager'||actor.school!=='hani-acceptance-synthetic'||!candidate?.partial||candidate.id!==id||candidate.version!==version||!hex(version))fail(409,'Current documented incident required');
+ const x=contract.shape(candidate.record),event=events.find(e=>e.key===x.eventKey&&e.sourceVersion===version);
+ if(!require('./proposals.cjs').canAcceptDocumented(event))fail(409,'Complete verified reference required');
+ const prior=await c.query("SELECT id FROM hani_sign_records WHERE school=$1 AND state->'hodoorIncident'->>'teacher'=$2 AND state->'hodoorIncident'->>'day'=$3 AND state->'hodoorIncident'->>'type'=$4 FOR UPDATE",[actor.school,x.teacher,x.day,x.type]);
+ if(prior.rowCount)fail(409,'Existing inquiry must be reviewed in its signing workflow');
+ // Source version fingerprints the exact approved intervals and references;
+ // retain a reproducible evidence pointer, with no untrusted text or identity.
+ await c.query("INSERT INTO hani_hodoor_v2_review(school,teacher,day,event_key,source_version,decision,evidence_ref,reviewed_by) VALUES($1,$2,$3,$4,$5,'accepted',$6,$7)",[actor.school,x.teacher,x.day,x.eventKey,version,'documented-'+version,actor.id]);
+ await require('./thresholds.cjs').refresh(c,actor.school,x.teacher,x.day.slice(0,4));
+ return {accepted:true};
+}
 async function assertCurrent(c,a,r){
  const x=contract.shape(r);
  if(a.school!==r.school||!r.slots.some(s=>s.account===a.id&&s.role===a.role))fail(403,'Assigned signer only');
@@ -48,4 +62,4 @@ async function recordDecision(c,a,r){
  await c.query('INSERT INTO hani_hodoor_v2_review(school,teacher,day,event_key,source_version,decision,evidence_ref,reviewed_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[a.school,x.teacher,x.day,x.eventKey,x.sourceVersion,x.excuseAccepted?'accepted':'rejected',r.id,a.id]);
  await require('./thresholds.cjs').refresh(c,a.school,x.teacher,x.day.slice(0,4));
 }
-module.exports={lock,materialize,assertCurrent,recordDecision};
+module.exports={lock,materialize,acceptDocumented,assertCurrent,recordDecision};

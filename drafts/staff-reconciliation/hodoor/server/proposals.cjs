@@ -3,6 +3,14 @@ const {createHash}=require('node:crypto');
 const names={absence:'غياب',late:'تأخر صباحي',early:'خروج قبل نهاية الدوام',midday:'خروج أثناء الدوام'};
 const ar=value=>String(value).replace(/[0-9]/g,n=>'٠١٢٣٤٥٦٧٨٩'[n]);
 const clock=n=>ar(Math.floor(n/60)+':'+String(n%60).padStart(2,'0'));
+// Accept only a documented, precisely bounded incident; never infer an actual exit
+// or excuse from an unapproved/partially covering request.
+function canAcceptDocumented(e){
+ if(!e||!['late','early','midday'].includes(e.type)||!e.needsReview||!Number.isInteger(e.minutes)||e.minutes<=0)return false;
+ if(e.schoolReferences?.length)return true;
+ const spans=(e.sourceStatus||[]).filter(p=>p.status==='approved').map(p=>[Math.max(e.from,p.from),Math.min(e.to,p.to)]).filter(([a,b])=>b>a).sort((a,b)=>a[0]-b[0]);
+ let end=e.from;for(const [a,b] of spans){if(a>end)return false;end=Math.max(end,b)}return end>=e.to;
+}
 // Generate candidate data in memory only. No write, signature, issue or payroll API.
 function propose(actor,teacher,events,term){
  if(actor.role!=='manager'||actor.school!=='hani-acceptance-synthetic'||teacher.school!==actor.school||teacher.role!=='teacher')throw Error('Synthetic manager and same school teacher required');
@@ -18,8 +26,8 @@ function propose(actor,teacher,events,term){
   const policy=require('../../../../server-development/sequential-policy.cjs');
   const record=e.type==='absence'?policy.create(actor,id,body,slots,null,null,
     {schema:1,teacher:teacher.id,teacherName:teacher.label,from:e.day,to:e.day}):require('./incident-contract.cjs').attach(policy.create(actor,id,body,slots),e,teacher.label);
-  drafts.set(id,{id,version:e.sourceVersion,body,record,needsTimeContract:false,partial:e.type!=='absence'});
+  drafts.set(id,{id,version:e.sourceVersion,body,record,needsTimeContract:false,partial:e.type!=='absence',canAcceptDocumented:canAcceptDocumented(e)});
  }
  return [...drafts.values()];
 }
-module.exports={propose};
+module.exports={propose,canAcceptDocumented};

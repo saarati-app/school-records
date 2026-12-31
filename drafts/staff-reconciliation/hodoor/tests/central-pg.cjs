@@ -10,6 +10,7 @@ const req=(method,who=teacher.id)=>({method,url:'/api/signing/staff-reconciliati
 const personal={method:'GET',url:'/api/signing/staff-reconciliation/hodoor/report?financialYear=2026',headers:req('GET').headers};
 (async()=>{
  const pool=new Pool({connectionString:url.href}),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'hodoor-central-pg-'));
+ let browser;
  try{
   const db=await pool.query("SELECT current_database() AS name,(SELECT count(*) FROM hani_sign_accounts WHERE school<>$1) AS foreign,(SELECT count(*) FROM hani_sign_records) AS docs",( [school]));
   assert.equal(db.rows[0].name,'hani_acceptance');assert.equal(Number(db.rows[0].foreign),0);assert.equal(Number(db.rows[0].docs),0);
@@ -20,27 +21,79 @@ const personal={method:'GET',url:'/api/signing/staff-reconciliation/hodoor/repor
   await pool.query('INSERT INTO hani_academic_terms(school,academic_year,semester,from_day,to_day,revision,reviewed_by) VALUES($1,$2,1,$3,$4,1,$5)',[school,'1448','2026-12-01','2027-02-01',manager.id]);
   const dir=path.join(tmp,'.hani-hodoor-acceptance');fs.mkdirSync(dir);execFileSync('python3',[path.join(__dirname,'pair-fixture.py'),tmp,'make']);
   const a=fs.readFileSync(path.join(tmp,'Downloads','attendance.xlsx')).toString('base64'),p=fs.readFileSync(path.join(tmp,'Downloads','permissions.xlsx')).toString('base64');
-  const receipt=JSON.parse(execFileSync('python3',['-I','-B',path.join(__dirname,'../server/pair.py'),dir],{input:JSON.stringify({attendance:a,permissions:p}),encoding:'utf8'}));
+  let receipt;
+  if(process.env.HODOOR_BROWSER_CONFIRM==='DISPOSABLE_SYNTHETIC_ONLY'){
+   browser=await require('./central-browser.cjs').open(pool,tmp,manager,teacher,other);
+   const {m,origin}=browser;
+   await m.goto(origin+'/staff-reconciliation.html');const slot=m.locator('#hodoorReceipt[data-ready=yes]');await slot.waitFor();
+   const paths={attendance:path.join(tmp,'Downloads','attendance.xlsx'),permissions:path.join(tmp,'Downloads','permissions.xlsx'),from:day,to:day,action:'import'};
+   // Real ticket handoff/HTTP route, but Edge/native transport is represented
+   // by the exact drop protocol, not a claim that Edge invoked the host.
+   require('../windows/host.cjs').validate(paths,path.join(tmp,'Downloads'));
+   const {ticket}=require('../server/drop.cjs').issue(paths);
+   await slot.evaluate((node,ticket)=>{node.dataset.ticket=ticket;node.dispatchEvent(new Event('hodoor-pair'))},ticket);
+   await m.waitForFunction(t=>document.querySelector('#hodoorReceipt').dataset.done===t,ticket);
+   receipt={id:await slot.getAttribute('data-receipt')};assert.match(receipt.id,/^[a-f0-9]{64}$/);
+   assert.equal((await pool.query('SELECT count(*) FROM hani_hodoor_v2_current')).rows[0].count,'0');
+   await m.locator('#hodoorFile').setInputFiles(paths.attendance);await m.locator('#hodoorPermissions').setInputFiles(paths.permissions);await m.locator('#hodoorReceive').click();
+   await m.waitForFunction(()=>document.querySelector('#hodoorReceipt').dataset.duplicate==='true');
+   assert.equal(await slot.getAttribute('data-receipt'),receipt.id);
+   await m.locator('#hodoorPreview').click();await m.locator('#hodoorCommitBox').waitFor();
+   assert.match(await m.locator('#hodoorPreviewResult').textContent(),/السجلات: 3/);
+   await m.locator('#hodoorConfirm').check();await m.locator('#hodoorCommit').click();
+   await m.waitForFunction(()=>document.querySelector('#hodoorPreviewResult').textContent.includes('تم تحديث'));
+   assert.equal((await pool.query('SELECT count(*) FROM hani_hodoor_v2_current')).rows[0].count,'3');
+   console.log('ACTUAL HTTP + browser + SQLite receipt + PostgreSQL: simulated native ticket and manual retry, one real committed batch');
+  }else receipt=JSON.parse(execFileSync('python3',['-I','-B',path.join(__dirname,'../server/pair.py'),dir],{input:JSON.stringify({attendance:a,permissions:p}),encoding:'utf8'}));
   const importer=openReceiptImport(pool,{read:id=>readReceipt(id,dir)}),preview=await importer.preview(manager,receipt.id);
-  assert.equal(preview.count,3);assert.equal((await importer.commit(manager,receipt.id,preview.reviewToken)).changes,3);
+  assert.equal(preview.count,3);assert.equal((await importer.commit(manager,receipt.id,preview.reviewToken)).changes,browser?0:3);
   assert.equal((await importer.commit(manager,receipt.id,preview.reviewToken)).duplicate,true);
+  if(browser){
+   const {m,t,o,route,inReport}=browser;
+   await inReport(m,'manager');assert.match(await m.locator('.hodoor-cards').textContent(),/ساعات غير مقبولة/);
+   await t.goto(route('teacher','teacher-work'));await t.getByText('تقرير حضوري التراكمي',{exact:true}).click();await t.locator('.hodoor-cards').waitFor();assert.match(await t.locator('h1').last().textContent(),/معلم تجريبي أول/);
+   assert.equal(await t.getByLabel('اختر المعلم').count(),0);
+   await inReport(o,'teacher');assert.match(await o.locator('h1').last().textContent(),/معلم تجريبي ثان/);
+   console.log('ACTUAL CLEAN V5 manager and teacher report navigation, own name and no roster picker passed');
+  }
   const r=await read(pool,req('GET'),manager,'report');assert.equal(r.label,staff[0].name);
   const prop=r.proposals.find(x=>x.partial&&x.body.includes('تأخر صباحي'));assert(prop);
-  const draft=await createDraft(pool,req('POST'),manager,{id:prop.id,version:prop.version});assert.equal(draft.created,true);
+  let draft;
+  if(browser){const {m}=browser;
+   const b=m.locator('.hodoor-declaration').filter({hasText:'تأخر صباحي'}).getByRole('button',{name:'مراجعة وإنشاء مسودة المساءلة',exact:true});
+   assert.equal(await b.count(),1);
+   const response=m.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/hodoor/draft'));await b.click();const res=await response;assert.equal(res.status(),200,await res.text());draft=await res.json();
+   await m.locator('canvas.clean-task-ink').waitFor();
+  }else draft=await createDraft(pool,req('POST'),manager,{id:prop.id,version:prop.version});
+  assert.equal(draft.created,true);
   assert.equal((await createDraft(pool,req('POST'),manager,{id:prop.id,version:prop.version})).created,false);
+  // Teacher 2 has an approved permission covering the 15-minute late interval.
+  // The late event appears blue but is not accepted until explicit manager action.
+  const report2=await read(pool,req('GET',other.id),manager,'report'),ref=report2.proposals.find(x=>x.partial&&x.body.includes('تأخر صباحي'));
+  assert(ref?.canAcceptDocumented);assert.equal(report2.counts.acceptedMinutes,0);
+  await assert.rejects(createDraft(pool,req('POST',other.id),teacher,{id:ref.id,version:ref.version,action:'accept-documented'}),/Personal scope|Forbidden/);
+  assert.equal((await createDraft(pool,req('POST',other.id),manager,{id:ref.id,version:ref.version,action:'accept-documented'})).accepted,true);
+  await assert.rejects(createDraft(pool,req('POST',other.id),manager,{id:ref.id,version:ref.version,action:'accept-documented'}),/Current documented incident/);
+  assert.equal((await read(pool,req('GET',other.id),manager,'report')).counts.acceptedMinutes,15);
+  assert.equal((await pool.query('SELECT count(*) FROM hani_sign_records')).rows[0].count,'1');
+  console.log('Actual PostgreSQL: complete approved reference accepted only by explicit manager, no duplicate inquiry.');
   const store=require('../../../../server-development/sequential-store.cjs').open(pool);
   const mine=await store.managerTasks(manager);assert(mine.some(x=>x.id===draft.id&&x.group==='mine'));
   await assert.rejects(store.read(teacher,draft.id),/Not found/);await assert.rejects(store.read(other,draft.id),/Not found/);
   const ink={version:1,strokes:[{width:0.02,points:[[0,0],[0.5,0.5],[1,0.1]]}]};
-  const first=await store.change(manager,draft.id,1,'sign',{slot:'manager',ink,method:'remote',size:1});
+  const first=browser?await browser.signed(browser.m,'حفظ التوقيع وإرسال','/sign'):await store.change(manager,draft.id,1,'sign',{slot:'manager',ink,method:'remote',size:1});
   assert.equal((await store.read(teacher,draft.id)).version,2);await assert.rejects(store.read(other,draft.id),/Not found/);
   const pending=await store.teacherTasks(teacher);assert(pending.some(x=>x.record===draft.id&&x.state==='pending'));
-  const second=await store.change(teacher,draft.id,first.version,'sign',{slot:'teacher',ink,method:'remote',size:1,reply:'إفادة اختبار وهمية'});
+  let second;
+  if(browser){const {t,route,signed}=browser;await t.goto(route('teacher','task','&id='+draft.id));await t.getByPlaceholder('اكتب إفادتك هنا').fill('إفادة اختبار وهمية');second=await signed(t,'حفظ التوقيع وإرسال','/sign')}
+  else second=await store.change(teacher,draft.id,first.version,'sign',{slot:'teacher',ink,method:'remote',size:1,reply:'إفادة اختبار وهمية'});
   assert((await store.managerTasks(manager)).some(x=>x.id===draft.id&&x.group==='mine'));assert((await store.teacherTasks(teacher)).some(x=>x.record===draft.id&&x.state==='awaiting'));
-  const final=await store.change(manager,draft.id,second.version,'approve',{decision:{accepted:false,reason:'قرار اختبار وهمي',ink}});
+  let final;
+  if(browser){const {m,route,signed}=browser;await m.goto(route('manager','task','&id='+draft.id));await m.getByPlaceholder('سبب القرار').waitFor().catch(async e=>{console.log('FINAL DECISION VIEW',await m.locator('body').innerText());throw e});await m.locator('select').filter({has:m.locator('option[value=reject]')}).selectOption('reject');await m.getByPlaceholder('سبب القرار').fill('قرار اختبار وهمي');final=await signed(m,'حفظ القرار واعتماد المساءلة','/approve');console.log('ACTUAL CLEAN V5 browser director signature, teacher reply/signature, and final director decision passed')}
+  else final=await store.change(manager,draft.id,second.version,'approve',{decision:{accepted:false,reason:'قرار اختبار وهمي',ink}});
   assert(policy.verify(final));const approved=await store.pdf(manager,draft.id,final.version);assert.equal(approved.subarray(0,4).toString(),'%PDF');
   const after=await read(pool,personal,teacher,'report');assert.equal(after.counts.rejectedMinutes,15);
-  assert.equal((await pool.query('SELECT count(*) FROM hani_hodoor_v2_review')).rows[0].count,'1');
+  assert.equal((await pool.query('SELECT count(*) FROM hani_hodoor_v2_review')).rows[0].count,'2');
   assert.equal((await pool.query('SELECT count(*) FROM hani_sign_pdf_archive')).rows[0].count,'1');
   assert.equal((await pool.query('SELECT count(*) FROM hani_staff_ledger')).rows[0].count,'0');
   assert.equal((await pool.query('SELECT count(*) FROM hani_sign_records')).rows[0].count,'1');
@@ -68,5 +121,5 @@ const personal={method:'GET',url:'/api/signing/staff-reconciliation/hodoor/repor
   const corrected=await read(pool,req('GET'),manager,'report');assert(corrected.stageDrafts.some(x=>x.hours===7&&x.state==='needs-review'));
   await assert.rejects(stagePdf(pool,stageReq,manager),/Current draft requires review/);
   console.log('Actual threshold PDF only for the manager; altered source blocks stale referral preview.');
- }finally{await pool.end();fs.rmSync(tmp,{recursive:true,force:true})}
+ }finally{await browser?.close();await pool.end();fs.rmSync(tmp,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -52,6 +52,6 @@ function view(store,context,{actor,teacher,termFrom,termTo,financialYear,portalE
 function pendingIncidents(events,report){
  const missing=new Set([...report.absenceReport,...report.timeReport.flatMap(row=>row.incidents)]
   .filter(row=>row.red).map(row=>row.id));
- return events.filter(e=>e.needsReview&&missing.has(e.key)&&e.teacher===report.teacher);
+ return events.filter(e=>e.needsReview&&e.teacher===report.teacher&&(missing.has(e.key)||['late','early','midday'].includes(e.type)&&e.day>=report.term.from&&e.day<=report.term.to));
 }
 module.exports={view,pendingIncidents};

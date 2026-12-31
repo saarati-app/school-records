@@ -34,3 +34,21 @@ test('permissions on weekends and official holidays are not mixed into term work
  const st=core.ingest(core.newStore(),{permissions:[p('2027-01-08'),p('2027-01-10'),p('2027-01-11')]}).store;
  const r=view(st,{schedule:{},calendar:{'2027-01-10':'official'}},args);assert.deepEqual(r.timeReport.map(x=>x.day),['2027-01-11']);
 });
+
+test('referenced partial incidents stay reviewable; only complete approved coverage or exact school reference allows direct acceptance',()=>{
+ const {canAcceptDocumented}=require('../server/proposals.cjs'),{pendingIncidents}=require('../server/reports.cjs');
+ const date='2027-01-03',context={schedule:{[date]:{from:'06:45',to:'11:33'}}};
+ const p=(requestId,from,to,status)=>({teacher:'demo',day:date,requestId,from,to,status,type:'شخصي'});
+ const cases=[
+  [[p('P1','06:45','07:00','approved'),p('P2','07:00','07:45','approved')],true],
+  [[p('P1','06:45','07:00','approved'),p('P2','07:00','07:45','rejected')],false],
+  [[p('P1','06:45','07:00','approved'),p('P2','07:05','07:45','approved')],false],
+  [[p('P1','06:45','07:45','pending')],false]
+ ];
+ for(const [permissions,expected] of cases){
+  const st=core.ingest(core.newStore(),{attendance:[punch(date,'07:45')],permissions}).store;
+  const events=core.events(st,context),r=view(st,context,args);
+  assert.equal(r.counts.acceptedMinutes,0);assert.equal(events[0].red,false);
+  assert.equal(pendingIncidents(events,r).length,1);assert.equal(canAcceptDocumented(events[0]),expected);
+ }
+});

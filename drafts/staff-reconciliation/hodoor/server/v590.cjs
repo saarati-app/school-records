@@ -105,7 +105,7 @@ async function read(pool,req,session,kind,command=null,stageHours=null){
    const financialYear=q.get('financialYear')||new Intl.DateTimeFormat('en',{timeZone:'Asia/Riyadh',year:'numeric'}).format(new Date());
    if(!/^20\d\d$/.test(financialYear)||Math.abs(Number(financialYear)-Number(row.termFrom.slice(0,4)))>1)fail(400,'Invalid financial year');
    const scope={...row,financialYear,teacherLabel:selected.label};
-   const candidateSink=command?({actor,candidates,events})=>require('./draft-service.cjs').materialize(c,{actor,candidate:candidates.find(x=>x.id===command.id),events,scope:{...term,from:row.termFrom,to:row.termTo,revision:row.revision},...command}):undefined;
+   const candidateSink=command?({actor,candidates,events})=>require('./draft-service.cjs')[command.action==='accept-documented'?'acceptDocumented':'materialize'](c,{actor,candidate:candidates.find(x=>x.id===command.id),events,scope:{...term,from:row.termFrom,to:row.termTo,revision:row.revision},...command}):undefined;
    const stageSink=stageHours===null?undefined:({current,saved,teacherLabel,year})=>{
     const existing=saved.find(x=>x.threshold_hours===stageHours),stage=current.stages.find(x=>x.hours===stageHours);
     if(!existing||existing.state!=='draft'||!stage||existing.source_digest!==stage.digest)fail(409,'Current draft requires review');
@@ -118,7 +118,7 @@ async function read(pool,req,session,kind,command=null,stageHours=null){
  }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
 }
 async function createDraft(pool,req,session,command){
- if(!command||Object.keys(command).sort().join()!=='id,version'||!/^hodoor-[a-f0-9]{64}$/.test(command.id)||!/^[a-f0-9]{64}$/.test(command.version))fail(400,'Invalid draft selection');
+ if(!command||!(Object.keys(command).sort().join()==='id,version'||Object.keys(command).sort().join()==='action,id,version'&&command.action==='accept-documented')||!/^hodoor-[a-f0-9]{64}$/.test(command.id)||!/^[a-f0-9]{64}$/.test(command.version))fail(400,'Invalid draft selection');
  return read(pool,req,session,'report',command);
 }
 async function stagePdf(pool,req,session){

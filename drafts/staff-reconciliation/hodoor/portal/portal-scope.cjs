@@ -46,7 +46,7 @@ function openSynthetic(pool,{contextFor}){
     const candidates=require('../server/proposals.cjs').propose(actor,{id:teacher,school:actor.school,role:'teacher',label:scope.teacherLabel},
       reports.pendingIncidents(core.events(st,context),result),result.term);
     if(candidateSink)return candidateSink({actor,teacher,candidates,events:core.events(st,context),scope});
-    data.proposals=candidates.map(x=>({body:x.body,partial:x.partial,...(x.partial?{id:x.id,version:x.version}:{})}));
+    data.proposals=candidates.map(x=>({body:x.body,partial:x.partial,...(x.partial?{id:x.id,version:x.version,canAcceptDocumented:x.canAcceptDocumented}:{})}));
     data.stages=result.financial.informationalDraftStages.map(x=>x.hours);
     const current=require('../server/thresholds.cjs').plan(core.events(st,context),teacher,year);
     const saved=(await c.query('SELECT threshold_hours,state,source_digest,crossed_day::text,crossed_minutes FROM hani_hodoor_v2_draft_stage WHERE school=$1 AND teacher=$2 AND financial_year=$3 ORDER BY threshold_hours',[actor.school,teacher,Number(year)])).rows;

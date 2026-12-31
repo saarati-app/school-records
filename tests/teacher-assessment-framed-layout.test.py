@@ -32,6 +32,26 @@ class NativeFramedLayout(unittest.TestCase):
   with self.assertRaisesRegex(ValueError,'ambiguous'):rp.parse_model(source)
   with self.assertRaisesRegex(ValueError,'Ambiguous'):rp.matching_pairs('20: زوجي؛ ٢٠: فردي')
   self.assertEqual(rp.display_digits('50 + ۲ = 52.'),'٥٠ + ٢ = ٥٢.')
+ def test_writing_space_inline_and_dotted_once(self):
+  source=model()
+  for mode in ('monthly1','final-first'):
+   with self.subTest(mode=mode),tempfile.TemporaryDirectory() as path:
+    w=Path(path);sample=copy.deepcopy(source);sample['mode']=mode
+    sample['groups']=[sample['groups'][2],sample['groups'][4]]
+    sample['total']=str(sum(Decimal(i['mark']) for g in sample['groups'] for i in g['items']))
+    (w/'model.json').write_text(json.dumps(sample,ensure_ascii=False))
+    subprocess.run([sys.executable,str(RENDERER/'render-pair.py'),'--template',str(RENDERER/'school-exam-template.docx'),'--work',str(w),'--soffice','soffice'],check=True,timeout=45)
+    student,key=Document(w/'student.docx'),Document(w/'key.docx');offset=3 if mode.startswith('final-') else 2
+    for rs,rk in zip(student.tables[offset].rows[1:],key.tables[offset].rows[1:]):
+     self.assertEqual(len(rs.cells),3)
+     self.assertEqual(len(re.findall(r'\.{20,}',rs.cells[1].text)),1)
+     self.assertFalse(re.search(r'\.{3,}',rk.cells[1].text))
+     self.assertFalse(any(p._p.xpath('.//w:pBdr') for p in rs.cells[1].paragraphs))
+     self.assertTrue(any(str(r.font.color.rgb)==rp.BLUE for r in rk.cells[1].paragraphs[0].runs))
+    for row in student.tables[offset+1].rows[1:]:
+     writing=[p for p in row.cells[1].paragraphs if p._p.xpath('.//w:pBdr')]
+     self.assertTrue(writing)
+     self.assertTrue(all(p.paragraph_format.line_spacing.pt>=21 and p.paragraph_format.space_before.pt>=2 for p in writing))
  def test_mixed_types_and_paired_frames(self):
   with tempfile.TemporaryDirectory() as path:
    w=Path(path);source=model();(w/'model.json').write_text(json.dumps(source,ensure_ascii=False))

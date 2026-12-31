@@ -347,14 +347,31 @@ def item_prompt(p,item,key):
   add_run(p,' ('+ar(value)+' درجة)\u00a0',RED if key else BLACK,True)
   cursor=end
  add_run(p,item['prompt'][cursor:],BLACK)
-def response_rule(p):
+def response_rule(p,comfortable=False):
  pr=p._p.get_or_add_pPr();b=OxmlElement('w:pBdr')
  for side in ('bottom','between'):
-  e=OxmlElement('w:'+side);xml_attr(e,'val','dotted');xml_attr(e,'sz',5);xml_attr(e,'space',1);xml_attr(e,'color','A0A8B3');b.append(e)
+  e=OxmlElement('w:'+side);xml_attr(e,'val','dotted');xml_attr(e,'sz',5);xml_attr(e,'space',1);xml_attr(e,'color','76808B' if comfortable else 'A0A8B3');b.append(e)
  pr.append(b)
-def answer_area(cell,item,key,width,initial=False,compact=False):
+def inline_fill(item):
+ # The single reviewed completion is written directly in the question.
+ # Reserve a comfortable, proportional blank; do not create another answer
+ # cell or writing line far from the sentence.
+ prompt=item['prompt'];answer=item['answer']
+ hits=list(re.finditer(r'(?:[._]{3,}|…+|⋯+)',prompt))
+ need(len(hits)<=1,'Use one answer blank per completion item')
+ if hits:before,after=prompt[:hits[0].start()],prompt[hits[0].end():]
+ else:before,after=prompt.rstrip()+'  ',''
+ if after.strip()=='.':after='' # avoid a stray dot beyond the blank
+ target=max(F.getlength('.'*28,direction='rtl'),F.getlength(display_digits(answer),direction='rtl')*1.35+F.getlength('  ',direction='rtl'))
+ dots=max(28,min(62,int(target/max(1,F.getlength('.',direction='rtl'))+1)))
+ blank='.'*dots
+ missing=max(0,F.getlength(blank,direction='rtl')-F.getlength(display_digits(answer),direction='rtl'))
+ pad=' '*max(0,min(35,round(missing/max(1,F.getlength(' ',direction='rtl')))))
+ return before,after,blank,answer,pad
+
+def answer_area(cell,item,key,width,initial=False,compact=False,comfortable=False):
  ans=wrap_text(item['answer'],narrow_limit(width))
- slots=max(len(ans),len(item['partPositions']),2 if item['type'] in ('short-answer','performance') and not compact else 1)
+ slots=max(len(ans),len(item['partPositions']),2 if item['type'] in ('short-answer','performance') and not compact and not comfortable else 1)
  need(slots<=18,'Item answer too tall for one page')
  # Both variants have the same number of writing lines; on the answer key
  # the reviewed answer occupies those corresponding lines in blue.
@@ -364,8 +381,11 @@ def answer_area(cell,item,key,width,initial=False,compact=False):
    blank='(       )' if item['type']=='true-false' else '................'
    p=newpara(cell,text if key else blank,BLUE if key and k<len(ans) else BLACK,False,initial=initial and k==0,center=True,line=15)
   else:
-   p=newpara(cell,text if key else ' ',BLUE if key and k<len(ans) else BLACK,False,initial=initial and k==0,line=19)
-   response_rule(p)
+   p=newpara(cell,text if key else ' ',BLUE if key and k<len(ans) else BLACK,False,initial=initial and k==0,line=21 if comfortable else 19)
+   if comfortable:
+    p.paragraph_format.space_before=Pt(4 if k==0 else 2)
+    p.paragraph_format.space_after=Pt(3)
+   response_rule(p,comfortable)
  return slots
 def add_rubric(cell,item,key,width,qualitative=False):
  rub=item_rubric(item)
@@ -615,7 +635,7 @@ def matching_content(content,item,key,width,early=False,tight=False):
 def compact_group(d,g,idx,points,key,choice_layout,early=False,tight=False):
  # One written-exam question body for monthly, final, alternative, and second-round.
  # Final-only review/score entry belongs to the header; item scores remain in the key.
- separate=all(i['type'] in ('true-false','fill-blank') and len(i['answer'])<=60 for i in g['items'])
+ separate=all(i['type']=='true-false' and len(i['answer'])<=60 for i in g['items'])
  widths=[.65,WIDTH-.65-1.85-(2.35 if separate else 0)]
  if separate:widths.append(2.35)
  widths.append(1.85)
@@ -670,7 +690,18 @@ def compact_group(d,g,idx,points,key,choice_layout,early=False,tight=False):
   prompt_lines=len(wrap_text(item['prompt'],narrow_limit(content_width)))
   text_line=(14 if tight else 15) if early else (13 if tight else 14);read_size=(12 if tight else 13) if early else 11
   height=text_line*prompt_lines
-  p=cell_para(textcell,initial=True,line=text_line);add_run(p,item['prompt'],size=read_size)
+  p=cell_para(textcell,initial=True,line=text_line)
+  if item['type']=='fill-blank':
+   before,after,blank,answer,pad=inline_fill(item)
+   add_run(p,before,size=read_size)
+   if key:add_run(p,answer,BLUE,size=read_size);add_run(p,pad,size=read_size)
+   else:add_run(p,blank,size=read_size)
+   add_run(p,after,size=read_size)
+   prompt_lines=max(len(wrap_text(before+blank+after,narrow_limit(content_width))),len(wrap_text(before+answer+pad+after,narrow_limit(content_width))))
+   height=text_line*prompt_lines
+   p.paragraph_format.space_before=Pt(3);p.paragraph_format.space_after=Pt(3)
+   height+=6
+  else:add_run(p,item['prompt'],size=read_size)
   pm=cell_para(mark,initial=True,center=True,line=14)
   if key:add_run(pm,ar(item['markValue'])+' درجة',RED if key else BLACK,True,9)
   else:add_run(pm,' ',BLACK,False,9)
@@ -686,9 +717,13 @@ def compact_group(d,g,idx,points,key,choice_layout,early=False,tight=False):
    need(len(matched)==1,'Choice answer must match exactly one approved option')
    # Narrow picture/text rows still respect the teacher's preferred layout.
    height+=text_line*choice_options(textcell,options,matched[0],key,content_width,choice_layout,line=text_line,size=(11 if tight else 12) if early else 11)+2
+  elif item['type']=='fill-blank':
+   pass # one inline blank and matching answer; no separate far-left line
   elif separate:
    height=max(height,15*answer_area(tail[0],item,key,widths[2],initial=True,compact=True))
-  else:height+=19*answer_area(textcell,item,key,content_width,compact=item['type'] in ('true-false','fill-blank') or (item['type']=='short-answer' and len(item['answer'])<=40 and not item['partPositions']))
+  elif item['type']=='short-answer':
+   height+=26*answer_area(textcell,item,key,content_width,comfortable=True)
+  else:height+=19*answer_area(textcell,item,key,content_width,compact=item['type']=='true-false')
   if side:height=max(height,pic_height)
   # A short objective key does not need a second copy of the same answer.
   rub=item_rubric(item)

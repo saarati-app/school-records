@@ -40,7 +40,7 @@ function openSynthetic(pool,{contextFor}){
    if(actor.role==='manager'&&actor.school==='hani-acceptance-synthetic'){
     const candidates=require('../server/proposals.cjs').propose(actor,{id:teacher,school:actor.school,role:'teacher',label:scope.teacherLabel},
       reports.pendingIncidents(core.events(st,context),result),result.term);
-    data.proposals=candidates.map(x=>({body:x.body,partial:x.needsTimeContract}));
+    data.proposals=candidates.map(x=>({body:x.body,partial:x.partial}));
     data.stages=result.financial.informationalDraftStages.map(x=>x.hours);
    }
    delete data.financial.informationalDraftStages;

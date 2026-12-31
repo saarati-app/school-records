@@ -1,6 +1,6 @@
 'use strict';
 const {createHash}=require('node:crypto');
-const names={absence:'غياب',late:'تأخر',early:'خروج مبكر',midday:'خروج أثناء الدوام'};
+const names={absence:'غياب',late:'تأخر صباحي',early:'خروج قبل نهاية الدوام',midday:'خروج أثناء الدوام'};
 const ar=value=>String(value).replace(/[0-9]/g,n=>'٠١٢٣٤٥٦٧٨٩'[n]);
 const clock=n=>ar(Math.floor(n/60)+':'+String(n%60).padStart(2,'0'));
 // Generate candidate data in memory only. No write, signature, issue or payroll API.
@@ -15,9 +15,10 @@ function propose(actor,teacher,events,term){
   const detail=e.type==='absence'?'':' من '+clock(e.from)+' إلى '+clock(e.to);
   const body='طلب إفادة عن '+names[e.type]+' بتاريخ '+ar(e.day)+detail;
   // V5's final classification is absence-specific. Never turn a partial incident into a full-day absence.
-  const record=e.type==='absence'?require('../../../../server-development/sequential-policy.cjs').create(actor,id,body,slots,null,null,
-    {schema:1,teacher:teacher.id,teacherName:teacher.label,from:e.day,to:e.day}):null;
-  drafts.set(id,{id,version:e.sourceVersion,body,record,needsTimeContract:record===null});
+  const policy=require('../../../../server-development/sequential-policy.cjs');
+  const record=e.type==='absence'?policy.create(actor,id,body,slots,null,null,
+    {schema:1,teacher:teacher.id,teacherName:teacher.label,from:e.day,to:e.day}):require('./incident-contract.cjs').attach(policy.create(actor,id,body,slots),e);
+  drafts.set(id,{id,version:e.sourceVersion,body,record,needsTimeContract:false,partial:e.type!=='absence'});
  }
  return [...drafts.values()];
 }

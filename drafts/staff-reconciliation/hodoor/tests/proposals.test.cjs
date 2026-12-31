@@ -8,7 +8,8 @@ const st=core.ingest(core.newStore(),{attendance:[{teacher:'t1',day:term.from,st
 const ev=core.events(st,{schedule:{[term.to]:{from:'06:45',to:'11:33'}}});
 test('independent proposals, replay safe, no partial incident classified as absence',()=>{
  const list=propose(manager,teacher,[...ev,...ev],term);
- assert.equal(list.length,4);assert.equal(list.filter(x=>x.needsTimeContract).length,3);
+ assert.equal(list.length,4);assert.equal(list.filter(x=>x.partial).length,3);
+ assert.equal(list.filter(x=>x.record.hodoorIncident&&!x.record.accountability).length,3);
  assert.throws(()=>propose(teacher,teacher,ev,term));
  assert.throws(()=>propose(manager,{...teacher,school:'other'},ev,term));
 });
@@ -23,4 +24,21 @@ test('existing V5 policy in memory: manager, personal reply, signed director dec
  const final=policy.approve(manager,replied,3,{accepted:false,classification:'غياب دون عذر',reason:'سبب تجريبي',ink});
  assert.equal(final.accountability.excuseAccepted,false);
  assert.equal(final.accountability.reply,'إفادة تجريبية');assert(policy.verify(final));
+});
+
+test('partial incidents use central personal signature flow without absence classification',()=>{
+ const ink={version:1,strokes:[{width:0.1,points:[[0,0],[1,1]]}]};
+ for(const {record:r} of propose(manager,teacher,ev,term).filter(x=>x.partial)){
+  assert(!r.accountability);assert(r.hodoorIncident.minutes>0);
+  assert.throws(()=>policy.sign(teacher,r,1,'teacher',ink));
+  assert.throws(()=>policy.delegate(manager,r,1,'manager','other','test'));
+  const first=policy.sign(manager,r,1,'manager',ink);
+  assert.throws(()=>policy.sign(teacher,first,2,'teacher',ink,'remote',1,''));
+  const second=policy.sign(teacher,first,2,'teacher',ink,'remote',1,'إفادة تجريبية');
+  assert.throws(()=>policy.approve(manager,second,3,{accepted:false,classification:'غياب دون عذر',ink}));
+  const final=policy.approve(manager,second,3,{accepted:false,reason:'تجربة قرار',ink});
+  assert.equal(final.hodoorIncident.excuseAccepted,false);assert(policy.verify(final));
+  const tampered=structuredClone(final);tampered.hodoorIncident.minutes++;assert(!policy.verify(tampered));
+  assert.throws(()=>policy.reopen(manager,final,4,'test'));
+ }
 });

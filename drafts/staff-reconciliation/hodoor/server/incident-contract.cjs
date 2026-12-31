@@ -1,0 +1,45 @@
+'use strict';
+// Typed partial-duration inquiry: uses the existing central signing engine.
+// Only synthetic records can use this contract until authorized deployment.
+const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+const types={late:'تأخر صباحي',early:'خروج قبل نهاية الدوام',midday:'خروج أثناء الدوام'};
+const school='hani-acceptance-synthetic';
+const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
+const label=x=>types[x];
+function shape(r){
+ const x=r?.hodoorIncident,s=r?.slots;
+ if(r?.school!==school||!/^hodoor-[a-f0-9]{64}$/.test(r.id)||r.accountability||r.student||r.cleanDocument||
+ !x||x.schema!==1||!hex(x.eventKey)||!hex(x.sourceVersion)||!Object.hasOwn(types,x.type)||
+ require('./reconcile.cjs').day(x.day)!==x.day||!Number.isInteger(x.from)||!Number.isInteger(x.to)||x.from<0||x.to>1440||x.to<=x.from||
+ x.minutes!==x.to-x.from||typeof x.teacher!=='string'||typeof x.manager!=='string'||x.teacher===x.manager||
+ s?.length!==2||s[0].id!=='manager'||s[0].role!=='manager'||s[0].account!==x.manager||
+ s[1].id!=='teacher'||s[1].role!=='teacher'||s[1].account!==x.teacher)fail(409,'Invalid partial incident');
+ return x;
+}
+function attach(r,event){
+ const n={...r,hodoorIncident:{schema:1,eventKey:event.key,sourceVersion:event.sourceVersion,type:event.type,day:event.day,from:event.from,to:event.to,minutes:event.minutes,teacher:r.slots[1].account,manager:r.slots[0].account}};
+ shape(n);return n;
+}
+function guardSignature(a,r,slot,method){
+ const x=shape(r);if(a.school!==school||method==='proxy'||slot.account!==a.id||slot.delegation||a.id!==(slot.role==='teacher'?x.teacher:x.manager))fail(403,'Personal signature required');
+ return x;
+}
+function response(n,reply,attachments,validateText){
+ const x=shape(n);
+ x.reply=validateText(reply,'أدخل إفادة المعلم');
+ if(attachments!==undefined){
+  const items=require('../../../../server-development/message-attachments.cjs').validate(attachments);
+  if(items.some(i=>!['application/pdf','image/png','image/jpeg'].includes(i.type))||items.reduce((sum,i)=>sum+i.bytes.length,0)>5*1024*1024)fail(400,'مرفقات الإفادة: PDF أو صورة، إجمالي 5 ميغابايت');
+  if(items.length)x.attachments=items.map(i=>({name:i.name,type:i.type,sha:i.sha,data:i.bytes.toString('base64')}));
+ }
+}
+function decision(a,r,n,value,{validInk,validateText,genuine}){
+ const x=shape(r);if(a.id!==x.manager||a.school!==school||typeof x.reply!=='string'||!x.reply.trim()||!r.slots.every(s=>genuine(s,r.school)))fail(403,'Personal signatures and teacher response required');
+ if(!value||Array.isArray(value)||Object.keys(value).sort().join()!=='accepted,ink,reason'||typeof value.accepted!=='boolean'||!validInk(value.ink))fail(400,'Explicit accepted or rejected decision and director ink required');
+ const reason=validateText(value.reason,'اكتب سبب القرار');if(reason.length>500)fail(400,'سبب القرار لا يتجاوز ٥٠٠ حرف');
+ Object.assign(n.hodoorIncident,{excuseAccepted:value.accepted,reason,finalInk:JSON.parse(JSON.stringify(value.ink))});
+}
+function approved(r,{validInk,genuine}){
+ try{const x=shape(r);return r.approval.by===x.manager&&r.slots.every(s=>genuine(s,r.school))&&typeof x.reply==='string'&&!!x.reply.trim()&&typeof x.excuseAccepted==='boolean'&&typeof x.reason==='string'&&!!x.reason.trim()&&validInk(x.finalInk)}catch{return false}
+}
+module.exports={shape,attach,guardSignature,response,decision,approved,label};

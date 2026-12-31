@@ -7,6 +7,7 @@ const dateLabel=day=>{
  return hijri+' · '+day.replace(/[0-9]/g,n=>'٠١٢٣٤٥٦٧٨٩'[n]);
 };
 const work=x=>[x.scheduled?[x.scheduled.from,x.scheduled.to].join(' – ').replace(/[0-9]/g,n=>'٠١٢٣٤٥٦٧٨٩'[n]):'غير متاح',clock(x.arrival)+' – '+clock(x.departure)];
+const arabicDigits=s=>String(s).replace(/[0-9]/g,n=>'٠١٢٣٤٥٦٧٨٩'[n]);
 const ar=n=>new Intl.NumberFormat('ar-SA-u-nu-arab',{useGrouping:false}).format(n);
 const fmt=n=>n===null||n===undefined?'—':ar(Math.floor(n/60))+' س '+ar(n%60)+' د';
 const clock=n=>n===null||n===undefined?'—':ar(Math.floor(n/60)).padStart(2,'٠')+':'+ar(n%60).padStart(2,'٠');
@@ -16,7 +17,7 @@ export function renderSummary(root,data,{role,onDeclare,onDraft,onAcceptDocument
  root.replaceChildren();const cards=e('div',undefined,'hodoor-cards');for(const [label,value] of [['أيام الغياب',ar(data.counts.absenceDays)],['غياب بلا مرجع',ar(data.counts.unreferencedAbsenceDays)],['ساعات مقبولة',fmt(data.counts.acceptedMinutes)],['ساعات غير مقبولة',fmt(data.counts.rejectedMinutes)]]){const card=e('div',undefined,'hodoor-card');card.append(e('b',value),e('span',label));cards.append(card)}root.append(cards);
  const a=table('تقرير الغياب وبوابة التعلم',['التاريخ','حالة حضوري','المرجع','بوابة التعلم','القرار']);
  for(const x of data.absenceReport){
-  const tr=row(a.body,[dateLabel(x.day),x.rawStatus,x.مرجع.length?'يوجد مرجع':'بلا مرجع',x.learningPortal,x.نتيجة],x.red,x.مرجع.length>0);
+  const tr=row(a.body,[dateLabel(x.day),x.rawStatus,x.مرجع.length?['يوجد مرجع',...(x.نوع_الاستئذان||[]),...(x.حالة_حضوري||[])].filter(Boolean).join(' · '):'بلا مرجع',x.learningPortal,x.نتيجة],x.red,x.مرجع.length>0);
   if(!onDeclare||x.نوع!=='غياب')continue;
   const choices=role==='manager'?[['verified','تم التحقق'],['not-verified','لم يثبت الرفع']]:['verified','not-verified'].includes(x.learningPortalState)?[]:[['reported','تم الرفع'],['not-raised','لم يتم الرفع']];
   if(!choices.length)continue;
@@ -32,7 +33,8 @@ export function renderSummary(root,data,{role,onDeclare,onDraft,onAcceptDocument
   }
   tr.children[3].append(control);
  }if(!data.absenceReport.length)row(a.body,['لا توجد وقائع','','','','']);root.append(a.section);
- const t=table('التأخر والخروج والاستئذانات',['التاريخ','الدوام المعتمد','الحضور الفعلي','الواقعة','الوقت','المدة','حالة المصدر والمراجعة']);for(const d of data.timeReport)for(const x of d.incidents)row(t.body,[dateLabel(d.day),...work(x),x.نوع,clock(x.من)+' – '+clock(x.إلى),x.مدة_الطلب!==undefined?'طلب '+fmt(x.مدة_الطلب):fmt(x.مدة),[...x.حالة_حضوري,x.نتيجة].join(' · ')],x.red,Boolean(x.مرجع?.length));if(!data.timeReport.length)row(t.body,['لا توجد وقائع','','','','','','']);root.append(t.section);
+ const t=table('التأخر والخروج والاستئذانات',['التاريخ','الدوام المعتمد','الحضور الفعلي','الواقعة','الوقت','المدة','حالة المصدر والمراجعة']);for(const d of data.timeReport)for(const x of d.incidents)row(t.body,[dateLabel(d.day),...work(x),x.نوع,clock(x.من)+' – '+clock(x.إلى),x.مدة_الطلب!==undefined?(x.مدة_الطلب===null?'مدة تحتاج مراجعة':'طلب '+fmt(x.مدة_الطلب)):fmt(x.مدة),arabicDigits([...x.حالة_حضوري,x.نتيجة].join(' · '))],x.red,Boolean(x.مرجع?.length));if(!data.timeReport.length)row(t.body,['لا توجد وقائع','','','','','','']);root.append(t.section);
+ root.append(e('p','الخروج أثناء الدوام: التقرير الحالي لا يثبت وقت الخروج والعودة؛ لا يُحتسب طلب الاستئذان وحده مدة هدر، وتُراجع الحالات بلا أوقات موثقة.','hodoor-note'));
  const annual=e('p','رصيد الهدر غير المقبول في السنة المالية '+ar(data.financial.year)+': '+fmt(data.financial.reviewedUnacceptedMinutes),'hodoor-note');root.append(annual);
  if(data.proposals?.length){
   const section=e('section',undefined,'hodoor-section');

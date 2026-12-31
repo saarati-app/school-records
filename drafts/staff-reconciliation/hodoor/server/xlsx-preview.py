@@ -78,12 +78,20 @@ def decode(path,kind,mapping):
                 st=PERMISSIONS.get(norm(g('status')))
                 if not st:issue(i,'unknown-permission-state');continue
                 a,b=date(g('from_date')),date(g('to_date'))
-                if a!=b:issue(i,'multi-day-permission-review');continue
+                if a>b or (b-a).days>366:issue(i,'invalid-permission-range');continue
                 f,t=clock(g('from')),clock(g('to'))
-                if f=='-' or t=='-' or f>=t:issue(i,'permission-interval-review');continue
                 req=norm(g('request'))
                 if not re.fullmatch(r'[A-Za-z0-9_-]{1,100}',req):issue(i,'invalid-request-number');continue
-                result.append({'teacher':teacher,'day':a.isoformat(),'requestId':req,'status':st,'from':f,'to':t,'type':norm(g('type'))[:100]})
+                if a==b and f!='-' and t!='-' and f<t:
+                    result.append({'teacher':teacher,'day':a.isoformat(),'requestId':req,'status':st,'from':f,'to':t,'type':norm(g('type'))[:100]})
+                elif a!=b or f=='-' or t=='-':
+                    # Preserve the source date range and endpoints, but never
+                    # assume these are repeated daily or actual exit punches.
+                    for n in range((b-a).days+1):
+                        if len(result)>=20000:raise ValueError('expanded rows exceed limit')
+                        result.append({'teacher':teacher,'day':(a+dt.timedelta(days=n)).isoformat(),'requestId':req,'status':st,'from':'-','to':'-','type':norm(g('type'))[:100],
+                            'scope':'range-review' if a!=b else 'untimed-review','originFromDay':a.isoformat(),'originToDay':b.isoformat(),'originFromClock':f,'originToClock':t})
+                else:issue(i,'permission-interval-review');continue
         except (ValueError,TypeError):issue(i,'invalid-date-time-or-formula')
     return {'fileDigest':hashlib.sha256(path.getbuffer() if hasattr(path,'getbuffer') else Path(path).read_bytes()).hexdigest(),'kind':kind,'headerRow':first+1,'records':result,'issues':issues,'requiresReview':bool(issues)}
 if __name__=='__main__':

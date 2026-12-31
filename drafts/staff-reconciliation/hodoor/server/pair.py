@@ -11,11 +11,13 @@ columns = {
     "permissions": ["teacher","day","requestId","status","type","from","to"],
 }
 
-def workbook(kind, rows):
+extra_permission_columns = ['scope','originFromDay','originToDay','originFromClock','originToClock']
+
+def workbook(kind, rows, header=None):
     out = io.BytesIO()
     book = Workbook(write_only=True)
     sheet = book.create_sheet(kind)
-    sheet.append(columns[kind])
+    sheet.append(header or columns[kind])
     for row in rows:
         sheet.append(list(row))
     book.save(out)
@@ -45,6 +47,7 @@ def receive(payload, directory):
                 return True
         mapping = Codes()
         files = {}
+        file_columns = dict(columns)
         staff = set()
         attendance_days = set()
         if ("from" in payload) != ("to" in payload):
@@ -59,7 +62,21 @@ def receive(payload, directory):
             if decoded["issues"]:
                 raise ValueError("Incomplete")
             rows = {}
+            if kind=="permissions" and any(r.get("scope") for r in decoded["records"]):
+                file_columns[kind]=columns[kind]+extra_permission_columns
+            attendance_dates=[d for _,d in attendance_days]
+            active_start=min(attendance_dates) if attendance_dates else None
+            active_end=max(attendance_dates) if attendance_dates else None
+            dropped_ranges=set()
+            kept_ranges=set()
             for r in decoded["records"]:
+                if kind=="permissions" and r.get("scope"):
+                    if r["teacher"] not in staff:
+                        raise ValueError("Unknown staff")
+                    if not active_start<=r["day"]<=active_end or "from" in payload and not payload["from"]<=r["day"]<=payload["to"]:
+                        dropped_ranges.add((r["teacher"],r["requestId"]))
+                        continue
+                    kept_ranges.add((r["teacher"],r["requestId"]))
                 if "from" in payload and not payload["from"]<=r["day"]<=payload["to"]:
                     raise ValueError("Wrong period")
                 key = (r["teacher"],r["day"])
@@ -67,16 +84,18 @@ def receive(payload, directory):
                     staff.add(r["teacher"])
                     attendance_days.add((r["teacher"],r["day"]))
                 else:
-                    if (r["teacher"],r["day"]) not in attendance_days:
+                    if not r.get("scope") and (r["teacher"],r["day"]) not in attendance_days:
                         raise ValueError("Unknown staff")
                     r["requestId"] = token("request",r["requestId"])
                     key += (r["requestId"],)
                     if r["type"] not in ("شخصي","مهمة عمل","طبي"):
                         r["type"]="أخرى"
-                value = tuple(r[c] for c in columns[kind])
+                value = tuple(r.get(c) for c in file_columns[kind])
                 if key in rows and rows[key]!=value:
                     raise ValueError("Conflicting data")
                 rows[key] = value
+            if dropped_ranges-kept_ranges:
+                raise ValueError("Permission outside observed report")
             files[kind] = sorted(rows.values())
         if not staff:
             raise ValueError("Missing attendance")
@@ -84,7 +103,7 @@ def receive(payload, directory):
         duplicate = bool(database.execute("SELECT 1 FROM pairs WHERE receipt=?",(digest,)).fetchone())
         if not duplicate:
             database.execute("INSERT INTO pairs(receipt,attendance,permissions) VALUES(?,?,?)",
-                (digest,workbook("attendance",files["attendance"]),workbook("permissions",files["permissions"])))
+                (digest,workbook("attendance",files["attendance"]),workbook("permissions",files["permissions"],file_columns["permissions"])))
         database.commit()
         days = [r[1] for r in files["attendance"]]
         return {"id":digest,"duplicate":duplicate,"files":2,"from":min(days),"to":max(days),"state":"pending-review"}
@@ -109,10 +128,11 @@ def read_pair(receipt, directory):
             raise ValueError("Stored workbook type mismatch")
         rows = list(book.active.values)
         book.close()
-        if list(rows[0]) != columns[kind] or len(rows)>20001:
+        header=list(rows[0])
+        if (header != columns[kind] and not (kind=="permissions" and header==columns[kind]+extra_permission_columns)) or len(rows)>20001:
             raise ValueError("Stored workbook schema mismatch")
         canonical[kind] = rows[1:]
-        out[kind] = [dict(zip(columns[kind],row)) for row in rows[1:]]
+        out[kind] = [dict(zip(header,row)) for row in rows[1:]]
     digest = hashlib.sha256(json.dumps(canonical,sort_keys=True,separators=(',',':')).encode()).hexdigest()
     if not hmac.compare_digest(digest,receipt):
         raise ValueError("Stored receipt mismatch")

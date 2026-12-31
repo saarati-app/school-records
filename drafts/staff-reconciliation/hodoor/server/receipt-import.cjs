@@ -33,13 +33,13 @@ function resolvePair(pair,bindings){
  }
  const days=new Set(pair.attendance.map(x=>JSON.stringify([x.teacher,core.day(x.day)])));
  function bind(r){const day=core.day(r.day),teacher=used.get(r.teacher);
-  if(day<from||day>to||!teacher||!days.has(JSON.stringify([r.teacher,day])))fail(422,'Conflicting receipt row');
+  if(day<from||day>to||!teacher||(!r.scope&&!days.has(JSON.stringify([r.teacher,day]))))fail(422,'Conflicting receipt row');
   return {teacher,day};
  }
  const attendance=pair.attendance.map(r=>({...bind(r),state:r.state,arrival:r.arrival,departure:r.departure,exits:[]}));
  const permissions=pair.permissions.map(r=>{
   if(!hex(r.requestId))fail(422,'Invalid coded request');
-  return {...bind(r),requestId:r.requestId,status:r.status,type:r.type,from:r.from,to:r.to};
+  return {...bind(r),requestId:r.requestId,status:r.status,type:r.type,from:r.from,to:r.to,...(r.scope?{scope:r.scope,originFromDay:r.originFromDay,originToDay:r.originToDay,originFromClock:r.originFromClock,originToClock:r.originToClock}:{})};
  });
  if(core.ingest(core.newStore(),{attendance,permissions}).requiresReview)fail(409,'Conflicting observations');
  return {from,to,attendanceDigest:pair.attendanceDigest,permissionDigest:pair.permissionDigest,attendance,permissions};

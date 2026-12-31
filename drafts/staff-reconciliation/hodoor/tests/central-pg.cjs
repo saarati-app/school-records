@@ -121,5 +121,15 @@ const personal={method:'GET',url:'/api/signing/staff-reconciliation/hodoor/repor
   const corrected=await read(pool,req('GET'),manager,'report');assert(corrected.stageDrafts.some(x=>x.hours===7&&x.state==='needs-review'));
   await assert.rejects(stagePdf(pool,stageReq,manager),/Current draft requires review/);
   console.log('Actual threshold PDF only for the manager; altered source blocks stale referral preview.');
+  // Store a date-range reference without manufacturing a daily permission duration.
+  const range={from:'2027-01-03',to:'2027-01-04',attendanceDigest:'a'.repeat(64),permissionDigest:'f'.repeat(64),attendance:[{teacher:other.id,day:'2027-01-03',state:'absent',arrival:'-',departure:'-'}],permissions:['2027-01-03','2027-01-04'].map(day=>({teacher:other.id,day,requestId:'SYNTHETIC-RANGE',status:'approved',type:'مهمة عمل',from:'-',to:'-',scope:'range-review',originFromDay:'2027-01-03',originToDay:'2027-01-04',originFromClock:'08:00',originToClock:'09:00'}))};
+  const rp=await storage.preview(manager,range);assert.equal((await storage.commit(manager,range,rp.reviewToken)).changes,3);
+  const rr=await read(pool,{...req('GET',other.id),url:req('GET',other.id).url.replace('financialYear=2026','financialYear=2027')},manager,'report');
+  assert.equal(rr.counts.absenceDays,1);assert.equal(rr.counts.unreferencedAbsenceDays,0);
+  assert.equal(rr.counts.acceptedMinutes,15);assert.equal(rr.counts.rejectedMinutes,0);
+  assert.equal(rr.timeReport.flatMap(x=>x.incidents).filter(x=>x.مدة_الطلب===null).length,2);
+  assert.equal(rr.financial.reviewedUnacceptedMinutes,0);
+  console.log('Actual PostgreSQL: untimed multi-day source remains visible without invented daily minutes or duplicate absence inquiry.');
+
  }finally{await browser?.close();await pool.end();fs.rmSync(tmp,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});

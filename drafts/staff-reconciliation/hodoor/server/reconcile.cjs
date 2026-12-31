@@ -21,7 +21,12 @@ function ingest(store,{attendance=[],permissions=[]}){
   if(conflicts.length)return{store,adds:0,changes:0,same:0,conflicts,requiresReview:true};
   for(const [k,x] of seen)put(next.observations,k,x);
   const permits=new Map();
-  for(const r of permissions){checkTeacher(r.teacher);if(!checkRef(r.requestId)||!['approved','rejected','pending'].includes(r.status))throw Error('invalid permission');const x={teacher:r.teacher,requestId:r.requestId,day:day(r.day),from:time(r.from),to:time(r.to),status:r.status,type:normalize(r.type).slice(0,100)};if(x.from===null||x.to===null||x.to<=x.from)throw Error('precise permission interval expected');const k=uid('permission',x.teacher,x.requestId,x.day);if(permits.has(k)&&JSON.stringify(permits.get(k))!==JSON.stringify(x))conflicts.push(k);else permits.set(k,x)}
+  for(const r of permissions){checkTeacher(r.teacher);if(!checkRef(r.requestId)||!['approved','rejected','pending'].includes(r.status))throw Error('invalid permission');const x={teacher:r.teacher,requestId:r.requestId,day:day(r.day),from:time(r.from),to:time(r.to),status:r.status,type:normalize(r.type).slice(0,100)};if(r.scope){
+   if(!['range-review','untimed-review'].includes(r.scope)||x.from!==null||x.to!==null)throw Error('invalid untimed permission');
+   const a=day(r.originFromDay),b=day(r.originToDay),f=time(r.originFromClock),t=time(r.originToClock);
+   if(a>b||Date.parse(b)-Date.parse(a)>366*864e5||x.day<a||x.day>b||(r.scope==='range-review')!==(a!==b))throw Error('invalid origin range');
+   Object.assign(x,{scope:r.scope,originFromDay:a,originToDay:b,originFromClock:f,originToClock:t});
+  }else if(x.from===null||x.to===null||x.to<=x.from)throw Error('precise permission interval expected');const k=uid('permission',x.teacher,x.requestId,x.day);if(permits.has(k)&&JSON.stringify(permits.get(k))!==JSON.stringify(x))conflicts.push(k);else permits.set(k,x)}
   if(conflicts.length)return{store,adds:0,changes:0,same:0,conflicts,requiresReview:true};
   for(const [k,x] of permits)put(next.permissions,k,x);
   return{store:next,adds,changes,same,conflicts,requiresReview:false}
@@ -37,14 +42,14 @@ function events(store,{schedule,calendar={},schoolReferences=[]}){
  });
  let output=[];for(const a of store.observations.values()){
  const d=a.day,cal=calendar[d],s=schedule[d];if(weekend(d)||['official','extended'].includes(cal))continue;
- const emit=(type,f,t)=>{const key=uid('event',a.teacher,d,type,f,t);const refs=[...store.permissions.values()].filter(p=>p.teacher===a.teacher&&p.day===d&&(type!=='absence'&&p.from<t&&p.to>f)).sort((x,y)=>x.requestId.localeCompare(y.requestId));const linked=verified.filter(r=>r.teacher===a.teacher&&r.day===d&&r.type===type&&r.from===f&&r.to===t).sort((x,y)=>x.referenceId.localeCompare(y.referenceId));const version=uid(a,refs,linked,cal??null,s??null);const saved=store.review.get(key)||null;const review=saved?.sourceVersion===version?saved:null;const coverage=refs.map(p=>p.status);
+ const emit=(type,f,t)=>{const key=uid('event',a.teacher,d,type,f,t);const refs=[...store.permissions.values()].filter(p=>p.teacher===a.teacher&&p.day===d&&(type==='absence'?!!p.scope:!p.scope&&p.from<t&&p.to>f)).sort((x,y)=>x.requestId.localeCompare(y.requestId));const linked=verified.filter(r=>r.teacher===a.teacher&&r.day===d&&r.type===type&&r.from===f&&r.to===t).sort((x,y)=>x.referenceId.localeCompare(y.referenceId));const version=uid(a,refs,linked,cal??null,s??null);const saved=store.review.get(key)||null;const review=saved?.sourceVersion===version?saved:null;const coverage=refs.map(p=>p.status);
  const covered=[];if(f!==null)for(const [lo,hi] of refs.map(p=>[Math.max(f,p.from),Math.min(t,p.to)]).filter(([lo,hi])=>hi>lo).sort((x,y)=>x[0]-y[0])){
   const previous=covered.at(-1);if(previous&&lo<=previous[1])previous[1]=Math.max(previous[1],hi);else covered.push([lo,hi]);
  }
  const matchedMinutes=covered.reduce((n,[lo,hi])=>n+hi-lo,0);
  // Rejected source is never itself a final HR decision. Manager review explicitly provided.
  const state=review?.decision||(!refs.length&&!linked.length?'missing':coverage.includes('pending')?'pending':'source-reference');
- output.push({key,teacher:a.teacher,day:d,type,from:f,to:t,minutes:f===null?0:t-f,sourceStatus:refs.map(p=>({requestId:p.requestId,status:p.status,type:p.type,from:p.from,to:p.to})),permissionCoverage:f===null?null:{matchedMinutes,uncoveredMinutes:t-f-matchedMinutes},schoolReferences:linked.map(r=>r.referenceId),managerDecision:review?.decision||null,decisionDocumented:!!review?.evidenceRef,state,red:!refs.length&&!linked.length,needsReview:!review,sourceVersion:version})
+ output.push({key,teacher:a.teacher,day:d,type,from:f,to:t,minutes:f===null?0:t-f,sourceStatus:refs.map(p=>({requestId:p.requestId,status:p.status,type:p.type,from:p.from,to:p.to,...(p.scope?{scope:p.scope}:{})})),permissionCoverage:f===null?null:{matchedMinutes,uncoveredMinutes:t-f-matchedMinutes},schoolReferences:linked.map(r=>r.referenceId),managerDecision:review?.decision||null,decisionDocumented:!!review?.evidenceRef,state,red:!refs.length&&!linked.length,needsReview:!review,sourceVersion:version})
  };
  if(cal==='calendar-review'){output.push({key:uid('calendar-review',a.teacher,d),teacher:a.teacher,day:d,state:'calendar-conflict-or-legacy',red:false,needsReview:true});continue}
  if(cal==='remote'){const linked=verified.filter(r=>r.teacher===a.teacher&&r.day===d&&r.type==='remote');output.push({key:uid('remote',a.teacher,d),teacher:a.teacher,day:d,state:linked.length?'remote-reference':'remote-evidence-needed',schoolReferences:linked.map(r=>r.referenceId),red:false,needsReview:!linked.length});continue}

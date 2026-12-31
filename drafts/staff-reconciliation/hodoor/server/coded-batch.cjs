@@ -16,7 +16,7 @@ function coded(batch,from,to){
  const attendance=batch.attendance.map(r=>({...base(r),state:r.state,arrival:r.arrival,departure:r.departure,exits:(r.exits||[]).map(x=>({from:x.from,to:x.to}))}));
  const permissions=batch.permissions.map(r=>{
   if(typeof r.requestId!=='string'||!code.test(r.requestId))throw Error('Coded request required');
-  return {...base(r),requestId:r.requestId,from:r.from,to:r.to,status:r.status,type:['شخصي','مهمة عمل','طبي'].includes(r.type)?r.type:'أخرى'};
+  return {...base(r),requestId:r.requestId,from:r.from,to:r.to,status:r.status,...(r.scope?{scope:r.scope,originFromDay:r.originFromDay,originToDay:r.originToDay,originFromClock:r.originFromClock,originToClock:r.originToClock}:{}),type:['شخصي','مهمة عمل','طبي'].includes(r.type)?r.type:'أخرى'};
  });
  for(const x of [...attendance,...permissions]){
   for(const t of [x.from,x.to,x.arrival,x.departure,...(x.exits||[]).flatMap(e=>[e.from,e.to])]){

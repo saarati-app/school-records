@@ -64,3 +64,39 @@ test('school and manager gate before reading receipt',async()=>{
  await assert.rejects(s.preview({id:'acceptance-manager'},'e'.repeat(64)),/Synthetic database/);
  assert.equal(reads,0);
 });
+test('multi-day and untimed permissions remain documented source references, never invent daily durations',async()=>{
+ const home=fs.mkdtempSync(path.join(os.tmpdir(),'range-receipt-'));
+ try{
+  const dir=path.join(home,'.hani-hodoor-acceptance');fs.mkdirSync(dir);
+  execFileSync(python,['-c',`from openpyxl import Workbook
+from pathlib import Path
+import sys
+p=Path(sys.argv[1])
+def save(name,headers,rows):
+ w=Workbook();s=w.active;s.append([]);s.append(['SYNTHETIC']);s.append([]);s.append(headers)
+ for r in rows:s.append(r)
+ w.save(p/name)
+save('attendance.xlsx',['السجل المدني','التاريخ','حالة التحضير','توقيت الحضور','توقيت الإنصراف'],[
+ ['TEST-A','2026-12-30','غياب','-','-'],['TEST-A','2026-12-31','مكتمل','07:00','11:33'],['TEST-A','2027-01-03','مكتمل','06:45','11:33']])
+save('permissions.xlsx',['رقم الطلب','السجل المدني','حالة الطلب','نوع الطلب','من وقت','إلى وقت','من تاريخ','إلى تاريخ'],[
+ ['REQ-X','TEST-A','مقبول','مهمة عمل','08:00','09:00','2026-12-29','2027-01-02'],
+ ['REQ-Y','TEST-A','مقبول','مهمة عمل','-','-','2027-01-03','2027-01-03']])
+`,home]);
+  const payload=Object.fromEntries(['attendance','permissions'].map(k=>[k,fs.readFileSync(path.join(home,k+'.xlsx')).toString('base64')]));
+  const receive=()=>JSON.parse(execFileSync(python,['-I','-B',path.join(__dirname,'../server/pair.py'),dir],{input:JSON.stringify(payload),stdio:['pipe','pipe','pipe']}));
+  const r=receive();assert.equal(receive().id,r.id);
+  const stored=await readReceipt(r.id,dir);
+  assert.equal(stored.permissions.length,5);
+  assert(stored.permissions.every(p=>p.from==='-'&&p.to==='-'));
+  assert.equal(stored.permissions[0].originFromDay,'2026-12-29');assert.equal(stored.permissions[0].originFromClock,'08:00');
+  const decoded=resolvePair(stored,new Map([[1,'t1']])),st=core.ingest(core.newStore(),decoded).store;
+  const context={schedule:{'2026-12-31':{from:'06:45',to:'11:33'},'2027-01-03':{from:'06:45',to:'11:33'}}};
+  const events=core.events(st,context);assert.equal(events.length,2);
+  assert.equal(events.find(e=>e.type==='absence').red,false);assert.equal(events.find(e=>e.type==='late').red,true);
+  const report=require('../server/reports.cjs').view(st,context,{actor:{role:'teacher',id:'t1'},teacher:'t1',termFrom:'2026-12-30',termTo:'2027-01-03',financialYear:'2027'});
+  assert.equal(report.counts.acceptedMinutes,0);assert.equal(report.counts.rejectedMinutes,0);assert.equal(report.counts.absenceDays,1);
+  assert.equal(report.timeReport.flatMap(x=>x.incidents).filter(x=>x.نوع==='طلب استئذان (حضوري)').length,3);
+  assert(report.timeReport.flatMap(x=>x.incidents).filter(x=>x.نوع==='طلب استئذان (حضوري)').every(x=>x.مدة_الطلب===null));
+  assert.doesNotMatch(JSON.stringify(stored),/TEST-A|REQ-X|REQ-Y/);
+ }finally{fs.rmSync(home,{recursive:true,force:true})}
+});

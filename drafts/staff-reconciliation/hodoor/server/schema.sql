@@ -71,6 +71,8 @@ CREATE TABLE hani_hodoor_v2_draft_stage (
  financial_year integer NOT NULL CHECK(financial_year BETWEEN 2020 AND 2200),
  threshold_hours integer NOT NULL CHECK(threshold_hours BETWEEN 2 AND 7),
  state text NOT NULL CHECK(state IN ('draft','needs-review','closed')),
+ source_digest text NOT NULL CHECK(source_digest ~ '^[a-f0-9]{64}$'),
+ crossed_day date NOT NULL, crossed_minutes integer NOT NULL CHECK(crossed_minutes>=threshold_hours*60),
  PRIMARY KEY(school,teacher,financial_year,threshold_hours)
 );
 CREATE INDEX hani_hodoor_v2_revision_school_day ON hani_hodoor_v2_revision(school,day,teacher);

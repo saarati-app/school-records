@@ -45,5 +45,20 @@ const personal={method:'GET',url:'/api/signing/staff-reconciliation/hodoor/repor
   assert.equal((await pool.query('SELECT count(*) FROM hani_staff_ledger')).rows[0].count,'0');
   assert.equal((await pool.query('SELECT count(*) FROM hani_sign_records')).rows[0].count,'1');
   console.log('Actual PostgreSQL + two Excel files + cumulative receipt + central task/role isolation + two personal test signatures + final director test decision + archived PDF + 15 minutes passed.');
+  // Extra synthetic dated observations; no official source or real person.
+  const more=[['2026-12-27','07:30',true],['2026-12-28','08:45',false],['2026-12-29','08:45',false],['2026-12-30','09:30',false]];
+  const raw={from:'2026-12-27',to:'2026-12-30',attendanceDigest:'c'.repeat(64),permissionDigest:'d'.repeat(64),attendance:more.map(([day,arrival])=>({teacher:teacher.id,day,state:'present',arrival,departure:'11:33',exits:[]})),permissions:[]};
+  const storage=require('../server/storage.cjs').open(pool),p2=await storage.preview(manager,raw);await storage.commit(manager,raw,p2.reviewToken);
+  for(const [date,arrival,accepted] of more){
+   const report=await read(pool,req('GET'),manager,'report');const prop=report.proposals.find(x=>x.partial&&x.body.includes(date.replace(/[0-9]/g,n=>'٠١٢٣٤٥٦٧٨٩'[n]))&&x.body.includes('تأخر صباحي'));assert(prop);
+   const rec=await createDraft(pool,req('POST'),manager,{id:prop.id,version:prop.version});
+   const one=await store.change(manager,rec.id,1,'sign',{slot:'manager',ink,method:'remote',size:1});
+   const two=await store.change(teacher,rec.id,one.version,'sign',{slot:'teacher',ink,method:'remote',size:1,reply:'إفادة اختبار وهمية'});
+   await store.change(manager,rec.id,two.version,'approve',{decision:{accepted,reason:'قرار اختبار وهمي',ink}});
+  }
+  const fin=await read(pool,req('GET'),manager,'report');assert.equal(fin.counts.rejectedMinutes,420);assert.equal(fin.counts.acceptedMinutes,45);assert.deepEqual(fin.stageDrafts.map(x=>x.hours),[2,3,4,5,6,7]);assert(fin.stageDrafts.every(x=>x.state==='draft'));assert.equal((await pool.query('SELECT count(*) FROM hani_staff_ledger')).rows[0].count,'0');
+  const c=await pool.connect();try{await c.query('BEGIN');await require('../server/thresholds.cjs').refresh(c,school,teacher.id,'2026');await c.query('COMMIT')}finally{c.release()}
+  assert.equal((await pool.query('SELECT count(*) FROM hani_hodoor_v2_draft_stage')).rows[0].count,'6');
+  console.log('Actual PostgreSQL crossed 2–7 hours once; 45 accepted minutes excluded; six drafts only; no absence/payroll action.');
  }finally{await pool.end();fs.rmSync(tmp,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});

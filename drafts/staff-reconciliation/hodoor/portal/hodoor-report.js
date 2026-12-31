@@ -44,7 +44,10 @@ export function renderSummary(root,data,{role,onDeclare,onDraft}={}){
   }
   root.append(section);
  }
- if(data.stages?.length)root.append(e('p','حدود تجريبية للمراجعة بالساعات · '+data.stages.map(ar).join('، ')+' · لم يصدر تنبيه أو حسم','hodoor-note'));
+ if(data.stageDrafts?.length){const s=table('التنبيهات ومسودات الحسم (للمراجعة)',['بلوغ الساعات','المسودة','تاريخ بلوغ الرصيد','الحالة']);
+ for(const x of data.stageDrafts)row(s.body,[ar(x.hours)+' ساعات',x.label,dateLabel(x.day),x.state==='needs-review'?'تغير المصدر — تحتاج مراجعة':x.state==='closed'?'مغلقة':'مسودة لم تُرسل'],x.state==='needs-review');
+ root.append(s.section);
+ }else if(data.stages?.length)root.append(e('p','حدود تجريبية للمراجعة بالساعات · '+data.stages.map(ar).join('، ')+' · لم يصدر تنبيه أو حسم','hodoor-note'));
 }
 export async function mount(root,ctx){
  if(!['manager','teacher'].includes(ctx.me?.role))throw Error('غير مصرح');

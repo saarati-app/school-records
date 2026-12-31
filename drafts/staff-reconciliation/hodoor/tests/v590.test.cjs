@@ -23,6 +23,7 @@ function prepare(role='teacher',options={}){
   else if(sql.includes("state->'hodoorIncident'"))rows=records.map(state=>({state}));
   else if(sql.includes('hani_sign_records'))rows=[];
   else if(sql.includes('hani_hodoor_v2_portal'))rows=options.portal||[];
+  else if(sql.includes('hani_hodoor_v2_draft_stage'))rows=[];
   else if(sql.includes('hani_school_calendar_events'))rows=options.closed?[{state:'active',from_day:day,to_day:day,day_mode:'holiday',kind:'official',nonworking:true}]:[];
   else if(!/^(BEGIN|COMMIT|ROLLBACK|SELECT event_key|SELECT pg_advisory_xact_lock)/.test(sql))throw Error('Unexpected SQL');
   return {rows,rowCount:rows.length}

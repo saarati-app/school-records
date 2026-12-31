@@ -78,7 +78,7 @@ async function roster(c,actor){
  if(q.rows.some(x=>!x.label?.trim())||new Set(q.rows.map(x=>x.id)).size!==q.rows.length)fail(409,'Ambiguous staff binding');
  return q.rows;
 }
-async function read(pool,req,session,kind,command=null){
+async function read(pool,req,session,kind,command=null,stageHours=null){
  if(command?req.method!=='POST'||kind!=='report':req.method!=='GET')fail(405,'Invalid method');
  const url=new URL(req.url,'http://localhost'),q=url.searchParams;
  if(q.getAll('teacher').length>1||q.getAll('financialYear').length>1)fail(400,'Duplicate selector');
@@ -87,7 +87,7 @@ async function read(pool,req,session,kind,command=null){
   await c.query(command?'BEGIN':'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   const actor=(await c.query("SELECT id,school,role FROM hani_sign_accounts WHERE id=$1 AND active AND school=$2 AND current_database()='hani_acceptance'",[session.id,school])).rows[0];
   if(!actor||!['manager','teacher'].includes(actor.role))fail(403,'Forbidden');
-  if(actor.role==='teacher'&&(kind!=='report'||q.has('teacher')||command))fail(403,'Personal scope only');
+  if(actor.role==='teacher'&&(kind!=='report'||q.has('teacher')||command||stageHours!==null))fail(403,'Personal scope only');
   if(command)await require('./draft-service.cjs').lock(c,actor.school);
   const teachers=await roster(c,actor);
   let out;
@@ -106,8 +106,13 @@ async function read(pool,req,session,kind,command=null){
    if(!/^20\d\d$/.test(financialYear)||Math.abs(Number(financialYear)-Number(row.termFrom.slice(0,4)))>1)fail(400,'Invalid financial year');
    const scope={...row,financialYear,teacherLabel:selected.label};
    const candidateSink=command?({actor,candidates,events})=>require('./draft-service.cjs').materialize(c,{actor,candidate:candidates.find(x=>x.id===command.id),events,scope:{...term,from:row.termFrom,to:row.termTo,revision:row.revision},...command}):undefined;
-   out=await openSynthetic(pool,{contextFor}).personal(session,{teacher,scope,transaction:c,candidateSink});
-   if(!command)out.label=selected.label;
+   const stageSink=stageHours===null?undefined:({current,saved,teacherLabel,year})=>{
+    const existing=saved.find(x=>x.threshold_hours===stageHours),stage=current.stages.find(x=>x.hours===stageHours);
+    if(!existing||existing.state!=='draft'||!stage||existing.source_digest!==stage.digest)fail(409,'Current draft requires review');
+    return {teacherLabel,year,stage};
+   };
+   out=await openSynthetic(pool,{contextFor}).personal(session,{teacher,scope,transaction:c,candidateSink,stageSink});
+   if(!command&&stageHours===null)out.label=selected.label;
   }else fail(404,'Unknown view');
   await c.query('COMMIT');return out;
  }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
@@ -116,4 +121,10 @@ async function createDraft(pool,req,session,command){
  if(!command||Object.keys(command).sort().join()!=='id,version'||!/^hodoor-[a-f0-9]{64}$/.test(command.id)||!/^[a-f0-9]{64}$/.test(command.version))fail(400,'Invalid draft selection');
  return read(pool,req,session,'report',command);
 }
-module.exports={read,contextFor,createDraft};
+async function stagePdf(pool,req,session){
+ const q=new URL(req.url,'http://localhost').searchParams;
+ if(q.getAll('hours').length!==1||!/[2-7]/.test(q.get('hours')||'')||!['2','3','4','5','6','7'].includes(q.get('hours')))fail(400,'Invalid stage');
+ const data=await read(pool,req,session,'report',null,Number(q.get('hours')));
+ return require('./threshold-pdf.cjs').render(data);
+}
+module.exports={read,contextFor,createDraft,stagePdf};

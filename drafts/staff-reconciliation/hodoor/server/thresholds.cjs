@@ -10,11 +10,11 @@ function plan(events,teacher,year){
  year=String(year);if(!/^20\d{2}$/.test(year))throw Error('Invalid financial year');
  const rows=events.filter(e=>e.teacher===teacher&&e.day?.startsWith(year+'-')&&['late','early','midday'].includes(e.type)&&e.managerDecision==='rejected')
   .sort((a,b)=>a.day.localeCompare(b.day)||a.from-b.from||a.to-b.to||a.key.localeCompare(b.key));
- const seen=new Set(),prefix=[],out=[];let minutes=0;
+ const seen=new Set(),prefix=[],details=[],out=[];let minutes=0;
  for(const e of rows){
   if(seen.has(e.key)||!hex(e.key)||!hex(e.sourceVersion)||!Number.isInteger(e.minutes)||e.minutes<=0||e.minutes!==e.to-e.from)throw Error('Invalid reviewed occurrence');
-  seen.add(e.key);prefix.push([e.key,e.sourceVersion,e.minutes]);minutes+=e.minutes;
-  for(const h of stages)if(minutes>=h*60&&!out.some(x=>x.hours===h))out.push({hours:h,day:e.day,minutes,digest:digest(prefix),label:label(h)});
+  seen.add(e.key);prefix.push([e.key,e.sourceVersion,e.minutes]);details.push({day:e.day,type:e.type,from:e.from,to:e.to,minutes:e.minutes});minutes+=e.minutes;
+  for(const h of stages)if(minutes>=h*60&&!out.some(x=>x.hours===h))out.push({hours:h,day:e.day,minutes,digest:digest(prefix),label:label(h),details:[...details]});
  }
  return {minutes,stages:out};
 }

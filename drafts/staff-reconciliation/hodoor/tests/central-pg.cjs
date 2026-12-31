@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{execFileSync}=require('node:child_process'),{Pool}=require('pg');
 const url=new URL(process.env.HODOOR_TEST_DATABASE_URL||'http://invalid');
 if(process.env.HODOOR_TEST_CONFIRM!=='DISPOSABLE_SYNTHETIC_ONLY'||url.protocol!=='postgresql:'||url.hostname!=='127.0.0.1'||url.pathname!=='/hani_acceptance')throw Error('Fresh local acceptance DB required');
-const {read,createDraft}=require('../server/v590.cjs'),{readReceipt,openReceiptImport}=require('../server/receipt-import.cjs');
+const {read,createDraft,stagePdf}=require('../server/v590.cjs'),{readReceipt,openReceiptImport}=require('../server/receipt-import.cjs');
 const policy=require('../../../../server-development/sequential-policy.cjs');
 const day='2026-12-31',school='hani-acceptance-synthetic',manager={id:'acceptance-manager'},teacher={id:'acceptance-teacher'},other={id:'acceptance-teacher-2'};
 const req=(method,who=teacher.id)=>({method,url:'/api/signing/staff-reconciliation/hodoor/'+(method==='GET'?'report':'draft')+'?financialYear=2026&teacher='+who,headers:{'x-hani-academic-year':'1448','x-hani-semester':'1'}});
@@ -60,5 +60,13 @@ const personal={method:'GET',url:'/api/signing/staff-reconciliation/hodoor/repor
   const c=await pool.connect();try{await c.query('BEGIN');await require('../server/thresholds.cjs').refresh(c,school,teacher.id,'2026');await c.query('COMMIT')}finally{c.release()}
   assert.equal((await pool.query('SELECT count(*) FROM hani_hodoor_v2_draft_stage')).rows[0].count,'6');
   console.log('Actual PostgreSQL crossed 2–7 hours once; 45 accepted minutes excluded; six drafts only; no absence/payroll action.');
+  const stageReq={method:'GET',url:'/api/signing/staff-reconciliation/hodoor/stage.pdf?financialYear=2026&teacher='+teacher.id+'&hours=7',headers:req('GET').headers};
+  const draftPDF=await stagePdf(pool,stageReq,manager);assert.equal(draftPDF.subarray(0,4).toString(),'%PDF');
+  await assert.rejects(stagePdf(pool,stageReq,teacher),/Personal scope/);
+  const correction={...raw,attendanceDigest:'e'.repeat(64),attendance:raw.attendance.map(x=>x.day==='2026-12-28'?{...x,arrival:'08:30'}:x)};
+  const pc=await storage.preview(manager,correction);await storage.commit(manager,correction,pc.reviewToken,{acknowledgeChanges:true});
+  const corrected=await read(pool,req('GET'),manager,'report');assert(corrected.stageDrafts.some(x=>x.hours===7&&x.state==='needs-review'));
+  await assert.rejects(stagePdf(pool,stageReq,manager),/Current draft requires review/);
+  console.log('Actual threshold PDF only for the manager; altered source blocks stale referral preview.');
  }finally{await pool.end();fs.rmSync(tmp,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});

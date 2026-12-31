@@ -20,7 +20,7 @@ async function storeFor(c,{school,teacher,from,to}){
 }
 function openSynthetic(pool,{contextFor}){
  if(typeof contextFor!=='function')throw Error('Trusted schedule/calendar provider required');
- async function personal(session,{teacher,scope,transaction,candidateSink}={}){
+ async function personal(session,{teacher,scope,transaction,candidateSink,stageSink}={}){
   if(!session||typeof session.id!=='string')deny(401,'Unauthorized');
   if(candidateSink&&!transaction)deny(400,'Draft creation requires existing write transaction');
   const c=transaction||await pool.connect();try{
@@ -52,6 +52,7 @@ function openSynthetic(pool,{contextFor}){
     const saved=(await c.query('SELECT threshold_hours,state,source_digest,crossed_day::text,crossed_minutes FROM hani_hodoor_v2_draft_stage WHERE school=$1 AND teacher=$2 AND financial_year=$3 ORDER BY threshold_hours',[actor.school,teacher,Number(year)])).rows;
     const now=new Map(current.stages.map(x=>[x.hours,x]));
     data.stageDrafts=saved.map(x=>({hours:x.threshold_hours,state:now.get(x.threshold_hours)?.digest!==x.source_digest?'needs-review':x.state,day:x.crossed_day,minutes:x.crossed_minutes,label:require('../server/thresholds.cjs').label(x.threshold_hours)}));
+    if(stageSink){if(!transaction)deny(400,'Stage PDF requires existing read transaction');return stageSink({current,saved,teacherLabel:scope.teacherLabel,year})}
    }
    delete data.financial.informationalDraftStages;
    if(!transaction)await c.query('COMMIT');return data

@@ -59,6 +59,8 @@ test('monthly matching count is pairs within one question from reviewed source, 
   for(let j=0;j<4;j++){const pairs=Object.fromEntries(Array.from({length:4},(_,k)=>{const n=j*2+k;return ['مصطلح '+sk.id+n,'تعريف '+sk.id+n]}));sk.items.push({id:sk.id+'M'+j,type:'matching',prompt:'صل '+sk.id+j,answer:pairs,rubric:'درجة لكل زوج',difficulty:'medium',estimatedMinutes:3});}
  }));
  const distribution=[{type:'matching',count:1,mark:'2.5'},{type:'true-false',count:4,mark:'2'}];
+ for(const mark of ['0.5','1']){const total=m.decimal(mark)*5/1000;const out=m.generate(src,req('monthly1',{matchingPairCount:5,matchingPairMark:mark,distribution:[{type:'matching',count:1,mark:String(total)},{type:'true-false',count:4,mark:String((10.5-total)/4)}],variants:1}));const i=out.variants[0].groups.find(g=>g.type==='matching').items[0];assert.equal(i.mark,String(total));assert.deepEqual(i.matchingPairMarks,Array(5).fill(mark));}
+ assert.throws(()=>m.generate(src,req('monthly1',{matchingPairCount:5,matchingPairMark:'1',distribution,variants:1})),/عدد الفقرات/);
  for(const mode of ['monthly1','monthly2'])for(const count of [2,4,5,6]){
   const res=m.generate(src,req(mode,{variants:1,matchingPairCount:count,distribution}));
   const group=res.variants[0].groups.find(g=>g.type==='matching');assert.equal(group.items.length,1);

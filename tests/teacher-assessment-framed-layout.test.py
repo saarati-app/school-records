@@ -181,11 +181,18 @@ class NativeFramedLayout(unittest.TestCase):
    for kind in ['student','key']:
     with ZipFile(w/(kind+'.docx')) as z:
      font=etree.fromstring(z.read('word/fontTable.xml'))
-     for style,digest in rp.FONT_DIGESTS.items():
-      field=font.find('w:font[@w:name="'+rp.FONT+'"]/w:embed'+style,ns);self.assertIsNotNone(field)
-      key=uuid.UUID(field.attrib[qn('w:fontKey')]).bytes[::-1];self.assertEqual(field.attrib[qn('w:subsetted')],'0')
-      raw=z.read('word/fonts/HaniNaskh'+style+'.odttf');plain=bytes(v^key[j%16] for j,v in enumerate(raw[:32]))+raw[32:]
-      self.assertEqual(hashlib.sha256(plain).hexdigest(),digest)
+     for family,prefix,digests in [(rp.FONT,'HaniNaskh',rp.FONT_DIGESTS),(rp.SYMBOL_FONT,'HaniSymbols',rp.SYMBOL_DIGESTS)]:
+      for style,digest in digests.items():
+       field=font.find('w:font[@w:name="'+family+'"]/w:embed'+style,ns);self.assertIsNotNone(field)
+       key=uuid.UUID(field.attrib[qn('w:fontKey')]).bytes[::-1];self.assertEqual(field.attrib[qn('w:subsetted')],'0')
+       raw=z.read('word/fonts/'+prefix+style+'.odttf');plain=bytes(v^key[j%16] for j,v in enumerate(raw[:32]))+raw[32:]
+       self.assertEqual(hashlib.sha256(plain).hexdigest(),digest)
+   import fitz
+   with fitz.open(w/'student.pdf') as pdf:
+    spans=[sp for b in pdf[0].get_text('dict')['blocks'] for l in b.get('lines',[]) for sp in l['spans']]
+    for symbol in ['(',')']:
+     self.assertTrue(any(symbol in sp['text'] and 'DejaVu' in sp['font'] for sp in spans),symbol)
+
    st=Document(w/'student.docx');self.assertEqual(len(st.tables[-1].rows),2)
    self.assertEqual(len(st.tables[-1].rows[1].cells[1].tables[0].rows),6)
  def test_choice_spacing_is_small_and_local_to_multiple_choice(self):

@@ -300,7 +300,20 @@ def label(n): return LETTERS[n] if n<len(LETTERS) else ar(n+1)
 FONT_DIR=Path(__file__).resolve().parents[2]/'clean-v5/fonts'
 FONT_PATH=str(FONT_DIR/'NotoNaskhArabic-Regular.ttf')
 FONT_DIGESTS={'Regular':'8c67eaa2f0086872628fc3f7f760386f83c8be5c5e9a1ba3a38891237b2ac7cb','Bold':'b5cbcb561b4b540ff11d7b6934577dbbbbb9e1d152d47f6f31f19176d58ff39c'}
+SYMBOL_FONT='DejaVu Sans'
+SYMBOL_DIGESTS={'Regular':'57f73e11f51999432bf7ab22ce55b6f945d5eca1bf824404cfa9ec2e3718c84e','Bold':'a4c5bc453ca281d90ea079e596da7ae0dfeb5777497c29ec254e76d97ff6f890'}
+# Exact intersection of the two bundled Naskh cmap tables (verified in tests).
+# Latin punctuation and operators are absent; never use the symbol face for
+# Arabic letters covered by Naskh.
+NASKH_RANGES=((0,0),(13,13),(32,33),(44,44),(46,46),(48,58),(160,160),(171,171),(187,187),(1536,1540),(1542,1563),(1566,1791),(1872,1919),(2208,2208),(2210,2220),(2276,2302),(8203,8209),(8271,8271),(9676,9676),(11841,11841),(64336,64449),(64467,64831),(64848,64911),(64914,64967),(65008,65021),(65136,65140),(65142,65276),(65279,65279))
+def face_for_char(c):
+ return FONT if c.isspace() or unicodedata.category(c)=='Cf' or any(lo<=ord(c)<=hi for lo,hi in NASKH_RANGES) else SYMBOL_FONT
+def face_groups(value):
+ return [(face,''.join(chars)) for face,chars in itertools.groupby(value,face_for_char)]
 F=ImageFont.truetype(FONT_PATH,44)
+SF=ImageFont.truetype(str(FONT_DIR/'DejaVuSans-Regular.ttf'),44)
+def text_length(value,direction='rtl'):
+ return sum((F if family==FONT else SF).getlength(text,direction=direction) for family,text in face_groups(value))
 def wrap_text(x,limit=1400):
  out=[]
  for segment in display_digits(x).replace('\t',' ').splitlines():
@@ -308,9 +321,9 @@ def wrap_text(x,limit=1400):
   if not words:out.append('');continue
   row=''
   for w in words:
-   need(F.getlength(w,direction='rtl')<=limit,'Unbreakable text too wide')
+   need(text_length(w)<=limit,'Unbreakable text too wide')
    candidate=(row+' '+w).strip()
-   if row and F.getlength(candidate,direction='rtl')>limit:
+   if row and text_length(candidate)>limit:
     out.append(row);row=w
    else:row=candidate
   out.append(row)
@@ -371,11 +384,11 @@ def inline_fill(item):
  if hits:before,after=prompt[:hits[0].start()],prompt[hits[0].end():]
  else:before,after=prompt.rstrip()+'  ',''
  if after.strip()=='.':after='' # avoid a stray dot beyond the blank
- target=max(F.getlength('.'*28,direction='rtl'),F.getlength(display_digits(answer),direction='rtl')*1.35+F.getlength('  ',direction='rtl'))
- dots=max(28,min(62,int(target/max(1,F.getlength('.',direction='rtl'))+1)))
+ target=max(text_length('.'*28),text_length(display_digits(answer))*1.35+text_length('  '))
+ dots=max(28,min(62,int(target/max(1,text_length('.'))+1)))
  blank='.'*dots
- missing=max(0,F.getlength(blank,direction='rtl')-F.getlength(display_digits(answer),direction='rtl'))
- pad=' '*max(0,min(35,round(missing/max(1,F.getlength(' ',direction='rtl')))))
+ missing=max(0,text_length(blank)-text_length(display_digits(answer)))
+ pad=' '*max(0,min(35,round(missing/max(1,text_length(' ')))))
  return before,after,blank,answer,pad
 
 def answer_area(cell,item,key,width,initial=False,compact=False,comfortable=False):
@@ -895,19 +908,20 @@ def embed_school_font(d):
  # obfuscated, not secret; reverse the UUID bytes and XOR the first 32 bytes.
  font_table=d.part.part_related_by(RT.FONT_TABLE)
  root=etree.fromstring(font_table.blob)
- font=root.find(qn('w:font')+"[@"+qn('w:name')+"='"+FONT+"']")
- if font is None:
-  font=OxmlElement('w:font');font.set(qn('w:name'),FONT);root.append(font)
- for style,tag in [('Regular','embedRegular'),('Bold','embedBold')]:
-  f=FONT_DIR/f'NotoNaskhArabic-{style}.ttf';data=f.read_bytes()
-  need(hashlib.sha256(data).hexdigest()==FONT_DIGESTS[style],'School font digest changed')
-  need(font.find(qn('w:'+tag)) is None,'Unexpected pre-existing embedded font')
-  key=uuid.uuid5(uuid.NAMESPACE_URL,'hani-school-naskh:'+FONT_DIGESTS[style])
-  xor=key.bytes[::-1]
-  obscured=bytes(b^xor[j%16] for j,b in enumerate(data[:32]))+data[32:]
-  part=Part(PackURI('/word/fonts/HaniNaskh'+style+'.odttf'),'application/vnd.openxmlformats-officedocument.obfuscatedFont',obscured,d.part.package)
-  eid=font_table.relate_to(part,RT.FONT)
-  el=OxmlElement('w:'+tag);el.set(qn('r:id'),eid);el.set(qn('w:fontKey'),'{'+str(key).upper()+'}');el.set(qn('w:subsetted'),'0');font.append(el)
+ for family,prefix,digests,part_prefix in [(FONT,'NotoNaskhArabic',FONT_DIGESTS,'HaniNaskh'),(SYMBOL_FONT,'DejaVuSans',SYMBOL_DIGESTS,'HaniSymbols')]:
+  font=root.find(qn('w:font')+"[@"+qn('w:name')+"='"+family+"']")
+  if font is None:
+   font=OxmlElement('w:font');font.set(qn('w:name'),family);root.append(font)
+  for style,tag in [('Regular','embedRegular'),('Bold','embedBold')]:
+   f=FONT_DIR/f'{prefix}-{style}.ttf';data=f.read_bytes()
+   need(hashlib.sha256(data).hexdigest()==digests[style],'School font digest changed')
+   need(font.find(qn('w:'+tag)) is None,'Unexpected pre-existing embedded font')
+   key=uuid.uuid5(uuid.NAMESPACE_URL,'hani-school-font:'+digests[style])
+   xor=key.bytes[::-1]
+   obscured=bytes(b^xor[j%16] for j,b in enumerate(data[:32]))+data[32:]
+   part=Part(PackURI('/word/fonts/'+part_prefix+style+'.odttf'),'application/vnd.openxmlformats-officedocument.obfuscatedFont',obscured,d.part.package)
+   eid=font_table.relate_to(part,RT.FONT)
+   el=OxmlElement('w:'+tag);el.set(qn('r:id'),eid);el.set(qn('w:fontKey'),'{'+str(key).upper()+'}');el.set(qn('w:subsetted'),'0');font.append(el)
  font_table._blob=etree.tostring(root,encoding='UTF-8',xml_declaration=True,standalone=True)
  settings=d.settings.element
  before=settings.find(qn('w:proofState'))
@@ -939,6 +953,30 @@ def unify_template_face(d):
   for tag in ('asciiTheme','hAnsiTheme','cstheme','eastAsiaTheme'):fonts.attrib.pop(qn('w:'+tag),None)
  walk(d)
  for section in d.sections:walk(section.header);walk(section.footer)
+def apply_symbol_fallback(d):
+ # Preserve Naskh shaping within Arabic words, but give punctuation and math
+ # symbols an explicit editable, embedded face. Do not touch images/fields.
+ roots=[d.element]+[s.header._element for s in d.sections]+[s.footer._element for s in d.sections]
+ seen=set()
+ for root in roots:
+  if id(root) in seen:continue
+  seen.add(id(root))
+  for el in list(root.iter(qn('w:r'))):
+   if any(x.tag not in {qn('w:rPr'),qn('w:t'),qn('w:tab'),qn('w:br'),qn('w:cr')} for x in el):continue
+   par=el
+   while par is not None and par.tag!=qn('w:p'):par=par.getparent()
+   if par is None:continue
+   p=Paragraph(par,d);run=Run(el,p);value=run.text
+   if not value or all(face==FONT for face,_ in face_groups(value)):continue
+   groups=face_groups(value);template=deepcopy(el)
+   for j,(family,chunk) in enumerate(groups):
+    target=el if j==0 else deepcopy(template)
+    if j:previous.addnext(target)
+    q=Run(target,p);q.text=chunk;q.font.name=family
+    fonts=q._r.get_or_add_rPr().rFonts
+    for tag in ('ascii','hAnsi','cs','eastAsia'):fonts.set(qn('w:'+tag),family)
+    for tag in ('asciiTheme','hAnsiTheme','cstheme','eastAsiaTheme'):fonts.attrib.pop(qn('w:'+tag),None)
+    previous=target
 def write_doc(m,term,total,sums,template,pages,key,dest,breaks=(),split_tail=False,tight=False):
  d=Document(template);unify_template_face(d);embed_school_font(d);ps=list(d.paragraphs);ts=list(d.tables)
  page_frame(d)
@@ -1104,6 +1142,7 @@ def write_doc(m,term,total,sums,template,pages,key,dest,breaks=(),split_tail=Fal
  for part in [d.element]+[section.footer._element for section in d.sections]+[section.header._element for section in d.sections]:
   for node in part.iter(qn('w:t')):
    if node.text:node.text=display_digits(node.text)
+ apply_symbol_fallback(d)
  d.save(dest)
 def convert(office,work):
  profile_dir=work/'office-profile'

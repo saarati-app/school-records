@@ -28,6 +28,21 @@ try:
   assert numeric['permissions'][0]['requestId']==first['permissions'][0]['requestId']
   assert 'error' in run('invalid.xlsx')
   assert 'error' in run('attendance.xlsx',mapping={'TEST-A':1})
+  result=page.evaluate('''async ([a,b])=>{
+    const pair={attendance:Uint8Array.from(a),permissions:Uint8Array.from(b),from:'2026-12-28',to:'2026-12-31'};
+    const registry=new Map([['TEST-A',1],['TEST-B',2]]);
+    const seen=new Set();
+    const receiver=async e=>{
+     if(/TEST-|اسم وهمي|REQ-/.test(JSON.stringify(e)))throw Error('Unexpected source field');
+     const duplicate=seen.has(e.receipt);seen.add(e.receipt);
+     return {id:e.digest,duplicate,pendingReview:false};
+    };
+    const run=()=>HodoorIPadPrototype.syntheticDelivery(pair,registry,receiver);
+    return [await run(),await run()];
+  }''',[list((f/'attendance.xlsx').read_bytes()),list((f/'permissions.xlsx').read_bytes())])
+  assert result[0]['state']=='received' and result[1]['state']=='duplicate'
+  assert result[0]['receipt']==result[1]['receipt']
   print('PASS desktop WebKit synthetic fixtures; not an actual iPad session.')
   browser.close()
 finally:server.shutdown()
+

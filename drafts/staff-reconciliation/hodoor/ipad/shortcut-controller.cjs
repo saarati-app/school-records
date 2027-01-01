@@ -39,3 +39,80 @@ function build(input){
  })();`;
 }
 module.exports={build,ROUTES};
+
+
+// Driver for short, separate Safari actions. Only route/date/queue metadata
+// crosses into the official page. File access must stay with a local adapter.
+const {approvedPeriod,filenamePeriod}=require('../extension/worker.js');
+function period(checkpoint,now){
+ if(!checkpoint||checkpoint.ready!==true||!realDay(checkpoint.termFrom))throw Error('Verified checkpoint required');
+ for(const v of [checkpoint.latestDay,checkpoint.pendingDay])
+  if(v!=null&&!realDay(v))throw Error('Bad checkpoint');
+ const range=approvedPeriod(null,checkpoint,now);
+ if(checkpoint.termFrom>range.to||checkpoint.latestDay>range.to||checkpoint.pendingDay>range.to)
+  throw Error('Checkpoint outside closed days');
+ return range;
+}
+const reports=[
+ ['attendance','الحضور والانصراف لجميع الموظفين'],
+ ['permissions','الاستئذانات']
+];
+async function collect(adapter,checkpoint){
+ const {clock,stage,wait,downloaded}=adapter;
+ const interval=period(checkpoint,new Date(clock()));
+ const files={},began=clock();
+ const step=async input=>{
+  if(clock()<began||clock()-began>15*60*1000)throw Error('Session expired');
+  const output=await stage(build(input),input);
+  if(output?.ok!==true)throw Error('Safari stage unavailable: '+input.action);
+  if(input.action==='navigate'){
+   if(!['already','navigation-requested'].includes(output.state))throw Error('Navigation unavailable');
+   if(output.state==='navigation-requested')await wait(700);
+  }else if(!output.result)throw Error('Missing stage result');
+  return output.result;
+ };
+ const queue=(action,request)=>step({action,path:ROUTES.queue,request});
+ const go=path=>step({action:'navigate',path});
+ for(const [type,kind] of reports){
+  await go(ROUTES.queue);
+  await queue('refresh');await wait(900);
+  const {keys:baseline}=await queue('snapshot');
+  if(!Array.isArray(baseline)||baseline.length>50||baseline.some(x=>typeof x!=='string'||x.length>300))throw Error('Invalid queue');
+  const path=ROUTES[type];
+  await go(path);
+  for(const action of ['set','view','export-menu']){
+   await step({path,action,...interval});
+   await wait(action==='view'?1300:400);
+  }
+  const started=clock();
+  // Never blindly retry export/download if a response is lost.
+  await step({path,action:'export',...interval});
+  await wait(700);await go(ROUTES.queue);
+  let key;
+  for(let i=0;i<20;i++){
+   await queue('refresh');await wait(1500);
+   const request={baseline,kind,started,now:clock()};
+   const out=await queue('inspect',request);
+   if(key&&out.key!==key)throw Error('Queue row changed');
+   if(out.key)key=out.key;
+   if(out.state==='waiting')continue;
+   if(out.state!=='ready'||!key)throw Error('Ambiguous report');
+   const clickedAt=clock();
+   const result=await queue('download',{...request,now:clickedAt,key});
+   if(result.state!=='clicked'||result.key!==key)throw Error('Unconfirmed download');
+   const candidates=await downloaded({type,clickedAt,key,...interval});
+   if(!Array.isArray(candidates)||candidates.length!==1)throw Error('Expected one new file');
+   const file=candidates[0];
+   if(!file||file.key!==key||!Number.isFinite(file.created)||file.created<clickedAt||file.created>clock()||
+     !filenamePeriod(file.name,interval.from,interval.to)||!/[.]xlsx$/i.test(file.name)||
+     !(file.bytes instanceof Uint8Array)||!file.bytes.length||file.bytes.length>5242880||
+     files.attendance?.name===file.name)throw Error('Unverified file');
+   files[type]=file;
+   break;
+  }
+  if(!files[type])throw Error('Queue timeout');
+ }
+ return {...interval,attendance:files.attendance.bytes,permissions:files.permissions.bytes};
+}
+module.exports.period=period;
+module.exports.collect=collect;

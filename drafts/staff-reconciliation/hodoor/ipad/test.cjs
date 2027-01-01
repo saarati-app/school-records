@@ -25,3 +25,29 @@ const run=(a,b='permissions.xlsx',map=registry)=>HodoorIPadPrototype.syntheticPa
  assert.equal(numeric.permissions[0].to,'07:00');
  console.log('PASS: synthetic XLSX parser, stable codes, request HMAC, duplicate removal, invalid/real identity and corrupt file rejection. Node DOM only, not iPad.');
 })().catch(e=>{console.error(e.message);process.exitCode=1});
+
+(async()=>{
+ const {validate}=require('../server/coded-pair-transport.cjs');
+ const {resolvePair}=require('../server/receipt-import.cjs');
+ const {syntheticEnvelope,syntheticDelivery}=HodoorIPadPrototype;
+ const pair={attendance:load('attendance.xlsx'),permissions:load('permissions.xlsx'),from:'2026-12-28',to:'2026-12-31'};
+ const seen=new Set();
+ const receiver=async en=>{
+  const clean=validate(en);
+  assert.doesNotMatch(JSON.stringify(clean),/TEST-|اسم وهمي|REQ-/);
+  const batch=resolvePair({id:clean.receipt,...clean},new Map([[1,'demo1'],[2,'demo2']]));
+  assert.equal(batch.attendance.length,2);assert.equal(batch.permissions[0].teacher,'demo2');
+  const duplicate=seen.has(clean.receipt);seen.add(clean.receipt);
+  return {id:clean.digest,duplicate,pendingReview:false};
+ };
+ const initial=await syntheticDelivery(pair,registry,receiver);
+ const replay=await syntheticDelivery(pair,new Map([...registry].reverse()),receiver);
+ assert.equal(initial.state,'received');assert.equal(replay.state,'duplicate');
+ assert.equal(initial.receipt,replay.receipt);assert.equal(seen.size,1);
+ await assert.rejects(syntheticDelivery(pair,registry,async()=>({id:'0'.repeat(64),duplicate:false,pendingReview:false})));
+ const review=await syntheticDelivery(pair,registry,async en=>({id:en.digest,duplicate:false,pendingReview:true}));
+ assert.equal(review.state,'review');
+ const data=await syntheticEnvelope(pair,registry);
+ assert.throws(()=>validate({...data,attendance:[]}));
+ console.log('PASS shared V5 envelope validation and account resolution, simulated receipt/replay, pending and mismatched replies');
+})().catch(e=>{console.error(e);process.exitCode=1});

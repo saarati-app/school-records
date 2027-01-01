@@ -166,5 +166,43 @@ async function syntheticPair(attBytes,permBytes,registry,from,to){
  if([...dropped].some(x=>!kept.has(x)))fail();
  return {attendance:att,permissions:[...seen.values()].map(JSON.parse)};
 }
-root.HodoorIPadPrototype=Object.freeze({syntheticPair});
+
+
+
+// Synthetic rehearsal of the V5 coded envelope. The local registry must be
+// provisioned separately. Never allocate a number from spreadsheet row order.
+ const bytes=s=>new TextEncoder().encode(s);
+ const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'
+  ?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+ const sha=async v=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes(v))),n=>n.toString(16).padStart(2,'0')).join('');
+ const ascii=v=>JSON.stringify(v).replace(/[^\x00-\x7f]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
+ const compare=(a,b)=>a.teacher-b.teacher||(a.day<b.day?-1:a.day>b.day?1:0)||
+  (a.requestId<b.requestId?-1:a.requestId>b.requestId?1:0);
+ async function syntheticEnvelope(pair,registry){
+  if(!(registry instanceof Map)||!registry.size||registry.size>1000||
+   [...registry.values()].some(n=>!Number.isSafeInteger(n)||n<1||n>2147483647))throw Error('Invalid test registry');
+  const mapping=new Map(registry);
+  const {attendance,permissions}=await syntheticPair(pair.attendance,pair.permissions,mapping,pair.from,pair.to);
+  if(attendance.length+permissions.length>20000)throw Error('Oversize');
+  attendance.sort(compare);permissions.sort(compare);
+  const extended=permissions.some(r=>r.scope);
+  const files={
+   attendance:attendance.map(r=>[r.teacher,r.day,r.state,r.arrival,r.departure]),
+   permissions:permissions.map(r=>[r.teacher,r.day,r.requestId,r.status,r.type,r.from,r.to,
+    ...(extended?[r.scope,r.originFromDay,r.originToDay,r.originFromClock,r.originToClock]:[])])
+  };
+  const days=attendance.map(r=>r.day).sort();
+  const payload={schema:1,registry:await sha('synthetic-ipad:'+JSON.stringify([...mapping].sort((a,b)=>a[1]-b[1]))),
+   receipt:await sha(ascii(files)),from:days[0],to:days.at(-1),
+   attendanceDigest:await sha(ascii(files.attendance)),permissionDigest:await sha(ascii(files.permissions)),attendance,permissions};
+  return {...payload,digest:await sha(JSON.stringify(canonical(payload)))};
+ }
+ async function syntheticDelivery(pair,registry,receiver){
+  const envelope=await syntheticEnvelope(pair,registry);
+  const ack=await receiver(structuredClone(envelope));
+  if(ack?.id!==envelope.digest||typeof ack.duplicate!=='boolean'||typeof ack.pendingReview!=='boolean')
+   throw Error('Missing or mismatched receipt');
+  return {receipt:envelope.receipt,duplicate:ack.duplicate,state:ack.pendingReview?'review':ack.duplicate?'duplicate':'received'};
+ }
+ root.HodoorIPadPrototype=Object.freeze({syntheticPair,syntheticEnvelope,syntheticDelivery});
 })(globalThis);

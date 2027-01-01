@@ -325,7 +325,7 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false,req
    const byAccount=new Map();for(const b of bindings){if(!byAccount.has(b.account))byAccount.set(b.account,[]);byAccount.get(b.account).push(b.source_staff_id);}
    canonical=new Set([...byAccount].filter(([,ids])=>ids.length===1&&counts.get(ids[0])===1).map(([account])=>account));
   }
-  for(const {teacher,active,first,last} of events){const current=active===true&&(!canonical||canonical.has(teacher));if(!first&&!current)continue;const profile=await accountabilityNames(c,a,teacher,preparation);const data=first?await listTx(c,a,teacher,first,last,false,true,delegated):{events:[]};const allEvents=scope?data.events.filter(e=>term.contained(scope,e.from,e.to)&&(!selectedDay||e.from<=selectedDay&&e.to>=selectedDay)):data.events;const history=allEvents.filter(e=>e.kind==='absence').map(e=>({...e,activeAccountability:activeAccountability(e)}));names[teacher]=profile.teacherName||teacher;roster.push({id:teacher,name:names[teacher],active:current,events:history,allEvents,from:first,to:last});}
+  for(const {teacher,active,first,last} of events){const current=active===true&&(!canonical||canonical.has(teacher));if(!first&&!current)continue;const profile=await accountabilityNames(c,a,teacher,preparation);const data=first?await listTx(c,a,teacher,first,last,false,true,delegated):{events:[]};const legacyEvents=scope?data.events.filter(e=>term.contained(scope,e.from,e.to)&&(!selectedDay||e.from<=selectedDay&&e.to>=selectedDay)):data.events;const allEvents=scope&&current&&!delegated&&!selectedDay?await require('../drafts/staff-reconciliation/hodoor/server/cumulative-ledger.cjs').project(c,a,teacher,scope.from,scope.to,legacyEvents):legacyEvents;const history=legacyEvents.filter(e=>e.kind==='absence').map(e=>({...e,activeAccountability:activeAccountability(e)}));names[teacher]=profile.teacherName||teacher;roster.push({id:teacher,name:names[teacher],active:current,events:history,allEvents,from:first,to:last});}
   const teachers=roster.filter(t=>t.events.length);
   const q=await c.query("SELECT d.day::text AS date,d.state->'profile' AS profile,p.slot FROM hani_student_days d CROSS JOIN LATERAL jsonb_array_elements(d.state->'slots') p(slot) WHERE d.school=$1 AND ($2::date IS NULL OR d.day BETWEEN $2 AND $3) AND p.slot->'waiting' IS NOT NULL AND p.slot->'waiting' <> 'null'::jsonb ORDER BY d.day",[a.school,waitBounds?.from||null,waitBounds?.to||null]);
   const bounds=waitBounds?{first:waitBounds.from,last:waitBounds.to}:(await c.query("SELECT min(state->'waitingDuty'->>'date') AS first,max(state->'waitingDuty'->>'date') AS last FROM hani_sign_records WHERE school=$1 AND state ? 'waitingDuty'",[a.school])).rows[0];
@@ -369,7 +369,7 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false,req
   if(pushReady)await c.query("UPDATE hani_push_devices SET next_at=LEAST(next_at,now()) WHERE account=$1 AND school=$2",[next.account,a.school]);
   return {remindedAt:audit.at,queued:true,duplicate:false};
  })},
- list(session,teacher,from,to,view,scope=null){return tx(session,async(c,a)=>{if(scope)require('./academic-terms.cjs').checkDates(scope,from,to);if(view!=='cumulative')await require('./waiting-signature-recovery.cjs').reconcileWaiting(c,a,null,{from,to});const result=await listTx(c,a,teacher,from,to,view!=='cumulative');if(scope)result.events=result.events.filter(e=>require('./academic-terms.cjs').contained(scope,e.from,e.to));return result;})},
+ list(session,teacher,from,to,view,scope=null){return tx(session,async(c,a)=>{if(scope)require('./academic-terms.cjs').checkDates(scope,from,to);if(view!=='cumulative')await require('./waiting-signature-recovery.cjs').reconcileWaiting(c,a,null,{from,to});const result=await listTx(c,a,teacher,from,to,view!=='cumulative');if(scope)result.events=result.events.filter(e=>require('./academic-terms.cjs').contained(scope,e.from,e.to));if(view==='cumulative')result.events=await require('../drafts/staff-reconciliation/hodoor/server/cumulative-ledger.cjs').project(c,a,teacher,from,to,result.events);return result;})},
  async waitingPdf(session,from,to,expectedAccount,daily){
   const data=await tx(session,async(c,a)=>{
    if(a.role!=='manager')fail(403,'Manager only');
@@ -414,7 +414,7 @@ function open(pool,{reviewedCalendar=false,numbering=false,boundRoster=false,req
    const target=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role='teacher' FOR SHARE",[teacher,a.school]);
    if(!target.rowCount)fail(404,'Teacher unavailable');
    if(scope)require('./academic-terms.cjs').checkDates(scope,from,to);
-   const result=await listTx(c,a,teacher,from,to,false);if(scope)result.events=result.events.filter(e=>require('./academic-terms.cjs').contained(scope,e.from,e.to));
+   const result=await listTx(c,a,teacher,from,to,false);if(scope)result.events=result.events.filter(e=>require('./academic-terms.cjs').contained(scope,e.from,e.to));result.events=await require('../drafts/staff-reconciliation/hodoor/server/cumulative-ledger.cjs').project(c,a,teacher,from,to,result.events);
    const names=Object.create(null);
    if(boundRoster){
     const stage=(await c.query('SELECT payload FROM hani_legacy_stage WHERE school=$1 FOR SHARE',[a.school])).rows[0]?.payload;

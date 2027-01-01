@@ -29,7 +29,10 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  const termWaiting=kind==='waiting'&&day===null,wantsProof=typeof onCurrentProof==='function'&&scope&&actor.role==='manager'&&!includeIdentity&&!delegatedModule&&typeof staff.waitingFence==='function';
  const publishProof=(proof,fallback=null)=>{if(!wantsProof)return;if(proof){onCurrentProof(async()=>{if(await staff.waitingFence(actor,scope)!==proof)fail(409,'تغير السجل؛ أعد فتح المعاينة.');},true);return;}if(typeof fallback!=='function')fail(409,'تغير السجل؛ أعد فتح المعاينة.');onCurrentProof(fallback,false);};
  const mapRecords=(items,fn)=>boundedMap(items,fn,preparation?2:4);
- const preparedCache=require('./private-pdf-cache.cjs'),eligibleFence=(termWaiting||wantsProof||preparation)&&scope&&actor.role==='manager'&&!includeIdentity&&!delegatedModule&&preparedCache.enabled()&&typeof staff.waitingFence==='function';
+ // Legacy waiting fences omit Hodoor source/review revisions. The cumulative
+ // view must use the complete re-projected fingerprint, never a stale cache.
+ const hodoorCumulative=kind==='cumulative'&&!delegatedModule&&require('../drafts/staff-reconciliation/hodoor/server/cumulative-ledger.cjs').enabled(actor);if(preparation&&hodoorCumulative)fail(404,'Current cumulative projection requires foreground verification');
+ const preparedCache=require('./private-pdf-cache.cjs'),eligibleFence=!hodoorCumulative&&(termWaiting||wantsProof||preparation)&&scope&&actor.role==='manager'&&!includeIdentity&&!delegatedModule&&preparedCache.enabled()&&typeof staff.waitingFence==='function';
  guard();if(preparation&&!await preparationStillAllowed())fail(403,'Preparation authorization expired');let fence=eligibleFence?await staff.waitingFence(actor,scope):null;if(preparation&&fence!==expectedFence)fail(409,'Preparation source changed');
  const fenceInput=fence?(termWaiting?['staff-term-waiting-exact-v2',collection.VERSION,scope,fence]:['staff-grouped-current-v2',collection.VERSION,kind,day,teacher,scope,fence]):null;
  if(fenceInput){let prepared=preparedCache.peek(fenceInput);if(prepared){if(wantsProof||await staff.waitingFence(actor,scope)===fence){publishProof(fence);return prepared;}fence=null;if(preparation)fail(409,'Preparation source changed');}
@@ -39,7 +42,7 @@ async function grouped(staff,store,actor,q,scope=null,{includeIdentity=false,del
  // Ordinary recovery may have reconciled an old tombstone when no initial
  // exact fence was available. Capture its current fence before reading
  // records; verifyCurrent below still verifies the already-read index.
- const deliveryFence=wantsProof?(fence||await staff.waitingFence(actor,scope)):null;
+ const deliveryFence=wantsProof&&!hodoorCumulative?(fence||await staff.waitingFence(actor,scope)):null;
  const decorate=(bytes,entries,subtitle)=>includeIdentity?bytes:collection.renderCollection({kind,schoolName:data.schoolName||'المدرسة',scope,subtitle,sourceBytes:bytes,entries},{maxPages:100,maxBytes:16*1024*1024,...(preparation?{priority:'background',signal}:{signal})});
  const note=(title,rows)=>noteHtml(title,rows,data.schoolName),person=(data.roster||data.teachers).find(t=>t.id===teacher);
  if(teacher&&!person)fail(404,'Teacher unavailable');

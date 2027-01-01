@@ -89,4 +89,4 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build -f Dockerfile.clean -t hani-v592-clean-fixture .
-      - run: docker run --rm --entrypoint node hani-v592-clean-fixture -e "const d=require('./clean-v5/certificates-design.mjs');if(d.designs.length!==7)throw Error('Missing templates');require('./server-development/clean-document-pdf.cjs');require('./server-development/start.cjs');require('./drafts/staff-reconciliation/hodoor/server/checkout-clarification.cjs')"
+      - run: docker run --rm --entrypoint node hani-v592-clean-fixture -e "const d=require('./clean-v5/certificates-design.mjs');if(d.designs.length!==7)throw Error('Missing templates');require('./server-development/clean-document-pdf.cjs');require('./server-development/start.cjs');require('./drafts/staff-reconciliation/hodoor/server/checkout-clarification.cjs');require('./drafts/staff-reconciliation/hodoor/server/v590.cjs');require('./drafts/staff-reconciliation/hodoor/server/cumulative-ledger.cjs')"

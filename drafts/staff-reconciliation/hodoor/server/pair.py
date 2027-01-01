@@ -1,6 +1,7 @@
 """Local V5 acceptance only. No network, no production accounts."""
 import base64, hashlib, hmac, importlib.util, io, json, os, re, sqlite3, stat, sys
 from pathlib import Path
+from contextlib import closing
 from openpyxl import Workbook, load_workbook
 
 spec = importlib.util.spec_from_file_location("decoder", Path(__file__).with_name("xlsx-preview.py"))
@@ -96,7 +97,7 @@ def reserve(payload,directory,approved=False,protection=None):
         if not isinstance(identities,list) or not identities or len(identities)>1000 or len(set(identities))!=len(identities):
             raise ValueError("Unique synthetic identities required")
     os.umask(0o077)
-    with sqlite3.connect(directory/"pairs.sqlite3",timeout=8) as database:
+    with closing(sqlite3.connect(directory/"pairs.sqlite3",timeout=8)) as database, database:
         database.execute("BEGIN IMMEDIATE")
         token,code_for=local_token_store(database,approved,protection)
         if not approved:
@@ -204,7 +205,7 @@ def read_pair(receipt, directory, approved=False, protection=None):
     dbpath = directory / "pairs.sqlite3"
     if not dbpath.is_file() or dbpath.is_symlink():
         raise ValueError("Receipt unavailable")
-    with sqlite3.connect(dbpath.as_uri()+"?mode=ro", uri=True) as db:
+    with closing(sqlite3.connect(dbpath.as_uri()+"?mode=ro", uri=True)) as db:
         table=db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='registry_gate'").fetchone()
         marker=db.execute("SELECT mode FROM registry_gate WHERE id=1").fetchone() if table else None
         if approved and (not marker or marker[0]!="approved-dpapi") or not approved and marker and marker[0]!="synthetic":
@@ -252,7 +253,7 @@ def approved_status(directory,protection=None):
     dbpath=directory/"pairs.sqlite3"
     if not dbpath.is_file() or dbpath.is_symlink():
         raise ValueError("Protected registry unavailable")
-    with sqlite3.connect(dbpath.as_uri()+"?mode=ro",uri=True) as db:
+    with closing(sqlite3.connect(dbpath.as_uri()+"?mode=ro",uri=True)) as db:
         secret=approved_secret(db,protection)
         registry=hmac.new(secret,b"registry:v1",hashlib.sha256).hexdigest()
         bindings=[{"code":code,"account":account} for code,account in db.execute("SELECT code,account FROM local_bindings ORDER BY code")]
@@ -267,7 +268,7 @@ def approved_reference(payload,directory,protection=None):
         raise ValueError("Local reference required")
     dbpath=directory/"pairs.sqlite3"
     if not dbpath.is_file():raise ValueError("Protected registry unavailable")
-    with sqlite3.connect(dbpath.as_uri()+"?mode=ro",uri=True) as db:
+    with closing(sqlite3.connect(dbpath.as_uri()+"?mode=ro",uri=True)) as db:
         secret=approved_secret(db,protection)
         token=hmac.new(secret,("evidence:"+reference.strip()).encode(),hashlib.sha256).hexdigest()
         return {"reference":token}

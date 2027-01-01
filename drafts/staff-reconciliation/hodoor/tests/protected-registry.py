@@ -1,6 +1,7 @@
 """Fake workbook privacy and stable allocation fixture. Real DPAPI exercised only on Windows."""
 import base64,importlib.util,io,json,sqlite3,sys,tempfile
 from pathlib import Path
+from contextlib import closing
 from openpyxl import Workbook
 root=Path(__file__).resolve().parents[1]/"server"
 spec=importlib.util.spec_from_file_location("pair",root/"pair.py")
@@ -47,7 +48,7 @@ with tempfile.TemporaryDirectory() as d:
     final=pair.reserve({"bindings":[{"identity":c,"account":"fixture-three"}]},directory,True,protect)
     assert final["registry"]==initial["registry"]
     assert final["bindings"][-1]=={"code":3,"account":"fixture-three"}
-    with sqlite3.connect(directory/"pairs.sqlite3") as db:
+    with closing(sqlite3.connect(directory/"pairs.sqlite3")) as db:
         key=db.execute("SELECT secret FROM local_key").fetchone()[0];assert len(key)>32
         for a_blob,p_blob in db.execute("SELECT attendance,permissions FROM pairs"):
             assert not a_blob.startswith(b"PK") and not p_blob.startswith(b"PK")

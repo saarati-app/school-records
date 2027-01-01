@@ -1,0 +1,31 @@
+name: Hodoor mixed permission isolated receipt review
+on:
+  push:
+    branches: ['review/hodoor-mixed-permission-receipt-20270102']
+permissions:
+  contents: read
+jobs:
+  synthetic-receipt:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: drafts/staff-reconciliation/hodoor/ipad
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: pip install openpyxl==3.1.5 defusedxml==0.7.1
+      - run: python receipt-parity.py
+      - run: python numeric-fixture.py
+      - run: python ../tests/pair-fixture.py fixture make
+      - run: node test.cjs
+      - run: node shortcut-stage.test.cjs

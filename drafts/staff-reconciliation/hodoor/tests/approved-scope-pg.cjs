@@ -10,32 +10,47 @@ const base='/api/signing/staff-reconciliation/hodoor';
 const data={id:'a'.repeat(64),from:'2027-01-03',to:'2027-01-03',attendanceDigest:'b'.repeat(64),permissionDigest:'c'.repeat(64),attendance:[{teacher:1,day:'2027-01-03',state:'present',arrival:'07:00',departure:'11:33'}],permissions:[{teacher:1,day:'2027-01-03',requestId:'d'.repeat(64),status:'approved',type:'شخصي',from:'06:45',to:'07:00'}]};
 const registry='e'.repeat(64);
 (async()=>{
- const pool=new Pool({connectionString:url.href}),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'hodoor-approved-tls-'));let server;
+ const pool=new Pool({connectionString:url.href}),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'hodoor-approved-tls-'));let server,browser;
  try{
   const existing=await pool.query("SELECT count(*) AS n FROM hani_sign_accounts");assert.equal(existing.rows[0].n,'0');
   await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES($1,$2,'manager'),($3,$2,'teacher'),($4,'foreign-fixture','manager')",[manager,school,teacher,foreign]);
   await pool.query(sql());
   assert.equal((await pool.query("SELECT enabled FROM hani_hodoor_v2_deployment")).rows[0].enabled,false);
   const c=await pool.connect();try{await assert.rejects(scope.verify(c,school),/not enabled/);await assert.rejects(scope.verify(c,'foreign-fixture'),/scope mismatch/);}finally{c.release()}
-  await pool.query("INSERT INTO hani_hodoor_v2_binding_registry VALUES($1,$2)",[school,registry]);
-  await pool.query("INSERT INTO hani_hodoor_v2_binding VALUES($1,1,$2)",[school,teacher]);
+  await pool.query("INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,'synthetic-local-1',$2,$3)",[school,teacher,manager]);
   await assert.rejects(pool.query("INSERT INTO hani_hodoor_v2_binding_registry VALUES('foreign-fixture',$1)",[registry]),/check constraint/);
   const keyPath=path.join(tmp,'key.pem'),certPath=path.join(tmp,'cert.pem');
   execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-keyout',keyPath,'-out',certPath,'-subj','/CN=127.0.0.1','-addext','subjectAltName=IP:127.0.0.1'],{stdio:'ignore'});
   const cert=fs.readFileSync(certPath),key=fs.readFileSync(keyPath);
   const {serve,sessions}=require('../../../../server-development/sequential-http.cjs'),auth=sessions(pool);
-  server=serve({},auth,null,{tls:{key,cert},staffReconciliation:require('../../staff-evidence-http.cjs').openHttp(pool,{approvedCoded:true})});
+  const assets={};for(const name of ['staff-reconciliation.html','staff-reconciliation.js'])assets['/'+name]={type:name.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(__dirname,'../../',name))};
+  server=serve({},auth,assets,{tls:{key,cert},staffReconciliation:require('../../staff-evidence-http.cjs').openHttp(pool,{approvedCoded:true})});
   await new Promise((ok,fail)=>server.once('error',fail).listen(55442,'127.0.0.1',ok));
   const tokens={};for(const id of [manager,teacher,foreign])tokens[id]=await auth.issue(id);
   const post=(endpoint,body,who=manager,extra={})=>new Promise((ok,no)=>{
    const bytes=Buffer.from(JSON.stringify(body)),role=who===teacher?'teacher':'manager';
    const request=https.request(origin+endpoint,{method:'POST',ca:cert,headers:{'Content-Type':'application/json','Content-Length':bytes.length,'Cookie':'hani_session_'+role+'='+tokens[who],'X-Hani-Role':role,Origin:origin,...extra}},res=>{let s='';res.on('data',x=>s+=x);res.on('end',()=>ok({status:res.statusCode,body:JSON.parse(s)}))});request.on('error',no);request.end(bytes);
   });
-  const e=envelope(data,registry),preview=base+'/coded-pair/preview',commit=base+'/coded-pair/commit';
+  const e=envelope(data,registry),preview=base+'/coded-pair/preview',commit=base+'/coded-pair/commit',bindings=base+'/coded-bindings';
   const check=async(p,status)=>{const r=await p;assert.equal(r.status,status,JSON.stringify(r));return r.body};
   await check(post(preview,{envelope:e}),503);
+  const b1={registry,confirm:true,bindings:[{code:1,account:teacher}]};
+  await check(post(bindings,b1),503);
   // Fixture owner explicitly enables this one disposable scope; the test is not a production approval.
   await pool.query("UPDATE hani_hodoor_v2_deployment SET enabled=true WHERE school=$1",[school]);
+  await check(post(bindings,{...b1,confirm:false}),400);
+  await check(post(bindings,b1,teacher),403);
+  await check(post(bindings,{...b1,bindings:[{code:1,account:foreign}]}),409);
+  assert.equal((await check(post(bindings,b1),200)).added,1);
+  assert.equal((await check(post(bindings,b1),200)).added,0);
+  await check(post(base+'/coded-status',{registry,codes:[1,2]}),409);
+  assert.equal((await check(post(base+'/coded-status',{registry,codes:[1]}),200)).ready,true);
+  await check(post(bindings,{...b1,registry:'f'.repeat(64)}),409);
+  await check(post(bindings,{...b1,bindings:[{code:2,account:teacher}]}),409);
+  await pool.query("INSERT INTO hani_sign_accounts(id,school,role) VALUES('fixture-new',$1,'teacher')",[school]);
+  await check(post(bindings,{...b1,bindings:[{code:2,account:'fixture-new'}]}),409);
+  await pool.query("INSERT INTO hani_staff_account_bindings(school,source_staff_id,account,bound_by) VALUES($1,'synthetic-local-2','fixture-new',$2)",[school,manager]);
+  assert.equal((await check(post(bindings,{...b1,bindings:[...b1.bindings,{code:2,account:'fixture-new'}]}),200)).added,1);
   await check(post(base+'/pair',{attendance:'RAW',permissions:'RAW'}),404);
   await check(post(base+'/pair/preview',{receipt:'a'.repeat(64)}),404);
   await check(post(base+'/sheets',{file:'RAW'}),404);
@@ -50,9 +65,42 @@ const registry='e'.repeat(64);
   assert.equal((await check(post(commit,b),200)).changes,2);
   assert.equal((await check(post(commit,b),200)).duplicate,true);
   const db=await pool.query("SELECT count(*) AS n FROM hani_hodoor_v2_current");assert.equal(db.rows[0].n,'2');
+  // Actual Chromium UI with route interception limited to the fixture origin.
+  // The routed Node request validates the ephemeral TLS certificate, not bypassing browser TLS errors.
+  if(process.env.HODOOR_APPROVED_BROWSER==='DISPOSABLE_SYNTHETIC_ONLY'){
+   const {chromium}=require('playwright'),worker=require('../extension/worker.js');
+   browser=await chromium.launch({executablePath:process.env.TEST_BROWSER||'/tmp/chromium-hodoor',headless:true,args:['--no-sandbox']});
+   const ctx=await browser.newContext({serviceWorkers:'block'});
+   await ctx.addCookies([{name:'hani_session_manager',value:tokens[manager],url:origin,httpOnly:true,secure:true,sameSite:'Strict'}]);
+   await ctx.route('**/*',async route=>{
+    const r=route.request(),u=new URL(r.url());
+    if(u.origin!==origin)return route.abort();
+    const headers=await r.allHeaders();headers.host=u.host;delete headers['accept-encoding'];
+    const result=await new Promise((ok,no)=>{const q=https.request(u,{method:r.method(),headers,ca:cert},res=>{const chunks=[];res.on('data',x=>chunks.push(x));res.on('end',()=>ok({status:res.statusCode,headers:{'content-type':res.headers['content-type']||'application/json'},body:Buffer.concat(chunks)}))});q.on('error',no);if(r.postDataBuffer())q.write(r.postDataBuffer());q.end()});
+    return route.fulfill(result);
+   });
+   const page=await ctx.newPage();
+   await page.goto(origin+'/staff-reconciliation.html');await page.locator('#hodoorReceipt[data-ready=yes][data-mode=approved-coded]').waitFor();
+   assert.equal(await page.locator('#hodoorFile').isVisible(),false);
+   assert.equal(await page.locator('#entry').isVisible(),false);
+   const preflight=await page.evaluate(([fn,o,f,c])=>(0,eval)('('+fn+')')(o,f,c),[worker.codedPreflight.toString(),origin,registry,[1,2]]);
+   assert.equal(preflight,true);
+   const call=e=>page.evaluate(([fn,o,data])=>(0,eval)('('+fn+')')(o,data),[worker.receiveCoded.toString(),origin,e]);
+   const next={...data,id:'1'.repeat(64),attendanceDigest:'2'.repeat(64),permissionDigest:'3'.repeat(64),from:'2027-01-04',to:'2027-01-04',attendance:[{...data.attendance[0],day:'2027-01-04'}],permissions:[]};
+   const first=await call(envelope(next,registry));assert.equal(first.pendingReview,false);
+   assert.equal((await pool.query("SELECT count(*) AS n FROM hani_hodoor_v2_current")).rows[0].n,'3');
+   const changed={...next,id:'4'.repeat(64),attendanceDigest:'5'.repeat(64),attendance:[{...next.attendance[0],arrival:'08:00'}]};
+   const pending=await call(envelope(changed,registry));assert.equal(pending.pendingReview,true);
+   const current=()=>pool.query("SELECT r.payload->>'arrival' AS arrival FROM hani_hodoor_v2_current x JOIN hani_hodoor_v2_revision r USING(school,record_key,source_version) WHERE r.day='2027-01-04'");
+   assert.equal((await current()).rows[0].arrival,'420');
+   await page.locator('#hodoorConfirm').check();await page.locator('#hodoorCommit').click();
+   await page.waitForFunction(()=>document.querySelector('#hodoorReceipt').dataset.pending==='false');
+   assert.equal((await current()).rows[0].arrival,'480');
+   console.log('Actual Chromium hosted-shaped intake, routed fixture TLS, hidden raw uploads, two-code preflight, automatic new batch and explicit changed-source review PASS');
+  }
   await pool.query("UPDATE hani_hodoor_v2_deployment SET enabled=false WHERE school=$1",[school]);
   await check(post(commit,b),503);
-  assert.equal((await pool.query("SELECT count(*) AS n FROM hani_hodoor_v2_current")).rows[0].n,'2');
+  assert.equal((await pool.query("SELECT count(*) AS n FROM hani_hodoor_v2_current")).rows[0].n,browser?'3':'2');
   console.log('Actual fresh PostgreSQL + trusted TLS + V5 sessions: approved-coded scope disabled by default, rejects raw, cross-tenant, teacher, foreign origin, sensitive medical code and wrong registry; imports two records once; disables safely.');
- }finally{server?.closeAllConnections();if(server?.listening)await new Promise(ok=>server.close(ok));await pool.end();fs.rmSync(tmp,{recursive:true,force:true})}
+ }finally{await browser?.close();server?.closeAllConnections();if(server?.listening)await new Promise(ok=>server.close(ok));await pool.end();fs.rmSync(tmp,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exit(1)});

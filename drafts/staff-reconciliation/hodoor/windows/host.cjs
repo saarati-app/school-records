@@ -16,6 +16,13 @@ function validate(req,folder,now=Date.now()){
 function handle(req){
  const cfg=JSON.parse(fs.readFileSync(path.join(__dirname,'native-settings.json'),'utf8'));
  if(process.platform!=='win32'||process.argv[2]!=='chrome-extension://'+cfg.id+'/')throw Error('Unexpected sender');
+ if(cfg.mode==='approved-coded'){
+  const approved=require('./local-approved.cjs');
+  if(req.action==='ready')return approved.ready(cfg.origin);
+  validate(req,path.join(os.homedir(),'Downloads'));
+  return approved.ingest(req,cfg.origin);
+ }
+ if(cfg.mode!==undefined&&cfg.mode!=='synthetic')throw Error('Unknown native host mode');
  if(req.action==='ready')return {ready:true};
  validate(req,path.join(os.homedir(),'Downloads'));
  return issue(req);

@@ -19,13 +19,14 @@ async function encode(file){if(!file||file.size>5*1024*1024)throw Error('اخت�
 const el=(tag,t)=>{const e=document.createElement(tag);if(t!==undefined)e.textContent=t;return e};
 const receipt=$('hodoorReceipt'),pairInputs=[$('hodoorFile'),$('hodoorPermissions')];
 const localPair=location.origin==='http://127.0.0.1:8443';
-let pairPreview=null;
+let pairPreview=null,codedMode=false;
 function clearPairPreview(){
  pairPreview=null;$('hodoorReview').hidden=true;$('hodoorCommitBox').hidden=true;
  $('hodoorConfirm').checked=false;$('hodoorCommit').disabled=true;
  $('hodoorPreviewResult').replaceChildren();
 }
 function resetHodoor(){
+ codedMode=false;
  $('hodoorImport').hidden=true;clearPairPreview();
  for(const input of pairInputs)input.value='';
  for(const k of Object.keys(receipt.dataset))delete receipt.dataset[k];
@@ -84,15 +85,49 @@ $('hodoorPreview').onclick=()=>act(async()=>{
 $('hodoorConfirm').onchange=()=>{$('hodoorCommit').disabled=!pairPreview||!$('hodoorConfirm').checked};
 $('hodoorCommit').onclick=()=>act(async()=>{
  if(!pairPreview||!$('hodoorConfirm').checked||pairPreview.id!==receipt.dataset.receipt)throw Error('راجع الإيصال الحالي أولًا');
- await check();const v=await req(base+'hodoor/pair/commit',{receipt:pairPreview.id,reviewToken:pairPreview.token,acknowledgeChanges:true});await check();
+ await check();
+ const v=codedMode?await req(base+'hodoor/coded-pair/commit',{envelope:pairPreview.envelope,reviewToken:pairPreview.token,acknowledgeChanges:true}):await req(base+'hodoor/pair/commit',{receipt:pairPreview.id,reviewToken:pairPreview.token,acknowledgeChanges:true});
+ await check();
  clearPairPreview();$('hodoorReview').hidden=false;
- $('hodoorPreviewResult').textContent=v.duplicate?'سبق إدخال المصدر دون تكرار':'تم تحديث '+v.changes+' سجل مصدر تجريبي؛ لم تُصدر مساءلات أو قرارات.';
- say('تمت معالجة الاستيراد التجريبي');
+ $('hodoorPreviewResult').textContent=v.duplicate?'سبق إدخال المصدر دون تكرار':'تم تحديث '+v.changes+' سجل مصدر؛ لم تُصدر مساءلات أو قرارات.';
+ if(codedMode){receipt.dataset.pending='false';receipt.dataset.duplicate=String(v.duplicate===true);receipt.textContent=v.duplicate?'سبق إدخال الدفعة المرمزة':'تم قبول الدفعة المرمزة بعد مراجعة الفروق';}
+ say(codedMode?'تمت معالجة الدفعة المرمزة':'تمت معالجة الاستيراد التجريبي');
 });
 receipt.addEventListener('hodoor-pair',()=>{
  const ticket=receipt.dataset.ticket;
  delete receipt.dataset.ticket;
  if(/^[a-f0-9]{64}$/.test(ticket))receivePair(ticket);
+});
+async function receiveCoded(envelope){
+ if(!codedMode||busy||receipt.dataset.ready!=='yes'||!envelope||!/^[a-f0-9]{64}$/.test(envelope.digest||''))return;
+ const id=envelope.digest,revision=epoch;busy=true;clearPairPreview();
+ for(const k of ['done','failed','receipt','duplicate','pending'])delete receipt.dataset[k];
+ try{
+  await check();
+  const v=await req(base+'hodoor/coded-pair/preview',{envelope});await check();
+  if(epoch!==revision||!/^[a-f0-9]{64}$/.test(v.reviewToken||''))throw Error('تعذر تأكيد المعاينة');
+  receipt.dataset.receipt=id;
+  $('hodoorReview').hidden=false;
+  const box=$('hodoorPreviewResult');box.replaceChildren(el('p','السجلات: '+v.count+' | المعلمون: '+v.teachers+' | الفترة: '+v.from+' إلى '+v.to));
+  for(const row of v.changedSources||[])box.append(el('p','تاريخ مصدر متغير يحتاج مراجعة: '+row.day+' · '+row.sourceType));
+  if(v.requiresReview){
+   pairPreview={id,token:v.reviewToken,envelope};$('hodoorCommitBox').hidden=false;
+   receipt.dataset.pending='true';receipt.textContent='وصلت الدفعة المرمزة؛ راجع الفروق واعتمدها قبل التحديث.';
+  }else{
+   const result=await req(base+'hodoor/coded-pair/commit',{envelope,reviewToken:v.reviewToken,acknowledgeChanges:false});await check();
+   if(epoch!==revision)throw Error('تغيرت الجلسة');
+   receipt.dataset.duplicate=String(result.duplicate===true);
+   receipt.textContent=result.duplicate?'سبق إدخال الدفعة المرمزة':'تم تحديث '+result.changes+' سجل مصدر مرمز؛ لم تعتمد أي مساءلة أو حسم.';
+  }
+  receipt.dataset.done=id;
+ }catch(e){
+  if(e.status===401||e.status===403)clear();
+  if(epoch===revision){receipt.dataset.failed=id;receipt.textContent='تعذر قبول الدفعة المرمزة. أعد المحاولة بعد المراجعة.';}
+ }finally{busy=false}
+}
+receipt.addEventListener('hodoor-coded',e=>{
+ if(!codedMode||typeof e.detail!=='string'||e.detail.length>750000)return;
+ try{receiveCoded(JSON.parse(e.detail))}catch{}
 });
 function renderEvidence(items){$('evidence').replaceChildren();if(!items.length)$('evidence').textContent='لا توجد أدلة في هذه الفترة';for(const e of items){const card=el('article');card.dataset.state=e.state;card.append(el('h3',labels[e.type]+' — '+labels[e.state]),el('p',(e.teacher||'المدرسة')+' — '+hijri(e.from)+' هـ / '+e.from+' م'+(e.to!==e.from?' إلى '+hijri(e.to)+' هـ / '+e.to+' م':'')),el('p',[e.details.kind,e.details.externalState,e.details.scope,e.details.arrival,e.details.departure].filter(Boolean).map(x=>labels[x]||x).join(' / ')));const a=el('a','فتح المستند الأصلي (تنزيل)');a.href=prefix+base+'evidence/'+e.id+'/source?sessionRole=manager';a.download='';card.append(a);
  if(['draft','reviewed'].includes(e.state)){const reason=el('textarea');reason.placeholder='سبب القرار أو نتيجة المراجعة';reason.maxLength=500;reason.setAttribute('aria-label','سبب القرار');const confirmed=el('input');confirmed.type='checkbox';const checkLabel=el('label');checkLabel.append(confirmed,document.createTextNode('راجعت المستند الأصلي وأؤكد القرار'));card.append(reason,checkLabel);let paper;if(e.type==='paper'&&e.state==='draft'){paper=el('input');paper.type='checkbox';const label=el('label');label.append(paper,document.createTextNode('تحققت من توقيعي الدخول والخروج وتوقيع المدير'));card.append(label)}const actions=el('div');actions.className='actions';for(const [action,title] of e.state==='draft'?[['review','اعتماد المراجعة'],['reject','رفض الدليل']]:[['revoke','إلغاء المراجعة']]){const b=el('button',title);if(action!=='review')b.className='danger';b.onclick=()=>act(async()=>{await check();if(!reason.value.trim()||!confirmed.checked||action==='review'&&paper&&!paper.checked)throw Error('أكمل تأكيد المراجعة والسبب والتوقيعات المطلوبة');await req(base+'evidence/'+e.id+'/decision',{action,revision:e.revision,confirmed:confirmed.checked,reason:reason.value,reviewedDigest:e.fileDigest,checkedPaperSignatures:!!paper?.checked});await load();say('تم تسجيل القرار')});actions.append(b)}card.append(actions)}$('evidence').append(card)}}
@@ -118,7 +153,21 @@ const downloadXlsx=combined=>act(async g=>{
 });
 $('absenceXlsx').onclick=()=>downloadXlsx(false);$('actionsXlsx').onclick=()=>downloadXlsx(true);
 $('load').onclick=()=>act(load);$('print').onclick=()=>window.print();
-async function enter(){clear();const me=await req('me');if(me.role!=='manager')throw Error('هذه الصفحة للمدير فقط');owner=me.id;const teachers=await req('staff-directory');await check();$('teacher').replaceChildren(...teachers.filter(x=>x.role==='teacher').map(x=>new Option(x.id,x.id)));$('panel').hidden=false;await load();
+async function enter(){clear();const me=await req('me');if(me.role!=='manager')throw Error('هذه الصفحة للمدير فقط');owner=me.id;
+ if(location.protocol==='https:'){
+  let status;
+  try{status=await req(base+'hodoor/coded-status')}catch(e){if(e.status!==404)throw e}
+  if(status?.ready===true&&status.mode==='approved-coded'){
+   await check();codedMode=true;$('panel').hidden=false;
+   for(const child of $('panel').children)child.hidden=child.id!=='hodoorImport';
+   $('hodoorRawFiles').hidden=true;$('hodoorReceive').hidden=true;$('hodoorPreview').hidden=true;
+   $('reconciliationIntro').textContent='استقبال البيانات المرمزة فقط. لا ترفع ملفات حضوري الأصلية أو المرفقات هنا.';
+   $('hodoorIntro').textContent='افتح حضوري الرسمي واضغط تحديث حضوري في Edge. عند وجود فروق تحتاج المراجعة، راجعها من هذه الصفحة.';
+   $('hodoorConfirmText').textContent='راجعت الفروق وأؤكد تحديث المصدر';$('hodoorCommit').textContent='اعتماد الدفعة المرمزة';
+   receipt.dataset.ready='yes';receipt.dataset.mode='approved-coded';say('جاهز لاستقبال الدفعة المرمزة');return;
+  }
+ }
+ const teachers=await req('staff-directory');await check();$('teacher').replaceChildren(...teachers.filter(x=>x.role==='teacher').map(x=>new Option(x.id,x.id)));$('panel').hidden=false;await load();
  if(localPair&&owner==='acceptance-manager'){$('hodoorImport').hidden=false;receipt.dataset.ready='yes'}}
 window.addEventListener('pagehide',clear);window.addEventListener('pageshow',e=>{if(e.persisted)act(enter)});window.addEventListener('focus',()=>{if(owner&&!busy)act(async()=>{await check();say('الجلسة نشطة')})});act(enter);
 })();

@@ -156,6 +156,53 @@ async function deliver(ticket){
  if(!/^[a-f0-9]{64}$/.test(ack?.result?.id))throw Error('receipt');
  return ack.result;
 }
+function approvedOrigin(status,manifest){
+ if(status?.mode!=='approved-coded'||typeof status.origin!=='string'||!/^[a-f0-9]{64}$/.test(status.registry||'')||!Array.isArray(status.codes)||!status.codes.length||status.codes.length>1000||status.codes.some(x=>!Number.isSafeInteger(x)||x<1)||new Set(status.codes).size!==status.codes.length)throw Error('coded configuration');
+ const u=new URL(status.origin);
+ if(u.protocol!=='https:'||u.origin!==status.origin||u.origin===originURL||!manifest?.host_permissions?.includes(u.origin+'/*'))throw Error('unreviewed destination');
+ return u.origin;
+}
+async function codedPreflight(origin,registry,codes){
+ if(location.href!==origin+'/staff-reconciliation.html'||window!==top||!document.querySelector('#hodoorReceipt[data-ready=yes][data-mode=approved-coded]'))return false;
+ const response=await fetch(origin+'/api/signing/staff-reconciliation/hodoor/coded-status',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-Hani-Role':'manager'},body:JSON.stringify({registry,codes})});
+ if(!response.ok)return false;
+ const result=await response.json();return result.ready===true&&result.mode==='approved-coded';
+}
+async function readyApproved(status,activate=false){
+ const origin=approvedOrigin(status,chrome.runtime.getManifest()),url=origin+'/staff-reconciliation.html';
+ const tabs=(await chrome.tabs.query({url:origin+'/*'})).filter(t=>t.url===url);
+ if(tabs.length>1)throw Error('multiple intake tabs');
+ const target=tabs[0]||await chrome.tabs.create({url,active:activate});
+ if(tabs.length&&activate)await chrome.tabs.update(target.id,{active:true});
+ for(let i=0;i<50;i++){
+  await pause(200);
+  const current=await chrome.tabs.get(target.id);
+  if(current.status!=='complete')continue;
+  if(current.url!==url)throw Error('manager session');
+  const [ready]=await chrome.scripting.executeScript({target:{tabId:target.id},func:codedPreflight,args:[origin,status.registry,status.codes]});
+  if(ready?.result===true)return {target,origin};
+ }
+ throw Error('Approved coded receiver unavailable');
+}
+async function receiveCoded(origin,envelope){
+ if(location.href!==origin+'/staff-reconciliation.html'||window!==top)return null;
+ const slot=document.querySelector('#hodoorReceipt[data-ready=yes][data-mode=approved-coded]');
+ if(!slot||!envelope||!/^[a-f0-9]{64}$/.test(envelope.digest||''))return null;
+ slot.dispatchEvent(new CustomEvent('hodoor-coded',{detail:JSON.stringify(envelope)}));
+ for(let i=0;i<300;i++){
+  if(slot.dataset.done===envelope.digest)return {id:envelope.digest,duplicate:slot.dataset.duplicate==='true',pendingReview:slot.dataset.pending==='true'};
+  if(slot.dataset.failed===envelope.digest)break;
+  await new Promise(r=>setTimeout(r,100));
+ }
+ return null;
+}
+async function deliverApproved(status,result){
+ const {target,origin}=await readyApproved(status,true);
+ if(!result||result.mode!=='approved-coded'||result.origin!==origin||!result.envelope||!/^[a-f0-9]{64}$/.test(result.envelope.digest)||result.envelope.registry!==status.registry)throw Error('coded result');
+ const [ack]=await chrome.scripting.executeScript({target:{tabId:target.id},func:receiveCoded,args:[origin,result.envelope]});
+ if(ack?.result?.id!==result.envelope.digest)throw Error('coded receipt');
+ return ack.result;
+}
 let busy=false;
 async function update(tab){
  if(busy)return;
@@ -168,19 +215,21 @@ async function update(tab){
   const host='sa.hani.hodoor';
   const ready=await chrome.runtime.sendNativeMessage(host,{action:'ready'});
   if(!ready?.ready)throw Error('host');
-  await readyInbox(false);
+  if(ready.mode==='approved-coded')await readyApproved(ready,false);
+  else if(ready.mode===undefined||ready.mode==='synthetic')await readyInbox(false);
+  else throw Error('unknown native mode');
   const attendance=await download(paths[0],from,to);
   const permissions=await download(paths[1],from,to);
   if(attendance===permissions)throw Error('ambiguous');
   const result=await chrome.runtime.sendNativeMessage(host,{action:'import',from,to,attendance,permissions});
   if(!result?.ok)throw Error('review');
-  const receipt=await deliver(result.ticket);
-  await chrome.action.setBadgeText({text:'✓'});
-  await chrome.action.setTitle({title:'تحديث حضوري · '+(receipt.duplicate?'سبق الاستلام':'استلمت المنظومة الملفين')+' · '+receipt.id.slice(0,12)});
+  const receipt=ready.mode==='approved-coded'?await deliverApproved(ready,result):await deliver(result.ticket);
+  await chrome.action.setBadgeText({text:receipt.pendingReview?'؟':'✓'});
+  await chrome.action.setTitle({title:'تحديث حضوري · '+(receipt.pendingReview?'راجع الفروق داخل المنظومة':receipt.duplicate?'سبق الاستلام':'استلمت المنظومة الملفين')+' · '+receipt.id.slice(0,12)});
  }catch{
   await chrome.action.setBadgeText({text:'!'});
   await chrome.action.setTitle({title:'تحقق من الدخول والتقريرين والمضيف المحلي أو استخدم الاستيراد اليدوي'});
  }finally{busy=false}
 }
 if(typeof chrome!=='undefined')chrome.action.onClicked.addListener(update);
-if(typeof module!=='undefined')module.exports={allowed,pair,reportAction,update,deliver,receiveTicket};
+if(typeof module!=='undefined')module.exports={allowed,pair,reportAction,update,deliver,receiveTicket,approvedOrigin,codedPreflight,receiveCoded,deliverApproved};

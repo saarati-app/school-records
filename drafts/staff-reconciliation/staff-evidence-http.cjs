@@ -36,6 +36,36 @@ function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly,approve
    if(syntheticOnly||!isLocalPreview()||deployment.configuration().mode!=='synthetic')fail(404,'Not found');
    return require('./hodoor/server/pair.cjs').receive(req,res,a,auth);
   }
+  if(req.url==='/api/signing/staff-reconciliation/hodoor/coded-status'){
+   if(!approvedCoded)fail(404,'Not found');
+   const cfg=gate(req,{write:req.method==='POST'});
+   const before=await auth.profile(a);
+   if(!['GET','POST'].includes(req.method)||before.id!==a.id||before.role!=='manager'||a.id!==cfg.manager)fail(403,'Scoped manager only');
+   const b=req.method==='POST'?await json(req):null,c=await pool.connect();
+   try{
+    await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    await deployment.actor(c,a,['manager'],{managerOnly:true});
+    if(b){
+     if(Object.keys(b).sort().join()!=='codes,registry'||!/^[a-f0-9]{64}$/.test(b.registry||'')||!Array.isArray(b.codes)||!b.codes.length||b.codes.length>1000||b.codes.some(x=>!Number.isSafeInteger(x)||x<1||x>2147483647)||new Set(b.codes).size!==b.codes.length)fail(400,'Coded registry status only');
+     const anchor=await c.query('SELECT fingerprint FROM hani_hodoor_v2_binding_registry WHERE school=$1',[cfg.school]);
+     if(anchor.rows[0]?.fingerprint!==b.registry)fail(409,'Verified local registry required');
+     const rows=await c.query('SELECT code FROM hani_hodoor_v2_binding WHERE school=$1 AND code=ANY($2::integer[])',[cfg.school,b.codes]);
+     if(rows.rowCount!==b.codes.length)fail(409,'Review new teacher mappings before download');
+    }
+    await c.query('COMMIT');
+   }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
+   const after=await auth.profile(a);if(after.id!==before.id||after.role!==before.role)fail(403,'Account changed');
+   res.setHeader('Cache-Control','private, no-store');res.setHeader('Content-Type','application/json; charset=utf-8');return res.end(JSON.stringify({ready:true,mode:'approved-coded'}));
+  }
+  if(req.url==='/api/signing/staff-reconciliation/hodoor/coded-bindings'){
+   if(!approvedCoded)fail(404,'Not found');
+   const cfg=gate(req,{write:true});
+   const before=await auth.profile(a);
+   if(req.method!=='POST'||before.id!==a.id||before.role!=='manager'||a.id!==cfg.manager)fail(403,'Scoped manager only');
+   const result=await require('./hodoor/server/binding.cjs').syncCoded(pool,a,await json(req));
+   const after=await auth.profile(a);if(after.id!==before.id||after.role!==before.role)fail(403,'Account changed');
+   res.setHeader('Cache-Control','private, no-store');res.setHeader('Content-Type','application/json; charset=utf-8');return res.end(JSON.stringify(result));
+  }
   const codedAction=/^\/api\/signing\/staff-reconciliation\/hodoor\/coded-pair\/(preview|commit)$/.exec(req.url);
   if(codedAction){
    const cfg=gate(req,{write:true});

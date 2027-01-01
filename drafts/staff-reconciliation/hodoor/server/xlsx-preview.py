@@ -40,9 +40,9 @@ def clock(v):
     return f'{int(m[1]):02}:{int(m[2]):02}'
 HEAD={
  'attendance':{'identity':{'السجل المدني'},'date':{'التاريخ'},'state':{'حالة التحضير'},'arrival':{'توقيت الحضور'},'departure':{'توقيت الإنصراف','توقيت الانصراف'}},
- 'permissions':{'identity':{'السجل المدني'},'request':{'رقم الطلب'},'status':{'حالة الطلب'},'type':{'نوع الطلب'},'from_date':{'من تاريخ'},'to_date':{'إلى تاريخ','الى تاريخ'},'from':{'من وقت'},'to':{'إلى وقت','الى وقت'}}}
+ 'permissions':{'identity':{'السجل المدني'},'request':{'رقم الطلب'},'status':{'حالة الطلب'},'type':{'نوع الطلب','نوع الاستئذان'},'from_date':{'من تاريخ'},'to_date':{'إلى تاريخ','الى تاريخ'},'from':{'من وقت'},'to':{'إلى وقت','الى وقت'}}}
 PERMISSIONS={'مقبول':'approved','مرفوض':'rejected','تحت الإجراء':'pending','تحت الاجراء':'pending'}
-ATT={'غياب':'absent','مكتمل':'present','دوام مكتمل':'present','إجازة سنوية':'leave','اجازة سنوية':'leave','إجازة عمل':'leave','استئذان طارئ':'present','استئذان عمل':'present','خروج تلقائي':'unrecorded','إجازة مرضية':'leave'}
+ATT={'غياب':'absent','مكتمل':'present','مكتملة':'present','دوام مكتمل':'present','إجازة سنوية':'leave','اجازة سنوية':'leave','إجازة عمل':'leave','استئذان طارئ':'present','استئذان عمل':'present','خروج تلقائي':'unrecorded','انصراف تلقائي':'unrecorded','إجازة مرضية':'leave'}
 def fields(rows,kind):
     candidates=[]
     for i,row in enumerate(rows[:12]):
@@ -51,6 +51,18 @@ def fields(rows,kind):
         if all(len(v)==1 for v in mapping.values()):candidates.append((i,{k:v[0] for k,v in mapping.items()}))
     if len(candidates)!=1:raise ValueError('missing or ambiguous header')
     return candidates[0]
+# The official detailed report has one aggregate footer per employee.
+# Recognize only an exact summary marker with no name, date, attendance state
+# or punches. Unknown/malformed rows still require review; never guess.
+TOTAL_COLUMNS={'ساعات الدوام','ساعات الدوام الفعلي','تأخير حضور','انصراف مبكر','العمل الإضافي','العمل الإضافي الزائد','إضافي العطلات','النقص في الدوام','الاستئذانات','حضور مبكر'}
+def attendance_total(row,header,cols):
+    def g(k):return norm(row[cols[k]]) if cols[k]<len(row) else ''
+    if g('identity') not in ('المجموع','الإجمالي') or any(g(k) for k in ('date','state','arrival','departure')):return False
+    for j,v in enumerate(row):
+        if not norm(v) or j==cols['identity']:continue
+        if j>=len(header) or norm(header[j]) not in TOTAL_COLUMNS or isinstance(v,str) and v.startswith('='):return False
+    return True
+
 def decode(path,kind,mapping):
     if kind not in HEAD:raise ValueError('unsupported kind')
     if not isinstance(mapping,dict) or any(not re.fullmatch(r'[A-Za-z0-9_-]{1,100}',str(v)) for v in mapping.values()):raise ValueError('invalid map')
@@ -58,7 +70,7 @@ def decode(path,kind,mapping):
     if len(wb.worksheets)!=1:raise ValueError('expected one sheet; require explicit review')
     s=wb.worksheets[0]
     if s.max_row>20000 or s.max_column>80:raise ValueError('dimensions')
-    rows=list(s.values);first,cols=fields(rows,kind)
+    rows=list(s.values);wb.close();first,cols=fields(rows,kind)
     def issue(i,reason):issues.append({'row':i,'reason':reason})
     for i,row in enumerate(rows[first+1:],first+2):
         def g(k):return row[cols[k]] if cols[k]<len(row) else None
@@ -66,6 +78,7 @@ def decode(path,kind,mapping):
         if not id_:
             if any(norm(v) for v in row):issue(i,'missing-identity')
             continue
+        if kind=='attendance' and attendance_total(row,rows[first],cols):continue
         if id_ not in mapping:
             issue(i,'identity-not-mapped');continue
         teacher=mapping[id_]

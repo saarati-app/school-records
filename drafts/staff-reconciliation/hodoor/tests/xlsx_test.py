@@ -24,3 +24,19 @@ try:m.date('Monday 01-11-26')
 except ValueError:pass
 else:raise AssertionError('weekday mismatch accepted')
 print('Official English and Arabic date labels checked, mismatched weekday rejected.')
+# Synthetic copy of the Jan 1 *format*, not any real staff values or rows.
+with tempfile.TemporaryDirectory() as d:
+ d=pathlib.Path(d);a=d/'official-format.xlsx';p=d/'official-permissions.xlsx'
+ headers=['السجل المدني','الإسم','المسمى الوظيفي','التاريخ','حالة التحضير','ساعات الدوام','توقيت الحضور','مكان الحضور','توقيت الإنصراف','تأخير حضور','انصراف مبكر','العمل الإضافي','العمل الإضافي الزائد','إضافي العطلات','الاستئذانات','الإدارة','الإدارة الرئيسية','حضور مبكر']
+ rows=[['TEST3','اسم وهمي','معلم','Sunday 27-12-26','مكتملة','04:48','07:01','-', '11:33','00:16','00:00','00:00','00:00','00:00','-','-','-','-'],
+       ['TEST3','اسم وهمي','معلم','Monday 28-12-26','انصراف تلقائي','04:48','06:45','-','-','00:00','-','-','-','-','-','-','-','-'],
+       ['المجموع',None,None,None,None,'09:36',None,None,None,'00:16','00:00','00:00',None,None,'00:00',None,None,None],
+       [],['المجموع','unexpected name',None,None,None,'02:00'],['المجموع',None,None,'Tuesday 29-12-26']]
+ make(a,headers,rows)
+ make(p,['رقم الطلب','السجل المدني','الموظف','من وقت','إلى وقت','من تاريخ','إلى تاريخ','مدة الاستئذان','حالة الطلب','نوع الاستئذان','تاريخ الطلب','الإدارة','الإدارة الرئيسية'],[['REQ-SYNTH','TEST3','اسم وهمي','06:45','07:00','27-12-2026','27-12-2026','00:15','مقبول','شخصي','27-12-2026','-','-']])
+ ar=m.decode(a,'attendance',{'TEST3':'demo3'});pr=m.decode(p,'permissions',{'TEST3':'demo3'})
+ assert [r['state'] for r in ar['records']]==['present','unrecorded']
+ assert [i['reason'] for i in ar['issues']]==['identity-not-mapped','identity-not-mapped'],ar['issues']
+ assert len(pr['records'])==1 and pr['records'][0]['status']=='approved' and not pr['issues']
+ assert 'TEST3' not in json.dumps(ar,ensure_ascii=False)
+ print('Jan 1 official-format fixture: feminine complete and automatic departure, exact totals skipped, malformed totals rejected, permission alias supported PASS.')

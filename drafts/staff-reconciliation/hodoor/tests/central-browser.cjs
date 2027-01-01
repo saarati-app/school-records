@@ -14,7 +14,7 @@ async function open(pool,tmp,manager,teacher,other,{approved=false}={}){
   execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-keyout',key,'-out',cert,'-subj','/CN=127.0.0.1','-addext','subjectAltName=IP:127.0.0.1'],{stdio:'ignore'});
   tls={key:fs.readFileSync(key),cert:fs.readFileSync(cert)};
  }
- const server=serve(records,auth,assets,{academicTerms:terms,staffLedger:staff,studentStore:students,legacyStage:stage,accountAdmin:accounts,notificationInbox:r('server-development/notification-inbox.cjs').open(pool),staffReconciliation:r('drafts/staff-reconciliation/staff-evidence-http.cjs').openHttp(pool,approved?{approvedCoded:true}:{}),ownerDashboard:{allowed:async a=>a.id===manager.id},allowInsecureDevelopment:!approved,...(tls?{tls,cleanCutover:true,cleanGeneration:'4ccc17016492697dee4d1b2e48b48d792c2900a1'}:{})});
+ const server=serve(records,auth,assets,{academicTerms:terms,staffLedger:staff,studentStore:students,legacyStage:stage,accountAdmin:accounts,notificationInbox:r('server-development/notification-inbox.cjs').open(pool),staffReconciliation:r('drafts/staff-reconciliation/staff-evidence-http.cjs').openHttp(pool,approved?{approvedCoded:true}:{}),managerIdentity:r('server-development/manager-identity.cjs').open(pool),ownerDashboard:{allowed:async a=>a.id===manager.id},allowInsecureDevelopment:!approved,...(tls?{tls,cleanCutover:true,cleanGeneration:'4ccc17016492697dee4d1b2e48b48d792c2900a1'}:{})});
  const oldHome=process.env.HOME,oldProfile=process.env.USERPROFILE;
  process.env.HOME=process.env.USERPROFILE=tmp;
  assert.equal(require('node:os').homedir(),tmp);
@@ -50,7 +50,7 @@ async function open(pool,tmp,manager,teacher,other,{approved=false}={}){
   async function signed(page,button,endpoint){
    const tile=page.locator('.clean-task-pdf').first();await tile.waitFor();
    if(await tile.getAttribute('data-actual-pdf')!=='true'){
-    await tile.click();const dialog=page.locator('dialog.pdf-reader[open]');await dialog.waitFor();
+    await tile.evaluate(x=>x.scrollIntoView({block:'center'}));await tile.click();const dialog=page.locator('dialog.pdf-reader[open]');await dialog.waitFor();
     await page.waitForFunction(()=>document.querySelector('.clean-task-pdf')?.dataset.actualPdf==='true');
     await dialog.getByRole('button',{name:'رجوع',exact:true}).click();await dialog.waitFor({state:'detached'});
    }

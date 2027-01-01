@@ -96,7 +96,7 @@ $('hodoorCommit').onclick=()=>act(async()=>{
  const v=codedMode?await req(base+'hodoor/coded-pair/commit',{envelope:pairPreview.envelope,reviewToken:pairPreview.token,acknowledgeChanges:true}):await req(base+'hodoor/pair/commit',{receipt:pairPreview.id,reviewToken:pairPreview.token,acknowledgeChanges:true});
  await check();
  clearPairPreview();$('hodoorReview').hidden=false;
- $('hodoorPreviewResult').textContent=v.duplicate?'سبق إدخال المصدر دون تكرار':'تم تحديث '+v.changes+' سجل مصدر؛ لم تُصدر مساءلات أو قرارات.';
+ $('hodoorPreviewResult').textContent=(v.duplicate?'سبق إدخال المصدر دون تكرار':'تم تحديث '+v.changes+' سجل مصدر')+(v.drafts?'؛ '+v.drafts.created+' مسودة تنتظر توقيع المدير، '+v.drafts.needsReview+' تحتاج مراجعة مصدر، '+v.drafts.absenceReviewNeeded+' غياب يحتاج مراجعة سجل الغياب والانتظار':'')+'؛ لم يعتمد أو يوقع أو يرسل أي إجراء آليًا.';
  if(codedMode){receipt.dataset.pending='false';receipt.dataset.duplicate=String(v.duplicate===true);receipt.textContent=v.duplicate?'سبق إدخال الدفعة المرمزة':'تم قبول الدفعة المرمزة بعد مراجعة الفروق';}
  say(codedMode?'تمت معالجة الدفعة المرمزة':'تمت معالجة الاستيراد التجريبي');
 });
@@ -124,7 +124,7 @@ async function receiveCoded(envelope){
    const result=await req(base+'hodoor/coded-pair/commit',{envelope,reviewToken:v.reviewToken,acknowledgeChanges:false});await check();
    if(epoch!==revision)throw Error('تغيرت الجلسة');
    receipt.dataset.duplicate=String(result.duplicate===true);
-   receipt.textContent=result.duplicate?'سبق إدخال الدفعة المرمزة':'تم تحديث '+result.changes+' سجل مصدر مرمز؛ لم تعتمد أي مساءلة أو حسم.';
+   receipt.textContent=(result.duplicate?'سبق إدخال الدفعة المرمزة':'تم تحديث '+result.changes+' سجل مصدر مرمز')+(result.drafts?'؛ '+result.drafts.created+' مسودة تنتظر توقيع المدير، '+result.drafts.needsReview+' تحتاج مراجعة مصدر، '+result.drafts.absenceReviewNeeded+' غياب يحتاج مراجعة سجل الغياب والانتظار':'')+'؛ لم يعتمد أو يوقع أو يرسل أي إجراء آليًا.';
   }
   receipt.dataset.done=id;
  }catch(e){

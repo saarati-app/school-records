@@ -22,14 +22,15 @@ function open(pool,{guard,allowManagerSelf=false}={}){
   async preview(session,decodedServerBatch){return tx(session,async(c,a)=>{const v=validate(decodedServerBatch);await manager(c,a,v.teachers);const review=await state(c,a,v);return {count:v.records.length,teachers:v.teachers.length,from:v.from,to:v.to,changedSources:review.changes,requiresReview:review.changes.length>0,reviewToken:review.token}})},
   async commit(session,decodedServerBatch,confirmedToken,{acknowledgeChanges=false}={}){return tx(session,async(c,a)=>{const v=validate(decodedServerBatch);await manager(c,a,v.teachers);
    await c.query('SELECT pg_advisory_xact_lock(hashtext($1),194822)',[a.school]);
-   const past=await c.query('SELECT batch_key FROM hani_hodoor_v2_batch WHERE school=$1 AND batch_key=$2',[a.school,v.batchKey]);if(past.rowCount)return{batchKey:v.batchKey,duplicate:true,changes:0};
+   const automate=()=>allowManagerSelf&&require('./deployment-scope.cjs').configuration().mode==='approved-coded'?require('./draft-service.cjs').autoMaterialize(c,a,v):null;
+   const past=await c.query('SELECT batch_key FROM hani_hodoor_v2_batch WHERE school=$1 AND batch_key=$2',[a.school,v.batchKey]);if(past.rowCount){const drafts=await automate();return{batchKey:v.batchKey,duplicate:true,changes:0,...(drafts?{drafts}:{})};}
    const review=await state(c,a,v);if(review.token!==confirmedToken)fail(409,'Current preview required; source revision changed');if(review.changes.length&&acknowledgeChanges!==true)fail(409,'Review changed source first');
    const b=await c.query('INSERT INTO hani_hodoor_v2_batch(school,batch_key,attendance_digest,permission_digest,from_day,to_day,imported_by) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING batch_key',[a.school,v.batchKey,decodedServerBatch.attendanceDigest,decodedServerBatch.permissionDigest,v.from,v.to,a.id]);
    if(!b.rowCount)return{batchKey:v.batchKey,duplicate:true,changes:0};
    let changes=0;
    for(const r of v.records){const version=digest(r.payload);await c.query('INSERT INTO hani_hodoor_v2_revision(school,record_key,source_version,teacher,day,source_type,payload,batch_key) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8) ON CONFLICT DO NOTHING',[a.school,r.key,version,r.payload.teacher,r.payload.day,r.sourceType,JSON.stringify(r.payload),v.batchKey]);
      const q=await c.query('INSERT INTO hani_hodoor_v2_current(school,record_key,source_version) VALUES($1,$2,$3) ON CONFLICT(school,record_key) DO UPDATE SET source_version=EXCLUDED.source_version WHERE hani_hodoor_v2_current.source_version<>EXCLUDED.source_version RETURNING record_key',[a.school,r.key,version]);changes+=q.rowCount;}
-   return{batchKey:v.batchKey,duplicate:false,changes};
+   const drafts=await automate();return{batchKey:v.batchKey,duplicate:false,changes,...(drafts?{drafts}:{})};
   })},
   async ownCurrent(session,teacher,from,to){return tx(session,async(c,a)=>{from=core.day(from);to=core.day(to);if(from>to||Date.parse(to)-Date.parse(from)>366*86400000)fail(400,'Invalid range');if(a.role==='teacher'&&teacher!==a.id)fail(403,'Forbidden');if(!['manager','teacher'].includes(a.role))fail(403,'Forbidden');const rows=await c.query('SELECT r.teacher,r.day::text,r.source_type,r.payload FROM hani_hodoor_v2_current x JOIN hani_hodoor_v2_revision r ON r.school=x.school AND r.record_key=x.record_key AND r.source_version=x.source_version WHERE x.school=$1 AND r.teacher=$2 AND r.day BETWEEN $3 AND $4 ORDER BY r.day,r.source_type',[a.school,teacher,from,to]);return rows.rows})}
  }

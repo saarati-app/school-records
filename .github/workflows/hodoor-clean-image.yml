@@ -74,4 +74,6 @@ jobs:
             -e HODOOR_LEGACY_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/hani_acceptance \
             -v "$PWD/drafts/staff-reconciliation/hodoor/tests/approved-legacy-startup-pg.cjs:/app/drafts/staff-reconciliation/hodoor/tests/approved-legacy-startup-pg.cjs:ro" \
             -v "$PWD/drafts/staff-reconciliation/hodoor/tests/v590-fixture-sources.cjs:/app/drafts/staff-reconciliation/hodoor/tests/v590-fixture-sources.cjs:ro" \
+            -v "$PWD/drafts/staff-reconciliation/hodoor-schema.sql:/app/drafts/staff-reconciliation/hodoor-schema.sql:ro" \
+            -v "$PWD/drafts/staff-reconciliation/staff-evidence-schema.sql:/app/drafts/staff-reconciliation/staff-evidence-schema.sql:ro" \
             hodoor-clean-fixture /app/drafts/staff-reconciliation/hodoor/tests/approved-legacy-startup-pg.cjs

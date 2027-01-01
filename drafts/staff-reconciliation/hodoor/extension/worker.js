@@ -162,14 +162,14 @@ function approvedOrigin(status,manifest){
  if(u.protocol!=='https:'||u.origin!==status.origin||u.origin===originURL||!manifest?.host_permissions?.includes(u.origin+'/*'))throw Error('unreviewed destination');
  return u.origin;
 }
-async function codedPreflight(origin,registry,codes){
+async function codedPreflight(origin,registry,codes,verifyBindings=true){
  if(location.href!==origin+'/clean-v5/hodoor-intake.html'||window!==top||!document.querySelector('#hodoorReceipt[data-ready=yes][data-mode=approved-coded]'))return false;
  const generation=document.documentElement.dataset.generation;if(!/^[a-f0-9]{40}$/.test(generation||''))return false;
- const response=await fetch(origin+'/api/signing/staff-reconciliation/hodoor/coded-status',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-Hani-Role':'manager','X-Hani-Clean-Client':'1','X-Hani-Clean-Generation':generation},body:JSON.stringify({registry,codes})});
+ const response=await fetch(origin+'/api/signing/staff-reconciliation/hodoor/coded-status',{method:verifyBindings?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-Hani-Role':'manager','X-Hani-Clean-Client':'1','X-Hani-Clean-Generation':generation},...(verifyBindings?{body:JSON.stringify({registry,codes})}:{})});
  if(!response.ok)return false;
- const result=await response.json();return result.ready===true&&result.mode==='approved-coded';
+ const result=await response.json();return result.ready===true&&result.mode==='approved-coded'?{ready:true,latestDay:result.latestDay??null,termFrom:result.termFrom??null}:null;
 }
-async function readyApproved(status,activate=false){
+async function readyApproved(status,activate=false,verifyBindings=true){
  const origin=approvedOrigin(status,chrome.runtime.getManifest()),url=origin+'/clean-v5/hodoor-intake.html';
  const tabs=(await chrome.tabs.query({url:origin+'/*'})).filter(t=>t.url===url);
  if(tabs.length>1)throw Error('multiple intake tabs');
@@ -180,8 +180,8 @@ async function readyApproved(status,activate=false){
   const current=await chrome.tabs.get(target.id);
   if(current.status!=='complete')continue;
   if(current.url!==url)throw Error('manager session');
-  const [ready]=await chrome.scripting.executeScript({target:{tabId:target.id},func:codedPreflight,args:[origin,status.registry,status.codes]});
-  if(ready?.result===true)return {target,origin};
+  const [ready]=await chrome.scripting.executeScript({target:{tabId:target.id},func:codedPreflight,args:[origin,status.registry,status.codes,verifyBindings]});
+  if(ready?.result?.ready===true)return {target,origin,checkpoint:ready.result};
  }
  throw Error('Approved coded receiver unavailable');
 }
@@ -204,6 +204,35 @@ async function deliverApproved(status,result){
  if(ack?.result?.id!==result.envelope.digest)throw Error('coded receipt');
  return ack.result;
 }
+async function receiveBindings(origin,registry,bindings){
+ if(location.href!==origin+'/clean-v5/hodoor-intake.html'||window!==top)return false;
+ const slot=document.querySelector('#hodoorReceipt[data-ready=yes][data-mode=approved-coded]');
+ if(!slot)return false;
+ slot.dispatchEvent(new CustomEvent('hodoor-bindings',{detail:JSON.stringify({registry,bindings})}));
+ for(let i=0;i<100;i++){
+  if(slot.dataset.bindingsReady===registry)return true;
+  if(slot.dataset.bindingsFailed===registry)return false;
+  await new Promise(r=>setTimeout(r,100));
+ }
+ return false;
+}
+async function reviewBindings(){
+ const status=await chrome.runtime.sendNativeMessage('sa.hani.hodoor',{action:'bindings'});
+ if(!status?.ready||!Array.isArray(status.bindings)||status.bindings.length!==status.codes?.length)throw Error('verified local bindings required');
+ const {target,origin}=await readyApproved(status,true,false);
+ const [r]=await chrome.scripting.executeScript({target:{tabId:target.id},func:receiveBindings,args:[origin,status.registry,status.bindings]});
+ if(r?.result!==true)throw Error('binding review not ready');
+ return {ok:true};
+}
+// Default approved update overlaps the last accepted day to capture a revised
+// observation, even across months/years. The first import starts at the reviewed
+// active term if known. Explicit user-selected dates always take precedence.
+function approvedPeriod(selection,checkpoint,now=new Date()){
+ if(selection!=null)return choosePeriod(selection,now);
+ const fallback=choosePeriod(null,now);
+ const start=checkpoint?.latestDay??checkpoint?.termFrom??fallback.from;
+ return choosePeriod({from:start,to:fallback.to},now);
+}
 let busy=false;
 async function update(tab){
  if(busy)return;
@@ -212,13 +241,14 @@ async function update(tab){
   if(!allowed(tab.url))throw Error('login');
   await chrome.action.setBadgeText({text:'…'});
   const {period}=chrome.storage?await chrome.storage.local.get('period'):{};
-  const {from,to}=choosePeriod(period);
   const host='sa.hani.hodoor';
   const ready=await chrome.runtime.sendNativeMessage(host,{action:'ready'});
   if(!ready?.ready)throw Error('host');
-  if(ready.mode==='approved-coded')await readyApproved(ready,false);
-  else if(ready.mode===undefined||ready.mode==='synthetic')await readyInbox(false);
+  let interval;
+  if(ready.mode==='approved-coded'){const {checkpoint}=await readyApproved(ready,false);interval=approvedPeriod(period,checkpoint)}
+  else if(ready.mode===undefined||ready.mode==='synthetic'){await readyInbox(false);interval=choosePeriod(period)}
   else throw Error('unknown native mode');
+  const {from,to}=interval;
   const attendance=await download(paths[0],from,to);
   const permissions=await download(paths[1],from,to);
   if(attendance===permissions)throw Error('ambiguous');
@@ -232,5 +262,14 @@ async function update(tab){
   await chrome.action.setTitle({title:'تحقق من الدخول والتقريرين والمضيف المحلي أو استخدم الاستيراد اليدوي'});
  }finally{busy=false}
 }
-if(typeof chrome!=='undefined')chrome.action.onClicked.addListener(update);
-if(typeof module!=='undefined')module.exports={allowed,pair,reportAction,update,deliver,receiveTicket,approvedOrigin,codedPreflight,receiveCoded,deliverApproved};
+if(typeof chrome!=='undefined'){
+ chrome.action.onClicked.addListener(update);
+ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
+  if(sender.id!==chrome.runtime.id||sender.url!==chrome.runtime.getURL('options.html')||message?.action!=='review-bindings')return false;
+  if(busy){respond({ok:false});return false}
+  busy=true;
+  reviewBindings().then(r=>respond(r),()=>respond({ok:false})).finally(()=>busy=false);
+  return true;
+ });
+}
+if(typeof module!=='undefined')module.exports={allowed,pair,reportAction,update,deliver,receiveTicket,approvedOrigin,codedPreflight,receiveCoded,deliverApproved,receiveBindings,approvedPeriod};

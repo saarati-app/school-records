@@ -235,24 +235,42 @@ def read_pair(receipt, directory, approved=False, protection=None):
         "attendanceDigest":hashlib.sha256(pair[0]).hexdigest(),
         "permissionDigest":hashlib.sha256(pair[1]).hexdigest()}
 
+def approved_secret(db,protection=None):
+    marker=db.execute("SELECT mode FROM registry_gate WHERE id=1").fetchone()
+    if not marker or marker[0]!="approved-dpapi":
+        raise ValueError("Registry mode mismatch")
+    sealed=db.execute("SELECT secret FROM local_key WHERE id=1").fetchone()
+    if not sealed:
+        raise ValueError("Protected registry unavailable")
+    secret=get_protection(protection).unseal(sealed[0])
+    if len(secret)!=32:
+        raise ValueError("Invalid protected registry key")
+    return secret
+
 def approved_status(directory,protection=None):
     protected_location(directory)
     dbpath=directory/"pairs.sqlite3"
     if not dbpath.is_file() or dbpath.is_symlink():
         raise ValueError("Protected registry unavailable")
     with sqlite3.connect(dbpath.as_uri()+"?mode=ro",uri=True) as db:
-        marker=db.execute("SELECT mode FROM registry_gate WHERE id=1").fetchone()
-        if not marker or marker[0]!="approved-dpapi":
-            raise ValueError("Registry mode mismatch")
-        sealed=db.execute("SELECT secret FROM local_key WHERE id=1").fetchone()
-        if not sealed:
-            raise ValueError("Protected registry unavailable")
-        secret=get_protection(protection).unseal(sealed[0])
-        if len(secret)!=32:
-            raise ValueError("Invalid protected registry key")
+        secret=approved_secret(db,protection)
         registry=hmac.new(secret,b"registry:v1",hashlib.sha256).hexdigest()
         bindings=[{"code":code,"account":account} for code,account in db.execute("SELECT code,account FROM local_bindings ORDER BY code")]
         return {"registry":registry,"bindings":bindings}
+
+def approved_reference(payload,directory,protection=None):
+    # An opaque, reproducible token from a local reference only. Neither the
+    # original label, ID nor evidence contents are retained or returned.
+    protected_location(directory)
+    reference=payload.get("reference")
+    if set(payload)!={"reference"} or not isinstance(reference,str) or not reference.strip() or len(reference)>256:
+        raise ValueError("Local reference required")
+    dbpath=directory/"pairs.sqlite3"
+    if not dbpath.is_file():raise ValueError("Protected registry unavailable")
+    with sqlite3.connect(dbpath.as_uri()+"?mode=ro",uri=True) as db:
+        secret=approved_secret(db,protection)
+        token=hmac.new(secret,("evidence:"+reference.strip()).encode(),hashlib.sha256).hexdigest()
+        return {"reference":token}
 
 if __name__=="__main__":
     payload=json.load(sys.stdin)
@@ -262,6 +280,7 @@ if __name__=="__main__":
     elif action==["approved-receive"]: result=receive(payload,directory,True)
     elif action==["approved-read"]: result=read_pair(payload["receipt"],directory,True)
     elif action==["approved-status"]: result=approved_status(directory)
+    elif action==["approved-reference"]: result=approved_reference(payload,directory)
     elif action==["read"]: result=read_pair(payload["receipt"],directory)
     elif action==["reserve"]: result=reserve(payload,directory)
     elif action==["receive"]: result=receive(payload,directory)

@@ -25,3 +25,10 @@ test('extension requires destination pinned in the package manifest, not just na
  assert.equal(approvedOrigin(status,{host_permissions:[origin+'/*']}),origin);
  for(const manifest of [{host_permissions:['<all_urls>']},{host_permissions:['https://*.invalid/*']},{host_permissions:['https://hather-ui.moe.gov.sa/*','http://127.0.0.1/*']}])assert.throws(()=>approvedOrigin(status,manifest),/unreviewed destination/);
 });
+test('approved default resumes last accepted day across year and respects explicit period',()=>{
+ const {approvedPeriod}=require('../extension/worker.js'),now=new Date('2027-01-02T03:00:00Z');
+ assert.deepEqual(approvedPeriod(null,{latestDay:'2026-12-30',termFrom:'2026-12-01'},now),{from:'2026-12-30',to:'2027-01-02'});
+ assert.deepEqual(approvedPeriod(null,{latestDay:null,termFrom:'2026-12-01'},now),{from:'2026-12-01',to:'2027-01-02'});
+ assert.deepEqual(approvedPeriod({from:'2026-12-15',to:'2026-12-31'},{latestDay:'2027-01-01'},now),{from:'2026-12-15',to:'2026-12-31'});
+ assert.throws(()=>approvedPeriod(null,{latestDay:'2025-12-01'},now),/range/);
+});

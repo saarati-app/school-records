@@ -30,6 +30,8 @@ with tempfile.TemporaryDirectory() as d:
     initial=pair.reserve({"bindings":items},directory,True,protect)
     assert initial["bindings"]==[{"code":1,"account":"fixture-one"},{"code":2,"account":"fixture-two"}]
     assert pair.approved_status(directory,protect)==initial
+    assert pair.approved_reference({"reference":"REF-WITH-PRIVATE-MOCK"},directory,protect)==pair.approved_reference({"reference":"REF-WITH-PRIVATE-MOCK"},directory,protect)
+    assert "REF-WITH-PRIVATE-MOCK" not in json.dumps(pair.approved_reference({"reference":"REF-WITH-PRIVATE-MOCK"},directory,protect))
     assert pair.reserve({"bindings":items[::-1]},directory,True,protect)==initial
     reject(lambda:pair.reserve({"bindings":[{"identity":a,"account":"fixture-other"}]},directory,True,protect))
     reject(lambda:pair.reserve({"bindings":[{"identity":c,"account":"fixture-two"}]},directory,True,protect))
@@ -49,7 +51,7 @@ with tempfile.TemporaryDirectory() as d:
         key=db.execute("SELECT secret FROM local_key").fetchone()[0];assert len(key)>32
         for a_blob,p_blob in db.execute("SELECT attendance,permissions FROM pairs"):
             assert not a_blob.startswith(b"PK") and not p_blob.startswith(b"PK")
-    raw=(directory/"pairs.sqlite3").read_bytes();assert all(x not in raw for x in [b"0000000001",b"0000000002",b"0000000003",b"REQ-TEST"])
+    raw=(directory/"pairs.sqlite3").read_bytes();assert all(x not in raw for x in [b"0000000001",b"0000000002",b"0000000003",b"REQ-TEST",b"REF-WITH-PRIVATE-MOCK"])
     if sys.platform!="win32":reject(lambda:pair.approved_status(directory))
 with tempfile.TemporaryDirectory() as d:
     directory=Path(d);pair.reserve({"identities":["TEST-A"]},directory)

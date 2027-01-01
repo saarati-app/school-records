@@ -84,7 +84,7 @@ const registry='e'.repeat(64);
    assert.equal(await page.locator('#hodoorFile').isVisible(),false);
    assert.equal(await page.locator('#entry').isVisible(),false);
    const preflight=await page.evaluate(([fn,o,f,c])=>(0,eval)('('+fn+')')(o,f,c),[worker.codedPreflight.toString(),origin,registry,[1,2]]);
-   assert.equal(preflight,true);
+   assert.equal(preflight.ready,true);
    const call=e=>page.evaluate(([fn,o,data])=>(0,eval)('('+fn+')')(o,data),[worker.receiveCoded.toString(),origin,e]);
    const next={...data,id:'1'.repeat(64),attendanceDigest:'2'.repeat(64),permissionDigest:'3'.repeat(64),from:'2027-01-04',to:'2027-01-04',attendance:[{...data.attendance[0],day:'2027-01-04'}],permissions:[]};
    const first=await call(envelope(next,registry));assert.equal(first.pendingReview,false);

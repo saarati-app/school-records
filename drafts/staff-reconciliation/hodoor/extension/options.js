@@ -16,3 +16,10 @@ document.querySelector('#reset').onclick=async()=>{
  try{await chrome.storage.local.remove('period');await show()}catch{failed()}
 };
 show().catch(failed);
+
+const hostPermissions=chrome.runtime.getManifest().host_permissions||[];
+if(hostPermissions.some(x=>x.startsWith('https://')&&x!=='https://hather-ui.moe.gov.sa/*')){
+ document.querySelector('#bindings').hidden=false;
+ const button=document.querySelector('#reviewBindings'),result=document.querySelector('#bindingStatus');
+ button.onclick=async()=>{button.disabled=true;try{const r=await chrome.runtime.sendMessage({action:'review-bindings'});result.textContent=r?.ok?'فُتحت مراجعة الربط في حساب المدير.':'تعذر فتح الربط؛ تأكد من السجل المحلي وتسجيل الدخول.'}catch{result.textContent='تعذر فتح الربط.'}finally{button.disabled=false}};
+}

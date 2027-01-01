@@ -19,6 +19,7 @@ function handle(req){
  if(cfg.mode==='approved-coded'){
   const approved=require('./local-approved.cjs');
   if(req.action==='ready')return approved.ready(cfg.origin);
+  if(req.action==='bindings'&&Object.keys(req).length===1)return approved.localBindings(cfg.origin);
   validate(req,path.join(os.homedir(),'Downloads'));
   return approved.ingest(req,cfg.origin);
  }

@@ -24,11 +24,12 @@ function origin(value){
  if(u.protocol!=='https:'||u.origin!==value||u.username||u.password)throw Error('Approved HTTPS destination required');
  return u.origin;
 }
-function ready(destination,run=invoke){
+function localBindings(destination,run=invoke){
  const verified=origin(destination),{registry,bindings}=run('approved-status',{});
- if(!hex(registry)||!Array.isArray(bindings)||!bindings.length||bindings.length>1000||bindings.some(x=>!Number.isSafeInteger(x.code)||x.code<1)||new Set(bindings.map(x=>x.code)).size!==bindings.length)throw Error('Verified registry required');
- return {ready:true,mode:'approved-coded',origin:verified,registry,codes:bindings.map(x=>x.code)};
+ if(!hex(registry)||!Array.isArray(bindings)||!bindings.length||bindings.length>1000||bindings.some(x=>!x||Object.keys(x).sort().join()!=='account,code'||!Number.isSafeInteger(x.code)||x.code<1||typeof x.account!=='string'||!/^[A-Za-z0-9_-]{1,120}$/.test(x.account)||/^\d{10}$/.test(x.account))||new Set(bindings.map(x=>x.code)).size!==bindings.length||new Set(bindings.map(x=>x.account)).size!==bindings.length)throw Error('Verified registry required');
+ return {ready:true,mode:'approved-coded',origin:verified,registry,codes:bindings.map(x=>x.code),bindings};
 }
+function ready(destination,run=invoke){const {bindings,...status}=localBindings(destination,run);return status}
 function stableFile(filename){
  const before=fs.lstatSync(filename);
  if(!before.isFile()||before.isSymbolicLink()||before.nlink!==1||before.size>5242880||before.size<1)throw Error('Unexpected source');
@@ -54,4 +55,4 @@ function ingest(req,destination,run=invoke,read=stableFile){
  if(Buffer.byteLength(JSON.stringify(result))>750000)throw Error('Narrow report period');
  return result;
 }
-module.exports={folder,invoke,origin,ready,ingest};
+module.exports={folder,invoke,origin,ready,localBindings,ingest};

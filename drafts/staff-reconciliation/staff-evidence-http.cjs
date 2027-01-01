@@ -41,7 +41,7 @@ function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly,approve
    const cfg=gate(req,{write:req.method==='POST'});
    const before=await auth.profile(a);
    if(!['GET','POST'].includes(req.method)||before.id!==a.id||before.role!=='manager'||a.id!==cfg.manager)fail(403,'Scoped manager only');
-   const b=req.method==='POST'?await json(req):null,c=await pool.connect();
+   const b=req.method==='POST'?await json(req):null,c=await pool.connect();let checkpoint; 
    try{
     await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     await deployment.actor(c,a,['manager'],{managerOnly:true});
@@ -52,10 +52,13 @@ function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly,approve
      const rows=await c.query('SELECT code FROM hani_hodoor_v2_binding WHERE school=$1 AND code=ANY($2::integer[])',[cfg.school,b.codes]);
      if(rows.rowCount!==b.codes.length)fail(409,'Review new teacher mappings before download');
     }
+    const day=(await c.query("SELECT max(to_day)::text AS day FROM hani_hodoor_v2_batch WHERE school=$1",[cfg.school])).rows[0]?.day||null;
+    const terms=(await c.query("SELECT from_day::text AS day FROM hani_academic_terms WHERE school=$1 AND reviewed_at IS NOT NULL AND reviewed_by IS NOT NULL AND (now() AT TIME ZONE 'Asia/Riyadh')::date BETWEEN from_day AND to_day",[cfg.school])).rows;
+    checkpoint={latestDay:day,termFrom:terms.length===1?terms[0].day:null};
     await c.query('COMMIT');
    }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
    const after=await auth.profile(a);if(after.id!==before.id||after.role!==before.role)fail(403,'Account changed');
-   res.setHeader('Cache-Control','private, no-store');res.setHeader('Content-Type','application/json; charset=utf-8');return res.end(JSON.stringify({ready:true,mode:'approved-coded'}));
+   res.setHeader('Cache-Control','private, no-store');res.setHeader('Content-Type','application/json; charset=utf-8');return res.end(JSON.stringify({ready:true,mode:'approved-coded',...checkpoint}));
   }
   if(req.url==='/api/signing/staff-reconciliation/hodoor/coded-bindings'){
    if(!approvedCoded)fail(404,'Not found');

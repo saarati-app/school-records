@@ -5,6 +5,7 @@ on:
     paths:
       - Dockerfile.clean
       - server-development/**
+      - tests/release-integrity.test.cjs
       - clean-v5/**
       - drafts/staff-reconciliation/**
       - .github/workflows/hodoor-clean-image.yml
@@ -23,6 +24,36 @@ jobs:
           persist-credentials: false
       - name: Build exact clean image, no deployment
         run: docker build -f Dockerfile.clean -t hodoor-clean-fixture .
+      - name: Enforce immutable runtime and independently record code and image fingerprints
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test tests/release-integrity.test.cjs
+          profile=(--network none --read-only --tmpfs /tmp:rw,size=64m --cap-drop=ALL --security-opt=no-new-privileges)
+          verification=$(docker run --rm "${profile[@]}" --entrypoint node hodoor-clean-fixture /app/server-development/release-integrity.cjs verify /app)
+          [[ "$verification" =~ ^HANI_CODE_SEAL_SHA256=([a-f0-9]{64})$ ]]
+          expected="${BASH_REMATCH[1]}"
+          image_id=$(docker image inspect --format '{{.Id}}' hodoor-clean-fixture)
+          [[ "$image_id" =~ ^sha256:[a-f0-9]{64}$ ]]
+          printf 'HANI_EXPECTED_CODE_SEAL_SHA256=%s\n' "$expected" >> "$GITHUB_ENV"
+          printf 'Source: %s\n\nImage: %s\n\nCode seal SHA-256: %s\n' "$GITHUB_SHA" "$image_id" "$expected" >> "$GITHUB_STEP_SUMMARY"
+          docker run --rm "${profile[@]}" --entrypoint node hodoor-clean-fixture -e '
+            const fs=require("node:fs"),assert=require("node:assert/strict");
+            assert.notEqual(process.getuid(),0);
+            for(const p of ["/app","/app/server-development/start.cjs","/app/.hani-code-seal.json"]){const a=fs.statSync(p);assert.equal(a.uid,0);assert.equal(a.mode&0o022,0);}
+            assert.throws(()=>fs.writeFileSync("/app/.integrity-write-probe","synthetic",{flag:"wx"}),{code:/^(EROFS|EACCES)$/});
+            fs.writeFileSync("/tmp/integrity-write-probe","synthetic",{flag:"wx"}); fs.unlinkSync("/tmp/integrity-write-probe");
+            console.log("READ_ONLY_APP_TMP_WRITABLE_PASS");'
+          changed=$(mktemp)
+          trap 'rm -f "$changed"' EXIT
+          printf 'synthetic tamper for negative test\n' > "$changed"
+          chmod 0644 "$changed"
+          set +e
+          failure=$(docker run --rm "${profile[@]}" -e "HANI_EXPECTED_CODE_SEAL_SHA256=$expected" -v "$changed:/app/clean-v5/landing.html:ro" hodoor-clean-fixture 2>&1)
+          rc=$?
+          set -e
+          [[ "$rc" == 78 && "$failure" == *HANI_CODE_INTEGRITY_FAILED* ]]
+          echo RELEASE_TAMPER_REFUSED_BEFORE_APPLICATION
       - name: Regress clean catalog and start coded module on isolated PostgreSQL 16
         shell: bash
         run: |
@@ -35,14 +66,15 @@ jobs:
             sleep 2
           done
           docker exec clean-empty-pg pg_isready -U postgres -d hani_clean_empty
-          docker run --rm --network hodoor-fixture-network --entrypoint node \
+          docker run --rm --network hodoor-fixture-network --read-only --tmpfs /tmp:rw,size=64m --cap-drop=ALL --security-opt=no-new-privileges --entrypoint node \
+            -e HANI_EXPECTED_CODE_SEAL_SHA256 \
             -e HANI_DATABASE_URL=postgresql://postgres@clean-empty-pg:5432/hani_clean_empty \
             -e HANI_LOCAL_ACCEPTANCE=1 -e HANI_CLEAN_APPLICATION=1 \
             -e HANI_ACADEMIC_TERMS=ENABLE_ACADEMIC_TERMS_V1 -e PORT=0 \
             -e HANI_PILOT_RELEASE_SHA=1111111111111111111111111111111111111111 \
             -e HANI_PILOT_RELEASE_NUMBER=910 -e HANI_PILOT_DEPLOYED_AT=2028-01-01T00:00:00Z \
             -v "$PWD/tests/clean-empty-catalog-image.cjs:/tmp/clean-empty-catalog-image.cjs:ro" \
-            hodoor-clean-fixture /tmp/clean-empty-catalog-image.cjs
+            hodoor-clean-fixture --require /app/server-development/release-integrity-preload.cjs /tmp/clean-empty-catalog-image.cjs
           docker exec clean-empty-pg createdb -U postgres hani_scope_rehearsal
           for f in server-development/schema.sql server-development/sessions.sql server-development/student-schema.sql \
             drafts/staff-reconciliation/hodoor-schema.sql drafts/staff-reconciliation/staff-evidence-schema.sql \
@@ -51,7 +83,7 @@ jobs:
             server-development/migrations/supervisor-review-title-v2.sql; do
             docker exec -i clean-empty-pg psql -X -U postgres -d hani_scope_rehearsal -v ON_ERROR_STOP=1 -q < "$f"
           done
-          docker run --rm --network container:clean-empty-pg --entrypoint node \
+          docker run --rm --network container:clean-empty-pg --read-only --tmpfs /tmp:rw,size=64m --cap-drop=ALL --security-opt=no-new-privileges --entrypoint node \
             -e HODOOR_TEST_CONFIRM=DISPOSABLE_SYNTHETIC_ONLY \
             -e HODOOR_APPROVED_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/hani_scope_rehearsal \
             -v "$PWD/drafts/staff-reconciliation/hodoor/tests/approved-startup-pg.cjs:/app/drafts/staff-reconciliation/hodoor/tests/approved-startup-pg.cjs:ro" \
@@ -69,7 +101,7 @@ jobs:
             sleep 2
           done
           docker exec full-v5-fixture-pg pg_isready -U postgres -d hani_acceptance
-          docker run --rm --network container:full-v5-fixture-pg --entrypoint node \
+          docker run --rm --network container:full-v5-fixture-pg --read-only --tmpfs /tmp:rw,size=64m --cap-drop=ALL --security-opt=no-new-privileges --entrypoint node \
             -e HODOOR_TEST_CONFIRM=DISPOSABLE_SYNTHETIC_ONLY \
             -e HODOOR_LEGACY_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/hani_acceptance \
             -v "$PWD/drafts/staff-reconciliation/hodoor/tests/approved-legacy-startup-pg.cjs:/app/drafts/staff-reconciliation/hodoor/tests/approved-legacy-startup-pg.cjs:ro" \

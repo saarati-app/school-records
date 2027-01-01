@@ -43,6 +43,12 @@ USER node
 RUN "$HANI_ASSESSMENT_PYTHON" -c "import docx, fitz, pypdf; from PIL import features; assert fitz.VersionBind == '1.26.6'; assert pypdf.__version__ == '6.21.4'; assert features.check('raqm')" \
  && node server-development/teacher-assessment-renderer/build-smoke.cjs \
  && node -e "require('./drafts/staff-reconciliation/hodoor/server/approved-runtime.cjs'); require('./server-development/start.cjs')"
+# Final immutable image code seal: root writes manifest, application stays
+# unprivileged. The runtime TLS mount directory is deliberately outside the seal.
+USER root
+RUN chown -R root:root /app && chmod -R a+rX,go-w /app \
+ && node server-development/release-integrity.cjs seal /app
+USER node
 ENV NODE_ENV=production HANI_CLEAN_APPLICATION=1
 EXPOSE 8443
-CMD ["node","server-development/start.cjs"]
+CMD ["node","--require","/app/server-development/release-integrity-preload.cjs","server-development/start.cjs"]

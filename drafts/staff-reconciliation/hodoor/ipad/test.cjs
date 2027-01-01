@@ -17,5 +17,11 @@ const run=(a,b='permissions.xlsx',map=registry)=>HodoorIPadPrototype.syntheticPa
  await assert.rejects(run('attendance.xlsx','permissions.xlsx',new Map([['1000000000',1],['TEST-B',2]])));
  await assert.rejects(run('permissions.xlsx'));
  const bad=load('attendance.xlsx');bad[80]^=255;await assert.rejects(HodoorIPadPrototype.syntheticPair(bad,load('permissions.xlsx'),registry,'2026-12-28','2026-12-31'));
+ const numeric=await run('numeric-attendance.xlsx','numeric-permissions.xlsx',new Map([['TEST-B',2]]));
+ assert.equal(numeric.attendance[0].day,'2026-12-31');
+ assert.equal(numeric.attendance[0].arrival,'07:00');
+ assert.equal(numeric.attendance[0].departure,'11:23');
+ assert.equal(numeric.permissions[0].from,'06:45');
+ assert.equal(numeric.permissions[0].to,'07:00');
  console.log('PASS: synthetic XLSX parser, stable codes, request HMAC, duplicate removal, invalid/real identity and corrupt file rejection. Node DOM only, not iPad.');
 })().catch(e=>{console.error(e.message);process.exitCode=1});

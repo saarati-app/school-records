@@ -1,0 +1,30 @@
+name: Hodoor iPad isolated synthetic decoder
+on:
+  push:
+    branches: ['review/hodoor-ipad-local-prototype-20270102']
+    paths:
+      - 'drafts/staff-reconciliation/hodoor/ipad/**'
+      - '.github/workflows/hodoor-ipad-synthetic.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: drafts/staff-reconciliation/hodoor/ipad
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: pip install openpyxl==3.1.5 playwright==1.62.0
+      - run: mkdir -p fixture && python ../tests/pair-fixture.py fixture make && python numeric-fixture.py
+      - run: node test.cjs
+      - run: python -m playwright install --with-deps webkit
+      - run: python browser-test.py

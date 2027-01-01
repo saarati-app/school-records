@@ -55,6 +55,35 @@ async function rowsFrom(bytes){
  if(!/^xl\/worksheets\/[^/]+\.xml$/.test(path))fail();
  const shared=z.has('xl/sharedStrings.xml')?tags(xml(z,'xl/sharedStrings.xml'),'si').map(si=>tags(si,'t').map(t=>t.textContent).join('')):[];
  if(shared.length>200000)fail();
+ const styleKinds=[];
+ const date1904=['1','true'].includes(tags(workbook,'workbookPr')[0]?.getAttribute('date1904'));
+ if(z.has('xl/styles.xml')){
+  const styles=xml(z,'xl/styles.xml'),custom=new Map(tags(styles,'numFmt').map(f=>[Number(f.getAttribute('numFmtId')),f.getAttribute('formatCode')]));
+  const builtinDate=new Set([14,15,16,17,22]), builtinTime=new Set([18,19,20,21,45,47]);
+  const xfs=tags(styles,'cellXfs');
+  if(xfs.length>1)fail();
+  for(const xf of (xfs.length?tags(xfs[0],'xf'):[])){
+   const id=Number(xf.getAttribute('numFmtId')),fmt=String(custom.get(id)??'').toLowerCase();
+   // Only recognized, ordinary date/time formats. Duration and locale-specific
+   // numerical formats stay rejected by the field validator.
+   const clean=fmt.replace(/"[^"]*"|\\.|\[[^\]]*\]/g,'');
+   const isDate=builtinDate.has(id)||/[yd]/.test(clean)&&/m/.test(clean);
+   const isTime=builtinTime.has(id)||/h/.test(clean)&&/m/.test(clean);
+   styleKinds.push(isDate?'date':isTime&&!/\[[hms]+\]/i.test(fmt)?'time':null);
+  }
+ }
+ function styled(v,style){
+  if(!styleKinds[style]||!/^\d+(?:\.\d+)?$/.test(v))return v;
+  const serial=Number(v);if(!Number.isFinite(serial))fail();
+  if(styleKinds[style]==='time'){
+   if(serial<0||serial>=1)fail();const seconds=Math.round(serial*86400);if(seconds>=86400)fail();
+   return String(Math.floor(seconds/3600)).padStart(2,'0')+':'+String(Math.floor(seconds%3600/60)).padStart(2,'0')
+  }
+  if(serial<1||serial>2958465||(!date1904&&Math.floor(serial)===60))fail();
+  const days=Math.floor(serial),base=Date.UTC(date1904?1904:1899,date1904?0:11,date1904?1:31);
+  const dt=new Date(base+(days-(!date1904&&days>60?1:0))*864e5);
+  return dt.toISOString().slice(0,10);
+ }
  const sheet=xml(z,path),rows=[];let last=0;
  for(const row of tags(sheet,'row')){
   const rn=Number(row.getAttribute('r'));if(!Number.isInteger(rn)||rn<=last||rn>20000)fail();last=rn;
@@ -66,7 +95,8 @@ async function rowsFrom(bytes){
    const type=c.getAttribute('t'),v=tags(c,'v')[0]?.textContent??'';
    if(type==='s'){if(!/^\d+$/.test(v)||Number(v)>=shared.length)fail();arr[col]=shared[Number(v)]}
    else if(type==='inlineStr')arr[col]=tags(c,'t').map(t=>t.textContent).join('');
-   else if(type==='str'||type==='d'||type==='n'||!type)arr[col]=v;
+   else if(type==='str'||type==='d')arr[col]=v;
+   else if(type==='n'||!type)arr[col]=styled(v,Number(c.getAttribute('s')||0));
    else fail();
   }rows.push(arr);
  }return rows;
@@ -121,12 +151,19 @@ async function syntheticPair(attBytes,permBytes,registry,from,to){
  if(!attendance.length)fail();const seen=new Map(),days=new Set();
  for(const r of attendance){if(r.day<from||r.day>to)fail();const k=JSON.stringify([r.teacher,r.day]),s=JSON.stringify(r);if(seen.has(k)&&seen.get(k)!==s)fail();seen.set(k,s);days.add(k)}
  const att=[...seen.values()].map(JSON.parse);seen.clear();
+ const active=att.map(r=>r.day).sort(),staff=new Set(att.map(r=>r.teacher)),dropped=new Set(),kept=new Set();
  const key=await crypto.subtle.importKey('raw',new Uint8Array(32).fill(7),{name:'HMAC',hash:'SHA-256'},false,['sign']);
  for(const r of permissions){
-  if(r.day<from||r.day>to||!days.has(JSON.stringify([r.teacher,r.day])))fail();
+  const sourceKey=JSON.stringify([r.teacher,r.requestId]);
+  if(r.scope){
+   if(!staff.has(r.teacher))fail();
+   if(r.day<active[0]||r.day>active.at(-1)||r.day<from||r.day>to){dropped.add(sourceKey);continue}
+   kept.add(sourceKey)
+  }else if(r.day<from||r.day>to||!days.has(JSON.stringify([r.teacher,r.day])))fail();
   r.requestId=hex(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode('request:'+r.requestId)));
   const k=JSON.stringify([r.teacher,r.day,r.requestId]),s=JSON.stringify(r);if(seen.has(k)&&seen.get(k)!==s)fail();seen.set(k,s);
  }
+ if([...dropped].some(x=>!kept.has(x)))fail();
  return {attendance:att,permissions:[...seen.values()].map(JSON.parse)};
 }
 root.HodoorIPadPrototype=Object.freeze({syntheticPair});

@@ -22,23 +22,68 @@ function pair(item,path,start){
 function reportAction(path,from,to,action){
  if(location.origin!=='https://hather-ui.moe.gov.sa'||location.pathname!==path)return false;
  const visible=x=>x.getClientRects().length&&!x.disabled&&x.getAttribute('aria-disabled')!=='true';
- const dates=[...document.querySelectorAll('input[type=date]')].filter(visible);
- if(dates.length!==2)return false;
+ const all=(q,root=document)=>[...root.querySelectorAll(q)].filter(visible);
+ const material=all('mat-date-range-input input');
+ const native=all('input[type=date]');
+ const dates=material.length===2&&native.length===0?material:material.length===0&&native.length===2?native:[];
+ if(dates.length!==2||dates.some(x=>x.readOnly))return false;
+ // Material's observed English Gregorian date fields use M/D/YYYY.
+ // Refuse unknown formats rather than guessing the day/month order.
+ const materialDates=dates===material;
+ const mdy=v=>{const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v.trim());return m?m[3]+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0'):null};
+ const display=v=>{const [y,m,d]=v.split('-');return Number(m)+'/'+Number(d)+'/'+y};
+ if(materialDates&&dates.some(x=>!mdy(x.value)))return false;
+ const same=()=>dates.every((el,i)=>(materialDates?mdy(el.value):el.value)===(i?to:from));
  if(action==='set'){
-  dates.forEach((el,i)=>{el.value=i?to:from;for(const ev of ['input','change'])el.dispatchEvent(new Event(ev,{bubbles:true}))});
-  return true;
+  // Enter only a verified ISO interval, never a guessed localized date.
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}$/.test(to)||from>to)return false;
+  dates.forEach((el,i)=>{
+   const value=i?to:from;
+   el.focus();
+   el.value=materialDates?display(value):value;
+   for(const ev of ['input','change'])el.dispatchEvent(new Event(ev,{bubbles:true}));
+   el.blur();
+  });
+  return same();
  }
- if(dates[0].value!==from||dates[1].value!==to)return false;
- const labels=action==='view'?['عرض التقرير']:['تصدير إكسل','تصدير Excel','تصدير إلى Excel','Excel'];
- const buttons=[...document.querySelectorAll('button,[role=button]')].filter(x=>visible(x)&&labels.includes((x.innerText||x.getAttribute('aria-label')||'').trim()));
- if(buttons.length!==1)return false;
- if(action==='export'&&document.querySelector('[aria-busy=true],.loading,.spinner-border'))return false;
- buttons[0].click();return true;
+ if(!same()||dates.some(x=>x.getAttribute('aria-invalid')==='true'))return false;
+ const label=x=>{
+  // Material includes decorative icon text (format_align_left etc.) in innerText.
+  // Remove only visible-icon descendants from a detached copy.
+  const copy=x.cloneNode(true);
+  copy.querySelectorAll('mat-icon,[aria-hidden=true],.material-icons').forEach(n=>n.remove());
+  return (copy.textContent||x.getAttribute('aria-label')||'').replace(/\s+/g,' ').trim();
+ };
+ const views=all('button,[role=button]').filter(x=>label(x)==='عرض التقرير');
+ if(views.length!==1)return false;
+ if(action==='view'){views[0].click();return true}
+ if(document.querySelector('[aria-busy=true],.loading,.spinner-border,mat-progress-spinner'))return false;
+ if(action==='export-menu'){
+  // Scope the unlabeled attendance export menu to the observed report action group.
+  // Never click a navigation/header dropdown.
+  let group=views[0].parentElement;
+  for(let depth=0;group&&depth<3;depth++,group=group.parentElement){
+   const menus=all('button[aria-haspopup="menu"],[role=button][aria-haspopup="menu"],button[aria-haspopup="true"],[role=button][aria-haspopup="true"]',group)
+    .filter(x=>x!==views[0]&&(!label(x)||label(x)==='تصدير'));
+   if(menus.length>1)return false;
+   if(menus.length===1){
+    if(menus[0].getAttribute('aria-expanded')==='true')return true;
+    menus[0].click();return true;
+   }
+  }
+  return false;
+ }
+ if(action==='export'){
+  const items=all('[role=menuitem]').filter(x=>label(x)==='تصدير الكل Excel');
+  if(items.length!==1)return false;
+  items[0].click();return true;
+ }
+ return false;
 }
 async function collect(path,from,to,waitForFile){
  const tab=await chrome.tabs.create({url:originURL+path,active:false});
  try{
-  for(const action of ['set','view','export']){
+  for(const action of ['set','view','export-menu','export']){
    let ok=false;
    for(let i=0;i<24;i++){
     await pause(400);

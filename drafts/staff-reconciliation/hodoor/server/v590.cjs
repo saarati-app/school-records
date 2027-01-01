@@ -113,6 +113,7 @@ async function read(pool,req,session,kind,command=null,stageHours=null){
    if(!/^20\d\d$/.test(financialYear)||Math.abs(Number(financialYear)-Number(row.termFrom.slice(0,4)))>1)fail(400,'Invalid financial year');
    const schoolLabel=await require("./document-context.cjs").schoolFor(c,school);
    const scope={...row,financialYear,teacherLabel:selected.label,schoolLabel};
+   if(command?.action==='manual-observation'){out=await require('./manual-observation.cjs').create(c,{actor,teacher:selected,schoolLabel,term:{...term,from:row.termFrom,to:row.termTo,revision:row.revision},body:command});await c.query('COMMIT');return out;}
    const candidateSink=command?({actor,candidates,events})=>require('./draft-service.cjs')[command.action==='accept-documented'?'acceptDocumented':'materialize'](c,{actor,candidate:candidates.find(x=>x.id===command.id),events,scope:{...term,from:row.termFrom,to:row.termTo,revision:row.revision},...command}):undefined;
    const stageSink=stageHours===null?undefined:({current,saved,teacherLabel,year})=>{
     const existing=saved.find(x=>x.threshold_hours===stageHours),stage=current.stages.find(x=>x.hours===stageHours);
@@ -126,6 +127,7 @@ async function read(pool,req,session,kind,command=null,stageHours=null){
  }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
 }
 async function createDraft(pool,req,session,command){
+ if(command?.action==='manual-observation')return read(pool,req,session,'report',command);
  if(!command||!(Object.keys(command).sort().join()==='id,version'||Object.keys(command).sort().join()==='action,id,version'&&command.action==='accept-documented')||!/^hodoor-[a-f0-9]{64}$/.test(command.id)||!/^[a-f0-9]{64}$/.test(command.version))fail(400,'Invalid draft selection');
  return read(pool,req,session,'report',command);
 }

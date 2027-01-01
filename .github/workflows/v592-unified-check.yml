@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        fixture: [manager-self-pg.cjs, checkout-clarification-pg.cjs, approved-workflow-pg.cjs]
+        fixture: [manager-self-pg.cjs, checkout-clarification-pg.cjs, manual-observation-pg.cjs, approved-workflow-pg.cjs]
     services:
       postgres:
         image: postgres:17

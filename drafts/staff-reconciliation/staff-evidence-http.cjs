@@ -54,7 +54,16 @@ function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly,approve
     }
     const day=(await c.query("SELECT max(to_day)::text AS day FROM hani_hodoor_v2_batch WHERE school=$1",[cfg.school])).rows[0]?.day||null;
     const terms=(await c.query("SELECT from_day::text AS day FROM hani_academic_terms WHERE school=$1 AND reviewed_at IS NOT NULL AND reviewed_by IS NOT NULL AND (now() AT TIME ZONE 'Asia/Riyadh')::date BETWEEN from_day AND to_day",[cfg.school])).rows;
-    checkpoint={latestDay:day,termFrom:terms.length===1?terms[0].day:null};
+    const pending=(await c.query(`WITH latest AS (
+ SELECT DISTINCT ON (teacher,day) teacher,day,status FROM hani_hodoor_v2_portal WHERE school=$1 ORDER BY teacher,day,revision DESC
+ ), observed AS (
+ SELECT r.teacher,r.day,r.payload FROM hani_hodoor_v2_current x JOIN hani_hodoor_v2_revision r ON r.school=x.school AND r.record_key=x.record_key AND r.source_version=x.source_version
+ WHERE x.school=$1 AND r.source_type='attendance'
+ )
+ SELECT min(l.day)::text AS day FROM latest l LEFT JOIN observed o ON o.teacher=l.teacher AND o.day=l.day
+ WHERE l.status IN ('reported','verified') AND COALESCE(o.payload->>'state','absent') IN ('absent','unrecorded')
+ AND l.day<(now() AT TIME ZONE 'Asia/Riyadh')::date`,[cfg.school])).rows[0]?.day||null;
+ checkpoint={latestDay:day,termFrom:terms.length===1?terms[0].day:null,pendingDay:pending};
     await c.query('COMMIT');
    }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
    const after=await auth.profile(a);if(after.id!==before.id||after.role!==before.role)fail(403,'Account changed');

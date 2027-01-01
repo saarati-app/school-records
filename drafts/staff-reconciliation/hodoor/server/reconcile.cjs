@@ -11,13 +11,13 @@ function time(s){s=normalize(s);if(!s||s==='-')return null;const m=s.match(/^(\d
 const checkRef=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(x);
 function checkTeacher(x){if(!checkRef(x))throw Error('explicit teacher account required')}
 const weekend=d=>[5,6].includes(new Date(d+'T12:00:00Z').getUTCDay());
-function newStore(){return{observations:new Map(),permissions:new Map(),history:[],review:new Map()}}
+function newStore(){return{observations:new Map(),permissions:new Map(),history:[],review:new Map(),manualObservations:[]}}
 function ingest(store,{attendance=[],permissions=[]}){
   const next={...store,observations:new Map(store.observations),permissions:new Map(store.permissions),history:[...store.history],review:new Map(store.review)};
   let adds=0,changes=0,same=0;const conflicts=[];
   function put(map,key,row){const old=map.get(key);if(old&&JSON.stringify(old)===JSON.stringify(row)){same++;return}if(old){changes++;next.history.push({key,prior:old})}else adds++;map.set(key,row)}
   const seen=new Map();
-  for(const r of attendance){checkTeacher(r.teacher);const d=day(r.day);if(!['present','absent','unrecorded','leave'].includes(r.state))throw Error('unknown attendance state');const x={teacher:r.teacher,day:d,state:r.state,sourceLabel:typeof r.sourceLabel==='string'?normalize(r.sourceLabel).slice(0,100):null,arrival:time(r.arrival),departure:time(r.departure),exits:(r.exits||[]).map(e=>({from:time(e.from),to:time(e.to)}))};if(x.exits.some(e=>e.from==null||e.to==null||e.to<=e.from))throw Error('invalid exit');const key=uid('attendance',x.teacher,x.day);const prior=seen.get(key);if(prior&&JSON.stringify(prior)!==JSON.stringify(x)){conflicts.push(key);continue}seen.set(key,x)}
+  for(const r of attendance){checkTeacher(r.teacher);const d=day(r.day);if(!['present','absent','unrecorded','leave'].includes(r.state))throw Error('unknown attendance state');const x={teacher:r.teacher,day:d,state:r.state,sourceLabel:typeof r.sourceLabel==='string'?normalize(r.sourceLabel).slice(0,100):null,arrival:time(r.arrival),departure:time(r.departure),...(typeof r.reportAsOf==='string'&&Number.isFinite(Date.parse(r.reportAsOf))?{reportAsOf:r.reportAsOf}:{}),exits:(r.exits||[]).map(e=>({from:time(e.from),to:time(e.to)}))};if(x.exits.some(e=>e.from==null||e.to==null||e.to<=e.from))throw Error('invalid exit');const key=uid('attendance',x.teacher,x.day);const prior=seen.get(key);if(prior&&JSON.stringify(prior)!==JSON.stringify(x)){conflicts.push(key);continue}seen.set(key,x)}
   if(conflicts.length)return{store,adds:0,changes:0,same:0,conflicts,requiresReview:true};
   for(const [k,x] of seen)put(next.observations,k,x);
   const permits=new Map();
@@ -42,7 +42,7 @@ function events(store,{schedule,calendar={},schoolReferences=[]}){
  });
  let output=[];for(const a of store.observations.values()){
  const d=a.day,cal=calendar[d],s=schedule[d];if(weekend(d)||['official','extended'].includes(cal))continue;
- const emit=(type,f,t)=>{const key=uid('event',a.teacher,d,type,f,t);const refs=[...store.permissions.values()].filter(p=>p.teacher===a.teacher&&p.day===d&&(type==='absence'?!!p.scope:!p.scope&&p.from<t&&p.to>f)).sort((x,y)=>x.requestId.localeCompare(y.requestId));const linked=verified.filter(r=>r.teacher===a.teacher&&r.day===d&&r.type===type&&r.from===f&&r.to===t).sort((x,y)=>x.referenceId.localeCompare(y.referenceId));const version=uid(a,refs,linked,cal??null,s??null);const saved=store.review.get(key)||null;const review=saved?.sourceVersion===version?saved:null;const coverage=refs.map(p=>p.status);
+ const emit=(type,f,t)=>{const key=uid('event',a.teacher,d,type,f,t);const refs=[...store.permissions.values()].filter(p=>p.teacher===a.teacher&&p.day===d&&(type==='absence'?!!p.scope:!p.scope&&p.from<t&&p.to>f)).sort((x,y)=>x.requestId.localeCompare(y.requestId));const linked=verified.filter(r=>r.teacher===a.teacher&&r.day===d&&r.type===type&&r.from===f&&r.to===t).sort((x,y)=>x.referenceId.localeCompare(y.referenceId));const {reportAsOf,...source}=a;const version=uid(source,refs,linked,cal??null,s??null);const saved=store.review.get(key)||null;const review=saved?.sourceVersion===version?saved:null;const coverage=refs.map(p=>p.status);
  const covered=[];if(f!==null)for(const [lo,hi] of refs.map(p=>[Math.max(f,p.from),Math.min(t,p.to)]).filter(([lo,hi])=>hi>lo).sort((x,y)=>x[0]-y[0])){
   const previous=covered.at(-1);if(previous&&lo<=previous[1])previous[1]=Math.max(previous[1],hi);else covered.push([lo,hi]);
  }
@@ -61,6 +61,7 @@ function events(store,{schedule,calendar={},schoolReferences=[]}){
  if(a.state!=='present')continue;
  if(!s){output.push({key:uid('schedule',a.teacher,d),teacher:a.teacher,day:d,state:'missing-schedule',red:false,needsReview:true});continue}
  const begin=time(s.from),end=time(s.to);if(begin==null||end==null||begin>=end)throw Error('invalid schedule');
+ if(a.arrival!==null&&a.arrival>begin&&a.arrival<end&&a.departure===null)emit('late',begin,a.arrival);
  if(a.arrival===null||a.departure===null||a.arrival>=a.departure||a.arrival>=end||a.departure<=begin){
  output.push({key:uid('punch-review',a.teacher,d),teacher:a.teacher,day:d,state:'incomplete-or-inconsistent-punches',red:false,needsReview:true});continue
  }
@@ -69,13 +70,14 @@ function events(store,{schedule,calendar={},schoolReferences=[]}){
  const left=Math.max(begin,a.arrival??begin),right=Math.min(end,a.departure??end);
  let merged=[];for(const x of a.exits.map(e=>[Math.max(left,e.from),Math.min(right,e.to)]).filter(([f,t])=>t>f).sort((x,y)=>x[0]-y[0])){const prev=merged.at(-1);if(prev&&x[0]<prev[1])prev[1]=Math.max(prev[1],x[1]);else merged.push(x)}
  for(const [f,t] of merged)emit('midday',f,t)
- }return output
+ }return store.manualObservations?.length?[...output,...require('./manual-observation.cjs').events(store,{schedule,calendar,schoolReferences},output)]:output
 }
 function reviewed(store,event,decision,evidence){
  if(!event||!['accepted','rejected','documented'].includes(decision)||typeof evidence!=='string'||!evidence.trim())throw Error('explicit review evidence required');
  store.review.set(event.key,{decision,evidence,sourceVersion:event.sourceVersion});
 }
-function summarize(ev,teacher,year){const x=ev.filter(e=>e.teacher===teacher&&e.day.startsWith(year+'-'));let minutes=(d)=>x.filter(e=>e.managerDecision===d&&e.type!=='absence').reduce((n,e)=>n+e.minutes,0);
+function decisionMinutes(e){return e.manualObservation&&e.managerDecision==='rejected'?e.permissionCoverage.uncoveredMinutes:e.minutes;}
+function summarize(ev,teacher,year){const x=ev.filter(e=>e.teacher===teacher&&e.day.startsWith(year+'-'));let minutes=(d)=>x.filter(e=>e.managerDecision===d&&e.type!=='absence').reduce((n,e)=>n+decisionMinutes(e),0);
  return{absenceDays:new Set(x.filter(e=>e.type==='absence').map(e=>e.day)).size,unreferencedAbsenceDays:new Set(x.filter(e=>e.type==='absence'&&e.red).map(e=>e.day)).size,acceptedMinutes:minutes('accepted'),rejectedMinutes:minutes('rejected'),reviewCandidates:x.filter(e=>e.needsReview).map(e=>e.key),informationalDraftStages:[2,3,4,5,6,7].filter(h=>minutes('rejected')>=h*60).map(h=>({id:uid('draft',teacher,year,h),hours:h,kind:h===7?'referral-draft':'review-reminder'}))}
 }
-module.exports={day,time,newStore,ingest,events,reviewed,summarize};
+module.exports={day,time,newStore,ingest,events,reviewed,summarize,decisionMinutes};

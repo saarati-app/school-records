@@ -20,6 +20,7 @@ function prepare(role='teacher',options={}){
   else if(sql.includes('hani_staff_ledger'))rows=options.ledger||[];
   else if(sql.startsWith('INSERT INTO hani_sign_records')){records.push(JSON.parse(args[3]));rows=[{}]}
   else if(sql.startsWith('INSERT INTO hani_sign_audit'))rows=[{}];
+  else if(sql.includes("state->'hodoorIncident'->>'manualObservation'"))rows=records.filter(r=>r.hodoorIncident?.manualObservation).map(state=>({state}));
   else if(sql.includes("state->'hodoorIncident'"))rows=records.map(state=>({state}));
   else if(sql.includes('hani_sign_records'))rows=[];
   else if(sql.includes('hani_hodoor_v2_portal'))rows=options.portal||[];

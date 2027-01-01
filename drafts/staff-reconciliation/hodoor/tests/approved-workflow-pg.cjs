@@ -67,7 +67,7 @@ const v590=require('../server/v590.cjs'),policy=require('../../../../server-deve
   await assert.rejects(store.read(other,draft.id),/Not found/);
   await signed(m,'حفظ التوقيع وإرسال','/sign');
   await t.goto(route('teacher','task','&id='+draft.id));
-  await t.getByLabel('الإفادة (إلزامي)').selectOption('أطلب مراجعة الواقعة');
+  await t.getByLabel('الإفادة (إلزامي)').selectOption('تعطل حضوري');
   assert.equal(await t.locator('input[type=file]').count(),0);
   await signed(t,'حفظ التوقيع وإرسال','/sign');
   await m.goto(route('manager','task','&id='+draft.id));

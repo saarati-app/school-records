@@ -5,7 +5,7 @@ test('approved Windows package pins source and destination; only code, no local 
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'hodoor-package-'));
  try{
   const out=path.join(tmp,'Package'),result=build('https://fixture.invalid',out);
-  assert.equal(result.version,'0.5.2');
+  assert.equal(result.version,'0.5.3');
   const manifest=JSON.parse(fs.readFileSync(path.join(out,'extension/manifest.json')));
   assert.deepEqual(manifest.host_permissions,['https://hather-ui.moe.gov.sa/*','https://fixture.invalid/*']);
   assert.equal(result.files,files.length+3);

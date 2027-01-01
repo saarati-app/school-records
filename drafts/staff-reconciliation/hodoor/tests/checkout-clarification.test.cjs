@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),core=require('../server/reconcile.cjs'),{candidates,departure,response}=require('../server/checkout-clarification.cjs');
-const day='2026-12-31',teacher='fixture-teacher',base={teacher,day,state:'present',arrival:'06:45',departure:'-'},p={teacher,day,requestId:'a'.repeat(64),status:'approved',type:'شخصي',from:'08:00',to:'08:20'},context={schedule:{[day]:{from:'06:45',to:'11:33'}}},after=new Date('2026-12-31T09:00:00Z'),before=new Date('2026-12-31T07:00:00Z');
+const day='2026-12-31',teacher='fixture-teacher',base={teacher,day,state:'present',arrival:'06:45',departure:'-',reportAsOf:'2026-12-31T09:00:00.000Z'},p={teacher,day,requestId:'a'.repeat(64),status:'approved',type:'شخصي',from:'08:00',to:'08:20'},context={schedule:{[day]:{from:'06:45',to:'11:33'}}},after=new Date('2026-12-31T09:00:00Z'),before=new Date('2026-12-31T07:00:00Z');
 function build(a=base,perm=[p],ctx=context,now=after){return candidates(core.ingest(core.newStore(),{attendance:[a],permissions:perm}).store,ctx,now)}
 test('checkout clarification requires approved partial, present valid arrival, missing final checkout after scheduled end',()=>{
  const [x]=build();assert(x);assert.equal(x.minutes,null);assert.equal(x.type,'permission-checkout');assert.equal(build().length,1);assert.equal(build()[0].key,x.key);assert.equal(build()[0].sourceVersion,x.sourceVersion);

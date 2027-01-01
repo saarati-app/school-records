@@ -42,20 +42,21 @@ function stableFile(filename){
 }
 function ingest(req,destination,run=invoke,read=stableFile){
  const status=ready(destination,run);
- if(!req||Object.keys(req).sort().join()!=='action,attendance,from,permissions,to'||req.action!=='import')throw Error('Invalid pair request');
+ if(!req||!['action,attendance,from,permissions,to','action,attendance,from,observedAt,permissions,to'].includes(Object.keys(req).sort().join())||req.action!=='import')throw Error('Invalid pair request');
  const receipt=run('approved-receive',{attendance:read(req.attendance),permissions:read(req.permissions),from:req.from,to:req.to});
  if(!hex(receipt?.id))throw Error('Local receipt required');
- return readReceipt(receipt.id,destination,run,status);
+ const observedAt=req.observedAt;if(observedAt!==undefined&&(!Number.isFinite(Date.parse(observedAt))||Date.parse(observedAt)>Date.now()+5000||Date.now()-Date.parse(observedAt)>20*60000))throw Error('Unverified capture time');
+ return readReceipt(receipt.id,destination,run,status,observedAt);
 }
 // Manual file selection is performed locally. The browser may request only
 // an explicit protected receipt, never an arbitrary path or original file.
-function readReceipt(receipt,destination,run=invoke,status=ready(destination,run)){
+function readReceipt(receipt,destination,run=invoke,status=ready(destination,run),observedAt){
  if(!hex(receipt))throw Error('Local receipt required');
  const pair=run('approved-read',{receipt});
  if(pair?.id!==receipt)throw Error('Local receipt mismatch');
  const after=ready(destination,run);
  if(after.registry!==status.registry||JSON.stringify(after.codes)!==JSON.stringify(status.codes))throw Error('Registry changed during import');
- const coded=envelope(pair,status.registry);
+ const coded=envelope(observedAt?{...pair,observedAt}:pair,status.registry);
  // Native messaging response has a strict practical size bound.
  // A larger report needs a shorter period, not truncation or raw upload.
  const result={ok:true,mode:'approved-coded',origin:status.origin,envelope:coded};

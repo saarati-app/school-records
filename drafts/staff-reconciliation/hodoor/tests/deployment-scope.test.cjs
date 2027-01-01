@@ -19,10 +19,10 @@ test('coded-only incident refuses free-form personal information and attachments
   const r={id:'hodoor-'+'a'.repeat(64),school:env.HANI_HODOOR_SCHOOL,slots:[{id:'manager',role:'manager',account:env.HANI_HODOOR_MANAGER},{id:'teacher',role:'teacher',account:'fixture-teacher'}]};
   const n=contract.attach(r,{key:'b'.repeat(64),sourceVersion:'c'.repeat(64),type:'late',day:'2027-01-03',from:405,to:420,minutes:15},'معلم وهمي','مدرسة اختبار معزولة');
   const validate=x=>x;
-  assert.throws(()=>contract.response(n,'نص خاص',undefined,validate),/المختصرة/);
-  assert.throws(()=>contract.response(n,'لدي مرجع موثق',[{name:'test.png'}],validate),/المختصرة/);
-  contract.response(n,'لدي مرجع موثق',[],validate);
-  assert.equal(n.hodoorIncident.reply,'لدي مرجع موثق');
+  assert.throws(()=>contract.response(n,'نص خاص',undefined,validate),/تشغيليًا مختصرًا/);
+  assert.throws(()=>contract.response(n,JSON.stringify({outcome:'تعطل حضوري',explanation:''}),[{name:'test.png'}],validate),/مرفقات/);
+  contract.response(n,JSON.stringify({outcome:'تعطل حضوري',explanation:''}),[],validate);
+  assert.deepEqual(JSON.parse(n.hodoorIncident.reply),{outcome:'تعطل حضوري',explanation:''});
   assert.equal(n.hodoorIncident.attachments,undefined);
   const helpers={validInk:()=>true,validateText:validate,genuine:()=>true};
   const actor={id:env.HANI_HODOOR_MANAGER,school:env.HANI_HODOOR_SCHOOL};

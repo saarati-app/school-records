@@ -13,7 +13,7 @@ function plan(events,teacher,year){
  const seen=new Set(),prefix=[],details=[],out=[];let minutes=0;
  for(const e of rows){
   if(seen.has(e.key)||!hex(e.key)||!hex(e.sourceVersion)||!Number.isInteger(e.minutes)||e.minutes<=0||e.minutes!==e.to-e.from)throw Error('Invalid reviewed occurrence');
-  seen.add(e.key);prefix.push([e.key,e.sourceVersion,e.minutes]);details.push({day:e.day,type:e.type,from:e.from,to:e.to,minutes:e.minutes});minutes+=e.minutes;
+  const counted=core.decisionMinutes(e);if(!Number.isInteger(counted)||counted<0||counted>e.minutes)throw Error('Invalid reviewed duration');if(!counted)continue;seen.add(e.key);prefix.push([e.key,e.sourceVersion,counted]);details.push({day:e.day,type:e.type,from:e.from,to:e.to,minutes:counted});minutes+=counted;
   for(const h of stages)if(minutes>=h*60&&!out.some(x=>x.hours===h))out.push({hours:h,day:e.day,minutes,digest:digest(prefix),label:label(h),details:[...details]});
  }
  return {minutes,stages:out};

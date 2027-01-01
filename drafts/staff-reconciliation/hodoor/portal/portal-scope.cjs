@@ -16,6 +16,8 @@ async function storeFor(c,{school,teacher,from,to}){
    }
    const review=await c.query('SELECT event_key,source_version,decision,evidence_ref FROM hani_hodoor_v2_review WHERE school=$1 AND teacher=$2 AND day BETWEEN $3 AND $4 ORDER BY reviewed_at',[school,teacher,from,to]);
    for(const x of review.rows)st.review.set(x.event_key,{sourceVersion:x.source_version,decision:x.decision,evidence:x.evidence_ref,evidenceRef:x.evidence_ref});
+ const manual=await c.query("SELECT state FROM hani_sign_records WHERE school=$1 AND state->'hodoorIncident'->>'teacher'=$2 AND state->'hodoorIncident'->>'day' BETWEEN $3 AND $4 AND state->'hodoorIncident'->>'manualObservation'='true' AND NOT(state?'cancelled') ORDER BY id LIMIT 5001",[school,teacher,from,to]);if(manual.rowCount>5000)deny(413,'Narrow observation period');
+ for(const {state:r} of manual.rows){const x=require('../server/incident-contract.cjs').shape(r);if(x.teacher!==teacher||x.manager!==require('../server/deployment-scope.cjs').configuration().manager||r.school!==school||r.approval&&!require('../../../../server-development/sequential-policy.cjs').verify(r))deny(409,'Observation scope mismatch');st.manualObservations.push({teacher,day:x.day,from:x.from,to:x.to,manager:x.manager,issued:!!r.slots[0]?.ink});}
  return st;
 }
 function openSynthetic(pool,{contextFor}){
@@ -38,6 +40,7 @@ function openSynthetic(pool,{contextFor}){
    const from=core.day(scope.termFrom),to=core.day(scope.termTo),year=String(scope.financialYear);if(from>to||!/^20\d{2}$/.test(year))deny(400,'Invalid academic scope');
    const min=from<year+'-01-01'?from:year+'-01-01',max=to>year+'-12-31'?to:year+'-12-31';
    const st=await storeFor(c,{school:actor.school,teacher,from:min,to:max});
+   if(actor.role==='teacher')st.manualObservations=st.manualObservations.filter(x=>x.issued);
    if(managerSelf)st.review.clear(); // Never interpret personal monitoring as a self-approved decision.
    const context=await contextFor(c,{school:actor.school,teacher,from:min,to:max});if(!context?.schedule||!context?.calendar)deny(409,'Approved school context unavailable');
    const result=reports.view(st,context,{actor,teacher,termFrom:from,termTo:to,financialYear:year,portalEvidence:context.portalEvidence||[]});

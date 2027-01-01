@@ -36,7 +36,10 @@ function resolvePair(pair,bindings){
   if(day<from||day>to||!teacher||(!r.scope&&!days.has(JSON.stringify([r.teacher,day]))))fail(422,'Conflicting receipt row');
   return {teacher,day};
  }
- const attendance=pair.attendance.map(r=>({...bind(r),state:r.state,arrival:r.arrival,departure:r.departure,exits:[]}));
+ const capture=pair.observedAt;
+ const capturedDay=capture?new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date(capture)):null;
+ if(capture&&(!capturedDay||to>capturedDay))fail(422,'Report period after capture');
+ const attendance=pair.attendance.map(r=>({...bind(r),state:r.state,arrival:r.arrival,departure:r.departure,exits:[],...(capture?{reportAsOf:r.day<capturedDay?new Date(Date.parse(r.day+'T21:00:00Z')).toISOString():capture}:{} )}));
  const permissions=pair.permissions.map(r=>{
   if(!hex(r.requestId))fail(422,'Invalid coded request');
   return {...bind(r),requestId:r.requestId,status:r.status,type:r.type,from:r.from,to:r.to,...(r.scope?{scope:r.scope,originFromDay:r.originFromDay,originToDay:r.originToDay,originFromClock:r.originFromClock,originToClock:r.originToClock}:{})};

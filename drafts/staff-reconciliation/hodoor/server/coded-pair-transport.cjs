@@ -8,6 +8,7 @@ const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 const plain=o=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.getPrototypeOf(o)===Object.prototype;
 const exact=(o,keys)=>plain(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
 const clock=x=>typeof x==='string'&&/^(-|(?:[01]\d|2[0-3]):[0-5]\d)$/.test(x);
+const validAsOf=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString()===x&&Date.parse(x)<=Date.now()+5000;
 const code=x=>Number.isSafeInteger(x)&&x>0&&x<=2147483647;
 const iso=x=>{try{return typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&core.day(x)===x}catch{return false}};
 const canon=x=>Array.isArray(x)?x.map(canon):plain(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;
@@ -39,16 +40,17 @@ function sanitize(pair,registry){
  // already deduplicated. A new envelope cannot smuggle two accounts per code.
  const check=(rows,keys)=>{const seen=new Set();for(const r of rows){const k=JSON.stringify(keys.map(f=>r[f]));if(seen.has(k))fail(409,'Duplicated coded source');seen.add(k)}};
  check(attendance,['teacher','day']);check(permissions,['teacher','day','requestId']);
- return {schema:1,registry,receipt:pair.id,from:pair.from,to:pair.to,attendanceDigest:pair.attendanceDigest,permissionDigest:pair.permissionDigest,attendance,permissions};
+ if(pair.observedAt!==undefined&&!validAsOf(pair.observedAt))fail(400,'Invalid report capture time');
+ return {schema:pair.observedAt===undefined?1:2,registry,receipt:pair.id,from:pair.from,to:pair.to,attendanceDigest:pair.attendanceDigest,permissionDigest:pair.permissionDigest,attendance,permissions,...(pair.observedAt===undefined?{}:{observedAt:pair.observedAt})};
 }
 function envelope(pair,registry){
- if(!exact(pair,['id','from','to','attendanceDigest','permissionDigest','attendance','permissions']))fail(400,'Unexpected local pair properties');
+ if(!exact(pair,['id','from','to','attendanceDigest','permissionDigest','attendance','permissions',...(Object.hasOwn(pair||{},'observedAt')?['observedAt']:[])]))fail(400,'Unexpected local pair properties');
  const payload=sanitize(pair,registry);
  return {...payload,digest:digest(payload)};
 }
 function validate(en){
- if(!exact(en,['schema','registry','receipt','from','to','attendanceDigest','permissionDigest','attendance','permissions','digest'])||en.schema!==1||!hex(en.digest))fail(400,'Coded envelope only');
- const clean=envelope({id:en.receipt,from:en.from,to:en.to,attendanceDigest:en.attendanceDigest,permissionDigest:en.permissionDigest,attendance:en.attendance,permissions:en.permissions},en.registry);
+ if(!exact(en,['schema','registry','receipt','from','to','attendanceDigest','permissionDigest','attendance','permissions','digest',...(en?.schema===2?['observedAt']:[])])||![1,2].includes(en.schema)||!hex(en.digest))fail(400,'Coded envelope only');
+ const clean=envelope({id:en.receipt,from:en.from,to:en.to,attendanceDigest:en.attendanceDigest,permissionDigest:en.permissionDigest,attendance:en.attendance,permissions:en.permissions,...(en.schema===2?{observedAt:en.observedAt}:{})},en.registry);
  if(!equal(clean.digest,en.digest))fail(409,'Coded envelope changed');
  return clean;
 }

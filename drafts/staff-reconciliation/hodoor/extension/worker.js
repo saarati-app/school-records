@@ -263,7 +263,7 @@ async function codedPreflight(origin,registry,codes,verifyBindings=true){
  const generation=document.documentElement.dataset.generation;if(!/^[a-f0-9]{40}$/.test(generation||''))return false;
  const response=await fetch(origin+'/api/signing/staff-reconciliation/hodoor/coded-status',{method:verifyBindings?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-Hani-Role':'manager','X-Hani-Clean-Client':'1','X-Hani-Clean-Generation':generation},...(verifyBindings?{body:JSON.stringify({registry,codes})}:{})});
  if(!response.ok)return false;
- const result=await response.json();return result.ready===true&&result.mode==='approved-coded'?{ready:true,latestDay:result.latestDay??null,termFrom:result.termFrom??null}:null;
+ const result=await response.json();return result.ready===true&&result.mode==='approved-coded'?{ready:true,latestDay:result.latestDay??null,termFrom:result.termFrom??null,pendingDay:result.pendingDay??null}:null;
 }
 async function readyApproved(status,activate=false,verifyBindings=true){
  const origin=approvedOrigin(status,chrome.runtime.getManifest()),url=origin+'/clean-v5/hodoor-intake.html';
@@ -335,10 +335,12 @@ async function importManualReceipt(receipt){
 // observation, even across months/years. The first import starts at the reviewed
 // active term if known. Explicit user-selected dates always take precedence.
 function approvedPeriod(selection,checkpoint,now=new Date()){
- if(selection!=null)return choosePeriod(selection,now);
- const fallback=choosePeriod(null,now);
- const start=checkpoint?.latestDay??checkpoint?.termFrom??fallback.from;
- return choosePeriod({from:start,to:fallback.to},now);
+ const today=choosePeriod(null,now).to,yesterday=new Date(Date.parse(today)-864e5).toISOString().slice(0,10);
+ if(selection!=null){if(selection.to>yesterday)throw Error('اختر أيامًا سابقة فقط');return choosePeriod(selection,now);}
+ const dow=new Date(today+'T12:00:00Z').getUTCDay(),lookback=dow===0?7:dow===4?3:2;
+ const recent=new Date(Date.parse(today)-lookback*864e5).toISOString().slice(0,10);
+ const start=[recent,checkpoint?.latestDay??checkpoint?.termFrom,checkpoint?.pendingDay].filter(x=>x&&x<=yesterday).sort()[0];
+ return choosePeriod({from:checkpoint?.termFrom&&start<checkpoint.termFrom&&!checkpoint?.pendingDay?checkpoint.termFrom:start,to:yesterday},now);
 }
 let busy=false;
 async function update(tab){
@@ -356,10 +358,11 @@ async function update(tab){
   else if(ready.mode===undefined||ready.mode==='synthetic'){await readyInbox(false);interval=choosePeriod(period)}
   else throw Error('unknown native mode');
   const {from,to}=interval;
+  const observedAt=new Date().toISOString();
   const attendance=await download(paths[0],from,to);
   const permissions=await download(paths[1],from,to);
   if(attendance===permissions)throw Error('ambiguous');
-  const result=await chrome.runtime.sendNativeMessage(host,{action:'import',from,to,attendance,permissions});
+  const result=await chrome.runtime.sendNativeMessage(host,{action:'import',from,to,attendance,permissions,...(ready.mode==='approved-coded'?{observedAt}:{})});
   if(!result?.ok)throw Error('review');
   const receipt=ready.mode==='approved-coded'?await deliverApproved(ready,result):await deliver(result.ticket);
   await chrome.action.setBadgeText({text:receipt.pendingReview?'؟':'✓'});

@@ -52,7 +52,9 @@ def local_token_store(database, approved=False, protection=None):
         raise ValueError("Registry mode mismatch; never reuse an acceptance key")
     if approved:
         protection=get_protection(protection)
-        database.execute("CREATE TABLE IF NOT EXISTS local_bindings(code INTEGER PRIMARY KEY REFERENCES codes(code), account TEXT UNIQUE NOT NULL)")
+        database.execute("CREATE TABLE IF NOT EXISTS local_bindings(code INTEGER PRIMARY KEY REFERENCES codes(code), account TEXT UNIQUE NOT NULL, kind TEXT NOT NULL DEFAULT 'teacher' CHECK(kind IN ('teacher','manager-self')))")
+        if "kind" not in {row[1] for row in database.execute("PRAGMA table_info(local_bindings)")}:
+            database.execute("ALTER TABLE local_bindings ADD COLUMN kind TEXT NOT NULL DEFAULT 'teacher' CHECK(kind IN ('teacher','manager-self'))")
     if not prior:
         secret=os.urandom(32)
         sealed=protection.seal(secret) if approved else secret
@@ -88,9 +90,9 @@ def reserve(payload,directory,approved=False,protection=None):
         entries=payload.get("bindings")
         if set(payload)!={"bindings"} or not isinstance(entries,list) or not entries or len(entries)>1000:
             raise ValueError("Verified local bindings required")
-        if any(not isinstance(r,dict) or set(r)!={"identity","account"} or not isinstance(r["identity"],str) or not re.fullmatch(r"[0-9]{10}",r["identity"]) or not isinstance(r["account"],str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,120}",r["account"]) or re.fullmatch(r"[0-9]{10}",r["account"]) for r in entries):
+        if any(not isinstance(r,dict) or (set(r) not in ({"identity","account"},{"identity","account","kind"}) or "kind" in r and r["kind"]!="manager-self") or not isinstance(r["identity"],str) or not re.fullmatch(r"[0-9]{10}",r["identity"]) or not isinstance(r["account"],str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,120}",r["account"]) or re.fullmatch(r"[0-9]{10}",r["account"]) for r in entries):
             raise ValueError("Invalid verified local binding")
-        if len(set(r["identity"] for r in entries))!=len(entries) or len(set(r["account"] for r in entries))!=len(entries):
+        if sum(r.get("kind")=="manager-self" for r in entries)>1 or len(set(r["identity"] for r in entries))!=len(entries) or len(set(r["account"] for r in entries))!=len(entries):
             raise ValueError("Unique verified roster required")
     else:
         identities=payload.get("identities")
@@ -104,12 +106,15 @@ def reserve(payload,directory,approved=False,protection=None):
             return {"codes":[code_for(identity) for identity in identities],"registry":token("registry","v1")}
         for entry in entries:
             code=code_for(entry["identity"],True)
-            previous=database.execute("SELECT account FROM local_bindings WHERE code=?",(code,)).fetchone()
+            kind=entry.get("kind","teacher")
+            previous=database.execute("SELECT account,kind FROM local_bindings WHERE code=?",(code,)).fetchone()
+            if kind=="manager-self" and database.execute("SELECT 1 FROM local_bindings WHERE kind='manager-self' AND code<>?",(code,)).fetchone():
+                raise ValueError("Only one manager self binding")
             other=database.execute("SELECT code FROM local_bindings WHERE account=?",(entry["account"],)).fetchone()
-            if previous and previous[0]!=entry["account"] or other and other[0]!=code:
+            if previous and previous!=(entry["account"],kind) or other and other[0]!=code:
                 raise ValueError("Existing verified numbered binding conflict")
-            database.execute("INSERT OR IGNORE INTO local_bindings(code,account) VALUES(?,?)",(code,entry["account"]))
-        return {"bindings":[{"code":code,"account":account} for code,account in database.execute("SELECT code,account FROM local_bindings ORDER BY code")],"registry":token("registry","v1")}
+            database.execute("INSERT OR IGNORE INTO local_bindings(code,account,kind) VALUES(?,?,?)",(code,entry["account"],kind))
+        return {"bindings":[{"code":code,"account":account,**({"kind":kind} if kind=="manager-self" else {})} for code,account,kind in database.execute("SELECT code,account,kind FROM local_bindings ORDER BY code")],"registry":token("registry","v1")}
 
 def receive(payload, directory, approved=False, protection=None):
     if approved: protected_location(directory)
@@ -256,7 +261,10 @@ def approved_status(directory,protection=None):
     with closing(sqlite3.connect(dbpath.as_uri()+"?mode=ro",uri=True)) as db:
         secret=approved_secret(db,protection)
         registry=hmac.new(secret,b"registry:v1",hashlib.sha256).hexdigest()
-        bindings=[{"code":code,"account":account} for code,account in db.execute("SELECT code,account FROM local_bindings ORDER BY code")]
+        if "kind" in {row[1] for row in db.execute("PRAGMA table_info(local_bindings)")}:
+            bindings=[{"code":code,"account":account,**({"kind":kind} if kind=="manager-self" else {})} for code,account,kind in db.execute("SELECT code,account,kind FROM local_bindings ORDER BY code")]
+        else:
+            bindings=[{"code":code,"account":account} for code,account in db.execute("SELECT code,account FROM local_bindings ORDER BY code")]
         return {"registry":registry,"bindings":bindings}
 
 def approved_reference(payload,directory,protection=None):

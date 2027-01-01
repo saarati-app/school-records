@@ -78,22 +78,30 @@ async function roster(c,actor){
  if(q.rows.some(x=>!x.label?.trim())||new Set(q.rows.map(x=>x.id)).size!==q.rows.length)fail(409,'Ambiguous staff binding');
  return q.rows;
 }
+async function managerSelf(c,actor){
+ const cfg=deployment.configuration();if(cfg.mode!=='approved-coded'||actor.role!=='manager'||actor.id!==cfg.manager||actor.school!==cfg.school)return null;
+ const q=await c.query("SELECT s.payload->>'director' AS label,EXISTS(SELECT 1 FROM hani_hodoor_v2_binding b WHERE b.school=a.school AND b.teacher=a.id) AS bound FROM hani_sign_accounts a JOIN hani_legacy_stage s ON s.school=a.school WHERE a.id=$1 AND a.school=$2 AND a.active AND a.role='manager'",[actor.id,actor.school]);
+ const row=q.rows[0],label=row?.label?.trim();if(q.rowCount!==1||!require('./document-context.cjs').validLabel(label))return null;
+ return {id:actor.id,label,bound:row.bound===true};
+}
 async function read(pool,req,session,kind,command=null,stageHours=null){
  if(command?req.method!=='POST'||kind!=='report':req.method!=='GET')fail(405,'Invalid method');
  const url=new URL(req.url,'http://localhost'),q=url.searchParams;
- if(q.getAll('teacher').length>1||q.getAll('financialYear').length>1)fail(400,'Duplicate selector');
+ if(q.getAll('teacher').length>1||q.getAll('financialYear').length>1||q.getAll('managerSelf').length>1||q.has('managerSelf')&&q.get('managerSelf')!=='1')fail(400,'Duplicate selector');
  const c=await pool.connect();
  try{
   await c.query(command?'BEGIN':'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   const actor=await deployment.actor(c,session,['manager','teacher']);const school=actor.school;
+  const self=q.get('managerSelf')==='1';if(self&&(actor.role!=='manager'||kind!=='report'||q.has('teacher')||command||stageHours!==null))fail(403,'Manager self monitoring is read-only');
   if(actor.role==='teacher'&&(kind!=='report'||q.has('teacher')||command||stageHours!==null))fail(403,'Personal scope only');
   if(command)await require('./draft-service.cjs').lock(c,actor.school);
   const teachers=await roster(c,actor);
   let out;
-  if(kind==='roster')out={teachers};
+  if(kind==='roster'){const personal=await managerSelf(c,actor);out={teachers,...(personal?{managerSelf:personal}:{})};}
   else if(kind==='report'){
-   const teacher=actor.role==='teacher'?actor.id:q.get('teacher');
-   const selected=teachers.find(x=>x.id===teacher);
+   const teacher=self||actor.role==='teacher'?actor.id:q.get('teacher');
+   const selected=self?await managerSelf(c,actor):teachers.find(x=>x.id===teacher);
+   if(self&&!selected?.bound)fail(403,'Explicit manager self binding required');
    if(!selected)fail(403,'Teacher unavailable');
    const term=academic.requestScope(req,url);
    if(!term)fail(409,'Choose an approved term');
@@ -111,7 +119,7 @@ async function read(pool,req,session,kind,command=null,stageHours=null){
     if(!existing||existing.state!=='draft'||!stage||existing.source_digest!==stage.digest)fail(409,'Current draft requires review');
     return {teacherLabel,year,stage,schoolLabel,privacyMode:deployment.configuration().mode};
    };
-   out=await openSynthetic(pool,{contextFor}).personal(session,{teacher,scope,transaction:c,candidateSink,stageSink});
+   out=await openSynthetic(pool,{contextFor}).personal(session,{teacher,scope,transaction:c,candidateSink,stageSink,managerSelf:self});
    if(!command&&stageHours===null){out.label=selected.label;out.schoolLabel=schoolLabel;out.privacyMode=deployment.configuration().mode}
   }else fail(404,'Unknown view');
   await c.query('COMMIT');return out;

@@ -5,13 +5,13 @@ const {createHash}=require('node:crypto');const core=require('./reconcile.cjs');
 const digest=(...parts)=>createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 const fail=(code,msg)=>{throw Object.assign(Error(msg),{status:code})};
-function open(pool,{guard}={}){
+function open(pool,{guard,allowManagerSelf=false}={}){
  async function tx(session,fn){if(!session||typeof session.id!=='string')fail(401,'Unauthorized');const c=await pool.connect();try{
  await c.query('BEGIN');const a=await c.query('SELECT id,school,role FROM hani_sign_accounts WHERE id=$1 AND active=true FOR SHARE',[session.id]);if(a.rowCount!==1)fail(401,'Unauthorized');const actor=a.rows[0];
  if(guard)await guard(c,session,actor);
  const val=await fn(c,actor);await c.query('COMMIT');return val;
  }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}}
- async function manager(c,a,teachers){if(a.role!=='manager')fail(403,'Manager only');if(!teachers.length)fail(400,'No rows');const q=await c.query("SELECT id FROM hani_sign_accounts WHERE school=$1 AND active=true AND role='teacher' AND id=ANY($2::text[]) FOR SHARE",[a.school,teachers]);if(q.rowCount!==teachers.length)fail(400,'Teacher mapping unavailable')}
+ async function manager(c,a,teachers){if(a.role!=='manager')fail(403,'Manager only');if(!teachers.length)fail(400,'No rows');const regular=teachers.filter(id=>id!==a.id),self=regular.length!==teachers.length;if(self){const cfg=require('./deployment-scope.cjs').configuration();if(!allowManagerSelf||cfg.mode!=='approved-coded'||a.id!==cfg.manager||a.school!==cfg.school)fail(403,'Manager self monitoring unavailable');const m=await c.query("SELECT a.id FROM hani_sign_accounts a JOIN hani_hodoor_v2_binding b ON b.school=a.school AND b.teacher=a.id WHERE a.id=$1 AND a.school=$2 AND a.active AND a.role='manager' FOR SHARE OF a",[a.id,a.school]);if(m.rowCount!==1)fail(403,'Explicit manager self binding required');}const q=await c.query("SELECT id FROM hani_sign_accounts WHERE school=$1 AND active=true AND role='teacher' AND id=ANY($2::text[]) FOR SHARE",[a.school,regular]);if(q.rowCount!==regular.length)fail(400,'Teacher mapping unavailable')}
  function validate(b){if(!b||!hex(b.attendanceDigest)||!hex(b.permissionDigest)||!Array.isArray(b.attendance)||!Array.isArray(b.permissions)||b.attendance.length+b.permissions.length>20000)fail(400,'Invalid batch');const from=core.day(b.from),to=core.day(b.to);if(from>to||Date.parse(to)-Date.parse(from)>366*86400000)fail(400,'Invalid range');
  if((b.issues||[]).length)fail(409,'Unresolved mapping or data');const checked=core.ingest(core.newStore(),{attendance:b.attendance,permissions:b.permissions});if(checked.requiresReview)fail(409,'Conflicting source observations');
  const records=[...checked.store.observations].map(([key,payload])=>({key,payload,sourceType:'attendance'})).concat([...checked.store.permissions].map(([key,payload])=>({key,payload,sourceType:'permission'})));

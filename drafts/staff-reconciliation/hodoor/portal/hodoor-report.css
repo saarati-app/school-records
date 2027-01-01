@@ -2,3 +2,5 @@
 
 .hodoor-section{font-family:"Noto Naskh Arabic",serif}.hodoor-linked td{background:#e8f2ff;color:#103f89}@media print{.hodoor-section td{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 .hodoor-declaration{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.hodoor-declaration button{font:inherit;padding:6px 8px;border:1px solid #a8c9b8;border-radius:7px;background:#fff;color:#155447;cursor:pointer}.hodoor-declaration input{font:inherit;min-width:0;width:100%;padding:7px;border:1px solid #a8c9b8;border-radius:7px}@media print{.hodoor-declaration{display:none}}
+
+.hodoor-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}.hodoor-controls .hodoor-action,.hodoor-controls a,.hodoor-section>.hodoor-action{font:inherit;font-weight:600;line-height:1.4;padding:9px 14px;border:1px solid #a8c9b8;border-radius:9px;background:#fff;color:#155447;cursor:pointer;text-decoration:none;scroll-margin-bottom:96px}.hodoor-controls .hodoor-action[aria-pressed=true]{background:#155447;color:#fff;border-color:#155447}.hodoor-section>.hodoor-action{margin-top:10px}.hodoor-section tr{scroll-margin-bottom:96px}

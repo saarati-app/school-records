@@ -8,6 +8,7 @@ function fixture(){
  function make(arrival){return core.ingest(core.newStore(),{attendance:[{teacher:'t1',day,state:'present',arrival,departure:'11:33'}]}).store}
  const c={async query(sql,args){let rows=[];
   if(sql.startsWith('SELECT current_database'))rows=[{name:'hani_acceptance'}];
+  else if(sql.startsWith('SELECT 1 FROM hani_sign_accounts')&&sql.includes("role='teacher'")&&args[0]===school&&args[1]===teacher.id)rows=[{exists:1}];
   else if(sql.startsWith('SELECT r.record_key'))rows=[...store.observations].map(([record_key,payload])=>({record_key,payload,source_type:'attendance'}));
   else if(sql.startsWith('SELECT event_key'))rows=reviews;
   else if(sql.includes('v5ApprovedTimetableReference'))rows=[{approval}];

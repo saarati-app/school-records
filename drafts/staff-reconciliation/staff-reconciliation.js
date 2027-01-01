@@ -139,7 +139,7 @@ receipt.addEventListener('hodoor-coded',e=>{
 receipt.addEventListener('hodoor-bindings',e=>{
  if(!codedMode||busy||typeof e.detail!=='string'||e.detail.length>160000)return;
  let data;try{data=JSON.parse(e.detail)}catch{return}
- if(!data||Object.keys(data).sort().join()!=='bindings,registry'||!/^[a-f0-9]{64}$/.test(data.registry||'')||!Array.isArray(data.bindings)||!data.bindings.length||data.bindings.length>1000||data.bindings.some(x=>!x||Object.keys(x).sort().join()!=='account,code'||!Number.isSafeInteger(x.code)||x.code<1||typeof x.account!=='string'||!/^[A-Za-z0-9_-]{1,120}$/.test(x.account)||/^\d{10}$/.test(x.account))||new Set(data.bindings.map(x=>x.code)).size!==data.bindings.length||new Set(data.bindings.map(x=>x.account)).size!==data.bindings.length)return;
+ if(!data||Object.keys(data).sort().join()!=='bindings,registry'||!/^[a-f0-9]{64}$/.test(data.registry||'')||!Array.isArray(data.bindings)||!data.bindings.length||data.bindings.length>1000||data.bindings.some(x=>!x||!['account,code','account,code,kind'].includes(Object.keys(x).sort().join())||Object.hasOwn(x,'kind')&&x.kind!=='manager-self'||!Number.isSafeInteger(x.code)||x.code<1||typeof x.account!=='string'||!/^[A-Za-z0-9_-]{1,120}$/.test(x.account)||/^\d{10}$/.test(x.account))||data.bindings.filter(x=>x.kind==='manager-self').length>1||new Set(data.bindings.map(x=>x.code)).size!==data.bindings.length||new Set(data.bindings.map(x=>x.account)).size!==data.bindings.length)return;
  busy=true;const revision=epoch;bindingReview=null;$('hodoorBindingReview').hidden=true;
  for(const k of ['bindingsReady','bindingsFailed'])delete receipt.dataset[k];
  (async()=>{try{
@@ -147,7 +147,7 @@ receipt.addEventListener('hodoor-bindings',e=>{
   if(epoch!==revision)throw Error('تغيرت الجلسة');
   const labels=new Map(roster.teachers.map(t=>[t.id,t.label]));
   const list=$('hodoorBindingList');list.replaceChildren();
-  for(const row of data.bindings)list.append(el('p',String(row.code).replace(/[0-9]/g,x=>'٠١٢٣٤٥٦٧٨٩'[x])+' · '+(labels.get(row.account)||'حساب سابق أو يحتاج مراجعة')));
+  for(const row of data.bindings){if(row.kind==='manager-self'&&row.account!==roster.managerSelf?.id||row.kind!=='manager-self'&&row.account===roster.managerSelf?.id)throw Error('المدير يتطلب ربط المتابعة الشخصية الصريح');list.append(el('p',String(row.code).replace(/[0-9]/g,x=>'٠١٢٣٤٥٦٧٨٩'[x])+' · '+(row.kind==='manager-self'?'متابعة شخصية للمدير · '+roster.managerSelf.label:labels.get(row.account)||'حساب سابق أو يحتاج مراجعة')));}
   bindingReview=data;$('hodoorBindingConfirm').checked=false;$('hodoorBindingCommit').disabled=true;$('hodoorBindingReview').hidden=false;$('hodoorBindingResult').textContent='بانتظار اعتماد المدير';
   receipt.dataset.bindingsReady=data.registry;
  }catch{if(epoch===revision)receipt.dataset.bindingsFailed=data.registry}finally{busy=false}})();

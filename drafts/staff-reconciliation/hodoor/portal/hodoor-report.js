@@ -36,6 +36,7 @@ export function renderSummary(root,data,{role,mode,onDeclare,onDraft,onAcceptDoc
  }if(!data.absenceReport.length)row(a.body,['لا توجد وقائع','','','','']);if(onReportPDF){const b=e('button','معاينة تقرير الغياب PDF','hodoor-action');b.type='button';b.onclick=()=>onReportPDF('absence');a.section.append(b)}root.append(a.section);
  const t=table('التأخر والخروج والاستئذانات',['التاريخ','الدوام المعتمد','الحضور الفعلي','الواقعة','الوقت','المدة','حالة المصدر والمراجعة']);for(const d of data.timeReport)for(const x of d.incidents)row(t.body,[dateLabel(d.day),...work(x),x.نوع,clock(x.من)+' – '+clock(x.إلى),x.مدة_الطلب!==undefined?(x.مدة_الطلب===null?'مدة تحتاج مراجعة':'طلب '+fmt(x.مدة_الطلب)):fmt(x.مدة),arabicDigits([...x.حالة_حضوري,x.نتيجة].join(' · '))],x.red,Boolean(x.مرجع?.length));if(!data.timeReport.length)row(t.body,['لا توجد وقائع','','','','','','']);if(onReportPDF){const b=e('button','معاينة تقرير التأخر PDF','hodoor-action');b.type='button';b.onclick=()=>onReportPDF('time');t.section.append(b)}root.append(t.section);
  root.append(e('p','الخروج أثناء الدوام: التقرير الحالي لا يثبت وقت الخروج والعودة؛ لا يُحتسب طلب الاستئذان وحده مدة هدر، وتُراجع الحالات بلا أوقات موثقة.','hodoor-note'));
+ for(const x of data.checkoutReview||[])root.append(e('p',dateLabel(x.day)+' · '+(x.reason==='schedule'?'يلزم تحديد الدوام المعتمد قبل إنشاء استيضاح الانصراف غير المسجل.':'تعددت طلبات الاستئذان المحتملة؛ يلزم تحديد الطلب المرتبط بالانصراف غير المسجل قبل إنشاء مساءلة.'),'hodoor-note'));
  const annual=e('p',(data.monitoringOnly?'المدد المرصودة في السنة المالية ':'رصيد الهدر غير المقبول في السنة المالية ')+ar(data.financial.year)+': '+fmt(data.monitoringOnly?data.financial.observedMinutes:data.financial.reviewedUnacceptedMinutes),'hodoor-note');root.append(annual);
  if(!data.monitoringOnly&&data.proposals?.length){
   const section=e('section',undefined,'hodoor-section');
@@ -61,6 +62,7 @@ export async function mount(root,ctx){
  // query parameters to enable this view or accept a real file.
  const coded=ctx.hodoorMode==='approved-coded';
  if(!coded&&ctx.hodoorSynthetic!==true){root.replaceChildren(e('p','الربط غير مفعّل.'));return}
+ for(const x of data.checkoutReview||[])root.append(e('p',dateLabel(x.day)+' · '+(x.reason==='schedule'?'يلزم تحديد الدوام المعتمد قبل إنشاء استيضاح الانصراف غير المسجل.':'تعددت طلبات الاستئذان المحتملة؛ يلزم تحديد الطلب المرتبط بالانصراف غير المسجل قبل إنشاء مساءلة.'),'hodoor-note'));
  const annual=e('select');
  annual.setAttribute('aria-label','السنة المالية');
  const year=Number(new Intl.DateTimeFormat('en',{timeZone:'Asia/Riyadh',year:'numeric'}).format(new Date()));

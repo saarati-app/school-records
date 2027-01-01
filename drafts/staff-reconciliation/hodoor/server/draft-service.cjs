@@ -17,7 +17,7 @@ async function materialize(c,{actor,candidate,events,scope,id,version,automatic=
  const record=candidate.record,x=contract.shape(record);
  if(record.slots.some(s=>s.ink)||record.approval)fail(409,'Unsigned draft only');
  await academic.tagNewRecord(c,actor,record,scope);
- const prior=await c.query("SELECT state FROM hani_sign_records WHERE school=$1 AND state->'hodoorIncident'->>'teacher'=$2 AND state->'hodoorIncident'->>'day'=$3 AND state->'hodoorIncident'->>'type'=$4 AND ($5::text IS NULL OR state->'hodoorIncident'->>'requestId'=$5) FOR UPDATE",[actor.school,x.teacher,x.day,x.type,x.requestId||null]);
+ const prior=await c.query("SELECT state FROM hani_sign_records WHERE school=$1 AND state->'hodoorIncident'->>'teacher'=$2 AND state->'hodoorIncident'->>'day'=$3 AND state->'hodoorIncident'->>'type'=$4 FOR UPDATE",[actor.school,x.teacher,x.day,x.type]);
  const matching=prior.rows.map(row=>row.state).find(r=>r.id===id);
  if(matching){
   const old=contract.shape(matching);if(old.sourceVersion!==version||old.manager!==actor.id||matching.cancelled){if(automatic)return {stale:true,id:matching.id};fail(409,'Source changed; review the existing draft');}
@@ -53,7 +53,7 @@ async function autoMaterialize(c,actor,{teachers,from,to}){
  if(!terms.length){summary.noReviewedTerm=true;return summary;}
  const projection=require('./v590.cjs'),roster=await projection.roster(c,actor),schoolLabel=await require('./document-context.cjs').schoolFor(c,actor.school),checkout=require('./checkout-clarification.cjs');
  for(const p of roster.filter(p=>teachers.includes(p.id))){
-  const st=await storeFor(c,{school:actor.school,teacher:p.id,from,to}),ctx=await projection.contextFor(c,{school:actor.school,teacher:p.id,from,to}),events=[...core.events(st,ctx),...checkout.candidates(st,ctx)];
+  const st=await storeFor(c,{school:actor.school,teacher:p.id,from,to}),ctx=await projection.contextFor(c,{school:actor.school,teacher:p.id,from,to}),ambiguous=[],events=[...core.events(st,ctx),...checkout.candidates(st,ctx,new Date(),ambiguous)];summary.needsReview+=new Set(ambiguous.map(e=>e.day)).size;
   const pending=(await c.query("SELECT id,state FROM hani_sign_records WHERE school=$1 AND state->'hodoorIncident'->>'teacher'=$2 AND state->'hodoorIncident'->>'day' BETWEEN $3 AND $4 AND jsonb_typeof(state->'approval') IS DISTINCT FROM 'object' AND NOT(state?'cancelled')",[actor.school,p.id,from,to])).rows;for(const {id,state} of pending){const x=contract.shape(state);if(!events.some(e=>e.key===x.eventKey&&e.sourceVersion===x.sourceVersion))stale.add(id);}
   for(const term of terms){const start=from>term.from?from:term.from,end=to<term.to?to:term.to;const current=events.filter(e=>e.day>=start&&e.day<=end&&e.needsReview&&terms.filter(t=>e.day>=t.from&&e.day<=t.to).length===1);
    summary.absenceReviewNeeded+=current.filter(e=>e.type==='absence'&&e.red).length; // Full-day absence/ waiting assignment remains the existing reviewed workflow.

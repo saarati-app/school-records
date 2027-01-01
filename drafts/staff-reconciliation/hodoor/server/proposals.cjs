@@ -19,9 +19,9 @@ function propose(actor,teacher,events,term){
   if(e.teacher!==teacher.id||!Object.hasOwn(names,e.type)||!e.needsReview||!e.sourceVersion||e.day<term.from||e.day>term.to)continue;
   const id='hodoor-'+createHash('sha256').update(JSON.stringify([actor.school,e.key])).digest('hex');
   if(drafts.has(id)&&drafts.get(id).version!==e.sourceVersion)throw Error('Conflicting evidence');
-  const slots=[{id:'manager',role:'manager',account:actor.id},...(e.type==='permission-checkout'?[{id:'teacher-checkout',role:'teacher',account:teacher.id}]:[]),{id:'teacher',role:'teacher',account:teacher.id}];
+  const slots=[{id:'manager',role:'manager',account:actor.id},...(e.type==='permission-checkout'&&e.subtype!=='end-of-day'?[{id:'teacher-checkout',role:'teacher',account:teacher.id}]:[]),{id:'teacher',role:'teacher',account:teacher.id}];
   const detail=e.type==='absence'?'':' من '+clock(e.from)+' إلى '+clock(e.to);
-  const body=e.type==='permission-checkout'?'قدمت استئذانًا للفترة من '+clock(e.from)+' إلى '+clock(e.to)+' بتاريخ '+ar(e.day)+'، ولوحظ عدم تسجيل الانصراف حتى نهاية الدوام. نأمل الإفادة بوقت خروجك وعودتك الفعلي وسبب عدم تسجيل الانصراف (تعطل/نسيان/لم تستخدم الاستئذان). هذا استيضاح ولا يثبت وقوع خروج أو مدة هدر.':'طلب إفادة عن '+names[e.type]+' بتاريخ '+ar(e.day)+detail;
+  const body=e.type==='permission-checkout'?'قدمت استئذانًا للفترة من '+clock(e.from)+' إلى '+clock(e.to)+' بتاريخ '+ar(e.day)+'، ولوحظ عدم تسجيل الانصراف حتى نهاية الدوام. '+(e.subtype==='end-of-day'?'الاستئذان يمتد إلى نهاية الدوام المعتمد ('+clock(e.scheduledEnd)+'). نأمل الإفادة بسبب عدم تسجيل الانصراف (تعطل/نسيان/لم تستخدم الاستئذان).':'نأمل الإفادة بوقت خروجك وعودتك الفعلي وسبب عدم تسجيل الانصراف (تعطل/نسيان/لم تستخدم الاستئذان).')+' هذا استيضاح ولا يثبت وقوع خروج أو مدة هدر.':'طلب إفادة عن '+names[e.type]+' بتاريخ '+ar(e.day)+detail;
   // V5's final classification is absence-specific. Never turn a partial incident into a full-day absence.
   const policy=require('../../../../server-development/sequential-policy.cjs');
   const record=e.type==='absence'?policy.create(actor,id,body,slots,null,null,

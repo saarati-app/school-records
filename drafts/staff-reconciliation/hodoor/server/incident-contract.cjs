@@ -17,15 +17,16 @@ function shape(r){
  if(!r||!documents.recordScope(r,x)||!/^hodoor-[a-f0-9]{64}$/.test(r.id)||r.accountability||r.student||r.cleanDocument||
  !x||x.schema!==1||!hex(x.eventKey)||!hex(x.sourceVersion)||!Object.hasOwn(types,x.type)||
  require('./reconcile.cjs').day(x.day)!==x.day||!Number.isInteger(x.from)||!Number.isInteger(x.to)||x.from<0||x.to>1440||x.to<=x.from||
- (x.type===clarification.type?x.minutes!==null||!hex(x.requestId)||x.privacyMode!=='approved-coded':x.minutes!==x.to-x.from||Object.hasOwn(x,'requestId'))||typeof x.teacherLabel!=='string'||!x.teacherLabel.trim()||x.teacherLabel.length>150||typeof x.teacher!=='string'||typeof x.manager!=='string'||x.teacher===x.manager||
- s?.length!==(x.type===clarification.type?3:2)||s[0].id!=='manager'||s[0].role!=='manager'||s[0].account!==x.manager||
- s.at(-1).id!=='teacher'||s.at(-1).role!=='teacher'||s.at(-1).account!==x.teacher||x.type===clarification.type&&(s[1].id!=='teacher-checkout'||s[1].role!=='teacher'||s[1].account!==x.teacher))fail(409,'Invalid partial incident');
- if(x.type===clarification.type&&s[1].ink){clarification.departure(JSON.stringify(x.checkoutDeclaration));if(s[2].ink)clarification.response(x.reply,x.checkoutDeclaration);}
+ (x.type===clarification.type?x.minutes!==null||!hex(x.requestId)||x.privacyMode!=='approved-coded'||x.subtype!==undefined&&(!['return-expected','end-of-day'].includes(x.subtype)||!Number.isInteger(x.scheduledEnd)||x.scheduledEnd<=x.from||x.scheduledEnd>1440||(x.subtype==='end-of-day')!==(x.to>=x.scheduledEnd)):x.minutes!==x.to-x.from||Object.hasOwn(x,'requestId'))||typeof x.teacherLabel!=='string'||!x.teacherLabel.trim()||x.teacherLabel.length>150||typeof x.teacher!=='string'||typeof x.manager!=='string'||x.teacher===x.manager||
+ s?.length!==(x.type===clarification.type&&x.subtype!=='end-of-day'?3:2)||s[0].id!=='manager'||s[0].role!=='manager'||s[0].account!==x.manager||
+ s.at(-1).id!=='teacher'||s.at(-1).role!=='teacher'||s.at(-1).account!==x.teacher||x.type===clarification.type&&x.subtype!=='end-of-day'&&(s[1].id!=='teacher-checkout'||s[1].role!=='teacher'||s[1].account!==x.teacher))fail(409,'Invalid partial incident');
+ if(x.type===clarification.type&&x.subtype==='end-of-day'){if(Object.hasOwn(x,'checkoutDeclaration'))fail(409,'Unexpected checkout declaration');if(s[1].ink)clarification.response(x.reply,null,x.subtype);}
+ else if(x.type===clarification.type&&s[1].ink){clarification.departure(JSON.stringify(x.checkoutDeclaration));if(s[2].ink)clarification.response(x.reply,x.checkoutDeclaration);}
  const replies=x.type===clarification.type?clarification.replies:responseOptions,decisions=x.type===clarification.type?clarification.decisions:decisionOptions;if(x.privacyMode==='approved-coded'&&(JSON.stringify(x.replyChoices)!==JSON.stringify(replies)||JSON.stringify(x.decisionChoices?.accepted)!==JSON.stringify([decisions[0]])||JSON.stringify(x.decisionChoices?.rejected)!==JSON.stringify(decisions.slice(1))))fail(409,'Invalid coded incident choices');
  return x;
 }
 function attach(r,event,teacherLabel,schoolLabel){
- const n={...r,hodoorIncident:{schema:1,eventKey:event.key,sourceVersion:event.sourceVersion,type:event.type,day:event.day,from:event.from,to:event.to,minutes:event.minutes,...(event.type===clarification.type?{requestId:event.requestId}:{}),teacher:r.slots[1].account,manager:r.slots[0].account,teacherLabel:String(teacherLabel||'معلم تجريبي').trim().slice(0,150)}};
+ const n={...r,hodoorIncident:{schema:1,eventKey:event.key,sourceVersion:event.sourceVersion,type:event.type,day:event.day,from:event.from,to:event.to,minutes:event.minutes,...(event.type===clarification.type?{requestId:event.requestId,subtype:event.subtype,scheduledEnd:event.scheduledEnd}:{}),teacher:r.slots[1].account,manager:r.slots[0].account,teacherLabel:String(teacherLabel||'معلم تجريبي').trim().slice(0,150)}};
  if(restricted()){
   if(!documents.validLabel(schoolLabel))fail(409,'Verified school label required');
   const replies=event.type===clarification.type?clarification.replies:responseOptions,decisions=event.type===clarification.type?clarification.decisions:decisionOptions;Object.assign(n.hodoorIncident,{privacyMode:'approved-coded',schoolLabel,replyChoices:[...replies],decisionChoices:{accepted:[decisions[0]],rejected:decisions.slice(1)}});
@@ -38,7 +39,7 @@ function guardSignature(a,r,slot,method){
 }
 function response(n,reply,attachments,validateText,slot){
  const x=shape(n);
- if(x.type===clarification.type){if(attachments!==undefined&&(!Array.isArray(attachments)||attachments.length))fail(400,'رمز مرجع محلي فقط');if(slot==='teacher-checkout'){x.checkoutDeclaration=clarification.departure(reply);return;}if(slot!=='teacher'||!n.slots[1].ink)fail(409,'وقّع إقرار الانصراف أولًا');x.reply=JSON.stringify(clarification.response(reply,x.checkoutDeclaration));return;}
+ if(x.type===clarification.type){if(attachments!==undefined&&(!Array.isArray(attachments)||attachments.length))fail(400,'رمز مرجع محلي فقط');if(x.subtype==='end-of-day'){if(slot!=='teacher')fail(409,'إفادة المعلم فقط');x.reply=JSON.stringify(clarification.response(reply,null,x.subtype));return;}if(slot==='teacher-checkout'){x.checkoutDeclaration=clarification.departure(reply);return;}if(slot!=='teacher'||!n.slots[1].ink)fail(409,'وقّع إقرار الانصراف أولًا');x.reply=JSON.stringify(clarification.response(reply,x.checkoutDeclaration));return;}
  if(x.privacyMode==='approved-coded'&&(!responseOptions.includes(reply)||attachments!==undefined&&(!Array.isArray(attachments)||attachments.length)))fail(400,'اختر الإفادة المختصرة دون مرفقات أو تفاصيل شخصية');
  x.reply=validateText(reply,'أدخل إفادة المعلم');
  if(attachments!==undefined){

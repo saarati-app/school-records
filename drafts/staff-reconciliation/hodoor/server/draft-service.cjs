@@ -9,12 +9,11 @@ const academic=require('../../../../server-development/academic-terms.cjs');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 async function lock(c,school){
- const db=await c.query("SELECT current_database() AS name");
- if(school!=='hani-acceptance-synthetic'||db.rows[0]?.name!=='hani_acceptance')fail(403,'Synthetic database required');
+ await require('./deployment-scope.cjs').verify(c,school);
  await c.query('SELECT pg_advisory_xact_lock(hashtext($1),194822)',[school]);
 }
 async function materialize(c,{actor,candidate,events,scope,id,version}){
- if(actor.role!=='manager'||actor.school!=='hani-acceptance-synthetic'||!candidate||!candidate.partial||candidate.id!==id||candidate.version!==version||!hex(version))fail(409,'Current reviewed partial incident required');
+ if(actor.role!=='manager'||!require('./deployment-scope.cjs').knownSchool(actor.school)||!candidate||!candidate.partial||candidate.id!==id||candidate.version!==version||!hex(version))fail(409,'Current reviewed partial incident required');
  const record=candidate.record,x=contract.shape(record);
  if(record.slots.some(s=>s.ink)||record.approval)fail(409,'Unsigned draft only');
  await academic.tagNewRecord(c,actor,record,scope);
@@ -35,7 +34,7 @@ async function materialize(c,{actor,candidate,events,scope,id,version}){
 // Explicit director acceptance of a verified reference; existing inquiries
 // must use the original signing workflow, not this shortcut.
 async function acceptDocumented(c,{actor,candidate,events,id,version}){
- if(actor.role!=='manager'||actor.school!=='hani-acceptance-synthetic'||!candidate?.partial||candidate.id!==id||candidate.version!==version||!hex(version))fail(409,'Current documented incident required');
+ if(actor.role!=='manager'||!require('./deployment-scope.cjs').knownSchool(actor.school)||!candidate?.partial||candidate.id!==id||candidate.version!==version||!hex(version))fail(409,'Current documented incident required');
  const x=contract.shape(candidate.record),event=events.find(e=>e.key===x.eventKey&&e.sourceVersion===version);
  if(!require('./proposals.cjs').canAcceptDocumented(event))fail(409,'Complete verified reference required');
  const prior=await c.query("SELECT id FROM hani_sign_records WHERE school=$1 AND state->'hodoorIncident'->>'teacher'=$2 AND state->'hodoorIncident'->>'day'=$3 AND state->'hodoorIncident'->>'type'=$4 FOR UPDATE",[actor.school,x.teacher,x.day,x.type]);

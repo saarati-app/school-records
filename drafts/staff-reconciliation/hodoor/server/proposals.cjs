@@ -13,7 +13,7 @@ function canAcceptDocumented(e){
 }
 // Generate candidate data in memory only. No write, signature, issue or payroll API.
 function propose(actor,teacher,events,term){
- if(actor.role!=='manager'||actor.school!=='hani-acceptance-synthetic'||teacher.school!==actor.school||teacher.role!=='teacher')throw Error('Synthetic manager and same school teacher required');
+ if(actor.role!=='manager'||!require('./deployment-scope.cjs').knownSchool(actor.school)||teacher.school!==actor.school||teacher.role!=='teacher')throw Error('Scoped manager and same school teacher required');
  const drafts=new Map();
  for(const e of events){
   if(e.teacher!==teacher.id||!Object.hasOwn(names,e.type)||!e.needsReview||!e.sourceVersion||e.day<term.from||e.day>term.to)continue;

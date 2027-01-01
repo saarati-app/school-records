@@ -2,7 +2,7 @@
 const {project}=require('./school-projection.cjs');
 const {openSynthetic}=require('../portal/portal-scope.cjs');
 const academic=require('../../../../server-development/academic-terms.cjs');
-const school='hani-acceptance-synthetic';
+const deployment=require('./deployment-scope.cjs');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 
 // Read only approved V5 revisions, never the editable preparation draft.
@@ -85,8 +85,7 @@ async function read(pool,req,session,kind,command=null,stageHours=null){
  const c=await pool.connect();
  try{
   await c.query(command?'BEGIN':'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-  const actor=(await c.query("SELECT id,school,role FROM hani_sign_accounts WHERE id=$1 AND active AND school=$2 AND current_database()='hani_acceptance'",[session.id,school])).rows[0];
-  if(!actor||!['manager','teacher'].includes(actor.role))fail(403,'Forbidden');
+  const actor=await deployment.actor(c,session,['manager','teacher']);const school=actor.school;
   if(actor.role==='teacher'&&(kind!=='report'||q.has('teacher')||command||stageHours!==null))fail(403,'Personal scope only');
   if(command)await require('./draft-service.cjs').lock(c,actor.school);
   const teachers=await roster(c,actor);

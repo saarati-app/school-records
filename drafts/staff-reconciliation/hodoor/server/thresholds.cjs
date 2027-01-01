@@ -19,7 +19,7 @@ function plan(events,teacher,year){
  return {minutes,stages:out};
 }
 async function refresh(c,school,teacher,year,actor=null){
- if(school!=='hani-acceptance-synthetic')throw Error('Synthetic only');
+ await require('./deployment-scope.cjs').verify(c,school);
  const from=year+'-01-01',to=year+'-12-31';
  const st=await storeFor(c,{school,teacher,from,to});
  const context=await require('./v590.cjs').contextFor(c,{school,teacher,from,to});

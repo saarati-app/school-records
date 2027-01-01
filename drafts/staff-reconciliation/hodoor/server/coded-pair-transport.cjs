@@ -53,15 +53,17 @@ function validate(en){
  return clean;
 }
 function openSyntheticTransport(pool){
- const storage=open(pool);
+ const scope=require("./deployment-scope.cjs");
+ const storage=open(pool,{guard:(c,session)=>scope.actor(c,session,["manager"],{managerOnly:true,lock:true})});
  async function decode(session,en){
-  if(session?.id!=='acceptance-manager')fail(403,'Synthetic manager only');
+  const cfg=scope.configuration();if(session?.id!==cfg.manager)fail(403,cfg.mode==='synthetic'?'Synthetic manager only':'Scoped Hodoor manager only');
   const data=validate(en),c=await pool.connect();
   try{
-   const actor=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school='hani-acceptance-synthetic' AND role='manager' AND active AND current_database()='hani_acceptance'",[session.id]);if(actor.rowCount!==1)fail(403,'Synthetic database only');
-   const q=await c.query("SELECT fingerprint FROM hani_hodoor_v2_binding_registry WHERE school='hani-acceptance-synthetic'");
+   await scope.actor(c,session,['manager'],{managerOnly:true});
+   if(cfg.mode==='approved-coded'&&data.permissions.some(p=>p.type==='طبي'))fail(400,'Sensitive reason is not part of the coded attendance scope');
+   const q=await c.query("SELECT fingerprint FROM hani_hodoor_v2_binding_registry WHERE school=$1",[cfg.school]);
    if(q.rowCount!==1||!equal(data.registry,q.rows[0].fingerprint))fail(409,'Verified local registry required');
-   const rows=(await c.query("SELECT b.code,b.teacher FROM hani_hodoor_v2_binding b JOIN hani_sign_accounts a ON a.id=b.teacher AND a.school=b.school AND a.active AND a.role='teacher' WHERE b.school='hani-acceptance-synthetic'")).rows;
+   const rows=(await c.query("SELECT b.code,b.teacher FROM hani_hodoor_v2_binding b JOIN hani_sign_accounts a ON a.id=b.teacher AND a.school=b.school AND a.active AND a.role='teacher' WHERE b.school=$1",[cfg.school])).rows;
    return resolvePair({id:data.receipt,...data},new Map(rows.map(x=>[Number(x.code),x.teacher])));
   }finally{c.release()}
  }

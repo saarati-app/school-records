@@ -1,5 +1,5 @@
 'use strict';
-// Opt-in synthetic acceptance HTTP boundary. No automatic start/deploy wiring.
+// Opt-in synthetic acceptance and isolated coded-only deployment boundary. No automatic activation.
 const {fail}=require('./staff-evidence-contract.cjs');
 const MAX_BYTES=5*1024*1024,MAX_REQUEST=7200000;
 async function json(req){
@@ -13,21 +13,35 @@ function bytes(value){
  if(typeof value!=='string'||!value.length||value.length>4*Math.ceil(MAX_BYTES/3)||value.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(value))fail(400,'Invalid file encoding');
  const b=Buffer.from(value,'base64');if(b.length>MAX_BYTES||b.toString('base64')!==value)fail(400,'Invalid file encoding');return b;
 }
-function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly}={}){
+function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly,approvedCoded=false}={}){
+ if(approvedCoded&&syntheticOnly)throw Error('Choose exactly one Hodoor deployment lane');
+ const deployment=require('./hodoor/server/deployment-scope.cjs');
+ const isLocalPreview=()=>!approvedCoded&&process.env.HANI_LOCAL_ACCEPTANCE==='1'&&process.env.HANI_STAFF_RECONCILIATION_PREVIEW==='1';
+ function gate(req,{write=false}={}){
+  if(!pool||!approvedCoded&&!syntheticOnly&&!isLocalPreview())fail(404,'Not found');
+  const cfg=deployment.configuration();
+  if(approvedCoded){
+   if(cfg.mode!=='approved-coded')fail(503,'Coded-only deployment disabled');
+   // Direct TLS and exact configured authority only; never trust client
+   // forwarded-host/proto headers to manufacture a verified origin.
+   const expected='https://'+req.headers.host;
+   if(!req.socket.encrypted||expected!==cfg.origin||write&&req.headers.origin!==cfg.origin)fail(403,'Verified HTTPS origin required');
+  }else if(cfg.mode!=='synthetic')fail(503,'Incompatible acceptance mode');
+  return cfg;
+ }
+
  let evidence,workbook,receiptImport,codedTransport;
  return async function handle(req,res,a,auth){
   if(req.url==='/api/signing/staff-reconciliation/hodoor/pair'){
-   if(syntheticOnly||process.env.HANI_LOCAL_ACCEPTANCE!=='1'||process.env.HANI_STAFF_RECONCILIATION_PREVIEW!=='1')fail(404,'Not found');
+   if(syntheticOnly||!isLocalPreview()||deployment.configuration().mode!=='synthetic')fail(404,'Not found');
    return require('./hodoor/server/pair.cjs').receive(req,res,a,auth);
   }
   const codedAction=/^\/api\/signing\/staff-reconciliation\/hodoor\/coded-pair\/(preview|commit)$/.exec(req.url);
   if(codedAction){
-   // This receiver is deliberately limited to the disposable hosted/local
-   // acceptance school; never enable it on the existing live instance.
-   if(!pool||!(syntheticOnly||process.env.HANI_LOCAL_ACCEPTANCE==='1'&&process.env.HANI_STAFF_RECONCILIATION_PREVIEW==='1'))fail(404,'Not found');
+   const cfg=gate(req,{write:true});
    const local=req.socket.remoteAddress==='127.0.0.1'&&req.headers.host==='127.0.0.1:8443';
    if(req.method!=='POST'||!req.socket.encrypted&&!local||req.headers.origin!==(req.socket.encrypted?'https':'http')+'://'+req.headers.host)fail(403,'Verified origin required');
-   const profile=await auth.profile(a);if(profile.id!==a.id||profile.role!=='manager'||a.id!=='acceptance-manager')fail(403,'Synthetic manager only');
+   const profile=await auth.profile(a);if(profile.id!==a.id||profile.role!=='manager'||a.id!==cfg.manager)fail(403,'Scoped manager only');
    const b=await json(req),preview=codedAction[1]==='preview';
    if(preview?Object.keys(b).sort().join()!=='envelope':Object.keys(b).sort().join()!=='acknowledgeChanges,envelope,reviewToken'||typeof b.acknowledgeChanges!=='boolean'||!/^[a-f0-9]{64}$/.test(b.reviewToken||''))fail(400,'Coded envelope request required');
    codedTransport??=require('./hodoor/server/coded-pair-transport.cjs').openSyntheticTransport(pool);
@@ -37,7 +51,7 @@ function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly}={}){
   }
   const receiptAction=/^\/api\/signing\/staff-reconciliation\/hodoor\/pair\/(preview|commit)$/.exec(req.url);
   if(receiptAction){
-   if(!pool||process.env.HANI_LOCAL_ACCEPTANCE!=='1'||process.env.HANI_STAFF_RECONCILIATION_PREVIEW!=='1')fail(404,'Not found');
+   if(!pool||!isLocalPreview()||deployment.configuration().mode!=='synthetic')fail(404,'Not found');
    if(req.method!=='POST'||req.socket.remoteAddress!=='127.0.0.1'||req.headers.host!=='127.0.0.1:8443'||req.headers.origin!=='http://127.0.0.1:8443')fail(403,'Local origin required');
    const profile=await auth.profile(a);
    if(profile.id!==a.id||profile.role!=='manager'||a.id!=='acceptance-manager')fail(403,'Synthetic manager only');
@@ -52,7 +66,7 @@ function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly}={}){
    return res.end(JSON.stringify(result));
   }
   if(req.url==='/api/signing/staff-reconciliation/hodoor/learning-portal'){
-   if(!pool||!(syntheticOnly||process.env.HANI_LOCAL_ACCEPTANCE==='1'&&process.env.HANI_STAFF_RECONCILIATION_PREVIEW==='1'))fail(404,'Not found');
+   gate(req,{write:true});
    if(req.method!=='POST'||req.headers.origin!==(req.socket.encrypted?'https':'http')+'://'+req.headers.host)fail(403,'Origin required');
    const before=await auth.profile(a);if(before.id!==a.id||!['manager','teacher'].includes(before.role))fail(403,'Forbidden');
    const result=await require('./hodoor/server/portal-declaration.cjs').open(pool).declare(a,await json(req));
@@ -62,7 +76,7 @@ function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly}={}){
    return res.end(JSON.stringify(result));
   }
   if(new URL(req.url,'http://localhost').pathname==='/api/signing/staff-reconciliation/hodoor/draft'){
-   if(!pool||!(syntheticOnly||process.env.HANI_LOCAL_ACCEPTANCE==='1'&&process.env.HANI_STAFF_RECONCILIATION_PREVIEW==='1'))fail(404,'Not found');
+   gate(req,{write:true});
    if(req.method!=='POST'||req.headers.origin!==(req.socket.encrypted?'https':'http')+'://'+req.headers.host)fail(403,'Origin required');
    const before=await auth.profile(a);if(before.id!==a.id||before.role!=='manager')fail(403,'Manager only');
    const body=await require('./hodoor/server/v590.cjs').createDraft(pool,req,a,await json(req));
@@ -71,14 +85,14 @@ function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly}={}){
    return res.end(JSON.stringify(body));
   }
   if(new URL(req.url,'http://localhost').pathname==='/api/signing/staff-reconciliation/hodoor/report.pdf'){
-   if(!pool||!(syntheticOnly||process.env.HANI_LOCAL_ACCEPTANCE==='1'&&process.env.HANI_STAFF_RECONCILIATION_PREVIEW==='1'))fail(404,'Not found');
+   gate(req);
    const before=await auth.profile(a);if(before.id!==a.id||!['manager','teacher'].includes(before.role)||req.method!=='GET')fail(403,'Forbidden');
    const bytes=await require('./hodoor/server/v590.cjs').reportPdf(pool,req,a),after=await auth.profile(a);
    if(after.id!==before.id||after.role!==before.role)fail(403,'Account changed');
    res.setHeader('Cache-Control','private, no-store');res.setHeader('Content-Type','application/pdf');res.setHeader('Content-Disposition','inline');return res.end(bytes);
   }
   if(new URL(req.url,'http://localhost').pathname==='/api/signing/staff-reconciliation/hodoor/stage.pdf'){
-   if(!pool||!(syntheticOnly||process.env.HANI_LOCAL_ACCEPTANCE==='1'&&process.env.HANI_STAFF_RECONCILIATION_PREVIEW==='1'))fail(404,'Not found');
+   gate(req);
    const before=await auth.profile(a);if(before.id!==a.id||before.role!=='manager'||req.method!=='GET')fail(403,'Manager only');
    const bytes=await require('./hodoor/server/v590.cjs').stagePdf(pool,req,a);
    const after=await auth.profile(a);if(after.id!==before.id||after.role!==before.role)fail(403,'Account changed');
@@ -86,7 +100,7 @@ function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly}={}){
   }
   const endpoint=new URL(req.url,'http://localhost').pathname.match(/^\/api\/signing\/staff-reconciliation\/hodoor\/(report|roster)$/);
   if(endpoint){
-   if(!syntheticOnly&&!(process.env.HANI_LOCAL_ACCEPTANCE==='1'&&process.env.HANI_STAFF_RECONCILIATION_PREVIEW==='1'))fail(404,'Not found');
+   gate(req);
    const before=await auth.profile(a);
    if(before.id!==a.id||!['teacher','manager'].includes(before.role))fail(403,'Forbidden');
    const body=await require('./hodoor/server/v590.cjs').read(pool,req,a,endpoint[1]);
@@ -95,6 +109,8 @@ function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly}={}){
    res.setHeader('Cache-Control','private, no-store');res.setHeader('Content-Type','application/json; charset=utf-8');
    return res.end(JSON.stringify(body));
   }
+  // Approved-coded mode exposes no legacy evidence or workbook endpoints.
+  if(approvedCoded)fail(404,'Not found');
   evidence??=require('./staff-evidence-store.cjs').openEvidence(pool,{enableTransfer});
   const profile=await auth.profile(a);if(profile.role!=='manager')fail(403,'Manager only');if(syntheticOnly){const q=await pool.query("SELECT 1 FROM hani_sign_accounts WHERE id=$1 AND id='acceptance-manager' AND school='hani-acceptance-synthetic' AND active=true AND role='manager'",[a.id]);if(!q.rowCount)fail(403,'Synthetic acceptance manager only')}
   const u=new URL(req.url,'http://localhost'),p=u.pathname.slice('/api/signing/staff-reconciliation'.length),q=u.searchParams,method=req.method;

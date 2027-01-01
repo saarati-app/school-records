@@ -7,9 +7,7 @@ if(process.env.HODOOR_TEST_CONFIRM!=='DISPOSABLE_SYNTHETIC_ONLY'||url.protocol!=
 const root=path.resolve(__dirname,'../../../..'),schema=require('../server/approved-schema.cjs'),scope=require('../server/deployment-scope.cjs');
 const school='hani-acceptance-synthetic',manager='fixture-owner',teacher='fixture-teacher',role='hani_fixture_runtime';
 const cfg=scope.configuration({HANI_HODOOR_CODED_MODE:'APPROVED_CODED_V1',HANI_HODOOR_SCHOOL:school,HANI_HODOOR_DATABASE:'hani_acceptance',HANI_HODOOR_MANAGER:manager,HANI_HODOOR_HTTPS_ORIGIN:'https://fixture.invalid',HANI_HODOOR_CODED_LEGACY_NAMESPACE:'REVIEWED_LEGACY_NAMESPACE_V1'});
-const sources=[
- 'schema.sql','sessions.sql','student-schema.sql','legacy-stage.sql','academic-terms.sql','account-login-name.sql','account-recovery.sql','account-recovery-rate.sql','supervisor-share-duration.sql','staff-account-binding.sql','daily-device.sql','student-period-workflow.sql','student-period-replay.sql','school-notices.sql','teacher-portfolio.sql','supervisor-reviews.sql','migrations/supervisor-review-title-v2.sql','notification-receipts.sql','student-day-closure.sql','manager-identity.sql','director-portfolio.sql','student-official-identity.sql','school-authority.sql','school-authority-coverage.sql','authority-review.sql','migrations/project-owner-grant.sql','school-calendar.sql','curriculum-library.sql','teacher-assessment.sql','remedial-evidence.sql','results-analysis.sql','exam-control.sql','administration-requests.sql','portfolio-evidence-choices.sql'
-].map(x=>'server-development/'+x).concat(['drafts/staff-reconciliation/hodoor-schema.sql','drafts/staff-reconciliation/staff-evidence-schema.sql']);
+const sources=require('./v590-fixture-sources.cjs');
 const digest=x=>crypto.createHash('sha256').update(x).digest('hex');
 async function tables(c){return (await c.query("SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename COLLATE \"C\"")).rows.map(x=>x.tablename)}
 async function snapshot(c){

@@ -56,3 +56,22 @@ jobs:
             -e HODOOR_APPROVED_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/hani_scope_rehearsal \
             -v "$PWD/drafts/staff-reconciliation/hodoor/tests/approved-startup-pg.cjs:/app/drafts/staff-reconciliation/hodoor/tests/approved-startup-pg.cjs:ro" \
             hodoor-clean-fixture /app/drafts/staff-reconciliation/hodoor/tests/approved-startup-pg.cjs
+      - name: Preserve full V5 feature startup with the 66-to-75 table migration
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker network create --internal hodoor-full-v5-fixture
+          trap 'docker rm -f full-v5-fixture-pg >/dev/null 2>&1 || true; docker network rm hodoor-full-v5-fixture >/dev/null 2>&1 || true' EXIT
+          docker run -d --name full-v5-fixture-pg --network hodoor-full-v5-fixture \
+            -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_USER=postgres -e POSTGRES_DB=hani_acceptance postgres:16.16
+          for i in $(seq 1 45); do
+            if docker exec full-v5-fixture-pg pg_isready -U postgres -d hani_acceptance; then break; fi
+            sleep 2
+          done
+          docker exec full-v5-fixture-pg pg_isready -U postgres -d hani_acceptance
+          docker run --rm --network container:full-v5-fixture-pg --entrypoint node \
+            -e HODOOR_TEST_CONFIRM=DISPOSABLE_SYNTHETIC_ONLY \
+            -e HODOOR_LEGACY_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/hani_acceptance \
+            -v "$PWD/drafts/staff-reconciliation/hodoor/tests/approved-legacy-startup-pg.cjs:/app/drafts/staff-reconciliation/hodoor/tests/approved-legacy-startup-pg.cjs:ro" \
+            -v "$PWD/drafts/staff-reconciliation/hodoor/tests/v590-fixture-sources.cjs:/app/drafts/staff-reconciliation/hodoor/tests/v590-fixture-sources.cjs:ro" \
+            hodoor-clean-fixture /app/drafts/staff-reconciliation/hodoor/tests/approved-legacy-startup-pg.cjs

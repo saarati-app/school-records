@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+global.DOMParser=require('@xmldom/xmldom').DOMParser;
+require('./decoder.js');
+const registry=new Map([['TEST-A',1],['TEST-B',2],['TEST-C',3]]);
+const load=name=>new Uint8Array(fs.readFileSync('fixture/Downloads/'+name));
+const run=(a,b='permissions.xlsx',map=registry)=>HodoorIPadPrototype.syntheticPair(load(a),load(b),map,'2026-12-28','2026-12-31');
+(async()=>{
+ const first=await run('attendance.xlsx');
+ assert.deepEqual(first.attendance.map(r=>r.teacher),[1,2]);
+ assert.equal(first.permissions[0].teacher,2);
+ assert.doesNotMatch(JSON.stringify(first),/TEST-|اسم وهمي|REQ-/);
+ const second=await run('next.xlsx');
+ assert.deepEqual(new Set(second.attendance.map(r=>r.teacher)),new Set([2,3]));
+ assert.equal(first.permissions[0].requestId,second.permissions[0].requestId);
+ await assert.rejects(run('invalid.xlsx'));
+ await assert.rejects(run('attendance.xlsx','permissions.xlsx',new Map([['TEST-A',1]])));
+ await assert.rejects(run('attendance.xlsx','permissions.xlsx',new Map([['1000000000',1],['TEST-B',2]])));
+ await assert.rejects(run('permissions.xlsx'));
+ const bad=load('attendance.xlsx');bad[80]^=255;await assert.rejects(HodoorIPadPrototype.syntheticPair(bad,load('permissions.xlsx'),registry,'2026-12-28','2026-12-31'));
+ console.log('PASS: synthetic XLSX parser, stable codes, request HMAC, duplicate removal, invalid/real identity and corrupt file rejection. Node DOM only, not iPad.');
+})().catch(e=>{console.error(e.message);process.exitCode=1});

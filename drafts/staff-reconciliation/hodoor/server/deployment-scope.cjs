@@ -9,10 +9,13 @@ function configuration(env=process.env){
  if(env.HANI_HODOOR_CODED_MODE===undefined)return synthetic;
  if(env.HANI_HODOOR_CODED_MODE!=='APPROVED_CODED_V1')fail(503,'Invalid Hodoor deployment mode');
  const {HANI_HODOOR_SCHOOL:school,HANI_HODOOR_DATABASE:database,HANI_HODOOR_MANAGER:manager,HANI_HODOOR_HTTPS_ORIGIN:origin}=env;
- if(!safe(school)||!safe(database)||!safe(manager)||typeof origin!=='string'||school===synthetic.school||database===synthetic.database)fail(503,'Exact approved deployment configuration required');
+ if(!safe(school)||!safe(database)||!safe(manager)||typeof origin!=='string')fail(503,'Exact approved deployment configuration required');
+ const legacyNamespace=school===synthetic.school||database===synthetic.database;
+ if(legacyNamespace&&(school!==synthetic.school||database!==synthetic.database||env.HANI_HODOOR_CODED_LEGACY_NAMESPACE!=='REVIEWED_LEGACY_NAMESPACE_V1'))fail(503,'Explicit reviewed legacy namespace required');
+ if(!legacyNamespace&&env.HANI_HODOOR_CODED_LEGACY_NAMESPACE!==undefined)fail(503,'Unexpected legacy namespace marker');
  let url;try{url=new URL(origin)}catch{fail(503,'Invalid approved origin')}
  if(url.protocol!=='https:'||url.origin!==origin||url.username||url.password)fail(503,'Approved HTTPS origin required');
- return Object.freeze({mode:'approved-coded',school,database,manager,origin});
+ return Object.freeze({mode:'approved-coded',school,database,manager,origin,legacyNamespace});
 }
 function knownSchool(school){return school===configuration().school}
 function assertSchool(school){if(!knownSchool(school))fail(403,'Hodoor school scope mismatch');return configuration()}
@@ -21,7 +24,10 @@ async function verify(c,school,config=configuration(),{lock=false}={}){
  const db=(await c.query('SELECT current_database() AS name')).rows[0]?.name;
  if(db!==config.database)fail(403,'Hodoor database scope mismatch');
  if(config.mode==='approved-coded'){
-  const row=(await c.query("SELECT school,manager,origin,enabled FROM hani_hodoor_v2_deployment WHERE school=$1"+(lock?" FOR SHARE":""),[school])).rows[0];
+  // The runtime cannot update the activation table; admin activation uses
+  // the same advisory lock instead of granting UPDATE just to take row locks.
+  if(lock)await c.query('SELECT pg_advisory_xact_lock(hashtext($1),194823)',[school]);
+  const row=(await c.query("SELECT school,manager,origin,enabled FROM hani_hodoor_v2_deployment WHERE school=$1",[school])).rows[0];
   if(!row||row.enabled!==true||row.school!==school||row.manager!==config.manager||row.origin!==config.origin)fail(503,'Hodoor approved deployment not enabled');
  }
  return config;

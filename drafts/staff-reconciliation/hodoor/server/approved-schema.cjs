@@ -9,7 +9,7 @@ function sql(config=scope.configuration()){
  // Validate even a caller-supplied config through the same strict parser.
  const c=scope.configuration({
   HANI_HODOOR_CODED_MODE:'APPROVED_CODED_V1',HANI_HODOOR_SCHOOL:config.school,HANI_HODOOR_DATABASE:config.database,
-  HANI_HODOOR_MANAGER:config.manager,HANI_HODOOR_HTTPS_ORIGIN:config.origin
+  HANI_HODOOR_MANAGER:config.manager,HANI_HODOOR_HTTPS_ORIGIN:config.origin,...(config.legacyNamespace?{HANI_HODOOR_CODED_LEGACY_NAMESPACE:'REVIEWED_LEGACY_NAMESPACE_V1'}:{})
  });
  const school=literal(c.school),db=literal(c.database),manager=literal(c.manager),origin=literal(c.origin);
  const source=fs.readFileSync(path.join(__dirname,'schema.sql'),'utf8');
@@ -33,4 +33,24 @@ function sql(config=scope.configuration()){
  ${['binding','binding_registry','batch','revision','current','review','portal','draft_stage'].map(t=>'ALTER TABLE hani_hodoor_v2_'+t+' ADD CHECK(school='+school+');').join('\n')}
  COMMIT;\n`);
 }
-module.exports={sql};
+// Use a distinct migration-owner role; app role never controls activation.
+const privileges=Object.freeze({deployment:['SELECT'],binding:['SELECT','INSERT'],binding_registry:['SELECT','INSERT'],batch:['SELECT','INSERT'],revision:['SELECT','INSERT'],current:['SELECT','INSERT','UPDATE'],review:['SELECT','INSERT'],portal:['SELECT','INSERT'],draft_stage:['SELECT','INSERT','UPDATE']});
+function grants(role){
+ if(typeof role!=='string'||!/^[A-Za-z_][A-Za-z0-9_-]{0,62}$/.test(role)||role==='postgres'||role==='PUBLIC')throw Error('Dedicated service role required');
+ const name='"'+role+'"';
+ return 'BEGIN;\n'+Object.entries(privileges).map(([table,rights])=>'REVOKE ALL ON hani_hodoor_v2_'+table+' FROM '+name+'; GRANT '+rights.join(',')+' ON hani_hodoor_v2_'+table+' TO '+name+';').join('\n')+'\nCOMMIT;\n';
+}
+function activation(config,enabled){
+ if(typeof enabled!=='boolean'||config.mode!=='approved-coded')throw Error('Explicit reviewed scope and state required');
+ const c=scope.configuration({HANI_HODOOR_CODED_MODE:'APPROVED_CODED_V1',HANI_HODOOR_SCHOOL:config.school,HANI_HODOOR_DATABASE:config.database,HANI_HODOOR_MANAGER:config.manager,HANI_HODOOR_HTTPS_ORIGIN:config.origin,...(config.legacyNamespace?{HANI_HODOOR_CODED_LEGACY_NAMESPACE:'REVIEWED_LEGACY_NAMESPACE_V1'}:{})});
+ const school=literal(c.school),db=literal(c.database),manager=literal(c.manager),origin=literal(c.origin);
+ return `BEGIN;
+ SELECT pg_advisory_xact_lock(hashtext(${school}),194823);
+ DO $$ BEGIN
+ IF current_database()<>${db} THEN RAISE EXCEPTION 'Exact database required'; END IF;
+ UPDATE hani_hodoor_v2_deployment SET enabled=${enabled?'true':'false'} WHERE school=${school} AND manager=${manager} AND origin=${origin};
+ IF NOT FOUND THEN RAISE EXCEPTION 'Exact deployment row required'; END IF;
+ END $$;
+ COMMIT;`;
+}
+module.exports={sql,grants,activation,privileges};

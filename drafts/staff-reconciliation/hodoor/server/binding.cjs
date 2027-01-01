@@ -59,15 +59,15 @@ async function syncCoded(pool,session,input){
   await c.query('BEGIN');
   const a=await scope.actor(c,session,['manager'],{managerOnly:true,lock:true});
   await c.query('SELECT pg_advisory_xact_lock(hashtext($1),194822)',[a.school]);
-  const prior=(await c.query('SELECT code,teacher FROM hani_hodoor_v2_binding WHERE school=$1 FOR UPDATE',[a.school])).rows;
-  const anchor=(await c.query('SELECT fingerprint FROM hani_hodoor_v2_binding_registry WHERE school=$1 FOR UPDATE',[a.school])).rows[0];
+  const prior=(await c.query('SELECT code,teacher FROM hani_hodoor_v2_binding WHERE school=$1',[a.school])).rows;
+  const anchor=(await c.query('SELECT fingerprint FROM hani_hodoor_v2_binding_registry WHERE school=$1',[a.school])).rows[0];
   if(anchor&&anchor.fingerprint!==input.registry||!anchor&&prior.length)fail(409,'Local registry changed; verified recovery required');
   const byCode=new Map(prior.map(x=>[Number(x.code),x.teacher])),byTeacher=new Map(prior.map(x=>[x.teacher,Number(x.code)]));
   for(const row of rows){
    if(byCode.has(row.code)&&byCode.get(row.code)!==row.account||byTeacher.has(row.account)&&byTeacher.get(row.account)!==row.code)fail(409,'Existing numbered binding conflict; no reassignment');
    if(!byTeacher.has(row.account)){
     // Exact current account and existing roster binding; never match by label.
-    const q=await c.query("SELECT a.id FROM hani_sign_accounts a JOIN hani_staff_account_bindings b ON b.school=a.school AND b.account=a.id WHERE a.id=$1 AND a.school=$2 AND a.active AND a.role='teacher' FOR SHARE OF a,b",[row.account,a.school]);
+    const q=await c.query("SELECT a.id FROM hani_sign_accounts a JOIN hani_staff_account_bindings b ON b.school=a.school AND b.account=a.id WHERE a.id=$1 AND a.school=$2 AND a.active AND a.role='teacher' FOR SHARE OF a",[row.account,a.school]);
     if(q.rowCount!==1)fail(409,'Verified active teacher account required');
    }
   }

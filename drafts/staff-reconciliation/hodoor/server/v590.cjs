@@ -103,15 +103,16 @@ async function read(pool,req,session,kind,command=null,stageHours=null){
    if(!row)fail(409,'Term unavailable');
    const financialYear=q.get('financialYear')||new Intl.DateTimeFormat('en',{timeZone:'Asia/Riyadh',year:'numeric'}).format(new Date());
    if(!/^20\d\d$/.test(financialYear)||Math.abs(Number(financialYear)-Number(row.termFrom.slice(0,4)))>1)fail(400,'Invalid financial year');
-   const scope={...row,financialYear,teacherLabel:selected.label};
+   const schoolLabel=await require("./document-context.cjs").schoolFor(c,school);
+   const scope={...row,financialYear,teacherLabel:selected.label,schoolLabel};
    const candidateSink=command?({actor,candidates,events})=>require('./draft-service.cjs')[command.action==='accept-documented'?'acceptDocumented':'materialize'](c,{actor,candidate:candidates.find(x=>x.id===command.id),events,scope:{...term,from:row.termFrom,to:row.termTo,revision:row.revision},...command}):undefined;
    const stageSink=stageHours===null?undefined:({current,saved,teacherLabel,year})=>{
     const existing=saved.find(x=>x.threshold_hours===stageHours),stage=current.stages.find(x=>x.hours===stageHours);
     if(!existing||existing.state!=='draft'||!stage||existing.source_digest!==stage.digest)fail(409,'Current draft requires review');
-    return {teacherLabel,year,stage};
+    return {teacherLabel,year,stage,schoolLabel,privacyMode:deployment.configuration().mode};
    };
    out=await openSynthetic(pool,{contextFor}).personal(session,{teacher,scope,transaction:c,candidateSink,stageSink});
-   if(!command&&stageHours===null)out.label=selected.label;
+   if(!command&&stageHours===null){out.label=selected.label;out.schoolLabel=schoolLabel;out.privacyMode=deployment.configuration().mode}
   }else fail(404,'Unknown view');
   await c.query('COMMIT');return out;
  }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}

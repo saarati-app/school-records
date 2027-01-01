@@ -45,7 +45,7 @@ function openSynthetic(pool,{contextFor}){
    const data={...result,absenceReport:result.absenceReport.map(redact),timeReport:result.timeReport.map(d=>({...d,incidents:d.incidents.map(redact)}))};
    delete data.teacher;
    if(actor.role==='manager'&&actor.school===cfg.school){
-    const candidates=require('../server/proposals.cjs').propose(actor,{id:teacher,school:actor.school,role:'teacher',label:scope.teacherLabel},
+    const candidates=require('../server/proposals.cjs').propose(actor,{id:teacher,school:actor.school,role:'teacher',label:scope.teacherLabel,schoolLabel:scope.schoolLabel},
       reports.pendingIncidents(core.events(st,context),result),result.term);
     if(candidateSink)return candidateSink({actor,teacher,candidates,events:core.events(st,context),scope});
     data.proposals=candidates.map(x=>({body:x.body,partial:x.partial,...(!x.partial?{day:x.day}:{}),...(x.partial?{id:x.id,version:x.version,canAcceptDocumented:x.canAcceptDocumented}:{})}));

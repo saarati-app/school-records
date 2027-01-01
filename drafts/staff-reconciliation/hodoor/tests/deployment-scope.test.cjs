@@ -17,7 +17,7 @@ test('coded-only incident refuses free-form personal information and attachments
  try{
   const contract=require('../server/incident-contract.cjs');
   const r={id:'hodoor-'+'a'.repeat(64),school:env.HANI_HODOOR_SCHOOL,slots:[{id:'manager',role:'manager',account:env.HANI_HODOOR_MANAGER},{id:'teacher',role:'teacher',account:'fixture-teacher'}]};
-  const n=contract.attach(r,{key:'b'.repeat(64),sourceVersion:'c'.repeat(64),type:'late',day:'2027-01-03',from:405,to:420,minutes:15},'معلم وهمي');
+  const n=contract.attach(r,{key:'b'.repeat(64),sourceVersion:'c'.repeat(64),type:'late',day:'2027-01-03',from:405,to:420,minutes:15},'معلم وهمي','مدرسة اختبار معزولة');
   const validate=x=>x;
   assert.throws(()=>contract.response(n,'نص خاص',undefined,validate),/المختصرة/);
   assert.throws(()=>contract.response(n,'لدي مرجع موثق',[{name:'test.png'}],validate),/المختصرة/);
@@ -29,4 +29,20 @@ test('coded-only incident refuses free-form personal information and attachments
   for(const reason of ['نص خاص','عذر غير مقبول بعد المراجعة'])assert.throws(()=>contract.decision(actor,n,structuredClone(n),{accepted:true,reason,ink:{}},helpers),/سبب القرار/);
   const after=structuredClone(n);contract.decision(actor,n,after,{accepted:true,reason:'عذر موثق ومقبول',ink:{}},helpers);assert.equal(after.hodoorIncident.excuseAccepted,true);
  }finally{for(const [k,v] of Object.entries(prior))if(v===undefined)delete process.env[k];else process.env[k]=v}
+});
+test('historically named pilot namespace requires an explicit separate reviewed marker',()=>{
+ const legacy={...env,HANI_HODOOR_SCHOOL:scope.synthetic.school,HANI_HODOOR_DATABASE:scope.synthetic.database};
+ assert.throws(()=>scope.configuration(legacy),/legacy namespace/);
+ assert.equal(scope.configuration({...legacy,HANI_HODOOR_CODED_LEGACY_NAMESPACE:'REVIEWED_LEGACY_NAMESPACE_V1'}).legacyNamespace,true);
+ assert.throws(()=>scope.configuration({...env,HANI_HODOOR_CODED_LEGACY_NAMESPACE:'REVIEWED_LEGACY_NAMESPACE_V1'}),/Unexpected/);
+});
+test('startup requests explicit clean TLS scope and preserves unrelated legacy reconciliation routing',()=>{
+ const runtime=require('../server/approved-runtime.cjs');
+ assert.equal(runtime.request({}),null);
+ assert.throws(()=>runtime.request({...env,HANI_CLEAN_APPLICATION:'1'}),/terms and calendar/);
+ const cfg=runtime.request({...env,HANI_CLEAN_APPLICATION:'1',HANI_ACADEMIC_TERMS:'ENABLE_ACADEMIC_TERMS_V1',HANI_SCHOOL_CALENDAR:'ENABLE_REVIEWED_SCHOOL_CALENDAR_V1'});
+ assert.equal(cfg.mode,'approved-coded');
+ const handle=runtime.dispatch(()=> 'coded',()=> 'legacy');
+ assert.equal(handle({url:'/api/signing/staff-reconciliation/hodoor/pair'}),'coded');
+ assert.equal(handle({url:'/api/signing/staff-reconciliation/evidence'}),'legacy');
 });

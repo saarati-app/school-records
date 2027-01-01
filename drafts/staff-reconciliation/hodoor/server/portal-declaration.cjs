@@ -8,14 +8,14 @@ function open(pool){
   const c=await pool.connect();
   try{
    await c.query('BEGIN');
-   const a=await require('./deployment-scope.cjs').actor(c,session,['teacher','manager']);
+   const a=await require('./deployment-scope.cjs').actor(c,session,['teacher','manager'],{lock:true});
    const b=input||{};
    if(Object.keys(b).some(k=>!['teacher','day','status','evidenceRef','revision'].includes(k)))fail(400,'Invalid declaration');
    const teacher=a.role==='teacher'?a.id:b.teacher,day=core.day(b.day);
    if(a.role==='teacher'&&b.teacher!==undefined&&b.teacher!==a.id)fail(403,'Personal scope only');
    const allowed=a.role==='teacher'?['reported','not-raised']:['verified','not-verified'];
    if(!allowed.includes(b.status)||typeof b.evidenceRef!=='string'||!b.evidenceRef.trim()||b.evidenceRef.length>128||!Number.isSafeInteger(b.revision)||b.revision<0)fail(400,'Explicit statement or verified reference and revision required');
-   if(require('./deployment-scope.cjs').configuration().mode==='approved-coded'&&!/^(?:[a-f0-9]{64}|no-reference)$/.test(b.evidenceRef))fail(400,'Coded reference only; underlying evidence stays local');
+   if(require('./deployment-scope.cjs').configuration().mode==='approved-coded'&&!(b.status==='verified'?/^[a-f0-9]{64}$/.test(b.evidenceRef):b.evidenceRef==='no-reference'))fail(400,'Coded reference only; underlying evidence stays local');
    const target=await c.query("SELECT id FROM hani_sign_accounts WHERE school=$1 AND id=$2 AND active AND role='teacher' FOR SHARE",[a.school,teacher]);
    if(target.rowCount!==1)fail(403,'Teacher unavailable');
    await c.query('SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))',[a.school,teacher+'|'+day]);

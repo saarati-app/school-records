@@ -15,7 +15,7 @@ COPY --chown=node:node templates-v6/ ./templates-v6/
 COPY --chown=node:node templates4985/ ./templates4985/
 COPY --chown=node:node template-previews/ ./template-previews/
 COPY --chown=node:node v5-original/ ./v5-original/
-COPY --chown=node:node drafts/staff-reconciliation/hodoor/server/*.cjs ./drafts/staff-reconciliation/hodoor/server/
+COPY --chown=node:node drafts/staff-reconciliation/hodoor/server/*.cjs drafts/staff-reconciliation/hodoor/server/schema.sql ./drafts/staff-reconciliation/hodoor/server/
 COPY --chown=node:node drafts/staff-reconciliation/hodoor/portal/ ./drafts/staff-reconciliation/hodoor/portal/
 COPY --chown=node:node clean-v5/ ./clean-v5/
 RUN node server-development/render-approved-template-pages.cjs

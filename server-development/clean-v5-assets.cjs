@@ -11,15 +11,29 @@ function assets(root,env=process.env){
  if(!fs.existsSync(base))return result;
  for(const name of FILES){const file=path.join(base,name);if(!fs.existsSync(file)){if(['index.html','app.js','record-cover.js','dates.js','app.css','worker.js','typography.css',...FONT_FILES].includes(name))throw Error('Missing clean shell asset: '+name);continue;}if(fs.realpathSync(file)!==path.join(fs.realpathSync(root),'clean-v5',name))throw Error('Unexpected clean shell asset path: '+name);let body=fs.readFileSync(file);
   if(name==='index.html'&&release){const html=body.toString('utf8').replace('<html lang="ar" dir="rtl">','<html lang="ar" dir="rtl" data-release="'+release+'" data-release-number="'+number+'" data-generation="'+generation+'">').replace('/clean-v5/app.css','/clean-v5/app.css?release='+release).replace('/clean-v5/app.js','/clean-v5/app.js?release='+release);body=Buffer.from(html);}
-  if(env.HANI_STAFF_RECONCILIATION_SYNTHETIC==='ENABLE_SYNTHETIC_RECONCILIATION_PREVIEW'){
+  const codedUI=env.HANI_HODOOR_CODED_UI==='ENABLE_VERIFIED_CODED_UI_V1'&&env.HANI_HODOOR_CODED_MODE==='APPROVED_CODED_V1';
+  if(codedUI||env.HANI_STAFF_RECONCILIATION_SYNTHETIC==='ENABLE_SYNTHETIC_RECONCILIATION_PREVIEW'){
    const moduleRoot=path.join(root,'drafts','staff-reconciliation','hodoor','portal');
-   if(name==='index.html')body=Buffer.from(body.toString().replace('<html ','<html data-hodoor-preview="1" '));
+   if(name==='index.html')body=Buffer.from(body.toString().replace('<html ','<html data-hodoor-preview="1" '+(codedUI?'data-hodoor-mode="approved-coded" ':'')));
    if(name==='app.css')body=Buffer.concat([body,Buffer.from('\n'),fs.readFileSync(path.join(moduleRoot,'hodoor-report.css'))]);
    if(name==='tasks.js')result[prefix+'hodoor-report.js']={type:'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(moduleRoot,'hodoor-report.js')),cleanShell:true,cleanRelease:release,cleanStatic:true};
   }
   if(release&&name.endsWith('.js')&&name!=='dates.js')body=Buffer.from(body.toString('utf8').replaceAll("from './book-ocr.mjs'","from './book-ocr.mjs?release="+release+"'").replaceAll("from './results-analysis.js'","from './results-analysis.js?release="+release+"'").replaceAll("from './exam-control.js'","from './exam-control.js?release="+release+"'").replaceAll("from './exam-question-files.js'","from './exam-question-files.js?release="+release+"'").replaceAll("from './dates.js'","from './dates.js?release="+release+"'").replaceAll("from './popup.js'","from './popup.js?release="+release+"'").replaceAll("from './timetable-view.js'","from './timetable-view.js?release="+release+"'").replaceAll("from './authority-ui.js'","from './authority-ui.js?release="+release+"'").replaceAll("from './authority-review-ui.js'","from './authority-review-ui.js?release="+release+"'").replaceAll("from './record-cover.js'","from './record-cover.js?release="+release+"'").replaceAll("from './document-scan.js'","from './document-scan.js?release="+release+"'").replaceAll("from './portfolio-annual.js'","from './portfolio-annual.js?release="+release+"'").replaceAll("from './portfolio-art.mjs'","from './portfolio-art.mjs?release="+release+"'"));
   const type=name.endsWith('.html')?'text/html; charset=utf-8':name.endsWith('.css')?'text/css; charset=utf-8':name.endsWith('.jpg')?'image/jpeg':name.endsWith('.ttf')?'font/ttf':name.endsWith('.txt')?'text/plain; charset=utf-8':'text/javascript; charset=utf-8';
   result[prefix+name]={type,body,cleanShell:true,cleanRelease:release,cleanStatic:name!=='landing.html'&&name!=='worker.js'};
+ }
+ // The coded intake is a clean V5 static asset. Never reopen the retired
+ // /staff-reconciliation.html path or relax the clean generation checks.
+ if(env.HANI_HODOOR_CODED_UI==='ENABLE_VERIFIED_CODED_UI_V1'&&env.HANI_HODOOR_CODED_MODE==='APPROVED_CODED_V1'){
+  if(!generation||!release)throw Error('Coded intake requires an exact clean release');
+  const intake=path.join(root,'drafts','staff-reconciliation');
+  const html=fs.readFileSync(path.join(intake,'staff-reconciliation.html'),'utf8')
+   .replace('<html ','<html data-release="'+release+'" data-generation="'+generation+'" ')
+   .replace('src="/staff-reconciliation.js"','src="/clean-v5/hodoor-intake.js?release='+release+'"')
+   .replace('</head>','<link rel="stylesheet" href="/clean-v5/typography.css?release='+release+'"><style>body{font-family:var(--hani-school-font)}</style></head>');
+  if(!html.includes('data-generation="'+generation+'"')||!html.includes('/clean-v5/hodoor-intake.js?release='+release))throw Error('Coded intake source changed');
+  result[prefix+'hodoor-intake.html']={type:'text/html; charset=utf-8',body:Buffer.from(html),cleanShell:true,cleanRelease:release,cleanStatic:true};
+  result[prefix+'hodoor-intake.js']={type:'text/javascript; charset=utf-8',body:fs.readFileSync(path.join(intake,'staff-reconciliation.js')),cleanShell:true,cleanRelease:release,cleanStatic:true};
  }
  for(const [role,label] of Object.entries(roles)){const start_url=prefix+'index.html?role='+role;result[prefix+'manifest-'+role+'.webmanifest']={type:'application/manifest+json',cleanShell:true,body:Buffer.from(JSON.stringify({id:start_url,start_url,scope:prefix,name:'منظومتي المدرسية — '+label,short_name:label,lang:'ar',dir:'rtl',display:'standalone',background_color:'#f4f7f4',theme_color:'#155447',icons:[{src:'/hani-push-icon-192.png',sizes:'192x192',type:'image/png'},{src:'/hani-push-icon.png',sizes:'512x512',type:'image/png'}]}))};}
  if(release)result[prefix+'release.json']={cleanShell:true,type:'application/json; charset=utf-8',body:Buffer.from(JSON.stringify({sha,number,deployedAt:at,generation}))};

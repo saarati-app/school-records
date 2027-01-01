@@ -31,14 +31,18 @@ COPY --chown=node:node ocr-vendor/package.json ocr-vendor/package-lock.json ./oc
 RUN npm ci --prefix /app/ocr-vendor --omit=dev --no-audit --no-fund && chown -R node:node /app/ocr-vendor && chmod -R u+rX /app/ocr-vendor && npm cache clean --force
 COPY --chown=node:node --from=clean-sources /prepare/server-development/ ./server-development/
 COPY --chown=node:node --from=clean-sources /prepare/v5-original/ ./v5-original/
-COPY --chown=node:node drafts/staff-reconciliation/absence-report-xlsx.cjs drafts/staff-reconciliation/hodoor-import.cjs drafts/staff-reconciliation/hodoor-store.cjs drafts/staff-reconciliation/hodoor-workbook-service.cjs drafts/staff-reconciliation/hodoor-xlsx.cjs drafts/staff-reconciliation/staff-evidence-contract.cjs drafts/staff-reconciliation/staff-evidence-http.cjs drafts/staff-reconciliation/staff-evidence-store.cjs drafts/staff-reconciliation/staff-reconciliation.cjs ./drafts/staff-reconciliation/
+COPY --chown=node:node drafts/staff-reconciliation/absence-report-xlsx.cjs drafts/staff-reconciliation/hodoor-import.cjs drafts/staff-reconciliation/hodoor-store.cjs drafts/staff-reconciliation/hodoor-workbook-service.cjs drafts/staff-reconciliation/hodoor-xlsx.cjs drafts/staff-reconciliation/staff-evidence-contract.cjs drafts/staff-reconciliation/staff-evidence-http.cjs drafts/staff-reconciliation/staff-evidence-store.cjs drafts/staff-reconciliation/staff-reconciliation.cjs drafts/staff-reconciliation/staff-reconciliation.html drafts/staff-reconciliation/staff-reconciliation.js ./drafts/staff-reconciliation/
+# Coded attendance module: server code and UI only, never generated files, originals or local registry.
+COPY --chown=node:node drafts/staff-reconciliation/hodoor/server/*.cjs drafts/staff-reconciliation/hodoor/server/schema.sql ./drafts/staff-reconciliation/hodoor/server/
+COPY --chown=node:node drafts/staff-reconciliation/hodoor/portal/hodoor-report.js drafts/staff-reconciliation/hodoor/portal/hodoor-report.css ./drafts/staff-reconciliation/hodoor/portal/
 COPY --chown=node:node hani-v6-catalog.json moe-logo4955.png school-icon5000.png icon.png robots.txt ./
 COPY --chown=node:node official-guides/ ./official-guides/
 COPY --chown=node:node --from=clean-sources /prepare/templates4985/ ./templates4985/
 COPY --chown=node:node clean-v5/ ./clean-v5/
 USER node
 RUN "$HANI_ASSESSMENT_PYTHON" -c "import docx, fitz, pypdf; from PIL import features; assert fitz.VersionBind == '1.26.6'; assert pypdf.__version__ == '6.21.4'; assert features.check('raqm')" \
- && node server-development/teacher-assessment-renderer/build-smoke.cjs
+ && node server-development/teacher-assessment-renderer/build-smoke.cjs \
+ && node -e "require('./drafts/staff-reconciliation/hodoor/server/approved-runtime.cjs'); require('./server-development/start.cjs')"
 ENV NODE_ENV=production HANI_CLEAN_APPLICATION=1
 EXPOSE 8443
 CMD ["node","server-development/start.cjs"]

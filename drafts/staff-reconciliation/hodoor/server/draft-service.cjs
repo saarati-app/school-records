@@ -9,7 +9,7 @@ const academic=require('../../../../server-development/academic-terms.cjs');
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 async function lock(c,school){
- await require('./deployment-scope.cjs').verify(c,school);
+ await require('./deployment-scope.cjs').verify(c,school,undefined,{lock:true});
  await c.query('SELECT pg_advisory_xact_lock(hashtext($1),194822)',[school]);
 }
 async function materialize(c,{actor,candidate,events,scope,id,version}){

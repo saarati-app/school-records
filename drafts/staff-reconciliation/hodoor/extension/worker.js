@@ -163,13 +163,14 @@ function approvedOrigin(status,manifest){
  return u.origin;
 }
 async function codedPreflight(origin,registry,codes){
- if(location.href!==origin+'/staff-reconciliation.html'||window!==top||!document.querySelector('#hodoorReceipt[data-ready=yes][data-mode=approved-coded]'))return false;
- const response=await fetch(origin+'/api/signing/staff-reconciliation/hodoor/coded-status',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-Hani-Role':'manager'},body:JSON.stringify({registry,codes})});
+ if(location.href!==origin+'/clean-v5/hodoor-intake.html'||window!==top||!document.querySelector('#hodoorReceipt[data-ready=yes][data-mode=approved-coded]'))return false;
+ const generation=document.documentElement.dataset.generation;if(!/^[a-f0-9]{40}$/.test(generation||''))return false;
+ const response=await fetch(origin+'/api/signing/staff-reconciliation/hodoor/coded-status',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-Hani-Role':'manager','X-Hani-Clean-Client':'1','X-Hani-Clean-Generation':generation},body:JSON.stringify({registry,codes})});
  if(!response.ok)return false;
  const result=await response.json();return result.ready===true&&result.mode==='approved-coded';
 }
 async function readyApproved(status,activate=false){
- const origin=approvedOrigin(status,chrome.runtime.getManifest()),url=origin+'/staff-reconciliation.html';
+ const origin=approvedOrigin(status,chrome.runtime.getManifest()),url=origin+'/clean-v5/hodoor-intake.html';
  const tabs=(await chrome.tabs.query({url:origin+'/*'})).filter(t=>t.url===url);
  if(tabs.length>1)throw Error('multiple intake tabs');
  const target=tabs[0]||await chrome.tabs.create({url,active:activate});
@@ -185,7 +186,7 @@ async function readyApproved(status,activate=false){
  throw Error('Approved coded receiver unavailable');
 }
 async function receiveCoded(origin,envelope){
- if(location.href!==origin+'/staff-reconciliation.html'||window!==top)return null;
+ if(location.href!==origin+'/clean-v5/hodoor-intake.html'||window!==top)return null;
  const slot=document.querySelector('#hodoorReceipt[data-ready=yes][data-mode=approved-coded]');
  if(!slot||!envelope||!/^[a-f0-9]{64}$/.test(envelope.digest||''))return null;
  slot.dispatchEvent(new CustomEvent('hodoor-coded',{detail:JSON.stringify(envelope)}));

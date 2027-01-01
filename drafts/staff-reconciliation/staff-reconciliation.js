@@ -8,7 +8,14 @@ const pairs=[['from','calendar'],['to','calendar'],['reportFrom','reportCalendar
 const today=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day};
 for(const [id,cal] of pairs){$(id).value=hijri(today());$(id).addEventListener('input',()=>updateDate(id,cal));updateDate(id,cal)}
 for(const cal of ['calendar','reportCalendar']){$(cal).dataset.previous='hijri';$(cal).addEventListener('change',()=>{for(const [id,c] of pairs.filter(x=>x[1]===cal)){try{const d=gdate($(id).value,$(cal).dataset.previous);$(id).value=$(cal).value==='hijri'?hijri(d):d}catch{}updateDate(id,cal)}$(cal).dataset.previous=$(cal).value})}
-async function req(path,data){const r=await fetch(prefix+path,{method:data===undefined?'GET':'POST',headers:{'X-Hani-Role':'manager',...(data===undefined?{}:{'Content-Type':'application/json'})},body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',credentials:'same-origin'});const v=await r.json();if(!r.ok)throw Object.assign(Error(v.error||'تعذر الإجراء'),{status:r.status});return v}
+const cleanIntake=location.pathname==='/clean-v5/hodoor-intake.html';
+function cleanHeaders(){
+ if(!cleanIntake)return {};
+ const generation=document.documentElement.dataset.generation;
+ if(!/^[a-f0-9]{40}$/.test(generation||''))throw Error('افتح الإصدار المعتمد من المنظومة');
+ return {'X-Hani-Clean-Client':'1','X-Hani-Clean-Generation':generation};
+}
+async function req(path,data){const r=await fetch(prefix+path,{method:data===undefined?'GET':'POST',headers:{'X-Hani-Role':'manager',...cleanHeaders(),...(data===undefined?{}:{'Content-Type':'application/json'})},body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',credentials:'same-origin'});const v=await r.json();if(!r.ok)throw Object.assign(Error(v.error||'تعذر الإجراء'),{status:r.status});return v}
 function clear(){epoch++;owner=null;$('panel').hidden=true;clearTransfer();clearTransferResult();$('rows').replaceChildren();$('evidence').replaceChildren();$('metrics').replaceChildren();$('teacher').replaceChildren();$('file').value='';resetHodoor()}
 async function check(){const me=await req('me');if(!owner||me.id!==owner||me.role!=='manager'){clear();throw Error('تغيرت الجلسة أو انتهت')}return me}
 async function act(fn){if(busy)return;busy=true;const e=epoch;try{say('جارٍ تنفيذ الإجراء…');await fn(e)}catch(err){if(err.status===401||err.status===403)clear();say(err.message,true)}finally{busy=false}}
@@ -154,11 +161,11 @@ const downloadXlsx=combined=>act(async g=>{
 $('absenceXlsx').onclick=()=>downloadXlsx(false);$('actionsXlsx').onclick=()=>downloadXlsx(true);
 $('load').onclick=()=>act(load);$('print').onclick=()=>window.print();
 async function enter(){clear();const me=await req('me');if(me.role!=='manager')throw Error('هذه الصفحة للمدير فقط');owner=me.id;
- if(location.protocol==='https:'){
+ if(cleanIntake&&location.protocol==='https:'){
   let status;
   try{status=await req(base+'hodoor/coded-status')}catch(e){if(e.status!==404)throw e}
   if(status?.ready===true&&status.mode==='approved-coded'){
-   await check();codedMode=true;$('panel').hidden=false;
+   await check();codedMode=true;$('panel').hidden=false;$('reconciliationBack').href='/clean-v5/index.html?role=manager&view=hodoor&mode=cumulative';
    for(const child of $('panel').children)child.hidden=child.id!=='hodoorImport';
    $('hodoorRawFiles').hidden=true;$('hodoorReceive').hidden=true;$('hodoorPreview').hidden=true;
    $('reconciliationIntro').textContent='استقبال البيانات المرمزة فقط. لا ترفع ملفات حضوري الأصلية أو المرفقات هنا.';

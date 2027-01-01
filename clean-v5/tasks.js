@@ -327,10 +327,15 @@ async function recordView(root,ctx,route){
  }
  const signable=(r,s,pv,right)=>{const form=elem('div',null,'panel clean-task-form');const a=r.accountability||r.hodoorIncident,pa=r.paperAttendance;const needsReply=!!a&&s.role==='teacher',needsTime=!!pa&&['arrival','departure'].includes(s.id);
   const fields=right||form;const progress=meetingSignatureProgress(meetingSignaturePlan(r,ctx.me));if(progress)fields.append(progress);const purpose=elem('strong',r.accountability&&s.role==='teacher'?'إفادة المعلم':slotPurpose(r,s),'clean-task-purpose');if(ctx.me.role==='teacher')fields.append(intentRow(r,slotPurpose(r,s)));else fields.append(purpose);let reply,files,time;if(needsTime){time=dirty(ctx,input('time'));fields.append(label('وقت '+(s.id==='arrival'?'الحضور':'الانصراف'),time))}
-  if(needsReply){reply=dirty(ctx,area(2000,'اكتب إفادتك هنا'));files=fileControl(ctx);fields.append(label(r.hodoorIncident?'الإفادة (إلزامي)':'الإفادة (اختياري)',reply),files.root)}
+  if(needsReply){
+   if(r.hodoorIncident?.privacyMode==='approved-coded'){
+    reply=dirty(ctx,options([['','اختر إفادتك'],...(r.hodoorIncident.replyChoices||[]).map(x=>[x,x])]));
+    fields.append(label('الإفادة (إلزامي)',reply),elem('p','تُحفظ الإثباتات الأصلية محليًا، دون رفع مرفقات أو بيانات شخصية.','muted'));
+   }else{reply=dirty(ctx,area(2000,'اكتب إفادتك هنا'));files=fileControl(ctx);fields.append(label(r.hodoorIncident?'الإفادة (إلزامي)':'الإفادة (اختياري)',reply),files.root)}
+  }
   const pad=signature(ctx,form,r.accountability&&s.role==='teacher'?'توقيع المعلم':slotPurpose(r,s),s.role==='manager'&&s.account===ctx.me.id),stamp=r.approvalStampRequired&&s.role==='manager'&&(pa||r.cleanDocument?.kind==='weekly-footer'||r.cleanDocument?.completion==='manager-approval')?approvalStampPicker(ctx,form):null;
   form.append(action(needsTime?(s.id==='arrival'?'حفظ توقيع الحضور':'حفظ توقيع الانصراف وإرسال للمدير'):(pa&&s.role==='manager'?'توقيع واعتماد سجل الحضور':special(r)&&r.cleanDocument.kind==='weekly'&&s.role==='manager'?'توقيع واعتماد المتابعة':'حفظ التوقيع وإرسال'),async()=>{
-    if(pv.dataset.actualPdf!=='true')throw Error('افتح معاينة المستند الفعلي أولًا.');const b={version:r.version,slot:s.id,ink:pad.ink(),method:'remote',size:1};if(needsReply){b.reply=reply.value.trim();if(r.hodoorIncident&&!b.reply)throw Error('اكتب إفادة المعلم.');b.replyAttachments=await files.data()}if(needsTime){if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time.value))throw Error('حدد الوقت الفعلي أولًا.');b.attendanceTime=time.value}
+    if(pv.dataset.actualPdf!=='true')throw Error('افتح معاينة المستند الفعلي أولًا.');const b={version:r.version,slot:s.id,ink:pad.ink(),method:'remote',size:1};if(needsReply){b.reply=reply.value.trim();if(r.hodoorIncident&&!b.reply)throw Error('اكتب إفادة المعلم.');if(files)b.replyAttachments=await files.data()}if(needsTime){if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time.value))throw Error('حدد الوقت الفعلي أولًا.');b.attendanceTime=time.value}
     const stampRevision=stamp?stamp.revision():null;if(stamp&&(r.cleanDocument||r.accountability))b.stampRevision=stampRevision;const submitted=await writeParallelSignature(ctx,r,s.id,b);let res=submitted.result;if(submitted.already){ctx.setDirty?.(false);dirtyForm=false;render(res);ctx.notice('سبق حفظ توقيعك في المعاملة الحالية؛ لم يُرسل توقيع آخر.','success');return}if(pa&&s.role==='manager'&&!approved(res)&&!missing(res).length){try{res=await write(ctx,base(r)+'/approve',{version:res.version,...(stamp?{stampRevision}:{})})}catch(e){ctx.setDirty?.(false);render(res);err('تم حفظ التوقيع؛ تعذر اعتماد السجل، يمكنك إعادة محاولة الاعتماد.');return}}
     await completed(res,s)
   },ctx,true,err));return form
@@ -375,7 +380,11 @@ async function recordView(root,ctx,route){
  }
  function partialDecisionForm(r,pv,right){
   const box=elem('section',null,'panel clean-task-form');(right||box).append(recordCover('decision',{title:'قرار المدير للواقعة الجزئية',level:3,compact:true}));
-  const choice=dirty(ctx,options([['','اختر القرار'],['accept','عذر مقبول'],['reject','عذر غير مقبول']])),reason=dirty(ctx,area(500,'سبب القرار'));
+  const choice=dirty(ctx,options([['','اختر القرار'],['accept','عذر مقبول'],['reject','عذر غير مقبول']]));
+  const coded=r.hodoorIncident?.privacyMode==='approved-coded';
+  const reason=dirty(ctx,coded?options([['','اختر سبب القرار']]):area(500,'سبب القرار'));
+  if(coded)choice.addEventListener('change',()=>{const list=choice.value==='accept'?r.hodoorIncident.decisionChoices?.accepted:choice.value==='reject'?r.hodoorIncident.decisionChoices?.rejected:[];reason.replaceChildren(new Option('اختر سبب القرار',''),...(list||[]).map(x=>new Option(x,x)))});
+
   (right||box).append(label('القرار',choice),label('سبب القرار (إلزامي)',reason));
   const pad=signature(ctx,box,'التوقيع النهائي للمدير',true);box.append(action('حفظ القرار واعتماد المساءلة',async()=>{
    if(pv.dataset.actualPdf!=='true')throw Error('افتح معاينة المستند الفعلي أولًا.');if(!choice.value||!reason.value.trim())throw Error('اختر القرار واكتب سببه.');
@@ -479,7 +488,7 @@ async function hodoorView(root,ctx,route){
    const {mount}=await import(url.href);
    await verify(ctx);
    if(ctx.signal?.aborted)return;
-   return mount(root,{me:ctx.me,signal:ctx.signal,hodoorSynthetic:true,initialTeacher:route.params?.teacher,openRecord:id=>ctx.task(id),openAbsence:(teacher,day)=>ctx.navigate('absence-new',{teacher,from:day,to:day}),previewPDF:(path,title)=>ctx.pdf('staff-reconciliation/hodoor/'+path,title||'مسودة تنبيه حضوري'),api:(path,body)=>body===undefined?ctx.api('staff-reconciliation/hodoor/'+path):write(ctx,'staff-reconciliation/hodoor/'+path,body)});
+   return mount(root,{me:ctx.me,signal:ctx.signal,hodoorSynthetic:document.documentElement.dataset.hodoorMode!=='approved-coded',hodoorMode:document.documentElement.dataset.hodoorMode,initialTeacher:route.params?.teacher,openRecord:id=>ctx.task(id),openAbsence:(teacher,day)=>ctx.navigate('absence-new',{teacher,from:day,to:day}),previewPDF:(path,title)=>ctx.pdf('staff-reconciliation/hodoor/'+path,title||'مسودة تنبيه حضوري'),api:(path,body)=>body===undefined?ctx.api('staff-reconciliation/hodoor/'+path):write(ctx,'staff-reconciliation/hodoor/'+path,body)});
   }
   if(!route.params?.mode&&!route.params?.id)root.append(button('تقرير حضوري التراكمي',()=>ctx.navigate('hodoor',{mode:'cumulative'})));
  }

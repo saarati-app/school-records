@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const {pair,allowed,update,reportAction}=require('../extension/worker.js');
+const {pair,allowed,update,reportAction,filenamePeriod}=require('../extension/worker.js');
 const {validate}=require('../windows/host.cjs');
 const base='https://hather-ui.moe.gov.sa',route='/app-users-work-report';
 function file(referrer,id){
@@ -11,7 +11,7 @@ test('origin and report-bound fresh XLSX downloads only',()=>{
  const x=file(base+route,1);
  assert(allowed(base+'/dashboard'));assert(!allowed(base+'.example.com/dashboard'));assert(pair(x,route,0));
  for(const change of [{state:'in_progress'},{referrer:base+'/Leaves-report'},{filename:'book.xlsm'},{fileSize:9000000},{finalUrl:'https://example.org/'},{url:'file:///tmp/test'},{danger:'uncommon'}])assert(!pair({...x,...change},route,0));
- assert(!pair(x,route,Date.now()+5000));
+ assert(!pair(x,route,Date.now()+5000));assert(filenamePeriod('C:\\Downloads\\حضور (2026-12-28_2026-12-31).xlsx','2026-12-28','2026-12-31'));assert(!filenamePeriod('حضور (2026-12-27_2026-12-31).xlsx','2026-12-28','2026-12-31'));assert(!filenamePeriod('حضور (2026-12-28_2026-12-31) (2026-12-27_2026-12-31).xlsx','2026-12-28','2026-12-31'));assert(!filenamePeriod('test.xlsx','2026-12-28','2026-12-31'));
 });
 test('native host rejects mixed directories, duplicate files and invalid period',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'hodoor-'));
@@ -31,12 +31,12 @@ test('changed or ambiguous report controls fail closed',()=>{
 });
 test('single synthetic click pairs two unique reports and calls local host once',async()=>{
  const tabs=new Map(),files=[],sent=[],badges=[];
- let listener;
+ let listener,nextId=0;
  global.chrome={
-  tabs:{query:async()=>[{id:10,url:'http://127.0.0.1:8443/staff-reconciliation.html'}],update:async()=>{},create:async({url})=>{const id=files.length+1;tabs.set(id,{id,url,status:'complete'});return tabs.get(id)},get:async id=>id===10?{url:'http://127.0.0.1:8443/staff-reconciliation.html',status:'complete'}:tabs.get(id),remove:async id=>tabs.delete(id)},
+  tabs:{query:async()=>[{id:10,url:'http://127.0.0.1:8443/staff-reconciliation.html'}],update:async()=>{},create:async({url})=>{const id=++nextId;tabs.set(id,{id,url,status:'complete'});return tabs.get(id)},get:async id=>id===10?{url:'http://127.0.0.1:8443/staff-reconciliation.html',status:'complete'}:tabs.get(id),remove:async id=>tabs.delete(id)},
   scripting:{executeScript:async({args,target})=>{
    if(target.tabId===10)return [{result:args?{id:'a'.repeat(64),duplicate:false}:true}];
-   if(args[3]==='export'){const f=file(tabs.get(target.tabId).url,target.tabId);files.push(f);listener(f)}return [{result:true}]}},
+   if(args[0]==='snapshot')return [{result:{keys:[]}}];if(args[0]==='refresh')return [{result:true}];if(args[3]==='export'){const f=file(tabs.get(target.tabId).url,target.tabId);f.filename='test'+(files.length+1)+'('+args[1]+'_'+args[2]+').xlsx';files.push(f);listener(f)}return [{result:true}]}},
   action:{setBadgeText:async({text})=>badges.push(text),setTitle:async()=>{}},
   downloads:{onCreated:{addListener:f=>listener=f,removeListener:()=>listener=null},search:async({id})=>[files.find(f=>f.id===id)]},
   runtime:{sendNativeMessage:async(_,msg)=>{sent.push(msg);return {ready:true,ok:true,ticket:'f'.repeat(64)}}}
@@ -44,7 +44,7 @@ test('single synthetic click pairs two unique reports and calls local host once'
  try{
  const tab={url:base+'/dashboard'};
  await Promise.all([update(tab),update(tab)]);
- assert.deepEqual(sent.map(m=>m.action),['ready','import']);assert.equal(sent[1].attendance,'test1.xlsx');assert.equal(sent[1].permissions,'test2.xlsx');
+ assert.deepEqual(sent.map(m=>m.action),['ready','import']);assert.equal(sent[1].attendance,'test1('+sent[1].from+'_'+sent[1].to+').xlsx');assert.equal(sent[1].permissions,'test2('+sent[1].from+'_'+sent[1].to+').xlsx');
  assert.equal(tabs.size,0);assert.equal(listener,null);assert.equal(badges.at(-1),'✓');
  }finally{delete global.chrome}
 });

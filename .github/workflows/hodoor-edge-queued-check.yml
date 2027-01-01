@@ -1,0 +1,26 @@
+name: Hodoor Edge queued export candidate
+on:
+  push:
+    branches: [feature/hodoor-edge-queued-export-v051]
+    paths: ['drafts/staff-reconciliation/hodoor/**', '.github/workflows/hodoor-edge-queued-check.yml']
+permissions:
+  contents: read
+jobs:
+  isolated-browser-and-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - name: Isolated fixture only
+        run: |
+          export TEST_BROWSER="$(node -e 'console.log(require("playwright").chromium.executablePath())')"
+          node --test drafts/staff-reconciliation/hodoor/tests/edge.test.cjs drafts/staff-reconciliation/hodoor/tests/approved-package.test.cjs
+          node drafts/staff-reconciliation/hodoor/tests/edge-report-browser.cjs
+          node drafts/staff-reconciliation/hodoor/tests/edge-queued-browser.cjs

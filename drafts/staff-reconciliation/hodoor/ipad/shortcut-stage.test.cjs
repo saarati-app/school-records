@@ -1,0 +1,16 @@
+'use strict';
+const assert=require('node:assert/strict'),vm=require('node:vm'),{build,ROUTES}=require('./shortcut-controller.cjs');
+const run=(input,location,document={})=>{let result;vm.runInNewContext(build(input),{location,document,URL,completion:x=>result=JSON.parse(JSON.stringify(x))});return result};
+const origin='https://hather-ui.moe.gov.sa';
+assert.deepEqual(run({action:'navigate',path:ROUTES.attendance},{origin:'https://other.invalid',pathname:'/dashboard'}),{ok:false,reason:'wrong-page'});
+assert.deepEqual(run({action:'navigate',path:ROUTES.attendance},{origin,pathname:ROUTES.attendance}),{ok:true,state:'already'});
+let clicked=0;const link={href:origin+ROUTES.permissions,getClientRects:()=>[1],click:()=>clicked++};
+assert.deepEqual(run({action:'navigate',path:ROUTES.permissions},{origin,pathname:ROUTES.attendance,href:origin+ROUTES.attendance},{querySelectorAll:()=>[link]}),{ok:true,state:'navigation-requested'});
+assert.equal(clicked,1);
+assert.deepEqual(run({action:'navigate',path:ROUTES.permissions},{origin,pathname:ROUTES.attendance,href:origin+ROUTES.attendance},{querySelectorAll:()=>[link,link]}),{ok:false,reason:'visible-link-unavailable'});
+assert.equal(clicked,1);
+assert.throws(()=>build({action:'export',path:ROUTES.attendance,from:'2026-02-30',to:'2026-12-31'}));
+assert.throws(()=>build({action:'download',path:ROUTES.queue}));
+assert.throws(()=>build({action:'snapshot',path:ROUTES.permissions}));
+assert.deepEqual(run({action:'view',path:ROUTES.attendance,from:'2026-12-28',to:'2026-12-31'},{origin,pathname:ROUTES.permissions}),{ok:false,reason:'not-ready'});
+console.log('PASS Shortcuts stage predicates and single visible navigation; synthetic DOM only.');

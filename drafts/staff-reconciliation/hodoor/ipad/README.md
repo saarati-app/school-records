@@ -1,5 +1,6 @@
-# iPad local decoder review prototype (synthetic-only)
-Baseline: V5.92 d085a83b2825257776001066455a0a891f1e84cc.
-This folder is deliberately isolated from the production runtime. No real identities, network, registry persistence, or server submission.
-Run from this folder: npm ci --ignore-scripts; mkdir -p fixture; python ../tests/pair-fixture.py fixture make; node test.cjs.
-The parser uses browser primitives and Node DOM for the isolated regression. Real WebKit/iPad execution, Excel native numeric-date handling, parity for multi-day permissions, verified encrypted shared registry, official export workflow, and existing coded envelope integration remain unverified. Do not deploy or connect production data.
+# iPad local decoder and shortcut-stage review prototype (synthetic-only)
+Baseline V5.92 d085a83b2825257776001066455a0a891f1e84cc.
+This folder is isolated from production. No real identities, credentials, network, registry persistence, or server submission.
+Run: npm ci --ignore-scripts; mkdir -p fixture; python ../tests/pair-fixture.py fixture make; python numeric-fixture.py; node test.cjs; node shortcut-stage.test.cjs. Desktop WebKit test: python -m playwright install webkit; python browser-test.py.
+The shortcut stage generator reuses the canonical Edge report and queue DOM predicates. Its initial invocation only accepts a supported official route. It requires unique visible navigation, exact dates, and an existing queue baseline. It does not constitute a working multi-page Apple Shortcut; Apple requires every JavaScript action to receive the Safari webpage, and navigation/lifetime and download access remain to be proved on the device.
+Node tests passed for synthetic files and native numeric dates/clocks. Desktop WebKit CI is pending. Real iPad execution, verified encrypted shared registry, canonical production envelope integration, native Shortcut orchestration, and download pairing remain unverified. Do not deploy or connect real records.

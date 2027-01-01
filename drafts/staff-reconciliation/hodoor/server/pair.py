@@ -231,8 +231,21 @@ def read_pair(receipt, directory, approved=False, protection=None):
         header=list(rows[0])
         if (header != columns[kind] and not (kind=="permissions" and header==columns[kind]+extra_permission_columns)) or len(rows)>20001:
             raise ValueError("Stored workbook schema mismatch")
-        canonical[kind] = rows[1:]
-        out[kind] = [dict(zip(header,row)) for row in rows[1:]]
+        # openpyxl read-only iteration omits trailing blank cells in the
+        # extended permissions sheet when a same-day permission shares a
+        # workbook with a ranged/untimed permission. Restore only the known
+        # optional fields, never invent missing required data.
+        normalized = []
+        for row in rows[1:]:
+            if len(row) < len(columns[kind]) or len(row) > len(header):
+                raise ValueError("Stored workbook row width mismatch")
+            if len(row) != len(header):
+                if kind != "permissions" or header != columns[kind]+extra_permission_columns:
+                    raise ValueError("Stored workbook row width mismatch")
+                row = tuple(row) + (None,)*(len(header)-len(row))
+            normalized.append(row)
+        canonical[kind] = normalized
+        out[kind] = [dict(zip(header,row)) for row in normalized]
     digest = hashlib.sha256(json.dumps(canonical,sort_keys=True,separators=(',',':')).encode()).hexdigest()
     if not hmac.compare_digest(digest,receipt):
         raise ValueError("Stored receipt mismatch")

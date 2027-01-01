@@ -7,4 +7,5 @@
 <label>إلى <input type="date" required id="to"></label>
 <button>حفظ الفترة</button><button type="button" id="reset">العودة للوضع التلقائي</button></form>
 <p role="status"></p><section id="bindings" hidden><h2>ربط المعلمين</h2><p>بعد تجهيز السجل المحلي الموثق، افتح مراجعة الربط في حساب المدير. لا ترسل اسمًا أو رقم هوية.</p><button type="button" id="reviewBindings">مراجعة ربط المعلمين</button><p id="bindingStatus" role="status"></p></section>
+<section id="manual" hidden><h2>استيراد يدوي احتياطي</h2><p>من ويندوز جهّز الملفين محليًا باستخدام أداة اختيار التقارير. ألصق معرف الإيصال المرمّز فقط، ولا ترفع ملف Excel الأصلي.</p><label>معرف الإيصال المحلي <input type="text" id="manualReceipt" dir="ltr" maxlength="64" autocomplete="off" spellcheck="false"></label><button type="button" id="manualImport">استلام الإيصال داخل المنظومة</button><p id="manualStatus" role="status"></p></section>
 <script src="period.js"></script><script src="options.js"></script></html>

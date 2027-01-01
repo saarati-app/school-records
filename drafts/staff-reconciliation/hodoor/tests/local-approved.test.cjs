@@ -32,3 +32,30 @@ test('approved default resumes last accepted day across year and respects explic
  assert.deepEqual(approvedPeriod({from:'2026-12-15',to:'2026-12-31'},{latestDay:'2027-01-01'},now),{from:'2026-12-15',to:'2026-12-31'});
  assert.throws(()=>approvedPeriod(null,{latestDay:'2025-12-01'},now),/range/);
 });
+
+test('manual receipt uses only exact encrypted local pair and same coded envelope as automatic path',()=>{
+ const {readReceipt}=require('../windows/local-approved.cjs');
+ const calls=[];
+ const run=(action,payload)=>{calls.push(action);if(action==='approved-status')return status;if(action==='approved-read'){assert.deepEqual(payload,{receipt});return data}throw Error('unexpected raw read')};
+ const result=readReceipt(receipt,origin,run);
+ assert.deepEqual(calls,['approved-status','approved-read','approved-status']);
+ assert.equal(result.envelope.attendance[0].teacher,1);
+ const automatic=ingest(req,origin,(action,payload)=>action==='approved-receive'?{id:receipt}:run(action,payload),()=> 'raw');
+ assert.deepEqual(result,automatic);
+ assert.throws(()=>readReceipt('../fixture.xlsx',origin,run),/Local receipt required/);
+ assert.throws(()=>readReceipt(receipt,origin,action=>action==='approved-status'?status:{...data,id:'f'.repeat(64)}),/Local receipt mismatch/);
+});
+
+test('extension manual fallback preflights before native protected read and uses the same delivery callback',async()=>{
+ const worker=require('../extension/worker.js'),calls=[];
+ const codeStatus={ready:true,mode:'approved-coded',origin,registry,codes:[1]};
+ const result=require('../windows/local-approved.cjs').readReceipt(receipt,origin,action=>action==='approved-status'?status:data);
+ const target={id:11,url:origin+'/clean-v5/hodoor-intake.html',status:'complete'};
+ const prior=global.chrome;
+ try{
+  global.chrome={runtime:{getManifest:()=>({host_permissions:[origin+'/*']}),sendNativeMessage:async(host,message)=>{calls.push(message.action);assert.equal(host,'sa.hani.hodoor');if(message.action==='ready')return codeStatus;assert.deepEqual(message,{action:'manual-receipt',receipt});return result}},tabs:{query:async()=>[target],get:async()=>target,update:async()=>target},scripting:{executeScript:async({func,args})=>{calls.push(func.name);if(func===worker.codedPreflight)return [{result:{ready:true}}];assert.equal(func,worker.receiveCoded);assert.deepEqual(args,[origin,result.envelope]);return [{result:{id:result.envelope.digest,duplicate:true,pendingReview:false}}]}}};
+  assert.deepEqual(await worker.importManualReceipt(receipt),{ok:true,duplicate:true,pendingReview:false});
+  assert.deepEqual(calls,['ready','codedPreflight','manual-receipt','codedPreflight','receiveCoded']);
+  await assert.rejects(worker.importManualReceipt('fixture.xlsx'),/Invalid local receipt/);
+ }finally{if(prior===undefined)delete global.chrome;else global.chrome=prior}
+});

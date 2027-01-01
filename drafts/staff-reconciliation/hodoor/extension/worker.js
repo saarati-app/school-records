@@ -224,6 +224,17 @@ async function reviewBindings(){
  if(r?.result!==true)throw Error('binding review not ready');
  return {ok:true};
 }
+async function importManualReceipt(receipt){
+ if(typeof receipt!=='string'||!/^[a-f0-9]{64}$/.test(receipt))throw Error('Invalid local receipt');
+ const host='sa.hani.hodoor';
+ const status=await chrome.runtime.sendNativeMessage(host,{action:'ready'});
+ if(!status?.ready||status.mode!=='approved-coded')throw Error('Approved host required');
+ await readyApproved(status,false);
+ const result=await chrome.runtime.sendNativeMessage(host,{action:'manual-receipt',receipt});
+ if(!result?.ok)throw Error('Local receipt unavailable');
+ const ack=await deliverApproved(status,result);
+ return {ok:true,duplicate:ack.duplicate,pendingReview:ack.pendingReview};
+}
 // Default approved update overlaps the last accepted day to capture a revised
 // observation, even across months/years. The first import starts at the reviewed
 // active term if known. Explicit user-selected dates always take precedence.
@@ -265,11 +276,13 @@ async function update(tab){
 if(typeof chrome!=='undefined'){
  chrome.action.onClicked.addListener(update);
  chrome.runtime.onMessage.addListener((message,sender,respond)=>{
-  if(sender.id!==chrome.runtime.id||sender.url!==chrome.runtime.getURL('options.html')||message?.action!=='review-bindings')return false;
+  if(sender.id!==chrome.runtime.id||sender.url!==chrome.runtime.getURL('options.html')||!['review-bindings','manual-receipt'].includes(message?.action))return false;
+  if(message.action==='manual-receipt'&&Object.keys(message).sort().join()!=='action,receipt')return false;
+  if(message.action==='review-bindings'&&Object.keys(message).length!==1)return false;
   if(busy){respond({ok:false});return false}
   busy=true;
-  reviewBindings().then(r=>respond(r),()=>respond({ok:false})).finally(()=>busy=false);
+  (message.action==='review-bindings'?reviewBindings():importManualReceipt(message.receipt)).then(r=>respond(r),()=>respond({ok:false})).finally(()=>busy=false);
   return true;
  });
 }
-if(typeof module!=='undefined')module.exports={allowed,pair,reportAction,update,deliver,receiveTicket,approvedOrigin,codedPreflight,receiveCoded,deliverApproved,receiveBindings,approvedPeriod};
+if(typeof module!=='undefined')module.exports={allowed,pair,reportAction,update,deliver,receiveTicket,approvedOrigin,codedPreflight,receiveCoded,deliverApproved,receiveBindings,approvedPeriod,importManualReceipt};

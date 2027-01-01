@@ -20,6 +20,7 @@ function handle(req){
   const approved=require('./local-approved.cjs');
   if(req.action==='ready')return approved.ready(cfg.origin);
   if(req.action==='bindings'&&Object.keys(req).length===1)return approved.localBindings(cfg.origin);
+  if(req.action==='manual-receipt'&&Object.keys(req).sort().join()==='action,receipt')return approved.readReceipt(req.receipt,cfg.origin);
   validate(req,path.join(os.homedir(),'Downloads'));
   return approved.ingest(req,cfg.origin);
  }

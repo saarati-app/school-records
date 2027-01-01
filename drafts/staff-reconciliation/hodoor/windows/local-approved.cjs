@@ -45,7 +45,14 @@ function ingest(req,destination,run=invoke,read=stableFile){
  if(!req||Object.keys(req).sort().join()!=='action,attendance,from,permissions,to'||req.action!=='import')throw Error('Invalid pair request');
  const receipt=run('approved-receive',{attendance:read(req.attendance),permissions:read(req.permissions),from:req.from,to:req.to});
  if(!hex(receipt?.id))throw Error('Local receipt required');
- const pair=run('approved-read',{receipt:receipt.id});
+ return readReceipt(receipt.id,destination,run,status);
+}
+// Manual file selection is performed locally. The browser may request only
+// an explicit protected receipt, never an arbitrary path or original file.
+function readReceipt(receipt,destination,run=invoke,status=ready(destination,run)){
+ if(!hex(receipt))throw Error('Local receipt required');
+ const pair=run('approved-read',{receipt});
+ if(pair?.id!==receipt)throw Error('Local receipt mismatch');
  const after=ready(destination,run);
  if(after.registry!==status.registry||JSON.stringify(after.codes)!==JSON.stringify(status.codes))throw Error('Registry changed during import');
  const coded=envelope(pair,status.registry);
@@ -55,4 +62,4 @@ function ingest(req,destination,run=invoke,read=stableFile){
  if(Buffer.byteLength(JSON.stringify(result))>750000)throw Error('Narrow report period');
  return result;
 }
-module.exports={folder,invoke,origin,ready,localBindings,ingest};
+module.exports={folder,invoke,origin,ready,localBindings,ingest,readReceipt};

@@ -53,7 +53,7 @@ async function syncCoded(pool,session,input){
  if(cfg.mode!=='approved-coded')fail(404,'Coded registry provisioning is disabled');
  if(!input||Array.isArray(input)||Object.keys(input).sort().join()!=='bindings,confirm,registry'||input.confirm!==true||!/^[a-f0-9]{64}$/.test(input.registry||'')||!Array.isArray(input.bindings)||!input.bindings.length||input.bindings.length>1000)fail(400,'Explicit reviewed coded registry required');
  const rows=input.bindings;
- if(rows.some(r=>!r||Array.isArray(r)||Object.keys(r).sort().join()!=='account,code'||!Number.isSafeInteger(r.code)||r.code<1||r.code>2147483647||typeof r.account!=='string'||!/^[A-Za-z0-9_-]{1,120}$/.test(r.account)||/^\d{10}$/.test(r.account))||new Set(rows.map(r=>r.account)).size!==rows.length||new Set(rows.map(r=>r.code)).size!==rows.length)fail(400,'Unique internal account bindings only');
+ if(rows.some(r=>!r||Array.isArray(r)||!(['account,code','account,code,kind'].includes(Object.keys(r).sort().join()))||Object.hasOwn(r,'kind')&&r.kind!=='manager-self'||!Number.isSafeInteger(r.code)||r.code<1||r.code>2147483647||typeof r.account!=='string'||!/^[A-Za-z0-9_-]{1,120}$/.test(r.account)||/^\d{10}$/.test(r.account))||new Set(rows.map(r=>r.account)).size!==rows.length||new Set(rows.map(r=>r.code)).size!==rows.length)fail(400,'Unique internal account bindings only');
  const c=await pool.connect();
  try{
   await c.query('BEGIN');
@@ -65,7 +65,11 @@ async function syncCoded(pool,session,input){
   const byCode=new Map(prior.map(x=>[Number(x.code),x.teacher])),byTeacher=new Map(prior.map(x=>[x.teacher,Number(x.code)]));
   for(const row of rows){
    if(byCode.has(row.code)&&byCode.get(row.code)!==row.account||byTeacher.has(row.account)&&byTeacher.get(row.account)!==row.code)fail(409,'Existing numbered binding conflict; no reassignment');
-   if(!byTeacher.has(row.account)){
+   if(row.kind==='manager-self'){
+    if(row.account!==cfg.manager||row.account!==a.id||a.role!=='manager')fail(403,'Exact configured manager self binding required');
+    const self=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND active AND role='manager' FOR SHARE",[a.id,a.school]);if(self.rowCount!==1)fail(409,'Active manager required');
+   }else if(row.account===cfg.manager)fail(403,'Manager requires explicit manager-self binding');
+   else if(!byTeacher.has(row.account)){
     // Exact current account and existing roster binding; never match by label.
     const q=await c.query("SELECT a.id FROM hani_sign_accounts a JOIN hani_staff_account_bindings b ON b.school=a.school AND b.account=a.id WHERE a.id=$1 AND a.school=$2 AND a.active AND a.role='teacher' FOR SHARE OF a",[row.account,a.school]);
     if(q.rowCount!==1)fail(409,'Verified active teacher account required');

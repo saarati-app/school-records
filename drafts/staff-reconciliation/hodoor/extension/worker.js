@@ -3,18 +3,25 @@ if(typeof importScripts==='function')importScripts('period.js');
 const choosePeriod=typeof module==='undefined'?reportPeriod:require('./period.js');
 const originURL='https://hather-ui.moe.gov.sa';
 const paths=['/app-users-work-report','/Leaves-report'];
+const queuePath='/exported-reports';
+const reportNames=Object.freeze({'/app-users-work-report':'الحضور والانصراف لجميع الموظفين','/Leaves-report':'الاستئذانات'});
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function allowed(url){
- try{const x=new URL(url);return x.origin===originURL&&[...paths,'/dashboard'].includes(x.pathname)}
+ try{const x=new URL(url);return x.origin===originURL&&[...paths,'/dashboard',queuePath].includes(x.pathname)}
  catch{return false}
 }
-function pair(item,path,start){
+function filenamePeriod(filename,from,to){
+ if(typeof filename!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}$/.test(to))return false;
+ const name=filename.split(/[\\/]/).at(-1),ranges=[...name.matchAll(/(?:^|[^\d])(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})(?!\d)/g)];
+ return ranges.length===1&&ranges[0][1]===from&&ranges[0][2]===to;
+}
+function pair(item,path,start,from,to){
  try{
   const ref=new URL(item.referrer),u=new URL(item.url);
   return ref.origin===originURL&&ref.pathname===path&&u.origin===originURL&&
    (!item.finalUrl||new URL(item.finalUrl).origin===originURL)&&Date.parse(item.startTime)>=start&&
    item.state==='complete'&&item.exists===true&&item.danger==='safe'&&
-   item.fileSize>0&&item.fileSize<=5242880&&/\.xlsx$/i.test(item.filename);
+   item.fileSize>0&&item.fileSize<=5242880&&/\.xlsx$/i.test(item.filename)&&(!from&&!to||filenamePeriod(item.filename,from,to));
  }catch{return false}
 }
 // Operate only on a unique, visible report action with an exact ISO date range.
@@ -54,6 +61,8 @@ function reportAction(path,from,to,action){
   copy.querySelectorAll('mat-icon,[aria-hidden=true],.material-icons').forEach(n=>n.remove());
   return (copy.textContent||x.getAttribute('aria-label')||'').replace(/\s+/g,' ').trim();
  };
+ // Keep the officially selected scope; never select extra organisations or employees.
+ for(const [selector,name] of [['mat-checkbox','كل الجهات'],['mat-checkbox','كل الموظفين'],['mat-radio-button','تفصيلي']]){const controls=all(selector).filter(x=>label(x)===name);if(controls.length>1||controls.length===1&&controls[0].querySelector('input')?.checked!==true)return false;}
  const views=all('button,[role=button]').filter(x=>label(x)==='عرض التقرير');
  if(views.length!==1)return false;
  if(action==='view'){views[0].click();return true}
@@ -80,18 +89,77 @@ function reportAction(path,from,to,action){
  }
  return false;
 }
-async function collect(path,from,to,waitForFile){
+// This is the public export queue, not the contents of either staff report.
+// Only the 5 metadata cells and one user-visible download control are observed.
+// Keep this function self-contained: executeScript serializes it into the tab.
+function queueAction(action,request=null){
+ if(location.origin!=='https://hather-ui.moe.gov.sa'||location.pathname!=='/exported-reports')return null;
+ const visible=x=>x.getClientRects().length&&!x.disabled&&x.getAttribute('aria-disabled')!=='true';
+ const norm=v=>String(v??'').replace(/\s+/g,' ').trim();
+ const label=x=>{const copy=x.cloneNode(true);copy.querySelectorAll('mat-icon,[aria-hidden=true],.material-icons').forEach(n=>n.remove());return norm(copy.textContent||x.getAttribute('aria-label'));};
+ if(document.querySelector('[aria-busy=true],.loading,.spinner-border,mat-progress-spinner'))return null;
+ const head=['نوع التقرير','حالة التقرير','نوع ملف التصدير','تاريخ الطلب','تاريخ التعديل','تحميل'];
+ const tables=[...document.querySelectorAll('table,mat-table,[role=table],[role=grid]')].filter(visible).filter(t=>{
+  const hs=[...t.querySelectorAll('th,mat-header-cell,[role=columnheader]')].filter(visible).map(label);return hs.length===head.length&&hs.every((h,i)=>h===head[i]);
+ });
+ if(tables.length!==1)return null;
+ const table=tables[0],rows=[];
+ const minute=v=>{const m=/^(\d{1,2})\/(\d{1,2})\/(\d{2}) (\d{1,2}):(\d{2}) (AM|PM)$/.exec(v);if(!m)return null;const y=2000+Number(m[3]),mo=Number(m[1]),day=Number(m[2]),h=Number(m[4]),mm=Number(m[5]);if(mo<1||mo>12||day<1||day>31||h<1||h>12||mm>59)return null;const d=new Date(y,mo-1,day,h%12+(m[6]==='PM'?12:0),mm);return d.getFullYear()===y&&d.getMonth()===mo-1&&d.getDate()===day?d.getTime():null;};
+ for(const tr of [...table.querySelectorAll('tr,mat-row,[role=row]')].filter(visible)){
+  const cells=[...tr.querySelectorAll('td,mat-cell,[role=cell],[role=gridcell]')].filter(visible);
+  if(!cells.length)continue;
+  if(cells.length!==6)return null;
+  const [kind,status,format,requested,modified]=cells.slice(0,5).map(label),time=minute(requested);
+  if(!kind||!status||!format||time===null||!modified)return null;
+  // Stable identity excludes mutable status and last-modified metadata.
+  const key=JSON.stringify([kind,format,requested]);
+  const links=[...cells[5].querySelectorAll('a')].filter(visible);
+  rows.push({kind,status,format,requested,modified,time,key,links});
+ }
+ if(action==='snapshot')return {keys:rows.map(r=>r.key)};
+ if(action==='refresh'){
+  const refresh=[...document.querySelectorAll('button,[role=button]')].filter(visible).filter(x=>label(x)==='تحديث');
+  if(refresh.length!==1)return null;
+  refresh[0].click();return true;
+ }
+ if(!request||!['inspect','download'].includes(action)||!Array.isArray(request.baseline)||!Number.isFinite(request.started)||!Number.isFinite(request.now)||request.now<request.started)return null;
+ const firstMinute=Math.floor(request.started/60000)*60000,lastMinute=Math.floor(request.now/60000)*60000;
+ // A same-minute pre-existing key cannot distinguish a duplicate request.
+ // One newly appearing matching key is required, including uniqueness among all rows.
+ const relevant=rows.filter(r=>r.kind===request.kind&&r.format==='اكسل'&&r.time>=firstMinute&&r.time<=lastMinute);
+ const fresh=relevant.filter(r=>!request.baseline.includes(r.key));
+ const repeated=relevant.some(r=>rows.filter(x=>x.key===r.key).length>1);
+ if(repeated||fresh.length>1)return {state:'ambiguous'};
+ if(!fresh.length)return {state:'waiting'};
+ const row=fresh[0];
+ if(row.status==='قيد التصدير')return {state:'waiting',key:row.key};
+ const changed=minute(row.modified);
+ if(row.status!=='تم التصدير'||row.links.length!==1||changed===null||changed<row.time||changed>lastMinute)return {state:'unverified'};
+ if(action==='inspect')return {state:'ready',key:row.key};
+ if(row.key!==request.key)return {state:'unverified'};
+ // The observed link is a user-visible a with no href. Never issue an API call,
+ // inspect tokens, fetch a generated URL, or click it more than once.
+ const link=row.links[0];
+ if(link.hasAttribute('href'))return {state:'unverified'};
+ link.click();return {state:'clicked',key:row.key};
+}
+async function tabScript(tab,path,func,args){
+ const current=await chrome.tabs.get(tab.id);
+ if(current.status!=='complete')return null;
+ if(!allowed(current.url)||new URL(current.url).pathname!==path)throw Error('login');
+ const [out]=await chrome.scripting.executeScript({target:{tabId:tab.id},func,args});return out?.result??null;
+}
+async function collect(path,from,to,markExport,waitForFile){
  const tab=await chrome.tabs.create({url:originURL+path,active:false});
  try{
   for(const action of ['set','view','export-menu','export']){
    let ok=false;
    for(let i=0;i<24;i++){
     await pause(400);
-    const current=await chrome.tabs.get(tab.id);
-    if(current.status!=='complete')continue;
-    if(!allowed(current.url)||new URL(current.url).pathname!==path)throw Error('login');
-    const [{result}]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:reportAction,args:[path,from,to,action]});
-    if(result){ok=true;break}
+    // Arm direct download tracking immediately before the first possible click.
+    if(action==='export')markExport();
+    const result=await tabScript(tab,path,reportAction,[path,from,to,action]);
+    if(result===true){ok=true;break}
    }
    if(!ok)throw Error('layout');
    if(action==='view')await pause(1250);
@@ -100,23 +168,51 @@ async function collect(path,from,to,waitForFile){
  }finally{await chrome.tabs.remove(tab.id).catch(()=>{})}
 }
 async function download(path,from,to){
- const start=Date.now(),seen=new Set();
- const added=item=>{try{const ref=new URL(item.referrer);if(ref.origin===originURL&&ref.pathname===path)seen.add(item.id)}catch{}};
+ if(!reportNames[path])throw Error('report type');
+ let started=null,clickedAt=null,baseline=null,queue=null,expectedKey=null;
+ const direct=new Set(),queued=new Set();
+ const added=item=>{try{const ref=new URL(item.referrer),time=Date.parse(item.startTime);if(ref.origin!==originURL)return;if(started!==null&&ref.pathname===path&&time>=started)direct.add(item.id);else if(clickedAt!==null&&ref.pathname===queuePath&&time>=clickedAt)queued.add(item.id)}catch{}};
  chrome.downloads.onCreated.addListener(added);
+ const runQueue=(action,request)=>tabScript(queue,queuePath,queueAction,[action,request]);
  try{
-  return await collect(path,from,to,async()=>{
-  for(let i=0;i<60;i++){
-   if(seen.size>1)throw Error('ambiguous');
-   if(seen.size===1){
-    const [item]=await chrome.downloads.search({id:[...seen][0]});
-    if(item&&pair(item,path,start))return item.filename;
-    if(!item||item.state!=='in_progress')throw Error('unverified');
+  // Baseline is captured before the export request. If older UI has no queue,
+  // direct downloads remain supported; queued downloads cannot be attributed.
+  try{
+   queue=await chrome.tabs.create({url:originURL+queuePath,active:false});
+   for(let i=0;i<20;i++){await pause(300);const snap=await runQueue('snapshot');if(snap&&Array.isArray(snap.keys)){baseline=snap.keys;break}}
+   if(baseline){if(await runQueue('refresh')!==true)baseline=null;else{await pause(800);baseline=null;for(let i=0;i<20;i++){const snap=await runQueue('snapshot');if(snap&&Array.isArray(snap.keys)){baseline=snap.keys;break}await pause(300)}}}
+  }catch{baseline=null;}
+  return await collect(path,from,to,()=>{if(direct.size||queued.size)throw Error('unexpected download');started=Date.now()},async()=>{
+   // No additional report exports are requested. Poll metadata in the queue
+   // for at most 90 seconds; after a verified click, wait at most 24 seconds.
+   const deadline=Date.now()+90000;let nextRefresh=Date.now()+1000;
+   while(Date.now()<deadline&&(clickedAt===null||Date.now()<clickedAt+24000)){
+    if(direct.size+queued.size>1)throw Error('ambiguous');
+    const ids=direct.size?direct:queued;
+    if(ids.size===1){
+     const [item]=await chrome.downloads.search({id:[...ids][0]});
+     const refPath=direct.size?path:queuePath,notBefore=direct.size?started:clickedAt;
+     if(item&&pair(item,refPath,notBefore,from,to))return item.filename;
+     if(!item||item.state!=='in_progress')throw Error('unverified');
+    }else if(baseline&&clickedAt===null&&Date.now()>=nextRefresh){
+     const request={kind:reportNames[path],baseline,started,now:Date.now()};
+     const match=await runQueue('inspect',request);
+     if(match?.state==='ambiguous'||match?.state==='unverified')throw Error(match.state);
+     if(match?.key&&expectedKey&&match.key!==expectedKey)throw Error('ambiguous');
+     if(match?.key)expectedKey=match.key;
+     if(match?.state==='ready'){
+      if(direct.size||queued.size)continue;
+      // Revalidate against the same baseline in the page immediately before
+      // clicking. Never retry a click whose outcome may have been lost.
+      clickedAt=Date.now();const result=await runQueue('download',{...request,now:Date.now(),key:match.key});
+      if(result?.state!=='clicked')throw Error('unverified');
+     }else{await runQueue('refresh');nextRefresh=Date.now()+1500;}
+    }
+    await pause(350);
    }
-   await pause(400);
-  }
-  throw Error('timeout');
+   throw Error('timeout');
   });
- }finally{chrome.downloads.onCreated.removeListener(added)}
+ }finally{chrome.downloads.onCreated.removeListener(added);if(queue)await chrome.tabs.remove(queue.id).catch(()=>{})}
 }
 const inbox='http://127.0.0.1:8443/staff-reconciliation.html';
 async function receiveTicket(ticket){
@@ -285,4 +381,4 @@ if(typeof chrome!=='undefined'){
   return true;
  });
 }
-if(typeof module!=='undefined')module.exports={allowed,pair,reportAction,update,deliver,receiveTicket,approvedOrigin,codedPreflight,receiveCoded,deliverApproved,receiveBindings,approvedPeriod,importManualReceipt};
+if(typeof module!=='undefined')module.exports={allowed,pair,filenamePeriod,reportAction,queueAction,download,update,deliver,receiveTicket,approvedOrigin,codedPreflight,receiveCoded,deliverApproved,receiveBindings,approvedPeriod,importManualReceipt};

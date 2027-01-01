@@ -23,7 +23,7 @@ function build(destination,output){
    fs.mkdirSync(path.dirname(out),{recursive:true,mode:0o700});fs.copyFileSync(input,out,fs.constants.COPYFILE_EXCL);
   }
   const manifest=JSON.parse(fs.readFileSync(path.join(root,'extension/manifest.json'),'utf8'));
-  manifest.version='0.5.0';manifest.description='تحديث حضوري · معالجة محلية وإرسال البيانات المرمزة فقط';
+  manifest.version='0.5.2';manifest.description='تحديث حضوري · معالجة محلية وإرسال البيانات المرمزة فقط';
   manifest.host_permissions=['https://hather-ui.moe.gov.sa/*',approved+'/*'];
   fs.writeFileSync(path.join(target,'extension/manifest.json'),JSON.stringify(manifest,null,2)+'\n',{flag:'wx'});
   fs.writeFileSync(path.join(target,'approved-package.json'),JSON.stringify({mode:'approved-coded',origin:approved,version:manifest.version},null,2)+'\n',{flag:'wx'});

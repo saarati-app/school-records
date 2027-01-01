@@ -20,7 +20,7 @@ async function storeFor(c,{school,teacher,from,to}){
 }
 function openSynthetic(pool,{contextFor}){
  if(typeof contextFor!=='function')throw Error('Trusted schedule/calendar provider required');
- async function personal(session,{teacher,scope,transaction,candidateSink,stageSink}={}){
+ async function personal(session,{teacher,scope,transaction,candidateSink,stageSink,managerSelf=false}={}){
   if(!session||typeof session.id!=='string')deny(401,'Unauthorized');
   if(candidateSink&&!transaction)deny(400,'Draft creation requires existing write transaction');
   const c=transaction||await pool.connect();try{
@@ -32,23 +32,35 @@ function openSynthetic(pool,{contextFor}){
    if(!['manager','teacher'].includes(actor.role))deny(403,'Forbidden');
    if(actor.role==='teacher'){if(teacher!==undefined&&teacher!==actor.id)deny(403,'Forbidden');teacher=actor.id}
    if(typeof teacher!=='string')deny(400,'Select a teacher');
-   const mapped=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role='teacher' AND active=true",[teacher,actor.school]);if(mapped.rowCount!==1)deny(403,'Teacher unavailable');
+   let mapped;if(managerSelf){if(cfg.mode!=='approved-coded'||actor.role!=='manager'||teacher!==actor.id||actor.id!==cfg.manager||candidateSink||stageSink)deny(403,'Manager self monitoring is read-only');mapped=await c.query("SELECT a.id FROM hani_sign_accounts a JOIN hani_hodoor_v2_binding b ON b.school=a.school AND b.teacher=a.id WHERE a.id=$1 AND a.school=$2 AND a.role='manager' AND a.active=true",[teacher,actor.school]);}else mapped=await c.query("SELECT id FROM hani_sign_accounts WHERE id=$1 AND school=$2 AND role='teacher' AND active=true",[teacher,actor.school]);if(mapped.rowCount!==1)deny(403,'Staff unavailable');
    // Scope provided by verified server session, never supplied by request body.
    if(!scope||!scope.termFrom||!scope.termTo||!scope.financialYear)deny(409,'Approved term required');
    const from=core.day(scope.termFrom),to=core.day(scope.termTo),year=String(scope.financialYear);if(from>to||!/^20\d{2}$/.test(year))deny(400,'Invalid academic scope');
    const min=from<year+'-01-01'?from:year+'-01-01',max=to>year+'-12-31'?to:year+'-12-31';
    const st=await storeFor(c,{school:actor.school,teacher,from:min,to:max});
+   if(managerSelf)st.review.clear(); // Never interpret personal monitoring as a self-approved decision.
    const context=await contextFor(c,{school:actor.school,teacher,from:min,to:max});if(!context?.schedule||!context?.calendar)deny(409,'Approved school context unavailable');
    const result=reports.view(st,context,{actor,teacher,termFrom:from,termTo:to,financialYear:year,portalEvidence:context.portalEvidence||[]});
    // No roster, government identifier, internal request keys or raw payload to teachers.
    const redact=({id,...x})=>({...x,مرجع:x.مرجع?.length?['مرجع موجود']:[]});
    const data={...result,absenceReport:result.absenceReport.map(redact),timeReport:result.timeReport.map(d=>({...d,incidents:d.incidents.map(redact)}))};
    delete data.teacher;
-   if(actor.role==='manager'&&actor.school===cfg.school){
+   if(managerSelf){
+    const observed=core.events(st,context).filter(e=>['late','early','midday'].includes(e.type)&&Number.isInteger(e.minutes)&&e.minutes>0);
+    const term=observed.filter(e=>e.day>=from&&e.day<=to),annual=observed.filter(e=>e.day.startsWith(year+'-'));
+    const sum=events=>events.reduce((n,e)=>n+e.minutes,0);
+    data.monitoringOnly=true;data.counts={...data.counts,observedMinutes:sum(term),unreferencedMinutes:sum(term.filter(e=>e.red))};
+    data.financial={year,observedMinutes:sum(annual),unreferencedMinutes:sum(annual.filter(e=>e.red))};
+    data.absenceReport=data.absenceReport.map(e=>({...e,learningPortal:e.learningPortalState==='not-reported'?'لا توجد إفادة مسجلة':e.learningPortal,قرار_المدير:'متابعة شخصية فقط'}));
+    data.note='متابعة شخصية لمدير المدرسة؛ لا مساءلة أو اعتماد ذاتي أو تنبيه أو حسم.';
+   }else if(actor.role==='manager'&&actor.school===cfg.school){
+    const ambiguous=[],actual=core.events(st,context),clarifications=cfg.mode==='approved-coded'?require('../server/checkout-clarification.cjs').candidates(st,context,new Date(),ambiguous):[],events=[...actual,...clarifications];
     const candidates=require('../server/proposals.cjs').propose(actor,{id:teacher,school:actor.school,role:'teacher',label:scope.teacherLabel,schoolLabel:scope.schoolLabel},
-      reports.pendingIncidents(core.events(st,context),result),result.term);
-    if(candidateSink)return candidateSink({actor,teacher,candidates,events:core.events(st,context),scope});
-    data.proposals=candidates.map(x=>({body:x.body,partial:x.partial,...(!x.partial?{day:x.day}:{}),...(x.partial?{id:x.id,version:x.version,canAcceptDocumented:x.canAcceptDocumented}:{})}));
+      [...reports.pendingIncidents(actual,result),...clarifications],result.term);
+    if(candidateSink)return candidateSink({actor,teacher,candidates,events,scope});
+    const candidateIds=candidates.filter(x=>x.partial).map(x=>x.id),savedDrafts=candidateIds.length?(await c.query("SELECT id,state FROM hani_sign_records WHERE school=$1 AND id=ANY($2::text[])",[actor.school,candidateIds])).rows:[],savedById=new Map(savedDrafts.map(x=>[x.id,x.state]));
+    data.proposals=candidates.map(x=>{const r=savedById.get(x.id),current=r&&r.hodoorIncident?.sourceVersion===x.version&&!r.cancelled;return {body:x.body,partial:x.partial,...(!x.partial?{day:x.day}:{}),...(x.partial?{id:x.id,version:x.version,canAcceptDocumented:x.canAcceptDocumented,clarification:x.clarification===true,...(r?{recordId:r.id,recordState:current?(r.approval?'معتمدة':r.slots[0]?.ink?'قيد التوقيع':'مسودة تنتظر توقيع المدير'):'تغير المصدر؛ مراجعة مطلوبة',needsReview:!current}:{})}:{})};});
+    data.checkoutReview=[...new Map(ambiguous.filter(x=>x.day>=from&&x.day<=to).map(x=>[x.day,{day:x.day,count:x.count,reason:x.reason}])).values()];
     data.stages=result.financial.informationalDraftStages.map(x=>x.hours);
     const current=require('../server/thresholds.cjs').plan(core.events(st,context),teacher,year);
     const saved=(await c.query('SELECT threshold_hours,state,source_digest,crossed_day::text,crossed_minutes FROM hani_hodoor_v2_draft_stage WHERE school=$1 AND teacher=$2 AND financial_year=$3 ORDER BY threshold_hours',[actor.school,teacher,Number(year)])).rows;

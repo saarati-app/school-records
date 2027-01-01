@@ -20,6 +20,7 @@ function plan(events,teacher,year){
 }
 async function refresh(c,school,teacher,year,actor=null){
  await require('./deployment-scope.cjs').verify(c,school,undefined,{lock:true});
+ const role=await c.query("SELECT 1 FROM hani_sign_accounts WHERE school=$1 AND id=$2 AND active AND role='teacher' FOR SHARE",[school,teacher]);if(role.rowCount!==1)throw Object.assign(Error('Teacher discipline only'),{status:403});
  const from=year+'-01-01',to=year+'-12-31';
  const st=await storeFor(c,{school,teacher,from,to});
  const context=await require('./v590.cjs').contextFor(c,{school,teacher,from,to});

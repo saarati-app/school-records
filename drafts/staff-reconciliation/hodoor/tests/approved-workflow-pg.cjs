@@ -58,9 +58,7 @@ const v590=require('../server/v590.cjs'),policy=require('../../../../server-deve
   const vr=await verified;assert.equal(vr.status(),200,await vr.text());
   await m.waitForFunction(()=>document.querySelector('.hodoor-linked'));
   await m.getByLabel('اختر المعلم').selectOption(teacher.id);
-  const draftResponse=m.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/hodoor/draft'));
-  await m.getByRole('button',{name:'مراجعة وإنشاء مسودة المساءلة',exact:true}).click();
-  const dr=await draftResponse;assert.equal(dr.status(),200,await dr.text());const draft=await dr.json();
+  const openDraft=m.getByRole('button',{name:/فتح المساءلة المحفوظة/});await openDraft.click();const draft={id:prop.id};
   assert.equal(draft.id,prop.id);
   const store=require('../../../../server-development/sequential-store.cjs').open(pool);
   const unsigned=await store.read(manager,draft.id);

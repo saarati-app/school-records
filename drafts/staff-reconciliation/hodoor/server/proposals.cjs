@@ -1,6 +1,6 @@
 'use strict';
 const {createHash}=require('node:crypto');
-const names={absence:'غياب',late:'تأخر صباحي',early:'خروج قبل نهاية الدوام',midday:'خروج أثناء الدوام'};
+const names={absence:'غياب',late:'تأخر صباحي',early:'خروج قبل نهاية الدوام',midday:'خروج أثناء الدوام','permission-checkout':'استيضاح عن استئذان دون تسجيل الانصراف'};
 const ar=value=>String(value).replace(/[0-9]/g,n=>'٠١٢٣٤٥٦٧٨٩'[n]);
 const clock=n=>ar(Math.floor(n/60)+':'+String(n%60).padStart(2,'0'));
 // Accept only a documented, precisely bounded incident; never infer an actual exit
@@ -19,14 +19,14 @@ function propose(actor,teacher,events,term){
   if(e.teacher!==teacher.id||!Object.hasOwn(names,e.type)||!e.needsReview||!e.sourceVersion||e.day<term.from||e.day>term.to)continue;
   const id='hodoor-'+createHash('sha256').update(JSON.stringify([actor.school,e.key])).digest('hex');
   if(drafts.has(id)&&drafts.get(id).version!==e.sourceVersion)throw Error('Conflicting evidence');
-  const slots=[{id:'manager',role:'manager',account:actor.id},{id:'teacher',role:'teacher',account:teacher.id}];
+  const slots=[{id:'manager',role:'manager',account:actor.id},...(e.type==='permission-checkout'&&e.subtype!=='end-of-day'?[{id:'teacher-checkout',role:'teacher',account:teacher.id}]:[]),{id:'teacher',role:'teacher',account:teacher.id}];
   const detail=e.type==='absence'?'':' من '+clock(e.from)+' إلى '+clock(e.to);
-  const body='طلب إفادة عن '+names[e.type]+' بتاريخ '+ar(e.day)+detail;
+  const body=e.type==='permission-checkout'?'قدمت استئذانًا للفترة من '+clock(e.from)+' إلى '+clock(e.to)+' بتاريخ '+ar(e.day)+'، ولوحظ عدم تسجيل الانصراف حتى نهاية الدوام. '+(e.subtype==='end-of-day'?'الاستئذان يمتد إلى نهاية الدوام المعتمد ('+clock(e.scheduledEnd)+'). نأمل الإفادة بسبب عدم تسجيل الانصراف (تعطل/نسيان/لم تستخدم الاستئذان).':'نأمل الإفادة بوقت خروجك وعودتك الفعلي وسبب عدم تسجيل الانصراف (تعطل/نسيان/لم تستخدم الاستئذان).')+' هذا استيضاح ولا يثبت وقوع خروج أو مدة هدر.':'طلب إفادة عن '+names[e.type]+' بتاريخ '+ar(e.day)+detail;
   // V5's final classification is absence-specific. Never turn a partial incident into a full-day absence.
   const policy=require('../../../../server-development/sequential-policy.cjs');
   const record=e.type==='absence'?policy.create(actor,id,body,slots,null,null,
     {schema:1,teacher:teacher.id,teacherName:teacher.label,from:e.day,to:e.day}):require('./incident-contract.cjs').attach(policy.create(actor,id,body,slots),e,teacher.label,teacher.schoolLabel);
-  drafts.set(id,{id,version:e.sourceVersion,body,record,day:e.day,needsTimeContract:false,partial:e.type!=='absence',canAcceptDocumented:canAcceptDocumented(e)});
+  drafts.set(id,{id,version:e.sourceVersion,body,record,day:e.day,needsTimeContract:false,partial:e.type!=='absence',canAcceptDocumented:canAcceptDocumented(e),...(e.type==='permission-checkout'?{clarification:true}:{})});
  }
  return [...drafts.values()];
 }

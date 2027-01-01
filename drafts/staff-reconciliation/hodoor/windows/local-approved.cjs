@@ -26,7 +26,7 @@ function origin(value){
 }
 function localBindings(destination,run=invoke){
  const verified=origin(destination),{registry,bindings}=run('approved-status',{});
- if(!hex(registry)||!Array.isArray(bindings)||!bindings.length||bindings.length>1000||bindings.some(x=>!x||Object.keys(x).sort().join()!=='account,code'||!Number.isSafeInteger(x.code)||x.code<1||typeof x.account!=='string'||!/^[A-Za-z0-9_-]{1,120}$/.test(x.account)||/^\d{10}$/.test(x.account))||new Set(bindings.map(x=>x.code)).size!==bindings.length||new Set(bindings.map(x=>x.account)).size!==bindings.length)throw Error('Verified registry required');
+ if(!hex(registry)||!Array.isArray(bindings)||!bindings.length||bindings.length>1000||bindings.some(x=>!x||!['account,code','account,code,kind'].includes(Object.keys(x).sort().join())||Object.hasOwn(x,'kind')&&x.kind!=='manager-self'||!Number.isSafeInteger(x.code)||x.code<1||typeof x.account!=='string'||!/^[A-Za-z0-9_-]{1,120}$/.test(x.account)||/^\d{10}$/.test(x.account))||bindings.filter(x=>x.kind==='manager-self').length>1||new Set(bindings.map(x=>x.code)).size!==bindings.length||new Set(bindings.map(x=>x.account)).size!==bindings.length)throw Error('Verified registry required');
  return {ready:true,mode:'approved-coded',origin:verified,registry,codes:bindings.map(x=>x.code),bindings};
 }
 function ready(destination,run=invoke){const {bindings,...status}=localBindings(destination,run);return status}

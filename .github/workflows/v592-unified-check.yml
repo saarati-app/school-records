@@ -1,0 +1,92 @@
+name: V5.92 unified clean acceptance
+on:
+  push:
+    branches: [review/v592-clean-unified-20270101]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v592-unified-clean
+  cancel-in-progress: true
+jobs:
+  certificates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_test
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_certificate_fixture
+        options: --health-cmd "pg_isready -U hani_test -d hani_certificate_fixture" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HANI_CERTIFICATES_DB: postgresql://hani_test:synthetic_fixture@postgres:5432/hani_certificate_fixture
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: apt-get update && apt-get install -y weasyprint fonts-noto-core poppler-utils
+      - run: node tests/clean-certificates.pg.cjs
+  hodoor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        fixture: [manager-self-pg.cjs, checkout-clarification-pg.cjs, approved-workflow-pg.cjs]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_scope_rehearsal
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U fixture -d hani_scope_rehearsal" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HODOOR_APPROVED_TEST_DATABASE_URL: postgresql://fixture:synthetic_fixture@127.0.0.1:5432/hani_scope_rehearsal
+      HODOOR_TEST_CONFIRM: DISPOSABLE_SYNTHETIC_ONLY
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client weasyprint fonts-noto-core poppler-utils python3-venv
+      - name: Isolated parser and schema
+        shell: bash
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/hodoor-venv"
+          "$RUNNER_TEMP/hodoor-venv/bin/pip" install --require-hashes -r drafts/staff-reconciliation/hodoor/server/requirements-local.txt
+          echo "$RUNNER_TEMP/hodoor-venv/bin" >> "$GITHUB_PATH"
+          echo "TEST_BROWSER=$(node -e 'console.log(require("playwright").chromium.executablePath())')" >> "$GITHUB_ENV"
+          node -e 'for (const f of require("./drafts/staff-reconciliation/hodoor/tests/v590-fixture-sources.cjs")) console.log(f)' | while IFS= read -r file; do psql "$HODOOR_APPROVED_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$file"; done
+      - name: Unit, local report and Edge regression
+        if: matrix.fixture == 'approved-workflow-pg.cjs'
+        run: |
+          python3 -I -B -c 'import openpyxl; assert openpyxl.DEFUSEDXML'
+          node --test drafts/staff-reconciliation/hodoor/tests/*.test.cjs
+          node drafts/staff-reconciliation/hodoor/tests/edge-report-browser.cjs
+          node drafts/staff-reconciliation/hodoor/tests/edge-queued-browser.cjs
+      - name: Real PostgreSQL and synthetic browser workflow
+        run: node "drafts/staff-reconciliation/hodoor/tests/${{ matrix.fixture }}"
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker build -f Dockerfile.clean -t hani-v592-clean-fixture .
+      - run: docker run --rm --entrypoint node hani-v592-clean-fixture -e "const d=require('./clean-v5/certificates-design.mjs');if(d.designs.length!==7)throw Error('Missing templates');require('./server-development/clean-document-pdf.cjs');require('./server-development/start.cjs');require('./drafts/staff-reconciliation/hodoor/server/checkout-clarification.cjs')"

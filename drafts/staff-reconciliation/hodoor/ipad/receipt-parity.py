@@ -28,6 +28,6 @@ with tempfile.TemporaryDirectory() as tmp:
     stored=p.read_pair(r["id"],folder)
     assert len(stored["permissions"])==3
     assert all(stored["permissions"][-1][k] is None for k in p.extra_permission_columns)
-    (folder/"expected.json").write_text(json.dumps(stored,ensure_ascii=False))
+    (folder/"expected.json").write_text(json.dumps(stored,ensure_ascii=False), encoding="utf-8")
     subprocess.run(["node",str(root/"receipt-parity.cjs"),str(folder)],check=True,cwd=root)
 print("PASS Python roundtrip and mixed permission canonical receipt")

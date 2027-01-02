@@ -6,8 +6,7 @@ os.chdir(Path(__file__).resolve().parent)
 school='https://localhost:8443'
 official='https://hather-ui.moe.gov.sa'
 intake=school+'/clean-v5/hodoor-intake.html'
-source=Path('../../staff-reconciliation.js')
-if not source.is_file(): source=Path('../intake.js')
+source=Path('../../../staff-reconciliation.js')
 f=Path('../fixture/Downloads')
 files=[(f/name).read_bytes() for name in ['attendance.xlsx','permissions.xlsx']]
 from datetime import datetime,timedelta,timezone
@@ -68,11 +67,11 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as p:
  page.on('framenavigated',lambda f:print(urlsplit(f.url).path,flush=True))
  page.add_init_script('Object.defineProperty(navigator,"standalone",{value:true})')
  page.goto(intake);page.get_by_text('تحديث حضوري',exact=True).wait_for(timeout=4000)
- page.goto(intake+'#orion-test');page.reload()
+ page.goto('about:blank');page.goto(intake+'#orion-test')
  for i in range(110):
   page.wait_for_timeout(400)
   if len(downloads)==2 and page.url==intake:break
- print('downloads',len(downloads),page.url)
+ print('downloads',len(downloads),urlsplit(page.url).path)
  print(page.locator('body').aria_snapshot()[-420:])
  print(exports)
  assert exports==['EXPORT:'+first+','+last]*2
@@ -91,7 +90,7 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as p:
  page.wait_for_timeout(500)
  for word in ['ملفان، دفعة واحدة','سبق الاستلام']:
   box=page.locator('#hani-orion-review').bounding_box()
-  page.mouse.click(box['x']+box['width']-68,box['y']+92)
+  page.mouse.click(box['x']+box['width']-68,box['y']+box['height']-39)
   page.wait_for_timeout(500)
   snap=page.locator('body').aria_snapshot()
   print(snap[-450:])

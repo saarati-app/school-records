@@ -63,7 +63,7 @@ async function collect(adapter,checkpoint){
  const files={},began=clock();
  const step=async input=>{
   if(clock()<began||clock()-began>15*60*1000)throw Error('Session expired');
-  const output=await stage(build(input),input);
+  const output=adapter.domStage ? await adapter.domStage(input) : await stage(build(input),input);
   if(output?.ok!==true)throw Error('Safari stage unavailable: '+input.action);
   if(input.action==='navigate'){
    if(!['already','navigation-requested'].includes(output.state))throw Error('Navigation unavailable');
@@ -74,20 +74,30 @@ async function collect(adapter,checkpoint){
  const queue=(action,request)=>step({action,path:ROUTES.queue,request});
  const go=path=>step({action:'navigate',path});
  for(const [type,kind] of reports){
+  const saved=adapter.deferPair&&adapter.resume?.[type];
+  if(saved?.clickedAt){files[type]={clickedAt:saved.clickedAt};continue}
+  let baseline=saved?.baseline,started=saved?.started;
+  if(!baseline){
   await go(ROUTES.queue);
   await queue('refresh');await wait(900);
-  const {keys:baseline}=await queue('snapshot');
+  baseline=(await queue('snapshot')).keys;
   if(!Array.isArray(baseline)||baseline.length>50||baseline.some(x=>typeof x!=='string'||x.length>300))throw Error('Invalid queue');
+  await adapter.save?.(type,{baseline});
+  }
+  if(!started){
   const path=ROUTES[type];
   await go(path);
   for(const action of ['set','view','export-menu']){
    await step({path,action,...interval});
    await wait(action==='view'?1300:400);
   }
-  const started=clock();
+  started=clock();
+  await adapter.save?.(type,{baseline,started});
   // Never blindly retry export/download if a response is lost.
   await step({path,action:'export',...interval});
-  await wait(700);await go(ROUTES.queue);
+  await wait(700);
+  }
+  await go(ROUTES.queue);
   let key;
   for(let i=0;i<20;i++){
    await queue('refresh');await wait(1500);
@@ -100,6 +110,12 @@ async function collect(adapter,checkpoint){
    const clickedAt=clock();
    const result=await queue('download',{...request,now:clickedAt,key});
    if(result.state!=='clicked'||result.key!==key)throw Error('Unconfirmed download');
+   // Orion receives both files together, after returning to the intake origin.
+   if(adapter.deferPair===true){
+    files[type]={clickedAt};
+    await adapter.save?.(type,files[type]);
+    break;
+   }
    const candidates=await downloaded({type,clickedAt,key,...interval});
    if(!Array.isArray(candidates)||candidates.length!==1)throw Error('Expected one new file');
    const file=candidates[0];
@@ -112,6 +128,7 @@ async function collect(adapter,checkpoint){
   }
   if(!files[type])throw Error('Queue timeout');
  }
+ if(adapter.deferPair===true)return {...interval,clicks:files};
  return {...interval,attendance:files.attendance.bytes,permissions:files.permissions.bytes};
 }
 module.exports.period=period;

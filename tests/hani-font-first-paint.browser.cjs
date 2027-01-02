@@ -20,7 +20,9 @@ test('All shell entry points wait for both school font faces before painting', {
  assert.doesNotMatch(assets['/clean-v5/hodoor-intake.html'].body.toString(),/<style>body\{font-family:/);
  let fontHold=null,releaseFonts=null,failFont=false;
  const server=http.createServer(async(req,res)=>{
-  let p=new URL(req.url,'http://127.0.0.1').pathname;
+  const parsed=new URL(req.url,'http://127.0.0.1');
+  let p=parsed.pathname;
+  if(!p.startsWith('/clean-v5/portal-lab/')&&require('../server-development/clean-cutover.cjs').handle(req,res,parsed,assets,'1'.repeat(40)))return;
   const pane=p.match(/^\/clean-v5\/portal-lab\/pane\/[a-z0-9]+(\/clean-v5\/.*)$/);
   if(pane)p=pane[1];
   let file=p.startsWith('/clean-v5/portal-lab/')?path.join(root,'server-development/portal-lab-static',p.endsWith('/')?'index.html':path.basename(p)):path.join(root,p);
@@ -33,6 +35,9 @@ test('All shell entry points wait for both school font faces before painting', {
  try{
   browser=await chromium.launch({executablePath:process.env.HANI_CHROMIUM||undefined,args:['--no-sandbox']});
   const base='http://127.0.0.1:'+server.address().port;
+  const old=await fetch(base+'/hani-portal.html',{redirect:'manual'});assert.equal(old.status,410);
+  const retired=await fetch(base+'/api/signing/v5-original/teacher.html',{redirect:'manual'});assert.equal(retired.status,410);
+  const landing=await fetch(base+'/',{redirect:'manual'});assert.equal(landing.status,303);assert.equal(landing.headers.get('location'),'/clean-v5/landing.html');
   // Slow beyond CSS font-display:block's ordinary fallback window.
   fontHold=new Promise(r=>{releaseFonts=r;});
   const ctx=await browser.newContext(), pages=await Promise.all(routes.map(async route=>{const p=await ctx.newPage();await p.goto(base+route,{waitUntil:'domcontentloaded'});return p;}));

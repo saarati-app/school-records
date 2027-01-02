@@ -46,7 +46,7 @@ function handle(req,res,url,assets,generation){
  if(p==='/clean-v5/landing.html'){
   const asset=assets?.['/clean-v5/landing.html'];
   if(!asset?.body)return out(503,'application/json; charset=utf-8',JSON.stringify({error:'واجهة الإصدار الجديد غير جاهزة'}));
-  return out(200,'text/html; charset=utf-8',asset.body,{'X-Robots-Tag':'index, follow','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"});
+  return out(200,'text/html; charset=utf-8',asset.body,{'X-Robots-Tag':'index, follow','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"});
  }
  if(p==='/robots.txt'||p.startsWith('/clean-v5/')||p.startsWith('/hani-guides/')||p==='/hani-push-icon.png'||p==='/hani-push-icon-192.png'||p.startsWith('/hani-pdf-engine/'))return false;
  // The old scope served every static page under these prefixes. Never return

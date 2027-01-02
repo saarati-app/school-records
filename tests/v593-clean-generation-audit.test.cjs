@@ -23,7 +23,7 @@ test('all router modules have a single existing JS/CSS source and historic HTML 
  assert.equal((a['/clean-v5/index.html'].body.toString().match(/\bid="app"/g)||[]).length,1);
  assert.equal((a['/clean-v5/index.html'].body.toString().match(/\bid="view"/g)||[]).length,1);
  assert.match(source,/\$\('view'\)\.replaceChildren\(root\)/);assert.match(source,/controller\?\.abort\(\)/);
- const oldPaths=require('node:child_process').execFileSync('git',['ls-files','*.html'],{cwd:ROOT,encoding:'utf8'}).trim().split('\n').filter(p=>!p.startsWith('clean-v5/'));
+ const oldPaths=require('node:child_process').execFileSync('git',['-c','safe.directory='+ROOT,'ls-files','*.html'],{cwd:ROOT,encoding:'utf8'}).trim().split('\n').filter(p=>!p.startsWith('clean-v5/'));
  let gone=0,redirect=0;
  for(const file of oldPaths){const r=await fetch(url+'/'+file,{redirect:'manual'});if(['index.html','manzoomati.html'].includes(file)){assert.equal(r.status,303,file);assert.equal(r.headers.get('location'),'/clean-v5/landing.html');redirect++;}else{assert.equal(r.status,410,file);gone++;}}
  console.log('CLEAN_ROUTER_SOURCE_COVERAGE',{routes:names.length+builtins.length,modules:modules.length,oldHtmlGone:gone,canonicalRedirects:redirect});

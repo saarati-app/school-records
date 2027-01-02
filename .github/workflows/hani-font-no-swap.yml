@@ -1,0 +1,31 @@
+name: Hani canonical school font first paint
+on:
+  push:
+    branches: [review/v592-canonical-font-20270102]
+permissions:
+  contents: read
+jobs:
+  actual-portals:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hani_lab
+          POSTGRES_PASSWORD: lab_only
+          POSTGRES_DB: hani_portal_lab
+        options: --health-cmd "pg_isready -U hani_lab -d hani_portal_lab" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      LAB_DATABASE_URL: postgresql://hani_lab:lab_only@postgres:5432/hani_portal_lab
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: node --test tests/hani-font-first-paint.browser.cjs
+      - run: node --test tests/hani-school-fonts.pg.browser.cjs

@@ -1,4 +1,8 @@
 /* Unmodified Google Noto Naskh Arabic; SIL OFL 1.1, see fonts/OFL.txt. */
-@font-face{font-family:"Noto Naskh Arabic";src:url("./fonts/NotoNaskhArabic-Regular.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
-@font-face{font-family:"Noto Naskh Arabic";src:url("./fonts/NotoNaskhArabic-Bold.ttf") format("truetype");font-style:normal;font-weight:700;font-display:swap}
+@font-face{font-family:"Noto Naskh Arabic";src:url("./fonts/NotoNaskhArabic-Regular.ttf") format("truetype");font-style:normal;font-weight:400;font-display:block}
+@font-face{font-family:"Noto Naskh Arabic";src:url("./fonts/NotoNaskhArabic-Bold.ttf") format("truetype");font-style:normal;font-weight:700;font-display:block}
 :root{--hani-school-font:"Noto Naskh Arabic",Tahoma,Arial,sans-serif}
+/* The school surface is not painted until both approved font weights are usable. */
+body[data-hani-font="pending"],body[data-hani-font="failed"]{visibility:hidden}
+body[data-hani-font="failed"]>#hani-font-error{visibility:visible;position:fixed;inset:0;z-index:100000;display:grid;place-content:center;gap:12px;padding:24px;text-align:center;background:#f4f7f4;color:#163c32;font:18px/1.6 system-ui,sans-serif}
+#hani-font-error button{font:inherit;padding:12px;border:1px solid #176853;border-radius:12px;background:#fff;color:#176853;cursor:pointer}

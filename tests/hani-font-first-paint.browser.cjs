@@ -8,7 +8,7 @@ const routes=[
  '/clean-v5/index.html?role=manager','/clean-v5/index.html?role=teacher','/clean-v5/index.html?role=parent','/clean-v5/index.html?role=supervisor',
  '/clean-v5/portal-lab/','/clean-v5/portal-lab/pane/t1/clean-v5/index.html?role=teacher','/clean-v5/portal-lab/pane/parent/clean-v5/index.html?role=parent','/clean-v5/portal-lab/pane/supervisor/clean-v5/index.html?role=supervisor','/clean-v5/landing.html','/clean-v5/hodoor-intake.html'
 ];
-test('All shell entry points wait for both school font faces before painting', {timeout:65000}, async()=>{
+test('All shell entry points wait for both school font faces before painting', {timeout:120000}, async()=>{
  const mime=p=>p.endsWith('.css')?'text/css':p.endsWith('.js')?'text/javascript':p.endsWith('.ttf')?'font/ttf':'text/html; charset=utf-8';
  const assets=require('../server-development/clean-v5-assets.cjs').assets(root,{
  HANI_PILOT_RELEASE_SHA:'1'.repeat(40),HANI_PILOT_RELEASE_NUMBER:'592',HANI_PILOT_DEPLOYED_AT:'2027-01-02T00:00:00Z',
@@ -39,21 +39,23 @@ test('All shell entry points wait for both school font faces before painting', {
   const retired=await fetch(base+'/api/signing/v5-original/teacher.html',{redirect:'manual'});assert.equal(retired.status,410);
   const landing=await fetch(base+'/',{redirect:'manual'});assert.equal(landing.status,303);assert.equal(landing.headers.get('location'),'/clean-v5/landing.html');
   // Slow beyond CSS font-display:block's ordinary fallback window.
-  fontHold=new Promise(r=>{releaseFonts=r;});
-  const ctx=await browser.newContext(), pages=await Promise.all(routes.map(async route=>{const p=await ctx.newPage();await p.goto(base+route,{waitUntil:'domcontentloaded'});return p;}));
-  await delay(3300);
-  for(let i=0;i<pages.length;i++){
-   const state=await pages[i].evaluate(()=>({phase:document.body.dataset.haniFont,visibility:getComputedStyle(document.body).visibility}));
-   assert.deepEqual(state,{phase:'pending',visibility:'hidden'},routes[i]);
-  }
-  releaseFonts();fontHold=null;
-  for(let i=0;i<pages.length;i++){
-   const p=pages[i];await p.waitForFunction(()=>document.body.dataset.haniFont==='ready',{},{timeout:15000});
+  for(const route of routes){
+   fontHold=new Promise(r=>{releaseFonts=r;});
+   const ctx=await browser.newContext(),p=await ctx.newPage();
+   // Do not wait for DOMContentLoaded while intentionally withholding the font
+   // response; cold preloads can consume the browser's per-origin connections.
+   await p.goto(base+route,{waitUntil:'commit'});
+   await p.waitForFunction(()=>document.body?.dataset.haniFont==='pending'&&getComputedStyle(document.body).visibility==='hidden',{},{timeout:10000});
+   await delay(3300);
+   const before=await p.evaluate(()=>({phase:document.body.dataset.haniFont,visibility:getComputedStyle(document.body).visibility}));
+   assert.deepEqual(before,{phase:'pending',visibility:'hidden'},route);
+   releaseFonts();fontHold=null;
+   await p.waitForFunction(()=>document.body.dataset.haniFont==='ready',{},{timeout:15000});
    const state=await p.evaluate(()=>({visibility:getComputedStyle(document.body).visibility,faces:[...document.fonts].filter(f=>f.family.replace(/["']/g,'')==='Noto Naskh Arabic').map(f=>[f.weight,f.status]).sort(),family:getComputedStyle(document.body).fontFamily}));
    assert.equal(state.visibility,'visible');assert.deepEqual(state.faces,[['400','loaded'],['700','loaded']]);assert.match(state.family,/Noto Naskh Arabic/);
-   console.log('FIRST_PAINT_APPROVED_FONT',routes[i]);
+   console.log('FIRST_PAINT_APPROVED_FONT',route);
+   await ctx.close();
   }
-  await ctx.close();
   failFont=true;
   const failing=await browser.newPage();
   await failing.goto(base+routes[0],{waitUntil:'domcontentloaded'});

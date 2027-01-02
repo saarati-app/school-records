@@ -196,6 +196,13 @@ async function enter(){clear();const me=await req('me');if(me.role!=='manager')t
    $('reconciliationIntro').textContent='استقبال البيانات المرمزة فقط. لا ترفع ملفات حضوري الأصلية أو المرفقات هنا.';
    $('hodoorIntro').textContent='افتح حضوري الرسمي واضغط تحديث حضوري في Edge. عند وجود فروق تحتاج المراجعة، راجعها من هذه الصفحة.';
    $('hodoorConfirmText').textContent='راجعت الفروق وأؤكد تحديث المصدر';$('hodoorCommit').textContent='اعتماد الدفعة المرمزة';
+   // Only in the isolated Orion integration build, never on the live origin.
+   if(location.origin==='https://localhost:8443'&&(navigator.standalone||matchMedia('(display-mode: standalone)').matches)){
+    $('hodoorIntro').textContent='تجربة Orion المعزولة بملفين وهميين فقط.';
+    const launch=el('button','تحديث حضوري');launch.type='button';
+    launch.onclick=()=>location.assign('orion://open-url?url='+encodeURIComponent(location.origin+location.pathname+'#orion-test'));
+    $('hodoorIntro').after(launch);
+   }
    receipt.dataset.ready='yes';receipt.dataset.mode='approved-coded';receipt.textContent=status.latestDay?'آخر استيراد حتى '+status.latestDay:'بانتظار أول دفعة مرمزة';say('جاهز لاستقبال الدفعة المرمزة');return;
   }
  }

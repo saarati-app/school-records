@@ -7,7 +7,7 @@ test('normal build hides review assets, synthetic V5 serves scoped report and CS
  try{
  const clean=path.join(root,'clean-v5');
  fs.mkdirSync(path.join(clean,'fonts'),{recursive:true});
- for(const file of ['app.js','worker.js','record-cover.js','dates.js','tasks.js','typography.css','app.css','index.html','fonts/NotoNaskhArabic-Regular.ttf','fonts/NotoNaskhArabic-Bold.ttf','fonts/OFL.txt'])
+ for(const file of ['app.js','worker.js','record-cover.js','dates.js','tasks.js','typography.css','typography-ready.js','app.css','index.html','fonts/NotoNaskhArabic-Regular.ttf','fonts/NotoNaskhArabic-Bold.ttf','fonts/OFL.txt'])
   fs.writeFileSync(path.join(clean,file),file==='index.html'?'<html lang="ar" dir="rtl">':'');
  fs.cpSync(path.join(__dirname,'../portal'),path.join(root,'drafts/staff-reconciliation/hodoor/portal'),{recursive:true});
  const normal=assets(root,{}),preview=assets(root,{HANI_STAFF_RECONCILIATION_SYNTHETIC:'ENABLE_SYNTHETIC_RECONCILIATION_PREVIEW'});
@@ -23,7 +23,7 @@ test('approved coded intake only exists in clean release scope, retaining genera
  const coded=assets(root,cfg),html=coded['/clean-v5/hodoor-intake.html'].body.toString();
  assert.match(html,new RegExp('data-generation="'+generation+'"'));
  assert.match(html,new RegExp('/clean-v5/hodoor-intake.js\\?release='+release));
- assert.match(html,/--hani-school-font/);
+ assert.match(html,/--hani-school-font/);assert.match(html,/data-hani-font="pending"/);assert.match(html,/typography-ready\.js\?release=/);
  assert(!coded['/staff-reconciliation.html']);assert(!coded['/staff-reconciliation.js']);
  assert(!assets(root,{...cfg,HANI_HODOOR_CODED_UI:undefined})['/clean-v5/hodoor-intake.html']);
  assert.throws(()=>assets(root,{...cfg,HANI_PILOT_RELEASE_SHA:undefined}),/exact clean release/);

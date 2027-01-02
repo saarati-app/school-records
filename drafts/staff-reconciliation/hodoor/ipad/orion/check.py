@@ -86,11 +86,11 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as p:
  select([0,0]);assert not calls
  select([1,0]);print(calls,page.locator('#hodoorReceipt').inner_text())
  assert calls==['preview','commit'] and len(seen)==1
- page.goto(official+'/dashboard')
- page.wait_for_timeout(500)
  for word in ['ملفان، دفعة واحدة','سبق الاستلام']:
-  box=page.locator('#hani-orion-review').bounding_box()
-  if not page.locator('#hani-orion-review').evaluate('(x)=>document.activeElement===x'):page.keyboard.press('Tab')
+  page.goto('about:blank')
+  page.goto(official+'/dashboard')
+  page.locator('#hani-orion-review').wait_for()
+  page.keyboard.press('Tab')
   page.keyboard.press('Enter')
   page.wait_for_timeout(500)
   snap=page.locator('#hani-orion-review').get_attribute('aria-label')

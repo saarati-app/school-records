@@ -132,20 +132,22 @@ function grid(root,cards){const group=el('div',undefined,'grid folder-grid');gro
 const folderPdfPaths={absence:'staff-ledger/preview-template.pdf?kind=accountability',waiting:'staff-ledger/preview-template.pdf?kind=waiting','student-attendance':'staff-ledger/preview-template.pdf?kind=student-daily',weekly:'clean-documents/templates/weekly'};
 const folderThumbQueues=new WeakMap();function folderThumbnail(ctx,button,route,parent,params={},template=false){const key=route==='meeting'&&/^\d+$/.test(String(params.templateId))?params.templateId:route==='blank-letter'?'letter':route==='assignment-letter'?'assignment':null,path=template&&key?'clean-documents/templates/'+key:folderPdfPaths[route];if(!path||(!template&&!['records-daily','records-weekly'].includes(parent))||!ctx.thumbnail)return;const marker=button.querySelector('.folder-icon');if(!marker)return;const load=()=>{const queued=(folderThumbQueues.get(ctx)||Promise.resolve()).catch(()=>{}).then(async()=>{await new Promise(resolve=>{if(typeof requestIdleCallback==='function')requestIdleCallback(resolve,{timeout:400});else setTimeout(resolve,60);});if(ctx.signal.aborted||!marker.isConnected||document.querySelector('dialog[open]'))return;const canvas=await ctx.thumbnail(path);if(!ctx.signal.aborted&&marker.isConnected&&canvas instanceof HTMLElement){marker.classList.add('folder-pdf');marker.replaceChildren(canvas);marker.dataset.actualPdf='true';}}).catch(()=>{});folderThumbQueues.set(ctx,queued);};if(typeof IntersectionObserver==='function'){const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();load();}},{rootMargin:'80px'});observer.observe(marker);ctx.signal?.addEventListener('abort',()=>observer.disconnect(),{once:true});}else queueMicrotask(load);}
 function managerGrid(root,ctx,parent,items){
- const holder=grid(root,[]),nodes=new Map(),idOf=v=>v.key||v.name;
- function create(v){const wrap=el('div',undefined,'folder-wrap');wrap.dataset.tone=(folderIdentity[v.name]||['','mint'])[1];const tile=folder(v.title,v.subtitle,v.name,v.params||{});wrap.append(tile);folderThumbnail(ctx,tile,v.name,parent,v.params||{},!!v.template);nodes.set(idOf(v),{wrap,tile});return nodes.get(idOf(v));}
- // Start with one usable grid. Reconcile only changed placement, without
- // replacing buttons or opening secondary screens when preferences arrive.
- for(const item of items)holder.append(create(item).wrap);
- if(!items.length)holder.append(el('p','لا توجد سجلات مضافة في هذا القسم بعد.','muted'));
+ const holder=grid(root,[]),status=el('p','جارٍ تحميل ترتيب الأقسام…','muted');status.setAttribute('role','status');holder.setAttribute('aria-busy','true');holder.append(status);
+ function paint(organized,extra,warning=false){
+  if(ctx.signal.aborted||!holder.isConnected)return;
+  const desired=[];for(const v of organized){if(!v||!routeAllowed(v.name))continue;const wrap=el('div',undefined,'folder-wrap');wrap.dataset.tone=(folderIdentity[v.name]||['','mint'])[1];const tile=folder(v.title,v.subtitle,v.name,v.params||{});wrap.append(tile);folderThumbnail(ctx,tile,v.name,parent,v.params||{},!!v.template);
+   if(ctx.me.role==='manager')authorityUI.managerAssignmentBadge(wrap,ctx,{name:v.name,params:v.params||{}});if(typeof extra?.folderMenu==='function'){const menu=extra.folderMenu(ctx,{name:v.name,params:v.params||{}},{parent,title:v.originalTitle||v.title,origin:v.origin});if(menu instanceof HTMLElement)wrap.append(menu);}desired.push(wrap);}
+  if(!desired.length)desired.push(el('p','لا توجد سجلات مضافة في هذا القسم بعد.','muted'));
+  if(warning){const note=el('p','تعذر تحميل ترتيب الأقسام؛ تُعرض أماكنها الأصلية حتى إعادة فتح القسم.','muted');note.setAttribute('role','status');desired.unshift(note);}
+  holder.replaceChildren(...desired);holder.removeAttribute('aria-busy');
+ }
+ // Commit a single actionable grid only after its canonical order is known.
+ // Offline fallback is explicit and does not reorder already clickable cards.
  void import(ROOT+'extras.js'+(loadedRelease?'?release='+loadedRelease:'')).then(async extra=>{
-  if(ctx.signal.aborted)return;let organized=items;try{if(typeof extra.organizeCards==='function')organized=await extra.organizeCards(ctx,parent,items);}catch{}
-  if(ctx.signal.aborted||!Array.isArray(organized))return;
-  const desired=[];for(const v of organized){if(!v||!routeAllowed(v.name))continue;let n=nodes.get(idOf(v));if(!n)n=create(v);const title=n.tile.querySelector('strong');if(title&&title.textContent!==v.title)title.textContent=v.title;const subtitle=n.tile.querySelector('small');if(subtitle&&subtitle.textContent!==v.subtitle)subtitle.textContent=v.subtitle;if(ctx.me.role==='manager'&&!n.wrap.querySelector('.authority-assigned'))authorityUI.managerAssignmentBadge(n.wrap,ctx,{name:v.name,params:v.params||{}});if(typeof extra.folderMenu==='function'&&!n.wrap.querySelector('details')){const menu=extra.folderMenu(ctx,{name:v.name,params:v.params||{}},{parent,title:v.originalTitle||v.title,origin:v.origin});if(menu instanceof HTMLElement)n.wrap.append(menu);}desired.push(n.wrap);}
-  const wanted=new Set(desired);for(const child of Array.from(holder.children))if(!wanted.has(child))child.remove();
-  desired.forEach((node,index)=>{if(holder.children[index]!==node)holder.insertBefore(node,holder.children[index]||null);});
-  if(!desired.length)holder.append(el('p','لا توجد سجلات مضافة في هذا القسم بعد.','muted'));
- }).catch(()=>{});return holder;
+  if(ctx.signal.aborted)return;
+  try{const organized=await extra.organizeCards(ctx,parent,items);if(!Array.isArray(organized))throw Error('Invalid organizer');paint(organized,extra);}
+  catch{paint(items,extra,true);}
+ }).catch(()=>paint(items,null,true));return holder;
 }
 function dateText(){const now=new Date(),day=new Intl.DateTimeFormat('ar-SA',{weekday:'long',timeZone:'Asia/Riyadh'}).format(now);return [day,displayDate(now),displayDate(now,'gregory')];}
 function displayYear(x){return String(x||'').replace(/\d/g,n=>'٠١٢٣٤٥٦٧٨٩'[n]);}
@@ -215,7 +217,15 @@ function builtin(root,route,ctx){switch(route.name){
 
  }}
 function rememberPresentation(actor,value){if(actor?.role==='manager'&&sessionKey(actor)===sessionKey(me))presentationCache={key:sessionKey(actor),until:Date.now()+8000,data:value?.payload?.cleanPreferences||{}}}
-async function presentationPreferences(ctx){const key=sessionKey(ctx.me);if(presentationCache?.key===key&&presentationCache.until>Date.now())return presentationCache.data;const result=await ctx.api('legacy-stage',{term:false});return result?.payload?.cleanPreferences||{};}
+async function presentationPreferences(ctx){
+ const key=sessionKey(ctx.me),cached=presentationCache?.key===key?presentationCache:null;
+ if(cached&&(cached.until>Date.now()||!navigator.onLine))return cached.data;
+ const controller=new AbortController(),abort=()=>controller.abort(),timer=setTimeout(abort,8000);
+ ctx.signal.addEventListener('abort',abort,{once:true});if(ctx.signal.aborted)abort();
+ try{const result=await ctx.api('legacy-stage',{term:false,signal:controller.signal});return result?.payload?.cleanPreferences||{};}
+ catch(e){if(!ctx.signal.aborted&&cached&&(!e.status||e.status>=500))return cached.data;throw e;}
+ finally{clearTimeout(timer);ctx.signal.removeEventListener('abort',abort);}
+}
 async function routeApi(path,opts,actor,signal,route){const method=String(opts.method||'GET').toUpperCase(),captured=scopeKey(),queueable=actor?.role==='manager'&&method==='POST'&&relativePath(path).pathname===API+'staff-ledger/batch-absence',selected=!queueable||opts.term===false?null:opts.term&&typeof opts.term==='object'?{...opts.term}:term?{...term}:null;try{const result=await api(path,{...opts,...(selected?{term:selected}:{}),signal:opts.signal||signal},actor);if(actor.role==='manager'&&relativePath(path).pathname===API+'legacy-stage'){if(method==='GET')rememberPresentation(actor,result);else presentationCache=null;}return result;}catch(err){if(err.name==='AbortError'||signal.aborted||sessionKey(actor)!==sessionKey(me)||actor.role!=='manager'||method!=='POST'||relativePath(path).pathname!=='/api/signing/staff-ledger/batch-absence'||(err.status&&!err.offline)||(!err.offline&&!(err instanceof TypeError)))throw err;writeCount++;try{const mod=await queueImport();if(captured!==scopeKey()||signal.aborted||!selected||Number(selected.semester)===2&&!secondTermRecords)throw err;return await mod.enqueue(actor,selected,generation(),opts.body);}finally{writeCount--;}}}
 async function offlineStatus(actor,selected=term){if(actor.role!=='manager')return {ready:false,items:[]};const mod=await queueImport(),items=selected?await mod.list(actor,selected).catch(()=>[]):[];let ready=false;try{const reg=await workerRegistration(),worker=reg.active;if(worker){ready=await new Promise(resolve=>{const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();resolve(false);},950);channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();resolve(e.data?.ready===true);};worker.postMessage({type:'hani-clean-status',release:loadedRelease},[channel.port2]);});}}catch{}return {ready,items};}
 async function replayQueue(actor){if(queueRunning||!actor||actor.role!=='manager'||!navigator.onLine||sessionKey(actor)!==sessionKey(me)||!term||Number(term.semester)===2&&!secondTermRecords||!generation())return;const captured=scopeKey(),selected={...term};queueRunning=true;try{const meta=await fetch(ROOT+'release.json',{cache:'no-store',credentials:'omit'}).then(r=>{if(!r.ok)throw Error('release');return r.json();}),current=meta.generation||meta.sha;if(!/^[a-f0-9]{40}$/.test(current||''))return;const mod=await queueImport(),r=await mod.replay(actor,selected,current,async body=>{if(current!==generation()||sessionKey(actor)!==sessionKey(me)||captured!==scopeKey())throw Error('تغير الفصل أو الحساب؛ ستبقى المسودة محفوظة.');return api('staff-ledger/batch-absence',{method:'POST',body,term:selected},actor);});if(r.sent)notice('تم إرسال '+r.sent+' مسودة غياب بعد استعادة الاتصال.','success');if(r.review)document.dispatchEvent(new CustomEvent('hani-clean-offline-review',{detail:{count:r.review}}));return r;}catch{}finally{queueRunning=false;}}

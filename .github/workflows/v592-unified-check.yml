@@ -1,7 +1,7 @@
 name: V5.92 unified clean acceptance
 on:
   push:
-    branches: [review/v592-clean-unified-20270101, review/v592-canonical-font-20270102]
+    branches: [review/v592-clean-unified-20270101, review/v592-canonical-font-20270102, review/v593-clean-integrated-20270102]
   workflow_dispatch:
 permissions:
   contents: read

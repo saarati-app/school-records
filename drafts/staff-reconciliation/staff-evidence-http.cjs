@@ -52,7 +52,7 @@ function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly,approve
      const rows=await c.query('SELECT code FROM hani_hodoor_v2_binding WHERE school=$1 AND code=ANY($2::integer[])',[cfg.school,b.codes]);
      if(rows.rowCount!==b.codes.length)fail(409,'Review new teacher mappings before download');
     }
-    const day=(await c.query("SELECT max(to_day)::text AS day FROM hani_hodoor_v2_batch WHERE school=$1",[cfg.school])).rows[0]?.day||null;
+    const bounds=(await c.query("SELECT max(to_day)::text AS day,(now() AT TIME ZONE 'Asia/Riyadh')::date::text AS today FROM hani_hodoor_v2_batch WHERE school=$1",[cfg.school])).rows[0],day=bounds?.day||null;
     const terms=(await c.query("SELECT from_day::text AS day FROM hani_academic_terms WHERE school=$1 AND reviewed_at IS NOT NULL AND reviewed_by IS NOT NULL AND (now() AT TIME ZONE 'Asia/Riyadh')::date BETWEEN from_day AND to_day",[cfg.school])).rows;
     const pending=(await c.query(`WITH latest AS (
  SELECT DISTINCT ON (teacher,day) teacher,day,status FROM hani_hodoor_v2_portal WHERE school=$1 ORDER BY teacher,day,revision DESC
@@ -64,6 +64,15 @@ function openHttp(pool,{syntheticOnly=false,enableTransfer=syntheticOnly,approve
  WHERE l.status IN ('reported','verified') AND COALESCE(o.payload->>'state','absent') IN ('absent','unrecorded')
  AND l.day<(now() AT TIME ZONE 'Asia/Riyadh')::date`,[cfg.school])).rows[0]?.day||null;
  checkpoint={latestDay:day,termFrom:terms.length===1?terms[0].day:null,pendingDay:pending};
+    // Use the same bounded calculator as the installed Edge source and the
+    // database transaction's Riyadh date, including a null recommendation if
+    // the date interval cannot be safely exported.
+    const {approvedPeriod}=require('./hodoor/extension/period.js');
+    let recommendedPeriod=null;
+    if(/^20\d\d-\d\d-\d\d$/.test(bounds?.today||'')){
+     try{recommendedPeriod=approvedPeriod(null,checkpoint,new Date(bounds.today+'T12:00:00+03:00'));}catch{}
+    }
+    checkpoint.recommendedPeriod=recommendedPeriod;
     await c.query('COMMIT');
    }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
    const after=await auth.profile(a);if(after.id!==before.id||after.role!==before.role)fail(403,'Account changed');

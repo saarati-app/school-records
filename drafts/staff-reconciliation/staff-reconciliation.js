@@ -25,6 +25,30 @@ function dateRange(a,b,cal){const from=gdate($(a).value,$(cal).value),to=gdate($
 async function encode(file){if(!file||file.size>5*1024*1024)throw Error('اختر ملفًا لا يتجاوز 5 MB');const a=new Uint8Array(await file.arrayBuffer());let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)}
 const el=(tag,t)=>{const e=document.createElement(tag);if(t!==undefined)e.textContent=t;return e};
 const receipt=$('hodoorReceipt'),pairInputs=[$('hodoorFile'),$('hodoorPermissions')];
+const suggested=$('hodoorRecommendedPeriod'),suggestedDates=$('hodoorRecommendedDates');
+function hideRecommendedPeriod(){suggested.hidden=true;suggestedDates.textContent='';delete suggested.dataset.from;delete suggested.dataset.to;}
+function showRecommendedPeriod(status){
+ if(status?.ready!==true||status.mode!=='approved-coded'){hideRecommendedPeriod();return;}
+ suggested.hidden=false;delete suggested.dataset.from;delete suggested.dataset.to;
+ try{
+  const value=status.recommendedPeriod,from=gdate(value.from,'gregorian'),to=gdate(value.to,'gregorian');
+  if(from>to||Date.parse(to)-Date.parse(from)>366*86400000)throw Error('range');
+  suggestedDates.textContent='من '+from+' إلى '+to+' م · '+hijri(from)+' إلى '+hijri(to)+' هـ';
+  suggested.dataset.from=from;suggested.dataset.to=to;
+ }catch{suggestedDates.textContent='لا توجد فترة آمنة مقترحة حاليًا. تحقق من الفترة المعتمدة أو راجع الأيام المعلقة.';}
+}
+async function refreshRecommendedPeriod(){
+ if(!codedMode||!owner)return;
+ const revision=epoch;
+ try{
+  await check();const status=await req(base+'hodoor/coded-status');await check();
+  if(epoch===revision&&codedMode)showRecommendedPeriod(status);
+ }catch(e){
+  if(epoch===revision&&(e.status===401||e.status===403))clear();
+  else if(epoch===revision&&codedMode){suggested.hidden=false;delete suggested.dataset.from;delete suggested.dataset.to;suggestedDates.textContent='تعذر تحديث الفترة المقترحة. أعد فتح هذه الصفحة للتحقق من أحدث فترة.';}
+ }
+}
+
 const localPair=location.origin==='http://127.0.0.1:8443';
 let pairPreview=null,codedMode=false,bindingReview=null;
 function clearPairPreview(){
@@ -37,7 +61,7 @@ function resetHodoor(){
  $('hodoorImport').hidden=true;clearPairPreview();
  for(const input of pairInputs)input.value='';
  for(const k of Object.keys(receipt.dataset))delete receipt.dataset[k];
- receipt.textContent='بانتظار التقريرين';
+ receipt.textContent='بانتظار التقريرين';hideRecommendedPeriod();
 }
 async function receivePair(ticket){
  if(busy||!localPair||receipt.dataset.ready!=='yes'){
@@ -99,6 +123,7 @@ $('hodoorCommit').onclick=()=>act(async()=>{
  $('hodoorPreviewResult').textContent=(v.duplicate?'سبق إدخال المصدر دون تكرار':'تم تحديث '+v.changes+' سجل مصدر')+(v.drafts?'؛ '+v.drafts.created+' مسودة تنتظر توقيع المدير، '+v.drafts.needsReview+' تحتاج مراجعة مصدر، '+v.drafts.absenceReviewNeeded+' غياب يحتاج مراجعة سجل الغياب والانتظار':'')+'؛ لم يعتمد أو يوقع أو يرسل أي إجراء آليًا.';
  if(codedMode){receipt.dataset.pending='false';receipt.dataset.duplicate=String(v.duplicate===true);receipt.textContent=v.duplicate?'سبق إدخال الدفعة المرمزة':'تم قبول الدفعة المرمزة بعد مراجعة الفروق';}
  say(codedMode?'تمت معالجة الدفعة المرمزة':'تمت معالجة الاستيراد التجريبي');
+ if(codedMode)await refreshRecommendedPeriod();
 });
 receipt.addEventListener('hodoor-pair',()=>{
  const ticket=receipt.dataset.ticket;
@@ -127,6 +152,7 @@ async function receiveCoded(envelope){
    receipt.textContent=(result.duplicate?'سبق إدخال الدفعة المرمزة':'تم تحديث '+result.changes+' سجل مصدر مرمز')+(result.drafts?'؛ '+result.drafts.created+' مسودة تنتظر توقيع المدير، '+result.drafts.needsReview+' تحتاج مراجعة مصدر، '+result.drafts.absenceReviewNeeded+' غياب يحتاج مراجعة سجل الغياب والانتظار':'')+'؛ لم يعتمد أو يوقع أو يرسل أي إجراء آليًا.';
   }
   receipt.dataset.done=id;
+  if(!v.requiresReview)await refreshRecommendedPeriod();
  }catch(e){
   if(e.status===401||e.status===403)clear();
   if(epoch===revision){receipt.dataset.failed=id;receipt.textContent='تعذر قبول الدفعة المرمزة. أعد المحاولة بعد المراجعة.';}
@@ -196,10 +222,11 @@ async function enter(){clear();const me=await req('me');if(me.role!=='manager')t
    $('reconciliationIntro').textContent='استقبال البيانات المرمزة فقط. لا ترفع ملفات حضوري الأصلية أو المرفقات هنا.';
    $('hodoorIntro').textContent='افتح حضوري الرسمي واضغط تحديث حضوري في Edge. عند وجود فروق تحتاج المراجعة، راجعها من هذه الصفحة.';
    $('hodoorConfirmText').textContent='راجعت الفروق وأؤكد تحديث المصدر';$('hodoorCommit').textContent='اعتماد الدفعة المرمزة';
-   receipt.dataset.ready='yes';receipt.dataset.mode='approved-coded';receipt.textContent=status.latestDay?'آخر استيراد حتى '+status.latestDay:'بانتظار أول دفعة مرمزة';say('جاهز لاستقبال الدفعة المرمزة');return;
+   receipt.dataset.ready='yes';receipt.dataset.mode='approved-coded';receipt.textContent=status.latestDay?'آخر استيراد حتى '+status.latestDay:'بانتظار أول دفعة مرمزة';showRecommendedPeriod(status);say('جاهز لاستقبال الدفعة المرمزة');return;
   }
+  say('مسار الاستيراد المرمز غير جاهز. أعد فتح الصفحة بعد التحقق من الخدمة.',true);return;
  }
  const teachers=await req('staff-directory');await check();$('teacher').replaceChildren(...teachers.filter(x=>x.role==='teacher').map(x=>new Option(x.id,x.id)));$('panel').hidden=false;await load();
  if(localPair&&owner==='acceptance-manager'){$('hodoorImport').hidden=false;receipt.dataset.ready='yes'}}
-window.addEventListener('pagehide',clear);window.addEventListener('pageshow',e=>{if(e.persisted)act(enter)});window.addEventListener('focus',()=>{if(owner&&!busy)act(async()=>{await check();say('الجلسة نشطة')})});act(enter);
+window.addEventListener('pagehide',clear);window.addEventListener('pageshow',e=>{if(e.persisted)act(enter)});window.addEventListener('focus',()=>{if(owner&&!busy)act(async()=>{await check();if(codedMode)await refreshRecommendedPeriod();if(owner)say('الجلسة نشطة')})});act(enter);
 })();

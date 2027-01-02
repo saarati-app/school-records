@@ -1,7 +1,7 @@
 name: Hani canonical school font first paint
 on:
   push:
-    branches: [review/v592-canonical-font-20270102]
+    branches: [review/v592-canonical-font-20270102, review/v593-clean-integrated-20270102]
 permissions:
   contents: read
 jobs:

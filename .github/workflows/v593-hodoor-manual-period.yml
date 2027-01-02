@@ -1,0 +1,45 @@
+name: V5.93 isolated Hodoor manual period
+on:
+  push:
+    branches: [review/v593-hodoor-manual-period-20270102, review/v593-clean-integrated-20270102]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: node --test drafts/staff-reconciliation/hodoor/tests/manual-recommended-period.test.cjs drafts/staff-reconciliation/hodoor/tests/manual-recommended-period.browser.cjs drafts/staff-reconciliation/hodoor/tests/local-approved.test.cjs drafts/staff-reconciliation/hodoor/tests/snapshot-cutoff.test.cjs
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: synthetic_fixture
+          POSTGRES_DB: hani_scope_rehearsal
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U fixture -d hani_scope_rehearsal" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      HODOOR_APPROVED_TEST_DATABASE_URL: postgresql://fixture:synthetic_fixture@127.0.0.1:5432/hani_scope_rehearsal
+      HODOOR_TEST_CONFIRM: DISPOSABLE_SYNTHETIC_ONLY
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund
+      - run: node drafts/staff-reconciliation/hodoor/tests/manual-recommended-period-pg.cjs

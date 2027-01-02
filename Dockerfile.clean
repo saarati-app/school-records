@@ -34,6 +34,7 @@ COPY --chown=node:node --from=clean-sources /prepare/v5-original/ ./v5-original/
 COPY --chown=node:node drafts/staff-reconciliation/absence-report-xlsx.cjs drafts/staff-reconciliation/hodoor-import.cjs drafts/staff-reconciliation/hodoor-store.cjs drafts/staff-reconciliation/hodoor-workbook-service.cjs drafts/staff-reconciliation/hodoor-xlsx.cjs drafts/staff-reconciliation/staff-evidence-contract.cjs drafts/staff-reconciliation/staff-evidence-http.cjs drafts/staff-reconciliation/staff-evidence-store.cjs drafts/staff-reconciliation/staff-reconciliation.cjs drafts/staff-reconciliation/staff-reconciliation.html drafts/staff-reconciliation/staff-reconciliation.js ./drafts/staff-reconciliation/
 # Coded attendance module: server code and UI only, never generated files, originals or local registry.
 COPY --chown=node:node drafts/staff-reconciliation/hodoor/server/*.cjs drafts/staff-reconciliation/hodoor/server/schema.sql ./drafts/staff-reconciliation/hodoor/server/
+COPY --chown=node:node drafts/staff-reconciliation/hodoor/extension/period.js ./drafts/staff-reconciliation/hodoor/extension/
 COPY --chown=node:node drafts/staff-reconciliation/hodoor/portal/hodoor-report.js drafts/staff-reconciliation/hodoor/portal/hodoor-report.css drafts/staff-reconciliation/hodoor/portal/portal-scope.cjs ./drafts/staff-reconciliation/hodoor/portal/
 COPY --chown=node:node hani-v6-catalog.json moe-logo4955.png school-icon5000.png icon.png robots.txt ./
 COPY --chown=node:node official-guides/ ./official-guides/

@@ -1,6 +1,7 @@
 'use strict';
 if(typeof importScripts==='function')importScripts('period.js');
 const choosePeriod=typeof module==='undefined'?reportPeriod:require('./period.js');
+const approvedPeriod=typeof module==='undefined'?approvedReportPeriod:choosePeriod.approvedPeriod;
 const originURL='https://hather-ui.moe.gov.sa';
 const paths=['/app-users-work-report','/Leaves-report'];
 const queuePath='/exported-reports';
@@ -330,17 +331,6 @@ async function importManualReceipt(receipt){
  if(!result?.ok)throw Error('Local receipt unavailable');
  const ack=await deliverApproved(status,result);
  return {ok:true,duplicate:ack.duplicate,pendingReview:ack.pendingReview};
-}
-// Default approved update overlaps the last accepted day to capture a revised
-// observation, even across months/years. The first import starts at the reviewed
-// active term if known. Explicit user-selected dates always take precedence.
-function approvedPeriod(selection,checkpoint,now=new Date()){
- const today=choosePeriod(null,now).to,yesterday=new Date(Date.parse(today)-864e5).toISOString().slice(0,10);
- if(selection!=null){if(selection.to>yesterday)throw Error('اختر أيامًا سابقة فقط');return choosePeriod(selection,now);}
- const dow=new Date(today+'T12:00:00Z').getUTCDay(),lookback=dow===0?7:dow===4?3:2;
- const recent=new Date(Date.parse(today)-lookback*864e5).toISOString().slice(0,10);
- const start=[recent,checkpoint?.latestDay??checkpoint?.termFrom,checkpoint?.pendingDay].filter(x=>x&&x<=yesterday).sort()[0];
- return choosePeriod({from:checkpoint?.termFrom&&start<checkpoint.termFrom&&!checkpoint?.pendingDay?checkpoint.termFrom:start,to:yesterday},now);
 }
 let busy=false;
 async function update(tab){

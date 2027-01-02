@@ -30,7 +30,7 @@ function panel(){
   menu.append(b)
  }
  box.append(title,out,menu);root.append(box);document.body.append(host);
- return {button,say:t=>out.textContent=t,reset:()=>menu.replaceChildren()};
+ return {button,say:t=>{out.textContent=t;host.setAttribute('aria-label',t)},reset:()=>menu.replaceChildren()};
 }
 let ui;
 function error(){ui?.say('توقف الاختبار. تحقق من الملفين الوهميين والفترة وصلاحية الجلسة. لم يتأكد الاستلام.')}
@@ -100,13 +100,18 @@ async function intakePage(){
  const cp=await check();assert(cp?.ready);
  const s=await get();
  if(fresh(s)&&s.phase==='read'){
+  let submitting=false;
   const submit=async files=>{
+   if(submitting)return;
+   submitting=true;
+   try{
    assert(fresh(s)&&(await get())?.nonce===s.nonce);
    const input=await pair(files,s.range);
    assert((await check())?.ready);
    const ack=await decoder.syntheticDelivery(input,registry,en=>receiveCoded(origin,en));
    await store.remove(key);ui.reset();
    ui.say((ack.state==='review'?'تحتاج مراجعة':ack.duplicate?'سبق الاستلام':'استلمت واجهة الاختبار التقريرين')+' · '+ack.receipt.slice(0,12))
+   }finally{submitting=false}
   };
   ui.say('بانتظار ملفّي التجربة فقط. لا تختَر ملفات المدرسة.');
   try{
@@ -145,7 +150,10 @@ async function runOfficial(){
  const active=()=>fresh(s)&&s.phase==='export'&&sessionStorage.getItem(marker)===s.nonce;
  const supported=()=>[...Object.values(ROUTES),'/dashboard'].includes(location.pathname);
  if(!active()){
-  if(!supported())return;
+  if(!supported()){
+   for(let i=0;i<900&&!supported();i++)await wait(1000);
+   if(!supported())return
+  }
   ui=panel();ui.say('ملفان وهميان فقط. لا تُرفع بيانات للمنظومة.');
   ui.button('تجربة الملفين',()=>demo(examples()));
   ui.button('اختيار ملفّي التجربة',()=>selectFiles(demo));

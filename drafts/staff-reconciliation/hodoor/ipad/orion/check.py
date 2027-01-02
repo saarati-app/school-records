@@ -88,9 +88,9 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as p:
  assert calls==['preview','commit'] and len(seen)==1
  page.goto(official+'/dashboard')
  page.wait_for_timeout(500)
- page.keyboard.press('Tab')
  for word in ['ملفان، دفعة واحدة','سبق الاستلام']:
   box=page.locator('#hani-orion-review').bounding_box()
+  if not page.locator('#hani-orion-review').evaluate('(x)=>document.activeElement===x'):page.keyboard.press('Tab')
   page.keyboard.press('Enter')
   page.wait_for_timeout(500)
   snap=page.locator('#hani-orion-review').get_attribute('aria-label')

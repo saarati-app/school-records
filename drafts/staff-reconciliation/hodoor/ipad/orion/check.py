@@ -88,11 +88,12 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as p:
  assert calls==['preview','commit'] and len(seen)==1
  page.goto(official+'/dashboard')
  page.wait_for_timeout(500)
+ page.keyboard.press('Tab')
  for word in ['ملفان، دفعة واحدة','سبق الاستلام']:
   box=page.locator('#hani-orion-review').bounding_box()
-  page.mouse.click(box['x']+box['width']-68,box['y']+box['height']-39)
+  page.keyboard.press('Enter')
   page.wait_for_timeout(500)
-  snap=page.locator('body').aria_snapshot()
+  snap=page.locator('#hani-orion-review').get_attribute('aria-label')
   print(snap[-450:])
   assert word in snap
  print('PASS two exports, no href, reverse order, duplicate file rejection, V5 preview + commit with stub HTTP, local replay')

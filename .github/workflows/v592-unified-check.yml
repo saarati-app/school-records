@@ -1,12 +1,12 @@
 name: V5.92 unified clean acceptance
 on:
   push:
-    branches: [review/v592-clean-unified-20270101]
+    branches: [review/v592-clean-unified-20270101, review/v592-canonical-font-20270102]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: v592-unified-clean
+  group: v592-unified-clean-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   certificates:

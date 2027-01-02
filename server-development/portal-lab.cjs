@@ -56,7 +56,7 @@ function attach(server,{auth,pool,assets,env=process.env,loginNames=true,allowIn
    if(inner.startsWith('/api/signing/')&&!a)return fail(res,401,'سجل دخول الحساب التجريبي في هذه الشاشة.');
    if(a&&req.headers['x-hani-expected-account']&&req.headers['x-hani-expected-account']!==a.id)return fail(res,409,'تغير حساب المحاكي.');
    // Assets are derived from the same released V5 files; only the prefix and frame policy differ.
-   if(inner==='/clean-v5/app.js'&&req.method==='GET'){res.setHeader('X-Hani-Clean-Release',assets['/clean-v5/app.js'].cleanRelease||'');res.setHeader('X-Hani-Clean-Static','1');return send(res,200,js,'application/javascript; charset=utf-8');}
+   if(inner==='/clean-v5/app.js'&&req.method==='GET'){const asset=assets[inner],bound=asset.cleanRelease;if(!require('./clean-v5-assets.cjs').staticReleaseMatches(asset,inner,parsed.searchParams))return fail(res,409,'تغير الإصدار المنشور؛ أعد فتح التطبيق');res.setHeader('X-Hani-Clean-Release',bound||'');res.setHeader('X-Hani-Clean-Static','1');return send(res,200,js,'application/javascript; charset=utf-8');}
    if(inner==='/clean-v5/index.html'&&req.method==='GET'){
     if(parsed.searchParams.get('role')!==role){res.writeHead(303,{Location:prefix+'/clean-v5/index.html?role='+role});return res.end();}
     // Keep the exact role UI and release label. Only its entry assets are namespaced.

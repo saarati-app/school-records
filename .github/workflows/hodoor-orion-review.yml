@@ -1,0 +1,43 @@
+name: Orion isolated review
+on:
+  push:
+    branches: [review/hodoor-orion-ipad-20270102-r3]
+    paths: ['drafts/staff-reconciliation/hodoor/ipad/**', '.github/workflows/hodoor-orion-review.yml']
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: drafts/staff-reconciliation/hodoor/ipad
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --ignore-scripts --no-audit --no-fund && pip install openpyxl==3.1.5 playwright==1.62.0
+      - run: mkdir -p fixture && python ../tests/pair-fixture.py fixture make && python numeric-fixture.py && node test.cjs && node shortcut-stage.test.cjs
+      - run: python -m playwright install --with-deps chromium
+      - name: Browser integration using yesterday's synthetic worksheets only
+        run: |
+          python - <<'PY'
+          import openpyxl,datetime as d
+          yesterday=(d.datetime.now(d.timezone(d.timedelta(hours=3))).date()-d.timedelta(days=1)).isoformat()
+          with open("day.txt","w") as f: f.write(yesterday)
+          for n in ['attendance','permissions']:
+              path='fixture/Downloads/'+n+'.xlsx'
+              b=openpyxl.load_workbook(path)
+              for row in b.active:
+                  for c in row:
+                      if c.value=='2026-12-31': c.value=yesterday
+              b.save(path)
+          PY
+          TEST_DAY=$(cat day.txt) node orion/build.cjs
+          python -u orion/check.py
